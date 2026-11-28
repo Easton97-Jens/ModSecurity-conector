@@ -171,6 +171,32 @@ und in [`SOURCE_MAP.json`](SOURCE_MAP.json) aufgezeichnet:
   nicht importiert. Das erhaltene direkte H1-Artifact nach der Suppression
   unten ist Pre-Hardening und nicht kanonisch; es wird kein kanonisches
   Memcheck-, Helgrind- oder Soak-Ergebnis behauptet.
+- [PR #410](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/410)
+  (Upstream-master-Merge `8de0e0ec5b786d9a6f2d23133f63eced730b2f7d`) macht
+  Interventionen der Request-Phasen unter `satisfy any` endgültig. Der
+  Access-Phase-Checker von NGINX würde ein 401, 403 oder 407 des Connectors
+  sonst nur als eine Stimme werten und die Anfrage ausliefern, wenn `allow`,
+  `auth_basic` oder `auth_request` den Client zulässt. Unter `satisfy all`
+  wird der Status weiterhin zurückgegeben, sodass `auth_delay` für ein 401
+  aus einer Regel greift. Der Connector meldet dem Checker nie `NGX_OK` und
+  kann damit auch keinen Zugriff gewähren.
+- [PR #411](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/411)
+  (Merge `69ebc9d0b5b0928b3abc23fe230858e620cea93d`) steuert nur die
+  defensive Kontextprüfung im Request-Body-Post-Handler bei; die übrigen
+  Änderungen waren bereits vorhanden.
+- Offener [PR #421](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/421)
+  bei `34e21211287b00e885b73c3fcb70ddbba91079cc`: Auf HTTP/1.x sehen die
+  Regeln das `Transfer-Encoding`, `Connection` und bei Trailern das fehlende
+  `Content-Length`, das der spätere Chunked-Filter von NGINX erzeugt.
+- Offener [PR #423](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/423)
+  bei `44522ef29ac7489f8074f9c46f01e70cbc5376ef`: Mit `absolute_redirect on`
+  (NGINX-Standard) enthält `RESPONSE_HEADERS:Location` die absolute URL, die
+  Clients erhalten, statt des relativen Werts. Eine Regel gegen einen
+  relativen Pfad, etwa `@beginsWith /admin`, muss angepasst werden.
+
+Die Aufnahme vom 2026-11-28 wurde mit run-privaten Vorher/Nachher-Prüfungen
+für H1 und H2/TLS verifiziert; HTTP/3 wurde nicht ausgeführt. Siehe
+[CR-20261128-nginx-upstream-access-and-response-headers](../../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.de.md).
 
 Die Aufnahme ändert nicht das dokumentierte Phase-4-Result-Modell: Ein Safe
 Late Result ist `log_only` mit unverändertem sichtbarem Status, während ein

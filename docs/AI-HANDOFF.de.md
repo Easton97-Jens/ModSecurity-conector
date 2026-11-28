@@ -4,63 +4,101 @@
 
 ## Stand und Ziel
 
-PREPUBLICATION-Snapshot, **2026-11-22 UTC**. Die ausdrücklich autorisierte geprüfte Kette MRTS #7 → Framework-Pinfolge → Parent-Pinfolge einschließlich regulärer Squash-Merges am exakten Head nach geltenden Prüfungen fortsetzen. Parent-Branch: `codex/inheritance-pin-chain-20261122`; ausgewählte Basis: `60a7b74e057769503d6b4cb01b2cc9ba8da875c8`. Dieser Snapshot behauptet keinen Parent-Commit, PR oder Merge. Aktuellen HEAD, Index, Remote-Stand und Quellnachweise vor Fortsetzung abgleichen.
+Stand **2026-11-28 UTC** (Claude Code). Ziel: Upstream ModSecurity-nginx #410
+(`satisfy any`), die Kontextprüfung im Request-Body-Post-Handler aus #411 und
+die offenen Upstream-PRs #421 (von den Regeln gesehene Chunked-/
+`Connection`-Header) und #423 (von den Regeln gesehenes absolutes `Location`)
+in den Parent-NGINX-Connector übernehmen und bei jedem anderen Connector
+anwenden, bei dem derselbe Fehler besteht. Parent-Branch:
+`claude/nginx-upstream-sync-20261128`; Basis
+`48c4672dc07458411288570515bb8357f1e9e581`. Lieferziel: ein Draft-PR aus
+diesem Branch auf `Easton97-Jens/ModSecurity-conector`; vor dem Weiterarbeiten
+dessen aktuellen Head sowie CI- und Sonar-Status zurücklesen. Ein Merge ist
+nicht freigegeben.
 
-| Repository-Grenze | Beobachteter Stand |
-| --- | --- |
-| [MRTS #7](https://github.com/Easton97-Jens/MRTS/pull/7) | Review-Head `9a855b092645733ea8ff73a512aff7bfe916407e` als tatsächlicher Main `488e75388d917615feecab91650c3278b9c78b1e` gemerged; geprüfter Tree erhalten, einziger Parent `ee2174431c4edf97e66afe32558ce8454deb2397`. |
-| [Framework #187](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/187) | Review-Head `0cf20b680bef0ba5dd635f874cea1626de8bdef3` als tatsächlicher Master `b4d619127a3fbd2a4074998e874c592d693413b9` gemerged; geprüfter Tree erhalten, einziger Parent `e1964415efcd3cda11614ce13b7d34331ee0cf06`, verschachteltes MRTS `488e75388d917615feecab91650c3278b9c78b1e`. |
-| Parent | #458 erhielt `TMPDIR`; #459 übernahm bereits Framework `e1964415efcd3cda11614ce13b7d34331ee0cf06`. Diese Folgeänderung bereitet Framework `b4d619127a3fbd2a4074998e874c592d693413b9` / MRTS `488e75388d917615feecab91650c3278b9c78b1e` aus der ausgewählten Basis vor. Veröffentlichung und exakte Operator-Freigabe stehen aus. |
-
-Bei Auftragsübernahme hatte der ursprüngliche Nutzercheckout fremde `.gitignore`-Konflikte und eine parallele `Makefile`-Änderung. Dieser Auftrag änderte oder restaurierte diesen Checkout nicht. Die Arbeit läuft im isolierten Task-Worktree; vor jeder Bereinigung den aktuellen ursprünglichen Checkout-Stand erneut prüfen.
+Die vorherige Pin-Kette MRTS → Framework → Parent ist abgeschlossen: Parent
+#460 (`d21e34eb`) hat Framework `b4d619127a3fbd2a4074998e874c592d693413b9`
+integriert. Die Details stehen weiter im
+[Change Record vom 2026-11-22](../reports/audits/change-records/CR-20261122-reviewed-mrts-pin-chain.de.md).
 
 ## Relevante Komponenten und umgesetzte Arbeit
 
-MRTS ändert nur die geerbten Digests `PARENT-ARCHITECTURE-AND-BOUNDARIES` und `PARENT-COMMAND-EXECUTION`. Historische Quellpreimages wurden rekonstruiert und geprüft: Entfernung eines beispielhaften Architektur-Leselisteneintrags und Präzisierung des Starterpfads automatischer Secrets-Hooks. Dies erweitert keine Schreib-, Installations-, Authentifizierungs-, Merge- oder MCP-Berechtigung. Keine blinde Prüfsummenaktualisierung.
+- `connectors/nginx/src/ngx_http_modsecurity_access.c`:
+  `ngx_http_modsecurity_access_result()` finalisiert Interventionen der
+  Access-Phase unter `satisfy any`, gibt unter `satisfy all` weiter den Status
+  zurück und meldet `NGX_OK` als `NGX_DECLINED`;
+  `ngx_http_modsecurity_request_read()` behandelt einen fehlenden Kontext.
+- `connectors/nginx/src/ngx_http_modsecurity_header_filter.c`:
+  `ngx_http_modsecurity_chunked_outcome()` (#421) und
+  `ngx_http_modsecurity_location()` (#423).
+- Provenienz in `connectors/nginx/SOURCE_MAP.json` sowie in Origin-Map und
+  README (EN/DE); Fakten, Befehle und Laufzeitergebnisse in
+  [CR-20261128-nginx-upstream-access-and-response-headers](../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.de.md).
 
-Framework ändert zwischen `e1964415efcd3cda11614ce13b7d34331ee0cf06` und `b4d619127a3fbd2a4074998e874c592d693413b9` nur `tools/MRTS` und seinen zweisprachigen Integrationsbericht. Produkt-/Test-/Analyse-/SDK-Helfer sind in diesem Intervall unverändert. Das Inventar bleibt bei 100 Core-Fällen, 80 Selektoren und 1144 Offline-Ausnahmen. Frühere SDK-Layout-/PCRE2-Änderungen sind bereits in der Parent-Basis; diese Folgeänderung führt keinen neuen Laufzeit- oder Readerpfad ein.
-
-Der native Parent-Synchronisierer aktualisierte zwei Lock-Felder und 22 registrierte Framework-Referenzen. Kandidatenprüfung vor Synchronisation und nach exakter verschachtelter Materialisierung bestanden; native `--validate`, `--sync` und `--check` bestanden. Der anfängliche Objektverfügbarkeitsfehler nach Synchronisation bleibt als Vorbereitungsfehler erhalten und wird nicht durch Code- oder Guard-Änderung verborgen. Siehe [aktuellen Change Record](../reports/audits/change-records/CR-20261122-reviewed-mrts-pin-chain.de.md).
+Connectorübergreifende Prüfung: Apache (Phase 1 in `post_read_request`,
+Phase 2 in `fixups`), HAProxy (HTX `http_reply_and_close()`, SPOE über die
+Regelreihenfolge des Betreibers), Envoy, Traefik und lighttpd haben keinen
+gleichartigen Fehler; daher wurde kein anderer Connector-Source geändert.
 
 ## Für den PR ausgewählte Änderungen
 
-Die Auswahl umfasst Framework-Gitlink, `ci/tooling/project-versions.lock.json`, 22 registrierte `.github/workflows/`-Projektionen, `docs/AI-HANDOFF.md`, `docs/AI-HANDOFF.de.md` und das aktuelle Change-Record-Paar. Produktquellen, Testdefinitionen, generierte Messberichte und Repository-Regeln werden nicht geändert. Generierte Metadaten stammen aus `ci/tools/sync-framework-component-versions.py`; das Change-Record-Paar verwendet Vorlagen von `ci/tools/new-change-record.py`.
+Die beiden NGINX-Source-Dateien, `SOURCE_MAP.json`, Origin-Map und README
+(EN/DE), das Change-Record-Paar und dieses Handoff-Paar. Keine Änderung an
+Framework, MRTS, Gitlink, Workflows oder Common.
 
 ## Entscheidungen, verworfene Ansätze und offene Arbeit
 
-Gemeinsamen Framework-/MRTS-Vertrag erhalten: explizite `--mrts-sha`, `--expected-candidate-mrts-sha`, strikter Fünf-Schlüssel-Lock und vorhandene Toolchains. Geschützter Broker `8ae707d72f1a8acb25d239e55e28a73cbc7522b1` und geschütztes Framework `99a7985c1be92a2297b1b59208f64df6768f2cbf` bleiben unverändert. Kein Publisher, Rootbroker oder geschützter Dispatch wurde aufgerufen; kein Gate und kein administrativer Schutz wurde abgeschwächt.
-
-Der installierte Pre-Commit-Guard verlangt operatorseitige V2-Freigabe für exakten Worktree, HEAD, vollständigen gestagten Index, ausgewählten Gitlink und vollständige Framework-/MRTS-Nachweise. Das neue exakte Tupel ist nicht installiert. Private Nachweisvorbereitung autorisiert keine geschützte Installation. Konkreten Vorschlag und erforderliche Nachweise vor der Operator-Freigabefrage vorbereiten; normale Task-Branch-Auslieferung und reguläre Merges sind bereits autorisiert.
+- Die `satisfy any`-Behandlung sitzt am einzigen Handler-Ausgang statt an den
+  fünf Upstream-Aufrufstellen, weil der Parent-Handler alle Ergebnisse über
+  `ngx_http_modsecurity_request_result()` bündelt.
+- Kein Framework-Fall: Die Szenarien brauchen hostspezifische
+  NGINX-Direktiven, der I12-Pfad ist eingefroren, und die kompakte
+  Default-Suite wurde nicht erweitert. Evidence sind run-private
+  Vorher/Nachher-Prüfungen.
+- 407 wird durch die Common-Block-Status-Tabelle auf 403 normalisiert, und
+  Anfragen ohne `Host` weist der Common-Request-Mapper ab; beides ist
+  bestehende lokale Regelung und wird hier nicht geändert.
+- Offen: HTTP/3-Laufzeit; ein weiterer Abgleich, falls sich Upstream
+  #421/#423 vor dem Merge ändern; Upstream #414/#416/#417 berühren dieselben
+  Resolver.
 
 ## Ausgeführte Prüfungen und Grenzen
 
-| Umfang | Ergebnis und Grenze |
+| Bereich | Ergebnis und Grenze |
 | --- | --- |
-| MRTS am tatsächlichen Main | Vier Checks und zwei Workflows erfolgreich; vollständiges revisionsgebundenes Sonar-Gate OK, fünf Bedingungen OK, keine ignoriert; insgesamt/neu Reliability A, Security A, Maintainability A; null ungelöste/neue Issues oder Hotspots. |
-| Framework #187 am Review-Head | 17 terminale Checks: 14 erfolgreich, drei erwartete Advisory-Skips; vollständiges stabiles Sonar-Gate OK, vier zurückgegebene Bedingungen OK, keine ignoriert; insgesamt/neu Reliability A, Security A, Maintainability A; null ungelöste/neue Issues oder Hotspots. |
-| Inheritance | Ursprünglicher Validator sowohl auf privater Kandidatenkomposition als auch im tatsächlichen materialisierten Parent-Worktree bestanden: 27 Parent-/21 Framework-/12 MRTS-Einträge; keine Verstöße oder Warnungen. Der tatsächliche Worktree verwendet die obige exakte Basis und physische Framework-/MRTS-Auswahl, weiterhin uncommittet; dies bestätigt keinen künftigen Parent-Commit. |
-| Native Parent-Vorbereitung | Kandidat vorher/nachher und Synchronisierer-Validierung/-Sync/-Check alle Exit 0; unabhängiger Vergleich bestätigt ausschließlich gewöhnliche Framework-Ersetzungen in 22 Workflows, zwei geänderte Lock-Felder und unveränderte geschützte Tupel; vier vorhandene Handoff-Regressionsmethoden in 27.632s an `94ce9c76eab09420d5a58f2f9b6b412405d70cbb` bestanden, relevante Werkzeugquellen an aktueller Basis unverändert. Gestagte primäre Verifikation und vollständige native Bilingual-/Archivprüfungen bestanden vor dieser Status-Textaktualisierung; abschließende Wiederholung folgt. |
-| Gezielte Framework-Prüfungen | Lineage-/Security-Regressionen und nativer Security-Vertrag bestanden. Bindings-/Archiv-/Aktivprüfungen mit `CONNECTOR_TEST_PROFILE=parent` bestanden; Abweisung bei fehlendem Profil erhalten. Framework-Dokumentationsprüfungen vor Veröffentlichung bestanden. |
+| `SECURITY_TOOLS_AUTO=0 rtk make check-nginx-c-standards` | bestanden (C17, C23, c2y mit `-Wall -Wextra -Werror`) |
+| NGINX-1.31.8-Builds über `prepare-nginx-build.sh` | h1 und h1-h2, Fix und `origin/master`-Baseline; gepinnte libModSecurity v3.0.17 und PCRE2 aus dem Codex-Cache |
+| run-private H1-Prüfungen (39) | Fix 35/39, Baseline 20/39; die vier Abweichungen sind die Common-Regeln zu 407 und `Host` |
+| run-private H2/TLS-Prüfungen (8) | Fix 8/8, Baseline 4/8 |
+| `rtk make check-nginx-common-adoption` | schlägt mit dem gepinnten Framework fehl (Sammlungsvertrag vor #423); besteht 77/77 mit dem Framework-Branch `claude/nginx-location-contract-20261128` |
 
-Der tatsächliche Framework-Master `b4d619127a3fbd2a4074998e874c592d693413b9` hat jetzt neun terminale Checks: acht erfolgreich, einen erwarteten PR-Kontext-Skip; alle fünf Workflows bestanden. Vollständiges stabiles revisionsgebundenes Sonar-Gate OK, alle zurückgegebenen Bedingungen OK, keine ignoriert; insgesamt/neu Reliability A, Security A, Maintainability A; null Bugs, Schwachstellen oder Hotspots. Ein offener MINOR `go:S8209` bleibt an `compositeenvoy/server_test.go:756`, erstellt `2026-11-01T10:10:38`. Schlüssel, Regel, Meldung, Positionen/Flow und vollständiger Datei-Blob entsprechen Basis `e1964415efcd3cda11614ce13b7d34331ee0cf06`; sämtlicher regulärer Code ist über den Pinübergang unverändert. Der Server zählt diesen Befund auch zur New Code Period. Er ist unabhängig vorbestehend, ohne False-Positive-, Akzeptanz- oder andere Disposition; dies behauptet weder einen Master ohne Befunde noch globale Fehlerfreiheit.
-
-Native Compiler-Guide-Regenerierung mit `scripts/generate_compiler_guides.py` und vollständigem Framework-Kontext ergab Exit 0; alle 18 Ausgaben blieben bytegleich. Workflow-Dateimodi blieben ebenfalls unverändert.
-
-Native Parent-Prüfungen vor dieser Status-Textaktualisierung bestanden: vollständiger ursprünglicher Bilingual-Prüfer Exit 0 (6.739s), `ci/tools/new-change-record.py check` Exit 0 (0.865s), Synchronisierer `--verify-primary --base 60a7b74e057769503d6b4cb01b2cc9ba8da875c8 --staged` Exit 0 (1.571s) für die exakte Framework-/MRTS-Auswahl. Tatsächliche Worktree-Inheritance bestand bereits mit 27/21/12 Einträgen. Belege: `parent-final-prechecks/native-final-checks.json`. Abschließende Wiederholung nach dieser Textaktualisierung bleibt erforderlich; diese Ergebnisse qualifizieren keinen unveröffentlichten Parent-Commit.
-
-Exakte Befehle und Belege liegen unter Run-ID `20261122-readiness-continuation`, einschließlich `parent-pin-sync/commands.json` und `parent-pin-sync/candidate-after-materialization.json`. Kein aktuelles Parent-PR/Quality Gate wird behauptet. Exaktes lokales MRTS-CPython 3.14.6 fehlt; 3.14.4 wurde nicht ersatzweise verwendet. Gehostete 3.14.6-Governance-Tests verwenden isolierte Policy-Fixtures und bleiben von tatsächlicher Parent-Inheritance getrennt.
-
-Für diesen Metadatenübergang lief kein neuer Produkt-Build, keine Host-/Protokollqualifikation und keine umfassende Abnahmekampagne. H2/H3-Reader-/Executor-/Collector-/Schemapfade sind unverändert. Der [Readiness-Bericht vom 2026-11-03](../reports/audits/change-records/CR-20261103-runtime-readiness-prerequisites.de.md) ist historisch, mit älteren Revisionen und bei Arbeitsbeginn fehlenden Rohnachweisen; seine Ergebnisse nicht umetikettieren und daraus keine aktuelle Build-Wiederverwendung ableiten.
+HTTP/3, Sanitizer, Valgrind, Spezial-Smokes und Framework-Fälle liefen
+nicht. Rohergebnisse:
+`/var/tmp/codex/ModSecurity-conector/runs/nginx-upstream-sync-20261128/`.
+Die Ergebnisse der Dokumentations- und Change-Record-Prüfungen stehen im
+Change Record.
 
 ## Aus dem Repository ermittelte Start-, Build- und Testbefehle
 
-Aktuelle `AGENTS.md`, geroutete Policies, Root-`Makefile` und ausgewählte Framework-Verträge verwenden. Relevante nächste Prüfungen sind nativer Kandidatenprüfer, Synchronisierer `--check` / `--verify-primary`, Inheritance-Validierung und Dokumentationsprüfungen: `rtk make check-bilingual-docs`, `rtk make check-doc-links`, `rtk make check-variable-documentation` und `rtk bypass git diff --cached --check`. Vorgesehene Interpreter, vollständigen Framework-Kontext und externe beschreibbare Wurzeln bereitstellen. Ausgewählte neue Berichte vor Prüfungen mit Suche versionierter Git-Dokumente stagen. Beobachtete Erfolge vor der Aktualisierung sind oben erfasst; abschließende Wiederholung folgt dieser Status-Textaktualisierung.
-
-Historische Auslieferungsdetails bleiben im [Handoff-Change-Record vom 2026-11-14](../reports/audits/change-records/CR-20261114-ai-handoff-and-framework-pin.de.md) und [Security-Change-Record vom 2026-11-19](../reports/audits/change-records/CR-20261119-composite-cleanup-redirect-haproxy-rule-id.de.md). Deren alte Draft-, Pin-, Operator- und CI-Stände sind historisch. Parent #454–#456 und Framework #179–#183 sind inzwischen gemerged; sie nicht als offene Drafts fortsetzen.
+Aktuelle `AGENTS.md`, geroutete Policies, das Root-`Makefile` und das
+gepinnte Framework verwenden. Relevante Prüfungen für diese Änderung:
+`rtk make check-nginx-c-standards`, `rtk make check-bilingual-docs`,
+`rtk make check-doc-links`, `ci/tools/new-change-record.py check` und
+`rtk bypass git diff --check`. Lokale NGINX-Builds nutzen
+`modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh`
+mit run-spezifischem `BUILD_ROOT` und `MSCONNECTOR_COMMON_SRC` auf
+`common/src`.
 
 ## Nächste Schritte
 
-1. Aktuelle Parent-Basis und exakte Framework-/MRTS-Trees, Lock, Referenzen und gestagten Umfang abgleichen. Bestandene gestagte native primäre/Inheritance-/Dokumentationsprüfungen nach dieser abschließenden Status-Textaktualisierung wiederholen; Fehler und korrigierte Ergebnisse erhalten.
-2. Terminale CI und vollständiges revisionsgebundenes Quality Gate am tatsächlichen Framework-Master sind wie oben erfasst zurückgelesen, einschließlich des erhaltenen MINOR-Befunds. Vollständige Quellnachweise abschließen, exakten Operator-Freigabevorschlag vorbereiten und dessen gesondert nötige Installationsfreigabe einholen; vorhandene Guards erhalten.
-3. Normalen Parent-Commit und vorhandenen oder neuen Task-PR mit wahrheitsgemäßer EN/DE-Beschreibung erstellen. Dessen Checks am exakten Head, Reviews, Gespräche und vollständiges geltendes Sonar-Gate vor dem autorisierten regulären Squash-Merge prüfen; resultierenden Master und tatsächliches Commitpaar zurücklesen.
-4. Übergabe und erhaltenen Abschlussbericht mit beobachteter Veröffentlichung, Merge und Prüfergebnissen aktualisieren. Fremde Arbeitsbereichsänderungen und historische Nachweise erhalten; ausschließlich eigene Prozesse und entbehrliche Laufartefakte bereinigen.
+1. Der begleitende Framework-Draft-PR aus `claude/nginx-location-contract-20261128`
+   muss gemergt sein (separate Framework-Freigabe), bevor Parent-Lint bestehen
+   kann. Danach den Framework-Gitlink in diesem Branch mit dem nativen
+   Synchronizer `ci/tools/sync-framework-component-versions.py` als
+   Folge-Commit aktualisieren.
+2. Head, CI-Checks, Reviews und Sonar-Quality-Gate des Draft-PR zu diesem
+   Branch zurücklesen; nur task-eigene Befunde mit Folge-Commits beheben.
+3. Falls sich Upstream #421 oder #423 vor dem Merge ändern, ihre finalen
+   Heads mit `connectors/nginx/SOURCE_MAP.json` vergleichen und erneut
+   abgleichen.
+4. Optional: HTTP/3-Laufzeitprüfung mit dem Profil `h1-h2-h3-quic`.
