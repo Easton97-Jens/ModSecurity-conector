@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@987cd75434a7fd46d18b5140cc35e45ec36a57c7
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@445bb43477db43d096f5ef21961aaca5266f67a5
         with:
-          framework-revision: 987cd75434a7fd46d18b5140cc35e45ec36a57c7
+          framework-revision: 445bb43477db43d096f5ef21961aaca5266f67a5
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@987cd75434a7fd46d18b5140cc35e45ec36a57c7
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@445bb43477db43d096f5ef21961aaca5266f67a5
         with:
-          framework-revision: 987cd75434a7fd46d18b5140cc35e45ec36a57c7
+          framework-revision: 445bb43477db43d096f5ef21961aaca5266f67a5
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@987cd75434a7fd46d18b5140cc35e45ec36a57c7
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@445bb43477db43d096f5ef21961aaca5266f67a5
         with:
-          framework-revision: 987cd75434a7fd46d18b5140cc35e45ec36a57c7
+          framework-revision: 445bb43477db43d096f5ef21961aaca5266f67a5

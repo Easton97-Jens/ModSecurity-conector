@@ -7,6 +7,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdatomic.h>
 #include <string.h>
 
 static const char *const traefik_original_uri_headers[] = {
@@ -15,7 +16,9 @@ static const char *const traefik_original_uri_headers[] = {
 };
 
 static msconnector_traefik_forwardauth_response_companion traefik_response_companion;
-static int traefik_response_companion_ready;
+/* The provenance listener may confirm a handle on a different thread from
+ * the authorization worker that initializes the companion. */
+static atomic_int traefik_response_companion_ready;
 
 static const char *traefik_response_companion_socket_path(void)
 {
@@ -39,7 +42,8 @@ static int traefik_handoff_response_companion(
     if (runtime == NULL || companion == NULL) {
         return 0;
     }
-    if (!traefik_response_companion_ready) {
+    if (!atomic_load_explicit(&traefik_response_companion_ready,
+            memory_order_acquire)) {
         if (!msconnector_traefik_forwardauth_response_companion_init(companion,
                 traefik_response_companion_socket_path(),
                 MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_TTL_MS)) {
@@ -50,7 +54,8 @@ static int traefik_handoff_response_companion(
                 msconnector_runtime_total_header_limit(runtime))) {
             return 0;
         }
-        traefik_response_companion_ready = 1;
+        atomic_store_explicit(&traefik_response_companion_ready, 1,
+            memory_order_release);
     }
     if (!msconnector_response_companion_transport_ensure_started(
             &companion->transport, &companion->runtime_transactions,
@@ -73,7 +78,8 @@ static int traefik_shutdown_response_companion(void *userdata,
 {
     msconnector_traefik_forwardauth_response_companion *companion = userdata;
 
-    if (companion == NULL || !traefik_response_companion_ready) {
+    if (companion == NULL || !atomic_load_explicit(
+            &traefik_response_companion_ready, memory_order_acquire)) {
         return 1;
     }
     if (companion->transport_ready &&
@@ -96,7 +102,8 @@ static int traefik_confirm_response_companion(void *userdata,
     const char *response_handle, msconnector_error *error)
 {
     msconnector_traefik_forwardauth_response_companion *companion = userdata;
-    return companion != NULL && traefik_response_companion_ready &&
+    return companion != NULL && atomic_load_explicit(
+            &traefik_response_companion_ready, memory_order_acquire) &&
         msconnector_runtime_response_companion_confirm_preclaim(
             &companion->runtime_transactions, response_handle, error);
 }

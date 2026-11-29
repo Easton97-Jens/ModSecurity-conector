@@ -122,6 +122,14 @@ profile-specific observations do not promote ext_authz or arbitrary deployments.
   `config/envoy-ext-proc-streaming.yaml.in` is its non-promoted streamed-mode
   template.
 
+The ext_proc bridge serializes phases of one transaction while independent
+streams can evaluate concurrently. Its engine mutex protects only short
+registration and lifetime checks. The ext_authz service also permits parallel
+request evaluation; a short callback gate protects lazy response-companion
+setup and trusted handoff. Common Runtime serializes its shared event chain.
+These source-level properties do not establish host throughput or timeout
+behavior without a matching Envoy runtime run.
+
 The older `envoy_bridge` CLI remains a local decision self-test. It is not used
 by the `ext_authz` service and is not runtime evidence.
 

@@ -135,12 +135,19 @@ status; an earlier phase's rule correlation must not be inherited.
 A live handoff records <code>handed_off</code> until the trusted observer
 atomically claims it for P3; only then can companion-only P3/P4 advance the
 FSM. Registry locks protect only short ownership changes, not native engine
-work. Common Runtime serializes its shared native engine and integrity-chain
-event state independently. Active sessions retain stable storage until terminal
-cleanup and release their admission reservation exactly once. Pending expiry
-cannot reclaim an active session while native processing uses it. Shutdown
-requires active observers to quiesce before draining pending handoffs. The
-private <code>MRC1</code> UDS protocol
+work. Independent transactions evaluate concurrently against the immutable
+loaded engine and rules. A blocking mutex protects only the shared JSONL sink
+and integrity hash chain; fallback transaction IDs use an atomic counter.
+Each adapter serializes calls on one transaction and drains them before
+destroying the runtime. Active sessions retain stable storage until terminal
+cleanup. CLAIM releases the pending reservation while retaining the bounded
+active slot, which is released once at cleanup. An expired entry already leased
+to a companion remains owned by that session: a duplicate CLAIM or pending
+expiry cannot detach or free it during native processing. Unleased entries may
+expire and be detached before native cleanup; their owner handles release or
+cancel even after shutdown closes admission. Shutdown refuses to free an in-use
+entry and requires active observers to quiesce before draining pending handoffs.
+The private <code>MRC1</code> UDS protocol
 uses a fixed 12-byte frame header, bounded frames, a required first
 <code>CLAIM</code>, P3 headers, monotonic commit, bounded P4 chunks, one EOS,
 then outcome and release/cancel. It carries only the opaque handle at CLAIM.

@@ -133,6 +133,15 @@ Beobachtungen stufen weder ext_authz noch beliebige Deployments hoch.
   `config/envoy-ext-proc-streaming.yaml.in` ist die nicht hochgestufte
   Streaming-Modus-Vorlage.
 
+Die ext_proc-Bridge serialisiert Phasen derselben Transaktion, während
+unabhängige Streams gleichzeitig ausgewertet werden können. Ihr Engine-Mutex
+schützt nur kurze Registrierungs- und Lebensdauerprüfungen. Auch der
+ext_authz-Dienst erlaubt parallele Request-Auswertung; eine kurze Callback-
+Sperre schützt das verzögerte Response-Companion-Setup und den Trusted-
+Handoff. Die Common Runtime serialisiert ihre gemeinsame Event-Chain. Diese
+Quellcode-Eigenschaften belegen Durchsatz oder Timeout-Verhalten auf einem
+Envoy-Host erst mit einem passenden Runtime-Lauf.
+
 Die ältere `envoy_bridge`-CLI bleibt ein lokaler Entscheidungs-Selbsttest. Sie
 wird nicht vom `ext_authz`-Dienst verwendet und ist kein Laufzeitnachweis.
 

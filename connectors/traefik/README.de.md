@@ -177,6 +177,13 @@ bleibt auf 32 begrenzt. `--max-connections N` ist eine positive, explizite
 One-shot-Grenze für kontrollierte Tests; nach N erfolgreich gestarteten
 Worker-Verbindungen führt der Dienst sein normales Listener-/Worker-Cleanup
 aus und beendet sich.
+
+Jeder native UDS-Worker besitzt eine Transaktion. Worker können unabhängige
+Transaktionen gleichzeitig auswerten; nur die gemeinsame Integrity-Chain-
+Eventausgabe bleibt innerhalb der Common Runtime serialisiert. Das Worker-
+Limit steuert die Zulassung, garantiert aber weder Durchsatz noch Latenz. Auch
+der forwardAuth-Dienst wertet unabhängige Anfragen gleichzeitig aus und behält
+eine kurze Callback-Sperre für Trusted Binding und Response-Companion-Setup.
 `src/traefik_engine_protocol.h` ergänzen einen persistenten lokalen
 Unix-Domain-Socket-Common/libmodsecurity-Dienst für die Yaegi-kompatible
 Go-Bridge. Er verwendet begrenzte Metadaten-/Chunk-Frames sowie explizite

@@ -149,6 +149,13 @@ worker count does not grow without bound, and the listen backlog remains 32.
 tests; after N successfully started worker connections it performs its normal
 listener/worker cleanup and exits.
 
+Each native UDS worker owns one transaction. Workers may evaluate distinct
+transactions concurrently; only shared integrity-chained event output remains
+serialized inside Common Runtime. The worker bound controls admission, not a
+guaranteed throughput or latency target. The forwardAuth service likewise
+evaluates independent requests concurrently and retains a short callback gate
+for trusted binding and response-companion setup.
+
 ```sh
 TRAEFIK_ENGINE_SOCKET_TEST_PARENT=/absolute/private/short-socket-parent \
 MODSECURITY_INCLUDE_DIR=/local/include \
