@@ -3081,7 +3081,7 @@ static int append_response_body_to_engine(
     size_t append_size,
     msconnector_error *error,
     int companion) {
-    msconnector_runtime *runtime = transaction_mutable_runtime(transaction);
+    const msconnector_runtime *runtime = transaction_mutable_runtime(transaction);
     int appended;
 
     if (append_size == 0U || runtime->config.enable != MSCONNECTOR_BOOL_ON ||
@@ -3215,7 +3215,7 @@ static int finish_response_body_in_engine(
     msconnector_decision *decision,
     msconnector_error *error,
     int companion) {
-    msconnector_runtime *runtime = transaction_mutable_runtime(transaction);
+    const msconnector_runtime *runtime = transaction_mutable_runtime(transaction);
     int finished;
 
     if (runtime->config.enable != MSCONNECTOR_BOOL_ON ||
@@ -4122,20 +4122,19 @@ int msconnector_runtime_response_companion_claim_handle(
         /* A leased entry belongs to its active transport session even if its
          * TTL elapsed inside a native phase. Only that owner may terminate it;
          * another CLAIM must not detach/free a transaction still in use. */
-        if (entry->in_use || entry->transport_claimed) {
-            break;
-        }
-        if (entry->expires_at_ms <= now_ms) {
-            detached = *entry;
-            response_companion_clear_entry(entry);
-        } else {
-            entry->in_use = 1;
-            entry->transport_claimed = 1;
-            entry->expires_at_ms = now_ms + entry->ttl_ms;
-            session->registry = registry;
-            session->entry = entry;
-            session->active = 1;
-            matched = 1;
+        if (!entry->in_use && !entry->transport_claimed) {
+            if (entry->expires_at_ms <= now_ms) {
+                detached = *entry;
+                response_companion_clear_entry(entry);
+            } else {
+                entry->in_use = 1;
+                entry->transport_claimed = 1;
+                entry->expires_at_ms = now_ms + entry->ttl_ms;
+                session->registry = registry;
+                session->entry = entry;
+                session->active = 1;
+                matched = 1;
+            }
         }
         break;
     }

@@ -1117,7 +1117,7 @@ static void authorization_response_set_decision(
 }
 
 static int authorization_stream_request_body(
-    authorization_service *service, const authorization_connection *connection,
+    const authorization_service *service, const authorization_connection *connection,
     const parsed_http_request *parsed, msconnector_runtime_transaction *transaction,
     msconnector_decision *decision, msconnector_error *error) {
     unsigned char scratch[16384];
