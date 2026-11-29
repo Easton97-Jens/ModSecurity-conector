@@ -19,8 +19,14 @@ For P4, the sidecar uses one bounded response chunk at a time: it appends that
 chunk once to Common/libModSecurity and forwards it immediately to the client;
 only response EOS invokes the final P4 decision. After a committed prefix,
 Safe records `log_only` and continues, while Strict shuts down the client
-connection. This is sidecar component behavior, not a native body-hook claim
-for the unmodified Stock lighttpd process.
+connection. With the selected fixed `Content-Length` transport, every declared
+entity byte can already have reached the client before that decision. A late
+Strict match can therefore yield the original `200`, the complete entity and
+EOF. Ordinary completion also uses `Connection: close` and socket shutdown.
+The EOF alone cannot distinguish those outcomes. Qualification correlates the
+P4 decision, executed host action, sent bytes and client completion time.
+Stock host qualification additionally requires a real backend run in the
+intended service context.
 
 The unmodified native Stock module route (`stock-lighttpd`) is retained only as
 an explicit noncanonical P1/P3 compatibility translation. It has no safe body
@@ -208,30 +214,43 @@ occur later, so their retries cannot re-submit the entity range. This is
 incremental body ingestion with end-of-stream Phase-4 evaluation; it is not a
 claim that rules run per chunk.
 
-The selected scope does not assert gzip/br, HTTP/2, or every file/zero-copy
-output route. The current harness does not execute streaming P4 traffic, and
-there is no real-client proof of a visible safe result, a precommit deny,
-first-byte delivery, or a strict connection abort. The source path records a
-late Safe rule intervention after healthy P4 completion as `log_only`.
-Native Reject and technical/API/audit failures are excluded; optional event
-logging failure alone does not abort the response or replace native
-audit/cleanup. The [shared transaction contract](../../common/docs/transaction-phase-contract.md#optional-late-safe-rule-events)
-defines that exception. Off preserves native handling without the additional
-late policy. The patched ABI defines `PLUGIN_BODY_HOOK_ABORT`,
-but the current committed-Strict branch logs `NOT EXECUTED` and returns
-`PLUGIN_BODY_HOOK_CONTINUE`; it does not establish a transport abort. The shared
-runtime rejects Strict at adapter activation because this profile does not
-declare a Strict post-commit action. Client-visible abort and follow-up-health
-evidence is still missing. Accordingly the checked-in Phase-4-related capability
-states remain `not_implemented` for the selected evidence profile.
+The selected patched scope covers HTTP/1.1 identity entity output. Safe records
+late rule interventions as `log_only`. Off preserves native handling.
+A native response-body-limit Reject after commit uses the H1 abort helper in
+both Safe and Strict; it is never downgraded to a late rule log-only event.
+Technical/API/audit failures retain their failure paths. The
+[shared transaction contract](../../common/docs/transaction-phase-contract.md#optional-late-safe-rule-events)
+defines the optional Safe event logging exception.
 
-This is an evidence boundary, not a statement that lighttpd can never support
-response-body processing. Phase-4 cases remain unverified (or are omitted by
-capability selection) until a real host run supplies the missing client and
-transport artifacts; they must not be called `UNSUPPORTED` without an
-architecture proof. There is consequently no client-verified Phase-4
-original/requested/visible status split, late action, or connection-abort
-evidence to report yet.
+The current source adds `http_chunk_msconnector_abort_response()` to the patched
+host. After irreversible output it discards queued unsent bytes, preserves the
+actual sent-byte counters, disables keep-alive and suppresses final chunk
+framing through the native backend error path. The module records the executed
+abort action and returns `PLUGIN_BODY_HOOK_ABORT`. Strict requires
+`response_body_mode=streaming`. The helper is an additive export within the
+existing ABI v2 layout. Current modules require that export at load time.
+Rebuild the patched host and module together. Source and build checks establish
+the mechanism. A bounded native H1 diagnostic with synchronized fixed
+`Content-Length` output observed Safe `200` with 49/49 bytes and `log_only`,
+Strict `200` with 21/49 bytes and `abort_connection`, and a healthy `200` follow-up.
+P1–P3 and compact precommit P4 denials returned `403`.
+Candidate4 also exercised an explicit native response-body-limit Reject:
+both Safe and Strict ended after 65535/65537 declared bytes with a correlated
+`body_limit` deny and host `abort_connection`; the follow-up returned `200`.
+The client prefix preceded release of the upstream tail, and no reset
+`phase_sequence` error appeared. This task-local synthetic
+diagnostic does not qualify the canonical Framework lifecycle or the real Stock
+host. Existing capability evidence retains its original revision binding. The capability
+manifest labels the H1/P4 mechanisms `implemented_not_asserted` pending canonical
+qualification; this is no supported or verified capability promotion.
+
+Both routes select HTTP/1.1 for qualification. Stock HTTP/2 would require a separate
+stream-capable traffic path with framing, flow control and cancellation handling.
+Patched HTTP/2 requires an admitted TLS-H2 build and a native stream hook with
+stream-specific intervention. Each route requires an explicit product decision
+and its own P1–P4, progressive-delivery, concurrent-stream and recovery evidence.
+The current H1 work makes no H2 support commitment. gzip/br and unexamined
+file/zero-copy output require their own contracts and evidence.
 
 The existing Phase-1 header deny is separate evidence.  Events and reports
 remain metadata-only and never include a response-body payload.

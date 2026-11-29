@@ -88,11 +88,24 @@ contract, not a fault-injection runtime claim.
 | --- | --- |
 | Response-body hook | Patched identity entity-body source path exists |
 | Safe policy result | Preserve visible response and record conservative <code>log_only</code> behavior |
-| Strict result | Explicitly not executed without a client-validated host abort primitive |
+| Strict result | Additive H1 host abort helper discards unsent queue data and selects native connection completion; bounded native H1 diagnostic observed 21/49 bytes and healthy follow-up; canonical qualification pending |
+| Native response limit Reject | Postcommit abort in Safe and Strict; bounded Candidate4 H1 diagnostic observed 65535/65537 bytes, correlated `body_limit` and host `abort_connection`, and healthy follow-up; canonical qualification pending |
 | Streaming/limits | Requires a real selected host/client artifact for promotion |
 
 gzip/br, HTTP/2, unexamined file/zero-copy output, short-write fault injection,
 and unselected buffering modes are outside the selected contract.
+
+The selected Stock sidecar forwards all fixed `Content-Length` entity bytes
+before its EOS decision. A late Strict match can yield `200`, a complete entity
+and EOF. Ordinary completion also closes the connection. Qualification must
+correlate the rule, host action, byte count and client completion. Patched Strict
+requires `response_body_mode=streaming` and a host exporting
+`http_chunk_msconnector_abort_response()` alongside its matching module.
+
+Both routes currently select H1. Stock H2 needs a separate stream-capable traffic
+path. Patched H2 needs an admitted TLS-H2 build and native stream intervention.
+Each requires an explicit product decision and complete route-specific H2
+qualification.
 
 ## Testing and evidence
 
