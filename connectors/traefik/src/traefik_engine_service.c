@@ -76,7 +76,8 @@ typedef struct traefik_engine_response_input {
 
 typedef struct traefik_engine_service {
     msconnector_runtime *runtime;
-    pthread_mutex_t runtime_lock;
+    /* Each session is owned by one worker. Shared runtime events synchronize
+     * inside Common; this gate covers worker admission and final teardown. */
     pthread_mutex_t worker_lock;
     pthread_cond_t workers_idle;
     size_t worker_count;
@@ -902,30 +903,21 @@ static int traefik_engine_record_host_outcome(traefik_engine_session *session,
         !session->pending_result.pending_disruptive) {
         return 0;
     }
-    if (session->service == NULL ||
-        pthread_mutex_lock(&session->service->runtime_lock) != 0) {
+    if (session->service == NULL) {
         return 0;
     }
     success = msconnector_runtime_transaction_record_host_action(
         session->transaction, &session->pending_decision, actual_action,
         visible_http_status, transport_result, 0, error);
-    (void)pthread_mutex_unlock(&session->service->runtime_lock);
     return success;
 }
 
 static void traefik_engine_session_destroy(traefik_engine_session *session)
 {
-    traefik_engine_service *service;
-
     if (session == NULL || session->transaction == NULL) {
         return;
     }
-    service = session->service;
-    if (service != NULL &&
-        pthread_mutex_lock(&service->runtime_lock) == 0) {
-        msconnector_runtime_transaction_destroy(&session->transaction);
-        (void)pthread_mutex_unlock(&service->runtime_lock);
-    }
+    msconnector_runtime_transaction_destroy(&session->transaction);
     session->destroyed = 1;
 }
 
@@ -946,8 +938,7 @@ static int traefik_engine_handle_begin(traefik_engine_session *session,
     }
     msconnector_error_init(&error);
     service = session->service;
-    if (service == NULL ||
-        pthread_mutex_lock(&service->runtime_lock) != 0) {
+    if (service == NULL) {
         traefik_engine_request_input_free(&input);
         *result_code = TRAEFIK_ENGINE_PROTOCOL_RESULT_INTERNAL;
         return -1;
@@ -955,7 +946,6 @@ static int traefik_engine_handle_begin(traefik_engine_session *session,
     success = msconnector_runtime_transaction_begin_request_stream(service->runtime,
         &input.request, input.host_request_id, &session->transaction, decision,
         &error);
-    (void)pthread_mutex_unlock(&service->runtime_lock);
     traefik_engine_request_input_free(&input);
     if (success != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
@@ -983,14 +973,12 @@ static int traefik_engine_handle_request_chunk(traefik_engine_session *session,
         return 0;
     }
     msconnector_error_init(&error);
-    if (session->service == NULL ||
-        pthread_mutex_lock(&session->service->runtime_lock) != 0) {
+    if (session->service == NULL) {
         *result_code = TRAEFIK_ENGINE_PROTOCOL_RESULT_INTERNAL;
         return -1;
     }
     success = msconnector_runtime_transaction_append_request_body_chunk(
         session->transaction, frame->payload, frame->payload_size, &error);
-    (void)pthread_mutex_unlock(&session->service->runtime_lock);
     traefik_engine_set_allow_phase(decision, MSCONNECTOR_PHASE_REQUEST_BODY);
     if (success != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
@@ -1020,14 +1008,12 @@ static int traefik_engine_handle_request_eos(traefik_engine_session *session,
         return 0;
     }
     msconnector_error_init(&error);
-    if (session->service == NULL ||
-        pthread_mutex_lock(&session->service->runtime_lock) != 0) {
+    if (session->service == NULL) {
         *result_code = TRAEFIK_ENGINE_PROTOCOL_RESULT_INTERNAL;
         return -1;
     }
     success = msconnector_runtime_transaction_finish_request_body(
         session->transaction, decision, &error);
-    (void)pthread_mutex_unlock(&session->service->runtime_lock);
     if (success != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
         return -1;
@@ -1055,8 +1041,7 @@ static int traefik_engine_handle_response_headers(
         return 0;
     }
     msconnector_error_init(&error);
-    if (session->service == NULL ||
-        pthread_mutex_lock(&session->service->runtime_lock) != 0) {
+    if (session->service == NULL) {
         traefik_engine_response_input_free(&input);
         *result_code = TRAEFIK_ENGINE_PROTOCOL_RESULT_INTERNAL;
         return -1;
@@ -1064,7 +1049,6 @@ static int traefik_engine_handle_response_headers(
     success = msconnector_runtime_transaction_process_response_headers(
         session->transaction, &input.response, decision, &error);
     response_status = input.response.status;
-    (void)pthread_mutex_unlock(&session->service->runtime_lock);
     traefik_engine_response_input_free(&input);
     if (success != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
@@ -1093,14 +1077,12 @@ static int traefik_engine_handle_response_chunk(traefik_engine_session *session,
         return 0;
     }
     msconnector_error_init(&error);
-    if (session->service == NULL ||
-        pthread_mutex_lock(&session->service->runtime_lock) != 0) {
+    if (session->service == NULL) {
         *result_code = TRAEFIK_ENGINE_PROTOCOL_RESULT_INTERNAL;
         return -1;
     }
     success = msconnector_runtime_transaction_append_response_body_chunk(
         session->transaction, frame->payload, frame->payload_size, &error);
-    (void)pthread_mutex_unlock(&session->service->runtime_lock);
     traefik_engine_set_allow_phase(decision, MSCONNECTOR_PHASE_RESPONSE_BODY);
     if (success != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
@@ -1126,14 +1108,12 @@ static int traefik_engine_handle_response_eos(traefik_engine_session *session,
         return 0;
     }
     msconnector_error_init(&error);
-    if (session->service == NULL ||
-        pthread_mutex_lock(&session->service->runtime_lock) != 0) {
+    if (session->service == NULL) {
         *result_code = TRAEFIK_ENGINE_PROTOCOL_RESULT_INTERNAL;
         return -1;
     }
     success = msconnector_runtime_transaction_finish_response_body(
         session->transaction, decision, &error);
-    (void)pthread_mutex_unlock(&session->service->runtime_lock);
     if (success != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
         return -1;
@@ -1174,15 +1154,13 @@ static int traefik_engine_handle_response_commit(traefik_engine_session *session
         (session->response_body_started && !body_started)) {
         return 0;
     }
-    if (session->service == NULL ||
-        pthread_mutex_lock(&session->service->runtime_lock) != 0) {
+    if (session->service == NULL) {
         *result_code = TRAEFIK_ENGINE_PROTOCOL_RESULT_INTERNAL;
         return -1;
     }
     msconnector_error_init(&error);
     success = msconnector_runtime_transaction_set_response_commit_state_checked(
         session->transaction, headers_sent != 0U, body_started != 0U, &error);
-    (void)pthread_mutex_unlock(&session->service->runtime_lock);
     if (success != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
         return -1;
@@ -1208,13 +1186,11 @@ static int traefik_engine_handle_finish(traefik_engine_session *session,
         return 0;
     }
     msconnector_error_init(&error);
-    if (session->service == NULL ||
-        pthread_mutex_lock(&session->service->runtime_lock) != 0) {
+    if (session->service == NULL) {
         *result_code = TRAEFIK_ENGINE_PROTOCOL_RESULT_INTERNAL;
         return -1;
     }
     success = msconnector_runtime_transaction_finish(session->transaction, &error);
-    (void)pthread_mutex_unlock(&session->service->runtime_lock);
     traefik_engine_set_allow_phase(decision, MSCONNECTOR_PHASE_LOGGING);
     if (success != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
@@ -1398,9 +1374,6 @@ static void traefik_engine_record_transport_failure(
         return;
     }
     msconnector_error_init(&error);
-    if (pthread_mutex_lock(&session->service->runtime_lock) != 0) {
-        return;
-    }
     if (cause == 0 || cause == ECONNRESET || cause == EPIPE) {
         (void)msconnector_runtime_transaction_cancel(session->transaction, 0, &error);
     } else if (cause == ETIMEDOUT) {
@@ -1410,7 +1383,6 @@ static void traefik_engine_record_transport_failure(
             cause == EPROTO ? MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL :
                 MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR, &error);
     }
-    (void)pthread_mutex_unlock(&session->service->runtime_lock);
 }
 
 static int traefik_engine_process_frame(traefik_engine_session *session,
@@ -1472,7 +1444,6 @@ static void traefik_engine_finalize_service(traefik_engine_service *service)
     msconnector_runtime_destroy(&service->runtime);
     (void)pthread_cond_destroy(&service->workers_idle);
     (void)pthread_mutex_destroy(&service->worker_lock);
-    (void)pthread_mutex_destroy(&service->runtime_lock);
     free(service->worker_slots);
     free(service);
 }
@@ -2055,19 +2026,16 @@ static traefik_engine_service *traefik_engine_create_service_state(
         : max_workers;
     if (service->max_workers > TRAEFIK_ENGINE_HARD_MAX_WORKERS ||
         !traefik_engine_check_config(config_path) ||
-        !traefik_engine_path_is_absolute(socket_path) ||
-        pthread_mutex_init(&service->runtime_lock, NULL) != 0) {
+        !traefik_engine_path_is_absolute(socket_path)) {
         free(service);
         return NULL;
     }
     if (pthread_mutex_init(&service->worker_lock, NULL) != 0) {
-        (void)pthread_mutex_destroy(&service->runtime_lock);
         free(service);
         return NULL;
     }
     if (pthread_cond_init(&service->workers_idle, NULL) != 0) {
         (void)pthread_mutex_destroy(&service->worker_lock);
-        (void)pthread_mutex_destroy(&service->runtime_lock);
         free(service);
         return NULL;
     }
@@ -2076,7 +2044,6 @@ static traefik_engine_service *traefik_engine_create_service_state(
     if (service->worker_slots == NULL) {
         (void)pthread_cond_destroy(&service->workers_idle);
         (void)pthread_mutex_destroy(&service->worker_lock);
-        (void)pthread_mutex_destroy(&service->runtime_lock);
         free(service);
         return NULL;
     }
