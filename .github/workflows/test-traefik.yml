@@ -19,6 +19,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-traefik/traefik-contract@801389bfc7973d771b32be758c2babe19a7c92f0
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-traefik/traefik-contract@445bb43477db43d096f5ef21961aaca5266f67a5
         with:
-          framework-revision: 801389bfc7973d771b32be758c2babe19a7c92f0
+          framework-revision: 445bb43477db43d096f5ef21961aaca5266f67a5
