@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@b4d619127a3fbd2a4074998e874c592d693413b9
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
         with:
-          framework-revision: b4d619127a3fbd2a4074998e874c592d693413b9
+          framework-revision: 3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@b4d619127a3fbd2a4074998e874c592d693413b9
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
         with:
-          framework-revision: b4d619127a3fbd2a4074998e874c592d693413b9
+          framework-revision: 3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@b4d619127a3fbd2a4074998e874c592d693413b9
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
         with:
-          framework-revision: b4d619127a3fbd2a4074998e874c592d693413b9
+          framework-revision: 3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
