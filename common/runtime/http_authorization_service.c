@@ -2071,14 +2071,8 @@ int msconnector_http_authorization_service_main_with_trusted_binding(
     }
     if (!msconnector_runtime_set_transaction_profile(runtime,
             profile->transaction_profile)) {
-        if (msconnector_runtime_phase4_mode(runtime) == MSCONNECTOR_PHASE4_MODE_STRICT &&
-            profile->transaction_profile->strict_post_commit_action == 0) {
-            (void)fprintf(stderr, "%s authorization route does not support phase4_mode=strict\n",
-                profile->connector_name);
-        } else {
-            (void)fprintf(stderr, "%s transaction-profile setup failed\n",
-                profile->connector_name);
-        }
+        (void)fprintf(stderr, "%s transaction-profile setup failed\n",
+            profile->connector_name);
         msconnector_runtime_destroy(&runtime);
         return 1;
     }

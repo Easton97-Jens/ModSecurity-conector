@@ -37,6 +37,8 @@ For B4, the classic Envoy profile uses the HTTP request target for URI inspectio
 - The built binary returned 0 for `--check-config` in `off` and `safe`, and 1 for `strict`. The Strict `--serve` check returned 1 with the profile rejection while the test held the requested port.
 - The native Framework `run_envoy_connector_runtime.sh` ran with explicit Framework root, private socket directory, the Safe response-phase fixture and the newly built service. Exit 0.
 
+The follow-up uses the existing profile-admission diagnostic without an additional runtime accessor. The pinned Framework's standalone authorization timeout checks for incomplete headers and body both linked and passed.
+
 ## Security impact
 
 An unsupported Strict setting fails closed before traffic. The independent admission check binds the reported failure to profile support before listener setup. Existing private UDS and fail-closed host controls were exercised by the Safe smoke.

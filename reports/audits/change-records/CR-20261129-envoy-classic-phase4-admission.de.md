@@ -37,6 +37,8 @@ Für B4 verwendet das klassische Envoy-Profil das HTTP-Request-Target zur URI-Pr
 - Das gebaute Binary lieferte bei `--check-config` für `off` und `safe` Exit 0, für `strict` Exit 1. Der Strict-`--serve`-Aufruf meldete die Profilablehnung mit Exit 1, während der Test den angeforderten Port hielt.
 - Der native Framework-Runner `run_envoy_connector_runtime.sh` lief mit explizitem Framework-Root, privatem Socketverzeichnis, Safe-Response-Fixture und neu gebautem Dienst. Exit 0.
 
+Der Folgepatch verwendet die bestehende Diagnose der Profilzulassung ohne zusätzlichen Runtime-Aufruf. Beide separaten Autorisierungs-Timeout-Tests des gepinnten Frameworks für unvollständige Header und Body wurden erfolgreich gelinkt und bestanden.
+
 ## Security-Auswirkung
 
 Ein nicht unterstützter Strict-Wert scheitert vor Verkehr mit geschlossener Fehlerbehandlung. Die unabhängige Zulassungsprüfung bindet den Fehler an die Profilfähigkeit vor der Listener-Erstellung. Der Safe-Smoke prüfte die vorhandenen privaten UDS- und Fail-closed-Hostkontrollen.
