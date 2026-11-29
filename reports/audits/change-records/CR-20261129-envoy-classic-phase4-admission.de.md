@@ -43,6 +43,8 @@ Der Folgepatch verwendet die bestehende Diagnose der Profilzulassung ohne zusät
 
 Ein nicht unterstützter Strict-Wert scheitert vor Verkehr mit geschlossener Fehlerbehandlung. Die unabhängige Zulassungsprüfung bindet den Fehler an die Profilfähigkeit vor der Listener-Erstellung. Der Safe-Smoke prüfte die vorhandenen privaten UDS- und Fail-closed-Hostkontrollen.
 
+Der HTTP-Autorisierungseinstieg meldet Fehler beim Erzeugen der Runtime mit festen Diagnosen. Die Meldung nennt den Adapter und die Fehlerphase.
+
 ## Runtime-Evidence
 
 Der Safe-Host lieferte 200 für Allow, 403 für P1 und P3 sowie 200 für P4 mit korrelierten Response-Phasenereignissen. Der UDS-Preflight bestand und der Harness beendete seine Prozesse. Der Smoke führt `response_body_verified=false` und `production_ready=false`. Die genaue lokale Lauf-ID lautet `e06-final.uMbjXZjm`.

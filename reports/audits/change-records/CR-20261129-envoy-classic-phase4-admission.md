@@ -43,6 +43,8 @@ The follow-up uses the existing profile-admission diagnostic without an addition
 
 An unsupported Strict setting fails closed before traffic. The independent admission check binds the reported failure to profile support before listener setup. Existing private UDS and fail-closed host controls were exercised by the Safe smoke.
 
+The HTTP authorization entry point emits fixed runtime-creation diagnostics. The diagnostic identifies the adapter and the failure stage.
+
 ## Runtime evidence
 
 The Safe host returned 200 for allow, 403 for P1 and P3, and 200 for P4 with correlated response-phase events. The UDS preflight passed and the harness stopped its processes. The smoke retains `response_body_verified=false` and `production_ready=false`. The exact local run is `e06-final.uMbjXZjm`.

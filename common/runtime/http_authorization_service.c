@@ -2047,7 +2047,6 @@ int msconnector_http_authorization_service_main_with_trusted_binding(
     const msconnector_http_authorization_trusted_binding *binding) {
     authorization_cli cli;
     msconnector_runtime *runtime = NULL;
-    char error[AUTH_ERROR_SIZE];
     if ((binding != NULL && (binding->claim == NULL || binding->token_header == NULL ||
             binding->token_header[0] == '\0')) ||
         !validate_profile(profile) || !parse_cli(argc, argv, &cli)) {
@@ -2055,11 +2054,10 @@ int msconnector_http_authorization_service_main_with_trusted_binding(
         return 2;
     }
     cli.trusted_binding = binding;
-    error[0] = '\0';
     if (!msconnector_runtime_create(profile->connector_name, cli.config_path,
-            &runtime, error, sizeof(error))) {
-        (void)fprintf(stderr, "%s %s: %s\n", profile->connector_name,
-            cli.check_config ? "config invalid" : "config/start failed", error);
+            &runtime, NULL, 0U)) {
+        (void)fprintf(stderr, "%s %s\n", profile->connector_name,
+            cli.check_config ? "config invalid" : "config/start failed");
         return 1;
     }
     if (!msconnector_runtime_set_event_integration_mode(runtime,
