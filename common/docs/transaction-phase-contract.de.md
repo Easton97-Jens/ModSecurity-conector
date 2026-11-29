@@ -148,13 +148,22 @@ Phase darf nicht geerbt werden.
 Ein Live-Handoff zeichnet <code>handed_off</code> auf, bis der vertrauenswürdige
 Observer die Transaktion atomar für P3 claimt; erst dann dürfen companion-only
 P3/P4 die FSM fortschreiben. Registry-Sperren schützen nur kurze
-Ownershipwechsel, keine nativen Engine-Aufrufe. Die Common Runtime serialisiert
-ihren gemeinsamen nativen Engine- und Integrity-Chain-Eventzustand unabhängig.
-Aktive Sessions behalten stabilen Speicher bis zum terminalen Cleanup und
-geben ihre Zulassungsreservierung genau einmal frei. Der Ablauf ausstehender
-Einträge kann eine aktive Session während nativer Verarbeitung nicht
-freigeben. Shutdown verlangt, dass aktive Observer quiescen, bevor ausstehende
-Übergaben aufgeräumt werden. Das private
+Ownershipwechsel, keine nativen Engine-Aufrufe. Unabhängige Transaktionen
+werten gleichzeitig gegen die unveränderliche geladene Engine und ihre Regeln
+aus. Ein blockierender Mutex schützt nur die gemeinsame JSONL-Senke und die
+Integrity-Hash-Chain; Fallback-Transaktions-IDs verwenden einen atomaren
+Zähler. Jeder Adapter serialisiert Aufrufe derselben Transaktion und wartet
+vor dem Zerstören der Runtime auf deren Abschluss. Aktive Sessions behalten
+stabilen Speicher bis zum terminalen Cleanup. CLAIM gibt die ausstehende
+Reservierung frei und behält den begrenzten aktiven Platz, der beim Cleanup
+genau einmal frei wird. Ein bereits an einen Companion ausgeliehener Eintrag
+bleibt auch nach TTL-Ablauf im Besitz dieser Session: Ein zweiter CLAIM oder
+der Ablauf ausstehender Einträge darf ihn während nativer Verarbeitung weder
+abtrennen noch freigeben. Nicht ausgeliehene Einträge können ablaufen und vor
+dem nativen Cleanup abgetrennt werden; ihre Besitzer behandeln Release oder
+Cancel auch nach Schließung der Shutdown-Zulassung. Shutdown verweigert das
+Freigeben verwendeter Einträge und verlangt, dass aktive Observer vor dem
+Aufräumen ausstehender Übergaben quiescen. Das private
 <code>MRC1</code>-UDS-Protokoll verwendet einen festen 12-Byte-Frame-Header,
 begrenzte Frames, zwingendes erstes <code>CLAIM</code>, P3-Header, monotonen
 Commit, begrenzte P4-Chunks, genau ein EOS sowie Outcome und Release/Cancel.
