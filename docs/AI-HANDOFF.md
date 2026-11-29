@@ -87,7 +87,12 @@ with a run-scoped `BUILD_ROOT` and `MSCONNECTOR_COMMON_SRC` set to `common/src`.
 1. Done: Framework #189 merged (`3ee3ac86`); the gitlink was updated on
    Parent `master` by #465 (`update-submodules.yml`, merged as `0c2698a2`),
    because the local pre-commit hook admits a staged gitlink only with an
-   operator-owned admission.
+   operator-owned admission. Follow-up for SonarCloud `c:S1659`: Framework
+   #195 (`987cd754`) and Parent pin #466 (`252991a5`) merged; both
+   declarations are split in this branch. The local Sonar integration is
+   suspended at the user's direction (scanner: "Pending workspace limit
+   reached"); commits and pushes run without the local Sonar hook while PR
+   CI secret scanning and SonarCloud stay in force.
 2. Read back the Draft PR head, CI checks, reviews and the Sonar Quality Gate
    for this branch; remediate only task-owned findings with follow-up commits.
 3. If upstream #421 or #423 change before merging, compare their final heads

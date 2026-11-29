@@ -130,6 +130,9 @@ All commands ran from the task worktree on branch
 | the same checker from Framework branch `claude/nginx-location-contract-20261128` | passed (77/77) for this branch and for `origin/master` |
 | local pin preparation: `ci/tools/sync-framework-component-versions.py --validate`/`--sync`/`--check` and `--verify-primary --staged` for Framework `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`; `.codex/bin/validate-codex-inheritance.py --check`; `rtk make check-nginx-common-adoption` with that pin | all passed; the commit was refused by the Sonar pre-commit hook, which admits a staged gitlink only with an operator-owned admission, so the local preparation was discarded |
 | `update-submodules.yml` workflow dispatch (run `46236663674`) | success; Parent PR #465 with the identical pin diff, merged as `master` `0c2698a2f75993510be85403827524f3d1958b77` |
+| SonarCloud on this PR at `f8f4bfa0234511794a79774807ff0a522f33b986` | Quality Gate passed with two new MINOR `c:S1659` code smells in `ngx_http_modsecurity_header_filter.c` (`ngx_uint_t port, https;`, `ngx_str_t key, value;`) |
+| Framework PR #195 (contract accepts one declaration per inspected copy), Parent pin PR #466 from `update-submodules.yml`, server-side branch update of this PR | merged as Framework `master` `987cd75434a7fd46d18b5140cc35e45ec36a57c7` and Parent `master` `252991a5aeb045683d0b0bc14ce44894658a9005`; this branch at `51fbad1860b9fe601ccd9e1499cf920674a7953c` |
+| `rtk make check-nginx-c-standards`, `check-nginx-common-adoption`, `check-nginx-c-standard-wiring` with Framework `987cd75434a7fd46d18b5140cc35e45ec36a57c7` after splitting both declarations | passed (compile-level; the change is declaration-only, so no new runtime run) |
 
 ## Security impact
 
@@ -233,6 +236,10 @@ companion Framework change (paired Framework Change Record
 Framework `master` `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`. The gitlink
 was then updated on Parent `master` by Parent PR #465 from the protected
 `update-submodules.yml` workflow, merged as `0c2698a2f75993510be85403827524f3d1958b77`;
-this branch keeps no gitlink change and its pull-request CI runs on the
-merge with that `master`. No merge of this PR is authorized; CI, review and
+this branch takes `master` in through server-side branch updates
+(`f8f4bfa0`, `51fbad18`), and its diff against `master` contains no gitlink
+change. The two `c:S1659` code smells are fixed by splitting both
+declarations after Framework PR #195 and Parent pin PR #466. At the user's
+direction the local Sonar integration is suspended for the follow-up commit
+and push; the pull-request CI secret scanning and SonarCloud remain in force. No merge of this PR is authorized; CI, review and
 Sonar results are read back on the pull request.

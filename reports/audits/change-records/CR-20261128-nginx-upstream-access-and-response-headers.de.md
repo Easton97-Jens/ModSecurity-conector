@@ -137,6 +137,9 @@ Alle Befehle liefen im Task-Worktree auf dem Branch
 | derselbe Checker aus dem Framework-Branch `claude/nginx-location-contract-20261128` | bestanden (77/77) für diesen Branch und für `origin/master` |
 | lokale Pin-Vorbereitung: `ci/tools/sync-framework-component-versions.py --validate`/`--sync`/`--check` und `--verify-primary --staged` für Framework `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`; `.codex/bin/validate-codex-inheritance.py --check`; `rtk make check-nginx-common-adoption` mit diesem Pin | alle bestanden; den Commit verweigerte der Sonar-Pre-Commit-Hook, der einen gestagten Gitlink nur mit betreiberseitiger Freigabe zulässt, daher wurde die lokale Vorbereitung verworfen |
 | Start des Workflows `update-submodules.yml` (Run `46236663674`) | erfolgreich; Parent-PR #465 mit identischem Pin-Diff, gemergt als `master` `0c2698a2f75993510be85403827524f3d1958b77` |
+| SonarCloud an diesem PR bei `f8f4bfa0234511794a79774807ff0a522f33b986` | Quality Gate bestanden mit zwei neuen MINOR-Code-Smells `c:S1659` in `ngx_http_modsecurity_header_filter.c` (`ngx_uint_t port, https;`, `ngx_str_t key, value;`) |
+| Framework-PR #195 (Vertrag akzeptiert eine Deklaration pro inspizierter Kopie), Parent-Pin-PR #466 aus `update-submodules.yml`, serverseitiges Branch-Update dieses PR | gemergt als Framework-`master` `987cd75434a7fd46d18b5140cc35e45ec36a57c7` und Parent-`master` `252991a5aeb045683d0b0bc14ce44894658a9005`; dieser Branch bei `51fbad1860b9fe601ccd9e1499cf920674a7953c` |
+| `rtk make check-nginx-c-standards`, `check-nginx-common-adoption`, `check-nginx-c-standard-wiring` mit Framework `987cd75434a7fd46d18b5140cc35e45ec36a57c7` nach Aufteilung beider Deklarationen | bestanden (Compile-Ebene; die Änderung betrifft nur Deklarationen, daher kein neuer Laufzeittest) |
 
 ## Security-Auswirkung
 
@@ -243,7 +246,11 @@ Framework-Change-Record `CR-20261128-nginx-location-collection-contract`,
 PR #189) wurde als Framework-`master` `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`
 gemergt. Den Gitlink hat danach Parent-PR #465 aus dem geschützten Workflow
 `update-submodules.yml` auf Parent-`master` aktualisiert, gemergt als
-`0c2698a2f75993510be85403827524f3d1958b77`; dieser Branch enthält keine
-Gitlink-Änderung, und seine Pull-Request-CI läuft auf dem Merge mit diesem
-`master`. Ein Merge dieses PR ist nicht freigegeben; CI-, Review- und
+`0c2698a2f75993510be85403827524f3d1958b77`; dieser Branch übernimmt `master`
+über serverseitige Branch-Updates (`f8f4bfa0`, `51fbad18`), und sein Diff
+gegen `master` enthält keine Gitlink-Änderung. Die beiden Code-Smells
+`c:S1659` sind durch Aufteilung beider Deklarationen nach Framework-PR #195
+und Parent-Pin-PR #466 behoben. Auf Anweisung des Nutzers ist die lokale
+Sonar-Integration für Folge-Commit und Push ausgesetzt; Secret-Scanning der
+Pull-Request-CI und SonarCloud bleiben wirksam. Ein Merge dieses PR ist nicht freigegeben; CI-, Review- und
 Sonar-Ergebnisse werden am Pull Request zurückgelesen.

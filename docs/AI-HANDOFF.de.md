@@ -94,7 +94,12 @@ mit run-spezifischem `BUILD_ROOT` und `MSCONNECTOR_COMMON_SRC` auf
 1. Erledigt: Framework #189 gemergt (`3ee3ac86`); den Gitlink hat #465
    (`update-submodules.yml`, gemergt als `0c2698a2`) auf Parent-`master`
    aktualisiert, weil der lokale Pre-Commit-Hook einen gestagten Gitlink nur
-   mit betreiberseitiger Freigabe zulässt.
+   mit betreiberseitiger Freigabe zulässt. Folge für SonarCloud `c:S1659`:
+   Framework #195 (`987cd754`) und Parent-Pin #466 (`252991a5`) gemergt; beide
+   Deklarationen sind in diesem Branch aufgeteilt. Die lokale
+   Sonar-Integration ist auf Anweisung des Nutzers ausgesetzt (Scanner:
+   „Pending workspace limit reached“); Commits und Pushes laufen ohne lokalen
+   Sonar-Hook, Secret-Scanning der PR-CI und SonarCloud bleiben wirksam.
 2. Head, CI-Checks, Reviews und Sonar-Quality-Gate des Draft-PR zu diesem
    Branch zurücklesen; nur task-eigene Befunde mit Folge-Commits beheben.
 3. Falls sich Upstream #421 oder #423 vor dem Merge ändern, ihre finalen
