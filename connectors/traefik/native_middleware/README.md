@@ -127,9 +127,11 @@ The probe is not deployment or capability-promotion evidence.
 
 ## Opt-in Strict late response policy
 
-`phase4Mode` accepts `safe` (the default) or `strict`; unknown values fail
-configuration. Safe retains the existing committed-response `log_only`
-acknowledgement. Strict marks the response incomplete, closes the transaction
+`phase4Mode` accepts `off` (the default), `safe`, or `strict`; unknown values fail
+configuration. Off keeps native Phase-4 inspection and the existing precommit
+intervention and committed-response `log_only` paths. Safe retains the
+committed-response `log_only` acknowledgement for a healthy rule intervention.
+Strict marks the response incomplete, closes the transaction
 UDS connection and escapes through `http.ErrAbortHandler` when a disruptive
 Phase 4 decision arrives after commitment. The native `net/http` host owns the
 resulting transport abort. The middleware records `strict_abort_requested` in
@@ -138,3 +140,8 @@ Common. A host qualification must independently observe the protocol reset,
 rule/transaction mapping, native cleanup and concurrent stream isolation.
 The explicit Framework native H2 acceptance runner exercises the real Yaegi
 plugin over verified TLS with a held peer and same-connection follow-up.
+The current Traefik ReverseProxy commits response headers after P3 and before
+P4 body inspection. Its libmodsecurity P4 rule is evaluated at response EOS;
+therefore the tested streaming proxy route has no real P4 body deny before
+commit. A synthetic writer test covers that branch only. A P4 precommit host
+claim requires a separate delayed-commit route and host/Wire evidence.

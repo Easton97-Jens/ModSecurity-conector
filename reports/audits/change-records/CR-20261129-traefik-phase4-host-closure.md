@@ -1,0 +1,55 @@
+# Change Record: CR-20261129-traefik-phase4-host-closure
+
+**Language:** English | [Deutsch](CR-20261129-traefik-phase4-host-closure.de.md)
+
+## Identity
+
+| Field | Value |
+| --- | --- |
+| Change ID | CR-20261129-traefik-phase4-host-closure |
+| Date (UTC) | 2026-11-29 |
+| Base revision | `252991a5aeb045683d0b0bc14ce44894658a9005` |
+
+## Motivation and problem statement
+
+The native plugin rejected `phase4Mode=off` and defaulted to Safe. Classic MRC1 ForwardAuth could admit Strict although its observer only acknowledged late rule decisions as log-only. The MSC2 wrapper could complete an HTTP entity after a technical response, Outcome or Finish failure, including the request-terminal Finish branch. A response handler that wrote nothing could also leave a failed Claim, response-header or commit exchange as an implicit HTTP 200.
+
+## Acceptance criteria
+
+Native configuration accepts `off`, `safe` and `strict`, defaults to `off`, and retains native inspection. Classic MRC1 rejects Strict during `--check-config` and before HTTP/provenance listeners. MSC2 technical failures after commitment prevent a normal entity terminator; no-write failures before commitment return 503 with cleared original headers; valid Safe log-only and successful Finish controls remain healthy. Each runtime claim retains its actual host, adapter, source and transport scope.
+
+## Implementation decision and rationale
+
+Keep the native Off behavior on the existing intervention path. Copy the classic MRC1 route profile locally and remove its Strict postcommit capability without changing the shared registry used by MSC2. Apply transaction-profile admission in the common authorization config check and preflight the classic route before its provenance listener. Preserve MSC2 Outcome/Finish exchange errors and require an Allow acknowledgement, including request-terminal Finish; propagate committed errors through `http.ErrAbortHandler`. Apply the precommit error replacement after finalization as well, so a no-write handler cannot bypass the 503 path. Document the native streaming ReverseProxy boundary: real libmodsecurity P4 evaluation occurs at EOS after response commitment, so its synthetic precommit writer branch is not a real-host P4 body-deny qualification.
+
+## Changed files
+
+`common/runtime/http_authorization_service.c`; `connectors/traefik/src/traefik_forwardauth_service_main.c`; `connectors/traefik/native_middleware/middleware.go`; `connectors/traefik/composite_middleware/middleware.go`; `connectors/traefik/README.md` and `README.de.md`; `connectors/traefik/native_middleware/README.md` and `README.de.md`; this Change Record pair. Regression overlays, host runners, inventory bindings and their records belong to the separate Framework checkout. The Parent gitlink is unchanged; MRTS is read-only.
+
+## Commands executed
+
+The coordinator retained exact commands and exits in the task run. Native Go overlay: 219 PASS with one historical body-policy skip; separate real Common/libmodsecurity UDS runs subsequently exercised the unchanged body-policy test with Reject and ProcessPartial, each ten PASS nodes and no skip. Composite Go overlay after the request-terminal and no-write fixes: exit 0, 49 PASS nodes, no skip; its focused failing-before/passing-after HTTP/private-UDS control covers lost, rejected and wrong-opcode Finish acknowledgements. The no-write regression reproduced three implicit HTTP 200 responses before the fix; Claim, response-header and commit failures return 503 with cleared headers afterward. Compiled MRC1 admission regression: twelve mode/startup combinations PASS. Native H2 contract suite and documentation/generator checks are recorded in the Framework Change Records. `ci/tools/new-change-record.py check` passed the record structure contract. The migrated Framework `check-bilingual-docs.py` passed for the Parent documentation; the old Parent checker path is absent. `git diff --check` passed. These documentation checks do not validate runtime evidence.
+
+## Security impact
+
+Technical postcommit failures no longer appear as successful HTTP completion; no-write precommit failures no longer become implicit HTTP 200. Unsupported classic MRC1 Strict fails before traffic. No authentication, private UDS admission, frame limit, timeout or cleanup control is relaxed. Off retains native inspection rather than universally allowing a response. Response MIME selection and Reject/ProcessPartial limits remain libmodsecurity rule directives; host buffers and transport limits remain distinct. Strict may terminate framing after all payload bytes have already crossed the wire, so no withheld-body guarantee is claimed.
+
+## Runtime evidence
+
+The delivery branch starts at Parent `252991a5aeb045683d0b0bc14ce44894658a9005`; the retained runtime receipts were produced from the original development base `0c2698a2f75993510be85403827524f3d1958b77`. Their recorded source hashes qualify those tested source bytes, not a future delivery commit SHA. Task receipts retain separate layers. `mrc1-h1-next/build/{off,safe}/result.json` reports eight real Traefik H1 diagnostic P1–P4 cases per mode, P1/P2 denial without protected upstream dispatch, P3 denial before the original entity, late P4 native deny/sentinel correlation and same-connection followup. `native-h2-audit-cleanup-final/verification.json` reports 2/8/2 PASS across Off/Safe/Strict, with 171 verified source files, verified TLS 1.3/ALPN h2 and transaction-bound native P4 sentinel evidence. Strict target stream 3 returns HTTP 200/33 bytes then RST_STREAM code 2; peer and followup complete on the same connection. Native audit match values are checked from a private bounded log and removed before PASS; retained evidence is explicitly derived rule/transaction/count/hash metadata. `msc2-h2-no-write-final/final-verification.json` reports eight PASS with exit 0 after the no-write fix, 182 stable source hashes, healthy peer/followup streams and successful process/socket/port cleanup. Its fresh service binary has SHA-256 `eb7a4eb76a843554afc7a1c81b6ea1b2cbaf1c2aff28de5386a4a77c2695f1d4`; Strict resets target stream 3 with code 2. Those eight MSC2 host cases do not inject lost ACKs; that regression is the Go HTTP/private-UDS layer. `native-h1-final-next/final-summary.json` reports baseline, Off, Safe retry, Strict and CRS retry PASS with a stable 165-file source closure and stopped processes. The initial Safe replay failed at the readiness EOF oracle before any native P4 decision and is retained. Direct probes are diagnostic.
+
+## Known limitations
+
+`full-lifecycle-traefik-native` canonical acceptance remains incomplete. `canonical-native-resume/result.json` records a terminal 600-second preparation timeout with exit 124, manifest `NOT_EXECUTED`, host/libmodsecurity `not_provisioned` and a zero-byte component snapshot. No host start, client request or case result was produced; source guards were not bypassed. Classic MRC1 has a generic wrapper, but its new diagnostic payload is not a complete collector-compatible canonical P1–P4 contract; no MRC1 canonical PASS is claimed. Native P4 body denial before commit is not reachable on the tested streaming ReverseProxy route. Engine MIME/limit host matrices, all transport combinations, CRS canonical qualification and final clean-revision delivery remain separate gaps.
+
+## Remaining risks
+
+The Parent and Framework sources are uncommitted and their runtime receipts explicitly record dirty state. Framework tests are not delivered through a new Parent gitlink. The common authorization config-check change affects other callers and requires their applicable current-revision validation before broad delivery. Source hashes establish local tested inputs; they do not establish a clean canonical revision pair, production readiness or a global capability promotion.
+
+## Checks not run and rationale
+
+Current-head CI, hosted Quality Gates and final clean-pair canonical acceptance have not run. The user explicitly suspended all local Sonar/hook work for this task; no local Sonar result is claimed. The canonical timeout remains an acceptance blocker. A final canonical PASS still requires an authorized clean Parent/Framework candidate pair and successful component preparation and host execution.
+
+## Final diff and review status
+
+Changes are prepared in the isolated Parent delivery branch based on `252991a5aeb045683d0b0bc14ce44894658a9005`. The original development base was Parent `0c2698a2f75993510be85403827524f3d1958b77` with Framework `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`; the original receipts retain that binding. No commit, push, PR, merge or gitlink update is claimed. Focused regressions and source review support the bounded fixes; full Chat 07 acceptance remains incomplete.

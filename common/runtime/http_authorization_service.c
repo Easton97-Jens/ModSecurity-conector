@@ -2075,13 +2075,22 @@ int msconnector_http_authorization_service_main_with_trusted_binding(
     }
     cli.trusted_binding = binding;
     if (cli.check_config) {
+        msconnector_runtime *runtime = NULL;
         error[0] = '\0';
-        if (!msconnector_runtime_config_check(profile->connector_name,
-                cli.config_path, error, sizeof(error))) {
+        if (!msconnector_runtime_create(profile->connector_name,
+                cli.config_path, &runtime, error, sizeof(error))) {
             (void)fprintf(stderr, "%s config invalid: %s\n",
                 profile->connector_name, error);
             return 1;
         }
+        if (!msconnector_runtime_set_transaction_profile(runtime,
+                profile->transaction_profile)) {
+            (void)fprintf(stderr, "%s transaction-profile setup failed\n",
+                profile->connector_name);
+            msconnector_runtime_destroy(&runtime);
+            return 1;
+        }
+        msconnector_runtime_destroy(&runtime);
         (void)printf("connector=%s integration_mode=%s config_status=valid\n",
             profile->connector_name, profile->integration_mode);
         return 0;
