@@ -1978,8 +1978,8 @@ static int authorization_handle_worker_timeout(
 
 static int serve_authorization(
     const authorization_cli *cli,
-    const msconnector_http_authorization_profile *profile) {
-    msconnector_runtime *runtime = NULL;
+    const msconnector_http_authorization_profile *profile,
+    msconnector_runtime *runtime) {
     authorization_service *service = NULL;
     struct sockaddr_in local = {0};
     int listener = -1;
@@ -1988,26 +1988,6 @@ static int serve_authorization(
     struct sigaction action;
 
     error[0] = '\0';
-    if (!msconnector_runtime_create(profile->connector_name, cli->config_path,
-            &runtime, error, sizeof(error))) {
-        (void)fprintf(stderr, "%s config/start failed: %s\n",
-            profile->connector_name, error);
-        return 1;
-    }
-    if (!msconnector_runtime_set_event_integration_mode(runtime,
-            profile->integration_mode)) {
-        (void)fprintf(stderr, "%s integration-mode setup failed\n",
-            profile->connector_name);
-        msconnector_runtime_destroy(&runtime);
-        return 1;
-    }
-    if (!msconnector_runtime_set_transaction_profile(runtime,
-            profile->transaction_profile)) {
-        (void)fprintf(stderr, "%s transaction-profile setup failed\n",
-            profile->connector_name);
-        msconnector_runtime_destroy(&runtime);
-        return 1;
-    }
     service = calloc(1U, sizeof(*service));
     if (service == NULL ||
         !authorization_service_init(service, runtime, profile, cli)) {
@@ -2077,7 +2057,7 @@ int msconnector_http_authorization_service_main_with_trusted_binding(
     int argc, char **argv, const msconnector_http_authorization_profile *profile,
     const msconnector_http_authorization_trusted_binding *binding) {
     authorization_cli cli;
-    char error[AUTH_ERROR_SIZE];
+    msconnector_runtime *runtime = NULL;
     if ((binding != NULL && (binding->claim == NULL || binding->token_header == NULL ||
             binding->token_header[0] == '\0')) ||
         !validate_profile(profile) || !parse_cli(argc, argv, &cli)) {
@@ -2085,17 +2065,31 @@ int msconnector_http_authorization_service_main_with_trusted_binding(
         return 2;
     }
     cli.trusted_binding = binding;
+    if (!msconnector_runtime_create(profile->connector_name, cli.config_path,
+            &runtime, NULL, 0U)) {
+        (void)fprintf(stderr, "%s %s\n", profile->connector_name,
+            cli.check_config ? "config invalid" : "config/start failed");
+        return 1;
+    }
+    if (!msconnector_runtime_set_event_integration_mode(runtime,
+            profile->integration_mode)) {
+        (void)fprintf(stderr, "%s integration-mode setup failed\n",
+            profile->connector_name);
+        msconnector_runtime_destroy(&runtime);
+        return 1;
+    }
+    if (!msconnector_runtime_set_transaction_profile(runtime,
+            profile->transaction_profile)) {
+        (void)fprintf(stderr, "%s transaction-profile setup failed\n",
+            profile->connector_name);
+        msconnector_runtime_destroy(&runtime);
+        return 1;
+    }
     if (cli.check_config) {
-        error[0] = '\0';
-        if (!msconnector_runtime_config_check(profile->connector_name,
-                cli.config_path, error, sizeof(error))) {
-            (void)fprintf(stderr, "%s config invalid: %s\n",
-                profile->connector_name, error);
-            return 1;
-        }
+        msconnector_runtime_destroy(&runtime);
         (void)printf("connector=%s integration_mode=%s config_status=valid\n",
             profile->connector_name, profile->integration_mode);
         return 0;
     }
-    return serve_authorization(&cli, profile);
+    return serve_authorization(&cli, profile, runtime);
 }
