@@ -21,6 +21,8 @@ Vorzeichenbehaftete oder überlaufende Content-Length vor unsicherer Weiterleitu
 
 ## Implementierungsentscheidung und Begründung
 
+Follow-up zu PR #472: SonarCloud meldete c:S3776 für sidecar_read_response_body (28 gegenüber 25). Ein framingspezifischer Empfangshelper wählt nun begrenzte Content-Length-Reads oder Reads bis zum sauberen EOF. Die Response-Schleife erhält dieselbe absolute Deadline, Upstream-Fehlerklassifikation, Behandlung von sauberem EOF, Append-/Forward-Reihenfolge und Bytezählung. Dies ist eine strukturelle Umformung; eine frische Cloud-Analyse muss das Verschwinden des Befunds bestätigen.
+
 Common-Content-Length-Parser für Request- und Response-Felder verwenden. Andere Sidecar-Dezimaleingaben nutzen geprüfte Stellenakkumulation. Der Response-Empfang unterscheidet sauberes EOF und verwendet die bestehende begrenzte Chunk-Schleife für Identity-Bodys unbekannter Länge. Connection: close und fehlende Content-Length bleiben erhalten; keine vollständige Response-Pufferung.
 
 ## Geänderte Dateien
@@ -28,6 +30,8 @@ Common-Content-Length-Parser für Request- und Response-Felder verwenden. Andere
 Parent: connectors/lighttpd/stock_sidecar/stock_sidecar.c, connectors/lighttpd/stock_sidecar/README.md und README.de.md sowie dieses Change-Record-Paar. Externe Testabhängigkeit: fokussierte Tests im getrennten Framework-Repository; Quelle und Delivery bleiben Framework-eigen.
 
 ## Ausgeführte Befehle
+
+Das strukturelle Follow-up zu PR #472 bestand einen frischen C17/-Werror-Stock-Build und die ausdrücklich ausgewählten On-demand-Stock-Vertrags-/Katalogmodule: 71 Tests in 104.129 Sekunden, 70 bestanden und ein Service-UID-Namespace-Skip. Beim ersten Setupversuch fehlte der Ausgabeordner; der nächste Default-Discovery-Versuch lehnte den alten verschachtelten Framework-Quelldigest korrekt ab. Der finale On-demand-Lauf prüfte den geänderten C-Quelltext ohne Änderung dieses Default-Zulassungsgates. Zweisprachige Dokumentation, Change-Record-Struktur und Diffprüfungen bestanden.
 
 Die Vorbereitung auf aktueller Basis wiederholte den C17/-Werror-Stock-Build, Patch-Dry-Run/-Anwendung, frischen gepatchten Core-/Modulbuild, Hostkonfigurationsprüfung mit exakt gepinntem Framework, Sprach-/Pfad-/Linkprüfungen und Change-Record-Struktur erfolgreich. Die native Metadaten-Driftprüfung bestand. Die erste Capability-Prüfung lehnte die nun korrekten implemented_not_asserted-Zustände ab, weil die Framework-Hostmodelltabelle noch not_implemented verlangte; der aktualisierte getrennte Framework-Kandidat bestand anschließend die native Capability-Prüfung (sechs Connectoren, 60 Capabilities). Der Parent-Pin bleibt in dieser Vorbereitungsphase unverändert. Die govulncheck-Provisionierung meldete erneut ihre bestehende Modul-Prüfsummenabweichung; ein Security-Tool-Pass wird nicht behauptet.
 
@@ -55,7 +59,7 @@ Ein Backend, das nicht schließt, bleibt durch die bestehende absolute Austausch
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Die vollständige kanonische Stock-Hostqualifikation lief mangels unabhängiger Betreiberattestierung nicht. CI und Current-Head-Quality-Gate liefen nicht. Der Service-UID-Loopbacktest wurde unter der lokalen User-Namespace-Abbildung übersprungen; der getrennte Echt-Host-Lauf prüfte UID/GID 33 nach nativem Preflight. Lokales Sonar bleibt auf Nutzeranweisung ausgesetzt.
+Die vollständige kanonische Stock-Hostqualifikation lief mangels unabhängiger Betreiberattestierung nicht. PR #472 auf ad4b6b62073a647a1d9497525224836b8f06affa hatte ein grünes C++17-Quality-Gate und einen offenen PR-spezifischen c:S3776-Befund. Das Follow-up verlangt frische CI- und SonarCloud-Rücklesung am aktuellen Head. Der Service-UID-Loopbacktest wurde unter der lokalen User-Namespace-Abbildung übersprungen; der getrennte Echt-Host-Lauf prüfte UID/GID 33 nach nativem Preflight. Lokales Sonar bleibt auf Nutzeranweisung ausgesetzt.
 
 ## Finaler Diff- und Review-Status
 

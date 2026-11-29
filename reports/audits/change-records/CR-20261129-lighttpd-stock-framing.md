@@ -21,6 +21,8 @@ Reject signed or overflowing Content-Length before unsafe forwarding; accept nor
 
 ## Implementation decision and rationale
 
+PR #472 follow-up: SonarCloud reported c:S3776 for sidecar_read_response_body (28 versus 25). A framing-specific receive helper now selects bounded Content-Length reads or clean-EOF reads. The response loop preserves the same absolute deadline, upstream-error classification, clean EOF handling, append/forward ordering and byte accounting. This is a structural refactor; fresh Cloud analysis must verify the issue is gone.
+
 Use the Common Content-Length parser for request and response fields. Other Sidecar decimal inputs use checked digit accumulation. Distinguish clean EOF in the response receive path and use the existing bounded chunk loop for unknown-length identity bodies. Preserve Connection: close and the absence of Content-Length; add no full-response buffer.
 
 ## Changed files
@@ -28,6 +30,8 @@ Use the Common Content-Length parser for request and response fields. Other Side
 Parent: connectors/lighttpd/stock_sidecar/stock_sidecar.c, connectors/lighttpd/stock_sidecar/README.md and README.de.md, plus this Change Record pair. External test dependency: focused tests in the separate Framework repository; its source and delivery remain Framework-owned.
 
 ## Commands executed
+
+The PR #472 structural follow-up passed a fresh C17/-Werror Stock build and the explicitly selected on-demand Stock contract/catalog modules: 71 tests in 104.129 seconds, 70 passed and one service-UID namespace skip. The first setup attempt lacked its output directory; the next default-discovery attempt correctly rejected the old nested Framework source digest. The final on-demand run exercised the changed C source without changing that default admission guard. Bilingual documentation, Change Record structure and diff checks passed.
 
 Current-base preparation repeated the C17/-Werror Stock build, patch dry-run/application, fresh patched core/module build, exact-pinned Framework host configuration check, bilingual/path/link checks and Change Record structure check successfully. The native metadata drift check passed. The initial capability check rejected the newly accurate implemented_not_asserted states because its Framework host-model table still required not_implemented; the updated separate Framework candidate subsequently passed the native capability check (six connectors, 60 capabilities). The Parent pin is unchanged at this preparation stage. govulncheck provisioning again reported its existing module checksum mismatch; no security-tool pass is claimed.
 
@@ -55,7 +59,7 @@ A backend that never closes is bounded by the existing absolute exchange deadlin
 
 ## Checks not run and rationale
 
-Full canonical Stock-host qualification has not run because independent operator attestation is absent. CI and current-head Quality Gate have not run. The service-UID Loopback test was skipped under the local user namespace mapping; the separate real-host run exercised UID/GID 33 after a native preflight. Local Sonar remains suspended by user instruction.
+Full canonical Stock-host qualification has not run because independent operator attestation is absent. PR #472 at ad4b6b62073a647a1d9497525224836b8f06affa had a green C++17 Quality Gate and one open PR-specific c:S3776 issue. The follow-up requires fresh current-head CI and SonarCloud readback. The service-UID Loopback test was skipped under the local user namespace mapping; the separate real-host run exercised UID/GID 33 after a native preflight. Local Sonar remains suspended by user instruction.
 
 ## Final diff and review status
 

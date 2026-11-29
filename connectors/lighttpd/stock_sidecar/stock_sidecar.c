@@ -1301,6 +1301,21 @@ static int sidecar_replay_request_body(const sidecar_exchange_state *state) {
     return 1;
 }
 
+static int sidecar_receive_response_chunk(sidecar_exchange_state *state,
+        unsigned char *chunk, size_t capacity, size_t *received, int *clean_eof) {
+    size_t wanted = capacity;
+    *clean_eof = 0;
+    if (!state->payload.response_headers.has_content_length) {
+        return sidecar_recv_some_or_eof(state->upstream, chunk, wanted,
+            &state->deadline, received, clean_eof);
+    }
+    if (wanted > state->payload.response_headers.content_length - state->payload.body_read) {
+        wanted = state->payload.response_headers.content_length - state->payload.body_read;
+    }
+    return sidecar_recv_some(state->upstream, chunk, wanted,
+        &state->deadline, received);
+}
+
 static int sidecar_read_response_body(sidecar_exchange_state *state) {
     unsigned char chunk[SIDECAR_IO_CHUNK];
     const int close_delimited = !state->payload.response_headers.has_content_length;
@@ -1308,25 +1323,13 @@ static int sidecar_read_response_body(sidecar_exchange_state *state) {
     while (close_delimited ||
            state->payload.body_read < state->payload.response_headers.content_length) {
         size_t received;
-        size_t wanted = sizeof(chunk);
-        int clean_eof = 0;
-        if (!close_delimited) {
-            wanted = state->payload.response_headers.content_length -
-                state->payload.body_read;
-            if (wanted > sizeof(chunk)) wanted = sizeof(chunk);
-        }
-        if (close_delimited) {
-            if (!sidecar_recv_some_or_eof(state->upstream, chunk, wanted,
-                    &state->deadline, &received, &clean_eof)) {
-                state->failure_origin = SIDECAR_FAILURE_UPSTREAM;
-                return 0;
-            }
-            if (clean_eof) return 1;
-        } else if (!sidecar_recv_some(state->upstream, chunk, wanted,
-                                      &state->deadline, &received)) {
+        int clean_eof;
+        if (!sidecar_receive_response_chunk(state, chunk, sizeof(chunk),
+                                            &received, &clean_eof)) {
             state->failure_origin = SIDECAR_FAILURE_UPSTREAM;
             return 0;
         }
+        if (clean_eof) return 1;
         if (received > SIZE_MAX - state->payload.body_read) {
             state->failure_origin = SIDECAR_FAILURE_PROTOCOL;
             return 0;
