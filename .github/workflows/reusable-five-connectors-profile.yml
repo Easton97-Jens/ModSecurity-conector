@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@987cd75434a7fd46d18b5140cc35e45ec36a57c7
         with:
-          framework-revision: 3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
+          framework-revision: 987cd75434a7fd46d18b5140cc35e45ec36a57c7
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@987cd75434a7fd46d18b5140cc35e45ec36a57c7
         with:
-          framework-revision: 3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
+          framework-revision: 987cd75434a7fd46d18b5140cc35e45ec36a57c7
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@987cd75434a7fd46d18b5140cc35e45ec36a57c7
         with:
-          framework-revision: 3ee3ac86a76e4b732a366bd3c72ca3e9213f0216
+          framework-revision: 987cd75434a7fd46d18b5140cc35e45ec36a57c7
