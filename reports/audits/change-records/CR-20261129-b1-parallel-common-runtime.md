@@ -30,12 +30,17 @@ An expired duplicate response-companion CLAIM must leave an actively leased tran
 - `connectors/envoy/ext_proc/internal/processor/common_runtime_engine.go`.
 - `connectors/traefik/src/traefik_engine_service.c` and `traefik_forwardauth_service_main.c`.
 - Paired Common, Envoy and Traefik documentation and this Change Record.
+- `modules/ModSecurity-test-Framework`, `ci/tooling/project-versions.lock.json`, and the generated Framework version projections in 22 Parent workflows.
 
-Durable regression tests belong to the separate Framework repository and its own PR. The Parent Framework gitlink remains unchanged.
+Durable regression tests belong to the separate Framework repository. Framework PR [#201](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/201) was squash merged into Framework `master` as `801389bfc7973d771b32be758c2babe19a7c92f0`. This Parent change advances its Framework gitlink and associated version projections to that merged commit.
 
 ## Commands executed
 
 The controlled Common probe built the actual base and candidate C runtimes against system libModSecurity and executed overlap, allow/block, native lifecycle and duplicate-CLAIM checks. Two repetitions of 400 complete transactions per worker count followed 100 warmups with 1,000 synthetic phase-1 URI regex pass rules and one block rule. The candidate's Envoy composite, Traefik forwardAuth and Traefik engine builds passed. The pinned Framework Traefik native and protocol runtime tests passed. Parent bilingual documentation and Framework documentation checks passed. The Framework companion's selected `common` group passed 7/7 executions against both the clean Parent base and B1 candidate.
+
+Parent `master` change #469 was merged into the B1 branch as `06bdc546f21612c31d7a15bcd96f9b759534f080`. The combined B1/B5 runtime passed the independent-phase overlap, expired leased duplicate-CLAIM, MRC1 release/reuse and native lifecycle checks. The bounded B5 capacity probe passed 65 claimed transactions, the 128-active limit, slot reuse/replay and shutdown owner-drain/retry checks. These checks cover the combined source behavior; they do not establish production capacity.
+
+With the merged Framework revision pinned, the selected Parent `common` inventory passed 7/7 executions (10 cases), including both previously broken event-sink fixtures. The native parallel probe passed 1/1 against the combined B1/B5 source. Framework #201's final PR head later finished with 12 successful checks, three advisory skips, a passing SonarQubeCloud Quality Gate and zero open findings.
 
 ## Security impact
 
@@ -47,16 +52,16 @@ The base failed deterministic independent-phase overlap and expired duplicate-CL
 
 ## Known limitations
 
-The benchmark uses synthetic rules on a shared build host, so absolute timing varies and it is not a CRS or real Envoy/Traefik host test. The initial external duplicate-CLAIM probe checks lease metadata without a native transaction pointer; the Framework follow-up tests the live-pointer path. An event file was disabled in the initial benchmark. No capacity, latency percentile or 5xx reduction for production hosts is claimed. The Parent still pins an older Framework revision whose event-sink fixture extracts the removed `runtime_operation_lock`; its focused run against this candidate failed at test setup. The companion Framework PR repairs this while remaining compatible with the old Parent. Parent CI needs an authorized Framework integration and later gitlink update before that selected check can pass.
+The benchmark uses synthetic rules on a shared build host, so absolute timing varies and it is not a CRS or real Envoy/Traefik host test. The initial external duplicate-CLAIM probe checks lease metadata without a native transaction pointer; the Framework follow-up tests the live-pointer path. An event file was disabled in the initial benchmark. No capacity, latency percentile or 5xx reduction for production hosts is claimed. The earlier Parent pin's event-sink fixture extracted the removed `runtime_operation_lock` and failed at setup. Merged Framework PR #201 repairs that fixture while retaining compatibility with the old Parent; fresh Parent CI with the updated pin remains pending.
 
 ## Remaining risks
 
-libModSecurity and adapter integrations still require current-head CI and real-host load qualification before operational capacity changes. The separate Framework PR must be reviewed independently; this Parent PR does not update its pinned gitlink. Until that dependency is integrated, the Parent PR remains a draft with a known pinned-test failure.
+libModSecurity and adapter integrations still require current-head CI and real-host load qualification before operational capacity changes. Framework #201 was merged under the user's explicit permission to proceed before its current-head CI finished; those final PR-head checks later passed. Parent PR [#471](https://github.com/Easton97-Jens/ModSecurity-conector/pull/471) remains a draft pending fresh CI and SonarQubeCloud results for the updated Parent head. No Sonar finding classification or Quality Gate was changed to obtain a pass.
 
 ## Checks not run and rationale
 
-The user suspended all local Sonar work for this task; no local Sonar pass is claimed. Envoy and Traefik host binaries were unavailable locally, so their host-level latency and timeout behavior was not measured. The pinned Framework event-sink test was run and failed at setup as described above; it is not recorded as passing. PR CI results are reported separately after publication.
+The user suspended all local Sonar work for this task; no local Sonar pass is claimed. Envoy and Traefik host binaries were unavailable locally, so their host-level latency and timeout behavior was not measured. Fresh Parent CI and SonarQubeCloud results after the Framework pin update are reported separately in the PR and task plan; earlier results are not promoted to verification of that new head.
 
 ## Final diff and review status
 
-Review covered Common state ownership, every removed engine lock site, Envoy lifetime/cleanup, Traefik worker and callback paths, the lease-order change, and the final diff. The task branch and PR retain the Parent Framework gitlink at its base revision. Final validation and PR head are reported in the PR and task plan.
+Review covered Common state ownership, every removed engine lock site, Envoy lifetime/cleanup, Traefik worker and callback paths, the lease-order change, integration with #469, and the final diff. The Parent Framework pin targets merged Framework commit `801389bfc7973d771b32be758c2babe19a7c92f0`. Final validation and PR head are reported in the PR and task plan.
