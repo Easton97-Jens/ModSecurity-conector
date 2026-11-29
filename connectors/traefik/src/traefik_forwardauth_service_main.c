@@ -125,9 +125,13 @@ static int traefik_check_profile_before_provenance(int argc, char **argv,
     char error[512];
     int admitted;
 
-    for (int i = 1; i + 1 < argc; ++i) {
+    int i = 1;
+    while (i + 1 < argc) {
         if (strcmp(argv[i], "--config") == 0) {
-            config_path = argv[++i];
+            config_path = argv[i + 1];
+            i += 2;
+        } else {
+            ++i;
         }
     }
     if (config_path == NULL) {
