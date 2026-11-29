@@ -184,7 +184,7 @@ type Transaction interface {
 var ErrTransactionFinishPhaseSequence = errors.New("transaction finish phase sequence")
 
 // ErrCommonRuntimeTransactionCleanupTimeout means a transaction could not
-// acquire the native runtime gate during its bounded cleanup. Continuing to
+// acquire its transaction gate during bounded cleanup. Continuing to
 // serve with the transaction still registered would leak native state, so
 // the connector must stop and let its supervisor restart it.
 var ErrCommonRuntimeTransactionCleanupTimeout = errors.New("Common runtime transaction cleanup timed out; controlled process restart required")

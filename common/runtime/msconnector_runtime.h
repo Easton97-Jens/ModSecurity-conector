@@ -27,6 +27,20 @@ extern "C" {
  * request/response objects and body chunks are borrowed only for their
  * corresponding call. A transaction retains bounded metadata, never a host
  * request, response, or body pointer.
+ *
+ * After adapter setup, independent transactions may run concurrently against
+ * the same runtime. Loaded engine/rules/configuration remain immutable; only
+ * fallback ID allocation and the integrity-chained event sink share mutable
+ * runtime state. The adapter must serialize every operation on a particular
+ * transaction, including snapshots, finish and destruction, and transfer that
+ * ownership explicitly when handing it to a response companion. A registry
+ * session has one caller at a time. Concurrent calls on one transaction are
+ * unsupported.
+ *
+ * Setup setters are called before admitting transactions. Runtime destruction
+ * requires admission to have stopped, all transaction operations to have
+ * returned, and every transaction/companion session to have been destroyed.
+ * The runtime does not cancel or drain caller-owned native operations.
  */
 typedef struct msconnector_runtime msconnector_runtime;
 typedef struct msconnector_runtime_transaction msconnector_runtime_transaction;
