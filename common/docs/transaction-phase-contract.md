@@ -106,13 +106,25 @@ startup boundary.
 
 Header aggregates are capped at 256 fields and 65536 bytes. Native engine
 configuration owns body inspection limits and actions; independent resource
-controls remain checked. The response-companion registry has 64 fixed slots
-and a monotonic TTL (30 seconds by the supplied request-only adapters). It creates a random
-opaque handle at handoff, atomically permits exactly one claim, and removes an
-entry on expiry, cancel, release, or shutdown. A missing, expired, malformed,
-or replayed handle yields the same bounded correlation failure to the peer;
-the implementation does not disclose which condition matched. Event JSONL
-remains metadata-only and has a separate 16384-byte limit.
+controls remain checked. The response-companion registry holds at most 64
+pending capabilities. Admission reserves one of 128 total Runtime companion
+positions, counting pending handoffs and active sessions together. A successful
+<code>CLAIM</code> atomically transfers ownership to the active session and
+immediately releases its pending reservation. The live transaction keeps a
+stable address within a bounded pool shared by pending and active companions.
+Running responses therefore leave pending handoff capacity available within
+the total admission budget. The Runtime-backed MRC1 listener permits 144 connection workers,
+including headroom for claim and cleanup traffic. The generic backend listener
+retains its separate 64-worker limit. These bounded budgets can still reject
+requests under sustained overload; admission fails closed.
+
+The registry creates a random opaque handle at handoff and permits exactly one
+claim. Canonical transaction IDs and handles are checked against both pending
+and active ownership. A monotonic TTL bounds ownership (30 seconds by the
+supplied request-only adapters). Expiry, cancel, release, and shutdown detach
+ownership before cleanup. A missing, expired, malformed, or replayed handle
+yields the same bounded correlation failure to the peer. Event JSONL remains
+metadata-only and has a separate 16384-byte limit.
 
 An exact native P2 body-limit rejection is a canonical, rule-ID-free deny:
 it preserves the actual native status, such as 403 or 413, emits the bounded
@@ -124,9 +136,11 @@ A live handoff records <code>handed_off</code> until the trusted observer
 atomically claims it for P3; only then can companion-only P3/P4 advance the
 FSM. Registry locks protect only short ownership changes, not native engine
 work. Common Runtime serializes its shared native engine and integrity-chain
-event state independently. On expiry, cancel, release, or shutdown the entry
-is detached before native cleanup; shutdown refuses to free an in-use entry,
-so the observer must quiesce first. The private <code>MRC1</code> UDS protocol
+event state independently. Active sessions retain stable storage until terminal
+cleanup and release their admission reservation exactly once. Pending expiry
+cannot reclaim an active session while native processing uses it. Shutdown
+requires active observers to quiesce before draining pending handoffs. The
+private <code>MRC1</code> UDS protocol
 uses a fixed 12-byte frame header, bounded frames, a required first
 <code>CLAIM</code>, P3 headers, monotonic commit, bounded P4 chunks, one EOS,
 then outcome and release/cancel. It carries only the opaque handle at CLAIM.
