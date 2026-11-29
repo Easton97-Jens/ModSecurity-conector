@@ -9,7 +9,7 @@
 | --- | --- |
 | Change ID | CR-20261129-haproxy-framework-pin |
 | Date (UTC) | 2026-11-29 |
-| Base revision | `924f4ebe42e8eddf8a09b93a89d63f31e8e5e22b` |
+| Base revision | `9166e4efc8b4c08dd1f06a621164df91f9f3505d` |
 
 ## Motivation and problem statement
 
@@ -60,3 +60,9 @@ Host builds, host lifecycle runs, full `test-active`, CRS and local Sonar were n
 ## Final diff and review status
 
 Native generated projections were checked against the trusted Parent base. The local change remains unpublished during preparation; no Parent PR, CI result or merge is claimed.
+
+
+Delivery-base reconciliation: Parent master advanced to `9166e4efc8b4c08dd1f06a621164df91f9f3505d` through PR #470 before upload. It was integrated by a normal merge, preserving the original pin commit and upstream Traefik changes. The identity table records this final delivery base; the original validation base was `924f4ebe42e8eddf8a09b93a89d63f31e8e5e22b`. The final PR diff against `9166e4efc8b4c08dd1f06a621164df91f9f3505d` retains only the 26 pin/record paths.
+
+
+After the normal merge, native primary verification against delivery base `9166e4efc8b4c08dd1f06a621164df91f9f3505d` and the candidate contract passed. Parent project versions, active inventory, HAProxy Common adoption/C-standard wiring, Traefik and lighttpd Common adoption, bilingual docs, path references, doc links and Change Record checks passed again. The capability collector passed for 6 connectors and 60 capabilities; its 19 unit tests passed in 4.405 seconds. Its first invocation rejected a nonmatching revision; the corrected invocation used the actual merge HEAD. Final scope review confirmed exactly 26 paths against the new base, with only SHA substitutions in generated files and unchanged MRTS.

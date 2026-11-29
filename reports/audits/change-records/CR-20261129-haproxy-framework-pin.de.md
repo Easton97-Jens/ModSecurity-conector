@@ -9,7 +9,7 @@
 | --- | --- |
 | Change-ID | CR-20261129-haproxy-framework-pin |
 | Datum (UTC) | 2026-11-29 |
-| Basis-Revision | `924f4ebe42e8eddf8a09b93a89d63f31e8e5e22b` |
+| Basis-Revision | `9166e4efc8b4c08dd1f06a621164df91f9f3505d` |
 
 ## Motivation und Problemstellung
 
@@ -60,3 +60,9 @@ Host-Builds, Host-Lifecycle-Läufe, vollständiges `test-active`, CRS und lokale
 ## Finaler Diff- und Review-Status
 
 Die nativ erzeugten Projektionen wurden gegen die vertrauenswürdige Parent-Basis geprüft. Die lokale Änderung bleibt während der Vorbereitung unveröffentlicht; Parent-PR, CI-Ergebnis und Merge werden nicht behauptet.
+
+
+Abgleich der Auslieferungsbasis: Parent-master wechselte vor dem Upload durch PR #470 auf `9166e4efc8b4c08dd1f06a621164df91f9f3505d`. Ein regulärer Merge integrierte ihn und erhielt den ursprünglichen Pin-Commit sowie die vorgelagerten Traefik-Änderungen. Die Identitätstabelle nennt diese finale Auslieferungsbasis; die ursprüngliche Validierungsbasis war `924f4ebe42e8eddf8a09b93a89d63f31e8e5e22b`. Der finale PR-Diff gegen `9166e4efc8b4c08dd1f06a621164df91f9f3505d` enthält weiterhin ausschließlich die 26 Pin-/Berichtspfade.
+
+
+Nach dem regulären Merge bestanden native Primärverifikation gegen Auslieferungsbasis `9166e4efc8b4c08dd1f06a621164df91f9f3505d` und Kandidatenvertrag. Parent-Projektversionen, aktives Inventar, HAProxy-Common-Adoption/C-Standard-Verdrahtung, Traefik- und lighttpd-Common-Adoption, zweisprachige Dokumentation, Pfadreferenzen, Dokumentlinks und Change-Record-Prüfungen bestanden erneut. Der Capability-Collector bestand für 6 Connectoren und 60 Fähigkeiten; seine 19 Unit-Tests bestanden in 4.405 Sekunden. Der erste Aufruf wies eine unpassende Revision zurück; der korrigierte Aufruf verwendete den tatsächlichen Merge-HEAD. Die finale Umfangsprüfung bestätigte exakt 26 Pfade gegen die neue Basis mit ausschließlich SHA-Ersetzungen in erzeugten Dateien und unverändertem MRTS.
