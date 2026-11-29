@@ -100,9 +100,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-connectors-with-crs-no-mrts/connector-mode@801389bfc7973d771b32be758c2babe19a7c92f0
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-connectors-with-crs-no-mrts/connector-mode@445bb43477db43d096f5ef21961aaca5266f67a5
         with:
-          framework-revision: 801389bfc7973d771b32be758c2babe19a7c92f0
+          framework-revision: 445bb43477db43d096f5ef21961aaca5266f67a5
           caller-inputs: ${{ toJSON(inputs) }}
           caller-matrix: ${{ toJSON(matrix) }}
           checkout-outcome: ${{ steps.checkout.outcome }}
@@ -126,7 +126,7 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-connectors-with-crs-no-mrts/aggregate-with-crs-no-mrts@801389bfc7973d771b32be758c2babe19a7c92f0
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-connectors-with-crs-no-mrts/aggregate-with-crs-no-mrts@445bb43477db43d096f5ef21961aaca5266f67a5
         with:
-          framework-revision: 801389bfc7973d771b32be758c2babe19a7c92f0
+          framework-revision: 445bb43477db43d096f5ef21961aaca5266f67a5
           caller-inputs: ${{ toJSON(inputs) }}
