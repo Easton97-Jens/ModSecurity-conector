@@ -99,7 +99,7 @@ typedef struct msconnector_response_companion_host_action {
 typedef struct msconnector_response_companion_backend {
     void *context;
     /* Opt-in for backends that provide their own slot/session serialization.
-     * Legacy Runtime backends remain globally serialized by default. */
+     * Other backends remain globally serialized by default. */
     int allow_parallel_callbacks;
     int (*claim)(void *context, const char *handle,
         msconnector_response_companion_backend_session *session,

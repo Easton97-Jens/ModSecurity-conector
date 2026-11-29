@@ -1269,6 +1269,9 @@ static void response_companion_runtime_backend_expire(void *context,
 static const msconnector_response_companion_backend
 response_companion_runtime_backend = {
     .context = NULL,
+    /* The Runtime registry leases each transaction to one connection and
+     * protects claim/release/expiry independently of native phase calls. */
+    .allow_parallel_callbacks = 1,
     .claim = response_companion_runtime_backend_claim,
     .process_response_headers =
         response_companion_runtime_backend_process_response_headers,

@@ -133,11 +133,18 @@ Phase darf nicht geerbt werden.
 Ein Live-Handoff zeichnet <code>handed_off</code> auf, bis der vertrauenswürdige
 Observer die Transaktion atomar für P3 claimt; erst dann dürfen companion-only
 P3/P4 die FSM fortschreiben. Registry-Sperren schützen nur kurze
-Ownershipwechsel, keine nativen Engine-Aufrufe. Die Common Runtime serialisiert
-ihren gemeinsamen nativen Engine- und Integrity-Chain-Eventzustand unabhängig.
-Bei Ablauf, Cancel, Freigabe oder Shutdown wird der Eintrag vor dem nativen
-Cleanup abgetrennt; Shutdown verweigert das Freigeben eines gerade verwendeten
-Eintrags, daher muss der Observer zuvor quiescen. Das private
+Ownershipwechsel, keine nativen Engine-Aufrufe. Unabhängige Transaktionen
+werten gleichzeitig gegen die unveränderliche geladene Engine und ihre Regeln
+aus. Ein blockierender Mutex schützt nur die gemeinsame JSONL-Senke und die
+Integrity-Hash-Chain; Fallback-Transaktions-IDs verwenden einen atomaren
+Zähler. Jeder Adapter serialisiert Aufrufe derselben Transaktion und wartet
+vor dem Zerstören der Runtime auf deren Abschluss. Ein bereits an einen
+Companion ausgeliehener Eintrag bleibt auch nach TTL-Ablauf im Besitz dieser
+Session: Ein zweiter CLAIM darf ihn weder abtrennen noch freigeben. Nicht
+ausgeliehene Einträge können ablaufen und vor dem nativen Cleanup abgetrennt
+werden; die besitzende Session behandelt Release oder Cancel. Shutdown
+verweigert das Freigeben eines gerade
+verwendeten Eintrags, daher muss der Observer zuvor quiescen. Das private
 <code>MRC1</code>-UDS-Protokoll verwendet einen festen 12-Byte-Frame-Header,
 begrenzte Frames, zwingendes erstes <code>CLAIM</code>, P3-Header, monotonen
 Commit, begrenzte P4-Chunks, genau ein EOS sowie Outcome und Release/Cancel.
