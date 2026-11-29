@@ -76,7 +76,8 @@ type Config struct {
 	MaxResponseChunkBytes        int    `json:"maxResponseChunkBytes,omitempty"`
 	TransactionIDHeader          string `json:"transactionIDHeader,omitempty"`
 	EngineMode                   string `json:"engineMode,omitempty"`
-	// Phase4Mode preserves Safe by default; Strict aborts a committed stream.
+	// Phase4Mode defaults to off, preserving native intervention behavior.
+	// Safe enforces before commitment; Strict also aborts a committed stream.
 	Phase4Mode       string `json:"phase4Mode,omitempty"`
 	EngineSocketPath string `json:"engineSocketPath,omitempty"`
 }
@@ -118,7 +119,7 @@ func CreateConfig() *Config {
 		MaxResponseChunkBytes:        defaultMaxResponseChunkBytes,
 		TransactionIDHeader:          "X-Request-Id",
 		EngineMode:                   "uds",
-		Phase4Mode:                   "safe",
+		Phase4Mode:                   "off",
 	}
 }
 
@@ -161,7 +162,7 @@ func applyConfigDefaults(value *Config) {
 		value.TransactionIDHeader = "X-Request-Id"
 	}
 	if value.Phase4Mode == "" {
-		value.Phase4Mode = "safe"
+		value.Phase4Mode = "off"
 	}
 	if value.EngineMode == "" {
 		value.EngineMode = "uds"
@@ -192,7 +193,7 @@ func validateConfigLimits(value Config) error {
 }
 
 func validateEngineConfig(value Config) error {
-	if value.Phase4Mode != "safe" && value.Phase4Mode != "strict" {
+	if value.Phase4Mode != "off" && value.Phase4Mode != "safe" && value.Phase4Mode != "strict" {
 		return fmt.Errorf("modsecurity native middleware: unsupported phase4Mode %q", value.Phase4Mode)
 	}
 	if value.EngineMode != "uds" {
@@ -581,8 +582,9 @@ func (state *streamState) processRequestBody(contextValue context.Context, chunk
 }
 
 // processResponseBody invokes the engine before a bounded slice is forwarded.
-// A disruptive decision after commitment follows the configured Safe or Strict
-// policy. Only the host transport observer can establish an actual abort.
+// Off preserves native pre-commit enforcement and late log-only behavior.
+// Safe also leaves a late rule intervention log-only; Strict requests an abort.
+// Only the host transport observer can establish an actual abort.
 func (state *streamState) processResponseBody(contextValue context.Context, chunk []byte, end bool, beforeCommit bool) (Decision, error) {
 	state.mu.Lock()
 	defer state.mu.Unlock()
