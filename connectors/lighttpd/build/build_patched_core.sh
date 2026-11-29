@@ -130,7 +130,7 @@ verify_core() {
         blocked "patched plugin ABI formula is missing from $PATCHED_SOURCE_DIR/src/plugin.h"
     "$CORE_BIN" -v 2>&1 | grep -Fq "lighttpd/$LIGHTTPD_VERSION" || \
         blocked "staged binary does not report lighttpd/$LIGHTTPD_VERSION"
-    for symbol in plugins_call_handle_request_body plugins_call_handle_response_body plugins_call_handle_response_abort; do
+    for symbol in plugins_call_handle_request_body plugins_call_handle_response_body plugins_call_handle_response_abort http_chunk_msconnector_abort_response; do
         "$NM_BIN" -D "$CORE_BIN" | grep -Eq "[[:space:]][Tt][[:space:]]$symbol$" || \
             blocked "patched binary does not export required hook symbol: $symbol"
     done
@@ -236,6 +236,7 @@ MANIFEST_TMP=$CORE_MANIFEST.tmp.$$
     printf 'binary_sha256=%s\n' "$(sha256_file "$CORE_BIN")"
     printf 'plugin_hook_abi=2\n'
     printf 'response_hook_contract=http1_entity_body_before_transfer_encoding\n'
+    printf 'strict_post_commit_action=abort_connection\n'
     printf 'response_content_encoding_scope=identity_only_until_evidenced\n'
 } > "$MANIFEST_TMP"
 mv "$MANIFEST_TMP" "$CORE_MANIFEST"

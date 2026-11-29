@@ -6,6 +6,7 @@
 #include "msconnector_runtime.h"
 #include "msconnector/decision_action.h"
 #include "msconnector/generic_mapper.h"
+#include "msconnector/headers.h"
 #include "msconnector/late_intervention.h"
 #include "msconnector/limits.h"
 #include "msconnector/transaction_contract.h"
@@ -204,6 +205,35 @@ static int sidecar_recv_some(int fd, unsigned char *data, size_t capacity,
     return sidecar_recv_some_with_flags(fd, data, capacity, deadline, received, 0);
 }
 
+/* A response without Content-Length is delimited by a clean upstream EOF.
+ * Keep timeout and socket errors distinct from that framing boundary. */
+static int sidecar_recv_some_or_eof(int fd, unsigned char *data, size_t capacity,
+                                    const sidecar_deadline *deadline,
+                                    size_t *received, int *clean_eof) {
+    ssize_t result;
+    if (received == NULL || clean_eof == NULL || capacity == 0U) return 0;
+    *received = 0U;
+    *clean_eof = 0;
+    for (;;) {
+        if (sidecar_remaining(deadline) == 0 ||
+            !sidecar_wait(fd, POLLIN, deadline) ||
+            sidecar_remaining(deadline) == 0) return 0;
+        do {
+            result = recv(fd, data, capacity, MSG_DONTWAIT);
+        } while (result < 0 && errno == EINTR && sidecar_remaining(deadline) > 0);
+        if (result > 0) {
+            *received = (size_t)result;
+            return 1;
+        }
+        if (result == 0) {
+            *clean_eof = 1;
+            return 1;
+        }
+        if (errno == EAGAIN || errno == EWOULDBLOCK) continue;
+        return 0;
+    }
+}
+
 /* Peek before consuming a header block so a bounded read never discards the
  * first bytes of a following informational or final response. */
 static int sidecar_peek_some(int fd, unsigned char *data, size_t capacity,
@@ -233,14 +263,17 @@ static char *sidecar_trim(char *value) {
 }
 
 static int sidecar_decimal(const char *value, size_t *out) {
-    char *end = NULL;
-    unsigned long long number;
-    errno = 0;
-    number = strtoull(value, &end, 10);
-    if (errno != 0 || end == value || *end != '\0' || number > SIZE_MAX) {
-        return 0;
+    size_t number = 0U;
+    const unsigned char *cursor = (const unsigned char *)value;
+    if (cursor == NULL || out == NULL || *cursor == '\0') return 0;
+    for (; *cursor != '\0'; ++cursor) {
+        size_t digit;
+        if (*cursor < '0' || *cursor > '9') return 0;
+        digit = (size_t)(*cursor - '0');
+        if (number > (SIZE_MAX - digit) / 10U) return 0;
+        number = number * 10U + digit;
     }
-    *out = (size_t)number;
+    *out = number;
     return 1;
 }
 
@@ -357,7 +390,8 @@ static int sidecar_parse_header_field(char *line, size_t line_size,
     if (strcasecmp(line, "Content-Length") == 0) {
         size_t length;
         if (out->has_content_length ||
-            !sidecar_decimal(out->items[count].value, &length)) return 0;
+            msconnector_headers_parse_content_length(&out->items[count], 1U,
+                                                      &length) != 1) return 0;
         if (!is_request && out->status_code == 204 && length != 0U) return 0;
         out->content_length = length;
         out->has_content_length = 1;
@@ -462,11 +496,6 @@ static int sidecar_parse_headers(char *block, size_t block_size,
     if (!sidecar_parse_header_lines(cursor, count_limit,
                                     is_request, out)) return 0;
     if (is_request && out->host_count != 1U) {
-        sidecar_headers_release(out);
-        return 0;
-    }
-    if (!is_request && !out->has_content_length && !out->no_body &&
-        out->status_code != 204 && out->status_code != 304) {
         sidecar_headers_release(out);
         return 0;
     }
@@ -1274,15 +1303,32 @@ static int sidecar_replay_request_body(const sidecar_exchange_state *state) {
 
 static int sidecar_read_response_body(sidecar_exchange_state *state) {
     unsigned char chunk[SIDECAR_IO_CHUNK];
+    const int close_delimited = !state->payload.response_headers.has_content_length;
     if (state->handled) return 0;
-    while (state->payload.body_read < state->payload.response_headers.content_length) {
+    while (close_delimited ||
+           state->payload.body_read < state->payload.response_headers.content_length) {
         size_t received;
-        size_t wanted = state->payload.response_headers.content_length - state->payload.body_read;
-        if (wanted > SIDECAR_IO_CHUNK) {
-            wanted = SIDECAR_IO_CHUNK;
+        size_t wanted = sizeof(chunk);
+        int clean_eof = 0;
+        if (!close_delimited) {
+            wanted = state->payload.response_headers.content_length -
+                state->payload.body_read;
+            if (wanted > sizeof(chunk)) wanted = sizeof(chunk);
         }
-        if (!sidecar_recv_some(state->upstream, chunk, wanted, &state->deadline, &received)) {
+        if (close_delimited) {
+            if (!sidecar_recv_some_or_eof(state->upstream, chunk, wanted,
+                    &state->deadline, &received, &clean_eof)) {
+                state->failure_origin = SIDECAR_FAILURE_UPSTREAM;
+                return 0;
+            }
+            if (clean_eof) return 1;
+        } else if (!sidecar_recv_some(state->upstream, chunk, wanted,
+                                      &state->deadline, &received)) {
             state->failure_origin = SIDECAR_FAILURE_UPSTREAM;
+            return 0;
+        }
+        if (received > SIZE_MAX - state->payload.body_read) {
+            state->failure_origin = SIDECAR_FAILURE_PROTOCOL;
             return 0;
         }
         if (msconnector_runtime_transaction_append_response_body_chunk(
