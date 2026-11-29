@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@0c065dc6ae6a5bb3f0584e15695eb70305d2b6df
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@b8c1f7d68818d6ec539de239950f332688deb9ca
         with:
-          framework-revision: 0c065dc6ae6a5bb3f0584e15695eb70305d2b6df
+          framework-revision: b8c1f7d68818d6ec539de239950f332688deb9ca
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@0c065dc6ae6a5bb3f0584e15695eb70305d2b6df
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@b8c1f7d68818d6ec539de239950f332688deb9ca
         with:
-          framework-revision: 0c065dc6ae6a5bb3f0584e15695eb70305d2b6df
+          framework-revision: b8c1f7d68818d6ec539de239950f332688deb9ca
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@0c065dc6ae6a5bb3f0584e15695eb70305d2b6df
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@b8c1f7d68818d6ec539de239950f332688deb9ca
         with:
-          framework-revision: 0c065dc6ae6a5bb3f0584e15695eb70305d2b6df
+          framework-revision: b8c1f7d68818d6ec539de239950f332688deb9ca
