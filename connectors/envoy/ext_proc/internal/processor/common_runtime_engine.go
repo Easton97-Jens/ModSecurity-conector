@@ -29,17 +29,10 @@ const (
 	commonRuntimePhase4ModeStrict = int(C.MSC_ENVOY_EXT_PROC_PHASE4_MODE_STRICT)
 )
 
-var (
-	// ErrCommonRuntimeShutdownTimeout means a native operation kept the runtime
-	// mutex past shutdown's deadline. Native CGo calls cannot be interrupted
-	// safely; the process must terminate for a supervisor restart.
-	ErrCommonRuntimeShutdownTimeout = errors.New("Common runtime shutdown timed out; controlled process restart required")
-	// ErrCommonRuntimeTransactionCleanupTimeout means a transaction could not
-	// acquire the native runtime gate during its bounded cleanup. Continuing to
-	// serve with the transaction still registered would leak native state, so
-	// the connector must stop and let its supervisor restart it.
-	ErrCommonRuntimeTransactionCleanupTimeout = errors.New("Common runtime transaction cleanup timed out; controlled process restart required")
-)
+// ErrCommonRuntimeShutdownTimeout means a native operation kept the runtime
+// mutex past shutdown's deadline. Native CGo calls cannot be interrupted
+// safely; the process must terminate for a supervisor restart.
+var ErrCommonRuntimeShutdownTimeout = errors.New("Common runtime shutdown timed out; controlled process restart required")
 
 // CommonRuntimeEngine is the Envoy-specific, CGo-backed adapter for the
 // checked-in Common Runtime. It holds one libmodsecurity engine and opens one
