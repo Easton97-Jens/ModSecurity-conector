@@ -37,6 +37,7 @@ Bei Dateien in anderen Bereichen dieses Repositorys darf nicht allein deshalb
 angenommen werden, dass sie aus diesen Upstreams stammen oder durch diese
 Upstream-Lizenzkopien beschrieben werden, weil sie im selben Repository liegen.
 
-Auf diesem Stand gibt es keine Top-Level-Datei `LICENSE` im Repository.
+Die [Lizenz im Stammverzeichnis](../LICENSE) gilt für projekteigene Inhalte.
+Für Inhalte Dritter gelten die jeweiligen Lizenzbedingungen.
 Für die Herkunft einer konkreten Datei sind die passende Origin-/Source-Map und
 dateibezogene Informationen maßgeblich.
