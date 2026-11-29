@@ -21,6 +21,8 @@ Reject signed or overflowing Content-Length before unsafe forwarding; accept nor
 
 ## Implementation decision and rationale
 
+A second PR #472 follow-up makes the receive helper state pointer const, reflecting that it only reads exchange state. The preceding 75a1e550 head had a green exact-head C++17 gate but one c:S995 issue on this parameter; the type qualifier introduces no runtime behavior change. Fresh current-head Cloud readback remains required.
+
 PR #472 follow-up: SonarCloud reported c:S3776 for sidecar_read_response_body (28 versus 25). A framing-specific receive helper now selects bounded Content-Length reads or clean-EOF reads. The response loop preserves the same absolute deadline, upstream-error classification, clean EOF handling, append/forward ordering and byte accounting. This is a structural refactor; fresh Cloud analysis must verify the issue is gone.
 
 Use the Common Content-Length parser for request and response fields. Other Sidecar decimal inputs use checked digit accumulation. Distinguish clean EOF in the response receive path and use the existing bounded chunk loop for unknown-length identity bodies. Preserve Connection: close and the absence of Content-Length; add no full-response buffer.
@@ -30,6 +32,8 @@ Use the Common Content-Length parser for request and response fields. Other Side
 Parent: connectors/lighttpd/stock_sidecar/stock_sidecar.c, connectors/lighttpd/stock_sidecar/README.md and README.de.md, plus this Change Record pair. External test dependency: focused tests in the separate Framework repository; its source and delivery remain Framework-owned.
 
 ## Commands executed
+
+The c:S995 const-only follow-up passed another C17/-Werror build and 10 focused real-C tests in 18.491 seconds with no skips: numeric Content-Length, permitted OWS, chunked rejection, clean/empty close-delimited completion, timeout, continuously readable deadline, reset, HEAD/no-body and 304 metadata semantics. The prior 70-pass/one-skip complete Stock module result remains bound to the structural refactor above; no full-suite rerun is claimed for the qualifier-only change.
 
 The PR #472 structural follow-up passed a fresh C17/-Werror Stock build and the explicitly selected on-demand Stock contract/catalog modules: 71 tests in 104.129 seconds, 70 passed and one service-UID namespace skip. The first setup attempt lacked its output directory; the next default-discovery attempt correctly rejected the old nested Framework source digest. The final on-demand run exercised the changed C source without changing that default admission guard. Bilingual documentation, Change Record structure and diff checks passed.
 

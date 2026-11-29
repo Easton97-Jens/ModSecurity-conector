@@ -1301,7 +1301,7 @@ static int sidecar_replay_request_body(const sidecar_exchange_state *state) {
     return 1;
 }
 
-static int sidecar_receive_response_chunk(sidecar_exchange_state *state,
+static int sidecar_receive_response_chunk(const sidecar_exchange_state *state,
         unsigned char *chunk, size_t capacity, size_t *received, int *clean_eof) {
     size_t wanted = capacity;
     *clean_eof = 0;

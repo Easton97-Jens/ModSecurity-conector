@@ -21,6 +21,8 @@ Vorzeichenbehaftete oder überlaufende Content-Length vor unsicherer Weiterleitu
 
 ## Implementierungsentscheidung und Begründung
 
+Ein zweites Follow-up zu PR #472 deklariert den Zustandspointer des Empfangshelpers als const, da er den Austauschzustand nur liest. Der vorherige Head 75a1e550 hatte ein grünes C++17-Gate am exakten Head, aber einen c:S995-Befund für diesen Parameter; der Typqualifizierer ändert kein Laufzeitverhalten. Frische Cloud-Rücklesung am aktuellen Head bleibt erforderlich.
+
 Follow-up zu PR #472: SonarCloud meldete c:S3776 für sidecar_read_response_body (28 gegenüber 25). Ein framingspezifischer Empfangshelper wählt nun begrenzte Content-Length-Reads oder Reads bis zum sauberen EOF. Die Response-Schleife erhält dieselbe absolute Deadline, Upstream-Fehlerklassifikation, Behandlung von sauberem EOF, Append-/Forward-Reihenfolge und Bytezählung. Dies ist eine strukturelle Umformung; eine frische Cloud-Analyse muss das Verschwinden des Befunds bestätigen.
 
 Common-Content-Length-Parser für Request- und Response-Felder verwenden. Andere Sidecar-Dezimaleingaben nutzen geprüfte Stellenakkumulation. Der Response-Empfang unterscheidet sauberes EOF und verwendet die bestehende begrenzte Chunk-Schleife für Identity-Bodys unbekannter Länge. Connection: close und fehlende Content-Length bleiben erhalten; keine vollständige Response-Pufferung.
@@ -30,6 +32,8 @@ Common-Content-Length-Parser für Request- und Response-Felder verwenden. Andere
 Parent: connectors/lighttpd/stock_sidecar/stock_sidecar.c, connectors/lighttpd/stock_sidecar/README.md und README.de.md sowie dieses Change-Record-Paar. Externe Testabhängigkeit: fokussierte Tests im getrennten Framework-Repository; Quelle und Delivery bleiben Framework-eigen.
 
 ## Ausgeführte Befehle
+
+Das ausschließlich aus const bestehende c:S995-Follow-up bestand einen weiteren C17/-Werror-Build und 10 fokussierte Tests am echten C-Sidecar in 18.491 Sekunden ohne Skips: numerische Content-Length, zulässiges OWS, Chunked-Ablehnung, sauberer/leerer Close-delimited-Abschluss, Timeout, Deadline bei ständig lesbarem Stream, Reset, HEAD/No-Body und 304-Metadatensemantik. Das vorherige vollständige Stock-Modulergebnis mit 70 bestandenen Tests und einem Skip bleibt an die obige strukturelle Umformung gebunden; für die reine Qualifiziereränderung wird kein vollständiger neuer Suitelauf behauptet.
 
 Das strukturelle Follow-up zu PR #472 bestand einen frischen C17/-Werror-Stock-Build und die ausdrücklich ausgewählten On-demand-Stock-Vertrags-/Katalogmodule: 71 Tests in 104.129 Sekunden, 70 bestanden und ein Service-UID-Namespace-Skip. Beim ersten Setupversuch fehlte der Ausgabeordner; der nächste Default-Discovery-Versuch lehnte den alten verschachtelten Framework-Quelldigest korrekt ab. Der finale On-demand-Lauf prüfte den geänderten C-Quelltext ohne Änderung dieses Default-Zulassungsgates. Zweisprachige Dokumentation, Change-Record-Struktur und Diffprüfungen bestanden.
 
