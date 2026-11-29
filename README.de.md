@@ -165,13 +165,13 @@ Profile. [Reports](reports/README.de.md) beschreiben aufgezeichnete Läufe;
 Deployment-Entscheidungen. Schwachstellen gemäß [SECURITY.de.md](SECURITY.de.md)
 melden.
 
-[licenses/](licenses/README.de.md) erklärt die Herkunft ausgewählten externen
-Materials, seine aufgezeichnete Upstream-Basis und die Unterschiede lokaler
-Anpassungen. Das Verzeichnis ist keine Lizenzdeklaration für das gesamte
-Repository. Aufbewahrte Upstream-Hinweise begleiten weiterhin das betreffende
-Material; eine lokale Änderung beseitigt dessen Upstream-Herkunft nicht.
-Dateibezogene Herkunft steht in den passenden `ORIGIN.md`- und
-`SOURCE_MAP.json`-Dateien. Auf diesem Stand gibt es keine Top-Level-`LICENSE`.
+### Lizenz
+
+Projekteigene Inhalte stehen unter der [Apache License, Version 2.0](LICENSE).
+Für Inhalte Dritter gelten die jeweiligen Lizenzbedingungen. Die
+[Drittquellenhinweise](licenses/README.de.md) dokumentieren die Upstream-Quellen,
+lokale Anpassungen und die aufbewahrten Hinweise. Die Herkunft einzelner
+Dateien ist in den passenden `ORIGIN.md`- und `SOURCE_MAP.json`-Dateien beschrieben.
 
 ## Dokumentation
 
