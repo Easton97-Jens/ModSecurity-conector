@@ -1149,6 +1149,12 @@ def _render_inline_caller(spec: FrameworkShaProjectionSpec, text: str,
 
 PRIVATE_SONAR_REFERENCE = (
     "Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@"
+    "ed2de63098effb27933506a043cc7c55b7620568"
+)
+
+
+PREVIOUS_PRIVATE_SONAR_REFERENCE = (
+    "Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@"
     "9ae8ecc4f686e9cc70413e5494bc098a24eb18d7"
 )
 
@@ -1160,10 +1166,14 @@ PREVIOUS_PRIVATE_SONAR_UPSTREAM = "SonarSource/sonarqube-scan-action@4d1dc0c91ee
 def _upgrade_previous_private_sonar_step(text: str, block: str, pattern: re.Pattern,
                                         trusted_base: bool) -> str:
     """Normalize only the complete known prior step in immutable base data."""
-    previous = block.replace(PRIVATE_SONAR_UPSTREAM, PREVIOUS_PRIVATE_SONAR_UPSTREAM)
+    previous_role = block.replace(PRIVATE_SONAR_REFERENCE, PREVIOUS_PRIVATE_SONAR_REFERENCE)
+    previous_blocks = (
+        previous_role,
+        previous_role.replace(PRIVATE_SONAR_UPSTREAM, PREVIOUS_PRIVATE_SONAR_UPSTREAM),
+    )
     matches = list(pattern.finditer(text))
-    if trusted_base and len(matches) == 1 and matches[0].group() == previous:
-        return text.replace(previous, block, 1)
+    if trusted_base and len(matches) == 1 and matches[0].group() in previous_blocks:
+        return text.replace(matches[0].group(), block, 1)
     return text
 
 

@@ -69,8 +69,8 @@
           "state": "implemented_not_asserted"
         },
         "client_abort": {
-          "reason": "No canonical Apache client-abort lifecycle case is implemented.",
-          "state": "not_implemented"
+          "reason": "The separate H2 adapter sends a target-stream cancel and requires native request-pool cleanup before peer release.",
+          "state": "implemented_not_asserted"
         },
         "config_inline_rules": {
           "reason": "The modsecurity_rules directive loads inline rules through libmodsecurity; canonical config-load evidence is pending.",
@@ -129,20 +129,20 @@
           "state": "not_implemented"
         },
         "http2_downstream": {
-          "reason": "The pinned Apache native-host profile does not yet build and exercise mod_http2 on the connector path.",
-          "state": "not_implemented"
+          "reason": "The separate native Apache H2 adapter selects pinned mod_http2 with TLS and verifies actual protocol/stream identity; qualification requires its matching host run.",
+          "state": "implemented_not_asserted"
         },
         "http2_multiplexing": {
-          "reason": "No native Apache HTTP/2 multiplexing isolation evidence path is implemented.",
-          "state": "not_implemented"
+          "reason": "The separate H2 adapter checks target, held simultaneous peer and follow-up on one physical H2 session with distinct native transactions.",
+          "state": "implemented_not_asserted"
         },
         "http2_stream_reset": {
-          "reason": "The Apache strict path only models a connection abort; no request-local HTTP/2 stream-reset API is implemented.",
-          "state": "not_implemented"
+          "reason": "The H2-only terminal branch passes a native error/FLUSH brigade to mod_http2 before marking the secondary conn_rec aborted. Actual target RST_STREAM and surviving peer must be established independently; this does not close the physical session.",
+          "state": "implemented_not_asserted"
         },
         "http2_tls_alpn": {
-          "reason": "The pinned Apache harness has no TLS/ALPN h2 listener.",
-          "state": "not_implemented"
+          "reason": "The separate native H2 adapter verifies TLS1.3 and ALPN h2 with the configured CA; configuration alone is not runtime evidence.",
+          "state": "implemented_not_asserted"
         },
         "http2_upstream": {
           "reason": "No Apache native connector upstream HTTP/2 profile is implemented.",
@@ -181,7 +181,7 @@
           "state": "implemented_not_asserted"
         },
         "late_intervention_abort": {
-          "reason": "The configured strict late-intervention branch has a controlled connection-abort path for independently committed output, but no canonical real-host event proves actual abort_connection and connection_aborted=true.",
+          "reason": "Strict has distinct terminal transport handling: H1 closes its connection; H2 signals the affected mod_http2 stream and seals its secondary conn_rec. Native request flags do not imply physical multiplexed-session closure; matching independent host evidence remains required.",
           "state": "implemented_not_asserted"
         },
         "late_intervention_log_only": {
@@ -257,7 +257,7 @@
           "state": "implemented_not_asserted"
         },
         "request_body_limits": {
-          "reason": "No connector-local configurable request-body limit action is implemented for the Apache streaming filter.",
+          "reason": "libModSecurity exclusively owns request body limits and actions; the connector passes complete chunks and preserves native outcomes. Fresh host evidence is required.",
           "state": "not_implemented"
         },
         "request_body_streaming": {
@@ -281,7 +281,7 @@
           "state": "implemented_not_asserted"
         },
         "response_body_limits": {
-          "reason": "The configurable default 1048576-byte Phase-4 limit is checked before each later append and does not require a retained full response; canonical limit evidence is pending.",
+          "reason": "libModSecurity exclusively owns response inspection limits and Reject/ProcessPartial through SecResponseBodyLimit and SecResponseBodyLimitAction; the connector forwards full chunks with checked counters. Fresh native-host limit evidence remains required.",
           "state": "implemented_not_asserted"
         },
         "response_body_streaming": {
@@ -301,8 +301,8 @@
           "state": "implemented_not_asserted"
         },
         "upstream_abort": {
-          "reason": "No canonical Apache upstream-abort lifecycle case is implemented.",
-          "state": "not_implemented"
+          "reason": "The separate H2 adapter controls an incomplete upstream response and requires actual target reset, healthy peer/follow-up and native cleanup.",
+          "state": "implemented_not_asserted"
         }
       },
       "connector": "apache",
@@ -346,7 +346,7 @@
       },
       "host_model_constraints": [
         "Apache incrementally appends each response-data bucket, preserves pre-EOS FLUSH and metadata, and immediately passes the normalized pre-EOS prefix to the next filter. Only the terminal EOS fragment remains until msc_process_response_body and late-action resolution complete; no full response brigade is retained across filter calls.",
-        "ModSecurity owns response MIME inspection through SecResponseBodyMimeType and SecResponseBodyAccess. The connector-owned modsecurity_phase4_content_types_file option has been removed; Apache offers every response through the bounded P4 input path. The configurable default 1048576-byte bound is checked before each later append without creating a full-response buffer.",
+        "ModSecurity owns response MIME inspection through SecResponseBodyMimeType and SecResponseBodyAccess. The connector-owned modsecurity_phase4_content_types_file option has been removed; Apache offers every response through the bounded P4 input path. Complete chunks are passed with checked counters and no connector inspection-size policy.",
         "Normal r->prev and pre-output ErrorDocument redirects fail closed because the connector cannot safely rebind a source transaction to a target URI/ruleset. During terminal output EMITTING, exactly one Apache-core-marked local ErrorDocument hop is allowed with no_local_copy plus matching immediate predecessor status and REDIRECT_STATUS.",
         "The connector JSONL writer also emits request-phase decision metadata; source wiring alone does not prove canonical event coverage for every phase.",
         "Phase-4 rule evaluation remains EOS-only. After a pre-EOS prefix reaches the next filter, Safe records log_only and Strict uses abort_connection rather than attempting to rewrite bytes that may already be visible."
@@ -430,20 +430,20 @@
           "state": "not_implemented"
         },
         "http2_downstream": {
-          "reason": "The selected native ext_proc harness has no TLS/ALPN HTTP/2 listener profile.",
-          "state": "not_implemented"
+          "reason": "Separate ext_proc and ext_authz-plus-response-companion TLS/H2 adapters are executable. Each requires its own matching source and native host evidence; no profile inherits another profile result.",
+          "state": "implemented_not_asserted"
         },
         "http2_multiplexing": {
-          "reason": "No ext_proc HTTP/2 stream-isolation runner is implemented.",
-          "state": "not_implemented"
+          "reason": "Separate ext_proc and ext_authz-plus-response-companion H2 adapters check simultaneous target/peer streams and a follow-up on the same physical connection. Results remain profile-specific.",
+          "state": "implemented_not_asserted"
         },
         "http2_stream_reset": {
-          "reason": "Closing an ext_proc gRPC stream is not a client-visible HTTP/2 reset and no native reset hook is wired.",
-          "state": "not_implemented"
+          "reason": "The selected ext_proc and complete ext_authz-plus-response-companion Strict paths request a late native abort. Each independent adapter requires its own affected downstream RST_STREAM and healthy peer; a gRPC send is insufficient.",
+          "state": "implemented_not_asserted"
         },
         "http2_tls_alpn": {
-          "reason": "No pinned ext_proc TLS/ALPN listener is configured.",
-          "state": "not_implemented"
+          "reason": "Each selected ext_proc or ext_authz-plus-response-companion adapter checks verified TLS 1.3 and negotiated ALPN h2; independent profile-specific run evidence is required.",
+          "state": "implemented_not_asserted"
         },
         "http2_upstream": {
           "reason": "No ext_proc upstream HTTP/2 evidence profile is implemented.",
@@ -814,7 +814,7 @@
           "state": "implemented_not_asserted"
         },
         "phase2": {
-          "reason": "The agent appends the bounded request body and invokes request-body processing; canonical evidence is pending.",
+          "reason": "The agent validates complete request framing and typed sample totals before appending the sample and completing native P2 once; unsupported full-sample framing is not admitted. Complete canonical host acceptance remains pending.",
           "state": "implemented_not_asserted"
         },
         "phase3": {
@@ -854,19 +854,19 @@
           "state": "implemented_not_asserted"
         },
         "request_body_buffered": {
-          "reason": "The HAProxy configuration buffers the request and passes a bounded req.body sample to the agent; canonical Phase-2 evidence is pending.",
+          "reason": "SPOP admits only a verified complete, frame-representable request sample with explicit framing and matching native host total; unknown/chunked framing and unframed HTTP/2 are unsupported. Full request streaming belongs to the separate native HTX profile.",
           "state": "implemented_not_asserted"
         },
         "request_body_incremental_ingest": {
-          "reason": "The current SPOP request message carries one bounded req.body sample rather than incrementally ingested request chunks.",
+          "reason": "The current SPOP request message carries one frame-representable req.body sample rather than incrementally ingested request chunks.",
           "state": "not_implemented"
         },
         "request_body_limits": {
-          "reason": "The SPOP request-body sample is bounded by configuration, but no canonical host limit case has exercised its behavior.",
+          "reason": "libModSecurity exclusively owns request inspection limits and actions. SPOP preserves native outcomes for verified complete frame-representable samples; native HTX is the separate streaming path. Full native-host limit evidence remains required.",
           "state": "configured_not_exercised"
         },
         "request_body_streaming": {
-          "reason": "The current SPOP message carries one bounded body sample rather than a streaming body protocol.",
+          "reason": "The current SPOP message carries one frame-representable body sample rather than a streaming body protocol.",
           "state": "not_implemented"
         },
         "request_headers": {
@@ -886,7 +886,7 @@
           "state": "not_implemented"
         },
         "response_body_limits": {
-          "reason": "No selected HAProxy response-body path exists on which to enforce a response-body limit.",
+          "reason": "libModSecurity exclusively owns response inspection limits and Reject/ProcessPartial through SecResponseBodyLimit and SecResponseBodyLimitAction; the connector forwards full chunks with checked counters. Fresh native-host limit evidence remains required.",
           "state": "not_implemented"
         },
         "response_body_streaming": {
@@ -973,8 +973,8 @@
     "lighttpd": {
       "capabilities": {
         "abort_connection": {
-          "reason": "The native lighttpd decision mapper has no connection-abort action.",
-          "state": "not_implemented"
+          "reason": "The patched-native H1 body hook calls http_chunk_msconnector_abort_response after committed Strict denial or native response-limit Reject and records abort_connection. This requires the matched patched host/module; the Stock native compatibility mapper has no such action. Canonical qualification remains pending.",
+          "state": "implemented_not_asserted"
         },
         "client_abort": {
           "reason": "No native client-abort cleanup case records canonical transport metadata.",
@@ -1013,8 +1013,8 @@
           "state": "implemented_not_asserted"
         },
         "first_byte_before_response_end": {
-          "reason": "No synchronized real-client run demonstrates a first body byte before upstream EOS on the patched identity entity path.",
-          "state": "not_implemented"
+          "reason": "Bounded synchronized native H1 diagnostics observed the first client body bytes before release of the upstream tail. The canonical first-byte case for the current composition remains pending.",
+          "state": "implemented_not_asserted"
         },
         "header_limits": {
           "reason": "The native request and response mappers apply configured header count and total-size limits, but real-host limit evidence is pending.",
@@ -1085,28 +1085,28 @@
           "state": "configured_not_exercised"
         },
         "late_intervention": {
-          "reason": "The patched callback resolves the shared late-intervention policy in source, but no real host run proves a post-commit outcome; the response-start hook is not late-intervention evidence.",
-          "state": "not_implemented"
+          "reason": "The patched callback applies the shared late-intervention policy. Bounded native H1 diagnostics observed Safe log_only and Strict abort_connection after commit; canonical qualification remains pending.",
+          "state": "implemented_not_asserted"
         },
         "late_intervention_abort": {
-          "reason": "Strict deliberately remains NOT EXECUTED: the patched entity hook has no client-validated lighttpd connection-abort primitive or follow-up-health proof.",
-          "state": "not_implemented"
+          "reason": "The additive H1 http_chunk_msconnector_abort_response export discards unsent output and invokes native backend-error cleanup. Bounded native H1 diagnostics observed Strict truncation, EOF, a correlated abort event and a healthy follow-up. Canonical qualification remains pending.",
+          "state": "implemented_not_asserted"
         },
         "late_intervention_log_only": {
-          "reason": "The patched source records disruptive safe Phase-4 decisions as actual log_only while preserving the response, but no client-visible canonical evidence has been produced.",
-          "state": "not_implemented"
+          "reason": "The patched source records late Safe rule decisions as log_only while preserving delivery. Bounded native H1 diagnostics observed the complete response and correlated event; canonical qualification remains pending.",
+          "state": "implemented_not_asserted"
         },
         "late_intervention_status_metadata": {
-          "reason": "The patched source can record a safe log_only host action, but no canonical client artifact proves original, requested, visible, and actual values at a post-commit point.",
-          "state": "not_implemented"
+          "reason": "The patched source records requested and actual host action after commit. Bounded H1 diagnostics correlate the original 200 with late denial and abort_connection; canonical current-composition status artifacts remain pending.",
+          "state": "implemented_not_asserted"
         },
         "log_only": {
           "reason": "Non-disruptive rules leave the lighttpd request or response allowed; explicit canonical log-only evidence is pending.",
           "state": "implemented_not_asserted"
         },
         "no_full_response_buffering": {
-          "reason": "The patched callback receives only the current borrowed identity entity range and retains no queue copy, but no real first-byte-before-EOS client run proves the no-full-buffer property.",
-          "state": "not_implemented"
+          "reason": "The patched callback retains no full-response queue copy. Bounded synchronized native H1 diagnostics observed a client prefix before release of the upstream tail; canonical qualification of the current composition remains pending.",
+          "state": "implemented_not_asserted"
         },
         "parallel_requests": {
           "reason": "The canonical parallel full-lifecycle isolation evidence path is not implemented for lighttpd.",
@@ -1125,20 +1125,20 @@
           "state": "implemented_not_asserted"
         },
         "phase4": {
-          "reason": "The selected capability profile has no canonical Phase-4 host result. The patched identity entity-body source path is not promoted by its current body-disabled smoke.",
-          "state": "not_implemented"
+          "reason": "The patched identity entity callback finishes P4 at EOS. Bounded native H1 diagnostics observed P4 rule decisions; canonical qualification of the current composition remains pending.",
+          "state": "implemented_not_asserted"
         },
         "phase4_end_of_stream_evaluation": {
-          "reason": "The patched entity callback invokes the Common finish API once at EOS, but no real host run verifies that Phase-4 result; per-chunk rule evaluation is not claimed.",
-          "state": "not_implemented"
+          "reason": "The patched entity callback invokes the Common finish API once at EOS; bounded native H1 diagnostics observed the resulting Phase-4 rule decision. Per-chunk rule evaluation is not claimed; canonical qualification remains pending.",
+          "state": "implemented_not_asserted"
         },
         "phase4_pre_commit_deny": {
-          "reason": "The patched callback has no client-validated precommit disposition. It deliberately does not fabricate a late HTTP status from an EOS decision.",
-          "state": "not_implemented"
+          "reason": "Bounded native H1 diagnostics observed compact precommit P4 denial with 403. Canonical qualification of the current composition remains pending; no late status rewrite is claimed.",
+          "state": "implemented_not_asserted"
         },
         "phase4_rule_evaluation": {
-          "reason": "The patched identity entity callback can incrementally ingest bytes and finish at EOS, but no real host run has observed rule 1100301 through that path; per-chunk evaluation is not claimed.",
-          "state": "not_implemented"
+          "reason": "Bounded native H1 diagnostics observed rule 1100301 through the patched identity entity path. Rules finish at EOS; per-chunk evaluation is not claimed. Canonical qualification remains pending.",
+          "state": "implemented_not_asserted"
         },
         "protocol_first_byte_before_response_end": {
           "reason": "No decoded modern-protocol response-body hook exists for a first-byte barrier.",
@@ -1185,16 +1185,16 @@
           "state": "not_implemented"
         },
         "response_body_incremental_ingest": {
-          "reason": "The patched HTTP/1.1 identity entity callback supplies borrowed ranges before transfer framing and marks EOS once; its source/build contract lacks a canonical streaming host result.",
-          "state": "not_implemented"
+          "reason": "The patched HTTP/1.1 identity callback supplies borrowed ranges before transfer framing and finishes once at EOS. Bounded synchronized native H1 diagnostics exercised this path; canonical qualification remains pending.",
+          "state": "implemented_not_asserted"
         },
         "response_body_limits": {
-          "reason": "No canonical response-stream run exercises body limits on the patched identity entity path.",
-          "state": "not_implemented"
+          "reason": "Committed native SecResponseBodyLimitAction Reject uses the H1 abort helper in Safe and Strict. Bounded H1 diagnostics observed 65535/65537 declared bytes, correlated body_limit and abort_connection, and a healthy follow-up. Canonical qualification remains pending.",
+          "state": "implemented_not_asserted"
         },
         "response_body_streaming": {
-          "reason": "The checked-in selected evidence profile has no promoted response-stream case. The patched Framework-synchronized ABI has a borrowed HTTP/1.1 identity entity-body callback before transfer framing, but no canonical streaming host run validates it.",
-          "state": "not_implemented"
+          "reason": "The patched ABI ingests borrowed HTTP/1.1 identity entity ranges before transfer framing. Bounded native H1 diagnostics exercised streaming; matching canonical qualification remains pending.",
+          "state": "implemented_not_asserted"
         },
         "response_headers": {
           "reason": "handle_response_start maps response headers into Common Runtime, but a real Phase-3 rule result has not yet been attached.",
@@ -1256,7 +1256,7 @@
         "The stock native plugin requires both body modes to be none. The matched patched Framework-synchronized core/module pair accepts streaming request ranges and HTTP/1.1 identity response-entity ranges before transfer framing; this source/build contract has no canonical runtime promotion.",
         "The response-header mapper is called from handle_response_start, but source wiring alone is not Phase-3 behavioral verification.",
         "The legacy bridge and starter self-tests are separate from native mod_msconnector.so host-runtime evidence.",
-        "The canonical logical Stock profile lighttpd-stock selects stock-lighttpd-sidecar and owns P1--P4 within its bounded HTTP/1.1 component. The current host-family full-lifecycle target separately selects patched-native through full-lifecycle-lighttpd-patched: its checked-in host smoke uses both body modes as none and does not prove Stock-sidecar or native-Stock host behavior. Identity streaming configuration is available for contract checks, while gzip/br, HTTP/2, strict abort, first-byte, and no-full-buffer client evidence remain NOT EXECUTED."
+        "The canonical logical Stock profile lighttpd-stock selects stock-lighttpd-sidecar and owns P1--P4 within bounded HTTP/1.1 exchanges. The separate full-lifecycle-lighttpd-patched target selects the patched-native route. Matched streaming host/module source and an additive H1 abort export exist; bounded synchronized H1 diagnostics observed first-byte delivery, late Strict truncation and a healthy follow-up. These historical diagnostics do not promote the current source composition to canonical qualification. gzip/br and HTTP/2 remain outside the selected H1 contract."
       ],
       "host_name": "lighttpd",
       "integration_mode": "native-lighttpd-plugin",
@@ -1471,7 +1471,7 @@
           "state": "not_implemented"
         },
         "request_body_limits": {
-          "reason": "The current request-body path is host-buffered and has no connector-level incremental limit outcome contract.",
+          "reason": "libModSecurity exclusively owns request body limits and actions; the connector passes complete chunks and preserves native outcomes. Fresh host evidence is required.",
           "state": "not_implemented"
         },
         "request_body_streaming": {
@@ -1495,7 +1495,7 @@
           "state": "implemented_not_asserted"
         },
         "response_body_limits": {
-          "reason": "The response filter applies the Common reject body-limit plan before forwarding each memory or file buffer, independently of MIME type and Phase-4 policy mode; native-host limit-mode evidence is pending.",
+          "reason": "libModSecurity exclusively owns response inspection limits and Reject/ProcessPartial through SecResponseBodyLimit and SecResponseBodyLimitAction; the connector forwards full chunks with checked counters. Fresh native-host limit evidence remains required.",
           "state": "implemented_not_asserted"
         },
         "response_body_streaming": {
@@ -1642,20 +1642,20 @@
           "state": "not_implemented"
         },
         "http2_downstream": {
-          "reason": "The repository-owned native-middleware harness renders only a cleartext web entry point; it has no TLS HTTP/2 listener or forced H2 client path.",
-          "state": "not_implemented"
+          "reason": "The separate native-UDS acceptance adapter configures the pinned real Traefik TLS/H2 host. Qualification requires its own exact-source host evidence; ForwardAuth is a separate profile.",
+          "state": "implemented_not_asserted"
         },
         "http2_multiplexing": {
-          "reason": "No native middleware HTTP/2 stream-isolation runner is implemented.",
-          "state": "not_implemented"
+          "reason": "The separate native-UDS H2 adapter holds an allowed peer stream while the target finishes and checks a same-connection follow-up; source-specific host evidence is required.",
+          "state": "implemented_not_asserted"
         },
         "http2_stream_reset": {
-          "reason": "HTTP/1 hijack behavior is not HTTP/2 reset evidence and no stream-reset API is wired.",
-          "state": "not_implemented"
+          "reason": "The native middleware has an explicit Safe(default)/Strict phase4Mode. Strict marks the response incomplete and propagates http.ErrAbortHandler to the host; the independent adapter must observe the real target-only H2 RST_STREAM and healthy peer/follow-up.",
+          "state": "implemented_not_asserted"
         },
         "http2_tls_alpn": {
-          "reason": "The repository-owned native-middleware configuration has no certificate, TLS entry point, or h2 ALPN configuration.",
-          "state": "not_implemented"
+          "reason": "The native-UDS H2 adapter verifies TLS 1.3, certificate/host identity and negotiated ALPN h2 using independent raw frames; configuration alone is not qualification.",
+          "state": "implemented_not_asserted"
         },
         "http2_upstream": {
           "reason": "No Traefik native middleware upstream HTTP/2 matrix is implemented.",
@@ -1762,7 +1762,7 @@
           "state": "implemented_not_asserted"
         },
         "request_body_buffered": {
-          "reason": "The checked-in middleware explicitly sets forwardBody=true and maxBodySize=4096, and the service requires request_body_mode=buffered; a fresh real-host P2 result is still required for runtime promotion.",
+          "reason": "The checked-in middleware explicitly sets forwardBody=true and maxBodySize=4096, while the service ingests the forwarded body incrementally; a fresh real-host P2 result is still required for runtime promotion.",
           "state": "configured_not_exercised"
         },
         "request_body_incremental_ingest": {
@@ -1770,7 +1770,7 @@
           "state": "unsupported_by_host_model"
         },
         "request_body_limits": {
-          "reason": "Traefik maxBodySize=4096 and the Common request_body_limit=4096 are explicitly configured; a fresh real-host over-limit result is still required.",
+          "reason": "Traefik forwardAuth maxBodySize=4096 remains a full-request host limitation; native engine limits require fresh real-host evidence.",
           "state": "configured_not_exercised"
         },
         "request_body_streaming": {
@@ -1866,7 +1866,7 @@
       ],
       "host_model_constraints": [
         "The forwardAuth service alone observes the authorization request before upstream handling; the mandatory following response-observer plugin receives the corresponding response headers and streaming body.",
-        "Traefik v3.7 supports buffered forwardAuth request bodies with forwardBody and maxBodySize; the checked-in dynamic configuration enables both with a 4096-byte cap and the service config requires request_body_mode=buffered.",
+        "Traefik v3.7 supports buffered forwardAuth request bodies with forwardBody and maxBodySize; the checked-in dynamic configuration enables both with a 4096-byte cap while the service ingests the forwarded body incrementally.",
         "Traefik documents that forwardBody buffering breaks streaming, so streaming request-body inspection is outside this host path.",
         "The authorization service currently sees the Traefik-to-service socket endpoints and does not map original client connection endpoints into Common connection metadata.",
         "The full-lifecycle profile separately selects native-middleware through full-lifecycle-traefik-native in a pinned Traefik local-plugin host probe. Its selected UDS engine service performs Common/libmodsecurity evaluation, while this forwardAuth compatibility declaration remains separate and unpromoted.",
@@ -1906,7 +1906,7 @@
     "crs_smoke",
     "extended_matrix"
   ],
-  "generated_at": "2026-09-20T20:06:05Z",
+  "generated_at": "2026-11-29T15:39:36Z",
   "generated_from": [
     "connectors/apache/capabilities.json",
     "connectors/nginx/capabilities.json",
@@ -1919,17 +1919,17 @@
   "metadata": {
     "category": "canonical",
     "commit_policy": "versioned-generated",
-    "connector_sha": "b4ec7b5bb4a12864ce9593af174ee16d062958c1",
+    "connector_sha": "cd3833c6791632e5ccaf8344ca73ce2bfdad0537",
     "data_kind": "capability-catalog",
     "data_origin": "repository",
     "data_source_policy": "verified-inputs-only",
     "empty_inputs": [],
     "framework_checkout_status": "checked_out",
-    "framework_gitlink_sha": "cc36b37d0f6a0fbc3512f3878a691751e91c5fbb",
+    "framework_gitlink_sha": "0c065dc6ae6a5bb3f0584e15695eb70305d2b6df",
     "framework_gitlink_status": "matches_checkout",
-    "framework_sha": "cc36b37d0f6a0fbc3512f3878a691751e91c5fbb",
+    "framework_sha": "0c065dc6ae6a5bb3f0584e15695eb70305d2b6df",
     "framework_working_tree_dirty": "clean",
-    "generated_at": "2026-09-20T20:06:05Z",
+    "generated_at": "2026-11-29T15:39:36Z",
     "generated_by": "ci/evidence/collectors/connector_capabilities.py",
     "generated_notice": "Generated file - do not edit manually.",
     "input_status": "complete",
@@ -1937,43 +1937,43 @@
       {
         "notes": "input file available",
         "path": "connectors/apache/capabilities.json",
-        "sha256": "5045e3ffbd6bc87b1c30c8238299d31321f8d8210d04c2e8b37bc5c41265c51c",
-        "source_hash": "5045e3ffbd6bc87b1c30c8238299d31321f8d8210d04c2e8b37bc5c41265c51c",
+        "sha256": "dce6e994d168415170de2d718a54bc35c3d88abe594c0ce014063e0a2f4acc7e",
+        "source_hash": "dce6e994d168415170de2d718a54bc35c3d88abe594c0ce014063e0a2f4acc7e",
         "status": "present"
       },
       {
         "notes": "input file available",
         "path": "connectors/nginx/capabilities.json",
-        "sha256": "2b43a33ff40587c92fb2f1451a074b97b626fd59f9e669de12a843a200b80e24",
-        "source_hash": "2b43a33ff40587c92fb2f1451a074b97b626fd59f9e669de12a843a200b80e24",
+        "sha256": "ebcc73cc6356b4bb7aa80e8fec0216c837a5b6d259764724af3b3997d87d51cf",
+        "source_hash": "ebcc73cc6356b4bb7aa80e8fec0216c837a5b6d259764724af3b3997d87d51cf",
         "status": "present"
       },
       {
         "notes": "input file available",
         "path": "connectors/haproxy/capabilities.json",
-        "sha256": "5da8bd745e9137d1a2065be010d19a9184b14868cc76a5e7241f58d398e023f2",
-        "source_hash": "5da8bd745e9137d1a2065be010d19a9184b14868cc76a5e7241f58d398e023f2",
+        "sha256": "a9546dccfa82050497aa3fd905732c63737fc902fcab2855a1a8d58dd7a926db",
+        "source_hash": "a9546dccfa82050497aa3fd905732c63737fc902fcab2855a1a8d58dd7a926db",
         "status": "present"
       },
       {
         "notes": "input file available",
         "path": "connectors/envoy/capabilities.json",
-        "sha256": "5649e9a3106ba4188339620318775fbb9d271b2e8abdfd51516e3976bda15b86",
-        "source_hash": "5649e9a3106ba4188339620318775fbb9d271b2e8abdfd51516e3976bda15b86",
+        "sha256": "7c18025139a251290429987639e409a3a7395d90afdc74819d19459642c1a5d3",
+        "source_hash": "7c18025139a251290429987639e409a3a7395d90afdc74819d19459642c1a5d3",
         "status": "present"
       },
       {
         "notes": "input file available",
         "path": "connectors/traefik/capabilities.json",
-        "sha256": "58779f7e3308879aea3f88a8a508a6a1cb1cabbd962273463abb73267f6bbe03",
-        "source_hash": "58779f7e3308879aea3f88a8a508a6a1cb1cabbd962273463abb73267f6bbe03",
+        "sha256": "8611e078a6b66326ee23700efa50b0c1a47fd5305e8480bbcf4982ce106343cb",
+        "source_hash": "8611e078a6b66326ee23700efa50b0c1a47fd5305e8480bbcf4982ce106343cb",
         "status": "present"
       },
       {
         "notes": "input file available",
         "path": "connectors/lighttpd/capabilities.json",
-        "sha256": "e192a971e12a849b7f99736f8cbc86fe09bf9ccb89f8bd6348f578406fc5b80d",
-        "source_hash": "e192a971e12a849b7f99736f8cbc86fe09bf9ccb89f8bd6348f578406fc5b80d",
+        "sha256": "ed8f86b505ffd89652469aae75f92d865adc362f5de7fe28bcd7f2c8b95062f7",
+        "source_hash": "ed8f86b505ffd89652469aae75f92d865adc362f5de7fe28bcd7f2c8b95062f7",
         "status": "present"
       }
     ],
@@ -1985,7 +1985,7 @@
     "schema_version": 1,
     "severity": "informational",
     "unknown_inputs": [],
-    "verified_run_id": "2026-09-20T20-06-05Z-b4ec7b5b",
+    "verified_run_id": "2026-11-29T15-39-36Z-cd3833c6",
     "working_tree_dirty": "dirty"
   },
   "runtime_promotion": false,
