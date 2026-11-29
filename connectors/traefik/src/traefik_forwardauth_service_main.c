@@ -139,8 +139,8 @@ static int traefik_check_profile_before_provenance(int argc, char **argv,
     }
     if (!msconnector_runtime_create(profile->connector_name, config_path,
             &runtime, error, sizeof(error))) {
-        fprintf(stderr, "%s config/start failed: %s\n",
-            profile->connector_name, error);
+        /* Configuration errors may contain untrusted paths or control bytes. */
+        fprintf(stderr, "%s config/start failed\n", profile->connector_name);
         return 0;
     }
     admitted = msconnector_runtime_set_transaction_profile(runtime,
