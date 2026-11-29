@@ -45,7 +45,7 @@ The source/credential contract rejects changed checkout, source-replacing steps,
 
 ## Runtime evidence
 
-At published Parent `011cb197`, [run 40392396874](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/40392396874) completed SDK preparation and all twelve native build/capture/index/CTU/taint analyses: 611 aggregate compilation units, zero partial units and 100% indexing in each target. Before individual triage, three native gates passed and nine failed. Twenty of 22 workflows passed; the broad C++17/20/23 gates failed. Source review validated 12 Python security issues and 39 native issue instances as false positives; all 36 main/advisory Python instances and 39 native instances are individually resolved as false positive with fresh readback. Original job conclusions remain unchanged. This analysis predates the finite closure commit and is not final-head acceptance. See [central status](../../../docs/pr-382-merge-readiness.md).
+At published Parent `011cb197`, [run 40392396874](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/40392396874) completed SDK preparation and all twelve native build/capture/index/CTU/taint analyses: 611 aggregate compilation units, zero partial units and 100% indexing in each target. Before individual triage, three native gates passed and nine failed. Twenty of 22 workflows passed; the broad C++17/20/23 gates failed. Source review validated 12 Python security issues and 39 native issue instances as false positives; all 36 main/advisory Python instances and 39 native instances are individually resolved as false positive with fresh readback. Original job conclusions remain unchanged. This analysis predates the finite closure commit and is not final-head acceptance. See [central status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.md).
 
 No application, evaluator, connector host, lifecycle, matrix or Oracle campaign was executed for these captures. Development compilation/export and C++ artifact parity prove their own build layers only. They produce neither I12_COMPLETE nor host qualification.
 
@@ -59,7 +59,7 @@ The observed twelve-target analysis is complete at `011cb197`; all individually 
 
 ## Checks not run and rationale
 
-This documentation update ran no functional tests, builds, scanner or provider/Git mutations. Hosted analysis was observed at the published revision; final-head acceptance and disposition readback remain in [central status](../../../docs/pr-382-merge-readiness.md). Historical I12 campaigns stay closed.
+This documentation update ran no functional tests, builds, scanner or provider/Git mutations. Hosted analysis was observed at the published revision; final-head acceptance and disposition readback remain in [central status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.md). Historical I12 campaigns stay closed.
 
 ## Final diff and review status
 

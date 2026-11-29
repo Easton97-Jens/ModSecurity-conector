@@ -171,7 +171,7 @@ Known OSV graph-only baseline advisories are retained, rather than hidden.
 
 ## Remaining risks
 
-The [I12 handoff](../../../docs/pr-382-i12-handoff.md) describes host prerequisites,
+The [I12 handoff](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-i12-handoff.md) describes host prerequisites,
 #410 conflicts, route-specific client/reset/neighbor/log evidence and historical
 failure retests. I09/I10/I11 completion does not close I12/V08–V10. Post-return
 budgets do not cancel a hanging engine; late abort cannot retract delivered bytes.

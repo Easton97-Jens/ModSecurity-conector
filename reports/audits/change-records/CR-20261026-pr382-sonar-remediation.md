@@ -12,7 +12,7 @@
 
 ## Final scope-stop addendum (supersedes status snapshots below)
 
-The final user instruction closes scope and replaces the former automatic offline exception. All default paths now share 100 expanded cases / 80 executions; 1893 cases / 839 executions remain explicitly on demand. The central [closure record](../../../docs/pr-382-merge-readiness.md) is the current acceptance contract. The sections below retain earlier revision-bound investigation history, including then-current language, not additional permissions or current delivery claims.
+The final user instruction closes scope and replaces the former automatic offline exception. All default paths now share 100 expanded cases / 80 executions; 1893 cases / 839 executions remain explicitly on demand. The central [closure record](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.md) is the current acceptance contract. The sections below retain earlier revision-bound investigation history, including then-current language, not additional permissions or current delivery claims.
 
 The no-argument runner, shared CI groups, both Python discovery hooks and API pre-child guard use the same standard section. The retained specialist coverage collector requires explicit --on-demand; its Python/Go/Common catalogs no longer run behind automatic Sonar jobs. Source scope, native context, exact checkout, secret boundary, scanner and real gate wait remain. Coverage was separately removed from merge criteria by the user's later instruction, without weakening the remaining built-in conditions.
 
@@ -85,4 +85,4 @@ Full raw-retention proof remains a historical unverified evidence limit and is s
 
 ## Final diff and review status
 
-Published checkpoint `c924e7585fc0bd197fbefa0ba0f8bbc8cb39aea7` contains the bootstrap correction; the further offline inventory selections above are prepared locally for a normal follow-up. Current central state: [PR #382 status](../../../docs/pr-382-merge-readiness.md). PR #382 stays Draft; no Ready, merge into master, release or deployment is claimed. Overall remediation remains partial until the acceptance evidence above exists.
+Published checkpoint `c924e7585fc0bd197fbefa0ba0f8bbc8cb39aea7` contains the bootstrap correction; the further offline inventory selections above are prepared locally for a normal follow-up. Current central state: [PR #382 status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.md). PR #382 stays Draft; no Ready, merge into master, release or deployment is claimed. Overall remediation remains partial until the acceptance evidence above exists.

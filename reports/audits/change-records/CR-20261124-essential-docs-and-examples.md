@@ -16,11 +16,11 @@ Repeated onboarding, mode explanations and validation caveats made it hard to fi
 
 ## Acceptance criteria
 
-Readers can choose any of the ten profiles, reach its configuration layouts and validation instructions, and find current prerequisites in both languages. Historical records remain reachable. Active example directives and generated references retain their existing meaning.
+Readers can choose any of the ten profiles, reach its configuration layouts and validation instructions, and find current prerequisites in both languages. Historical records remain reachable. Active example directives and generated references retain their existing meaning. No `pr-*` paths remain in `docs/` or `examples/`.
 
 ## Implementation decision and rationale
 
-Use the documentation and example indexes as navigation, keep setup in the getting-started guide and leave host-specific prerequisites with the matching examples. Move the response-limit checklist and two PR #421 SonarQube records into the audit archive, with short pointers at their former paths. Select the checked-in Envoy template explicitly and remove an obsolete NGINX comment about native event logging.
+Use the documentation and example indexes as navigation, keep setup in the getting-started guide and leave host-specific prerequisites with the matching examples. Move the response-limit checklist and two PR #421 SonarQube records into the audit archive, with short pointers at their former paths. Select the checked-in Envoy template explicitly and remove an obsolete NGINX comment about native event logging. Remove the eight `pr-*` documentation pairs and keep the remaining historical citations bound to their original content at the base revision.
 
 ## Changed files
 
@@ -28,6 +28,7 @@ Use the documentation and example indexes as navigation, keep setup in the getti
 - `examples/README{,.de}.md` and the six host README pairs under `examples/`
 - `examples/nginx/safe/nginx.conf` comments
 - `docs/response-limit-stack-checklist{,.de}.md` and `docs/sonarqube-pr421-{closeout,triage}{,.de}.md`, with their content under `reports/audits/documentation-history/`
+- Sixteen `pr-*` files in `docs/` removed. Links in the testing, body inspection, Phase-4 and SonarQube guides and in the affected audit records now point to the pinned historical files.
 - This Change Record pair
 
 ## Commands executed
@@ -58,4 +59,4 @@ No connector hosts or lifecycle campaigns were started for these editorial chang
 
 ## Final diff and review status
 
-The scoped review covers English and German guides, archived records, their pointers and one comment-only configuration change. Publication and CI are tracked on the pull request.
+The scoped review covers English and German guides, archived records, their pointers, the `pr-*` removals and link repairs, and one comment-only configuration change. Publication and CI are tracked on the pull request.

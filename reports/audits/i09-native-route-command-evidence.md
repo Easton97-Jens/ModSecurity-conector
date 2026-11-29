@@ -2,7 +2,7 @@
 
 **Language:** English | [Deutsch](i09-native-route-command-evidence.de.md)
 
-Manually reconciled task report. Commands below are actual local audit executions and retain their original local paths. They are evidence rather than portable product instructions. [Route audit](../../docs/pr-382-i09-route-audit.md).
+Manually reconciled task report. Commands below are actual local audit executions and retain their original local paths. They are evidence rather than portable product instructions. [Route audit](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-i09-route-audit.md).
 
 ## Final command reconciliation
 

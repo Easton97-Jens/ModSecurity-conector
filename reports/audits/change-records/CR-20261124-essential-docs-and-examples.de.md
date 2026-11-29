@@ -16,11 +16,11 @@ Wiederholte Einstiegsbefehle, Erklärungen zu Modi und Hinweise zur Validierung 
 
 ## Akzeptanzkriterien
 
-Leser können jedes der zehn Profile auswählen, seine Konfigurationslayouts und Prüfanleitungen erreichen und die aktuellen Voraussetzungen in beiden Sprachen finden. Historische Aufzeichnungen bleiben erreichbar. Aktive Beispieldirektiven und generierte Referenzen behalten ihre bisherige Bedeutung.
+Leser können jedes der zehn Profile auswählen, seine Konfigurationslayouts und Prüfanleitungen erreichen und die aktuellen Voraussetzungen in beiden Sprachen finden. Historische Aufzeichnungen bleiben erreichbar. Aktive Beispieldirektiven und generierte Referenzen behalten ihre bisherige Bedeutung. In `docs/` und `examples/` sind keine `pr-*`-Pfade vorhanden.
 
 ## Implementierungsentscheidung und Begründung
 
-Die Indizes für Dokumentation und Beispiele dienen zur Navigation. Der Einstieg erläutert die Einrichtung. Hostspezifische Voraussetzungen stehen bei den passenden Beispielen. Die Checkliste zu Response-Limits und zwei SonarQube-Aufzeichnungen zu PR #421 liegen im Audit-Archiv. Kurze Verweise bleiben an den bisherigen Pfaden. Die Envoy-Anleitung wählt die eingecheckte Vorlage explizit aus. Ein veralteter NGINX-Kommentar zur nativen Ereignisprotokollierung entfällt.
+Die Indizes für Dokumentation und Beispiele dienen zur Navigation. Der Einstieg erläutert die Einrichtung. Hostspezifische Voraussetzungen stehen bei den passenden Beispielen. Die Checkliste zu Response-Limits und zwei SonarQube-Aufzeichnungen zu PR #421 liegen im Audit-Archiv. Kurze Verweise bleiben an den bisherigen Pfaden. Die Envoy-Anleitung wählt die eingecheckte Vorlage explizit aus. Ein veralteter NGINX-Kommentar zur nativen Ereignisprotokollierung entfällt. Die acht `pr-*`-Dokumentationspaare werden entfernt. Die verbleibenden historischen Verweise zeigen auf die ursprünglichen Inhalte in der Basis-Revision.
 
 ## Geänderte Dateien
 
@@ -28,6 +28,7 @@ Die Indizes für Dokumentation und Beispiele dienen zur Navigation. Der Einstieg
 - `examples/README{,.de}.md` und die sechs Host-README-Paare unter `examples/`
 - Kommentare in `examples/nginx/safe/nginx.conf`
 - `docs/response-limit-stack-checklist{,.de}.md` und `docs/sonarqube-pr421-{closeout,triage}{,.de}.md` mit ihren Inhalten unter `reports/audits/documentation-history/`
+- Sechzehn `pr-*`-Dateien in `docs/` entfernt. Die Links in den Anleitungen zu Tests, Body-Inspection, Phase 4 und SonarQube sowie in betroffenen Audit-Unterlagen zeigen auf die gepinnten historischen Dateien.
 - Dieses Change-Record-Paar
 
 ## Ausgeführte Befehle
@@ -58,4 +59,4 @@ Für diese redaktionellen Änderungen wurden keine Connector-Hosts oder Lifecycl
 
 ## Finaler Diff- und Review-Status
 
-Die Prüfung umfasst die englischen und deutschen Anleitungen, archivierte Aufzeichnungen, ihre Verweise und eine reine Kommentaränderung an einer Konfiguration. Veröffentlichung und CI sind im Pull Request nachvollziehbar.
+Die Prüfung umfasst die englischen und deutschen Anleitungen, archivierte Aufzeichnungen und ihre Verweise, die Entfernung der `pr-*`-Dateien und die Linkkorrekturen sowie eine reine Kommentaränderung an einer Konfiguration. Veröffentlichung und CI sind im Pull Request nachvollziehbar.
