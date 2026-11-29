@@ -24,15 +24,18 @@ lesen, insbesondere bei Konfigurationen mit Connector-Optionen für Body-Größe
 
 ## Connector-Guides
 
-Der [Connector-Index](connectors/README.de.md) nennt alle zehn Profile und
-verlinkt ihre hostspezifischen Voraussetzungen. Beim Anpassen eines
-[Beispielbundles](../examples/README.de.md) den passenden Guide verwenden.
+Der [Connector-Index](connectors/README.de.md) ordnet Apache, NGINX, HAProxy,
+Envoy, Traefik und lighttpd ihre zehn Profile und hostspezifischen Voraussetzungen
+zu. Beim Anpassen eines [Beispielbundles](../examples/README.de.md) den passenden
+Guide verwenden.
 
 ## Beispiele, Tests und Nachweise
 
 [Tests und Nachweise](testing-and-evidence.de.md) erklärt die aktive Testauswahl
-und die Aussagekraft jeder Prüfung. Unter [Reports](../reports/README.de.md)
-liegen aufgezeichnete Laufzeitprüfungen und historische Nachweise.
+und den Prüfumfang. Die `capabilities.json` eines Profils beschreibt dessen
+Implementierung. Ein `minimal_runtime_smoke` prüft einen eng begrenzten
+Laufzeitpfad. Aufgezeichnete Ergebnisse und historische Nachweise stehen unter
+[Reports](../reports/README.de.md).
 
 ## Zuständigkeit für Dokumentation
 

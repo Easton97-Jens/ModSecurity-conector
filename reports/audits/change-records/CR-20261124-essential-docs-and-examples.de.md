@@ -36,6 +36,7 @@ Die Indizes für Dokumentation und Beispiele dienen zur Navigation. Der Einstieg
 - `make check-bilingual-docs`, `make check-doc-links` und `make check-variable-documentation` bestanden für die bearbeiteten Anleitungen mit dem gepinnten Framework-Checkout und Python `3.15.2`.
 - `git diff --check` bestand. Ein gezielter Vergleich bestätigte identische Layout-Links für alle zehn Profile und identische aktive NGINX-Direktiven gegenüber der Basis-Revision.
 - Der Befehlsblock im Envoy-README lief mit einem temporären `BUILD_ROOT`. Er erzeugte lokale TLS-Dateien und renderte die gewählte Vorlage als einlesbares YAML.
+- `make check-no-crs-doc-consistency` reproduzierte den Lint-Fehler im PR. Die Prüfung bestand, nachdem die Übersicht wieder alle sechs Hostnamen, `capabilities.json` und den Umfang von `minimal_runtime_smoke` nannte.
 
 ## Security-Auswirkung
 

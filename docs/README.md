@@ -24,15 +24,16 @@ installation, especially if its configuration contains connector body-size optio
 
 ## Connector guides
 
-The [connector index](connectors/README.md) identifies all ten profiles and
-links their host-specific requirements. Use the matching guide when adapting an
-[example bundle](../examples/README.md).
+The [connector index](connectors/README.md) maps Apache, NGINX, HAProxy, Envoy,
+Traefik, and lighttpd to their ten profiles and host-specific requirements.
+Use the matching guide when adapting an [example bundle](../examples/README.md).
 
 ## Examples, tests, and evidence
 
 [Testing and evidence](testing-and-evidence.md) explains the active selection
-and the scope of each check. [Reports](../reports/README.md) holds recorded
-runtime runs and historical evidence.
+and check scope. A profile's `capabilities.json` describes its implementation.
+A `minimal_runtime_smoke` exercises a narrow runtime path. Find recorded
+results and historical evidence in [Reports](../reports/README.md).
 
 ## Documentation ownership
 

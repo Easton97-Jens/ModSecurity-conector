@@ -36,6 +36,7 @@ Use the documentation and example indexes as navigation, keep setup in the getti
 - `make check-bilingual-docs`, `make check-doc-links` and `make check-variable-documentation` passed on the edited guides with the pinned Framework checkout and Python `3.15.2`.
 - `git diff --check` passed. A focused comparison confirmed identical ten-profile layout links and active NGINX directives relative to the base revision.
 - The Envoy README snippet ran with a temporary `BUILD_ROOT`. It generated local TLS files and rendered the selected template as parseable YAML.
+- `make check-no-crs-doc-consistency` reproduced the PR lint failure and passed after the overview restored the six host names, `capabilities.json`, and the scope of `minimal_runtime_smoke`.
 
 ## Security impact
 
