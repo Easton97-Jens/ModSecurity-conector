@@ -128,6 +128,8 @@ All commands ran from the task worktree on branch
 | `rtk bypass git diff --check` | passed |
 | `rtk make check-nginx-common-adoption` with the pinned Framework `b4d619127a3fbd2a4074998e874c592d693413b9` | failed: "reviewed validated wrapper surface" and "reviewed synthetic and chained traversal"; the pinned contract requires chained headers to be submitted unchanged, which #423 deliberately changes for `Location` |
 | the same checker from Framework branch `claude/nginx-location-contract-20261128` | passed (77/77) for this branch and for `origin/master` |
+| local pin preparation: `ci/tools/sync-framework-component-versions.py --validate`/`--sync`/`--check` and `--verify-primary --staged` for Framework `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`; `.codex/bin/validate-codex-inheritance.py --check`; `rtk make check-nginx-common-adoption` with that pin | all passed; the commit was refused by the Sonar pre-commit hook, which admits a staged gitlink only with an operator-owned admission, so the local preparation was discarded |
+| `update-submodules.yml` workflow dispatch (run `46236663674`) | success; Parent PR #465 with the identical pin diff, merged as `master` `0c2698a2f75993510be85403827524f3d1958b77` |
 
 ## Security impact
 
@@ -223,12 +225,14 @@ and `rt-h2-{fix,base}/results.txt`.
 
 ## Final diff and review status
 
-The final diff covers the eleven files listed above and was reviewed before
-commit. All local checks listed above passed except
-`check-nginx-common-adoption`, which fails with the currently pinned
-Framework by design of its pre-#423 contract. Lint in this Parent branch
-therefore stays red until the companion Framework change (paired Framework
-Change Record `CR-20261128-nginx-location-collection-contract`) is merged
-and the Framework gitlink is updated in this branch; the user chose this
-single-PR delivery. No merge is authorized; CI, review and Sonar results are
-read back on the Draft PR.
+The diff covers the eleven files listed above and was reviewed before each
+commit. With the Framework pinned at `b4d619127a3fbd2a4074998e874c592d693413b9`,
+`check-nginx-common-adoption` failed by design of its pre-#423 contract. The
+companion Framework change (paired Framework Change Record
+`CR-20261128-nginx-location-collection-contract`, PR #189) was merged as
+Framework `master` `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`. The gitlink
+was then updated on Parent `master` by Parent PR #465 from the protected
+`update-submodules.yml` workflow, merged as `0c2698a2f75993510be85403827524f3d1958b77`;
+this branch keeps no gitlink change and its pull-request CI runs on the
+merge with that `master`. No merge of this PR is authorized; CI, review and
+Sonar results are read back on the pull request.

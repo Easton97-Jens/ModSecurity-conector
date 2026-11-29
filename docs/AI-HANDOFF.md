@@ -66,7 +66,7 @@ gitlink, workflow or Common change.
 | NGINX 1.31.8 builds via `prepare-nginx-build.sh` | h1 and h1-h2, fix and `origin/master` baseline; pinned libModSecurity v3.0.17 and PCRE2 from the Codex cache |
 | run-private H1 checks (39) | fix 35/39, baseline 20/39; the four deviations are the Common 407 and `Host` policies |
 | run-private H2/TLS checks (8) | fix 8/8, baseline 4/8 |
-| `rtk make check-nginx-common-adoption` | fails with the pinned Framework (pre-#423 collection contract); passes 77/77 with Framework branch `claude/nginx-location-contract-20261128` |
+| `rtk make check-nginx-common-adoption` | failed with the old pin `b4d6191` (pre-#423 collection contract); passes with Framework `3ee3ac86`, now pinned on `master` by #465 |
 
 HTTP/3, sanitizers, Valgrind, specialist smokes and Framework cases were not
 run. Raw results:
@@ -84,11 +84,10 @@ with a run-scoped `BUILD_ROOT` and `MSCONNECTOR_COMMON_SRC` set to `common/src`.
 
 ## Next steps
 
-1. The companion Framework Draft PR from `claude/nginx-location-contract-20261128`
-   must be merged (separate Framework authorization) before Parent lint can
-   pass. Then update the Framework gitlink in this branch with the native
-   synchronizer `ci/tools/sync-framework-component-versions.py` as a
-   follow-up commit.
+1. Done: Framework #189 merged (`3ee3ac86`); the gitlink was updated on
+   Parent `master` by #465 (`update-submodules.yml`, merged as `0c2698a2`),
+   because the local pre-commit hook admits a staged gitlink only with an
+   operator-owned admission.
 2. Read back the Draft PR head, CI checks, reviews and the Sonar Quality Gate
    for this branch; remediate only task-owned findings with follow-up commits.
 3. If upstream #421 or #423 change before merging, compare their final heads

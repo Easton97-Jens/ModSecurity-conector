@@ -70,7 +70,7 @@ Framework, MRTS, Gitlink, Workflows oder Common.
 | NGINX-1.31.8-Builds über `prepare-nginx-build.sh` | h1 und h1-h2, Fix und `origin/master`-Baseline; gepinnte libModSecurity v3.0.17 und PCRE2 aus dem Codex-Cache |
 | run-private H1-Prüfungen (39) | Fix 35/39, Baseline 20/39; die vier Abweichungen sind die Common-Regeln zu 407 und `Host` |
 | run-private H2/TLS-Prüfungen (8) | Fix 8/8, Baseline 4/8 |
-| `rtk make check-nginx-common-adoption` | schlägt mit dem gepinnten Framework fehl (Sammlungsvertrag vor #423); besteht 77/77 mit dem Framework-Branch `claude/nginx-location-contract-20261128` |
+| `rtk make check-nginx-common-adoption` | mit dem alten Pin `b4d6191` fehlgeschlagen (Sammlungsvertrag vor #423); besteht mit Framework `3ee3ac86`, das #465 jetzt auf `master` pinnt |
 
 HTTP/3, Sanitizer, Valgrind, Spezial-Smokes und Framework-Fälle liefen
 nicht. Rohergebnisse:
@@ -91,11 +91,10 @@ mit run-spezifischem `BUILD_ROOT` und `MSCONNECTOR_COMMON_SRC` auf
 
 ## Nächste Schritte
 
-1. Der begleitende Framework-Draft-PR aus `claude/nginx-location-contract-20261128`
-   muss gemergt sein (separate Framework-Freigabe), bevor Parent-Lint bestehen
-   kann. Danach den Framework-Gitlink in diesem Branch mit dem nativen
-   Synchronizer `ci/tools/sync-framework-component-versions.py` als
-   Folge-Commit aktualisieren.
+1. Erledigt: Framework #189 gemergt (`3ee3ac86`); den Gitlink hat #465
+   (`update-submodules.yml`, gemergt als `0c2698a2`) auf Parent-`master`
+   aktualisiert, weil der lokale Pre-Commit-Hook einen gestagten Gitlink nur
+   mit betreiberseitiger Freigabe zulässt.
 2. Head, CI-Checks, Reviews und Sonar-Quality-Gate des Draft-PR zu diesem
    Branch zurücklesen; nur task-eigene Befunde mit Folge-Commits beheben.
 3. Falls sich Upstream #421 oder #423 vor dem Merge ändern, ihre finalen

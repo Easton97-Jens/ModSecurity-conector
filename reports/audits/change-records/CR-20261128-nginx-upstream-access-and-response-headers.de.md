@@ -135,6 +135,8 @@ Alle Befehle liefen im Task-Worktree auf dem Branch
 | `rtk bypass git diff --check` | bestanden |
 | `rtk make check-nginx-common-adoption` mit dem gepinnten Framework `b4d619127a3fbd2a4074998e874c592d693413b9` | fehlgeschlagen: „reviewed validated wrapper surface“ und „reviewed synthetic and chained traversal“; der gepinnte Vertrag verlangt, dass verkettete Header unverändert übergeben werden, was #423 für `Location` bewusst ändert |
 | derselbe Checker aus dem Framework-Branch `claude/nginx-location-contract-20261128` | bestanden (77/77) für diesen Branch und für `origin/master` |
+| lokale Pin-Vorbereitung: `ci/tools/sync-framework-component-versions.py --validate`/`--sync`/`--check` und `--verify-primary --staged` für Framework `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`; `.codex/bin/validate-codex-inheritance.py --check`; `rtk make check-nginx-common-adoption` mit diesem Pin | alle bestanden; den Commit verweigerte der Sonar-Pre-Commit-Hook, der einen gestagten Gitlink nur mit betreiberseitiger Freigabe zulässt, daher wurde die lokale Vorbereitung verworfen |
+| Start des Workflows `update-submodules.yml` (Run `46236663674`) | erfolgreich; Parent-PR #465 mit identischem Pin-Diff, gemergt als `master` `0c2698a2f75993510be85403827524f3d1958b77` |
 
 ## Security-Auswirkung
 
@@ -233,13 +235,15 @@ und `rt-h2-{fix,base}/results.txt`.
 
 ## Finaler Diff- und Review-Status
 
-Der finale Diff umfasst die elf oben aufgeführten Dateien und wurde vor dem
-Commit geprüft. Alle oben aufgeführten lokalen Prüfungen haben bestanden außer
-`check-nginx-common-adoption`, das mit dem aktuell gepinnten Framework
-aufgrund seines Vertrags vor #423 fehlschlägt. Lint bleibt in diesem
-Parent-Branch daher rot, bis die begleitende Framework-Änderung (gepaarter
-Framework-Change-Record `CR-20261128-nginx-location-collection-contract`)
-gemergt und der Framework-Gitlink in diesem Branch aktualisiert ist; der
-Nutzer hat diese Auslieferung in einem PR gewählt. Ein Merge ist nicht
-freigegeben; CI-, Review- und Sonar-Ergebnisse werden am Draft-PR
-zurückgelesen.
+Der Diff umfasst die elf oben aufgeführten Dateien und wurde vor jedem
+Commit geprüft. Mit dem auf `b4d619127a3fbd2a4074998e874c592d693413b9`
+gepinnten Framework schlug `check-nginx-common-adoption` aufgrund seines
+Vertrags vor #423 fehl. Die begleitende Framework-Änderung (gepaarter
+Framework-Change-Record `CR-20261128-nginx-location-collection-contract`,
+PR #189) wurde als Framework-`master` `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`
+gemergt. Den Gitlink hat danach Parent-PR #465 aus dem geschützten Workflow
+`update-submodules.yml` auf Parent-`master` aktualisiert, gemergt als
+`0c2698a2f75993510be85403827524f3d1958b77`; dieser Branch enthält keine
+Gitlink-Änderung, und seine Pull-Request-CI läuft auf dem Merge mit diesem
+`master`. Ein Merge dieses PR ist nicht freigegeben; CI-, Review- und
+Sonar-Ergebnisse werden am Pull Request zurückgelesen.
