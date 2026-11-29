@@ -2127,7 +2127,7 @@ static int response_companion_start_worker(
         return 0;
     }
     if (atomic_load_explicit(&transport->listener.stopping, memory_order_acquire) ||
-        transport->workers.worker_count >= MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY) {
+        transport->workers.worker_count >= transport->config.worker_limit) {
         (void)pthread_mutex_unlock(&transport->synchronization.worker_lock);
         (void)close(socket_fd);
         free(worker);
@@ -2257,6 +2257,7 @@ int msconnector_response_companion_transport_init_with_backend(
     memcpy(transport->config.socket_path, options->socket_path, path_size + 1U);
     transport->config.max_header_count = options->max_header_count;
     transport->config.max_header_bytes = options->max_header_bytes;
+    transport->config.worker_limit = 64U;
     transport->config.operation_timeout_ms = options->operation_timeout_ms;
     transport->config.expected_uid = geteuid();
     transport->config.expected_gid = getegid();
@@ -2302,6 +2303,10 @@ int msconnector_response_companion_transport_init(
         &backend, options, error);
     if (result) {
         transport->config.registry = registry;
+        /* Keep bounded connection headroom above the live Runtime budget
+         * for incoming CLAIMs and cleanup. */
+        transport->config.worker_limit =
+            MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY + 16U;
     }
     return result;
 }

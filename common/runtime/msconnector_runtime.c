@@ -3764,7 +3764,7 @@ static int response_companion_registry_take_expired_locked(
     msconnector_runtime_response_companion_entry *out) {
 
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY; ++index) {
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
         msconnector_runtime_response_companion_entry *entry =
             &registry->entries[index];
         if (entry->occupied && !entry->in_use && entry->expires_at_ms <= now_ms) {
@@ -3810,7 +3810,8 @@ int msconnector_runtime_response_companion_handoff_with_handle(
     char handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE],
     msconnector_error *error) {
     const msconnector_transaction_profile *profile;
-    size_t free_index = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
+    size_t free_index = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
+    size_t pending_count = 0U;
     uint64_t now_ms;
     char generated_handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE];
 
@@ -3862,29 +3863,37 @@ int msconnector_runtime_response_companion_handoff_with_handle(
             "response companion registry is shutting down", "runtime");
     }
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY; ++index) {
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
         const msconnector_runtime_response_companion_entry *entry =
             &registry->entries[index];
-        if (!entry->occupied && free_index ==
-                MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY) {
-            free_index = index;
-        } else if (entry->occupied && strcmp(
-                entry->correlation.canonical_transaction_id,
+        if (!entry->occupied) {
+            if (free_index == MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY) {
+                free_index = index;
+            }
+            continue;
+        }
+        if (!entry->transport_claimed) {
+            ++pending_count;
+        }
+        if (strcmp(entry->canonical_transaction_id,
                 transaction->contract.canonical_transaction_id) == 0) {
             response_companion_registry_unlock(registry);
             msconnector_secure_zero(generated_handle, sizeof(generated_handle));
             return runtime_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
                 "response companion canonical transaction ID is already registered",
                 "runtime");
-        } else if (entry->occupied && response_companion_handle_matches(
-                entry->response_handle, generated_handle)) {
+        }
+        if (response_companion_handle_matches(entry->response_handle, generated_handle)) {
             response_companion_registry_unlock(registry);
             msconnector_secure_zero(generated_handle, sizeof(generated_handle));
             return runtime_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
                 "secure response companion handle collision", "runtime");
         }
     }
-    if (free_index == MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY) {
+    /* Reserve a live entry before emitting Allow, so a valid pending
+     * capability has space to become an active session. */
+    if (pending_count >= MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY ||
+        free_index == MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY) {
         response_companion_registry_unlock(registry);
         msconnector_secure_zero(generated_handle, sizeof(generated_handle));
         return runtime_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
@@ -3905,7 +3914,9 @@ int msconnector_runtime_response_companion_handoff_with_handle(
         return runtime_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
             "response companion handoff violates the shared contract", "runtime");
     }
-    registry->entries[free_index].correlation = transaction->contract;
+    memcpy(registry->entries[free_index].canonical_transaction_id,
+        transaction->contract.canonical_transaction_id,
+        sizeof(registry->entries[free_index].canonical_transaction_id));
     memcpy(registry->entries[free_index].response_handle, generated_handle,
         sizeof(generated_handle));
     transaction->completion.response_companion_handed_off = 1;
@@ -3928,7 +3939,7 @@ int msconnector_runtime_response_companion_confirm_preclaim(
     const uint64_t now_ms = transaction_now_ms();
     if (!registry->shutting_down && now_ms != 0U) {
         for (size_t index = 0U;
-             index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY; ++index) {
+             index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
             msconnector_runtime_response_companion_entry *entry = &registry->entries[index];
             if (!entry->occupied || !response_companion_handle_matches(
                     entry->response_handle, handle)) continue;
@@ -3966,7 +3977,7 @@ int msconnector_runtime_response_companion_revoke_handle(
     memset(&detached, 0, sizeof(detached));
     response_companion_registry_lock(registry);
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY; ++index) {
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
         msconnector_runtime_response_companion_entry *entry = &registry->entries[index];
         if (!entry->occupied || !response_companion_handle_matches(
                 entry->response_handle, handle)) {
@@ -4029,8 +4040,9 @@ response_companion_session_acquire(
     now_ms = transaction_now_ms();
     response_companion_registry_lock(session->registry);
     entry = session->entry;
-    if (session->registry->shutting_down || !entry->occupied || !entry->in_use ||
-        !entry->transport_claimed) {
+    /* A shutdown request closes admission. The current owner still needs
+     * access to release or cancel its lease so shutdown can be retried. */
+    if (!entry->occupied || !entry->in_use || !entry->transport_claimed) {
         response_companion_registry_unlock(session->registry);
         session->active = 0;
         session->entry = NULL;
@@ -4111,30 +4123,30 @@ int msconnector_runtime_response_companion_claim_handle(
             "response companion registry is shutting down", "runtime");
     }
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
          ++index) {
         msconnector_runtime_response_companion_entry *entry = &registry->entries[index];
 
-        if (!entry->occupied || !response_companion_handle_matches(
-                entry->response_handle, handle)) {
+        if (!entry->occupied || entry->in_use || entry->transport_claimed ||
+            !response_companion_handle_matches(entry->response_handle, handle)) {
             continue;
         }
         /* A leased entry belongs to its active transport session even if its
          * TTL elapsed inside a native phase. Only that owner may terminate it;
          * another CLAIM must not detach/free a transaction still in use. */
-        if (!entry->in_use && !entry->transport_claimed) {
-            if (entry->expires_at_ms <= now_ms) {
-                detached = *entry;
-                response_companion_clear_entry(entry);
-            } else {
-                entry->in_use = 1;
-                entry->transport_claimed = 1;
-                entry->expires_at_ms = now_ms + entry->ttl_ms;
-                session->registry = registry;
-                session->entry = entry;
-                session->active = 1;
-                matched = 1;
-            }
+        if (entry->expires_at_ms <= now_ms) {
+            detached = *entry;
+            response_companion_clear_entry(entry);
+        } else {
+            entry->in_use = 1;
+            /* Transition out of the pending budget while holding the same
+             * lock used by handoff. The live reservation stays with the session. */
+            entry->transport_claimed = 1;
+            entry->expires_at_ms = now_ms + entry->ttl_ms;
+            session->registry = registry;
+            session->entry = entry;
+            session->active = 1;
+            matched = 1;
         }
         break;
     }
@@ -4585,7 +4597,7 @@ int msconnector_runtime_response_companion_registry_shutdown(
     response_companion_registry_lock(registry);
     registry->shutting_down = 1;
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY; ++index) {
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
         if (registry->entries[index].occupied && registry->entries[index].in_use) {
             response_companion_registry_unlock(registry);
             return runtime_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,

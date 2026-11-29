@@ -154,12 +154,13 @@ or strict behavior for all profiles. Consult [Reports](reports/README.md)
 for the recorded run and [Operations and security](docs/operations-and-security.md)
 for deployment decisions. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
-[licenses/](licenses/README.md) explains where selected external material came
-from, its recorded upstream basis, and how local adaptations differ. It is not
-a repository-wide license declaration. Preserved upstream notices still
-accompany the relevant material; a local modification does not erase its
-upstream origin. Per-file provenance is recorded in the relevant `ORIGIN.md`
-and `SOURCE_MAP.json`. There is no top-level `LICENSE` at this revision.
+### License
+
+Project-owned material is licensed under the [Apache License, Version 2.0](LICENSE).
+Third-party material is subject to its applicable license terms. The
+[third-party notices](licenses/README.md) document upstream sources, local
+adaptations, and retained notices. See the relevant `ORIGIN.md` and
+`SOURCE_MAP.json` files for file-level provenance.
 
 ## Documentation
 

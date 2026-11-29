@@ -115,13 +115,28 @@ muss dieselbe Bedingung an seiner eigenen Startgrenze erzwingen.
 Headeraggregate sind auf 256 Felder und 65536 Bytes begrenzt. Native
 Enginekonfiguration besitzt Body-Inspektionslimits und deren Aktionen;
 unabhängige Ressourcenkontrollen bleiben geprüft. Die Response-Companion-Registry
-besitzt 64 feste Slots und eine monotone TTL (30 Sekunden bei den bereitgestellten requestorientierten
-Adaptern). Sie erzeugt beim Handoff ein zufälliges opaques Handle, erlaubt
-atomar genau einen Claim und entfernt den Eintrag bei Ablauf, Cancel, Release
-oder Shutdown. Ein fehlendes, abgelaufenes, fehlerhaftes oder wiederverwendetes
-Handle liefert dem Peer denselben begrenzten Korrelationsfehler; die
-Implementierung verrät nicht, welche Bedingung zutraf. Event-JSONL bleibt
-metadaten-only und hat ein separates 16384-Byte-Limit.
+hält höchstens 64 ausstehende Capabilities. Die Zulassung reserviert einen von
+insgesamt 128 Runtime-Companion-Plätzen, die ausstehende Übergaben und aktive
+Sessions gemeinsam zählen. Ein erfolgreiches <code>CLAIM</code> überträgt die
+Ownership atomar an die aktive Session und gibt ihre ausstehende Reservierung
+sofort frei. Die lebende Transaktion behält eine stabile Adresse in einem
+begrenzten Pool, den ausstehende und aktive Companions gemeinsam nutzen.
+Laufende Antworten lassen dadurch innerhalb des gesamten Zulassungsbudgets
+Kapazität für ausstehende Übergaben verfügbar. Der
+Runtime-gestützte MRC1-Listener erlaubt 144 Verbindungsworker, einschließlich
+Reserve für Claim- und Cleanup-Verkehr. Der generische Backend-Listener behält
+sein separates Limit von 64 Workern. Diese begrenzten Budgets können bei
+anhaltender Überlast weiterhin Anfragen abweisen; die Zulassung ist fail-closed.
+
+Die Registry erzeugt beim Handoff ein zufälliges opaques Handle und erlaubt
+genau einen Claim. Kanonische Transaktions-IDs und Handles werden gegen
+sämtliche ausstehenden und aktiven Ownership-Zustände geprüft. Eine monotone
+TTL begrenzt die Ownership (30 Sekunden bei den bereitgestellten
+requestorientierten Adaptern). Ablauf, Cancel, Release und Shutdown trennen die
+Ownership vor dem Cleanup ab. Ein fehlendes, abgelaufenes, fehlerhaftes oder
+wiederverwendetes Handle liefert dem Peer denselben begrenzten
+Korrelationsfehler. Event-JSONL bleibt metadaten-only und hat ein separates
+16384-Byte-Limit.
 
 Eine exakte native P2-Bodylimit-Ablehnung ist ein kanonisches Deny ohne
 Regel-ID: Sie erhält den tatsächlichen nativen Status, etwa 403 oder 413,
@@ -138,13 +153,17 @@ werten gleichzeitig gegen die unveränderliche geladene Engine und ihre Regeln
 aus. Ein blockierender Mutex schützt nur die gemeinsame JSONL-Senke und die
 Integrity-Hash-Chain; Fallback-Transaktions-IDs verwenden einen atomaren
 Zähler. Jeder Adapter serialisiert Aufrufe derselben Transaktion und wartet
-vor dem Zerstören der Runtime auf deren Abschluss. Ein bereits an einen
-Companion ausgeliehener Eintrag bleibt auch nach TTL-Ablauf im Besitz dieser
-Session: Ein zweiter CLAIM darf ihn weder abtrennen noch freigeben. Nicht
-ausgeliehene Einträge können ablaufen und vor dem nativen Cleanup abgetrennt
-werden; die besitzende Session behandelt Release oder Cancel. Shutdown
-verweigert das Freigeben eines gerade
-verwendeten Eintrags, daher muss der Observer zuvor quiescen. Das private
+vor dem Zerstören der Runtime auf deren Abschluss. Aktive Sessions behalten
+stabilen Speicher bis zum terminalen Cleanup. CLAIM gibt die ausstehende
+Reservierung frei und behält den begrenzten aktiven Platz, der beim Cleanup
+genau einmal frei wird. Ein bereits an einen Companion ausgeliehener Eintrag
+bleibt auch nach TTL-Ablauf im Besitz dieser Session: Ein zweiter CLAIM oder
+der Ablauf ausstehender Einträge darf ihn während nativer Verarbeitung weder
+abtrennen noch freigeben. Nicht ausgeliehene Einträge können ablaufen und vor
+dem nativen Cleanup abgetrennt werden; ihre Besitzer behandeln Release oder
+Cancel auch nach Schließung der Shutdown-Zulassung. Shutdown verweigert das
+Freigeben verwendeter Einträge und verlangt, dass aktive Observer vor dem
+Aufräumen ausstehender Übergaben quiescen. Das private
 <code>MRC1</code>-UDS-Protokoll verwendet einen festen 12-Byte-Frame-Header,
 begrenzte Frames, zwingendes erstes <code>CLAIM</code>, P3-Header, monotonen
 Commit, begrenzte P4-Chunks, genau ein EOS sowie Outcome und Release/Cancel.
