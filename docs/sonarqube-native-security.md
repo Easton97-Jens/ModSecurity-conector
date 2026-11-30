@@ -128,4 +128,4 @@ Individual false-positive disposition readback and final-head acceptance remain 
 
 - [CFamily analysis modes](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/languages/c-family/analysis-modes), [target scope](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/languages/c-family/understanding-the-analysis), [taint and CTU configuration](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/languages/c-family/customizing-the-analysis).
 - [Deprecation announcements](https://docs.sonarsource.com/sonarqube-cloud/deprecations-and-removals#deprecation-announcements); current language and toolchain limits remain in the [broad guide](sonarqube-analysis.md).
-- [Change Record](../reports/audits/change-records/CR-20261026-sonar-native-security.md).
+- [Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261026-sonar-native-security.md).

@@ -344,7 +344,7 @@ following links. Canonical read-only source fixtures and explicitly configured
 external runtime/cache paths remain distinct allowed inputs. Report-provided
 `build_root` or `log_root` cannot extend the allowlist. The exact changed
 consumers, regression evidence and remaining limitations are recorded in the
-[Change Record](../reports/audits/change-records/CR-20261025-sonar-setup-remediation.md).
+[Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261025-sonar-setup-remediation.md).
 Fresh Sonar issue/rating readback is still required to establish scanner closure.
 
 Cache proofs accept a final SONAME alias only when its physical target is independently authorized inside the configured cache or as an exact approved file. The normal component producer forwards its trusted configured overrides to `update-runtime-reports.py --approved-component-file`; direct invocations can repeat this option for explicitly chosen installed files. A manifest cannot approve a file or a root for itself. Rejected references retain a visible `rejected` status and no digest.
@@ -634,7 +634,7 @@ Native scanner closure, new-code issue counts and final-head CI/Sonar remain
 open until a new clean source revision has terminal evidence for all three
 projects. The Python simulation-cost and predecessor messages remain bounded
 analyzer limitations with baseline evidence. PR #421 stays Draft while
-required criteria are missing. The [Change Record](../reports/audits/change-records/CR-20261025-sonar-setup-remediation.md)
+required criteria are missing. The [Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261025-sonar-setup-remediation.md)
 and [closeout](sonarqube-pr421-closeout.md) distinguish local repairs, actual
 server decisions and remaining proof. No merge or master change is claimed.
 

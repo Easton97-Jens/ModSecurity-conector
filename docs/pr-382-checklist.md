@@ -11,7 +11,7 @@ All subsequent status statements, open items and instructions belong to their na
 ## Historical review/Go reconciliation, 2026-10-13
 
 State: **BLOCKED_FOR_I12**. Current remediation starts at
-`4639f982a8125f4150394e4d4f2e8af4e690f494`. The [consolidated Change Record](../reports/audits/change-records/CR-20261013-pr382-consolidated.md)
+`4639f982a8125f4150394e4d4f2e8af4e690f494`. The [consolidated Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261013-pr382-consolidated.md)
 replaces 122 historical EN/DE pairs with one pair while retaining immutable
 original evidence. Private/budgeted Stock spools, Traefik commit-before-ACK,
 Envoy socket ownership and eight Sonar source repairs preserve I09/I10/I11 and
@@ -49,7 +49,7 @@ used. Historical test claims apply only to the referenced revision and test laye
 The six host-action tests were actually delivered in `5a696b7c`.
 
 References: [contract/migration](pr-382-event-contract.md),
-[main Change Record](../reports/audits/change-records/CR-20261013-pr382-consolidated.md),
+[main Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261013-pr382-consolidated.md),
 [Apache lifecycle](https://github.com/Easton97-Jens/ModSecurity-conector/blob/4639f982a8125f4150394e4d4f2e8af4e690f494/reports/audits/change-records/CR-20260923-pr382-apache-native-lifecycle.md),
 [Apache adoption](https://github.com/Easton97-Jens/ModSecurity-conector/blob/4639f982a8125f4150394e4d4f2e8af4e690f494/reports/audits/change-records/CR-20260923-pr382-apache-adoption.md),
 [Envoy native test repair](https://github.com/Easton97-Jens/ModSecurity-conector/blob/4639f982a8125f4150394e4d4f2e8af4e690f494/reports/audits/change-records/CR-20260923-pr382-envoy-test-boundaries.md).

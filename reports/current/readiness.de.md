@@ -40,7 +40,7 @@ stehen im [Kernabschluss](core-completion.de.md).
 - Strict-Post-Commit-Enforcement, HTTP/2, HTTP/3, Compression-Verarbeitung
   und der erweiterte Katalog bleiben getrennte Hardening- oder Evidence-Arbeit.
 - Capability-Deklarationen bleiben im generierten
-  [Connector-Capability-Katalog](../testing/generated/canonical/connector-capabilities.generated.de.md)
+  [Connector-Capability-Katalog (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/testing/generated/canonical/connector-capabilities.generated.de.md)
   maschinenlesbar. Sie werden nicht durch Statusprosa ersetzt.
 
 ## Aktuelle Sources of Truth
@@ -49,7 +49,7 @@ stehen im [Kernabschluss](core-completion.de.md).
 | --- | --- |
 | Ausgewählte Sechs-Connector-Kern-Evidence | [Kernabschluss](core-completion.de.md) |
 | Architektur-, Runtime-Root-, Transport- und Evidence-Audit | [Architektur- und Evidence-Audit](../audits/architecture-and-evidence.de.md) |
-| Generierte Capability-Deklarationen | [Connector-Capability-Katalog](../testing/generated/canonical/connector-capabilities.generated.de.md) |
+| Generierte Capability-Deklarationen | [Connector-Capability-Katalog (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/testing/generated/canonical/connector-capabilities.generated.de.md) |
 | Connector-Konfigurationsoptionen | [Konfigurationsinventar](../connector-configuration-inventory.json) und die verlinkten Beispielreferenzen |
 
 Historische Planung, Pre-Core-Snapshots und Connector-spezifische No-CRS-

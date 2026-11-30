@@ -25,7 +25,7 @@ that delivery binding. The local delivery ledger is retained under
 | MRTS, unchanged nested gitlink | `8a6bb546c4c81d8ffc7be801dceac60c6925685f` |
 | Historical #410 head | `511c4ac4515f0e515f68b3bbc38274c5a230d903` |
 
-The [consolidated Change Record](../reports/audits/change-records/CR-20261013-pr382-consolidated.md)
+The [consolidated Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261013-pr382-consolidated.md)
 retains the 122 original Change IDs and immutable detailed evidence. I09/I10/I11
 and engine-owned inspection limits remain implementation contracts; they do
 not replace I12 host proof.

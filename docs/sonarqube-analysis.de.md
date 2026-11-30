@@ -380,7 +380,7 @@ schreibgeschützte Source-Fixtures und explizit konfigurierte externe
 Runtime-/Cache-Pfade bleiben getrennte zulässige Eingaben. `build_root` oder
 `log_root` aus Reports dürfen die Allowlist nicht erweitern. Die konkret
 geänderten Consumer, Regressionsnachweise und verbleibenden Grenzen stehen im
-[Change Record](../reports/audits/change-records/CR-20261025-sonar-setup-remediation.de.md).
+[Change Record (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261025-sonar-setup-remediation.de.md).
 Für den scannerseitigen Abschluss ist frisches Sonar-Finding-/Rating-Readback
 weiterhin erforderlich.
 
@@ -691,7 +691,7 @@ Scannerabschluss, neue Finding-Zahlen und CI/Sonar des finalen Heads bleiben
 offen, bis eine neue saubere Sourcerevision terminale Nachweise für alle drei
 Projekte besitzt. Python-Simulationskosten- und Predecessor-Meldungen bleiben
 begrenzte Analyzergrenzen mit Basisnachweis. PR #421 bleibt Draft, solange
-Pflichtkriterien fehlen. [Change Record](../reports/audits/change-records/CR-20261025-sonar-setup-remediation.de.md)
+Pflichtkriterien fehlen. [Change Record (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261025-sonar-setup-remediation.de.md)
 und [Abschlussnachweis](sonarqube-pr421-closeout.de.md) trennen lokale Korrekturen,
 tatsächliche Serverentscheidungen und verbleibende Nachweise. Ein Merge oder
 eine Änderung an master wird nicht behauptet.

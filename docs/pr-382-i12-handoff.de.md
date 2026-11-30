@@ -25,7 +25,7 @@ Lieferbindung nicht. Das lokale Lieferprotokoll bleibt unter
 | MRTS, unveränderter verschachtelter Gitlink | `8a6bb546c4c81d8ffc7be801dceac60c6925685f` |
 | Historischer Head von #410 | `511c4ac4515f0e515f68b3bbc38274c5a230d903` |
 
-Der [konsolidierte Change Record](../reports/audits/change-records/CR-20261013-pr382-consolidated.de.md)
+Der [konsolidierte Change Record (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261013-pr382-consolidated.de.md)
 erhält die 122 ursprünglichen Change-IDs und unveränderlichen Detailnachweise.
 I09/I10/I11 und Engine-eigene Inspection-Limits bleiben Implementierungsverträge;
 sie ersetzen keinen I12-Hostnachweis.

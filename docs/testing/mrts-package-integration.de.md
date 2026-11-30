@@ -93,5 +93,5 @@ generierte On-Demand-Archiv berühren; diese Schnittstellen abgleichen, ohne
 den Importer zu kopieren oder den Korpus erneut zu verschieben. HTTP/2, HTTP/3,
 Coverage und Erweiterungen der Abhängigkeitsmatrix bleiben eigene Arbeiten.
 
-Der [Parent Change Record](../../reports/audits/change-records/CR-20261028-mrts-package-integration.de.md)
+Der [Parent Change Record (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261028-mrts-package-integration.de.md)
 enthält tatsächlich ausgeführte Prüfungen und Runtime-Einschränkungen.

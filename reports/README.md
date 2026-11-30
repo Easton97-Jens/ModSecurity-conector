@@ -12,33 +12,32 @@ run-local artifacts from which a claim was validated.
 | Architecture and evidence audit | [audits/architecture-and-evidence.md](audits/architecture-and-evidence.md) | Consolidated architecture, runtime-root, transport, and evidence contract. |
 | Change Records | [audits/change-records/README.md](audits/change-records/README.md) | Versioned, manually maintained records for non-trivial changes. |
 | Configuration inventory | [connector-configuration-inventory.json](connector-configuration-inventory.json) | Generated source-backed connector, Common Runtime, and engine option inventory. |
-| Testing and generated reports | [testing/README.md](testing/README.md) | Generator-managed runtime, coverage, cache, and evidence reports. |
+| Historical testing reports | [testing/ARCHIVE.md](testing/ARCHIVE.md) | Archived outputs with their recorded source revisions. |
 
-`testing/generated/` remains the established generated-report location because
-the report registry, path-safety checks, and generators use it as their source
-contract. Regenerate it with `make refresh-all-reports`; do not edit generated
-Markdown by hand. The refresh manifest is the canonical generated-report
-catalog; separate dependency, lineage, path-migration, roadmap, and
-generator-summary views are intentionally not retained.
+The previous files under `testing/generated/` are linked as historical reports. The archived versions describe their recorded source revisions. Report generators use that output path when a new report run writes results.
 
 Regenerate the configuration inventory and its paired example references with
 `make generate-connector-config-reference`; verify source/documentation parity
 with `make check-connector-config-reference`.
 
-## Historical I12 evidence
+<a id="historical-i12-evidence"></a>
 
-The original artifacts are available in Git at revision
-`48c4672dc07458411288570515bb8357f1e9e581`.
+## Historical artifacts
 
-| Evidence | Files at the archived revision |
-| --- | --- |
-| Apache, 2026-10-15 | [Rule-equivalence probe](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/reports/audits/apache-i12-20261015/rule-equivalence-probe.py) |
-| lighttpd, 2026-10-15, patched native | [Cases](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/reports/testing/lighttpd-i12-20261015/lighttpd-patched-native-cases.json), [oracles](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/reports/testing/lighttpd-i12-20261015/lighttpd-patched-native-oracles.json) |
-| lighttpd, 2026-10-15, stock native control | [Cases](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/reports/testing/lighttpd-i12-20261015/lighttpd-stock-native-control-cases.json), [oracles](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/reports/testing/lighttpd-i12-20261015/lighttpd-stock-native-control-oracles.json) |
-| lighttpd, 2026-10-15, stock sidecar | [Oracles](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/reports/testing/lighttpd-i12-20261015/lighttpd-stock-sidecar-oracles.json) |
+The historical run artifacts and reports are available in their original Git revision.
 
-To retrieve a file from a clone containing that revision, use
-`git show <revision>:<repository-relative-path>`.
+- [Apache I12 rule-equivalence probe](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/apache-i12-20261015/rule-equivalence-probe.py)
+- [lighttpd I12 snapshots](https://github.com/Easton97-Jens/ModSecurity-conector/tree/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/testing/lighttpd-i12-20261015)
+- [Master reconciliation of 2026-11-02](https://github.com/Easton97-Jens/ModSecurity-conector/tree/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/master-reconcile-20261102)
+- [Sonar follow-up of 2026-10-28](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/sonar-connectors-followup-20261028.json)
+- [Sonar Cloud triage of 2026-10-28](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/sonarqube-cloud-20261028-triage.json)
+- [I09 command evidence](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/i09-native-route-command-evidence.md)
+
+A clone containing the archive revision can retrieve an original file with `git show <revision>:<repository-relative-path>`.
+
+## Historical audit inputs
+
+The Apache I12 case ledger, final review and rule-equivalence probe, and the finding intake file document historical cases. Active Framework checks read these files at their existing paths.
 
 ## Portable path notation
 

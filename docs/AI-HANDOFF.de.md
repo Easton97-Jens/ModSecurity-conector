@@ -19,7 +19,7 @@ nicht freigegeben.
 Die vorherige Pin-Kette MRTS → Framework → Parent ist abgeschlossen: Parent
 #460 (`d21e34eb`) hat Framework `b4d619127a3fbd2a4074998e874c592d693413b9`
 integriert. Die Details stehen weiter im
-[Change Record vom 2026-11-22](../reports/audits/change-records/CR-20261122-reviewed-mrts-pin-chain.de.md).
+[Change Record vom 2026-11-22 (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261122-reviewed-mrts-pin-chain.de.md).
 
 ## Relevante Komponenten und umgesetzte Arbeit
 

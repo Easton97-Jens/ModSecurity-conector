@@ -11,7 +11,7 @@ Alle nachfolgenden Statusangaben, offenen Punkte und Handlungsanweisungen gehör
 ## Historischer Review-/Go-Abgleich vom 2026-10-13
 
 Status: **BLOCKED_FOR_I12**. Die aktuelle Korrektur startet bei
-`4639f982a8125f4150394e4d4f2e8af4e690f494`. Der [konsolidierte Change Record](../reports/audits/change-records/CR-20261013-pr382-consolidated.de.md)
+`4639f982a8125f4150394e4d4f2e8af4e690f494`. Der [konsolidierte Change Record (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261013-pr382-consolidated.de.md)
 ersetzt 122 historische EN/DE-Paare durch ein Paar und erhält ihre unveränderlichen
 Originalnachweise. Private/budgetierte Stock-Spools, Traefik-Commit-vor-ACK,
 Envoy-Socket-Ownership und acht Sonar-Quellkorrekturen erhalten I09/I10/I11 sowie
@@ -51,7 +51,7 @@ werden nicht verwendet. Historische Nachweise gelten nur für ihre Revision und
 Testebene. Die sechs Hostaktionstests wurden tatsächlich in `5a696b7c` geliefert.
 
 Referenzen: [Vertrag/Migration](pr-382-event-contract.de.md),
-[Haupt-Change-Record](../reports/audits/change-records/CR-20261013-pr382-consolidated.de.md),
+[Haupt-Change-Record (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261013-pr382-consolidated.de.md),
 [Apache-Lebenszyklus](https://github.com/Easton97-Jens/ModSecurity-conector/blob/4639f982a8125f4150394e4d4f2e8af4e690f494/reports/audits/change-records/CR-20260923-pr382-apache-native-lifecycle.de.md),
 [Apache-Adoption](https://github.com/Easton97-Jens/ModSecurity-conector/blob/4639f982a8125f4150394e4d4f2e8af4e690f494/reports/audits/change-records/CR-20260923-pr382-apache-adoption.de.md),
 [native Envoy-Testreparatur](https://github.com/Easton97-Jens/ModSecurity-conector/blob/4639f982a8125f4150394e4d4f2e8af4e690f494/reports/audits/change-records/CR-20260923-pr382-envoy-test-boundaries.de.md).
