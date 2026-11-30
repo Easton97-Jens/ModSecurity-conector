@@ -36,7 +36,7 @@ observations. The precise evidence rows and host-path details are in
 - Strict post-commit enforcement, HTTP/2, HTTP/3, compression handling, and
   the extended catalog remain separate hardening or evidence work.
 - Capability declarations remain machine-readable in the generated
-  [connector capability catalog](../testing/generated/canonical/connector-capabilities.generated.md).
+  [connector capability catalog (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/testing/generated/canonical/connector-capabilities.generated.md).
   They are not substituted by prose status labels.
 
 ## Current sources of truth
@@ -45,7 +45,7 @@ observations. The precise evidence rows and host-path details are in
 | --- | --- |
 | Selected six-connector core evidence | [core completion](core-completion.md) |
 | Architecture, runtime-root, transport, and evidence audit | [architecture and evidence audit](../audits/architecture-and-evidence.md) |
-| Generated capability declarations | [connector capability catalog](../testing/generated/canonical/connector-capabilities.generated.md) |
+| Generated capability declarations | [connector capability catalog (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/testing/generated/canonical/connector-capabilities.generated.md) |
 | Connector configuration options | [configuration inventory](../connector-configuration-inventory.json) and the linked example references |
 
 Historical planning, pre-core snapshots, and per-connector No-CRS prose

@@ -137,4 +137,4 @@ Readback der einzelnen False-positive-Dispositionen und Abnahme des finalen Head
 
 - [CFamily-Analysemodi](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/languages/c-family/analysis-modes), [Ziel-Scope](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/languages/c-family/understanding-the-analysis), [Taint- und CTU-Konfiguration](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/languages/c-family/customizing-the-analysis).
 - [Deprecation-Ankündigungen](https://docs.sonarsource.com/sonarqube-cloud/deprecations-and-removals#deprecation-announcements); aktuelle Sprach- und Toolchain-Grenzen stehen im [breiten Leitfaden](sonarqube-analysis.de.md).
-- [Change Record](../reports/audits/change-records/CR-20261026-sonar-native-security.de.md).
+- [Change Record (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261026-sonar-native-security.de.md).
