@@ -84,6 +84,10 @@ Für jede nicht triviale Änderung:
 
 ## Change Records
 
+Datierte Records der letzten sieben UTC-Kalendertage bleiben im Checkout. Ältere Records liegen in der Git-Historie und sind im Archivindex als historisch gekennzeichnet. Aktive Test-Fixtures folgen den Verträgen ihrer Verbraucher.
+
+Der [Change-Record-Index](../reports/audits/change-records/README.de.md#archivzugriff) nennt die veröffentlichte Archiv-Revision für historische Paare.
+
 Change-Record-Paare unter <code>reports/audits/change-records/</code> ablegen.
 Jedes Paar heißt <code>&lt;change-id&gt;-&lt;name&gt;.md</code> und
 <code>&lt;change-id&gt;-&lt;name&gt;.de.md</code>. Der englische und der

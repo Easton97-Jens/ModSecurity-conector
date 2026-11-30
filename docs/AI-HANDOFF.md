@@ -17,7 +17,7 @@ current head, CI and Sonar state before continuing. No merge is authorized.
 The previous MRTS → Framework → Parent pin chain is complete: Parent #460
 (`d21e34eb`) integrated Framework `b4d619127a3fbd2a4074998e874c592d693413b9`.
 Its details remain in the
-[2026-11-22 Change Record](../reports/audits/change-records/CR-20261122-reviewed-mrts-pin-chain.md).
+[2026-11-22 Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261122-reviewed-mrts-pin-chain.md).
 
 ## Relevant components and completed work
 

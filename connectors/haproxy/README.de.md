@@ -429,4 +429,4 @@ OUTCOME vor RELEASE auf.
 SDK-, Sinkfehler-, Parallelitäts-, Sanitizer-, API- und Mutationskontrollen liefern
 Komponentenbelege. I12 benötigt weiterhin frische integrierte Host-/Clientläufe
 und unabhängige Qualifikation; siehe den
-[konsolidierten Change Record zu PR #410](../../reports/audits/change-records/CR-20261024-pr410-sonar-remediation.de.md).
+[konsolidierten Change Record zu PR #410 (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261024-pr410-sonar-remediation.de.md).
