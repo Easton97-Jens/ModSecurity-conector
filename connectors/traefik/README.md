@@ -59,6 +59,16 @@ forwarding metadata from the incoming request; client-supplied forwarding
 headers do not become authoritative. This option is exercised with Traefik
 3.7.13; older host versions require a separate compatibility check.
 
+The authorization request line names only the forwardAuth endpoint. The
+service therefore inspects the URI from the first present field of its fixed
+list, `X-Forwarded-Uri` and then `X-Original-Uri`, and answers `400` when that
+field is present but invalid. With `trustForwardHeader: false` the field is the
+Traefik-generated value described above. Setting `trustForwardHeader: true`
+without a trusted front proxy that always overwrites `X-Forwarded-Uri` lets a
+client choose the URI that ModSecurity inspects while Traefik routes a
+different one. Keep `X-Original-Uri` out of `authRequestHeaders`; it is only a
+fallback for callers that do not send `X-Forwarded-Uri`.
+
 The checked-in forwardAuth configuration explicitly enables request-side P2
 with `forwardBody: true` and `maxBodySize: 4096`. The C service streams the authorization body to native P2; the
 start-smoke harness rejects a template that omits either setting or changes
