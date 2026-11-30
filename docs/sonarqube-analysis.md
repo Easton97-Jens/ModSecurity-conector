@@ -5,8 +5,9 @@
 ## Current local Sonar Free procedure (2026-11-07)
 
 Use the existing `sonar` / `/usr/local/bin/sonar-with-env` SSH starter. Project
-files, Codex and Git stay on `192.168.189.173`; the native CLI and Secrets scanner
-run on `192.168.193.59:2222`. Do not install a local native CLI or change global
+files, Codex and Git stay on the local workstation; the native CLI and Secrets
+scanner run on the separate Sonar host that the starter reaches over SSH. Its
+address is local host configuration and is not recorded here. Do not install a local native CLI or change global
 hooks, trust, credentials, SSH keys or subscriptions. Sonar MCP remains disabled.
 The repository's local operational authority is
 [the Sonar Free policy](../.codex/context/sonarqube-policy.md).

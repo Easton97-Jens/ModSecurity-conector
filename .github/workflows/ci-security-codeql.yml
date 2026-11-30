@@ -14,6 +14,7 @@ permissions: {}
 jobs:
   trusted-go-version:
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -115,6 +116,7 @@ jobs:
 
   actions:
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     permissions:
       contents: read
       security-events: write
@@ -131,6 +133,7 @@ jobs:
   envoy-go:
     needs: trusted-go-version
     runs-on: ubuntu-26.04
+    timeout-minutes: 30
     permissions:
       contents: read
       security-events: write
@@ -157,6 +160,7 @@ jobs:
   traefik-go:
     needs: trusted-go-version
     runs-on: ubuntu-26.04
+    timeout-minutes: 30
     permissions:
       contents: read
       security-events: write
@@ -218,6 +222,7 @@ jobs:
 
   bounded-c-cpp:
     runs-on: ubuntu-26.04
+    timeout-minutes: 45
     permissions:
       contents: read
       security-events: write
