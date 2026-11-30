@@ -32,7 +32,7 @@ The GitHub tree and local `git ls-tree -rl` agree on archived blob IDs and sizes
 
 ## Security impact
 
-The published archive keeps the recorded outcomes and provenance. Existing runtime and CI validation rules continue to govern future reports.
+The published archive keeps the recorded outcomes and provenance. The dedicated `verified-report-governance` workflow runs on manual dispatch. Lint still calls the existing report-governance checks.
 
 ## Runtime evidence
 

@@ -32,7 +32,7 @@ GitHub-Tree und lokales `git ls-tree -rl` stimmen bei Archiv-Blob-IDs und Größ
 
 ## Security-Auswirkung
 
-Das veröffentlichte Archiv erhält die dokumentierten Ergebnisse und ihre Herkunft. Bestehende Laufzeit- und CI-Prüfregeln gelten für künftige Reports.
+Das veröffentlichte Archiv erhält die dokumentierten Ergebnisse und ihre Herkunft. Der eigenständige Workflow `verified-report-governance` startet manuell. Lint ruft die bestehende Report-Governance-Prüfung weiterhin auf.
 
 ## Runtime-Evidence
 
