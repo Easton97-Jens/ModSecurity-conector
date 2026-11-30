@@ -173,6 +173,9 @@ func (m *Middleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		lease:    lease,
 	}
 	m.next.ServeHTTP(rw, r)
+	if !rw.finished && rw.transportErr == nil {
+		rw.finish(r.Context())
+	}
 	if rw.transportErr != nil && !rw.committed {
 		for name := range w.Header() {
 			w.Header().Del(name)
@@ -183,9 +186,13 @@ func (m *Middleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rw.status = http.StatusServiceUnavailable
 		rw.wroteHeader = true
 		rw.committed = true
+		return
 	}
-	if !rw.finished {
-		rw.finish(r.Context())
+	if rw.transportErr != nil && rw.committed {
+		// A handler can swallow a body-write error, and EOS inspection can
+		// fail after the last body write. Returning normally in either case
+		// would let net/http emit a successful HTTP entity terminator.
+		panic(http.ErrAbortHandler)
 	}
 }
 
@@ -947,11 +954,19 @@ func (rw *responseWriter) finish(ctx context.Context) {
 		action = actualLogOnly
 	}
 	payload := []byte{action, byte(rw.status >> 8), byte(rw.status)}
-	if _, err := rw.proto.exchange(ctx, opOutcome, payload); err != nil {
+	res, err := rw.proto.exchange(ctx, opOutcome, payload)
+	if err == nil && res.decision != decisionAllow {
+		err = errProtocol
+	}
+	if err != nil {
 		rw.transportErr = err
 		return
 	}
-	_, _ = rw.proto.exchange(ctx, opFinish, nil)
+	res, err = rw.proto.exchange(ctx, opFinish, nil)
+	if err == nil && res.decision != decisionAllow {
+		err = errProtocol
+	}
+	rw.transportErr = err
 }
 
 func (rw *responseWriter) finishTransport(ctx context.Context) bool {
@@ -959,7 +974,11 @@ func (rw *responseWriter) finishTransport(ctx context.Context) bool {
 		return false
 	}
 	if rw.requestTerminal {
-		_, _ = rw.proto.exchange(ctx, opFinish, nil)
+		res, err := rw.proto.exchange(ctx, opFinish, nil)
+		if err == nil && res.decision != decisionAllow {
+			err = errProtocol
+		}
+		rw.transportErr = err
 		return false
 	}
 	return rw.transportErr == nil

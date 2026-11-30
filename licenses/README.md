@@ -37,6 +37,7 @@ Files elsewhere in this repository must not be assumed to originate from these
 upstreams or to be covered by these upstream license copies merely because
 they are stored in the same repository.
 
-There is no top-level `LICENSE` file in the repository at this revision.
+The [root license](../LICENSE) covers project-owned material. Third-party
+material is subject to its applicable license terms.
 Use the relevant origin/source map and file-level information when determining
 where a particular file came from.

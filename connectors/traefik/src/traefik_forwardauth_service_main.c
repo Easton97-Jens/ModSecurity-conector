@@ -7,6 +7,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdatomic.h>
 #include <string.h>
 
 static const char *const traefik_original_uri_headers[] = {
@@ -15,7 +16,9 @@ static const char *const traefik_original_uri_headers[] = {
 };
 
 static msconnector_traefik_forwardauth_response_companion traefik_response_companion;
-static int traefik_response_companion_ready;
+/* The provenance listener may confirm a handle on a different thread from
+ * the authorization worker that initializes the companion. */
+static atomic_int traefik_response_companion_ready;
 
 static const char *traefik_response_companion_socket_path(void)
 {
@@ -39,7 +42,8 @@ static int traefik_handoff_response_companion(
     if (runtime == NULL || companion == NULL) {
         return 0;
     }
-    if (!traefik_response_companion_ready) {
+    if (!atomic_load_explicit(&traefik_response_companion_ready,
+            memory_order_acquire)) {
         if (!msconnector_traefik_forwardauth_response_companion_init(companion,
                 traefik_response_companion_socket_path(),
                 MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_TTL_MS)) {
@@ -50,7 +54,8 @@ static int traefik_handoff_response_companion(
                 msconnector_runtime_total_header_limit(runtime))) {
             return 0;
         }
-        traefik_response_companion_ready = 1;
+        atomic_store_explicit(&traefik_response_companion_ready, 1,
+            memory_order_release);
     }
     if (!msconnector_response_companion_transport_ensure_started(
             &companion->transport, &companion->runtime_transactions,
@@ -73,7 +78,8 @@ static int traefik_shutdown_response_companion(void *userdata,
 {
     msconnector_traefik_forwardauth_response_companion *companion = userdata;
 
-    if (companion == NULL || !traefik_response_companion_ready) {
+    if (companion == NULL || !atomic_load_explicit(
+            &traefik_response_companion_ready, memory_order_acquire)) {
         return 1;
     }
     if (companion->transport_ready &&
@@ -96,7 +102,8 @@ static int traefik_confirm_response_companion(void *userdata,
     const char *response_handle, msconnector_error *error)
 {
     msconnector_traefik_forwardauth_response_companion *companion = userdata;
-    return companion != NULL && traefik_response_companion_ready &&
+    return companion != NULL && atomic_load_explicit(
+            &traefik_response_companion_ready, memory_order_acquire) &&
         msconnector_runtime_response_companion_confirm_preclaim(
             &companion->runtime_transactions, response_handle, error);
 }
@@ -117,9 +124,46 @@ static const msconnector_http_authorization_profile traefik_forwardauth_profile 
     NULL
 };
 
+static int traefik_check_profile_before_provenance(int argc, char **argv,
+    const msconnector_http_authorization_profile *profile)
+{
+    msconnector_runtime *runtime = NULL;
+    const char *config_path = NULL;
+    char error[512];
+    int admitted;
+
+    int i = 1;
+    while (i + 1 < argc) {
+        if (strcmp(argv[i], "--config") == 0) {
+            config_path = argv[i + 1];
+            i += 2;
+        } else {
+            ++i;
+        }
+    }
+    if (config_path == NULL) {
+        return 0;
+    }
+    if (!msconnector_runtime_create(profile->connector_name, config_path,
+            &runtime, error, sizeof(error))) {
+        /* Configuration errors may contain untrusted paths or control bytes. */
+        fprintf(stderr, "%s config/start failed\n", profile->connector_name);
+        return 0;
+    }
+    admitted = msconnector_runtime_set_transaction_profile(runtime,
+        profile->transaction_profile);
+    msconnector_runtime_destroy(&runtime);
+    if (!admitted) {
+        fprintf(stderr, "%s transaction-profile setup failed\n",
+            profile->connector_name);
+    }
+    return admitted;
+}
+
 int main(int argc, char **argv)
 {
     msconnector_http_authorization_profile profile = traefik_forwardauth_profile;
+    msconnector_transaction_profile transaction_profile;
     const char *provenance_socket = getenv("MSCONNECTOR_TRAEFIK_PROVENANCE_SOCKET");
     int serving = 0;
     int result;
@@ -131,10 +175,20 @@ int main(int argc, char **argv)
 
     profile.transaction_profile = msconnector_profile_registry_find(
         "traefik-forwardauth");
+    if (profile.transaction_profile != NULL) {
+        transaction_profile = *profile.transaction_profile;
+        /* The classic MRC1 observer acknowledges late rule decisions as
+         * log-only.  Its route cannot advertise a Strict transport action. */
+        transaction_profile.strict_post_commit_action = 0;
+        profile.transaction_profile = &transaction_profile;
+    }
     for (int i = 1; i < argc; ++i)
         if (strcmp(argv[i], "--serve") == 0) serving = 1;
     if (provenance_socket == NULL || provenance_socket[0] == '\0' || !serving)
         return msconnector_http_authorization_service_main(argc, argv, &profile);
+    if (!traefik_check_profile_before_provenance(argc, argv, &profile)) {
+        return 1;
+    }
     if (!msconnector_traefik_provenance_start_with_confirmation(provenance_socket,
             traefik_confirm_response_companion, &traefik_response_companion)) {
         fprintf(stderr, "traefik trusted provenance listener initialization failed\n");

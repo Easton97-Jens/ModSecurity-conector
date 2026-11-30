@@ -48,6 +48,10 @@ server-generated opaque handle exactly once, and supplies P3/P4 through MRC1.
 Omitting the observer is a configuration error, and observer or correlation
 failure is fail-closed. This source/component wiring is
 `implemented_not_asserted`, not a live-host claim.
+The classic MRC1 route rejects `phase4_mode=strict` during configuration
+checking and before starting its listeners: its observer cannot abort a
+committed response. The separate MSC2 composite has its own host action and
+must be qualified separately.
 
 The forwardAuth templates set `preserveRequestMethod: true` and
 `trustForwardHeader: false`. Traefik sends the original method and regenerates
@@ -113,10 +117,14 @@ sent only with a non-empty Location value of at most 2048 bytes without ASCII
 controls, DEL or surrounding whitespace; any other redirect target is
 enforced as a 403 deny, as on the composite Envoy and ext_proc paths.
 
-P4 Safe is log-only and preserves the original response. P4 Strict is not a
-passing result unless a real client-visible abort or reset is independently
-observed; this composite currently makes no such claim. The normal sanitized
-HTTP response path deliberately does not support downstream `Hijack` or
+P4 Safe is log-only and preserves the original response. The opt-in
+Traefik MSC2 TLS-H2 host run observed a Strict target-stream reset with a
+healthy parallel stream and follow-up on the same connection. It is scoped
+runtime evidence, not a complete canonical qualification. Technical MSC2
+errors after commitment, including a lost or rejected Finish acknowledgement,
+abort the incomplete HTTP entity; real net/http/private-UDS regressions cover
+that failure path. The normal sanitized HTTP response path deliberately does
+not support downstream `Hijack` or
 `Unwrap`: those escape hatches are outside the composite contract and cannot
 be used as evidence for no-egress or P3/P4 guarantees. This experimental
 evidence does not promote production readiness or the existing capability
@@ -140,6 +148,13 @@ worker count does not grow without bound, and the listen backlog remains 32.
 `--max-connections N` is a positive, explicit one-shot boundary for controlled
 tests; after N successfully started worker connections it performs its normal
 listener/worker cleanup and exits.
+
+Each native UDS worker owns one transaction. Workers may evaluate distinct
+transactions concurrently; only shared integrity-chained event output remains
+serialized inside Common Runtime. The worker bound controls admission, not a
+guaranteed throughput or latency target. The forwardAuth service likewise
+evaluates independent requests concurrently and retains a short callback gate
+for trusted binding and response-companion setup.
 
 ```sh
 TRAEFIK_ENGINE_SOCKET_TEST_PARENT=/absolute/private/short-socket-parent \

@@ -9,25 +9,28 @@
 # queue. HTTP/2 is intentionally excluded because its connection queue
 # contains multiplexed framed bytes. EAGAIN and short writes happen after the
 # one-time entity callback, so they cannot duplicate body inspection.
+# The additive H1 abort symbol is required by the current module.
 #
 --- a/src/http_chunk.h
 +++ b/src/http_chunk.h
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,8 @@
  int http_chunk_append_file_ref(request_st *r, struct stat_cache_entry *sce); /* copies "fn" */
  void http_chunk_append_file_fd_range(request_st *r, const buffer *fn, int fd, off_t offset, off_t len); /* copies "fn" */
  void http_chunk_append_file_ref_range(request_st *r, struct stat_cache_entry *sce, off_t offset, off_t len); /* copies "fn" */
 +int http_chunk_msconnector_entity_close(request_st *r);
++int http_chunk_msconnector_abort_response(request_st *r);
  void http_chunk_close(request_st *r);
  
  #endif
 --- a/src/http_chunk.c
 +++ b/src/http_chunk.c
-@@ -12,12 +12,56 @@
+@@ -12,12 +12,75 @@
  #include "http_header.h"
  #include "stat_cache.h"
  #include "log.h"
 +#include "plugins.h"
  #include "request.h"
++#include "response.h"
  
  #include "sys-unistd.h" /* <unistd.h> */
  
@@ -76,10 +79,28 @@
 +    return http_chunk_msconnector_entity_body(r, NULL, 0, 1);
 +}
 +
++int
++http_chunk_msconnector_abort_response (request_st * const r)
++{
++    chunkqueue * const cq = &r->write_queue;
++    const off_t written = cq->bytes_out;
++    if (r->http_version > HTTP_VERSION_1_1 || !r->resp_body_started
++        || written <= 0)
++        return 0;
++
++    /* Drop unsent entity data and transfer framing. Keep the actual write
++     * count for request completion and access logging. The native backend
++     * error path disables keep-alive and suppresses the final chunk. */
++    chunkqueue_reset(cq);
++    cq->bytes_in = cq->bytes_out = written;
++    http_response_backend_error(r);
++    return 1;
++}
++
  __attribute_noinline__
  static void http_chunk_len_append(chunkqueue * const cq, uintmax_t len) {
      char buf[24]; /* 64-bit (8 bytes) is 16 hex chars (+2 \r\n, +1 \0 = 19) */
-@@ -208,6 +251,10 @@
+@@ -208,6 +270,10 @@
  
      chunkqueue * const cq = &r->write_queue;
  
@@ -90,7 +111,7 @@
      if (http_chunk_uses_tempfile(cq, len)) {
          int rc = http_chunk_append_to_tempfile(r, mem->ptr, len);
          buffer_clear(mem);
-@@ -232,6 +279,10 @@
+@@ -232,6 +298,10 @@
  
      chunkqueue * const cq = &r->write_queue;
  
@@ -101,7 +122,7 @@
      if (http_chunk_uses_tempfile(cq, len))
          return http_chunk_append_to_tempfile(r, mem, len);
  
-@@ -344,8 +396,11 @@
+@@ -344,8 +415,11 @@
  
      if (r->resp_send_chunked) {
          /* send trailers */
@@ -114,7 +135,7 @@
          r->resp_send_chunked = 1;
          if (0 != rc) return -1;
      } /*(else discard trailers if response not chunked)*/
-@@ -363,6 +418,7 @@
+@@ -363,6 +437,7 @@
      off_t te_chunked = r->gw_dechunk->gw_chunked;
      const char *mem = mb->ptr;
      uint32_t len = buffer_clen(mb);
@@ -122,7 +143,7 @@
      while (len) {
          if (0 == te_chunked) {
              const char *p;
-@@ -455,9 +511,12 @@
+@@ -455,9 +530,12 @@
                  }
  
                  if (r->resp_send_chunked && mem - mb->ptr) {
@@ -137,7 +158,7 @@
                      r->resp_send_chunked = 1;
                      if (0 != rc)
                          return -1;
-@@ -480,8 +539,12 @@
+@@ -480,8 +558,12 @@
              uint32_t clen = te_chunked - 2 <= (off_t)len
                ? (uint32_t)(te_chunked - 2)
                : len;
@@ -152,7 +173,7 @@
                  return -1;
              mem += clen;
              len -= clen;
-@@ -510,8 +573,10 @@
+@@ -510,8 +592,10 @@
              te_chunked = 0;
          }
      }
@@ -164,7 +185,7 @@
      r->gw_dechunk->gw_chunked = te_chunked;
  
      /* no need to decode chunked to immediately re-encode chunked;
-@@ -523,16 +588,20 @@
+@@ -523,16 +607,20 @@
       * which is when Transfer-Encoding: chunked might be chosen */
      if (r->resp_send_chunked) {
          r->resp_send_chunked = 0;

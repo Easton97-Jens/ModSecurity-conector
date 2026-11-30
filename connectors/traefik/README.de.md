@@ -68,6 +68,10 @@ genau einmal und liefert P3/P4 über MRC1. Das Weglassen des Observers ist ein
 Konfigurationsfehler; Observer- oder Korrelationsfehler sind fail-closed. Dies
 ist Source-/Component-Wiring mit Status `implemented_not_asserted`, kein
 Live-Host-Nachweis.
+Die klassische MRC1-Route weist `phase4_mode=strict` bei der Konfigurationsprüfung
+und vor dem Start ihrer Listener ab: Ihr Observer kann eine bereits übergebene
+Antwort nicht abbrechen. Das getrennte MSC2-Composite besitzt eine eigene
+Hostaktion und muss getrennt qualifiziert werden.
 
 Die forwardAuth-Vorlagen setzen `preserveRequestMethod: true` und
 `trustForwardHeader: false`. Traefik sendet die Originalmethode und erzeugt
@@ -140,11 +144,15 @@ ForwardAuth-Redirect wird nur mit einem nicht leeren Location-Wert von höchsten
 jedes andere Redirect-Ziel wird wie auf den Composite-Envoy- und
 ext_proc-Pfaden als 403-Deny durchgesetzt.
 
-P4 Safe ist log-only und erhält die ursprüngliche Antwort. P4 Strict ist kein
-bestandenes Ergebnis, solange kein echter, für den Client sichtbarer Abbruch
-oder Reset unabhängig beobachtet wurde; das Composite behauptet dies derzeit
-nicht. Der normale sanitierte HTTP-Antwortpfad unterstützt bewusst kein
-nachgelagertes `Hijack` oder `Unwrap`: Diese Escape-Hatches liegen außerhalb
+P4 Safe ist log-only und erhält die ursprüngliche Antwort. Der optionale
+Traefik-MSC2-TLS-H2-Hostlauf beobachtete einen Strict-Reset des Zielstreams bei
+gesundem Parallelstream und Folgerequest auf derselben Verbindung. Das ist
+ein begrenzter Laufbeleg und keine vollständige kanonische Qualifikation.
+Technische MSC2-Fehler nach Commit, einschließlich verlorener oder abgelehnter
+Finish-Bestätigung, brechen die unvollständige HTTP-Entity ab; echte
+net/http-/private-UDS-Regressionen prüfen diesen Fehlerpfad. Der normale
+sanitierte HTTP-Antwortpfad unterstützt bewusst kein nachgelagertes `Hijack`
+oder `Unwrap`: Diese Escape-Hatches liegen außerhalb
 des Composite-Vertrags und dürfen nicht als Evidenz für No-Egress- oder
 P3/P4-Garantien verwendet werden. Diese experimentelle Evidenz bewirbt weder
 Produktionsreife noch die bestehenden Capability-Deklarationen.
@@ -169,6 +177,13 @@ bleibt auf 32 begrenzt. `--max-connections N` ist eine positive, explizite
 One-shot-Grenze für kontrollierte Tests; nach N erfolgreich gestarteten
 Worker-Verbindungen führt der Dienst sein normales Listener-/Worker-Cleanup
 aus und beendet sich.
+
+Jeder native UDS-Worker besitzt eine Transaktion. Worker können unabhängige
+Transaktionen gleichzeitig auswerten; nur die gemeinsame Integrity-Chain-
+Eventausgabe bleibt innerhalb der Common Runtime serialisiert. Das Worker-
+Limit steuert die Zulassung, garantiert aber weder Durchsatz noch Latenz. Auch
+der forwardAuth-Dienst wertet unabhängige Anfragen gleichzeitig aus und behält
+eine kurze Callback-Sperre für Trusted Binding und Response-Companion-Setup.
 `src/traefik_engine_protocol.h` ergänzen einen persistenten lokalen
 Unix-Domain-Socket-Common/libmodsecurity-Dienst für die Yaegi-kompatible
 Go-Bridge. Er verwendet begrenzte Metadaten-/Chunk-Frames sowie explizite

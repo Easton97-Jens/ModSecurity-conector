@@ -1,15 +1,15 @@
 > Generated file - do not edit manually.
 >
-> Generated at: `2026-09-20T20:06:05Z`
-> Verified run id: `2026-09-20T20-06-05Z-b4ec7b5b`
+> Generated at: `2026-11-29T15:39:36Z`
+> Verified run id: `2026-11-29T15-39-36Z-cd3833c6`
 > Data source policy: `verified-inputs-only`
 > Generator: `ci/evidence/collectors/connector_capabilities.py`
 > Make target: `capabilities-all-connectors`
 > Owner: `connector`
 > Severity: `informational`
-> Connector SHA: `b4ec7b5bb4a12864ce9593af174ee16d062958c1`
-> Framework SHA: `cc36b37d0f6a0fbc3512f3878a691751e91c5fbb`
-> Framework gitlink SHA: `cc36b37d0f6a0fbc3512f3878a691751e91c5fbb`
+> Connector SHA: `cd3833c6791632e5ccaf8344ca73ce2bfdad0537`
+> Framework SHA: `0c065dc6ae6a5bb3f0584e15695eb70305d2b6df`
+> Framework gitlink SHA: `0c065dc6ae6a5bb3f0584e15695eb70305d2b6df`
 > Framework checkout: `checked_out`
 > Framework gitlink status: `matches_checkout`
 > Input status: `complete`
@@ -32,36 +32,36 @@ This file is rendered deterministically from the six connector-local manifests. 
 | `request_body_incremental_ingest` | `implemented_not_asserted` | `not_implemented` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
 | `response_headers` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
 | `response_body_buffered` | `not_implemented` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `response_body_streaming` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `response_body_incremental_ingest` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
+| `response_body_streaming` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
+| `response_body_incremental_ingest` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
 | `phase1` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` |
 | `phase2` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `configured_not_exercised` | `configured_not_exercised` | `not_implemented` |
 | `phase3` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
-| `phase4` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `phase4_rule_evaluation` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `phase4_end_of_stream_evaluation` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `phase4_pre_commit_deny` | `not_implemented` | `not_implemented` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `late_intervention` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `late_intervention_log_only` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `late_intervention_abort` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `late_intervention_status_metadata` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
+| `phase4` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
+| `phase4_rule_evaluation` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
+| `phase4_end_of_stream_evaluation` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
+| `phase4_pre_commit_deny` | `not_implemented` | `not_implemented` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
+| `late_intervention` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
+| `late_intervention_log_only` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
+| `late_intervention_abort` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
+| `late_intervention_status_metadata` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
 | `content_type_scope` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
 | `header_limits` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `implemented_not_asserted` |
 | `request_body_limits` | `not_implemented` | `not_implemented` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `not_implemented` |
-| `response_body_limits` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `no_full_response_buffering` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `first_byte_before_response_end` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
+| `response_body_limits` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
+| `no_full_response_buffering` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
+| `first_byte_before_response_end` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
 | `http1_content_length` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` |
 | `http1_chunked` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` |
 | `keep_alive` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` |
 | `parallel_requests` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
 | `http2` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `configured_not_exercised` | `unsupported_by_host_model` |
-| `http2_downstream` | `not_implemented` | `implemented_not_asserted` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
+| `http2_downstream` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` |
 | `http2_upstream` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
-| `http2_tls_alpn` | `not_implemented` | `implemented_not_asserted` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
+| `http2_tls_alpn` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` |
 | `http2_cleartext_h2c` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
-| `http2_multiplexing` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
-| `http2_stream_reset` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
+| `http2_multiplexing` | `implemented_not_asserted` | `not_implemented` | `not_implemented` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` |
+| `http2_stream_reset` | `implemented_not_asserted` | `not_implemented` | `not_implemented` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` |
 | `http3_downstream` | `not_implemented` | `implemented_not_asserted` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
 | `http3_upstream` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
 | `http3_quic` | `not_implemented` | `implemented_not_asserted` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
@@ -71,13 +71,13 @@ This file is rendered deterministically from the six connector-local manifests. 
 | `protocol_transaction_isolation` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
 | `protocol_first_byte_before_response_end` | `implemented_not_asserted` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
 | `protocol_no_full_response_buffering` | `implemented_not_asserted` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` | `not_implemented` |
-| `client_abort` | `not_implemented` | `not_implemented` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `upstream_abort` | `not_implemented` | `not_implemented` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
+| `client_abort` | `implemented_not_asserted` | `not_implemented` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
+| `upstream_abort` | `implemented_not_asserted` | `not_implemented` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
 | `response_body_decompression` | `not_implemented` | `not_implemented` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
 | `deny` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` |
 | `redirect` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` |
 | `drop` | `not_implemented` | `not_implemented` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
-| `abort_connection` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `not_implemented` |
+| `abort_connection` | `implemented_not_asserted` | `implemented_not_asserted` | `not_implemented` | `unsupported_by_host_model` | `unsupported_by_host_model` | `implemented_not_asserted` |
 | `log_only` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` |
 | `transaction_id` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` |
 | `event_jsonl` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` | `implemented_not_asserted` |
@@ -111,7 +111,7 @@ This file is rendered deterministically from the six connector-local manifests. 
 Host-model constraints:
 
 - Apache incrementally appends each response-data bucket, preserves pre-EOS FLUSH and metadata, and immediately passes the normalized pre-EOS prefix to the next filter. Only the terminal EOS fragment remains until msc_process_response_body and late-action resolution complete; no full response brigade is retained across filter calls.
-- ModSecurity owns response MIME inspection through SecResponseBodyMimeType and SecResponseBodyAccess. The connector-owned modsecurity_phase4_content_types_file option has been removed; Apache offers every response through the bounded P4 input path. The configurable default 1048576-byte bound is checked before each later append without creating a full-response buffer.
+- ModSecurity owns response MIME inspection through SecResponseBodyMimeType and SecResponseBodyAccess. The connector-owned modsecurity_phase4_content_types_file option has been removed; Apache offers every response through the bounded P4 input path. Complete chunks are passed with checked counters and no connector inspection-size policy.
 - Normal r->prev and pre-output ErrorDocument redirects fail closed because the connector cannot safely rebind a source transaction to a target URI/ruleset. During terminal output EMITTING, exactly one Apache-core-marked local ErrorDocument hop is allowed with no_local_copy plus matching immediate predecessor status and REDIRECT_STATUS.
 - The connector JSONL writer also emits request-phase decision metadata; source wiring alone does not prove canonical event coverage for every phase.
 - Phase-4 rule evaluation remains EOS-only. After a pre-EOS prefix reaches the next filter, Safe records log_only and Strict uses abort_connection rather than attempting to rewrite bytes that may already be visible.
@@ -137,12 +137,12 @@ Host-model constraints:
 | `phase4_pre_commit_deny` | `not_implemented` | Because the progressive output filter can pass a pre-EOS prefix before the EOS-only P4 decision, it does not claim a reliable pre-commit P4 deny or redirect. |
 | `late_intervention` | `implemented_not_asserted` | The output filter resolves disruptive EOS decisions through the shared post-commit policy once a prefix may have reached the next filter; behavioral evidence is pending. |
 | `late_intervention_log_only` | `implemented_not_asserted` | The configured safe late-intervention branch preserves a progressively forwarded prefix and records a log-only result; canonical event evidence is pending. |
-| `late_intervention_abort` | `implemented_not_asserted` | The configured strict late-intervention branch has a controlled connection-abort path for independently committed output, but no canonical real-host event proves actual abort_connection and connection_aborted=true. |
+| `late_intervention_abort` | `implemented_not_asserted` | Strict has distinct terminal transport handling: H1 closes its connection; H2 signals the affected mod_http2 stream and seals its secondary conn_rec. Native request flags do not imply physical multiplexed-session closure; matching independent host evidence remains required. |
 | `late_intervention_status_metadata` | `implemented_not_asserted` | Phase-4 metadata wiring exists, but no canonical event yet proves separate requested WAF status, original host status, visible client status, requested action, and actual action. |
 | `content_type_scope` | `implemented_not_asserted` | SecResponseBodyMimeType selects libModSecurity inspection, but the connector gates every response because the C API cannot expose the effective MIME decision; the deprecated legacy MIME file cannot narrow the gate. Evidence is pending. |
 | `header_limits` | `not_implemented` | No canonical Apache host-header-limit enforcement case is implemented in the full-lifecycle catalog. |
-| `request_body_limits` | `not_implemented` | No connector-local configurable request-body limit action is implemented for the Apache streaming filter. |
-| `response_body_limits` | `implemented_not_asserted` | The configurable default 1048576-byte Phase-4 limit is checked before each later append and does not require a retained full response; canonical limit evidence is pending. |
+| `request_body_limits` | `not_implemented` | libModSecurity exclusively owns request body limits and actions; the connector passes complete chunks and preserves native outcomes. Fresh host evidence is required. |
+| `response_body_limits` | `implemented_not_asserted` | libModSecurity exclusively owns response inspection limits and Reject/ProcessPartial through SecResponseBodyLimit and SecResponseBodyLimitAction; the connector forwards full chunks with checked counters. Fresh native-host limit evidence remains required. |
 | `no_full_response_buffering` | `implemented_not_asserted` | The progressive path does not retain a full response brigade across filter calls; only the terminal EOS fragment is held for finalization. |
 | `first_byte_before_response_end` | `implemented_not_asserted` | The source passes a normalized pre-EOS prefix to the next filter, but no canonical client-visible first-byte-before-EOS run is attached. |
 | `http1_content_length` | `configured_not_exercised` | Apache can serve HTTP/1.1 responses through the progressive Phase-4 source path; the focused H1 run has not yet produced canonical run-scoped evidence. |
@@ -150,12 +150,12 @@ Host-model constraints:
 | `keep_alive` | `configured_not_exercised` | No canonical sequential-request keep-alive run is attached. |
 | `parallel_requests` | `not_implemented` | The full-lifecycle parallel-request evidence path is not implemented. |
 | `http2` | `configured_not_exercised` | No Apache HTTP/2 full-lifecycle result is attached; ci/runtime/lifecycle/run-apache-phase4-response-regression.sh is the task-local H1/H2 evidence placeholder, not a pass claim. |
-| `http2_downstream` | `not_implemented` | The pinned Apache native-host profile does not yet build and exercise mod_http2 on the connector path. |
+| `http2_downstream` | `implemented_not_asserted` | The separate native Apache H2 adapter selects pinned mod_http2 with TLS and verifies actual protocol/stream identity; qualification requires its matching host run. |
 | `http2_upstream` | `not_implemented` | No Apache native connector upstream HTTP/2 profile is implemented. |
-| `http2_tls_alpn` | `not_implemented` | The pinned Apache harness has no TLS/ALPN h2 listener. |
+| `http2_tls_alpn` | `implemented_not_asserted` | The separate native H2 adapter verifies TLS1.3 and ALPN h2 with the configured CA; configuration alone is not runtime evidence. |
 | `http2_cleartext_h2c` | `not_implemented` | The pinned Apache harness has no h2c prior-knowledge listener. |
-| `http2_multiplexing` | `not_implemented` | No native Apache HTTP/2 multiplexing isolation evidence path is implemented. |
-| `http2_stream_reset` | `not_implemented` | The Apache strict path only models a connection abort; no request-local HTTP/2 stream-reset API is implemented. |
+| `http2_multiplexing` | `implemented_not_asserted` | The separate H2 adapter checks target, held simultaneous peer and follow-up on one physical H2 session with distinct native transactions. |
+| `http2_stream_reset` | `implemented_not_asserted` | The H2-only terminal branch passes a native error/FLUSH brigade to mod_http2 before marking the secondary conn_rec aborted. Actual target RST_STREAM and surviving peer must be established independently; this does not close the physical session. |
 | `http3_downstream` | `not_implemented` | The pinned Apache native host has no audited HTTP/3 module, QUIC listener, or H3 stream path. |
 | `http3_upstream` | `not_implemented` | No Apache native connector upstream HTTP/3 profile is implemented. |
 | `http3_quic` | `not_implemented` | The pinned Apache native host has no QUIC runtime path. |
@@ -165,8 +165,8 @@ Host-model constraints:
 | `protocol_transaction_isolation` | `not_implemented` | Protocol-specific multiplexed transaction-isolation evidence is not implemented. |
 | `protocol_first_byte_before_response_end` | `implemented_not_asserted` | The source passes a pre-EOS prefix to the next filter, but no protocol-scoped client-visible first-byte result is attached. |
 | `protocol_no_full_response_buffering` | `implemented_not_asserted` | The source does not retain a full normalized response brigade, but no protocol-scoped runtime result is attached. |
-| `client_abort` | `not_implemented` | No canonical Apache client-abort lifecycle case is implemented. |
-| `upstream_abort` | `not_implemented` | No canonical Apache upstream-abort lifecycle case is implemented. |
+| `client_abort` | `implemented_not_asserted` | The separate H2 adapter sends a target-stream cancel and requires native request-pool cleanup before peer release. |
+| `upstream_abort` | `implemented_not_asserted` | The separate H2 adapter controls an incomplete upstream response and requires actual target reset, healthy peer/follow-up and native cleanup. |
 | `response_body_decompression` | `not_implemented` | The connector has no verified response-body decompression contract. |
 | `deny` | `implemented_not_asserted` | Disruptive ModSecurity statuses are returned through the Apache hook/filter path; canonical deny evidence is pending. |
 | `redirect` | `implemented_not_asserted` | The intervention mapper sets Apache Location output and returns supported redirect statuses; canonical redirect evidence is pending. |
@@ -217,8 +217,8 @@ Host-model constraints:
 | `late_intervention_status_metadata` | `implemented_not_asserted` | The Phase-4 path can emit intervention metadata, but no canonical event yet proves separate requested WAF status, original host status, visible client status, requested action, and actual action. |
 | `content_type_scope` | `implemented_not_asserted` | ModSecurity selects response MIME inspection through SecResponseBodyMimeType and SecResponseBodyAccess; there is no connector-owned MIME allowlist. NGINX offers response bytes through the bounded P4 path in off, safe, and strict modes. Real-host coverage of engine MIME selection is pending. |
 | `header_limits` | `not_implemented` | No canonical NGINX connector path asserts the shared header-limit behavior in the full-lifecycle catalog. |
-| `request_body_limits` | `not_implemented` | The current request-body path is host-buffered and has no connector-level incremental limit outcome contract. |
-| `response_body_limits` | `implemented_not_asserted` | The response filter applies the Common reject body-limit plan before forwarding each memory or file buffer, independently of MIME type and Phase-4 policy mode; native-host limit-mode evidence is pending. |
+| `request_body_limits` | `not_implemented` | libModSecurity exclusively owns request body limits and actions; the connector passes complete chunks and preserves native outcomes. Fresh host evidence is required. |
+| `response_body_limits` | `implemented_not_asserted` | libModSecurity exclusively owns response inspection limits and Reject/ProcessPartial through SecResponseBodyLimit and SecResponseBodyLimitAction; the connector forwards full chunks with checked counters. Fresh native-host limit evidence remains required. |
 | `no_full_response_buffering` | `implemented_not_asserted` | The response filter processes and forwards current chain buffers rather than accumulating a connector-owned full response; file-only ranges use one reusable bounded scratch buffer and synchronized proof is pending. |
 | `first_byte_before_response_end` | `implemented_not_asserted` | The pass-through filter wiring permits downstream delivery before end of stream, but the synchronized first-byte test has not run. |
 | `http1_content_length` | `configured_not_exercised` | The native NGINX module can run behind HTTP/1.1 Content-Length responses, but the canonical transport case has not run. |
@@ -275,15 +275,15 @@ Host-model constraints:
 | `connection_metadata` | `implemented_not_asserted` | The SPOP request message carries client and server endpoints into the libmodsecurity binding; canonical evidence is pending. |
 | `transport_metadata` | `not_implemented` | SPOP decision messages do not expose client-visible response commitment, stream lifecycle, or transport-outcome metadata. |
 | `request_headers` | `implemented_not_asserted` | HAProxy request headers are encoded in the SPOP message and mapped into the transaction; canonical evidence is pending. |
-| `request_body_buffered` | `implemented_not_asserted` | The HAProxy configuration buffers the request and passes a bounded req.body sample to the agent; canonical Phase-2 evidence is pending. |
-| `request_body_streaming` | `not_implemented` | The current SPOP message carries one bounded body sample rather than a streaming body protocol. |
-| `request_body_incremental_ingest` | `not_implemented` | The current SPOP request message carries one bounded req.body sample rather than incrementally ingested request chunks. |
+| `request_body_buffered` | `implemented_not_asserted` | SPOP admits only a verified complete, frame-representable request sample with explicit framing and matching native host total; unknown/chunked framing and unframed HTTP/2 are unsupported. Full request streaming belongs to the separate native HTX profile. |
+| `request_body_streaming` | `not_implemented` | The current SPOP message carries one frame-representable body sample rather than a streaming body protocol. |
+| `request_body_incremental_ingest` | `not_implemented` | The current SPOP request message carries one frame-representable req.body sample rather than incrementally ingested request chunks. |
 | `response_headers` | `implemented_not_asserted` | An optional HAProxy response-check message maps response headers and the agent invokes Phase 3; canonical host evidence is pending. |
 | `response_body_buffered` | `not_implemented` | The selected SPOE/SPOP host configuration deliberately does not send response bodies; the former wait-for-body sample was disabled because it violates the low-latency contract. |
 | `response_body_streaming` | `not_implemented` | The selected SPOE/SPOP configuration has no wired native response-chunk callback or streaming transaction protocol. A separate HTX observer is selected only by the non-promoted full-lifecycle profile and does not change this SPOP capability state. |
 | `response_body_incremental_ingest` | `not_implemented` | No native HAProxy response-chunk callback is wired into the selected SPOP path. The separate full-lifecycle HTX observer handles borrowed body chunks/EOS in observer mode, but does not change this SPOP capability state. |
 | `phase1` | `implemented_not_asserted` | The request-check group executes connection, URI, and request-header processing in the agent; canonical evidence is pending. |
-| `phase2` | `implemented_not_asserted` | The agent appends the bounded request body and invokes request-body processing; canonical evidence is pending. |
+| `phase2` | `implemented_not_asserted` | The agent validates complete request framing and typed sample totals before appending the sample and completing native P2 once; unsupported full-sample framing is not admitted. Complete canonical host acceptance remains pending. |
 | `phase3` | `implemented_not_asserted` | The optional response-check group invokes response-header processing; canonical host evidence is pending. |
 | `phase4` | `not_implemented` | No native HAProxy response-body callback is wired into the selected SPOE/SPOP host configuration. The separate HTX observer is selected only by the non-promoted full-lifecycle profile and does not promote this SPOP capability. |
 | `phase4_rule_evaluation` | `not_implemented` | Without a native HAProxy response-body stream, Phase-4 rule evaluation must not be claimed from the disabled response sample. |
@@ -295,8 +295,8 @@ Host-model constraints:
 | `late_intervention_status_metadata` | `not_implemented` | Current diagnostics are policy-derived and the host runner does not capture original and visible client statuses plus actual commitment timing, so semantic late-intervention status metadata is not implemented. |
 | `content_type_scope` | `not_implemented` | The experimental bounded response-sample branch does not implement a canonical Content-Type scope gate. |
 | `header_limits` | `not_implemented` | No connector-local HAProxy/SPOP header-limit enforcement contract is implemented. |
-| `request_body_limits` | `configured_not_exercised` | The SPOP request-body sample is bounded by configuration, but no canonical host limit case has exercised its behavior. |
-| `response_body_limits` | `not_implemented` | No selected HAProxy response-body path exists on which to enforce a response-body limit. |
+| `request_body_limits` | `configured_not_exercised` | libModSecurity exclusively owns request inspection limits and actions. SPOP preserves native outcomes for verified complete frame-representable samples; native HTX is the separate streaming path. Full native-host limit evidence remains required. |
+| `response_body_limits` | `not_implemented` | libModSecurity exclusively owns response inspection limits and Reject/ProcessPartial through SecResponseBodyLimit and SecResponseBodyLimitAction; the connector forwards full chunks with checked counters. Fresh native-host limit evidence remains required. |
 | `no_full_response_buffering` | `not_implemented` | No native HAProxy response-body path exists yet to prove the required no-full-response-buffering contract. |
 | `first_byte_before_response_end` | `not_implemented` | No native HAProxy response-body path exists yet to observe a client first byte before upstream end of stream. |
 | `http1_content_length` | `configured_not_exercised` | HAProxy can proxy HTTP/1.1 responses, but no canonical SPOP host transport case covers Content-Length handling. |
@@ -382,12 +382,12 @@ Host-model constraints:
 | `keep_alive` | `configured_not_exercised` | No canonical sequential-request keep-alive run is attached to the Envoy ext_authz path. |
 | `parallel_requests` | `not_implemented` | The Envoy ext_authz full-lifecycle catalog has no parallel-request evidence path. |
 | `http2` | `configured_not_exercised` | Envoy HTTP/2 transport behavior is not exercised by a canonical ext_authz full-lifecycle case. |
-| `http2_downstream` | `not_implemented` | The selected native ext_proc harness has no TLS/ALPN HTTP/2 listener profile. |
+| `http2_downstream` | `implemented_not_asserted` | Separate ext_proc and ext_authz-plus-response-companion TLS/H2 adapters are executable. Each requires its own matching source and native host evidence; no profile inherits another profile result. |
 | `http2_upstream` | `not_implemented` | No ext_proc upstream HTTP/2 evidence profile is implemented. |
-| `http2_tls_alpn` | `not_implemented` | No pinned ext_proc TLS/ALPN listener is configured. |
+| `http2_tls_alpn` | `implemented_not_asserted` | Each selected ext_proc or ext_authz-plus-response-companion adapter checks verified TLS 1.3 and negotiated ALPN h2; independent profile-specific run evidence is required. |
 | `http2_cleartext_h2c` | `not_implemented` | No ext_proc h2c listener is configured. |
-| `http2_multiplexing` | `not_implemented` | No ext_proc HTTP/2 stream-isolation runner is implemented. |
-| `http2_stream_reset` | `not_implemented` | Closing an ext_proc gRPC stream is not a client-visible HTTP/2 reset and no native reset hook is wired. |
+| `http2_multiplexing` | `implemented_not_asserted` | Separate ext_proc and ext_authz-plus-response-companion H2 adapters check simultaneous target/peer streams and a follow-up on the same physical connection. Results remain profile-specific. |
+| `http2_stream_reset` | `implemented_not_asserted` | The selected ext_proc and complete ext_authz-plus-response-companion Strict paths request a late native abort. Each independent adapter requires its own affected downstream RST_STREAM and healthy peer; a gRPC send is insufficient. |
 | `http3_downstream` | `not_implemented` | The selected native ext_proc harness has no QUIC/HTTP/3 downstream listener. |
 | `http3_upstream` | `not_implemented` | No ext_proc upstream HTTP/3 evidence profile is implemented. |
 | `http3_quic` | `not_implemented` | No Envoy QUIC listener is configured in the pinned native harness. |
@@ -421,7 +421,7 @@ Host-model constraints:
 Host-model constraints:
 
 - The forwardAuth service alone observes the authorization request before upstream handling; the mandatory following response-observer plugin receives the corresponding response headers and streaming body.
-- Traefik v3.7 supports buffered forwardAuth request bodies with forwardBody and maxBodySize; the checked-in dynamic configuration enables both with a 4096-byte cap and the service config requires request_body_mode=buffered.
+- Traefik v3.7 supports buffered forwardAuth request bodies with forwardBody and maxBodySize; the checked-in dynamic configuration enables both with a 4096-byte cap while the service ingests the forwarded body incrementally.
 - Traefik documents that forwardBody buffering breaks streaming, so streaming request-body inspection is outside this host path.
 - The authorization service currently sees the Traefik-to-service socket endpoints and does not map original client connection endpoints into Common connection metadata.
 - The full-lifecycle profile separately selects native-middleware through full-lifecycle-traefik-native in a pinned Traefik local-plugin host probe. Its selected UDS engine service performs Common/libmodsecurity evaluation, while this forwardAuth compatibility declaration remains separate and unpromoted.
@@ -432,7 +432,7 @@ Host-model constraints:
 | `connection_metadata` | `not_implemented` | The HTTP authorization service maps its local Traefik peer socket rather than the original client connection metadata. |
 | `transport_metadata` | `not_implemented` | The pre-upstream forwardAuth service does not observe client-visible upstream-response commitment or transport outcomes. |
 | `request_headers` | `implemented_not_asserted` | Configured forwardAuth request headers are mapped into Common Runtime; canonical multi-header and limit evidence is pending. |
-| `request_body_buffered` | `configured_not_exercised` | The checked-in middleware explicitly sets forwardBody=true and maxBodySize=4096, and the service requires request_body_mode=buffered; a fresh real-host P2 result is still required for runtime promotion. |
+| `request_body_buffered` | `configured_not_exercised` | The checked-in middleware explicitly sets forwardBody=true and maxBodySize=4096, while the service ingests the forwarded body incrementally; a fresh real-host P2 result is still required for runtime promotion. |
 | `request_body_streaming` | `unsupported_by_host_model` | Traefik v3.7 documents that forwardBody reads and buffers the body before forwarding and therefore breaks streaming. |
 | `request_body_incremental_ingest` | `unsupported_by_host_model` | Traefik forwardBody buffers the bounded body before authorization and does not provide incremental request-body callbacks. |
 | `response_headers` | `unsupported_by_host_model` | forwardAuth runs before the upstream request and does not receive the later upstream response headers. |
@@ -452,7 +452,7 @@ Host-model constraints:
 | `late_intervention_status_metadata` | `unsupported_by_host_model` | The selected forwardAuth integration does not observe an upstream response, so it cannot produce Phase-4 metadata that distinguishes original and visible upstream-response status or late actions. |
 | `content_type_scope` | `unsupported_by_host_model` | The selected forwardAuth path does not receive an upstream response Content-Type or response body to scope. |
 | `header_limits` | `not_implemented` | Forwarded request headers have no connector-local canonical header-limit enforcement contract. |
-| `request_body_limits` | `configured_not_exercised` | Traefik maxBodySize=4096 and the Common request_body_limit=4096 are explicitly configured; a fresh real-host over-limit result is still required. |
+| `request_body_limits` | `configured_not_exercised` | Traefik forwardAuth maxBodySize=4096 remains a full-request host limitation; native engine limits require fresh real-host evidence. |
 | `response_body_limits` | `unsupported_by_host_model` | forwardAuth does not receive an upstream response body on which to enforce a response-body limit. |
 | `no_full_response_buffering` | `unsupported_by_host_model` | The request-only forwardAuth host model has no upstream response stream for this property to describe. |
 | `first_byte_before_response_end` | `unsupported_by_host_model` | The request-only forwardAuth service cannot observe a Traefik client first byte or upstream response end. |
@@ -461,12 +461,12 @@ Host-model constraints:
 | `keep_alive` | `configured_not_exercised` | No canonical sequential-request keep-alive run is attached to the Traefik forwardAuth path. |
 | `parallel_requests` | `not_implemented` | The Traefik forwardAuth full-lifecycle catalog has no parallel-request evidence path. |
 | `http2` | `configured_not_exercised` | Traefik HTTP/2 transport behavior is not exercised by a canonical forwardAuth full-lifecycle case. |
-| `http2_downstream` | `not_implemented` | The repository-owned native-middleware harness renders only a cleartext web entry point; it has no TLS HTTP/2 listener or forced H2 client path. |
+| `http2_downstream` | `implemented_not_asserted` | The separate native-UDS acceptance adapter configures the pinned real Traefik TLS/H2 host. Qualification requires its own exact-source host evidence; ForwardAuth is a separate profile. |
 | `http2_upstream` | `not_implemented` | No Traefik native middleware upstream HTTP/2 matrix is implemented. |
-| `http2_tls_alpn` | `not_implemented` | The repository-owned native-middleware configuration has no certificate, TLS entry point, or h2 ALPN configuration. |
+| `http2_tls_alpn` | `implemented_not_asserted` | The native-UDS H2 adapter verifies TLS 1.3, certificate/host identity and negotiated ALPN h2 using independent raw frames; configuration alone is not qualification. |
 | `http2_cleartext_h2c` | `not_implemented` | No native middleware h2c profile is configured. |
-| `http2_multiplexing` | `not_implemented` | No native middleware HTTP/2 stream-isolation runner is implemented. |
-| `http2_stream_reset` | `not_implemented` | HTTP/1 hijack behavior is not HTTP/2 reset evidence and no stream-reset API is wired. |
+| `http2_multiplexing` | `implemented_not_asserted` | The separate native-UDS H2 adapter holds an allowed peer stream while the target finishes and checks a same-connection follow-up; source-specific host evidence is required. |
+| `http2_stream_reset` | `implemented_not_asserted` | The native middleware has an explicit Safe(default)/Strict phase4Mode. Strict marks the response incomplete and propagates http.ErrAbortHandler to the host; the independent adapter must observe the real target-only H2 RST_STREAM and healthy peer/follow-up. |
 | `http3_downstream` | `not_implemented` | The repository-owned native-middleware harness has no HTTP/3 entry point, UDP/QUIC listener, or forced H3 client path. |
 | `http3_upstream` | `not_implemented` | No Traefik native middleware upstream HTTP/3 matrix is implemented. |
 | `http3_quic` | `not_implemented` | No repository-owned Traefik QUIC listener or QUIC traffic observation is configured for the native middleware. |
@@ -502,7 +502,7 @@ Host-model constraints:
 - The stock native plugin requires both body modes to be none. The matched patched Framework-synchronized core/module pair accepts streaming request ranges and HTTP/1.1 identity response-entity ranges before transfer framing; this source/build contract has no canonical runtime promotion.
 - The response-header mapper is called from handle_response_start, but source wiring alone is not Phase-3 behavioral verification.
 - The legacy bridge and starter self-tests are separate from native mod_msconnector.so host-runtime evidence.
-- The canonical logical Stock profile lighttpd-stock selects stock-lighttpd-sidecar and owns P1--P4 within its bounded HTTP/1.1 component. The current host-family full-lifecycle target separately selects patched-native through full-lifecycle-lighttpd-patched: its checked-in host smoke uses both body modes as none and does not prove Stock-sidecar or native-Stock host behavior. Identity streaming configuration is available for contract checks, while gzip/br, HTTP/2, strict abort, first-byte, and no-full-buffer client evidence remain NOT EXECUTED.
+- The canonical logical Stock profile lighttpd-stock selects stock-lighttpd-sidecar and owns P1--P4 within bounded HTTP/1.1 exchanges. The separate full-lifecycle-lighttpd-patched target selects the patched-native route. Matched streaming host/module source and an additive H1 abort export exist; bounded synchronized H1 diagnostics observed first-byte delivery, late Strict truncation and a healthy follow-up. These historical diagnostics do not promote the current source composition to canonical qualification. gzip/br and HTTP/2 remain outside the selected H1 contract.
 
 | Capability | State | Canonical reason (from manifest) |
 |---|---|---|
@@ -514,25 +514,25 @@ Host-model constraints:
 | `request_body_incremental_ingest` | `not_implemented` | The patched Framework-synchronized request callback supplies monotonic borrowed ranges, but the selected capability profile remains unpromoted without a matching canonical host result. |
 | `response_headers` | `implemented_not_asserted` | handle_response_start maps response headers into Common Runtime, but a real Phase-3 rule result has not yet been attached. |
 | `response_body_buffered` | `not_implemented` | The native module requires response_body_mode=none and supplies no response body to the mapper. |
-| `response_body_streaming` | `not_implemented` | The checked-in selected evidence profile has no promoted response-stream case. The patched Framework-synchronized ABI has a borrowed HTTP/1.1 identity entity-body callback before transfer framing, but no canonical streaming host run validates it. |
-| `response_body_incremental_ingest` | `not_implemented` | The patched HTTP/1.1 identity entity callback supplies borrowed ranges before transfer framing and marks EOS once; its source/build contract lacks a canonical streaming host result. |
+| `response_body_streaming` | `implemented_not_asserted` | The patched ABI ingests borrowed HTTP/1.1 identity entity ranges before transfer framing. Bounded native H1 diagnostics exercised streaming; matching canonical qualification remains pending. |
+| `response_body_incremental_ingest` | `implemented_not_asserted` | The patched HTTP/1.1 identity callback supplies borrowed ranges before transfer framing and finishes once at EOS. Bounded synchronized native H1 diagnostics exercised this path; canonical qualification remains pending. |
 | `phase1` | `implemented_not_asserted` | The URI-clean hook starts the transaction and processes request headers; a fresh canonical Phase-1 result is pending. |
 | `phase2` | `not_implemented` | The stock module disables request bodies, and the selected capability profile has no promoted Phase-2 body result. The patched request-range source path is deliberately kept separate pending matching host evidence. |
 | `phase3` | `implemented_not_asserted` | The response-start hook invokes Common Runtime response processing with mapped headers; real Phase-3 behavioral evidence is pending. |
-| `phase4` | `not_implemented` | The selected capability profile has no canonical Phase-4 host result. The patched identity entity-body source path is not promoted by its current body-disabled smoke. |
-| `phase4_rule_evaluation` | `not_implemented` | The patched identity entity callback can incrementally ingest bytes and finish at EOS, but no real host run has observed rule 1100301 through that path; per-chunk evaluation is not claimed. |
-| `phase4_end_of_stream_evaluation` | `not_implemented` | The patched entity callback invokes the Common finish API once at EOS, but no real host run verifies that Phase-4 result; per-chunk rule evaluation is not claimed. |
-| `phase4_pre_commit_deny` | `not_implemented` | The patched callback has no client-validated precommit disposition. It deliberately does not fabricate a late HTTP status from an EOS decision. |
-| `late_intervention` | `not_implemented` | The patched callback resolves the shared late-intervention policy in source, but no real host run proves a post-commit outcome; the response-start hook is not late-intervention evidence. |
-| `late_intervention_log_only` | `not_implemented` | The patched source records disruptive safe Phase-4 decisions as actual log_only while preserving the response, but no client-visible canonical evidence has been produced. |
-| `late_intervention_abort` | `not_implemented` | Strict deliberately remains NOT EXECUTED: the patched entity hook has no client-validated lighttpd connection-abort primitive or follow-up-health proof. |
-| `late_intervention_status_metadata` | `not_implemented` | The patched source can record a safe log_only host action, but no canonical client artifact proves original, requested, visible, and actual values at a post-commit point. |
+| `phase4` | `implemented_not_asserted` | The patched identity entity callback finishes P4 at EOS. Bounded native H1 diagnostics observed P4 rule decisions; canonical qualification of the current composition remains pending. |
+| `phase4_rule_evaluation` | `implemented_not_asserted` | Bounded native H1 diagnostics observed rule 1100301 through the patched identity entity path. Rules finish at EOS; per-chunk evaluation is not claimed. Canonical qualification remains pending. |
+| `phase4_end_of_stream_evaluation` | `implemented_not_asserted` | The patched entity callback invokes the Common finish API once at EOS; bounded native H1 diagnostics observed the resulting Phase-4 rule decision. Per-chunk rule evaluation is not claimed; canonical qualification remains pending. |
+| `phase4_pre_commit_deny` | `implemented_not_asserted` | Bounded native H1 diagnostics observed compact precommit P4 denial with 403. Canonical qualification of the current composition remains pending; no late status rewrite is claimed. |
+| `late_intervention` | `implemented_not_asserted` | The patched callback applies the shared late-intervention policy. Bounded native H1 diagnostics observed Safe log_only and Strict abort_connection after commit; canonical qualification remains pending. |
+| `late_intervention_log_only` | `implemented_not_asserted` | The patched source records late Safe rule decisions as log_only while preserving delivery. Bounded native H1 diagnostics observed the complete response and correlated event; canonical qualification remains pending. |
+| `late_intervention_abort` | `implemented_not_asserted` | The additive H1 http_chunk_msconnector_abort_response export discards unsent output and invokes native backend-error cleanup. Bounded native H1 diagnostics observed Strict truncation, EOF, a correlated abort event and a healthy follow-up. Canonical qualification remains pending. |
+| `late_intervention_status_metadata` | `implemented_not_asserted` | The patched source records requested and actual host action after commit. Bounded H1 diagnostics correlate the original 200 with late denial and abort_connection; canonical current-composition status artifacts remain pending. |
 | `content_type_scope` | `not_implemented` | No canonical response-stream run proves Content-Type behavior for the patched identity-only entity path. |
 | `header_limits` | `implemented_not_asserted` | The native request and response mappers apply configured header count and total-size limits, but real-host limit evidence is pending. |
 | `request_body_limits` | `not_implemented` | No canonical request-stream run exercises body limits on the patched request-range path. |
-| `response_body_limits` | `not_implemented` | No canonical response-stream run exercises body limits on the patched identity entity path. |
-| `no_full_response_buffering` | `not_implemented` | The patched callback receives only the current borrowed identity entity range and retains no queue copy, but no real first-byte-before-EOS client run proves the no-full-buffer property. |
-| `first_byte_before_response_end` | `not_implemented` | No synchronized real-client run demonstrates a first body byte before upstream EOS on the patched identity entity path. |
+| `response_body_limits` | `implemented_not_asserted` | Committed native SecResponseBodyLimitAction Reject uses the H1 abort helper in Safe and Strict. Bounded H1 diagnostics observed 65535/65537 declared bytes, correlated body_limit and abort_connection, and a healthy follow-up. Canonical qualification remains pending. |
+| `no_full_response_buffering` | `implemented_not_asserted` | The patched callback retains no full-response queue copy. Bounded synchronized native H1 diagnostics observed a client prefix before release of the upstream tail; canonical qualification of the current composition remains pending. |
+| `first_byte_before_response_end` | `implemented_not_asserted` | Bounded synchronized native H1 diagnostics observed the first client body bytes before release of the upstream tail. The canonical first-byte case for the current composition remains pending. |
 | `http1_content_length` | `configured_not_exercised` | The native plugin can load in a lighttpd HTTP/1.1 host, but the canonical Content-Length transport case has not run. |
 | `http1_chunked` | `configured_not_exercised` | The native plugin can load in a lighttpd HTTP/1.1 host, but no canonical chunked transport evidence is attached. |
 | `keep_alive` | `configured_not_exercised` | No canonical sequential-request keep-alive run is attached to the native plugin. |
@@ -559,7 +559,7 @@ Host-model constraints:
 | `deny` | `implemented_not_asserted` | A disruptive Common Runtime decision is mapped to a lighttpd error status in request and response-start hooks; canonical evidence is pending. |
 | `redirect` | `not_implemented` | The native decision mapper accepts only error statuses and normalizes redirect statuses to a denial without a Location header. |
 | `drop` | `not_implemented` | The native lighttpd decision mapper has no distinct drop action. |
-| `abort_connection` | `not_implemented` | The native lighttpd decision mapper has no connection-abort action. |
+| `abort_connection` | `implemented_not_asserted` | The patched-native H1 body hook calls http_chunk_msconnector_abort_response after committed Strict denial or native response-limit Reject and records abort_connection. This requires the matched patched host/module; the Stock native compatibility mapper has no such action. Canonical qualification remains pending. |
 | `log_only` | `implemented_not_asserted` | Non-disruptive rules leave the lighttpd request or response allowed; explicit canonical log-only evidence is pending. |
 | `transaction_id` | `implemented_not_asserted` | The module supplies a host request ID and Common Runtime resolves configured header or fallback transaction IDs; canonical correlation evidence is pending. |
 | `event_jsonl` | `implemented_not_asserted` | Common Runtime writes bounded metadata-only disruptive-decision JSONL from the native path; canonical event evidence is pending. |
@@ -571,12 +571,12 @@ Host-model constraints:
 
 | Value | Source | Source Hash | Verified Run ID | Status |
 |---|---|---|---|---|
-| Declared input | `connectors/apache/capabilities.json` | `5045e3ffbd6bc87b1c30c8238299d31321f8d8210d04c2e8b37bc5c41265c51c` | `2026-09-20T20-06-05Z-b4ec7b5b` | present |
-| Declared input | `connectors/nginx/capabilities.json` | `2b43a33ff40587c92fb2f1451a074b97b626fd59f9e669de12a843a200b80e24` | `2026-09-20T20-06-05Z-b4ec7b5b` | present |
-| Declared input | `connectors/haproxy/capabilities.json` | `5da8bd745e9137d1a2065be010d19a9184b14868cc76a5e7241f58d398e023f2` | `2026-09-20T20-06-05Z-b4ec7b5b` | present |
-| Declared input | `connectors/envoy/capabilities.json` | `5649e9a3106ba4188339620318775fbb9d271b2e8abdfd51516e3976bda15b86` | `2026-09-20T20-06-05Z-b4ec7b5b` | present |
-| Declared input | `connectors/traefik/capabilities.json` | `58779f7e3308879aea3f88a8a508a6a1cb1cabbd962273463abb73267f6bbe03` | `2026-09-20T20-06-05Z-b4ec7b5b` | present |
-| Declared input | `connectors/lighttpd/capabilities.json` | `e192a971e12a849b7f99736f8cbc86fe09bf9ccb89f8bd6348f578406fc5b80d` | `2026-09-20T20-06-05Z-b4ec7b5b` | present |
+| Declared input | `connectors/apache/capabilities.json` | `dce6e994d168415170de2d718a54bc35c3d88abe594c0ce014063e0a2f4acc7e` | `2026-11-29T15-39-36Z-cd3833c6` | present |
+| Declared input | `connectors/nginx/capabilities.json` | `ebcc73cc6356b4bb7aa80e8fec0216c837a5b6d259764724af3b3997d87d51cf` | `2026-11-29T15-39-36Z-cd3833c6` | present |
+| Declared input | `connectors/haproxy/capabilities.json` | `a9546dccfa82050497aa3fd905732c63737fc902fcab2855a1a8d58dd7a926db` | `2026-11-29T15-39-36Z-cd3833c6` | present |
+| Declared input | `connectors/envoy/capabilities.json` | `7c18025139a251290429987639e409a3a7395d90afdc74819d19459642c1a5d3` | `2026-11-29T15-39-36Z-cd3833c6` | present |
+| Declared input | `connectors/traefik/capabilities.json` | `8611e078a6b66326ee23700efa50b0c1a47fd5305e8480bbcf4982ce106343cb` | `2026-11-29T15-39-36Z-cd3833c6` | present |
+| Declared input | `connectors/lighttpd/capabilities.json` | `ed8f86b505ffd89652469aae75f92d865adc362f5de7fe28bcd7f2c8b95062f7` | `2026-11-29T15-39-36Z-cd3833c6` | present |
 
 ## Data Availability / Missing Information
 
