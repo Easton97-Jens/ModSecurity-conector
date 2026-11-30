@@ -31,7 +31,7 @@ Der Product-Produzent kopiert den bereits gewählten begrenzten Fehlerstatus in
 die HTTP-Metadaten. Transport und sichtbarer Status bleiben unverändert. Dies
 schließt eine Beobachtbarkeitslücke; weder Wire-Statuswahl noch Request-Lifecycle
 ändern sich. Common-Kanonisierung bleibt maßgeblich; Framework-Konsumenten folgen
-diesem Vertrag. Siehe den [Event-Vertrag](../../../docs/pr-382-event-contract.de.md).
+diesem Vertrag. Siehe den [Event-Vertrag](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-event-contract.de.md).
 
 ## Geänderte Dateien
 

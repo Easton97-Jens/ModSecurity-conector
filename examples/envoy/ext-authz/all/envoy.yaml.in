@@ -1,6 +1,7 @@
 # Envoy @ENVOY_RELEASE@ ext_authz all logical connector.
 # Complete P1-P4 topology: ext_authz supplies P1/P2 and the required private
-# UDS ext_proc response observer supplies P3/P4. The observer remains bounded.
+# UDS ext_proc response observer supplies P3/P4. The matching runtime example
+# selects Strict, which the classic MRC1 authorization service rejects at startup.
 static_resources:
   listeners:
   - name: msconnector_ext_authz

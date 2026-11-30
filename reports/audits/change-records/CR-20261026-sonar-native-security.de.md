@@ -45,7 +45,7 @@ Der Source-/Credential-Vertrag lehnt geänderten Checkout, quellersetzende Schri
 
 ## Runtime-Evidence
 
-Am veröffentlichten Parent `011cb197` schloss [Lauf 40392396874](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/40392396874) SDK-Vorbereitung und alle zwölf nativen Build-/Capture-/Index-/CTU-/Taint-Analysen ab: insgesamt 611 Compilation Units, keine partiellen Units und 100 % Indexierung je Ziel. Vor Einzeltriage bestanden drei native Gates, neun scheiterten. Zwanzig von 22 Workflows bestanden; die breiten C++17/20/23-Gates scheiterten. Die Quellprüfung bestätigte zwölf Python-Security-Issues und 39 native Issue-Instanzen als False Positives; alle 36 Main-/Advisory-Python-Instanzen und 39 nativen Instanzen sind einzeln als False Positive aufgelöst und frisch zurückgelesen. Ursprüngliche Job-Ergebnisse bleiben unverändert. Diese Analyse liegt vor dem endlichen Abschlusscommit und ist keine Abnahme des finalen Heads. Siehe [zentralen Status](../../../docs/pr-382-merge-readiness.de.md).
+Am veröffentlichten Parent `011cb197` schloss [Lauf 40392396874](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/40392396874) SDK-Vorbereitung und alle zwölf nativen Build-/Capture-/Index-/CTU-/Taint-Analysen ab: insgesamt 611 Compilation Units, keine partiellen Units und 100 % Indexierung je Ziel. Vor Einzeltriage bestanden drei native Gates, neun scheiterten. Zwanzig von 22 Workflows bestanden; die breiten C++17/20/23-Gates scheiterten. Die Quellprüfung bestätigte zwölf Python-Security-Issues und 39 native Issue-Instanzen als False Positives; alle 36 Main-/Advisory-Python-Instanzen und 39 nativen Instanzen sind einzeln als False Positive aufgelöst und frisch zurückgelesen. Ursprüngliche Job-Ergebnisse bleiben unverändert. Diese Analyse liegt vor dem endlichen Abschlusscommit und ist keine Abnahme des finalen Heads. Siehe [zentralen Status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md).
 
 Für diese Erfassungen wurde keine Anwendung, kein Evaluator und keine Connector-Host-, Lifecycle-, Matrix- oder Oracle-Kampagne ausgeführt. Entwicklungskompilierung/-export und C++-Artefaktgleichheit belegen nur ihre eigenen Buildschichten. Sie erzeugen weder I12_COMPLETE noch Host-Qualifikation.
 
@@ -59,7 +59,7 @@ Die beobachtete Zwölf-Ziele-Analyse ist bei `011cb197` vollständig; alle einze
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Diese Dokumentationsänderung führte keine funktionalen Tests, Builds, Scanner oder Provider-/Git-Mutationen aus. Hosted-Analyse wurde an der veröffentlichten Revision beobachtet; finale Head-Abnahme und Dispositions-Readback bleiben im [zentralen Status](../../../docs/pr-382-merge-readiness.de.md). Historische I12-Kampagnen bleiben geschlossen.
+Diese Dokumentationsänderung führte keine funktionalen Tests, Builds, Scanner oder Provider-/Git-Mutationen aus. Hosted-Analyse wurde an der veröffentlichten Revision beobachtet; finale Head-Abnahme und Dispositions-Readback bleiben im [zentralen Status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md). Historische I12-Kampagnen bleiben geschlossen.
 
 ## Finaler Diff- und Review-Status
 

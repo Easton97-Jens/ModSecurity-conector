@@ -176,7 +176,7 @@ bleiben erhalten statt versteckt zu werden.
 
 ## Verbleibende Risiken
 
-Die [I12-Übergabe](../../../docs/pr-382-i12-handoff.de.md) beschreibt Host-
+Die [I12-Übergabe](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-i12-handoff.de.md) beschreibt Host-
 Voraussetzungen, #410-Konflikte, routespezifische Client-/Reset-/Nachbar-/Log-
 Belege und erneute historische Fehlertests. I09/I10/I11-Abschluss schließt
 I12/V08–V10 nicht. Post-Return-Budgets brechen keine hängende Engine ab;

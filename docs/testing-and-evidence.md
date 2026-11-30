@@ -28,7 +28,7 @@ Full source-digest, schema, duplicate/reference, exact-selector and expanded-cas
 
 Sonar retains the authoritative source/scanner/security pipeline and real Quality Gate wait. The earlier separate automatic Python/Go/Common coverage catalogs are now explicitly on demand and absent from automatic workflows. This closes the shared-budget bypass; tests and their assertions remain in source. Coverage was later removed from security and merge acceptance by the user. `sonar.coverage.exclusions=**` changes coverage applicability only; security, reliability, maintainability and duplication analysis remain.
 
-Source scope excludes only root `modules/**` and `reports/**`, preserves Python/Go TEST and all CFamily MAIN classification, and includes nested report generators and YAML fixtures. SCM ignores do not silently reduce it. Configured scope, actual analyzer support, a build, host execution and terminal server acceptance are distinct evidence layers. Current bounded closure evidence and earlier revision-bound results are recorded in [PR #382 status](pr-382-merge-readiness.md).
+Source scope excludes only root `modules/**` and `reports/**`, preserves Python/Go TEST and all CFamily MAIN classification, and includes nested report generators and YAML fixtures. SCM ignores do not silently reduce it. Configured scope, actual analyzer support, a build, host execution and terminal server acceptance are distinct evidence layers. Current bounded closure evidence and earlier revision-bound results are recorded in [PR #382 status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.md).
 
 ## Test layers
 
