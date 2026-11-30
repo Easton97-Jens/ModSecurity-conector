@@ -24,9 +24,13 @@ Die veröffentlichte Parent-Revision `0c8252d118b40afe680eab7f5cc88913568b8ba7` 
 
 Die Nachbesserung integriert Parent-`master` bei `009e06809f0893249f87e8ce818b18d3abd19542` einschließlich Framework `9211c55c1f139e679537ba0dd92aafc1866f900d` aus Framework-PR #213. Der Merge erhält die neueren Dokumentationsentfernungen, Verschiebungen historischer Dokumente und aktuellen Change Records. Archivierte Oktober-Records bleiben in der unveränderlichen Archiv-Revision abrufbar; Links in neu verschobenen historischen Dokumenten zeigen ebenfalls dorthin.
 
+Die CI des aktuellen Commits zeigte anschließend noch einen Orchestrierungsfehler: Die Quick-Check-Action erzeugte vor Lint einen Teilbaum von Matrixberichten. Dadurch endete der Archivmodus und verlangte den fehlenden Capability-Katalog. Framework-[PR #216](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/216) führt deshalb beide bestehenden Matrixziele in einem temporären Connector-Klon der exakten Revision aus und erhält den ursprünglichen Checkout für die Quick-Checks. Diese Parent-Nachbesserung wählt dessen veröffentlichten Commit `bf94aa7a73a0e893eeedfd5fd937452aa9f73576`, ohne einen Default-Branch zusammenzuführen.
+
 ## Geänderte Dateien
 
 Der Checkout archiviert 448 Dateien, darunter 310 ältere Change-Record-Dateien, alle 114 generierten Ausgaben und die beiden alten generierten Indizes. Der zweisprachige Wochenindex enthält jetzt alle 15 Change-Record-Paare im Sieben-Tage-Fenster einschließlich beider Records, die der aktuelle `master` ergänzt hat. Das Testbericht-Archiv führt zu den Originalrevisionen. Die automatischen Report-Governance-Trigger entsprechen wieder `master`.
+
+Die abschließende CI-Korrektur aktualisiert mit dem Repository-Synchronisierer den Framework-Gitlink und 61 aktuelle Revisionsverweise im zentralen Lock sowie in 22 Workflow-Dateien. Historische Broker- und Provenienzverweise, fremde Action-Pins, Komponentenversionen, Python-/Go-Versionen und der MRTS-Gitlink bleiben erhalten.
 
 ## Ausgeführte Befehle
 
@@ -38,8 +42,11 @@ Der frühere Lauf mit Framework `b8c1f7d68818d6ec539de239950f332688deb9ca` schei
 - `connector_capabilities.py check`: sechs Connector-Manifeste und 60 Capabilities unabhängig von generierten Ausgaben bestanden.
 - `make check-bilingual-docs check-doc-links check-variable-documentation` und `ci/tools/new-change-record.py check`: bestanden.
 - `check-generated-report-layout.py` ohne `--governance-only`: erwarteter Exit 1 mit `registry output missing`; die strikte Ausgabeprüfung bleibt aktiv.
+- `sync-framework-component-versions.py --validate`, `--sync`, `--check` und `--verify-primary`: exakter veröffentlichter Kandidat und feste Parent-Projektionen bestanden; alle Textänderungen außerhalb des Change Records ersetzen ausschließlich die Framework-SHA.
+- `verify-framework-candidate-contract.py` vor und nach der Synchronisierung: mit den erhaltenen MRTS- und NGINX-Verträgen bestanden.
+- Isolierte Framework-Matrixprüfung gegen Parent `7027395f18c5367b4f30cd37d8525506db9be2c2`: beide unveränderten Make-Ziele bestanden, alle zehn erwarteten Ausgaben blieben unter derselben privaten Lauf-ID bytegleich und beide ursprünglichen Checkouts blieben unverändert. Elf gezielte Framework-Tests und zwei vorhandene Archiv-Integritätskontrollen bestanden.
 
-Diese lokalen Prüfungen nutzten das verfügbare Python 3.12.14 über explizites `PYTHON`, `PYTHON_ENV_AUTO=0` und `SECURITY_TOOLS_AUTO=0` sowie externe `RUNNER_TEMP`- und `TMPDIR`-Pfade. Die PR-Workflows behalten den gepinnten Python-3.15.2-Vertrag. Dependency-Locks und Testauswahl wurden nicht geändert.
+Diese lokalen Prüfungen nutzten das verfügbare Python 3.12.14 über explizites `PYTHON`, `PYTHON_ENV_AUTO=0` und `SECURITY_TOOLS_AUTO=0` sowie externe `RUNNER_TEMP`- und `TMPDIR`-Pfade. Die PR-Workflows behalten den gepinnten Python-3.15.2-Vertrag. Im zentralen Revisions-Lock ändert sich ausschließlich die Framework-SHA; Paket- und Toolchain-Versionen sowie Testauswahl bleiben unverändert.
 
 ## Security-Auswirkung
 
@@ -59,7 +66,7 @@ Neue Laufzeitnachweise benötigen weiterhin erzeugte Berichte und Belege. Die No
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Der Benutzer hat den neuen Lauf verschoben und lokales Sonar ausgesetzt. Es gab keine vollständige lokale Runtime-Evidence-Prüfung, keinen historischen Matrixlauf und keine Report-Neugenerierung. Die obige Negativprüfung fehlender Ausgaben belegt deren Ablehnung, keinen abgeschlossenen Laufzeitlauf.
+Für diese Archiv- und Orchestrierungskorrektur gab es keine vollständige lokale Runtime-Evidence-Prüfung und keine historische Runtime-Matrixkampagne. Matrixberichte wurden ausschließlich im temporären Prüfcheckout erzeugt. Sonar ist laut aktuellem Nutzerauftrag optional. Die obige Negativprüfung fehlender Ausgaben belegt deren Ablehnung, keinen abgeschlossenen Laufzeitlauf.
 
 ## Finaler Diff- und Review-Status
 

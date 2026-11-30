@@ -24,9 +24,13 @@ Use published Parent revision `0c8252d118b40afe680eab7f5cc88913568b8ba7` as the 
 
 The follow-up integrates Parent `master` at `009e06809f0893249f87e8ce818b18d3abd19542`, including Framework `9211c55c1f139e679537ba0dd92aafc1866f900d` from Framework PR #213. The merge preserves the newer documentation removals, historical-document moves and recent Change Records. Archived October records remain available at the immutable archive revision; links inside newly moved historical documents point there too.
 
+Current-head CI then identified one remaining orchestration defect: the quick-check action generated a partial matrix report tree before lint, which disabled archive recognition and required the missing capability catalog. Framework [PR #216](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/216) fixes this by running both existing matrix targets in a temporary exact-revision Connector clone, preserving the original checkout for quick checks. This Parent follow-up selects its remotely published commit `bf94aa7a73a0e893eeedfd5fd937452aa9f73576` without merging either repository's default branch.
+
 ## Changed files
 
 The checkout retires 448 files, including 310 older Change Record files, all 114 generated outputs and the two old generated indexes. The paired weekly index now includes all 15 Change Record pairs in the seven-day window, including both records added by the current `master`. The testing archive guides readers to the original revisions. Automatic report-governance triggers match `master` again.
+
+The final CI correction updates the Framework gitlink and 61 current revision references across the central lock and 22 workflow files through the repository synchronizer. Historical broker/provenance references, third-party Action pins, component versions, Python/Go versions and the MRTS gitlink are preserved.
 
 ## Commands executed
 
@@ -38,8 +42,11 @@ The earlier run with Framework `b8c1f7d68818d6ec539de239950f332688deb9ca` failed
 - `connector_capabilities.py check`: six connector manifests and 60 capabilities passed independently of generated output.
 - `make check-bilingual-docs check-doc-links check-variable-documentation` and `ci/tools/new-change-record.py check`: passed.
 - `check-generated-report-layout.py` without `--governance-only`: expected exit 1 with `registry output missing`, confirming that strict output validation remains active.
+- `sync-framework-component-versions.py --validate`, `--sync`, `--check` and `--verify-primary`: the exact published candidate and fixed Parent projections passed; all text changes outside the Change Record are exact Framework-SHA replacements.
+- `verify-framework-candidate-contract.py` before and after synchronization: passed with the retained MRTS and NGINX contracts.
+- Framework isolated matrix verification against Parent `7027395f18c5367b4f30cd37d8525506db9be2c2`: both unchanged Make targets passed, all ten expected outputs were byte-stable under one private run ID, and both original checkouts were unchanged. Eleven focused Framework tests and two existing archive integrity controls passed.
 
-These local checks used the available Python 3.12.14 via explicit `PYTHON`, `PYTHON_ENV_AUTO=0` and `SECURITY_TOOLS_AUTO=0`, with external `RUNNER_TEMP` and `TMPDIR`. The PR workflows retain the pinned Python 3.15.2 contract. No dependency lock or test selection changed.
+These local checks used the available Python 3.12.14 via explicit `PYTHON`, `PYTHON_ENV_AUTO=0` and `SECURITY_TOOLS_AUTO=0`, with external `RUNNER_TEMP` and `TMPDIR`. The PR workflows retain the pinned Python 3.15.2 contract. The central revision lock changes only its Framework SHA; package/toolchain versions and test selection remain unchanged.
 
 ## Security impact
 
@@ -59,7 +66,7 @@ New runtime evidence still requires materialized reports and receipts. The No-CR
 
 ## Checks not run and rationale
 
-The user postponed the new runtime run and suspended local Sonar. No full local runtime-evidence validation, historical matrix run or report regeneration was performed. The strict missing-output negative check above validates rejection, not a completed runtime run.
+No full local runtime-evidence validation or historical runtime matrix campaign was performed for this archive and orchestration correction. Matrix report generation ran only in the temporary verification checkout. Sonar is optional under the current user request. The strict missing-output negative check above validates rejection, not a completed runtime run.
 
 ## Final diff and review status
 
