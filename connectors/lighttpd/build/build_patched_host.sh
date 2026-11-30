@@ -61,7 +61,7 @@ grep -Fq 'LIGHTTPD_MSCONNECTOR_PLUGIN_ABI_VERSION' "$PATCHED_SOURCE_DIR/src/plug
 command -v "$NM_BIN" >/dev/null 2>&1 || blocked "missing nm command: $NM_BIN"
 command -v sha256sum >/dev/null 2>&1 || blocked "missing sha256sum command"
 
-for symbol in plugins_call_handle_request_body plugins_call_handle_response_body plugins_call_handle_response_abort; do
+for symbol in plugins_call_handle_request_body plugins_call_handle_response_body plugins_call_handle_response_abort http_chunk_msconnector_abort_response; do
     "$NM_BIN" -D "$CORE_BIN" | grep -Eq "[[:space:]][Tt][[:space:]]$symbol$" || \
         blocked "patched core does not export required hook symbol: $symbol"
 done
@@ -111,6 +111,7 @@ HOST_MANIFEST_TMP=$HOST_MANIFEST.tmp.$$
     printf 'plugin_hook_abi=%s\n' "$HOOK_ABI"
     printf 'response_body_mode=none\n'
     printf 'response_hook_contract=http1_entity_body_before_transfer_encoding\n'
+    printf 'strict_post_commit_action=abort_connection\n'
     printf 'phase4_runtime_evidence=not_executed\n'
 } > "$HOST_MANIFEST_TMP"
 mv "$HOST_MANIFEST_TMP" "$HOST_MANIFEST"

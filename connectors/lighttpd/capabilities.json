@@ -48,7 +48,7 @@
     "The stock native plugin requires both body modes to be none. The matched patched Framework-synchronized core/module pair accepts streaming request ranges and HTTP/1.1 identity response-entity ranges before transfer framing; this source/build contract has no canonical runtime promotion.",
     "The response-header mapper is called from handle_response_start, but source wiring alone is not Phase-3 behavioral verification.",
     "The legacy bridge and starter self-tests are separate from native mod_msconnector.so host-runtime evidence.",
-    "The canonical logical Stock profile lighttpd-stock selects stock-lighttpd-sidecar and owns P1--P4 within its bounded HTTP/1.1 component. The current host-family full-lifecycle target separately selects patched-native through full-lifecycle-lighttpd-patched: its checked-in host smoke uses both body modes as none and does not prove Stock-sidecar or native-Stock host behavior. Identity streaming configuration is available for contract checks, while gzip/br, HTTP/2, strict abort, first-byte, and no-full-buffer client evidence remain NOT EXECUTED."
+    "The canonical logical Stock profile lighttpd-stock selects stock-lighttpd-sidecar and owns P1--P4 within bounded HTTP/1.1 exchanges. The separate full-lifecycle-lighttpd-patched target selects the patched-native route. Matched streaming host/module source and an additive H1 abort export exist; bounded synchronized H1 diagnostics observed first-byte delivery, late Strict truncation and a healthy follow-up. These historical diagnostics do not promote the current source composition to canonical qualification. gzip/br and HTTP/2 remain outside the selected H1 contract."
   ],
   "capabilities": {
     "connection_metadata": {
@@ -76,8 +76,8 @@
       "reason": "The native module requires response_body_mode=none and supplies no response body to the mapper."
     },
     "response_body_streaming": {
-      "state": "not_implemented",
-      "reason": "The checked-in selected evidence profile has no promoted response-stream case. The patched Framework-synchronized ABI has a borrowed HTTP/1.1 identity entity-body callback before transfer framing, but no canonical streaming host run validates it."
+      "state": "implemented_not_asserted",
+      "reason": "The patched ABI ingests borrowed HTTP/1.1 identity entity ranges before transfer framing. Bounded native H1 diagnostics exercised streaming; matching canonical qualification remains pending."
     },
     "phase1": {
       "state": "implemented_not_asserted",
@@ -92,32 +92,32 @@
       "reason": "The response-start hook invokes Common Runtime response processing with mapped headers; real Phase-3 behavioral evidence is pending."
     },
     "phase4": {
-      "state": "not_implemented",
-      "reason": "The selected capability profile has no canonical Phase-4 host result. The patched identity entity-body source path is not promoted by its current body-disabled smoke."
+      "state": "implemented_not_asserted",
+      "reason": "The patched identity entity callback finishes P4 at EOS. Bounded native H1 diagnostics observed P4 rule decisions; canonical qualification of the current composition remains pending."
     },
     "phase4_rule_evaluation": {
-      "state": "not_implemented",
-      "reason": "The patched identity entity callback can incrementally ingest bytes and finish at EOS, but no real host run has observed rule 1100301 through that path; per-chunk evaluation is not claimed."
+      "state": "implemented_not_asserted",
+      "reason": "Bounded native H1 diagnostics observed rule 1100301 through the patched identity entity path. Rules finish at EOS; per-chunk evaluation is not claimed. Canonical qualification remains pending."
     },
     "phase4_pre_commit_deny": {
-      "state": "not_implemented",
-      "reason": "The patched callback has no client-validated precommit disposition. It deliberately does not fabricate a late HTTP status from an EOS decision."
+      "state": "implemented_not_asserted",
+      "reason": "Bounded native H1 diagnostics observed compact precommit P4 denial with 403. Canonical qualification of the current composition remains pending; no late status rewrite is claimed."
     },
     "late_intervention": {
-      "state": "not_implemented",
-      "reason": "The patched callback resolves the shared late-intervention policy in source, but no real host run proves a post-commit outcome; the response-start hook is not late-intervention evidence."
+      "state": "implemented_not_asserted",
+      "reason": "The patched callback applies the shared late-intervention policy. Bounded native H1 diagnostics observed Safe log_only and Strict abort_connection after commit; canonical qualification remains pending."
     },
     "late_intervention_log_only": {
-      "state": "not_implemented",
-      "reason": "The patched source records disruptive safe Phase-4 decisions as actual log_only while preserving the response, but no client-visible canonical evidence has been produced."
+      "state": "implemented_not_asserted",
+      "reason": "The patched source records late Safe rule decisions as log_only while preserving delivery. Bounded native H1 diagnostics observed the complete response and correlated event; canonical qualification remains pending."
     },
     "late_intervention_abort": {
-      "state": "not_implemented",
-      "reason": "Strict deliberately remains NOT EXECUTED: the patched entity hook has no client-validated lighttpd connection-abort primitive or follow-up-health proof."
+      "state": "implemented_not_asserted",
+      "reason": "The additive H1 http_chunk_msconnector_abort_response export discards unsent output and invokes native backend-error cleanup. Bounded native H1 diagnostics observed Strict truncation, EOF, a correlated abort event and a healthy follow-up. Canonical qualification remains pending."
     },
     "late_intervention_status_metadata": {
-      "state": "not_implemented",
-      "reason": "The patched source can record a safe log_only host action, but no canonical client artifact proves original, requested, visible, and actual values at a post-commit point."
+      "state": "implemented_not_asserted",
+      "reason": "The patched source records requested and actual host action after commit. Bounded H1 diagnostics correlate the original 200 with late denial and abort_connection; canonical current-composition status artifacts remain pending."
     },
     "deny": {
       "state": "implemented_not_asserted",
@@ -132,8 +132,8 @@
       "reason": "The native lighttpd decision mapper has no distinct drop action."
     },
     "abort_connection": {
-      "state": "not_implemented",
-      "reason": "The native lighttpd decision mapper has no connection-abort action."
+      "state": "implemented_not_asserted",
+      "reason": "The patched-native H1 body hook calls http_chunk_msconnector_abort_response after committed Strict denial or native response-limit Reject and records abort_connection. This requires the matched patched host/module; the Stock native compatibility mapper has no such action. Canonical qualification remains pending."
     },
     "log_only": {
       "state": "implemented_not_asserted",
@@ -168,12 +168,12 @@
       "reason": "The patched Framework-synchronized request callback supplies monotonic borrowed ranges, but the selected capability profile remains unpromoted without a matching canonical host result."
     },
     "response_body_incremental_ingest": {
-      "state": "not_implemented",
-      "reason": "The patched HTTP/1.1 identity entity callback supplies borrowed ranges before transfer framing and marks EOS once; its source/build contract lacks a canonical streaming host result."
+      "state": "implemented_not_asserted",
+      "reason": "The patched HTTP/1.1 identity callback supplies borrowed ranges before transfer framing and finishes once at EOS. Bounded synchronized native H1 diagnostics exercised this path; canonical qualification remains pending."
     },
     "phase4_end_of_stream_evaluation": {
-      "state": "not_implemented",
-      "reason": "The patched entity callback invokes the Common finish API once at EOS, but no real host run verifies that Phase-4 result; per-chunk rule evaluation is not claimed."
+      "state": "implemented_not_asserted",
+      "reason": "The patched entity callback invokes the Common finish API once at EOS; bounded native H1 diagnostics observed the resulting Phase-4 rule decision. Per-chunk rule evaluation is not claimed; canonical qualification remains pending."
     },
     "content_type_scope": {
       "state": "not_implemented",
@@ -188,16 +188,16 @@
       "reason": "No canonical request-stream run exercises body limits on the patched request-range path."
     },
     "response_body_limits": {
-      "state": "not_implemented",
-      "reason": "No canonical response-stream run exercises body limits on the patched identity entity path."
+      "state": "implemented_not_asserted",
+      "reason": "Committed native SecResponseBodyLimitAction Reject uses the H1 abort helper in Safe and Strict. Bounded H1 diagnostics observed 65535/65537 declared bytes, correlated body_limit and abort_connection, and a healthy follow-up. Canonical qualification remains pending."
     },
     "no_full_response_buffering": {
-      "state": "not_implemented",
-      "reason": "The patched callback receives only the current borrowed identity entity range and retains no queue copy, but no real first-byte-before-EOS client run proves the no-full-buffer property."
+      "state": "implemented_not_asserted",
+      "reason": "The patched callback retains no full-response queue copy. Bounded synchronized native H1 diagnostics observed a client prefix before release of the upstream tail; canonical qualification of the current composition remains pending."
     },
     "first_byte_before_response_end": {
-      "state": "not_implemented",
-      "reason": "No synchronized real-client run demonstrates a first body byte before upstream EOS on the patched identity entity path."
+      "state": "implemented_not_asserted",
+      "reason": "Bounded synchronized native H1 diagnostics observed the first client body bytes before release of the upstream tail. The canonical first-byte case for the current composition remains pending."
     },
     "http1_content_length": {
       "state": "configured_not_exercised",

@@ -111,7 +111,9 @@ typedef struct authorization_service {
     int response_companion_quiesced;
     int release_claimed;
     struct authorization_worker *workers;
-    pthread_mutex_t runtime_lock;
+    /* Serializes shared profile/provenance callbacks. Request/response phase
+     * processing and socket reads run without this adapter gate. */
+    pthread_mutex_t callback_lock;
     pthread_mutex_t worker_lock;
     pthread_cond_t workers_idle;
 } authorization_service;
@@ -1115,9 +1117,9 @@ static void authorization_response_set_decision(
 }
 
 static int authorization_stream_request_body(
-    authorization_service *service, const authorization_connection *connection,
+    const authorization_service *service, const authorization_connection *connection,
     const parsed_http_request *parsed, msconnector_runtime_transaction *transaction,
-    msconnector_decision *decision, msconnector_error *error, int *lock_held) {
+    msconnector_decision *decision, msconnector_error *error) {
     unsigned char scratch[16384];
     size_t remaining = parsed->content_length - parsed->body_size;
     if (msconnector_runtime_request_body_mode(service->runtime) == MSCONNECTOR_BODY_MODE_NONE) {
@@ -1132,21 +1134,9 @@ static int authorization_stream_request_body(
         size_t received_size = 0U;
         const size_t capacity = remaining < sizeof(scratch) ? remaining : sizeof(scratch);
         int received;
-        /* A slow socket must not monopolize the shared engine/service lock. */
-        if (pthread_mutex_unlock(&service->runtime_lock) != 0) {
-            msconnector_error_set(error, MSCONNECTOR_ERROR_INTERNAL,
-                "runtime lock release failed", "http_authorization_service");
-            return 0;
-        }
-        *lock_held = 0;
+        /* The worker exclusively owns this transaction while the body streams. */
         received = recv_more(connection->socket_fd, scratch, capacity, &received_size,
             connection->read_deadline);
-        if (pthread_mutex_lock(&service->runtime_lock) != 0) {
-            msconnector_error_set(error, MSCONNECTOR_ERROR_INTERNAL,
-                "runtime lock acquisition failed", "http_authorization_service");
-            return 0;
-        }
-        *lock_held = 1;
         if (received != 1) {
             msconnector_error terminal_error;
             msconnector_error_init(&terminal_error);
@@ -1175,6 +1165,37 @@ static void authorization_response_set_stream_error(
     }
 }
 
+static int authorization_callback_lock(authorization_service *service,
+    msconnector_error *error) {
+    if (pthread_mutex_lock(&service->callback_lock) != 0) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_INTERNAL,
+            "callback lock acquisition failed", "http_authorization_service");
+        return 0;
+    }
+    return 1;
+}
+
+static int authorization_complete_binding(authorization_service *service,
+    const msconnector_request *request, int status, const char *response_handle,
+    msconnector_error *error) {
+    int result;
+    if (!authorization_callback_lock(service, error)) return 0;
+    result = service->trusted_binding.complete(service->trusted_binding.userdata,
+        request, status, response_handle, error);
+    (void)pthread_mutex_unlock(&service->callback_lock);
+    return result;
+}
+
+static void authorization_revoke_companion(authorization_service *service,
+    const char *response_handle) {
+    msconnector_error error;
+    msconnector_error_init(&error);
+    if (!authorization_callback_lock(service, &error)) return;
+    (void)service->profile->revoke_response_companion(
+        service->profile->response_companion_userdata, response_handle, &error);
+    (void)pthread_mutex_unlock(&service->callback_lock);
+}
+
 static int authorization_begin_trusted_request(authorization_service *service,
     msconnector_request *request, msconnector_runtime_transaction **transaction,
     msconnector_decision *decision, msconnector_error *error, int *binding_claimed) {
@@ -1190,8 +1211,11 @@ static int authorization_begin_trusted_request(authorization_service *service,
         return msconnector_runtime_transaction_begin_request_stream(service->runtime,
             request, NULL, transaction, decision, error);
     }
-    if (!service->trusted_binding.claim(service->trusted_binding.userdata,
-            request, &storage, error)) return 0;
+    if (!authorization_callback_lock(service, error)) return 0;
+    success = service->trusted_binding.claim(service->trusted_binding.userdata,
+        request, &storage, error);
+    (void)pthread_mutex_unlock(&service->callback_lock);
+    if (!success) return 0;
     *binding_claimed = 1;
     if (request->header_count > MSCONNECTOR_MAX_HEADER_COUNT) return 0;
     for (size_t i = 0U; i < request->header_count; ++i) {
@@ -1223,7 +1247,7 @@ typedef struct authorization_mapping_error {
 } authorization_mapping_error;
 
 static int authorization_handoff_response_transaction(
-    const authorization_service *service,
+    authorization_service *service,
     msconnector_runtime_transaction *transaction,
     const msconnector_decision *decision,
     char *response_handle,
@@ -1231,14 +1255,23 @@ static int authorization_handoff_response_transaction(
     authorization_response_state *response) {
     const msconnector_decision_action action =
         msconnector_decision_action_from_decision(decision);
+    int handed_off;
     if (!response->success || service->profile->handoff_response_companion == NULL ||
         (action != MSCONNECTOR_DECISION_ACTION_ALLOW &&
          action != MSCONNECTOR_DECISION_ACTION_LOG_ONLY)) {
         return 0;
     }
-    if (service->profile->handoff_response_companion(service->runtime,
-            transaction, service->profile->response_companion_userdata,
-            response_handle, error) != 1) {
+    if (!authorization_callback_lock(service, error)) {
+        authorization_response_set_runtime_error(service, error, response);
+        return 0;
+    }
+    /* Lazy companion initialization and ownership transfer share one gate.
+     * Native P1/P2 processing and body reads have already completed. */
+    handed_off = service->profile->handoff_response_companion(service->runtime,
+        transaction, service->profile->response_companion_userdata,
+        response_handle, error);
+    (void)pthread_mutex_unlock(&service->callback_lock);
+    if (handed_off != 1) {
         authorization_response_set_runtime_error(service, error, response);
         return 0;
     }
@@ -1281,7 +1314,6 @@ static void authorization_process_runtime_request(
     authorization_service *service,
     const authorization_connection *connection,
     const parsed_http_request *parsed,
-    int *lock_held,
     const msconnector_generic_request_source *source,
     const authorization_mapping_error *mapping_error,
     authorization_response_state *response) {
@@ -1309,7 +1341,7 @@ static void authorization_process_runtime_request(
         if (!msconnector_decision_action_is_disruptive(
                 msconnector_decision_action_from_decision(&decision)) &&
             authorization_stream_request_body(service, connection, parsed,
-                transaction, &decision, &common_error, lock_held) != 1) {
+                transaction, &decision, &common_error) != 1) {
             authorization_response_set_stream_error(service, &common_error, response);
         } else {
             authorization_response_set_decision(service, &decision, response);
@@ -1321,15 +1353,11 @@ static void authorization_process_runtime_request(
         authorization_finish_request_transaction(service, &transaction, response);
     }
     if (binding_claimed && service->trusted_binding.complete != NULL &&
-        !service->trusted_binding.complete(service->trusted_binding.userdata,
-            &request, response->status, response->response_handle, &common_error)) {
+        !authorization_complete_binding(service, &request, response->status,
+            response->response_handle, &common_error)) {
         if (response_companion_owns_transaction && response->response_handle != NULL &&
             service->profile->revoke_response_companion != NULL) {
-            msconnector_error revoke_error;
-            msconnector_error_init(&revoke_error);
-            (void)service->profile->revoke_response_companion(
-                service->profile->response_companion_userdata,
-                response->response_handle, &revoke_error);
+            authorization_revoke_companion(service, response->response_handle);
         }
         authorization_response_set_runtime_error(service, &common_error, response);
     }
@@ -1402,22 +1430,9 @@ static int handle_authorization_request(
     source.header_count = parsed.header_count;
     source.body.data = NULL;
     source.body.size = 0U;
-    if (pthread_mutex_lock(&service->runtime_lock) != 0) {
-        response.status = 500;
-        response.decision_name = "runtime_error";
-        (void)send_response(connection->socket_fd, &response, NULL, NULL,
-            service->connection_timeout_ms);
-        parsed_request_destroy(&parsed);
-        return 0;
-    }
-    int runtime_lock_held = 1;
     const authorization_mapping_error mapping_error = {error, sizeof(error)};
     authorization_process_runtime_request(service, connection, &parsed,
-        &runtime_lock_held, &source, &mapping_error, &response);
-    if (runtime_lock_held && pthread_mutex_unlock(&service->runtime_lock) != 0) {
-        parsed_request_destroy(&parsed);
-        return 0;
-    }
+        &source, &mapping_error, &response);
     if (!send_response(
             connection->socket_fd, &response,
             response.terminal_response_marker ?
@@ -1427,11 +1442,7 @@ static int handle_authorization_request(
             service->connection_timeout_ms)) {
         if (response.response_handle != NULL &&
             service->profile->revoke_response_companion != NULL) {
-            msconnector_error revoke_error;
-            msconnector_error_init(&revoke_error);
-            (void)service->profile->revoke_response_companion(
-                service->profile->response_companion_userdata,
-                response.response_handle, &revoke_error);
+            authorization_revoke_companion(service, response.response_handle);
         }
         response.success = 0;
     }
@@ -1565,16 +1576,16 @@ static int authorization_service_init(
         msconnector_runtime_total_header_limit(runtime);
     service->request_limits.header_count_limit =
         msconnector_runtime_header_count_limit(runtime);
-    if (pthread_mutex_init(&service->runtime_lock, NULL) != 0) {
+    if (pthread_mutex_init(&service->callback_lock, NULL) != 0) {
         return 0;
     }
     if (pthread_mutex_init(&service->worker_lock, NULL) != 0) {
-        (void)pthread_mutex_destroy(&service->runtime_lock);
+        (void)pthread_mutex_destroy(&service->callback_lock);
         return 0;
     }
     if (pthread_cond_init(&service->workers_idle, NULL) != 0) {
         (void)pthread_mutex_destroy(&service->worker_lock);
-        (void)pthread_mutex_destroy(&service->runtime_lock);
+        (void)pthread_mutex_destroy(&service->callback_lock);
         return 0;
     }
     return 1;
@@ -1586,7 +1597,7 @@ static void authorization_service_destroy(authorization_service *service) {
     }
     (void)pthread_cond_destroy(&service->workers_idle);
     (void)pthread_mutex_destroy(&service->worker_lock);
-    (void)pthread_mutex_destroy(&service->runtime_lock);
+    (void)pthread_mutex_destroy(&service->callback_lock);
     memset(service, 0, sizeof(*service));
 }
 
@@ -1967,8 +1978,8 @@ static int authorization_handle_worker_timeout(
 
 static int serve_authorization(
     const authorization_cli *cli,
-    const msconnector_http_authorization_profile *profile) {
-    msconnector_runtime *runtime = NULL;
+    const msconnector_http_authorization_profile *profile,
+    msconnector_runtime *runtime) {
     authorization_service *service = NULL;
     struct sockaddr_in local = {0};
     int listener = -1;
@@ -1977,26 +1988,6 @@ static int serve_authorization(
     struct sigaction action;
 
     error[0] = '\0';
-    if (!msconnector_runtime_create(profile->connector_name, cli->config_path,
-            &runtime, error, sizeof(error))) {
-        (void)fprintf(stderr, "%s config/start failed: %s\n",
-            profile->connector_name, error);
-        return 1;
-    }
-    if (!msconnector_runtime_set_event_integration_mode(runtime,
-            profile->integration_mode)) {
-        (void)fprintf(stderr, "%s integration-mode setup failed\n",
-            profile->connector_name);
-        msconnector_runtime_destroy(&runtime);
-        return 1;
-    }
-    if (!msconnector_runtime_set_transaction_profile(runtime,
-            profile->transaction_profile)) {
-        (void)fprintf(stderr, "%s transaction-profile setup failed\n",
-            profile->connector_name);
-        msconnector_runtime_destroy(&runtime);
-        return 1;
-    }
     service = calloc(1U, sizeof(*service));
     if (service == NULL ||
         !authorization_service_init(service, runtime, profile, cli)) {
@@ -2066,7 +2057,7 @@ int msconnector_http_authorization_service_main_with_trusted_binding(
     int argc, char **argv, const msconnector_http_authorization_profile *profile,
     const msconnector_http_authorization_trusted_binding *binding) {
     authorization_cli cli;
-    char error[AUTH_ERROR_SIZE];
+    msconnector_runtime *runtime = NULL;
     if ((binding != NULL && (binding->claim == NULL || binding->token_header == NULL ||
             binding->token_header[0] == '\0')) ||
         !validate_profile(profile) || !parse_cli(argc, argv, &cli)) {
@@ -2074,17 +2065,31 @@ int msconnector_http_authorization_service_main_with_trusted_binding(
         return 2;
     }
     cli.trusted_binding = binding;
+    if (!msconnector_runtime_create(profile->connector_name, cli.config_path,
+            &runtime, NULL, 0U)) {
+        (void)fprintf(stderr, "%s %s\n", profile->connector_name,
+            cli.check_config ? "config invalid" : "config/start failed");
+        return 1;
+    }
+    if (!msconnector_runtime_set_event_integration_mode(runtime,
+            profile->integration_mode)) {
+        (void)fprintf(stderr, "%s integration-mode setup failed\n",
+            profile->connector_name);
+        msconnector_runtime_destroy(&runtime);
+        return 1;
+    }
+    if (!msconnector_runtime_set_transaction_profile(runtime,
+            profile->transaction_profile)) {
+        (void)fprintf(stderr, "%s transaction-profile setup failed\n",
+            profile->connector_name);
+        msconnector_runtime_destroy(&runtime);
+        return 1;
+    }
     if (cli.check_config) {
-        error[0] = '\0';
-        if (!msconnector_runtime_config_check(profile->connector_name,
-                cli.config_path, error, sizeof(error))) {
-            (void)fprintf(stderr, "%s config invalid: %s\n",
-                profile->connector_name, error);
-            return 1;
-        }
+        msconnector_runtime_destroy(&runtime);
         (void)printf("connector=%s integration_mode=%s config_status=valid\n",
             profile->connector_name, profile->integration_mode);
         return 0;
     }
-    return serve_authorization(&cli, profile);
+    return serve_authorization(&cli, profile, runtime);
 }

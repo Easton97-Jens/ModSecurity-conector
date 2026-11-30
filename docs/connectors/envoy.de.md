@@ -59,6 +59,20 @@ dargestellt werden.
 
 ## ext_authz als logischer Response-Companion
 
+Der klassische C-Autorisierungsdienst mit MRC1-Response-Observer akzeptiert
+`phase4_mode=off` und `phase4_mode=safe`. Nach Commit protokolliert er nur.
+Mit `phase4_mode=strict` schlagen die Konfigurationsprüfung und der
+Dienststart vor dem Öffnen des Listeners fehl. MSC2-Composite verwendet
+eine eigene Konfiguration und einen eigenen Hostaktionspfad.
+
+Der klassische HTTP-Autorisierungsdienst prüft Pfad und Query aus dem
+Request-Target der Autorisierungsanfrage. Weitergeleitete URI-Header bleiben
+gewöhnliche Request-Header. Damit Envoy den Pfad und die Query des
+Downstream-Requests an ModSecurity übergibt, bleiben `http_service.path_prefix`
+und `http_service.path_override` ungesetzt. Beim Upgrade der klassischen Route
+ein vorhandenes `path_prefix: /auth` entfernen. Envoys `allowed_headers`
+regelt die Sichtbarkeit der Header separat.
+
 Das <code>ext_authz</code>-Request-Protokoll transportiert keinen Response-
 Stream. Für den gemeinsamen Vertrag übergibt es deshalb die lebende
 Common-/native Transaktion nach abgeschlossenem P1/P2 an einen festen,

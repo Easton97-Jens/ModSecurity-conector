@@ -30,9 +30,13 @@ privaten Traffic Owner erhalten.
 
 Pro Client-Verbindung wird genau ein HTTP/1.1-Austausch akzeptiert. Der
 Sidecar schließt die Verbindung danach; dadurch existieren weder
-requestübergreifender State noch Reuse-Korrelation. Unterstützt werden
-Identity-Framing mit optionalem Request-`Content-Length` und Response-
-`Content-Length` (ausgenommen HEAD, 204 und 304). Übliche HTTP/1.1-
+requestübergreifender State noch Reuse-Korrelation. Unterstützt wird
+Identity-Framing mit optionalem Request-`Content-Length`. Eine finale Response
+verwendet ihre deklarierte `Content-Length` oder bei fehlendem Feld einen
+Close-delimited-Body bis zum sauberen Upstream-EOF. HEAD-Responses und Status
+ohne Body behalten ihre No-Body-Semantik. Der Common-`Content-Length`-Parser
+lehnt Vorzeichen, Überlauf, Duplikate und ungültige Dezimalwerte ab;
+gewöhnlicher umgebender Header-Whitespace ist zulässig. Übliche HTTP/1.1-
 Response-Reason-Phrases sowie `Connection: close`/`keep-alive` werden
 akzeptiert; Connection-Felder werden vor dem Forwarding entfernt.
 Nicht-Upgrade-informative `1xx`-Responses werden innerhalb der konfigurierten
@@ -69,7 +73,12 @@ Der Sidecar bildet Response-Header ab und schreibt sie vor dem Body. Danach
 liest er jeweils einen begrenzten Response-Chunk, hängt ihn genau einmal an
 Common/libModSecurity an und schreibt ihn an den Client, bevor der nächste
 Chunk gelesen wird. Bei Response-EOS ruft er die P4-Finish-Operation genau
-einmal auf. Eine echte P4-Regelintervention kann daher spät sein: Nach einem
+einmal auf. Bei einer Close-delimited-Response bildet nur sauberes Upstream-EOF
+das EOS; Timeout und Socketfehler bleiben Fehler. Der Sidecar ergänzt keine
+`Content-Length`, leitet begrenzte Bodychunks weiter und schließt danach die
+Client-Verbindung. Da alle empfangenen Bytes vor der durch EOF ausgelösten
+P4-Entscheidung liegen können, kann Strict diese Bytes nicht zurücknehmen.
+Eine echte P4-Regelintervention kann daher spät sein: Nach einem
 committeten Präfix und gesundem P4-Abschluss erfasst Safe `log_only` und setzt
 auch dann fort, wenn ausschließlich ihr optionales Ereignislogging fehlschlägt;
 natives Audit und Cleanup bleiben erforderlich. Natives Reject und technische

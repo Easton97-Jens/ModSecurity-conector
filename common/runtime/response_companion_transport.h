@@ -99,7 +99,7 @@ typedef struct msconnector_response_companion_host_action {
 typedef struct msconnector_response_companion_backend {
     void *context;
     /* Opt-in for backends that provide their own slot/session serialization.
-     * Legacy Runtime backends remain globally serialized by default. */
+     * Other backends remain globally serialized by default. */
     int allow_parallel_callbacks;
     int (*claim)(void *context, const char *handle,
         msconnector_response_companion_backend_session *session,
@@ -146,6 +146,8 @@ typedef struct msconnector_response_companion_transport_config {
     char socket_path[MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_SOCKET_SIZE];
     size_t max_header_count;
     size_t max_header_bytes;
+    /* Set by the initializer before the listener starts. */
+    size_t worker_limit;
     uint64_t operation_timeout_ms;
     uid_t expected_uid;
     gid_t expected_gid;
