@@ -1,6 +1,6 @@
 # Change Record: CR-20261025-pr382-global-inventory-coverage
 
-**Historischer Zwischenstand, abgelöst:** Eigene Sonar-Pipeline auf Nutzerwunsch entfernt; [aktueller Status](../../../docs/pr-382-merge-readiness.de.md). Alte Zahlen und Prüfergebnisse bleiben an ihre damaligen Revisionen gebunden.
+**Historischer Zwischenstand, abgelöst:** Eigene Sonar-Pipeline auf Nutzerwunsch entfernt; [aktueller Status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md). Alte Zahlen und Prüfergebnisse bleiben an ihre damaligen Revisionen gebunden.
 
 **Sprache:** [English](CR-20261025-pr382-global-inventory-coverage.md) | Deutsch
 
