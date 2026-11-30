@@ -16,40 +16,51 @@ The repository advances faster than the committed report snapshots. The previous
 
 ## Acceptance criteria
 
-Retain seven UTC days of dated audit records in the checkout, move earlier records to historical navigation, and remove the stored generated directory. Preserve original blob identities and required Framework inputs.
+Retain seven UTC days of dated audit records in the checkout, move earlier records to historical navigation, and remove the stored generated directory. Preserve original blob identities and required Framework inputs. Ordinary checkout governance must accept the archive while source validation and strict verification of new runtime reports remain active.
 
 ## Implementation decision and rationale
 
 Use published Parent revision `0c8252d118b40afe680eab7f5cc88913568b8ba7` as the historical archive. The seven-day window is 2026-11-24 through 2026-11-30 inclusive. Required audit fixtures retain their paths and are identified as historical inputs.
 
+The follow-up integrates Parent `master` at `009e06809f0893249f87e8ce818b18d3abd19542`, including Framework `9211c55c1f139e679537ba0dd92aafc1866f900d` from Framework PR #213. The merge preserves the newer documentation removals, historical-document moves and recent Change Records. Archived October records remain available at the immutable archive revision; links inside newly moved historical documents point there too.
+
 ## Changed files
 
-The checkout retires 448 files, including 310 older Change Record files, all 114 generated outputs and the two old generated indexes. The paired weekly Change Record index and testing archive guide readers to the original revisions.
+The checkout retires 448 files, including 310 older Change Record files, all 114 generated outputs and the two old generated indexes. The paired weekly index now includes all 15 Change Record pairs in the seven-day window, including both records added by the current `master`. The testing archive guides readers to the original revisions. Automatic report-governance triggers match `master` again.
 
 ## Commands executed
 
-The GitHub tree and local `git ls-tree -rl` agree on archived blob IDs and sizes. `make check-active-inventory` passed in check mode with 100 active cases. `check-generated-report-layout.py --governance-only` exited 1 with 105 required registry outputs absent, including the refresh manifest paths.
+The earlier run with Framework `b8c1f7d68818d6ec539de239950f332688deb9ca` failed with 105 missing registered outputs. With the integrated Framework, the following focused checks passed:
+
+- `make check-active-inventory`: 100 active cases; test-archive consistency passed.
+- `make report-governance`: all four runtime-path-policy cases passed; archived generated outputs were skipped.
+- `make check-no-crs-doc-consistency`: archived catalog skipped; remaining document checks passed.
+- `connector_capabilities.py check`: six connector manifests and 60 capabilities passed independently of generated output.
+- `make check-bilingual-docs check-doc-links check-variable-documentation` and `ci/tools/new-change-record.py check`: passed.
+- `check-generated-report-layout.py` without `--governance-only`: expected exit 1 with `registry output missing`, confirming that strict output validation remains active.
+
+These local checks used the available Python 3.12.14 via explicit `PYTHON`, `PYTHON_ENV_AUTO=0` and `SECURITY_TOOLS_AUTO=0`, with external `RUNNER_TEMP` and `TMPDIR`. The PR workflows retain the pinned Python 3.15.2 contract. No dependency lock or test selection changed.
 
 ## Security impact
 
-The published archive keeps the recorded outcomes and provenance. The dedicated `verified-report-governance` workflow runs on manual dispatch. Lint still calls the existing report-governance checks.
+The published archive keeps the recorded outcomes and provenance. The dedicated `verified-report-governance` workflow again runs on pull requests, pushes to `master`, and manual dispatch. Lint retains independent capability-manifest validation before the archive-aware documentation check and continues to call report governance. Strict runtime evidence validation is unchanged.
 
 ## Runtime evidence
 
-The archived reports document their historical revisions. No connector or historical matrix run produced new measurements.
+The archived reports document their historical revisions. No new local connector or historical matrix run produced measurements.
 
 ## Known limitations
 
-The expanded removal is proposed in Draft PR #462. Current Framework `b8c1f7d68818d6ec539de239950f332688deb9ca` requires the registered paths and manifest even for static governance.
+Local focused checks do not replace the complete PR CI run with the pinned toolchain. Current-head CI results belong to PR #462. A green Sonar result is not an acceptance condition for this follow-up at the user's request; the Sonar workflows and checks remain configured.
 
 ## Remaining risks
 
-Publishing the expanded cleanup requires a compatible report lifecycle contract that preserves strict verification for new runtime evidence.
+New runtime evidence still requires materialized reports and receipts. The No-CRS documentation checker does not replace the independent capability-manifest validator; Parent lint continues to run both. Historical reports do not establish current runtime support.
 
 ## Checks not run and rationale
 
-The user postponed the new runtime run and suspended local Sonar. Full runtime evidence validation and report regeneration were deferred.
+The user postponed the new runtime run and suspended local Sonar. No full local runtime-evidence validation, historical matrix run or report regeneration was performed. The strict missing-output negative check above validates rejection, not a completed runtime run.
 
 ## Final diff and review status
 
-GitHub updated Parent PR #462 onto master `0c8252d1`. The expanded cleanup follows the updated PR head `c9a99ea90b74e19293cbf236fdd2ed85f1971e54` and retains the November 24 record pair in the seven-day window.
+The follow-up resolves the conflicts between PR head `4bfe6df3ad8fa8140a1712a978baea53a8fd479f` and Parent `master` `009e06809f0893249f87e8ce818b18d3abd19542`. The resulting diff retains the November 24–30 records and the required historical fixtures. GitHub verification is tracked on Parent PR #462; no merge into `master` is part of this change.

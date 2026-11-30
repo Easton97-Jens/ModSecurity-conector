@@ -1642,7 +1642,13 @@ void msconnector_runtime_destroy(msconnector_runtime **runtime_pointer) {
     runtime = *runtime_pointer;
     msconnector_modsecurity_engine_cleanup(&runtime->engine);
     if (runtime->event_file != NULL) {
-        (void)fclose(runtime->event_file);
+        if (fclose(runtime->event_file) != 0) {
+            /* destroy() has no error channel; keep a lost final flush of
+             * the event log visible instead of discarding it silently. */
+            (void)fprintf(stderr,
+                "msconnector warning: closing the event log failed: %s\n",
+                strerror(errno));
+        }
         runtime->event_file = NULL;
     }
     if (runtime->event_lock_initialized) {

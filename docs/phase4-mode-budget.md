@@ -99,4 +99,4 @@ intervention qualifies for the optional-event exception in the
 Builds and component contracts do not establish complete hosted HTTP/1–HTTP/3,
 buffer-ownership or late-abort acceptance. See the
 [ten-profile matrix](body-inspection-review-matrix.md) for route boundaries and
-the [current PR #382 closeout](pr-382-merge-readiness.md) for current results.
+the [current PR #382 closeout](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.md) for current results.

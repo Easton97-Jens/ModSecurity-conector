@@ -1,7 +1,9 @@
 name: verified-report-governance
 
 on:
-  # Generated reports are archived and reviewed on demand.
+  push:
+    branches: [master]
+  pull_request:
   workflow_dispatch:
 
 permissions: {}
