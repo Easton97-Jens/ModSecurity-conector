@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@b8c1f7d68818d6ec539de239950f332688deb9ca
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@9211c55c1f139e679537ba0dd92aafc1866f900d
         with:
-          framework-revision: b8c1f7d68818d6ec539de239950f332688deb9ca
+          framework-revision: 9211c55c1f139e679537ba0dd92aafc1866f900d
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@b8c1f7d68818d6ec539de239950f332688deb9ca
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@9211c55c1f139e679537ba0dd92aafc1866f900d
         with:
-          framework-revision: b8c1f7d68818d6ec539de239950f332688deb9ca
+          framework-revision: 9211c55c1f139e679537ba0dd92aafc1866f900d
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@b8c1f7d68818d6ec539de239950f332688deb9ca
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@9211c55c1f139e679537ba0dd92aafc1866f900d
         with:
-          framework-revision: b8c1f7d68818d6ec539de239950f332688deb9ca
+          framework-revision: 9211c55c1f139e679537ba0dd92aafc1866f900d
