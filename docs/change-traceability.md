@@ -77,6 +77,10 @@ For every non-trivial change:
 
 ## Change Records
 
+Keep dated records from the latest seven UTC calendar days in the checkout. Earlier records belong in Git history and are identified as historical in the archive index. Active test fixtures follow their consuming contracts.
+
+The [Change Record index](../reports/audits/change-records/README.md#archive-access) identifies the published archive revision for historical pairs.
+
 Store Change Record pairs under
 <code>reports/audits/change-records/</code>. Name every pair
 <code>&lt;change-id&gt;-&lt;name&gt;.md</code> and

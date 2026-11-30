@@ -132,7 +132,7 @@ Jedes Issue erscheint je Projekt genau einmal. Sonar-Meldungen, Pfade, Flussanga
 
 Die 21 nachgewiesenen Fehlalarme sind mit Einzelbegründungen `FALSE_POSITIVE`; die übrigen 176 Ausgangs-IDs wurden im Source-Scan einzeln als `FIXED` zurückgelesen. Die sechs Neufunde und ihre abschließend gemessene Einordnung stehen getrennt unten; Gesamtzahlen stehen in der aktuellen Sourcebilanz oben. Dies ist ein handgepflegter technischer Reviewrecord; rohe Scanner-/API-Artefakte bleiben extern.
 
-[Closeout](sonarqube-pr421-closeout.de.md) · [Change Record](../change-records/CR-20261025-sonar-setup-remediation.de.md)
+[Closeout](sonarqube-pr421-closeout.de.md) · [Change Record (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261025-sonar-setup-remediation.de.md)
 
 ## Anfängliche Analysebindung
 
