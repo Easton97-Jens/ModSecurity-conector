@@ -32,7 +32,9 @@ STAMP = re.compile(
     r" connectors-tree=(?P<connectors>[0-9a-f]{40})"
     r" status=(?P<status>current|stale) -->"
 )
-STALE_WORDS = {".de.md": "**veraltet**", ".md": "**stale**"}
+GERMAN_SUFFIX = ".de.md"
+STALE_WORD_GERMAN = "**veraltet**"
+STALE_WORD_ENGLISH = "**stale**"
 
 
 def head_tree(root: Path, directory: str) -> str:
@@ -55,9 +57,9 @@ def stamps(root: Path) -> dict[str, re.Match[str]]:
             raise ValueError(f"{relative}: expected exactly one readiness-evidence stamp, found {len(matches)}")
         match = matches[0]
         if match["status"] == "stale":
-            suffix = ".de.md" if relative.endswith(".de.md") else ".md"
-            if STALE_WORDS[suffix] not in text:
-                raise ValueError(f"{relative}: stale stamp without the visible {STALE_WORDS[suffix]} status")
+            word = STALE_WORD_GERMAN if relative.endswith(GERMAN_SUFFIX) else STALE_WORD_ENGLISH
+            if word not in text:
+                raise ValueError(f"{relative}: stale stamp without the visible {word} status")
         found[relative] = match
     return found
 
