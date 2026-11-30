@@ -79,6 +79,17 @@ Forwarding-Metadaten aus dem eingehenden Request neu; vom Client gelieferte
 Forwarding-Header werden nicht maßgeblich. Diese Option wird mit Traefik
 3.7.13 geprüft; ältere Hostversionen benötigen eine separate Kompatibilitätsprüfung.
 
+Die Request-Zeile der Autorisierungsanfrage nennt nur den forwardAuth-Endpunkt.
+Der Dienst prüft deshalb die URI aus dem ersten vorhandenen Feld seiner festen
+Liste, `X-Forwarded-Uri` und dann `X-Original-Uri`, und antwortet mit `400`,
+wenn dieses Feld vorhanden, aber ungültig ist. Mit `trustForwardHeader: false`
+ist das Feld der oben beschriebene, von Traefik erzeugte Wert. Wird
+`trustForwardHeader: true` ohne einen vertrauenswürdigen vorgelagerten Proxy
+gesetzt, der `X-Forwarded-Uri` stets überschreibt, bestimmt ein Client die URI,
+die ModSecurity prüft, während Traefik eine andere routet. `X-Original-Uri`
+gehört nicht in `authRequestHeaders`; es ist nur ein Fallback für Aufrufer, die
+kein `X-Forwarded-Uri` senden.
+
 Die eingecheckte forwardAuth-Konfiguration aktiviert Request-seitiges P2
 ausdrücklich mit `forwardBody: true` und `maxBodySize: 4096`. Die
 Der C-Dienst übergibt den Authorization-Body inkrementell an native P2;

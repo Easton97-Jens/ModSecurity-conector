@@ -54,6 +54,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     outputs:
       candidate_sha: ${{ steps.resolve.outputs.candidate_sha }}
       current_sha: ${{ steps.resolve.outputs.current_sha }}
@@ -183,6 +184,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-26.04
+    timeout-minutes: 45
     env:
       CANDIDATE_SHA: ${{ needs.resolve-submodule-update.outputs.candidate_sha }}
       CURRENT_GITLINK_SHA: ${{ needs.resolve-submodule-update.outputs.current_sha }}
@@ -518,6 +520,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     env:
       CANDIDATE_SHA: ${{ needs.resolve-submodule-update.outputs.candidate_sha }}
       CURRENT_GITLINK_SHA: ${{ needs.resolve-submodule-update.outputs.current_sha }}
@@ -1331,6 +1334,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-26.04
+    timeout-minutes: 5
     env:
       RESOLVER_RESULT: ${{ needs.resolve-submodule-update.result }}
       VALIDATOR_RESULT: ${{ needs.validate-submodule-update.result }}
