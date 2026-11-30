@@ -12,18 +12,32 @@ nicht die lauflokalen Artefakte, aus denen ein Claim validiert wurde.
 | Architektur- und Evidence-Audit | [audits/architecture-and-evidence.de.md](audits/architecture-and-evidence.de.md) | Konsolidierter Architektur-, Runtime-Root-, Transport- und Evidence-Vertrag. |
 | Change Records | [audits/change-records/README.de.md](audits/change-records/README.de.md) | Versionierte, manuell gepflegte Records für nicht triviale Änderungen. |
 | Konfigurationsinventar | [connector-configuration-inventory.json](connector-configuration-inventory.json) | Generiertes quellenbasiertes Inventar für Connector-, Common-Runtime- und Engine-Optionen. |
-| Testing- und Generated-Berichte | [testing/README.de.md](testing/README.de.md) | Generatorverwaltete Runtime-, Coverage-, Cache- und Evidence-Berichte. |
+| Historische Testberichte | [testing/ARCHIVE.de.md](testing/ARCHIVE.de.md) | Archivierte Ausgaben mit ihren jeweiligen Quellrevisionen. |
 
-`testing/generated/` bleibt der etablierte Ort für Generated Reports, weil
-Report-Registry, Pfadsicherheitschecks und Generatoren ihn als Source-Vertrag
-verwenden. Mit `make refresh-all-reports` neu erzeugen; Generated Markdown
-nicht manuell bearbeiten. Das Refresh-Manifest ist der kanonische Katalog der
-Generated Reports; getrennte Dependency-, Lineage-, Path-Migration-, Roadmap-
-und Generator-Summary-Ansichten werden bewusst nicht aufbewahrt.
+Die bisherigen Dateien unter `testing/generated/` sind als historische Berichte verlinkt. Die Versionen im Archiv dokumentieren ihre jeweiligen Quellrevisionen. Bei einem neuen Berichtslauf verwenden die Generatoren diesen Ausgabepfad.
 
 Konfigurationsinventar und die zugehörigen Beispielreferenzen mit
 `make generate-connector-config-reference` neu erzeugen; Source-/
 Dokumentationsparität mit `make check-connector-config-reference` prüfen.
+
+<a id="historische-i12-nachweise"></a>
+
+## Historische Artefakte
+
+Die historischen Laufartefakte und Berichte sind in ihrer ursprünglichen Git-Revision abrufbar.
+
+- [Apache-I12-Prüfskript](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/apache-i12-20261015/rule-equivalence-probe.py)
+- [lighttpd-I12-Snapshots](https://github.com/Easton97-Jens/ModSecurity-conector/tree/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/testing/lighttpd-i12-20261015)
+- [Master-Abgleich vom 2026-11-02](https://github.com/Easton97-Jens/ModSecurity-conector/tree/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/master-reconcile-20261102)
+- [Sonar-Nachverfolgung vom 2026-10-28](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/sonar-connectors-followup-20261028.json)
+- [Sonar-Cloud-Triage vom 2026-10-28](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/sonarqube-cloud-20261028-triage.json)
+- [I09-Befehlsnachweise](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/i09-native-route-command-evidence.de.md)
+
+Ein Klon mit der Archiv-Revision kann eine Originaldatei mit `git show <revision>:<repository-relative-path>` abrufen.
+
+## Historische Audit-Eingaben
+
+Das Apache-I12-Testfallprotokoll, das Abschlussreview und die Prüfung der Regeläquivalenz sowie die Finding-Intake-Datei dokumentieren historische Fälle. Aktive Framework-Prüfungen lesen diese Dateien am bisherigen Pfad.
 
 ## Portable Pfadangaben
 

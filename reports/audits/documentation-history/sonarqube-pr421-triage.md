@@ -130,7 +130,7 @@ Each issue appears once per project. Sonar messages, paths, flow notation and co
 
 The 21 demonstrated false positives are `FALSE_POSITIVE` with individual reasons; the other 176 starting IDs were individually read back as `FIXED` in the source scan. The six discoveries and final measured dispositions are separate below; totals are in the current source ledger above. These are maintained technical review notes; raw scanner/API artifacts remain external.
 
-[Closeout](sonarqube-pr421-closeout.md) · [Change Record](../change-records/CR-20261025-sonar-setup-remediation.md)
+[Closeout](sonarqube-pr421-closeout.md) · [Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261025-sonar-setup-remediation.md)
 
 ## Initial analysis binding
 

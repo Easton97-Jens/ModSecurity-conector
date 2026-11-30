@@ -102,7 +102,7 @@ fails closed. The supported C callback exposes text; newer logged-rule-ID lists
 lack causal disruptive-rule attribution and are not used to guess the ID.
 
 Focused compiled tests and native host observations are recorded separately in
-[CR-20261114-nginx-fzipi-review](../../reports/audits/change-records/CR-20261114-nginx-fzipi-review.md).
+[CR-20261114-nginx-fzipi-review (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261114-nginx-fzipi-review.md).
 They do not promote other protocols or the full historical matrix.
 
 ## HTTP/3 authority and inspected Host

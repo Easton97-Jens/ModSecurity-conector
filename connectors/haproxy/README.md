@@ -399,4 +399,4 @@ records the actual redirect OUTCOME before RELEASE.
 SDK, sink-fault, concurrency, sanitizer, API and mutation controls provide
 component evidence. I12 still requires fresh integrated host/client runs and
 independent qualification; see the
-[consolidated PR #410 Change Record](../../reports/audits/change-records/CR-20261024-pr410-sonar-remediation.md).
+[consolidated PR #410 Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261024-pr410-sonar-remediation.md).

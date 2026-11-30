@@ -108,7 +108,7 @@ unterstützte C-Callback liefert Text; neuere Listen geloggter Regel-IDs ordnen
 diese keiner verursachenden disruptiven Regel zu und dienen nicht zum Raten.
 
 Gezielte kompilierte Tests und native Host-Beobachtungen werden getrennt in
-[CR-20261114-nginx-fzipi-review](../../reports/audits/change-records/CR-20261114-nginx-fzipi-review.de.md)
+[CR-20261114-nginx-fzipi-review (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261114-nginx-fzipi-review.de.md)
 erfasst. Sie stufen weder andere Protokolle noch die historische Gesamtmatrix hoch.
 
 ## HTTP/3-Authority und inspizierter Host
