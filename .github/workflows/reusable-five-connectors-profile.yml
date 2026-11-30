@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@9211c55c1f139e679537ba0dd92aafc1866f900d
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
         with:
-          framework-revision: 9211c55c1f139e679537ba0dd92aafc1866f900d
+          framework-revision: 8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@9211c55c1f139e679537ba0dd92aafc1866f900d
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
         with:
-          framework-revision: 9211c55c1f139e679537ba0dd92aafc1866f900d
+          framework-revision: 8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@9211c55c1f139e679537ba0dd92aafc1866f900d
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
         with:
-          framework-revision: 9211c55c1f139e679537ba0dd92aafc1866f900d
+          framework-revision: 8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
