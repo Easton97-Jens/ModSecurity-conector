@@ -3867,9 +3867,9 @@ static void response_companion_log_exhaustion(
         "pending_limit_rejections=%" PRIu64 " total_limit_rejections=%" PRIu64
         " suppressed=%" PRIu64 "\n",
         report->pending_limit ? "pending" : "total",
-        report->pending, (unsigned int)MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY,
+        report->pending, MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY,
         report->occupied,
-        (unsigned int)MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY,
+        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY,
         report->pending_limit_rejections, report->total_limit_rejections,
         report->suppressed);
 }
