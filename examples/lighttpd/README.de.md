@@ -137,10 +137,14 @@ beschreibt Runtime-Validierung.
 
 ## Strict-Profilgrenze <a id="strict-profilgrenze"></a>
 
-Common Runtime lässt `phase4_mode=strict` für Stock zu, dessen Sidecar-Profil
-einen getesteten Socket-Shutdown nach dem Commit besitzt. Patched weist den
-Wert beim Start ab, weil seine erforderliche Hostaktion unbewiesen ist.
-Die Strict- und `all`-Bündel zeigen das jeweilige Zulassungsverhalten.
+Patched HTTP/1.1 verlangt `response_body_mode=streaming` für
+`phase4_mode=strict`. Host und Modul müssen zusammenpassen und der Host muss
+`http_chunk_msconnector_abort_response()` exportieren.
+
+Stock akzeptiert `phase4_mode=strict` und kann die Clientverbindung schließen.
+Eine Response mit festem `Content-Length` kann vor der End-of-Stream-Entscheidung
+vollständig beim Client ankommen. Für einen Strict-Nachweis Regel, Hostaktion,
+übertragene Bytezahl und Clientabschluss korrelieren.
 
 ## Verwandtes Material
 

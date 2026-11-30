@@ -27,7 +27,7 @@ The standalone [Off static file](off/traefik-static.yaml),
 [engine file](off/traefik-engine-service.conf) show local-plugin registration,
 File Provider wiring, and UDS service configuration. The [Safe dynamic file](safe/traefik-dynamic.yaml)
 and [engine file](safe/traefik-engine-service.conf) select streaming bodies
-and `phase4_mode=safe`.
+and matching `phase4Mode: safe` / `phase4_mode=safe`.
 
 ### DetectionOnly profile
 
@@ -69,9 +69,11 @@ See [Configuration](../../docs/configuration.md).
 ## P1--P4 Safe intent
 
 The native HTTP/1.1 reference uses streaming body modes and Safe log-only
-handling for P4 decisions after response commit. `phase4_mode=off` disables the
-additional late policy while preserving native handling. `all` selects the
-existing `strict` value. Client-visible behavior requires a matching host run.
+handling for healthy P4 rule decisions after response commit. Set the plugin's
+`phase4Mode` and the engine service's `phase4_mode` to the same selected mode.
+The plugin defaults to `off`; each native bundle sets its mode explicitly, and
+`all` selects `strict`. Engine-exchange errors fail closed and abort an
+incomplete committed stream. Client-visible behavior requires a matching host run.
 
 ## No-CRS rules
 
@@ -105,9 +107,13 @@ for runtime validation.
 
 ## Strict profile boundary <a id="strict-profile-boundary"></a>
 
-Common Runtime rejects `phase4_mode=strict` for both profiles at startup because
-the required `strict_post_commit_action` is unproven. The Strict and `all`
-bundles expose this admission boundary. Off and Safe are runtime-admissible.
+Native UDS accepts `phase4Mode: strict` with the matching engine service
+`phase4_mode=strict`. A disruptive P4 decision after commitment marks the stream
+incomplete and requests the host abort through `http.ErrAbortHandler`. The
+summary records `strict_abort_requested`; transport evidence must establish the
+client-visible result. Classic forwardAuth with its MRC1 observer accepts Off
+and Safe and rejects Strict at startup. Its Strict and `all` bundles show that
+admission boundary.
 
 ## Related material
 

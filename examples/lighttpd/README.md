@@ -131,10 +131,14 @@ for runtime validation.
 
 ## Strict profile boundary <a id="strict-profile-boundary"></a>
 
-Common Runtime admits `phase4_mode=strict` for Stock, whose sidecar profile has
-a tested post-commit socket shutdown. Patched rejects it at startup because its
-required host action is unproven. The Strict and `all` bundles expose the
-respective admission behavior.
+Patched HTTP/1.1 requires `response_body_mode=streaming` for
+`phase4_mode=strict`. Use the matching host and module with the host export
+`http_chunk_msconnector_abort_response()`.
+
+Stock admits `phase4_mode=strict` and can close the client connection. A fixed
+`Content-Length` response can be complete before the end-of-stream decision.
+Verify a Strict outcome by correlating the rule, host action, delivered byte
+count and client completion.
 
 ## Related material
 

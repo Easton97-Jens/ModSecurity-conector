@@ -125,6 +125,12 @@ Downstream-Stream zurücksetzt. Der Framework-H2-Adapter prüft den Reset zusamm
 mit einem gesunden Peer und Folgezugriff. Dieses Hostergebnis für den gewählten
 Lauf nachweisen.
 
+Der klassische C-ext_authz-Dienst mit MRC1-Observer akzeptiert
+`phase4_mode=off` und `phase4_mode=safe`. Seine `strict`- und `all`-Bündel
+zeigen Einstellungen, die der klassische Dienst vor dem Öffnen des Listeners
+abweist. `http_service.path_prefix` und `http_service.path_override` ungesetzt
+lassen, damit der originale Downstream-Pfad samt Query geprüft wird.
+
 ## Verwandtes Material
 
 - [Envoy-Connector-Anleitung](../../connectors/envoy/README.de.md)

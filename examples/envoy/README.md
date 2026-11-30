@@ -122,6 +122,12 @@ local-reply path, which resets the affected downstream stream after headers
 are encoded. The Framework H2 adapter checks the reset alongside a healthy
 peer and follow-up request. Verify that host outcome for the selected run.
 
+The classic C ext_authz service with the MRC1 observer accepts
+`phase4_mode=off` and `phase4_mode=safe`. Its `strict` and `all` bundles show
+settings that the classic service rejects before opening its listener. Leave
+`http_service.path_prefix` and `http_service.path_override` unset to inspect
+the original downstream path and query.
+
 ## Related material
 
 - [Envoy connector guide](../../connectors/envoy/README.md)

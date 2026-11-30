@@ -28,7 +28,7 @@ Die eigenständige [statische Off-Datei](off/traefik-static.yaml),
 [Engine-Datei](off/traefik-engine-service.conf) zeigen Local-Plugin-Registrierung,
 File-Provider-Anbindung und UDS-Service-Konfiguration. Die [dynamische Safe-Datei](safe/traefik-dynamic.yaml)
 und [Engine-Datei](safe/traefik-engine-service.conf) wählen gestreamte Bodies
-und `phase4_mode=safe`.
+und übereinstimmende Werte für `phase4Mode: safe` / `phase4_mode=safe`.
 
 ### DetectionOnly-Profil
 
@@ -71,9 +71,12 @@ in Engine-Regeln. Siehe [Konfiguration](../../docs/configuration.de.md).
 ## P1--P4-Safe-Absicht
 
 Die native HTTP/1.1-Referenz verwendet Streaming-Body-Modi und Safe-Log-only
-für P4-Entscheidungen nach dem Response-Commit. `phase4_mode=off` deaktiviert
-die zusätzliche Late-Policy und bewahrt native Behandlung. `all` wählt den
-bestehenden Wert `strict`. Clientbeobachtbares Verhalten benötigt einen passenden Hostlauf.
+für gesunde P4-Regelentscheidungen nach dem Response-Commit. Im Plugin mit
+`phase4Mode` und im Engine-Service mit `phase4_mode` denselben Modus wählen.
+Das Plugin verwendet standardmäßig `off`; jedes native Bündel setzt den Modus
+explizit, und `all` wählt `strict`. Fehler beim Engine-Austausch werden
+fail-closed behandelt und brechen einen unvollständigen bereits gestarteten
+Stream ab. Clientbeobachtbares Verhalten benötigt einen passenden Hostlauf.
 
 ## No-CRS-Regeln
 
@@ -107,9 +110,13 @@ beschreibt Runtime-Validierung.
 
 ## Strict-Profilgrenze <a id="strict-profilgrenze"></a>
 
-Common Runtime weist `phase4_mode=strict` für beide Profile beim Start ab, weil
-die erforderliche `strict_post_commit_action` unbewiesen ist. Die Strict- und
-`all`-Bündel zeigen diese Zulassungsgrenze. Off und Safe sind zur Laufzeit zulässig.
+Native UDS akzeptiert `phase4Mode: strict` mit dem passenden Engine-Service
+und `phase4_mode=strict`. Eine disruptive P4-Entscheidung nach dem Commit
+markiert den Stream als unvollständig und fordert über `http.ErrAbortHandler`
+den Host-Abbruch an. Die Zusammenfassung erfasst `strict_abort_requested`;
+Transportnachweise müssen das clientbeobachtbare Ergebnis belegen. Klassisches
+forwardAuth mit seinem MRC1-Observer akzeptiert Off und Safe und weist Strict
+beim Start ab. Dessen Strict- und `all`-Bündel zeigen diese Zulassungsgrenze.
 
 ## Verwandtes Material
 
