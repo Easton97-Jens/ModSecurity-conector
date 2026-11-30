@@ -1,6 +1,6 @@
 # Envoy @ENVOY_RELEASE@ ext_authz strict logical connector.
 # P1/P2 use ext_authz and P3/P4 use the required private-UDS response
-# observer. Strict remains bounded by Envoy's response commit boundary.
+# observer. The classic MRC1 authorization service rejects Strict at startup.
 static_resources:
   listeners:
   - name: msconnector_ext_authz

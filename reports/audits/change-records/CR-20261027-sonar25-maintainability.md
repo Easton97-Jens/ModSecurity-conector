@@ -54,4 +54,4 @@ No full offline catalog, new tests, extra native campaign, dependency installati
 
 ## Final diff and review status
 
-Scoped source review and focused tests passed. Normal commit/push is limited to the existing task branch. Final head identity, actual CI/Sonar issue resolution, review feedback, Ready state and stopped monitors are recorded on [PR #382](https://github.com/Easton97-Jens/ModSecurity-conector/pull/382) and the [compact closure record](../../../docs/pr-382-merge-readiness.md). No master merge is authorized.
+Scoped source review and focused tests passed. Normal commit/push is limited to the existing task branch. Final head identity, actual CI/Sonar issue resolution, review feedback, Ready state and stopped monitors are recorded on [PR #382](https://github.com/Easton97-Jens/ModSecurity-conector/pull/382) and the [compact closure record](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.md). No master merge is authorized.

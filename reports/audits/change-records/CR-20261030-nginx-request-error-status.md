@@ -32,7 +32,7 @@ into HTTP metadata. It leaves transport and visible-status fields untouched.
 This closes an observability gap; it changes neither wire status selection nor
 request lifecycle. Common canonicalization remains authoritative; Framework
 consumers migrate to that contract instead of reverting Product normalization.
-See [the event contract](../../../docs/pr-382-event-contract.md).
+See [the event contract](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-event-contract.md).
 
 ## Changed files
 

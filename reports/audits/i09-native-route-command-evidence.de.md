@@ -2,7 +2,7 @@
 
 **Sprache:** [English](i09-native-route-command-evidence.md) | Deutsch
 
-Manuell abgeglichener Task-Bericht. Die folgenden Befehle sind tatsächliche lokale Audit-Ausführungen und enthalten unveränderte lokale Pfade. Sie sind keine portablen Produktanweisungen. [Routenaudit](../../docs/pr-382-i09-route-audit.de.md).
+Manuell abgeglichener Task-Bericht. Die folgenden Befehle sind tatsächliche lokale Audit-Ausführungen und enthalten unveränderte lokale Pfade. Sie sind keine portablen Produktanweisungen. [Routenaudit](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-i09-route-audit.de.md).
 
 ## Abschließender Befehlsabgleich
 

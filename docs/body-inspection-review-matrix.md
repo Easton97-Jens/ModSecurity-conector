@@ -42,4 +42,4 @@ I12 or V08–V10 matrix.
 
 Builds, static contracts and component tests prove only their own layers. The
 current delivery result and open evidence boundaries are recorded once in the
-[current PR #382 closeout](pr-382-merge-readiness.md).
+[current PR #382 closeout](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.md).

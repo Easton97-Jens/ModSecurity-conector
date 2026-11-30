@@ -43,4 +43,4 @@ behauptet eine vollständige I12- oder V08–V10-Matrix.
 
 Builds, statische Contracts und Komponententests belegen nur ihre eigene Ebene.
 Das aktuelle Lieferergebnis und offene Nachweisgrenzen stehen einmalig im
-[aktuellen Abschluss von PR #382](pr-382-merge-readiness.de.md).
+[aktuellen Abschluss von PR #382](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md).

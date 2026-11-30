@@ -54,4 +54,4 @@ Kein vollständiger Offlinekatalog, keine neuen Tests, zusätzliche native Kampa
 
 ## Finaler Diff- und Review-Status
 
-Begrenztes Quellreview und gezielte Tests bestanden. Normaler Commit/Push bleibt auf den vorhandenen Aufgabenbranch begrenzt. Finale Head-Gleichheit, tatsächliche CI-/Sonar-Befundauflösung, Review-Feedback, Ready-Status und gestoppte Monitore stehen in [PR #382](https://github.com/Easton97-Jens/ModSecurity-conector/pull/382) und dem [kompakten Abschlussrecord](../../../docs/pr-382-merge-readiness.de.md). Kein Master-Merge ist autorisiert.
+Begrenztes Quellreview und gezielte Tests bestanden. Normaler Commit/Push bleibt auf den vorhandenen Aufgabenbranch begrenzt. Finale Head-Gleichheit, tatsächliche CI-/Sonar-Befundauflösung, Review-Feedback, Ready-Status und gestoppte Monitore stehen in [PR #382](https://github.com/Easton97-Jens/ModSecurity-conector/pull/382) und dem [kompakten Abschlussrecord](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md). Kein Master-Merge ist autorisiert.
