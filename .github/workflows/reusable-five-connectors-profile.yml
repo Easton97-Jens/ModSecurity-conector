@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@bf94aa7a73a0e893eeedfd5fd937452aa9f73576
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@e967a2f7723c7fb99d0d35c59f49d23e868dcc7c
         with:
-          framework-revision: bf94aa7a73a0e893eeedfd5fd937452aa9f73576
+          framework-revision: e967a2f7723c7fb99d0d35c59f49d23e868dcc7c
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@bf94aa7a73a0e893eeedfd5fd937452aa9f73576
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@e967a2f7723c7fb99d0d35c59f49d23e868dcc7c
         with:
-          framework-revision: bf94aa7a73a0e893eeedfd5fd937452aa9f73576
+          framework-revision: e967a2f7723c7fb99d0d35c59f49d23e868dcc7c
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@bf94aa7a73a0e893eeedfd5fd937452aa9f73576
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@e967a2f7723c7fb99d0d35c59f49d23e868dcc7c
         with:
-          framework-revision: bf94aa7a73a0e893eeedfd5fd937452aa9f73576
+          framework-revision: e967a2f7723c7fb99d0d35c59f49d23e868dcc7c

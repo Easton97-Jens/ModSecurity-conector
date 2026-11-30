@@ -24,7 +24,7 @@ Die veröffentlichte Parent-Revision `0c8252d118b40afe680eab7f5cc88913568b8ba7` 
 
 Die Nachbesserung integriert Parent-`master` bei `009e06809f0893249f87e8ce818b18d3abd19542` einschließlich Framework `9211c55c1f139e679537ba0dd92aafc1866f900d` aus Framework-PR #213. Der Merge erhält die neueren Dokumentationsentfernungen, Verschiebungen historischer Dokumente und aktuellen Change Records. Archivierte Oktober-Records bleiben in der unveränderlichen Archiv-Revision abrufbar; Links in neu verschobenen historischen Dokumenten zeigen ebenfalls dorthin.
 
-Die CI des aktuellen Commits zeigte anschließend noch einen Orchestrierungsfehler: Die Quick-Check-Action erzeugte vor Lint einen Teilbaum von Matrixberichten. Dadurch endete der Archivmodus und verlangte den fehlenden Capability-Katalog. Framework-[PR #216](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/216) führt deshalb beide bestehenden Matrixziele in einem temporären Connector-Klon der exakten Revision aus und erhält den ursprünglichen Checkout für die Quick-Checks. Diese Parent-Nachbesserung wählt dessen veröffentlichten Commit `bf94aa7a73a0e893eeedfd5fd937452aa9f73576`, ohne einen Default-Branch zusammenzuführen.
+Die CI des aktuellen Commits zeigte anschließend noch einen Orchestrierungsfehler: Die Quick-Check-Action erzeugte vor Lint einen Teilbaum von Matrixberichten. Dadurch endete der Archivmodus und verlangte den fehlenden Capability-Katalog. Framework-[PR #216](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/216) führt deshalb beide bestehenden Matrixziele in einem temporären Connector-Klon der exakten Revision aus und erhält den ursprünglichen Checkout für die Quick-Checks. Diese Parent-Nachbesserung wählt dessen veröffentlichten Commit `e967a2f7723c7fb99d0d35c59f49d23e868dcc7c`, ohne einen Default-Branch zusammenzuführen. Diese Revision fasst außerdem ein wiederholtes Git-Argument zusammen, um den einzelnen SonarQube-Cloud-Hinweis im Framework ohne Verhaltensänderung zu beheben.
 
 ## Geänderte Dateien
 
@@ -45,6 +45,7 @@ Der frühere Lauf mit Framework `b8c1f7d68818d6ec539de239950f332688deb9ca` schei
 - `sync-framework-component-versions.py --validate`, `--sync`, `--check` und `--verify-primary`: exakter veröffentlichter Kandidat und feste Parent-Projektionen bestanden; alle Textänderungen außerhalb des Change Records ersetzen ausschließlich die Framework-SHA.
 - `verify-framework-candidate-contract.py` vor und nach der Synchronisierung: mit den erhaltenen MRTS- und NGINX-Verträgen bestanden.
 - Isolierte Framework-Matrixprüfung gegen Parent `7027395f18c5367b4f30cd37d8525506db9be2c2`: beide unveränderten Make-Ziele bestanden, alle zehn erwarteten Ausgaben blieben unter derselben privaten Lauf-ID bytegleich und beide ursprünglichen Checkouts blieben unverändert. Elf gezielte Framework-Tests und zwei vorhandene Archiv-Integritätskontrollen bestanden.
+- SonarQube Cloud auf Parent `fedb0c63c62cca49e332d4044010d76085f62142`: Alle drei C++17/20/23-Projektanalysen bestanden ihre Gates mit null neuen Issues, akzeptierten Issues und Security Hotspots. Die aktualisierte Framework-Auswahl verlangt erneut die Prüfung des aktuellen Commits.
 
 Diese lokalen Prüfungen nutzten das verfügbare Python 3.12.14 über explizites `PYTHON`, `PYTHON_ENV_AUTO=0` und `SECURITY_TOOLS_AUTO=0` sowie externe `RUNNER_TEMP`- und `TMPDIR`-Pfade. Die PR-Workflows behalten den gepinnten Python-3.15.2-Vertrag. Im zentralen Revisions-Lock ändert sich ausschließlich die Framework-SHA; Paket- und Toolchain-Versionen sowie Testauswahl bleiben unverändert.
 
@@ -58,7 +59,7 @@ Die archivierten Reports dokumentieren ihre historischen Revisionen. Kein neuer 
 
 ## Bekannte Einschränkungen
 
-Die gezielten lokalen Prüfungen ersetzen nicht den vollständigen PR-CI-Lauf mit der gepinnten Toolchain. CI-Ergebnisse des aktuellen Commits gehören zu PR #462. Ein grünes Sonar-Ergebnis ist auf Wunsch des Benutzers keine Abschlussbedingung dieser Nachbesserung; Sonar-Workflows und -Prüfungen bleiben konfiguriert.
+Die gezielten lokalen Prüfungen ersetzen nicht den vollständigen PR-CI-Lauf mit der gepinnten Toolchain. CI-Ergebnisse des aktuellen Commits gehören zu PR #462. Laut neuestem Nutzerauftrag muss SonarQube Cloud für die aktuelle PR-Revision ein bestandenes Quality Gate sowie null neue Issues, akzeptierte Issues und Security Hotspots zeigen. Der separate Workflow Native target Sonar security bleibt außerhalb der Abschlussbedingung. Alle Sonar-Workflows bleiben konfiguriert.
 
 ## Verbleibende Risiken
 
@@ -66,7 +67,7 @@ Neue Laufzeitnachweise benötigen weiterhin erzeugte Berichte und Belege. Die No
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Für diese Archiv- und Orchestrierungskorrektur gab es keine vollständige lokale Runtime-Evidence-Prüfung und keine historische Runtime-Matrixkampagne. Matrixberichte wurden ausschließlich im temporären Prüfcheckout erzeugt. Sonar ist laut aktuellem Nutzerauftrag optional. Die obige Negativprüfung fehlender Ausgaben belegt deren Ablehnung, keinen abgeschlossenen Laufzeitlauf.
+Für diese Archiv- und Orchestrierungskorrektur gab es keine vollständige lokale Runtime-Evidence-Prüfung und keine historische Runtime-Matrixkampagne. Matrixberichte wurden ausschließlich im temporären Prüfcheckout erzeugt. Der aktuelle SonarQube-Cloud-Nachweis ist erforderlich; nur der separate native Sonar-Workflow bleibt optional. Die obige Negativprüfung fehlender Ausgaben belegt deren Ablehnung, keinen abgeschlossenen Laufzeitlauf.
 
 ## Finaler Diff- und Review-Status
 

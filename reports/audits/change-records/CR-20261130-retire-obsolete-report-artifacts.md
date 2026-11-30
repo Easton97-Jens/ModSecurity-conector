@@ -24,7 +24,7 @@ Use published Parent revision `0c8252d118b40afe680eab7f5cc88913568b8ba7` as the 
 
 The follow-up integrates Parent `master` at `009e06809f0893249f87e8ce818b18d3abd19542`, including Framework `9211c55c1f139e679537ba0dd92aafc1866f900d` from Framework PR #213. The merge preserves the newer documentation removals, historical-document moves and recent Change Records. Archived October records remain available at the immutable archive revision; links inside newly moved historical documents point there too.
 
-Current-head CI then identified one remaining orchestration defect: the quick-check action generated a partial matrix report tree before lint, which disabled archive recognition and required the missing capability catalog. Framework [PR #216](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/216) fixes this by running both existing matrix targets in a temporary exact-revision Connector clone, preserving the original checkout for quick checks. This Parent follow-up selects its remotely published commit `bf94aa7a73a0e893eeedfd5fd937452aa9f73576` without merging either repository's default branch.
+Current-head CI then identified one remaining orchestration defect: the quick-check action generated a partial matrix report tree before lint, which disabled archive recognition and required the missing capability catalog. Framework [PR #216](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/216) fixes this by running both existing matrix targets in a temporary exact-revision Connector clone, preserving the original checkout for quick checks. This Parent follow-up selects its remotely published commit `e967a2f7723c7fb99d0d35c59f49d23e868dcc7c` without merging either repository's default branch. That revision also consolidates one repeated Git argument to address the Framework's single SonarQube Cloud finding without changing command behavior.
 
 ## Changed files
 
@@ -45,6 +45,7 @@ The earlier run with Framework `b8c1f7d68818d6ec539de239950f332688deb9ca` failed
 - `sync-framework-component-versions.py --validate`, `--sync`, `--check` and `--verify-primary`: the exact published candidate and fixed Parent projections passed; all text changes outside the Change Record are exact Framework-SHA replacements.
 - `verify-framework-candidate-contract.py` before and after synchronization: passed with the retained MRTS and NGINX contracts.
 - Framework isolated matrix verification against Parent `7027395f18c5367b4f30cd37d8525506db9be2c2`: both unchanged Make targets passed, all ten expected outputs were byte-stable under one private run ID, and both original checkouts were unchanged. Eleven focused Framework tests and two existing archive integrity controls passed.
+- SonarQube Cloud on Parent `fedb0c63c62cca49e332d4044010d76085f62142`: all three C++17/20/23 project analyses passed their gates with zero new issues, accepted issues and security hotspots. The updated Framework selection requires fresh current-head verification again.
 
 These local checks used the available Python 3.12.14 via explicit `PYTHON`, `PYTHON_ENV_AUTO=0` and `SECURITY_TOOLS_AUTO=0`, with external `RUNNER_TEMP` and `TMPDIR`. The PR workflows retain the pinned Python 3.15.2 contract. The central revision lock changes only its Framework SHA; package/toolchain versions and test selection remain unchanged.
 
@@ -58,7 +59,7 @@ The archived reports document their historical revisions. No new local connector
 
 ## Known limitations
 
-Local focused checks do not replace the complete PR CI run with the pinned toolchain. Current-head CI results belong to PR #462. A green Sonar result is not an acceptance condition for this follow-up at the user's request; the Sonar workflows and checks remain configured.
+Local focused checks do not replace the complete PR CI run with the pinned toolchain. Current-head CI results belong to PR #462. The latest user request requires SonarQube Cloud to pass its Quality Gate with zero new issues, accepted issues and security hotspots for the current PR revision. The separate Native target Sonar security workflow remains outside the completion condition. All Sonar workflows remain configured.
 
 ## Remaining risks
 
@@ -66,7 +67,7 @@ New runtime evidence still requires materialized reports and receipts. The No-CR
 
 ## Checks not run and rationale
 
-No full local runtime-evidence validation or historical runtime matrix campaign was performed for this archive and orchestration correction. Matrix report generation ran only in the temporary verification checkout. Sonar is optional under the current user request. The strict missing-output negative check above validates rejection, not a completed runtime run.
+No full local runtime-evidence validation or historical runtime matrix campaign was performed for this archive and orchestration correction. Matrix report generation ran only in the temporary verification checkout. Current-head SonarQube Cloud readback is required; only the separate native Sonar workflow remains optional. The strict missing-output negative check above validates rejection, not a completed runtime run.
 
 ## Final diff and review status
 
