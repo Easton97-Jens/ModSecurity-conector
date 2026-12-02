@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Keep the readiness evidence stamp bound to the checked-out product sources.
 
 Each current readiness report carries one machine-readable stamp:
