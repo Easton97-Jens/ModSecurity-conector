@@ -52,7 +52,10 @@ def head_tree(root: Path, directory: str) -> str:
 def stamps(root: Path) -> dict[str, re.Match[str]]:
     found: dict[str, re.Match[str]] = {}
     for relative in REPORTS:
-        text = (root / relative).read_text(encoding="utf-8")
+        try:
+            text = (root / relative).read_text(encoding="utf-8")
+        except UnicodeDecodeError as error:
+            raise ValueError(f"{relative}: not valid UTF-8 ({error.reason})") from error
         matches = list(STAMP.finditer(text))
         if len(matches) != 1:
             raise ValueError(f"{relative}: expected exactly one readiness-evidence stamp, found {len(matches)}")
