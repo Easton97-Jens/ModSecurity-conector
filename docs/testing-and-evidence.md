@@ -52,6 +52,7 @@ HAProxy, Envoy, Traefik, or lighttpd in lowercase target form.
 | Explicit specialist aggregate candidate | <code>ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=&lt;run-id&gt; make full-lifecycle-all-connectors</code> | Produces candidate artifacts only |
 | Aggregate core validation | <code>NO_CRS_RUN_ID=&lt;run-id&gt; make check-six-connector-core-completion</code> | Reads finalized evidence for that run ID |
 | One configuration check | <code>make check-config-&lt;connector&gt;</code> | Does not send traffic |
+| Bounded fuzzing, on demand | <code>ON_DEMAND_TESTS=1 make check-common-http-header-fuzz</code>; <code>ON_DEMAND_TESTS=1 make check-connector-parser-fuzz</code> | The second target needs the pinned libModSecurity (<code>MODSECURITY_INCLUDE_DIR</code>, <code>MODSECURITY_LIB_DIR</code>) and fuzzes the authorization HTTP parser, the Traefik engine protocol and the SPOP payload decoders. <code>fuzz-common.yml</code> runs both daily. A pass covers the stated duration only, not the absence of defects |
 
 <code>NO_CRS_RUN_ID</code> is a filesystem-safe, non-secret identifier. It
 binds artifacts to one invocation; it is not a result label or a promotion
