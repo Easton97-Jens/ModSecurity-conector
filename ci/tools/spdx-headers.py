@@ -92,7 +92,10 @@ def process(root: Path, apply: bool) -> list[str]:
     problems: list[str] = []
     for relative in tracked_sources(root):
         path = root / relative
-        text = path.read_text(encoding="utf-8")
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError as error:
+            raise ValueError(f"{relative}: not valid UTF-8 ({error.reason})") from error
         shebang, body = split_shebang(text)
         header = expected_header(EXTENSIONS[path.suffix], derived.get(relative))
         if body.startswith(header):
