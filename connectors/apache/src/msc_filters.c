@@ -2294,10 +2294,11 @@ static apr_status_t apache_phase4_handle_intervention(msc_t *msr,
         return apache_send_precommit_terminal_error(msr, f, NULL, intervention);
     }
     msconnector_late_intervention_policy_init(&policy);
+    /* Common's UNSET default is OFF, so only an explicit or inherited Strict
+     * value can select the committed-response abort policy. */
     action = msconnector_late_intervention_resolve(&policy,
         msr->response.committed, msr->response.committed,
-        msc_config_effective_phase4_mode(&conf->common_config) ==
-        MSCONNECTOR_PHASE4_MODE_STRICT);
+        conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT);
     actual = apache_phase4_actual_action(action, wanted);
     if (action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)
     {
