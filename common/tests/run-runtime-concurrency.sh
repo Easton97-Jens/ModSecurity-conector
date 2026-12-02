@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
 # Build and run the Common Runtime concurrency harness (review item B1).
 #
 # Required: MODSECURITY_INCLUDE_DIR and MODSECURITY_LIB_DIR of the pinned
