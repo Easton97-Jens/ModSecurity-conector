@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/rule_merge.h"
 static int string_empty(const char *value) { return value == 0 || value[0] == '\0'; }
 static int remote_pair_requested(const char *key, const char *url) { return !string_empty(key) || !string_empty(url); }

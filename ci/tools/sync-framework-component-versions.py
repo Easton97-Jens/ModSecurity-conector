@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Synchronize fixed Parent component pins from approved Framework data.
 
 ``common.sh`` is never sourced or executed. The protected update workflow

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_DIRECTIVE_ADAPTER_H
 #define MSCONNECTOR_DIRECTIVE_ADAPTER_H
 

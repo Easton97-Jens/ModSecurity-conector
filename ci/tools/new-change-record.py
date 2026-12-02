@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Create canonical EN/DE Change Records, or check the record archive early."""
 
 from __future__ import annotations

@@ -95,6 +95,9 @@ jobs:
       - name: Verify configuration reference semantics
         if: ${{ !cancelled() }}
         run: python -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/documentation/check-connector-config-reference.py
+      - name: Check SPDX license headers of Parent sources
+        if: ${{ !cancelled() }}
+        run: python -P ci/tools/spdx-headers.py --check
       - name: Run lightweight lint
         run: |
           make setup-dev

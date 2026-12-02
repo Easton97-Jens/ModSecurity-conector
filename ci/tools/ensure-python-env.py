@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Provide the local Python environment for the current version contract.
 
 The root Makefile runs this helper before local Framework-delegated targets.

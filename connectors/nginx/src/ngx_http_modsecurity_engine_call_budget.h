@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Post-return elapsed budget, not a hard deadline or engine interruption. */
 #ifndef NGX_HTTP_MODSECURITY_ENGINE_CALL_BUDGET_H
 #define NGX_HTTP_MODSECURITY_ENGINE_CALL_BUDGET_H

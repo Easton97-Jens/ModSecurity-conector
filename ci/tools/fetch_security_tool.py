@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Download one checksum-verified CI security-tool release asset."""
 
 from __future__ import annotations

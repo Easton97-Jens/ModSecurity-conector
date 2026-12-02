@@ -1,4 +1,12 @@
 /*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Derived from ModSecurity-nginx
+ * (https://github.com/owasp-modsecurity/ModSecurity-nginx) and modified for
+ * ModSecurity-conector. Upstream notices below are retained; see
+ * licenses/nginx/ORIGIN.md and connectors/nginx/SOURCE_MAP.json.
+ */
+/*
  * ModSecurity connector for nginx, http://www.modsecurity.org/
  * Copyright (c) 2015 Trustwave Holdings, Inc. (http://www.trustwave.com/)
  *

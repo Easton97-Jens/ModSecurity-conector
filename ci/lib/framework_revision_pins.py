@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Read ordinary Framework pins and bind them to independently recorded Git objects."""
 
 from __future__ import annotations

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
 # Resolve a header/library pair for the native HAProxy HTX overlay.
 # Resolution order is explicit paths, pkg-config, then known distro paths.
 set -eu

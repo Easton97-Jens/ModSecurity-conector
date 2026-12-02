@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Enforce fixed Go dependency security floors without downgrading newer pins."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "metadata.h"
 
 static const msconnector_lighttpd_adapter_metadata lighttpd_metadata = {

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_STOCK_SIDECAR_H
 #define MSCONNECTOR_STOCK_SIDECAR_H
 

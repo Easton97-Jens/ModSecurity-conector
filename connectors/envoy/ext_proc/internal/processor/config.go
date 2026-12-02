@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Package processor contains the Envoy-specific ext_proc stream adapter.
 //
 // Envoy protobuf types remain connector-local. The libmodsecurity-tagged CGo

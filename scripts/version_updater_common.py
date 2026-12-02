@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Shared hardened mechanics for repository release-version updater scripts."""
 
 from __future__ import annotations

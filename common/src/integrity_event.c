@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/integrity_event.h"
 #include "msconnector/phase.h"
 #include "msconnector/event_protocol.h"

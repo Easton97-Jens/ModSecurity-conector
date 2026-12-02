@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "traefik_forwardauth_response_companion.h"
 #include "connectors/profile_registry.h"
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Invoke a fixed Framework tool authenticated by an explicit trusted Parent base.
 
 This source-integration entrypoint has no imports from either checkout. Protected

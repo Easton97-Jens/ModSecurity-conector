@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Package composite correlates request authorization with response inspection.
 //
 // It is deliberately independent of Envoy protobufs.  A transport adapter

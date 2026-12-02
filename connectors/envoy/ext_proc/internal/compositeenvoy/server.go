@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Package compositeenvoy contains the Envoy transport adapters for the
 // retained composite transaction.  ext_authz performs P1/P2 admission and
 // ext_proc performs only the later response phases.  The lease is carried in

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Provide the locked security tools in a run-private directory at run time.
 
 Local Make runs call this helper for `$RUNNER_TEMP/security-tools`, the

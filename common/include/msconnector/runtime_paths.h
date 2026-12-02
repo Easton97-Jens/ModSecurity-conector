@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_RUNTIME_PATHS_H
 #define MSCONNECTOR_RUNTIME_PATHS_H
 
