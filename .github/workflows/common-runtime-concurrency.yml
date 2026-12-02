@@ -47,9 +47,13 @@ jobs:
       - name: Prepare Framework dependencies
         run: make setup-dev
       - name: Provision the pinned libModSecurity
+        env:
+          ALLOW_RUNTIME_BUILDS: "1"
+          ALLOW_RUNTIME_DOWNLOADS: "1"
         run: |
           set -euo pipefail
-          report_root="$RUNNER_TEMP/runtime-component-reports"
+          # The default verified run root of prepare-runtime-components.
+          report_root="$RUNNER_TEMP/ModSecurity-conector-verified/build/runtime-component-reports"
           snapshot=$(sh modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/runtime/lifecycle/reserve-runtime-env-snapshot.sh "$report_root")
           RUNTIME_COMPONENT_TARGET=shared RUNTIME_REPORT_OUTPUT_ROOT="$report_root" \
             RUNTIME_COMPONENT_ENV_SNAPSHOT="$snapshot" make prepare-runtime-components

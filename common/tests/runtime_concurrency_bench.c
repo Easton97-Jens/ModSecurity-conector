@@ -17,7 +17,6 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "common/runtime/msconnector_runtime.h"
-#include "connectors/profile_registry.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -41,6 +40,13 @@ typedef struct worker {
     unsigned transactions;
     unsigned errors;
 } worker;
+
+/* A test-local profile keeps this Common harness independent of connector
+ * code: every phase runs directly in the calling host thread. */
+static const msconnector_transaction_profile bench_profile = {
+    9001U, "common-concurrency-bench", "common", "common-concurrency-bench",
+    MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 1, 1
+};
 
 static double now_seconds(void) {
     struct timespec value;
@@ -67,14 +73,16 @@ static int finish_allowed_response(msconnector_runtime_transaction *transaction,
     response.http_version = "HTTP/1.1";
     response.headers = headers;
     response.header_count = sizeof(headers) / sizeof(headers[0]);
-    return msconnector_runtime_transaction_process_response_headers(
-               transaction, &response, decision, error) &&
-           !decision->disruptive &&
-           msconnector_runtime_transaction_append_response_body_chunk(
-               transaction, body, sizeof(body) - 1U, error) &&
-           msconnector_runtime_transaction_finish_response_body(
-               transaction, decision, error) &&
-           !decision->disruptive;
+    if (!msconnector_runtime_transaction_process_response_headers(
+            transaction, &response, decision, error) || decision->disruptive) {
+        return 0;
+    }
+    if (!msconnector_runtime_transaction_append_response_body_chunk(
+            transaction, body, sizeof(body) - 1U, error)) {
+        return 0;
+    }
+    return msconnector_runtime_transaction_finish_response_body(
+               transaction, decision, error) && !decision->disruptive;
 }
 
 static int run_transaction(msconnector_runtime *runtime, request_kind kind) {
@@ -200,14 +208,11 @@ static msconnector_runtime *create_runtime(const char *config_path) {
     msconnector_runtime *runtime = NULL;
     char error[512];
 
-    if (!msconnector_runtime_create("traefik", config_path, &runtime, error, sizeof(error))) {
+    if (!msconnector_runtime_create("common", config_path, &runtime, error, sizeof(error))) {
         (void)fprintf(stderr, "runtime create: %s\n", error);
         return NULL;
     }
-    if (!msconnector_runtime_set_event_integration_mode(runtime,
-            "native-traefik-middleware") ||
-        !msconnector_runtime_set_transaction_profile(runtime,
-            msconnector_profile_registry_find("traefik-native-uds"))) {
+    if (!msconnector_runtime_set_transaction_profile(runtime, &bench_profile)) {
         (void)fprintf(stderr, "runtime profile selection failed\n");
         msconnector_runtime_destroy(&runtime);
         return NULL;

@@ -39,8 +39,10 @@ liegen Tests für Common-Code im Parent neben dem Code.
 
 ## Implementierungsentscheidung und Begründung
 
-- Der Harness nutzt nur die öffentliche Common-Runtime-API mit dem nativen
-  Traefik-Profil, wie die Überlappungsprobe im Framework.
+- Der Harness nutzt nur die öffentliche Common-Runtime-API und ein
+  testlokales Transaktionsprofil, in dem jede Phase direkt läuft. Er bindet
+  keinen Connector-Code ein, sodass `check-repository-architecture` `common/`
+  host-neutral hält.
 - Der Durchsatz wird in der Schrittzusammenfassung gemeldet, nicht geprüft:
   geteilte CI-Runner schwanken zu stark für eine stabile Schwelle.
 - ThreadSanitizer führt denselben Harness mit bis zu vier Threads und aktivem
@@ -81,6 +83,8 @@ aus dem Codex-Cache, gcc und clang auf einem Host mit 16 CPUs.
 | Mutation: Event-Sperre in einer run-privaten Kopie entfernt, derselbe TSan-Lauf | Exit 66, `ThreadSanitizer: data race … in emit_integrity_chained_event_locked` |
 | `THREADS=4 rtk make test-common-runtime-concurrency` (final, mit Aufwärmen) | Exit 0; Benchmark-Speedup 1,95 (2), 2,81 (3), 2,61 (4); TSan ohne Race; Ketten mit 2200 und 440 Events; Schrittzusammenfassung geschrieben |
 | `shellcheck common/tests/run-runtime-concurrency.sh` | bestanden |
+| `rtk make check-repository-architecture` (nach Entfernen des Connector-Includes) | bestanden |
+| SonarQube-Cloud-Befunde `shell:S131`, `shell:S7679` (2) und `c:S1764` aus dem ersten Pull-Request-Lauf | in einem Folge-Commit behoben |
 | `rtk make check-ci-security-contract` | bestanden |
 | `lint_workflows.py`, `zizmor --offline` auf dem neuen Workflow | bestanden, keine Befunde |
 | `run-active-tests.py --check` und die `lint.yml`-Gruppen (inventory, supply-chain, common, protocol) | bestanden (23 Ausführungen) |

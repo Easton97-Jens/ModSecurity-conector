@@ -33,7 +33,7 @@ case "$mode" in all|bench|tsan) ;; *) fail "MODE must be all, bench or tsan" ;; 
 [ -f "$MODSECURITY_INCLUDE_DIR/modsecurity/modsecurity.h" ] || fail "missing libModSecurity headers"
 [ -f "$MODSECURITY_LIB_DIR/libmodsecurity.so" ] || fail "missing libmodsecurity.so"
 case "$output_root" in /*) ;; *) fail "OUTPUT_ROOT (or RUNNER_TEMP) must be an absolute path" ;; esac
-case "$output_root/" in "$repo_root"/*) fail "OUTPUT_ROOT must be outside the checkout" ;; esac
+case "$output_root/" in "$repo_root"/*) fail "OUTPUT_ROOT must be outside the checkout" ;; *) : ;; esac
 
 run_root=$(mktemp -d "$output_root/runtime-concurrency.XXXXXX")
 rules="$run_root/rules.conf"
@@ -47,7 +47,7 @@ SecRule ARGS "@rx (?i)select.+from" "id:1003,phase:2,deny,status:403,nolog"
 SecRule RESPONSE_BODY "@contains never-present-marker" "id:1004,phase:4,pass,nolog"
 RULES
 
-sources="$repo_root/common/runtime/msconnector_runtime.c $repo_root/connectors/profile_registry.c"
+sources="$repo_root/common/runtime/msconnector_runtime.c"
 for source in "$repo_root"/common/src/*.c; do
     sources="$sources $source"
 done
@@ -77,7 +77,9 @@ build() {
 }
 
 verify_chain() {
-    python3 -I - "$1" "$2" <<'PY'
+    events_file=$1
+    minimum_events=$2
+    python3 -I - "$events_file" "$minimum_events" <<'PY'
 import json, sys
 path, minimum = sys.argv[1], int(sys.argv[2])
 previous = 0

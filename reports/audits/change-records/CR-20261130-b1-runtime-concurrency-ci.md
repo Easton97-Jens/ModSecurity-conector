@@ -38,8 +38,9 @@ Parent next to the code.
 
 ## Implementation decision and rationale
 
-- The harness uses only the public Common Runtime API with the Traefik native
-  profile, as the Framework overlap probe does.
+- The harness uses only the public Common Runtime API and a test-local
+  transaction profile with every phase direct. It includes no connector code,
+  so `check-repository-architecture` keeps `common/` host-neutral.
 - Throughput is reported in the step summary, not asserted: shared CI runners
   vary too much for a stable threshold.
 - ThreadSanitizer runs the same harness with up to four threads and the event
@@ -79,6 +80,8 @@ from the Codex cache, gcc and clang on a 16-CPU host.
 | Mutation: event lock removed in a run-private copy, same TSan run | exit 66, `ThreadSanitizer: data race … in emit_integrity_chained_event_locked` |
 | `THREADS=4 rtk make test-common-runtime-concurrency` (final, with warm-up) | exit 0; bench speedup 1.95 (2), 2.81 (3), 2.61 (4); TSan no race; chains of 2200 and 440 events; step summary written |
 | `shellcheck common/tests/run-runtime-concurrency.sh` | passed |
+| `rtk make check-repository-architecture` (after removing the connector include) | passed |
+| SonarQube Cloud findings `shell:S131`, `shell:S7679` (2) and `c:S1764` from the first pull request run | fixed in a follow-up commit |
 | `rtk make check-ci-security-contract` | passed |
 | `lint_workflows.py`, `zizmor --offline` on the new workflow | passed, no findings |
 | `run-active-tests.py --check` and the `lint.yml` groups (inventory, supply-chain, common, protocol) | passed (23 executions) |
