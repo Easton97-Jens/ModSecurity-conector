@@ -234,6 +234,16 @@ int msconnector_runtime_transaction_begin_request_stream_with_trusted_provenance
     msconnector_runtime_transaction **out, msconnector_decision *decision,
     msconnector_error *error);
 
+/* Trusted operator run identity only, never HTTP headers. The nonempty ASCII
+ * token is at most 128 bytes and is deep-copied before native P1. This API
+ * supplies no transport-case or connection identity; those event fields remain
+ * absent. Use the full provenance API when the adapter owns those facts. */
+int msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id(
+    msconnector_runtime *runtime, const msconnector_request *request,
+    const char *host_request_id, const char *run_id,
+    msconnector_runtime_transaction **out, msconnector_decision *decision,
+    msconnector_error *error);
+
 int msconnector_runtime_transaction_begin(
     msconnector_runtime *runtime,
     const msconnector_request *request,

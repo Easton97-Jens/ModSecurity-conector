@@ -76,6 +76,8 @@ typedef struct traefik_engine_response_input {
 
 typedef struct traefik_engine_service {
     msconnector_runtime *runtime;
+    /* Operator-owned run provenance; never populated from a BEGIN payload. */
+    char run_id[MSCONNECTOR_RUNTIME_PROVENANCE_TEXT_SIZE];
     /* Each session is owned by one worker. Shared runtime events synchronize
      * inside Common; this gate covers worker admission and final teardown. */
     pthread_mutex_t worker_lock;
@@ -943,9 +945,15 @@ static int traefik_engine_handle_begin(traefik_engine_session *session,
         *result_code = TRAEFIK_ENGINE_PROTOCOL_RESULT_INTERNAL;
         return -1;
     }
-    success = msconnector_runtime_transaction_begin_request_stream(service->runtime,
-        &input.request, input.host_request_id, &session->transaction, decision,
-        &error);
+    if (service->run_id[0] != '\0') {
+        success = msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id(
+            service->runtime, &input.request, input.host_request_id, service->run_id,
+            &session->transaction, decision, &error);
+    } else {
+        success = msconnector_runtime_transaction_begin_request_stream(service->runtime,
+            &input.request, input.host_request_id, &session->transaction, decision,
+            &error);
+    }
     traefik_engine_request_input_free(&input);
     if (success != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
@@ -2128,8 +2136,29 @@ static int traefik_engine_complete_service(traefik_engine_service *service,
     return status;
 }
 
+static int traefik_engine_valid_run_id(const char *value)
+{
+    if (value == NULL || value[0] == '\0') {
+        return 0;
+    }
+    for (size_t index = 0U; index < MSCONNECTOR_RUNTIME_PROVENANCE_TEXT_SIZE;
+            ++index) {
+        const unsigned char character = (unsigned char)value[index];
+        if (character == 0U) {
+            return 1;
+        }
+        if (!((character >= 'a' && character <= 'z') ||
+                (character >= 'A' && character <= 'Z') ||
+                (character >= '0' && character <= '9') || character == '_' ||
+                character == '-' || character == '.' || character == ':')) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
 static int traefik_engine_serve(const char *config_path, const char *socket_path,
-    size_t max_connections, size_t max_workers)
+    size_t max_connections, size_t max_workers, const char *run_id)
 {
     traefik_engine_service *service;
     char error[256];
@@ -2139,10 +2168,16 @@ static int traefik_engine_serve(const char *config_path, const char *socket_path
     traefik_engine_socket_identity listener_identity;
     const char *failure_stage = "initialization";
 
+    if (run_id != NULL && !traefik_engine_valid_run_id(run_id)) {
+        return 1;
+    }
     service = traefik_engine_create_service_state(config_path, socket_path,
         max_workers);
     if (service == NULL) {
         return 1;
+    }
+    if (run_id != NULL) {
+        memcpy(service->run_id, run_id, strlen(run_id) + 1U);
     }
     memset(error, 0, sizeof(error));
     memset(&listener_identity, 0, sizeof(listener_identity));
@@ -2195,13 +2230,14 @@ static void traefik_engine_usage(const char *program)
     (void)fprintf(stderr,
         "usage: %s --check-config --config PATH | "
         "--serve --config PATH --socket PATH [--max-connections N] "
-        "[--max-workers N]\n",
+        "[--max-workers N] [--run-id TOKEN]\n",
         program == NULL ? "traefik-engine-service" : program);
 }
 
 typedef struct traefik_engine_cli_options {
     const char *config_path;
     const char *socket_path;
+    const char *run_id;
     size_t max_connections;
     size_t max_workers;
     int serve;
@@ -2246,7 +2282,11 @@ static int traefik_engine_parse_cli_value(int argc, char **argv, int index,
         options->config_path = value;
     } else if (strcmp(argument, "--socket") == 0) {
         options->socket_path = value;
-
+    } else if (strcmp(argument, "--run-id") == 0) {
+        if (options->run_id != NULL || !traefik_engine_valid_run_id(value)) {
+            return 0;
+        }
+        options->run_id = value;
     } else if (strcmp(argument, "--max-connections") == 0) {
         if (!traefik_engine_parse_positive_size(value, &options->max_connections)) {
             return 0;
@@ -2290,7 +2330,7 @@ static int traefik_engine_dispatch_cli(const char *program,
         return 2;
     }
     if (options->check_config && !options->serve && options->config_path != NULL &&
-        options->socket_path == NULL) {
+        options->socket_path == NULL && options->run_id == NULL) {
         if (!traefik_engine_check_config(options->config_path)) {
             (void)fprintf(stderr, "traefik_engine_config_check=fail\n");
             return 1;
@@ -2301,7 +2341,8 @@ static int traefik_engine_dispatch_cli(const char *program,
     if (options->serve && !options->check_config && options->config_path != NULL &&
         options->socket_path != NULL) {
         if (traefik_engine_serve(options->config_path, options->socket_path,
-                options->max_connections, options->max_workers) != 0) {
+                options->max_connections, options->max_workers,
+                options->run_id) != 0) {
             (void)fprintf(stderr, "traefik_engine_service=fail\n");
             return 1;
         }

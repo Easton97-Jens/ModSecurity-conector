@@ -112,3 +112,21 @@ Vor der Wertung eines Ergebnisses als Implementierungs- oder Runtime-Claim die
 [Common-Architektur](../docs/architecture.de.md), den
 [Testing-Guide](../docs/testing-and-evidence.de.md) und den
 [Evidence-Guide](../docs/testing-and-evidence.de.md) verwenden.
+
+## Vertrauenswürdige Laufidentität
+
+`msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id`
+akzeptiert ein betreibereigenes Lauftoken mit 1–128 ASCII-Zeichen aus
+`[A-Za-z0-9._:-]`. Fehlende oder ungültige Werte werden vor nativem P1
+abgewiesen; das Token wird vor dem ersten nativen Callback tief kopiert. Die
+API liefert laufgebundene Phasenabschlussereignisse und Ereignisse nach
+tatsächlichem Cleanup, ohne `transport_case_id` oder `connection_id` zu
+befüllen. Sie belegt weder physischen Transport noch einen Testfall. Niemals
+einen HTTP-Header oder ein anderes unvertrauenswürdiges Requestfeld in dieses
+Argument übernehmen.
+
+Die vorhandenen `*_with_trusted_provenance`-APIs behalten ihren vollständigen
+Vertrag: Lauf-, Transportfall- und Verbindungskennung müssen sämtlich nichtleere
+gültige Tokens sein; Verbindungswiederverwendung muss der Adapter unabhängig
+feststellen. Die gewöhnlichen Begin-APIs behalten ihr bisheriges Verhalten ohne
+Laufmetadaten.
