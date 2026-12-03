@@ -92,12 +92,11 @@ prepare-lighttpd-stock-artifact-review:
 	@test -n "$(MODSECURITY_LIB_DIR)" || { echo "FAIL: explicit libModSecurity SDK directory is required" >&2; exit 2; }
 	@$(MAKE) build-lighttpd-stock-sidecar
 	@mkdir -m 700 -- "$(BUILD_ROOT)/stock-review-test-artifacts" || { echo "FAIL: smoke root must be new" >&2; exit 2; }
-	@framework_revision=$$(git -C "$(FRAMEWORK_ROOT)" rev-parse HEAD) || exit $$?; \
-	test_manifest=$$(FRAMEWORK_REVISION="$$framework_revision" $(PYTHON) -P -m connector_suite.adapters.lighttpd.build.build_runtime_begin_smoke \
+	@test_manifest=$$($(PYTHON) -P -m connector_suite.adapters.lighttpd.build.build_runtime_begin_smoke \
 		--sidecar-binary "$(BUILD_ROOT)/lighttpd-stock-sidecar/lighttpd-stock-sidecar" \
 		--output-root "$(BUILD_ROOT)/stock-review-test-artifacts") || exit $$?; \
 	resolved_sdk=$$(realpath -e -- "$(MODSECURITY_LIB_DIR)/libmodsecurity.so") || exit $$?; \
-	FRAMEWORK_REVISION="$$framework_revision" $(PYTHON) -P -m connector_suite.adapters.lighttpd.build.prepare_stock_artifact_review \
+	$(PYTHON) -P -m connector_suite.adapters.lighttpd.build.prepare_stock_artifact_review \
 		--sidecar-binary "$(BUILD_ROOT)/lighttpd-stock-sidecar/lighttpd-stock-sidecar" \
 		--stock-binary "$(STOCK_LIGHTTPD_BIN)" \
 		--stock-module-dir "$(STOCK_LIGHTTPD_MODULE_DIR)" \
