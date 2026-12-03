@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
 # Build the repository-owned native HTX observer overlay into an isolated
 # version-contract-selected HAProxy worktree. It never mutates the source tree.
 set -eu

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/resource_limits.h"
 #include "msconnector/limits.h"
 

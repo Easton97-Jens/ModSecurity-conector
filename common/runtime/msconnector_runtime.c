@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #if !defined(_WIN32) && !defined(_DEFAULT_SOURCE)
 #define _DEFAULT_SOURCE
 #endif
@@ -36,6 +37,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <pthread.h>
 #include <sched.h>
 #include <stdio.h>
@@ -3809,6 +3811,97 @@ void msconnector_runtime_response_companion_registry_init(
     }
 }
 
+#define RESPONSE_COMPANION_EXHAUSTION_LOG_INTERVAL_MS 1000U
+
+typedef struct response_companion_exhaustion_report {
+    int emit;
+    int pending_limit;
+    size_t pending;
+    size_t occupied;
+    uint64_t pending_limit_rejections;
+    uint64_t total_limit_rejections;
+    uint64_t suppressed;
+} response_companion_exhaustion_report;
+
+/* Count one rejected handoff and decide, under the registry lock, whether
+ * this rejection may write the rate-limited diagnostic line. */
+static void response_companion_record_exhaustion_locked(
+    msconnector_runtime_response_companion_registry *registry,
+    uint64_t now_ms,
+    size_t pending,
+    size_t occupied,
+    response_companion_exhaustion_report *report) {
+    memset(report, 0, sizeof(*report));
+    report->pending_limit =
+        pending >= MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
+    if (report->pending_limit) {
+        ++registry->pending_limit_rejections;
+    } else {
+        ++registry->total_limit_rejections;
+    }
+    report->pending = pending;
+    report->occupied = occupied;
+    report->pending_limit_rejections = registry->pending_limit_rejections;
+    report->total_limit_rejections = registry->total_limit_rejections;
+    if (registry->exhaustion_logged &&
+        now_ms - registry->last_exhaustion_log_ms <
+            RESPONSE_COMPANION_EXHAUSTION_LOG_INTERVAL_MS) {
+        ++registry->suppressed_exhaustion_logs;
+        return;
+    }
+    report->emit = 1;
+    report->suppressed = registry->suppressed_exhaustion_logs;
+    registry->suppressed_exhaustion_logs = 0U;
+    registry->last_exhaustion_log_ms = now_ms;
+    registry->exhaustion_logged = 1;
+}
+
+/* Written after the registry lock is released; it carries counts only. */
+static void response_companion_log_exhaustion(
+    const response_companion_exhaustion_report *report) {
+    if (!report->emit) {
+        return;
+    }
+    (void)fprintf(stderr,
+        "msconnector warning: response companion capacity exhausted: "
+        "limit=%s pending=%zu/%u occupied=%zu/%u "
+        "pending_limit_rejections=%" PRIu64 " total_limit_rejections=%" PRIu64
+        " suppressed=%" PRIu64 "\n",
+        report->pending_limit ? "pending" : "total",
+        report->pending, MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY,
+        report->occupied,
+        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY,
+        report->pending_limit_rejections, report->total_limit_rejections,
+        report->suppressed);
+}
+
+int msconnector_runtime_response_companion_registry_stats(
+    msconnector_runtime_response_companion_registry *registry,
+    msconnector_runtime_response_companion_stats *stats) {
+    if (registry == NULL || stats == NULL) {
+        return 0;
+    }
+    memset(stats, 0, sizeof(*stats));
+    stats->pending_capacity = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
+    stats->total_capacity = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
+    response_companion_registry_lock(registry);
+    for (size_t index = 0U;
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
+        const msconnector_runtime_response_companion_entry *entry =
+            &registry->entries[index];
+        if (entry->occupied) {
+            ++stats->occupied;
+            if (!entry->transport_claimed) {
+                ++stats->pending;
+            }
+        }
+    }
+    stats->pending_limit_rejections = registry->pending_limit_rejections;
+    stats->total_limit_rejections = registry->total_limit_rejections;
+    response_companion_registry_unlock(registry);
+    return 1;
+}
+
 int msconnector_runtime_response_companion_handoff_with_handle(
     msconnector_runtime_response_companion_registry *registry,
     msconnector_runtime_transaction *transaction,
@@ -3818,6 +3911,7 @@ int msconnector_runtime_response_companion_handoff_with_handle(
     const msconnector_transaction_profile *profile;
     size_t free_index = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
     size_t pending_count = 0U;
+    size_t occupied_count = 0U;
     uint64_t now_ms;
     char generated_handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE];
 
@@ -3878,6 +3972,7 @@ int msconnector_runtime_response_companion_handoff_with_handle(
             }
             continue;
         }
+        ++occupied_count;
         if (!entry->transport_claimed) {
             ++pending_count;
         }
@@ -3900,8 +3995,12 @@ int msconnector_runtime_response_companion_handoff_with_handle(
      * capability has space to become an active session. */
     if (pending_count >= MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY ||
         free_index == MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY) {
+        response_companion_exhaustion_report report;
+        response_companion_record_exhaustion_locked(registry, now_ms,
+            pending_count, occupied_count, &report);
         response_companion_registry_unlock(registry);
         msconnector_secure_zero(generated_handle, sizeof(generated_handle));
+        response_companion_log_exhaustion(&report);
         return runtime_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
             "response companion registry capacity is exhausted", "runtime");
     }

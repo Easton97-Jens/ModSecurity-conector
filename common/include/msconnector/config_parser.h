@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_CONFIG_PARSER_H
 #define MSCONNECTOR_CONFIG_PARSER_H
 #include "msconnector/options.h"

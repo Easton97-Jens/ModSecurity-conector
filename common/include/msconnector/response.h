@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_RESPONSE_H
 #define MSCONNECTOR_RESPONSE_H
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Read exact setup-action references from the reviewed canonical lock block."""
 
 from __future__ import annotations

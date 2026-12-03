@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Authenticate the small Parent-to-Framework bridge under the exact-Base gate."""
 import hashlib
 import os

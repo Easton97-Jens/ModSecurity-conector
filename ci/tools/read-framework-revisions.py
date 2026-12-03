@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Emit ordinary revision pins only after exact-checkout provenance verification."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_LIFECYCLE_STATUS_H
 #define MSCONNECTOR_LIFECYCLE_STATUS_H
 #ifdef __cplusplus

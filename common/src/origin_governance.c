@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/origin_governance.h"
 #include <string.h>
 static int nonempty(const char *v) { return v != 0 && v[0] != '\0'; }

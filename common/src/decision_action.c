@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/decision_action.h"
 
 const char *msconnector_decision_action_name(msconnector_decision_action action) {

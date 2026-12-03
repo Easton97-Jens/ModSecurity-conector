@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_RESPONSE_HELPERS_H
 #define MSCONNECTOR_RESPONSE_HELPERS_H
 #include "msconnector/response.h"

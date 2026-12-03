@@ -128,6 +128,20 @@ Reserve für Claim- und Cleanup-Verkehr. Der generische Backend-Listener behält
 sein separates Limit von 64 Workern. Diese begrenzten Budgets können bei
 anhaltender Überlast weiterhin Anfragen abweisen; die Zulassung ist fail-closed.
 
+Jede abgewiesene Übergabe erhöht genau einen Registry-Zähler:
+<code>pending_limit_rejections</code>, wenn 64 Übergaben ausstehen, sonst
+<code>total_limit_rejections</code>, wenn alle 128 Plätze belegt sind.
+Fehlercode und Fehlermeldung bleiben unverändert. Die Runtime schreibt außerdem
+höchstens eine Zeile pro Sekunde und Registry nach <code>stderr</code>, zum
+Beispiel
+<code>msconnector warning: response companion capacity exhausted: limit=pending pending=64/64 occupied=64/128 pending_limit_rejections=1 total_limit_rejections=0 suppressed=0</code>.
+<code>suppressed</code> zählt die Abweisungen, deren Zeile seit der vorherigen
+Zeile zurückgehalten wurde. Die Zeile enthält nur Zählwerte, niemals
+Request-Daten oder Handles.
+<code>msconnector_runtime_response_companion_registry_stats()</code> liefert die
+aktuelle Belegung und beide Zähler für Monitoring-Anbindungen. Die Kapazitäten
+selbst bleiben fest.
+
 Die Registry erzeugt beim Handoff ein zufälliges opaques Handle und erlaubt
 genau einen Claim. Kanonische Transaktions-IDs und Handles werden gegen
 sämtliche ausstehenden und aktiven Ownership-Zustände geprüft. Eine monotone

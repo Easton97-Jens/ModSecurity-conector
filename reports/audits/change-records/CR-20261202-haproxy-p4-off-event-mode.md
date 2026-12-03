@@ -55,3 +55,9 @@ The complete active suite and local manual Sonar scan are not claimed. The user 
 ## Final diff and review status
 
 The diff is restricted to the HAProxy HTX event label and companion documentation. An independent focused security review found no material weakening; native compile and host retest remain pending.
+
+## Master integration preparation, 2026-12-03
+
+The PR branch was merged forward with Parent master `7c498c19b16e280bb7973491a25339b2e3f56f49` without rewriting published history. Git resolved the merge without conflicts. The final product diff against that master remains this event-label fix, the HAProxy EN/DE README pair and this Change Record pair; the current master SPDX header is preserved. The Framework gitlink is the unchanged master pin `3d7ac0666e924a1cb36118b3efa6a1e93e48c3be`.
+
+Repository-native `check-haproxy-common-adoption`, `check-haproxy-c-standard-wiring`, `check-haproxy-htx-overlay`, `check-bilingual-docs`, `check-doc-links` and `git diff --check` were rerun with the explicit pinned Framework path. These checks cover source wiring and documentation; a new runtime result is not claimed for the merged Parent head. Current-head CI, SonarQubeCloud Quality Gate and zero new open issues remain required before merging PR #488.

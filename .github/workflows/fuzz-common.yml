@@ -1,9 +1,9 @@
-name: Common HTTP header fuzzing
+name: Common and connector parser fuzzing
 
 on:
   workflow_dispatch:
   schedule:
-    # Daily bounded run of the pinned Framework fuzz target on the default branch.
+    # Daily bounded run of the pinned Framework fuzz targets on the default branch.
     - cron: "23 4 * * *"
 
 permissions: {}
@@ -43,5 +43,70 @@ jobs:
           else
             status=$?
             echo "::error::Common HTTP header fuzz test failed (exit $status). See the Change Record for the local command."
+            exit "$status"
+          fi
+
+  connector-parser-fuzz:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Connector and its pinned Framework
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          submodules: true
+          persist-credentials: false
+      - name: Set up the pinned Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+      - name: Prepare Framework dependencies
+        run: make setup-dev
+      - name: Provision the pinned libModSecurity
+        env:
+          ALLOW_RUNTIME_BUILDS: "1"
+          ALLOW_RUNTIME_DOWNLOADS: "1"
+        run: |
+          set -euo pipefail
+          # The default verified run root of prepare-runtime-components.
+          report_root="$RUNNER_TEMP/ModSecurity-conector-verified/build/runtime-component-reports"
+          snapshot=$(sh modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/runtime/lifecycle/reserve-runtime-env-snapshot.sh "$report_root")
+          RUNTIME_COMPONENT_TARGET=shared RUNTIME_REPORT_OUTPUT_ROOT="$report_root" \
+            RUNTIME_COMPONENT_ENV_SNAPSHOT="$snapshot" make prepare-runtime-components
+          test -s "$snapshot"
+          # shellcheck disable=SC1090
+          source "$snapshot"
+          : "${MODSECURITY_INCLUDE_DIR:?pinned libModSecurity headers unavailable}"
+          : "${MODSECURITY_LIB_DIR:?pinned libModSecurity library unavailable}"
+          for runtime_path in "$MODSECURITY_INCLUDE_DIR" "$MODSECURITY_LIB_DIR"; do
+            case "$runtime_path" in
+              /*[[:cntrl:]]*|[!/]*) echo "FAIL: libModSecurity paths must be absolute single lines" >&2; exit 1 ;;
+              *) : ;;
+            esac
+          done
+          {
+            echo "MODSECURITY_INCLUDE_DIR=$MODSECURITY_INCLUDE_DIR"
+            echo "MODSECURITY_LIB_DIR=$MODSECURITY_LIB_DIR"
+          } >> "$GITHUB_ENV"
+      - name: Run the bounded parser fuzz campaign
+        run: |
+          set -euo pipefail
+          command -v clang >/dev/null
+          run_root=$(mktemp -d "$RUNNER_TEMP/connector-parser-fuzz.XXXXXX")
+          if make -C "$GITHUB_WORKSPACE" ON_DEMAND_TESTS=1 FUZZ_SECONDS=60 \
+            BUILD_ROOT="$run_root/build" check-connector-parser-fuzz > "$run_root/fuzz.log" 2>&1; then
+            grep -E '^connector_parser_fuzz: ' "$run_root/fuzz.log"
+          else
+            status=$?
+            grep -E '^connector_parser_fuzz: |ERROR: |SUMMARY: ' "$run_root/fuzz.log" | head -n 40 || true
+            echo "::error::Connector parser fuzz campaign failed (exit $status)."
             exit "$status"
           fi

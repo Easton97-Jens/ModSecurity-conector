@@ -76,6 +76,20 @@ framework-native-selftest:
 framework-go-test:
 	@$(PYTHON) -P "$(TEST_ROOT)/connector_native_tests/go_invoke.py"
 
+# Common Runtime concurrency benchmark and ThreadSanitizer run (common/tests).
+# Requires MODSECURITY_INCLUDE_DIR/MODSECURITY_LIB_DIR of the pinned build and an
+# absolute OUTPUT_ROOT or RUNNER_TEMP outside the checkout.
+.PHONY: test-common-runtime-concurrency
+test-common-runtime-concurrency:
+	@sh "$(CONNECTOR_ROOT)/common/tests/run-runtime-concurrency.sh"
+
+# Common unit tests (common/tests): response companion capacity (B5) and the
+# authorization request parser (B10), each in a plain and an ASan/UBSan build.
+# Same requirements as test-common-runtime-concurrency.
+.PHONY: test-common-unit
+test-common-unit:
+	@sh "$(CONNECTOR_ROOT)/common/tests/run-unit-tests.sh"
+
 # Test/check targets share one implementation in the pinned Framework.
 %: FORCE
 	@test -f "$(TEST_ROOT)/connector_suite/connector.mk" || { echo "BLOCKED: pinned Framework connector suite is missing" >&2; exit 77; }

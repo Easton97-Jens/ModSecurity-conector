@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_NGINX_METADATA_H
 #define MSCONNECTOR_NGINX_METADATA_H
 

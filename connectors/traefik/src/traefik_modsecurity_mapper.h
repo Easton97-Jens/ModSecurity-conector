@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef TRAEFIK_MODSECURITY_MAPPER_H
 #define TRAEFIK_MODSECURITY_MAPPER_H
 

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "haproxy_spop_response_companion_backend.h"
 
 #include <errno.h>

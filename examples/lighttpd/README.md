@@ -140,6 +140,18 @@ Stock admits `phase4_mode=strict` and can close the client connection. A fixed
 Verify a Strict outcome by correlating the rule, host action, delivered byte
 count and client completion.
 
+## Stock sidecar framing <a id="stock-sidecar-framing"></a>
+
+The Stock sidecar accepts one HTTP/1.1 exchange per client connection and
+supports identity framing only. A request body needs a valid `Content-Length`.
+A response body uses its `Content-Length` or, when that field is absent, ends
+at a clean upstream EOF. A client request with `Transfer-Encoding` or an
+upgrade is answered with `400`. A backend response with
+`Transfer-Encoding: chunked`, an upgrade or `101` is not forwarded; the client
+receives `502`. Configure the private backend behind the Stock sidecar to send
+identity bodies. The [sidecar notes](../../connectors/lighttpd/stock_sidecar/README.md)
+list every accepted and rejected field.
+
 ## Related material
 
 - [lighttpd connector guide](../../connectors/lighttpd/README.md)

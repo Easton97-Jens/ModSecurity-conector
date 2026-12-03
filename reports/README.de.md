@@ -14,11 +14,39 @@ nicht die lauflokalen Artefakte, aus denen ein Claim validiert wurde.
 | Konfigurationsinventar | [connector-configuration-inventory.json](connector-configuration-inventory.json) | Generiertes quellenbasiertes Inventar für Connector-, Common-Runtime- und Engine-Optionen. |
 | Historische Testberichte | [testing/ARCHIVE.de.md](testing/ARCHIVE.de.md) | Archivierte Ausgaben mit ihren jeweiligen Quellrevisionen. |
 
-Die bisherigen Dateien unter `testing/generated/` sind als historische Berichte verlinkt. Die Versionen im Archiv dokumentieren ihre jeweiligen Quellrevisionen. Bei einem neuen Berichtslauf verwenden die Generatoren diesen Ausgabepfad.
+Die bisherigen Dateien unter `testing/generated/` sind als historische Berichte verlinkt. Die Versionen im Archiv dokumentieren ihre jeweiligen Quellrevisionen.
+
+Erzeugte Testmatrix- und Laufzeitberichte werden nicht committet. Das
+Repository ändert sich schneller, als ein erzeugter Stand aktuell bleibt. Ein
+lokaler Generatorlauf schreibt weiterhin `testing/generated/`,
+`testing/test-coverage-overview*.md` und
+`testing/runtime-validation-snapshot.json`; `.gitignore` hält diese Ausgaben
+aus Commits heraus. Der Framework-Check `check-connector-test-matrix.py`
+erzeugt sie in einem privaten Klon und belegt so, dass die Erzeugung weiter
+funktioniert.
 
 Konfigurationsinventar und die zugehörigen Beispielreferenzen mit
 `make generate-connector-config-reference` neu erzeugen; Source-/
 Dokumentationsparität mit `make check-connector-config-reference` prüfen.
+
+## Ein Record pro Pull Request
+
+Ein Pull Request fügt `reports/` höchstens einen Bericht hinzu: seinen Change
+Record in `audits/change-records/`, benannt `CR-<JJJJMMTT>-<thema>.md` mit der
+deutschen Fassung `.de.md`. Beide Sprachfassungen sind ein Record. Spätere
+Commits, Review-Runden und CI- oder SonarQube-Cloud-Ergebnisse desselben Pull
+Requests aktualisieren diesen Record. Sie fügen keinen zweiten Record, kein
+Audit und keine Evidence-Datei hinzu. Rohlogs und Laufnachweise bleiben in
+CI-Artefakten oder im Run-Root; der Record verweist darauf.
+
+## Archivierung nach sieben Tagen
+
+Ein Bericht, dessen letzte Änderung auf `master` länger als sieben Tage
+zurückliegt, wird aus dem Baum entfernt. Der
+[Change-Record-Index](audits/change-records/README.de.md) nennt die Revision,
+die ihn noch enthält. Dateien, die aktive Checks lesen, behalten ihren Pfad:
+`current/`, das Konfigurationsinventar, das Architektur- und Evidence-Audit
+und die unten genannten historischen Audit-Eingaben.
 
 <a id="historische-i12-nachweise"></a>
 

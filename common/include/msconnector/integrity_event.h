@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_INTEGRITY_EVENT_H
 #define MSCONNECTOR_INTEGRITY_EVENT_H
 

@@ -55,3 +55,9 @@ Die vollständige aktive Suite und der lokale manuelle Sonar-Scan werden nicht b
 ## Finaler Diff- und Review-Status
 
 Der Diff ist auf das HAProxy-HTX-Eventlabel und die Begleitdokumentation beschränkt. Ein unabhängiger fokussierter Security-Review fand keine materielle Abschwächung; native Kompilierung und Host-Retest stehen noch aus.
+
+## Vorbereitung der Master-Integration, 2026-12-03
+
+Der PR-Zweig wurde ohne Umschreiben veröffentlichter Historie mit Parent-master `7c498c19b16e280bb7973491a25339b2e3f56f49` zusammengeführt. Git löste den Merge konfliktfrei. Der finale Produktdiff gegen diesen master bleibt auf den Eventlabel-Fix, das EN/DE-README-Paar von HAProxy und dieses Change-Record-Paar beschränkt; der aktuelle SPDX-Header von master bleibt erhalten. Der Framework-Gitlink bleibt beim unveränderten Master-Pin `3d7ac0666e924a1cb36118b3efa6a1e93e48c3be`.
+
+Die repository-eigenen Prüfungen `check-haproxy-common-adoption`, `check-haproxy-c-standard-wiring`, `check-haproxy-htx-overlay`, `check-bilingual-docs`, `check-doc-links` und `git diff --check` wurden mit explizitem gepinntem Framework-Pfad erneut ausgeführt. Diese Prüfungen betreffen Quellverdrahtung und Dokumentation; ein neues Runtime-Ergebnis für den zusammengeführten Parent-Head wird nicht behauptet. Aktuelle CI, SonarQubeCloud Quality Gate und null neue offene Issues bleiben vor dem Merge von PR #488 erforderlich.

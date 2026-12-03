@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Detect a compiler flag for a logical C standard profile."""
 from __future__ import annotations
 

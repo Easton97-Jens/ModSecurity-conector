@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_RULE_ID_H
 #define MSCONNECTOR_RULE_ID_H
 #include <stddef.h>

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Fail closed when selecting the repository-owned Python update pull request."""
 
 from __future__ import annotations

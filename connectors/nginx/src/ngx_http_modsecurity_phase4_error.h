@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* Internal NGINX Phase-4 failure-state helpers. No host policy is added to
  * Common: NGINX retains ownership of filter re-entry and error generation. */
 #ifndef NGX_HTTP_MODSECURITY_PHASE4_ERROR_H

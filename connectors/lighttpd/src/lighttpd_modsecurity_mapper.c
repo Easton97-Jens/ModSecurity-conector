@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "connectors/lighttpd/src/lighttpd_modsecurity_mapper.h"
 
 #include <stdint.h>

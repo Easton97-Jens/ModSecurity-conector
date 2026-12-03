@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Resolve, validate, and narrowly apply Connector CI Action/tool updates.
 
 The updater deliberately separates three capabilities used by the GitHub

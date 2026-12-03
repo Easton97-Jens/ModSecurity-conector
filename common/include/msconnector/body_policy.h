@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_BODY_POLICY_H
 #define MSCONNECTOR_BODY_POLICY_H
 

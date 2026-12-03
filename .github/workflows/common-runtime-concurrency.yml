@@ -1,0 +1,89 @@
+name: Common Runtime concurrency
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly benchmark and ThreadSanitizer run on the default branch.
+    - cron: "41 4 * * 1"
+  pull_request:
+    paths:
+      - "common/**"
+      - "connectors/profile_registry.*"
+      - "Makefile"
+      - ".github/workflows/common-runtime-concurrency.yml"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  runtime-concurrency:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Connector and its pinned Framework
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Set up the pinned Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+      - name: Prepare Framework dependencies
+        run: make setup-dev
+      - name: Provision the pinned libModSecurity
+        env:
+          ALLOW_RUNTIME_BUILDS: "1"
+          ALLOW_RUNTIME_DOWNLOADS: "1"
+        run: |
+          set -euo pipefail
+          # The default verified run root of prepare-runtime-components.
+          report_root="$RUNNER_TEMP/ModSecurity-conector-verified/build/runtime-component-reports"
+          snapshot=$(sh modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/runtime/lifecycle/reserve-runtime-env-snapshot.sh "$report_root")
+          RUNTIME_COMPONENT_TARGET=shared RUNTIME_REPORT_OUTPUT_ROOT="$report_root" \
+            RUNTIME_COMPONENT_ENV_SNAPSHOT="$snapshot" make prepare-runtime-components
+          test -s "$snapshot"
+          # shellcheck disable=SC1090
+          source "$snapshot"
+          : "${MODSECURITY_INCLUDE_DIR:?pinned libModSecurity headers unavailable}"
+          : "${MODSECURITY_LIB_DIR:?pinned libModSecurity library unavailable}"
+          for runtime_path in "$MODSECURITY_INCLUDE_DIR" "$MODSECURITY_LIB_DIR"; do
+            case "$runtime_path" in
+              /*[[:cntrl:]]*|[!/]*) echo "FAIL: libModSecurity paths must be absolute single lines" >&2; exit 1 ;;
+              *) : ;;
+            esac
+          done
+          {
+            echo "MODSECURITY_INCLUDE_DIR=$MODSECURITY_INCLUDE_DIR"
+            echo "MODSECURITY_LIB_DIR=$MODSECURITY_LIB_DIR"
+          } >> "$GITHUB_ENV"
+      - name: Allow ThreadSanitizer address-space layout
+        # Ubuntu runners use 32 bits of mmap randomization, which older
+        # ThreadSanitizer runtimes cannot map; 28 bits is the upstream remedy.
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+      - name: Run Common unit tests (plain and ASan/UBSan)
+        run: |
+          set -euo pipefail
+          OUTPUT_ROOT="$RUNNER_TEMP" make test-common-unit
+      - name: Benchmark 1 to 4 threads and run ThreadSanitizer
+        env:
+          THREADS: "4"
+        run: |
+          set -euo pipefail
+          command -v clang >/dev/null
+          OUTPUT_ROOT="$RUNNER_TEMP" make test-common-runtime-concurrency

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Launch one repository Stock profile with its installed native sidecar.
 
 The executable has a fixed component path below --install-root. Profile records
