@@ -30,7 +30,7 @@ Vollständige Quellhash-, Schema-, Duplikat-/Referenz-, genaue Selektor- und exp
 
 Sonar behält die verbindliche Quell-/Scanner-/Sicherheitspipeline und echtes Warten auf das Quality Gate. Die früheren getrennten automatischen Python-/Go-/Common-Coverage-Kataloge sind jetzt ausdrücklich On-demand und fehlen in automatischen Workflows. Damit ist die Umgehung des gemeinsamen Budgets geschlossen; Tests und Assertions bleiben im Quellbestand. Coverage wurde vom Nutzer später aus Sicherheits- und Merge-Abnahme entfernt. `sonar.coverage.exclusions=**` ändert nur Coverage-Anwendbarkeit; Sicherheits-, Zuverlässigkeits-, Wartbarkeits- und Duplikationsanalyse bleiben erhalten.
 
-Der Quellscope schließt nur Root-`modules/**` und `reports/**` aus, bewahrt Python-/Go-TEST- und vollständige CFamily-MAIN-Zuordnung und enthält verschachtelte Reportgeneratoren sowie YAML-Fixtures. SCM-Ignores verkleinern ihn nicht still. Konfigurierter Scope, tatsächliche Analyzer-Unterstützung, Build, Host-Ausführung und terminale Serverabnahme sind getrennte Evidence-Ebenen. Aktuelle begrenzte Abschlussnachweise und frühere revisionsgebundene Ergebnisse stehen im [PR-#382-Status](pr-382-merge-readiness.de.md).
+Der Quellscope schließt nur Root-`modules/**` und `reports/**` aus, bewahrt Python-/Go-TEST- und vollständige CFamily-MAIN-Zuordnung und enthält verschachtelte Reportgeneratoren sowie YAML-Fixtures. SCM-Ignores verkleinern ihn nicht still. Konfigurierter Scope, tatsächliche Analyzer-Unterstützung, Build, Host-Ausführung und terminale Serverabnahme sind getrennte Evidence-Ebenen. Aktuelle begrenzte Abschlussnachweise und frühere revisionsgebundene Ergebnisse stehen im [PR-#382-Status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md).
 
 ## Testebenen
 
@@ -55,6 +55,7 @@ Target-Form.
 | Ausdrücklicher Spezial-Aggregatkandidat | <code>ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=&lt;run-id&gt; make full-lifecycle-all-connectors</code> | Erzeugt nur Kandidatenartefakte |
 | Aggregierte Kernvalidierung | <code>NO_CRS_RUN_ID=&lt;run-id&gt; make check-six-connector-core-completion</code> | Liest finalisierte Evidence für diese Run-ID |
 | Eine Konfigurationsprüfung | <code>make check-config-&lt;connector&gt;</code> | Sendet keinen Verkehr |
+| Begrenztes Fuzzing auf Abruf | <code>ON_DEMAND_TESTS=1 make check-common-http-header-fuzz</code>; <code>ON_DEMAND_TESTS=1 make check-connector-parser-fuzz</code> | Das zweite Target braucht die gepinnte libModSecurity (<code>MODSECURITY_INCLUDE_DIR</code>, <code>MODSECURITY_LIB_DIR</code>) und fuzzt den HTTP-Parser der Autorisierung, das Traefik-Engine-Protokoll und die SPOP-Payload-Decoder. <code>fuzz-common.yml</code> führt beide täglich aus. Ein Bestehen deckt nur die genannte Laufzeit ab, nicht die Abwesenheit von Fehlern |
 
 <code>NO_CRS_RUN_ID</code> ist ein dateisystemsicherer, nicht geheimer
 Bezeichner. Er bindet Artefakte an eine Invocation; er ist kein Ergebnislabel

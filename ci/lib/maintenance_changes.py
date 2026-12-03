@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Verify fixed product maintenance bytes independently of test inventories.
 
 Publishers reconstruct language/component primaries from trusted Git objects.

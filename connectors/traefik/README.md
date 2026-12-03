@@ -48,12 +48,26 @@ server-generated opaque handle exactly once, and supplies P3/P4 through MRC1.
 Omitting the observer is a configuration error, and observer or correlation
 failure is fail-closed. This source/component wiring is
 `implemented_not_asserted`, not a live-host claim.
+The classic MRC1 route rejects `phase4_mode=strict` during configuration
+checking and before starting its listeners: its observer cannot abort a
+committed response. The separate MSC2 composite has its own host action and
+must be qualified separately.
 
 The forwardAuth templates set `preserveRequestMethod: true` and
 `trustForwardHeader: false`. Traefik sends the original method and regenerates
 forwarding metadata from the incoming request; client-supplied forwarding
 headers do not become authoritative. This option is exercised with Traefik
 3.7.13; older host versions require a separate compatibility check.
+
+The authorization request line names only the forwardAuth endpoint. The
+service therefore inspects the URI from the first present field of its fixed
+list, `X-Forwarded-Uri` and then `X-Original-Uri`, and answers `400` when that
+field is present but invalid. With `trustForwardHeader: false` the field is the
+Traefik-generated value described above. Setting `trustForwardHeader: true`
+without a trusted front proxy that always overwrites `X-Forwarded-Uri` lets a
+client choose the URI that ModSecurity inspects while Traefik routes a
+different one. Keep `X-Original-Uri` out of `authRequestHeaders`; it is only a
+fallback for callers that do not send `X-Forwarded-Uri`.
 
 The checked-in forwardAuth configuration explicitly enables request-side P2
 with `forwardBody: true` and `maxBodySize: 4096`. The C service streams the authorization body to native P2; the
@@ -93,10 +107,34 @@ and
 with the local runner at
 [`harness/run_traefik_composite_matrix.sh`](../../modules/ModSecurity-test-Framework/connector_suite/adapters/traefik/harness/run_traefik_composite_matrix.sh).
 
-P4 Safe is log-only and preserves the original response. P4 Strict is not a
-passing result unless a real client-visible abort or reset is independently
-observed; this composite currently makes no such claim. The normal sanitized
-HTTP response path deliberately does not support downstream `Hijack` or
+Native transaction cleanup is detached from the request and bounded (default
+5 seconds). A client that disconnects during ForwardAuth therefore fails only
+its own request (503); it no longer reaches cleanup with a canceled context.
+If cleanup cannot acquire the serial Common runtime gate in time, the service
+records a cleanup failure without freeing native memory and the coordinator
+enters a fail-closed fault state that requires a controlled restart. Every
+MSC2 frame bounds its engine work, including a claim that waits while
+ForwardAuth's P1/P2 call still holds the entry, by the same deadline as its
+read and write; such a claim fails closed. The session cleanup gives its abort
+a fresh budget of the same length. If the P1/P2 call still holds the entry when
+that budget ends, the abort is recorded for that call: when it returns, the
+request fails with 503 and the reservation can never become claimable, and the
+UDS handler and its admission slot are released without waiting for it. These
+are per-step bounds, not a hard total time limit for a handler; a native call
+that never returns keeps its own entry and still requires a controlled
+restart. A ForwardAuth redirect is
+sent only with a non-empty Location value of at most 2048 bytes without ASCII
+controls, DEL or surrounding whitespace; any other redirect target is
+enforced as a 403 deny, as on the composite Envoy and ext_proc paths.
+
+P4 Safe is log-only and preserves the original response. The opt-in
+Traefik MSC2 TLS-H2 host run observed a Strict target-stream reset with a
+healthy parallel stream and follow-up on the same connection. It is scoped
+runtime evidence, not a complete canonical qualification. Technical MSC2
+errors after commitment, including a lost or rejected Finish acknowledgement,
+abort the incomplete HTTP entity; real net/http/private-UDS regressions cover
+that failure path. The normal sanitized HTTP response path deliberately does
+not support downstream `Hijack` or
 `Unwrap`: those escape hatches are outside the composite contract and cannot
 be used as evidence for no-egress or P3/P4 guarantees. This experimental
 evidence does not promote production readiness or the existing capability
@@ -120,6 +158,13 @@ worker count does not grow without bound, and the listen backlog remains 32.
 `--max-connections N` is a positive, explicit one-shot boundary for controlled
 tests; after N successfully started worker connections it performs its normal
 listener/worker cleanup and exits.
+
+Each native UDS worker owns one transaction. Workers may evaluate distinct
+transactions concurrently; only shared integrity-chained event output remains
+serialized inside Common Runtime. The worker bound controls admission, not a
+guaranteed throughput or latency target. The forwardAuth service likewise
+evaluates independent requests concurrently and retains a short callback gate
+for trusted binding and response-companion setup.
 
 ```sh
 TRAEFIK_ENGINE_SOCKET_TEST_PARENT=/absolute/private/short-socket-parent \
@@ -447,7 +492,7 @@ ON_DEMAND_TESTS=1 make smoke-open-connectors-crs
 ON_DEMAND_TESTS=1 make smoke-open-connectors-crs-secondary
 ```
 
-Traefik source metadata is centralized in `common.sh`: `TRAEFIK_VERSION=3.7.10`,
+Traefik source metadata is centralized in `common.sh`: `TRAEFIK_VERSION=3.7.17`,
 the official GitHub release URL, the install docs URL, the Linux amd64
 download URL, `TRAEFIK_SHA256_URL`, and the pinned SHA256. The
 machine-readable mirror is

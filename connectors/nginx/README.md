@@ -102,7 +102,7 @@ fails closed. The supported C callback exposes text; newer logged-rule-ID lists
 lack causal disruptive-rule attribution and are not used to guess the ID.
 
 Focused compiled tests and native host observations are recorded separately in
-[CR-20261114-nginx-fzipi-review](../../reports/audits/change-records/CR-20261114-nginx-fzipi-review.md).
+[CR-20261114-nginx-fzipi-review (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261114-nginx-fzipi-review.md).
 They do not promote other protocols or the full historical matrix.
 
 ## HTTP/3 authority and inspected Host
@@ -162,6 +162,31 @@ selective intake is recorded per file in [the origin map](ORIGIN.md) and
   imported. The retained direct H1 post-suppression artifact below is
   pre-hardening and noncanonical; no canonical Memcheck, Helgrind, or soak
   result is claimed.
+- [PR #410](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/410)
+  (upstream master merge `8de0e0ec5b786d9a6f2d23133f63eced730b2f7d`) makes
+  request-phase interventions final under `satisfy any`. NGINX's access phase
+  checker would otherwise take a 401, 403 or 407 from the connector as one
+  vote and serve the request when `allow`, `auth_basic` or `auth_request`
+  admits the client. Under `satisfy all` the status is still returned, so
+  `auth_delay` applies to a 401 from a rule. The connector never reports
+  `NGX_OK` to the checker, so it cannot grant access either.
+- [PR #411](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/411)
+  (merge `69ebc9d0b5b0928b3abc23fe230858e620cea93d`) contributes only the
+  defensive request-body post-handler context check; its other changes were
+  already present.
+- Open [PR #421](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/421)
+  at `34e21211287b00e885b73c3fcb70ddbba91079cc`: on HTTP/1.x the rules see
+  the `Transfer-Encoding`, `Connection` and, with trailers, absent
+  `Content-Length` that NGINX's later chunked filter produces.
+- Open [PR #423](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/423)
+  at `44522ef29ac7489f8074f9c46f01e70cbc5376ef`: with `absolute_redirect on`
+  (the NGINX default), `RESPONSE_HEADERS:Location` holds the absolute URL that
+  clients receive instead of the relative value. A rule written against a
+  relative path, such as `@beginsWith /admin`, must be updated.
+
+The 2026-11-28 intake was verified with run-private before/after H1 and
+H2/TLS checks; HTTP/3 was not exercised. See
+[CR-20261128-nginx-upstream-access-and-response-headers](../../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.md).
 
 The intake does not change the documented Phase-4 result model: a Safe late
 result is `log_only` with the visible status unchanged, while a Strict late

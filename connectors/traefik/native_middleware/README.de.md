@@ -139,9 +139,11 @@ Probe-Lauf ist kein Einsatz- oder Capability-Promotion-Nachweis.
 
 ## Explizite Strict-Richtlinie für späte Antwortentscheidungen
 
-`phase4Mode` akzeptiert `safe` (Standard) oder `strict`; unbekannte Werte
-verhindern die Konfiguration. Safe behält die vorhandene `log_only`-Bestätigung
-nach der Antwortübergabe bei. Bei einer disruptiven Phase-4-Entscheidung nach
+`phase4Mode` akzeptiert `off` (Standard), `safe` oder `strict`; unbekannte Werte
+verhindern die Konfiguration. Off behält die native Phase-4-Prüfung sowie die
+vor Commit wirksame Intervention und den späten `log_only`-Pfad bei. Safe
+behält die `log_only`-Bestätigung für eine gesunde Regelintervention nach der
+Antwortübergabe bei. Bei einer disruptiven Phase-4-Entscheidung nach
 der Übergabe markiert Strict die Antwort als unvollständig, schließt die
 UDS-Transaktion und verlässt den Handler über `http.ErrAbortHandler`. Der
 native `net/http`-Host führt den Transportabbruch aus. Die Abschlussmetadaten
@@ -151,3 +153,9 @@ Regel-/Transaktionszuordnung, native Freigabe und parallele Stream-Isolation
 unabhängig beobachten. Der explizite native H2-Abnahmeläufer des Frameworks
 prüft das echte Yaegi-Plugin über verifiziertes TLS mit gehaltenem Peer und
 Folgeanfrage auf derselben Verbindung.
+Der aktuelle Traefik-ReverseProxy legt die Responseheader nach P3 und vor
+der P4-Bodyprüfung fest. libmodsecurity wertet die P4-Regel erst beim
+Response-EOS aus; auf dieser getesteten Streaming-Proxy-Route ist daher
+kein echter P4-Body-Deny vor Commit erreichbar. Ein synthetischer Writer-Test
+prüft nur diesen Zweig. Ein P4-Precommit-Hostclaim braucht einen eigenen
+Hostpfad mit verzögertem Commit und passende Host-/Wire-Belege.

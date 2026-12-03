@@ -51,6 +51,7 @@ matrix, or runtime-verification claim.
 | \`runtime/\` | Reusable local decision-service/runtime support | It must remain host-neutral and must not become a server hook implementation. |
 | \`rules/\` | Checked-in targeted smoke rules | These are repository test inputs, not a statement of complete rule coverage. |
 | \`scripts/\` | Local test/evidence helpers | Add portable helper code here only when it has no host SDK or system-path dependency. |
+| \`tests/\` | Parent-local Common runtime checks | \`runtime_concurrency_bench.c\` and \`run-runtime-concurrency.sh\` drive real transactions with 1 to N threads; see \`make test-common-runtime-concurrency\`. \`runtime_companion_capacity_test.c\` and \`http_authorization_request_test.c\` are unit tests; see \`make test-common-unit\`. |
 | \`docs/\` | Current Common boundary note | The [Common design note](docs/design.md) summarizes the current Common boundary; the [Common architecture](../docs/architecture.md) remains the current documentation index for boundaries and ownership. |
 
 The checked-in headers and source are authoritative for the shared code
@@ -99,9 +100,27 @@ or user-specific paths into headers, source, test output, or documentation.
 | \`make check-common-memory-safety\` | Runs the repository's focused memory-safety contract. It does not prove all runtime memory behavior. |
 | \`make check-common-flow-integrity\` | Checks flow/ownership wiring at the contract level. |
 | \`make check-directive-parity\` | Checks shared directive specification parity; connector-specific host parsing remains outside \`common/\`. |
+| \`make test-common-runtime-concurrency\` | Builds the concurrency harness against the pinned libModSecurity (\`MODSECURITY_INCLUDE_DIR\`, \`MODSECURITY_LIB_DIR\`), reports throughput for 1 to \`THREADS\` threads, verifies the event hash chain and runs a ThreadSanitizer build. The output root (\`OUTPUT_ROOT\` or \`RUNNER_TEMP\`) must be absolute and outside the checkout. Throughput is reported, not asserted; it is not host or CRS performance evidence. The workflow \`common-runtime-concurrency.yml\` runs it weekly and for Common pull requests. |
+| \`make test-common-unit\` | Builds the Common unit tests against the pinned libModSecurity (same variables as above) in a plain and an AddressSanitizer/UndefinedBehaviorSanitizer build. \`runtime_companion_capacity_test\` fills one response companion registry to its pending limit (64) and its total limit (128) through the public Runtime API and checks both rejection counters and the warning line (review item B5). \`http_authorization_request_test\` runs 30 cases through the Common authorization request parser: request line, header syntax, body framing, URI override, duplicate security headers and Host (review item B10). The same workflow runs it before the benchmark. |
 | \`make lint\` | Includes these structural checks plus broader repository checks; it does not produce canonical runtime evidence. |
 
 Use the [Common architecture](../docs/architecture.md),
 [testing guide](../docs/testing-and-evidence.md), and
 [evidence guide](../docs/testing-and-evidence.md) before treating any result as an
 implementation or runtime claim.
+
+## Trusted run identity
+
+`msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id`
+accepts one operator-owned run token of 1–128 ASCII characters from
+`[A-Za-z0-9._:-]`. It rejects missing or invalid values before native P1 and
+deep-copies the token before the first native callback. It supplies run-bound
+phase-completion and actual cleanup events without populating
+`transport_case_id` or `connection_id`. It provides no physical transport or
+case proof. Never map an HTTP header or other untrusted request field into this
+argument.
+
+The existing `*_with_trusted_provenance` APIs retain their full contract:
+run, transport-case and connection identifiers must all be nonempty valid
+tokens, and connection reuse must be independently established by the adapter.
+The ordinary begin APIs retain their previous behavior without run metadata.

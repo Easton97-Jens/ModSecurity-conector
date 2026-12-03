@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "haproxy_modsecurity_mapper.h"
 
 #include <stdio.h>

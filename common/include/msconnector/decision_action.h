@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_DECISION_ACTION_H
 #define MSCONNECTOR_DECISION_ACTION_H
 #include "msconnector/decision.h"

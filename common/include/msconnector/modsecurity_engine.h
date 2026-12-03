@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_MODSECURITY_ENGINE_H
 #define MSCONNECTOR_MODSECURITY_ENGINE_H
 

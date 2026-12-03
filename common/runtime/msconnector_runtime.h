@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_RUNTIME_H
 #define MSCONNECTOR_RUNTIME_H
 
@@ -27,17 +28,31 @@ extern "C" {
  * request/response objects and body chunks are borrowed only for their
  * corresponding call. A transaction retains bounded metadata, never a host
  * request, response, or body pointer.
+ *
+ * After adapter setup, independent transactions may run concurrently against
+ * the same runtime. Loaded engine/rules/configuration remain immutable; only
+ * fallback ID allocation and the integrity-chained event sink share mutable
+ * runtime state. The adapter must serialize every operation on a particular
+ * transaction, including snapshots, finish and destruction, and transfer that
+ * ownership explicitly when handing it to a response companion. A registry
+ * session has one caller at a time. Concurrent calls on one transaction are
+ * unsupported.
+ *
+ * Setup setters are called before admitting transactions. Runtime destruction
+ * requires admission to have stopped, all transaction operations to have
+ * returned, and every transaction/companion session to have been destroyed.
+ * The runtime does not cancel or drain caller-owned native operations.
  */
 typedef struct msconnector_runtime msconnector_runtime;
 typedef struct msconnector_runtime_transaction msconnector_runtime_transaction;
 
-/* A request-only adapter transfers ownership of a live native transaction to
- * this fixed-capacity in-process registry. It retains no host request,
- * response, or body pointer between calls; only the opaque native transaction
- * and its metadata-only contract snapshot are retained until P3/P4 completes
- * or the TTL expires. */
+/* A request-only adapter reserves space for a live native transaction before
+ * issuing a pending capability. CLAIM releases pending capacity and the
+ * observer session owns the live transaction until completion or expiry.
+ * Pending and active transactions share bounded, stable-address storage. */
 #define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY \
     MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY
+#define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY 128U
 #define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_BYTES 32U
 #define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE \
     (MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_BYTES * 2U + 1U)
@@ -50,7 +65,9 @@ typedef struct msconnector_runtime_response_companion_entry {
     uint64_t preclaim_deadline_ms;
     uint64_t ttl_ms;
     msconnector_runtime_transaction *transaction;
-    msconnector_transaction_contract correlation;
+    /* Immutable correlation for duplicate checks. The transaction owns the
+     * full contract and can update it independently during P3/P4. */
+    char canonical_transaction_id[MSCONNECTOR_TRANSACTION_CANONICAL_ID_SIZE];
     /* A server-generated, cryptographically random, single-claim capability.
      * It is never derived from a request ID and is used only by the private
      * response-observer transport; transaction/host IDs remain internal. */
@@ -59,13 +76,18 @@ typedef struct msconnector_runtime_response_companion_entry {
 typedef struct msconnector_runtime_response_companion_registry {
     atomic_flag lock;
     int shutting_down;
+    /* Admission-rejection diagnostics; guarded by `lock`. */
+    uint64_t pending_limit_rejections;
+    uint64_t total_limit_rejections;
+    uint64_t last_exhaustion_log_ms;
+    uint64_t suppressed_exhaustion_logs;
+    int exhaustion_logged;
     msconnector_runtime_response_companion_entry entries[
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY];
+        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY];
 } msconnector_runtime_response_companion_registry;
 
-/* A live claimed observer connection. The entry is leased for the entire
- * connection so another stream cannot reuse the capability. It is intentionally
- * opaque to host adapters: use only the session operations below. */
+/* A live claimed observer session owns its entry, which no longer consumes
+ * pending capacity. Use only the session operations below. */
 typedef struct msconnector_runtime_response_companion_session {
     msconnector_runtime_response_companion_registry *registry;
     msconnector_runtime_response_companion_entry *entry;
@@ -216,6 +238,16 @@ int msconnector_runtime_transaction_begin_request_stream_with_trusted_provenance
     msconnector_runtime *runtime, const msconnector_request *request,
     const char *host_request_id,
     const msconnector_runtime_trusted_provenance *provenance,
+    msconnector_runtime_transaction **out, msconnector_decision *decision,
+    msconnector_error *error);
+
+/* Trusted operator run identity only, never HTTP headers. The nonempty ASCII
+ * token is at most 128 bytes and is deep-copied before native P1. This API
+ * supplies no transport-case or connection identity; those event fields remain
+ * absent. Use the full provenance API when the adapter owns those facts. */
+int msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id(
+    msconnector_runtime *runtime, const msconnector_request *request,
+    const char *host_request_id, const char *run_id,
     msconnector_runtime_transaction **out, msconnector_decision *decision,
     msconnector_error *error);
 
@@ -396,9 +428,9 @@ int msconnector_runtime_response_companion_revoke_handle(
 int msconnector_runtime_response_companion_confirm_preclaim(
     msconnector_runtime_response_companion_registry *registry,
     const char *handle, msconnector_error *error);
-/* Claims an opaque transport capability exactly once. A claimed session owns
- * the registry lease until release/cancel/expiry; no transaction or host ID
- * crosses this boundary. */
+/* Claims an opaque transport capability exactly once and releases its pending
+ * reservation. The session owns the live entry until release/cancel/expiry.
+ * No transaction or host ID crosses this boundary. */
 int msconnector_runtime_response_companion_claim_handle(
     msconnector_runtime_response_companion_registry *registry,
     const char *handle,
@@ -455,6 +487,25 @@ size_t msconnector_runtime_response_companion_expire(
 int msconnector_runtime_response_companion_registry_shutdown(
     msconnector_runtime_response_companion_registry *registry,
     msconnector_error *error);
+
+/* Point-in-time occupancy and cumulative admission rejections of one
+ * registry. `occupied` counts pending and claimed entries against
+ * `total_capacity`; `pending` counts unclaimed handoffs against
+ * `pending_capacity`. Each rejected handoff increments exactly one counter.
+ * When a handoff is rejected, the runtime also writes at most one
+ * `msconnector warning: response companion capacity exhausted` line per
+ * second to stderr and reports the suppressed count in the next line. */
+typedef struct msconnector_runtime_response_companion_stats {
+    size_t pending;
+    size_t occupied;
+    size_t pending_capacity;
+    size_t total_capacity;
+    uint64_t pending_limit_rejections;
+    uint64_t total_limit_rejections;
+} msconnector_runtime_response_companion_stats;
+int msconnector_runtime_response_companion_registry_stats(
+    msconnector_runtime_response_companion_registry *registry,
+    msconnector_runtime_response_companion_stats *stats);
 
 void msconnector_runtime_transaction_request_body_progress(
     const msconnector_runtime_transaction *transaction,

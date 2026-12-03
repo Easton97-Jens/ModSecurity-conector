@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/decision.h"
 #include "msconnector/decision_action.h"
 #include "msconnector/event.h"

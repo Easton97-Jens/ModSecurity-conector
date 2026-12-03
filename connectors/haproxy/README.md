@@ -384,8 +384,8 @@ is copied into owned bounded storage. Valid P4 Allow may record OUTCOME from
 the completed state without an invented P4 decision event. The owner cannot
 observe the HTX phase4-mode setting from the current wire contract, so its event
 omits optional `late_intervention_mode`. Prove host mode separately from the
-effective filter configuration and actual transport. Native direct events use
-their own known filter configuration.
+effective filter configuration and actual transport. Native direct events label their effective filter `phase4-mode` as `off`,
+`safe`, or `strict`; this field does not itself prove a client-visible action.
 
 For Strict postcommit H1, the native filter erases queued response bytes and
 invokes the ready frontend transport hard-shutdown API before the H1 mux can send
@@ -399,4 +399,4 @@ records the actual redirect OUTCOME before RELEASE.
 SDK, sink-fault, concurrency, sanitizer, API and mutation controls provide
 component evidence. I12 still requires fresh integrated host/client runs and
 independent qualification; see the
-[consolidated PR #410 Change Record](../../reports/audits/change-records/CR-20261024-pr410-sonar-remediation.md).
+[consolidated PR #410 Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261024-pr410-sonar-remediation.md).

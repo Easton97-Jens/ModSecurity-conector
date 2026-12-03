@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #if !defined(_WIN32) && !defined(_DEFAULT_SOURCE)
 #define _DEFAULT_SOURCE
 #endif
@@ -36,6 +37,8 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <inttypes.h>
+#include <pthread.h>
 #include <sched.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -175,12 +178,13 @@ struct msconnector_runtime {
     msconnector_modsecurity_engine engine;
     ModSecurity *modsecurity;
     FILE *event_file;
-    /* Serializes mutable engine/event state shared by independently owned
-     * transactions. Adapter-local locks are insufficient once a request-only
-     * route hands a transaction to a response companion. */
-    atomic_flag operation_lock;
+    /* Only the shared JSONL sink and integrity hash chain are serialized.
+     * Loaded engine/rules/configuration are immutable while transactions run;
+     * each independently owned native transaction can evaluate concurrently. */
+    pthread_mutex_t event_lock;
+    int event_lock_initialized;
     uint64_t previous_event_hash;
-    unsigned long transaction_counter;
+    atomic_ulong transaction_counter;
 };
 
 struct msconnector_runtime_transaction {
@@ -230,6 +234,7 @@ struct msconnector_runtime_transaction {
 typedef struct msconnector_runtime_begin_options {
     int defer_request_body_eos;
     const msconnector_runtime_trusted_provenance *provenance;
+    const char *run_id;
 } msconnector_runtime_begin_options;
 
 typedef struct msconnector_runtime_host_action {
@@ -310,15 +315,17 @@ static int string_is_empty(const char *value) {
     return value == NULL || value[0] == '\0';
 }
 
-static void runtime_operation_lock(msconnector_runtime *runtime) {
-    while (atomic_flag_test_and_set_explicit(&runtime->operation_lock,
-            memory_order_acquire)) {
-        (void)sched_yield();
+static int runtime_event_lock(msconnector_runtime *runtime,
+    msconnector_error *error) {
+    if (pthread_mutex_lock(&runtime->event_lock) != 0) {
+        return runtime_error(error, MSCONNECTOR_ERROR_INTERNAL,
+            "event synchronization failed", "runtime");
     }
+    return 1;
 }
 
-static void runtime_operation_unlock(msconnector_runtime *runtime) {
-    atomic_flag_clear_explicit(&runtime->operation_lock, memory_order_release);
+static void runtime_event_unlock(msconnector_runtime *runtime) {
+    (void)pthread_mutex_unlock(&runtime->event_lock);
 }
 
 static msconnector_runtime *transaction_mutable_runtime(
@@ -331,10 +338,8 @@ static int append_request_body_to_engine(
     const unsigned char *data,
     size_t append_size,
     msconnector_error *error) {
-    msconnector_runtime *runtime = transaction_mutable_runtime(transaction);
     int appended;
 
-    runtime_operation_lock(runtime);
     appended = msconnector_modsecurity_append_request_body(
         &transaction->modsecurity, data, append_size, error);
     if (appended) {
@@ -355,7 +360,6 @@ static int append_request_body_to_engine(
             }
         }
     }
-    runtime_operation_unlock(runtime);
     return appended;
 }
 
@@ -363,13 +367,10 @@ static int finish_request_body_in_engine(
     msconnector_runtime_transaction *transaction,
     msconnector_decision *decision,
     msconnector_error *error) {
-    msconnector_runtime *runtime = transaction_mutable_runtime(transaction);
     int finished;
 
-    runtime_operation_lock(runtime);
     finished = msconnector_modsecurity_finish_request_body(
         &transaction->modsecurity, decision, error);
-    runtime_operation_unlock(runtime);
     return finished;
 }
 
@@ -841,7 +842,7 @@ static int assign_config_value(
 
 static void runtime_defaults(msconnector_runtime *runtime) {
     memset(runtime, 0, sizeof(*runtime));
-    atomic_flag_clear_explicit(&runtime->operation_lock, memory_order_release);
+    atomic_init(&runtime->transaction_counter, 0UL);
     msconnector_config_init(&runtime->config);
     msconnector_body_policy_init(&runtime->body_policy);
     msconnector_resource_limits_init(&runtime->limits);
@@ -1032,25 +1033,20 @@ static int native_init(void *userdata, msconnector_error *error) {
         return runtime_error(error, MSCONNECTOR_ERROR_INTERNAL,
             "runtime is required", "runtime");
     }
-    runtime_operation_lock(runtime);
     runtime->modsecurity = msc_init();
     if (runtime->modsecurity == NULL) {
-        runtime_operation_unlock(runtime);
         return runtime_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
             "msc_init failed", "libmodsecurity");
     }
     msc_set_connector_info(runtime->modsecurity, runtime->connector_name);
-    runtime_operation_unlock(runtime);
     return 1;
 }
 
 static void native_cleanup(void *userdata) {
     msconnector_runtime *runtime = userdata;
     if (runtime != NULL && runtime->modsecurity != NULL) {
-        runtime_operation_lock(runtime);
         msc_cleanup(runtime->modsecurity);
         runtime->modsecurity = NULL;
-        runtime_operation_unlock(runtime);
     }
 }
 
@@ -1580,8 +1576,17 @@ int msconnector_runtime_create(
         set_text_error(error, error_len, "runtime allocation failed");
         return 0;
     }
-    if (!load_runtime_config(runtime, connector_name, config_path, error, error_len) ||
-        !start_runtime(runtime, error, error_len)) {
+    if (!load_runtime_config(runtime, connector_name, config_path, error, error_len)) {
+        msconnector_runtime_destroy(&runtime);
+        return 0;
+    }
+    if (pthread_mutex_init(&runtime->event_lock, NULL) != 0) {
+        set_text_error(error, error_len, "event synchronization setup failed");
+        msconnector_runtime_destroy(&runtime);
+        return 0;
+    }
+    runtime->event_lock_initialized = 1;
+    if (!start_runtime(runtime, error, error_len)) {
         msconnector_runtime_destroy(&runtime);
         return 0;
     }
@@ -1594,7 +1599,8 @@ int msconnector_runtime_set_event_integration_mode(
     const char *integration_mode) {
     size_t size;
 
-    if (runtime == NULL || runtime->transaction_counter != 0U ||
+    if (runtime == NULL ||
+        atomic_load_explicit(&runtime->transaction_counter, memory_order_relaxed) != 0UL ||
         !bounded_c_string(integration_mode,
             RUNTIME_INTEGRATION_MODE_SIZE, 1)) {
         return 0;
@@ -1607,7 +1613,8 @@ int msconnector_runtime_set_event_integration_mode(
 int msconnector_runtime_set_transaction_profile(
     msconnector_runtime *runtime,
     const msconnector_transaction_profile *profile) {
-    if (runtime == NULL || profile == NULL || runtime->transaction_counter != 0U ||
+    if (runtime == NULL || profile == NULL ||
+        atomic_load_explicit(&runtime->transaction_counter, memory_order_relaxed) != 0UL ||
         profile->profile_id == 0U || profile->connector_id == NULL ||
         profile->host_adapter_id == NULL || profile->direct_phase_mask == 0U ||
         (runtime->config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT &&
@@ -1638,8 +1645,17 @@ void msconnector_runtime_destroy(msconnector_runtime **runtime_pointer) {
     runtime = *runtime_pointer;
     msconnector_modsecurity_engine_cleanup(&runtime->engine);
     if (runtime->event_file != NULL) {
-        (void)fclose(runtime->event_file);
+        if (fclose(runtime->event_file) != 0) {
+            /* destroy() has no error channel; keep a lost final flush of
+             * the event log visible instead of discarding it silently. */
+            (void)fprintf(stderr,
+                "msconnector warning: closing the event log failed: %s\n",
+                strerror(errno));
+        }
         runtime->event_file = NULL;
+    }
+    if (runtime->event_lock_initialized) {
+        (void)pthread_mutex_destroy(&runtime->event_lock);
     }
     msconnector_secure_zero(runtime, sizeof(*runtime));
     free(runtime);
@@ -1884,9 +1900,13 @@ static void populate_event_response_state(
     const msconnector_runtime_transaction *transaction) {
     if (transaction->provenance.run_id[0] != '\0') {
         event->meta.run_id = transaction->provenance.run_id;
-        event->meta.transport_case_id = transaction->provenance.transport_case_id;
-        event->protocol.connection_id = transaction->provenance.connection_id;
-        event->protocol.connection_reused = transaction->provenance.connection_reused;
+        if (transaction->provenance.transport_case_id[0] != '\0') {
+            event->meta.transport_case_id = transaction->provenance.transport_case_id;
+        }
+        if (transaction->provenance.connection_id[0] != '\0') {
+            event->protocol.connection_id = transaction->provenance.connection_id;
+            event->protocol.connection_reused = transaction->provenance.connection_reused;
+        }
         /* Successful native/contract EOS processing, never socket EOF. */
         event->flags.eos_seen = transaction->response_headers_processed ?
             transaction->response_body.finished : transaction->request_body.finished;
@@ -2025,7 +2045,7 @@ static int write_event_jsonl(
 
 /* Capture failure even when the caller supplied no error output. Subsequent
  * attempts must neither touch the sink nor replace its original error class.
- * The caller holds the runtime operation lock during this write. */
+ * The caller holds the runtime event lock during this write. */
 static int write_transaction_event_jsonl(
     msconnector_runtime_transaction *transaction,
     const msconnector_event *event,
@@ -2056,7 +2076,7 @@ static int write_transaction_event_jsonl(
     return replay_event_write_failure(transaction, error);
 }
 
-/* The caller holds the runtime operation lock. */
+/* The caller holds the runtime event lock. */
 static int emit_integrity_chained_event_locked(
     msconnector_runtime_transaction *transaction,
     msconnector_event *event,
@@ -2134,7 +2154,7 @@ static int emit_decision_event(
         event.decision.action = "allow";
         event.decision.requested_action = "allow";
     }
-    runtime_operation_lock(runtime);
+    if (!runtime_event_lock(runtime, error)) return 0;
     timestamp_now(timestamp, sizeof(timestamp));
     event.meta.timestamp = timestamp;
     event.meta.event = event.meta.message_id;
@@ -2155,7 +2175,7 @@ static int emit_decision_event(
     populate_event_host_action(&event, host_action);
     success = emit_integrity_chained_event_locked(
         transaction, &event, "event sequence failed", optional, error);
-    runtime_operation_unlock(runtime);
+    runtime_event_unlock(runtime);
     return success;
 }
 
@@ -2304,13 +2324,13 @@ static int emit_contract_terminal_event(
     populate_event_body(&event, transaction, &body_decision);
     populate_event_response_state(&event, transaction);
 
-    runtime_operation_lock(runtime);
+    if (!runtime_event_lock(runtime, error)) return 0;
     success = emit_integrity_chained_event_locked(
         transaction, &event, "terminal event sequence failed", 0, error);
     if (success) {
         transaction->terminal_event_emitted = 1;
     }
-    runtime_operation_unlock(runtime);
+    runtime_event_unlock(runtime);
     return success;
 }
 
@@ -2379,7 +2399,7 @@ static int emit_cleanup_event(msconnector_runtime_transaction *transaction,
     event.flags.cancelled = event.flags.client_disconnected || event.flags.upstream_disconnected;
     populate_event_response_state(&event, transaction);
     event.integrity.sequence = transaction->completion.cleanup_event_sequence;
-    runtime_operation_lock(runtime);
+    if (!runtime_event_lock(runtime, error)) return 0;
     event.integrity.previous_hash = runtime->previous_event_hash;
     event.integrity.event_hash = msconnector_integrity_event_hash(&event,
         event.integrity.previous_hash);
@@ -2390,7 +2410,7 @@ static int emit_cleanup_event(msconnector_runtime_transaction *transaction,
         error);
     if (success == RUNTIME_EVENT_WRITTEN)
         runtime->previous_event_hash = event.integrity.event_hash;
-    runtime_operation_unlock(runtime);
+    runtime_event_unlock(runtime);
     return success != RUNTIME_EVENT_WRITE_FAILED;
 }
 
@@ -2554,11 +2574,10 @@ static msconnector_runtime_transaction *create_runtime_transaction(
     }
     transaction->runtime = runtime;
     record_request_event_metadata(transaction, request);
-    runtime_operation_lock(runtime);
-    ++runtime->transaction_counter;
+    const unsigned long transaction_number = atomic_fetch_add_explicit(
+        &runtime->transaction_counter, 1UL, memory_order_relaxed) + 1UL;
     (void)snprintf(fallback_id, sizeof(fallback_id), "%s-%lu",
-        runtime->connector_name, runtime->transaction_counter);
-    runtime_operation_unlock(runtime);
+        runtime->connector_name, transaction_number);
     memset(&id_context, 0, sizeof(id_context));
     id_context.config = &runtime->config;
     id_context.request = request;
@@ -2621,10 +2640,8 @@ static int process_transaction_connection(
     msconnector_error *error) {
     int processed;
 
-    runtime_operation_lock(transaction->runtime);
     processed = msconnector_modsecurity_process_connection(
         &transaction->modsecurity, request, decision, error);
-    runtime_operation_unlock(transaction->runtime);
     if (!processed ||
         !mark_flow(transaction, MSCONNECTOR_PHASE_CONNECTION, error) ||
         !mark_flow(transaction, MSCONNECTOR_PHASE_URI, error)) {
@@ -2641,10 +2658,8 @@ static int process_transaction_request_headers(
     msconnector_error *error) {
     int processed;
 
-    runtime_operation_lock(transaction->runtime);
     processed = msconnector_modsecurity_process_request_headers(
         &transaction->modsecurity, request, decision, error);
-    runtime_operation_unlock(transaction->runtime);
     if (!processed ||
         !mark_flow(transaction, MSCONNECTOR_PHASE_REQUEST_HEADERS, error)) {
         return 0;
@@ -2703,11 +2718,9 @@ static int begin_native_transaction(
         }
         return begin_request_body_processing(transaction, request, decision, error);
     }
-    runtime_operation_lock(runtime);
     const int initialized = msconnector_modsecurity_transaction_init(
         &transaction->modsecurity, &runtime->engine,
         transaction->metadata.transaction_id, error);
-    runtime_operation_unlock(runtime);
     if (!initialized) {
         return 0;
     }
@@ -2773,6 +2786,11 @@ static int transaction_begin_internal(
         return runtime_error(error, MSCONNECTOR_ERROR_INTERNAL,
             "invalid trusted transport provenance", "runtime");
     }
+    if (options.run_id != NULL &&
+        (provenance != NULL || !valid_trusted_provenance_text(options.run_id))) {
+        return runtime_error(error, MSCONNECTOR_ERROR_INTERNAL,
+            "invalid trusted run identity", "runtime");
+    }
     if (!validate_transaction_begin_request(runtime, request, decision, error)) {
         return 0;
     }
@@ -2789,6 +2807,9 @@ static int transaction_begin_internal(
         memcpy(transaction->provenance.connection_id, provenance->connection_id,
             strlen(provenance->connection_id) + 1U);
         transaction->provenance.connection_reused = provenance->connection_reused;
+    } else if (options.run_id != NULL) {
+        memcpy(transaction->provenance.run_id, options.run_id,
+            strlen(options.run_id) + 1U);
     }
     *out = transaction;
     if (!begin_native_transaction(transaction, request, decision, error)) {
@@ -2802,7 +2823,7 @@ int msconnector_runtime_transaction_begin(
     const char *host_request_id, msconnector_runtime_transaction **out,
     msconnector_decision *decision, msconnector_error *error) {
     return transaction_begin_internal(runtime, request, host_request_id, out,
-        decision, error, (msconnector_runtime_begin_options){0, NULL});
+        decision, error, (msconnector_runtime_begin_options){0, NULL, NULL});
 }
 
 int msconnector_runtime_transaction_begin_request_stream(
@@ -2810,7 +2831,7 @@ int msconnector_runtime_transaction_begin_request_stream(
     const char *host_request_id, msconnector_runtime_transaction **out,
     msconnector_decision *decision, msconnector_error *error) {
     return transaction_begin_internal(runtime, request, host_request_id, out,
-        decision, error, (msconnector_runtime_begin_options){1, NULL});
+        decision, error, (msconnector_runtime_begin_options){1, NULL, NULL});
 }
 
 int msconnector_runtime_transaction_begin_with_trusted_provenance(
@@ -2820,7 +2841,7 @@ int msconnector_runtime_transaction_begin_with_trusted_provenance(
     msconnector_runtime_transaction **out, msconnector_decision *decision,
     msconnector_error *error) {
     return transaction_begin_internal(runtime, request, host_request_id, out,
-        decision, error, (msconnector_runtime_begin_options){0, provenance});
+        decision, error, (msconnector_runtime_begin_options){0, provenance, NULL});
 }
 
 int msconnector_runtime_transaction_begin_request_stream_with_trusted_provenance(
@@ -2830,7 +2851,22 @@ int msconnector_runtime_transaction_begin_request_stream_with_trusted_provenance
     msconnector_runtime_transaction **out, msconnector_decision *decision,
     msconnector_error *error) {
     return transaction_begin_internal(runtime, request, host_request_id, out,
-        decision, error, (msconnector_runtime_begin_options){1, provenance});
+        decision, error, (msconnector_runtime_begin_options){1, provenance, NULL});
+}
+
+int msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id(
+    msconnector_runtime *runtime, const msconnector_request *request,
+    const char *host_request_id, const char *run_id,
+    msconnector_runtime_transaction **out, msconnector_decision *decision,
+    msconnector_error *error) {
+    if (run_id == NULL) {
+        if (out != NULL) *out = NULL;
+        if (error != NULL) msconnector_error_init(error);
+        return runtime_error(error, MSCONNECTOR_ERROR_INTERNAL,
+            "trusted run identity is required", "runtime");
+    }
+    return transaction_begin_internal(runtime, request, host_request_id, out,
+        decision, error, (msconnector_runtime_begin_options){1, NULL, run_id});
 }
 
 int msconnector_runtime_transaction_append_request_body_chunk(
@@ -2954,10 +2990,8 @@ static int process_response_headers_in_engine(
     msconnector_decision *decision,
     msconnector_error *error,
     int companion) {
-    msconnector_runtime *runtime = transaction_mutable_runtime(transaction);
     int processed;
 
-    runtime_operation_lock(runtime);
     if (companion) {
         processed = msconnector_modsecurity_process_response_headers_companion(
             &transaction->modsecurity, response, decision, error);
@@ -2965,7 +2999,6 @@ static int process_response_headers_in_engine(
         processed = msconnector_modsecurity_process_response_headers(
             &transaction->modsecurity, response, decision, error);
     }
-    runtime_operation_unlock(runtime);
     return processed;
 }
 
@@ -3084,19 +3117,17 @@ static int append_response_body_to_engine(
     size_t append_size,
     msconnector_error *error,
     int companion) {
-    msconnector_runtime *runtime = transaction_mutable_runtime(transaction);
+    const msconnector_runtime *runtime = transaction_mutable_runtime(transaction);
     int appended;
 
     if (append_size == 0U || runtime->config.enable != MSCONNECTOR_BOOL_ON ||
         transaction->request_blocked) {
         return 1;
     }
-    runtime_operation_lock(runtime);
     appended = companion ? msconnector_modsecurity_append_response_body_companion(
             &transaction->modsecurity, data, append_size, error) :
         msconnector_modsecurity_append_response_body(
             &transaction->modsecurity, data, append_size, error);
-    runtime_operation_unlock(runtime);
     return appended;
 }
 
@@ -3220,19 +3251,17 @@ static int finish_response_body_in_engine(
     msconnector_decision *decision,
     msconnector_error *error,
     int companion) {
-    msconnector_runtime *runtime = transaction_mutable_runtime(transaction);
+    const msconnector_runtime *runtime = transaction_mutable_runtime(transaction);
     int finished;
 
     if (runtime->config.enable != MSCONNECTOR_BOOL_ON ||
         transaction->request_blocked) {
         return 1;
     }
-    runtime_operation_lock(runtime);
     finished = companion ? msconnector_modsecurity_finish_response_body_companion(
             &transaction->modsecurity, decision, error) :
         msconnector_modsecurity_finish_response_body(
             &transaction->modsecurity, decision, error);
-    runtime_operation_unlock(runtime);
     return finished;
 }
 
@@ -3771,7 +3800,7 @@ static int response_companion_registry_take_expired_locked(
     msconnector_runtime_response_companion_entry *out) {
 
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY; ++index) {
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
         msconnector_runtime_response_companion_entry *entry =
             &registry->entries[index];
         if (entry->occupied && !entry->in_use && entry->expires_at_ms <= now_ms) {
@@ -3810,6 +3839,97 @@ void msconnector_runtime_response_companion_registry_init(
     }
 }
 
+#define RESPONSE_COMPANION_EXHAUSTION_LOG_INTERVAL_MS 1000U
+
+typedef struct response_companion_exhaustion_report {
+    int emit;
+    int pending_limit;
+    size_t pending;
+    size_t occupied;
+    uint64_t pending_limit_rejections;
+    uint64_t total_limit_rejections;
+    uint64_t suppressed;
+} response_companion_exhaustion_report;
+
+/* Count one rejected handoff and decide, under the registry lock, whether
+ * this rejection may write the rate-limited diagnostic line. */
+static void response_companion_record_exhaustion_locked(
+    msconnector_runtime_response_companion_registry *registry,
+    uint64_t now_ms,
+    size_t pending,
+    size_t occupied,
+    response_companion_exhaustion_report *report) {
+    memset(report, 0, sizeof(*report));
+    report->pending_limit =
+        pending >= MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
+    if (report->pending_limit) {
+        ++registry->pending_limit_rejections;
+    } else {
+        ++registry->total_limit_rejections;
+    }
+    report->pending = pending;
+    report->occupied = occupied;
+    report->pending_limit_rejections = registry->pending_limit_rejections;
+    report->total_limit_rejections = registry->total_limit_rejections;
+    if (registry->exhaustion_logged &&
+        now_ms - registry->last_exhaustion_log_ms <
+            RESPONSE_COMPANION_EXHAUSTION_LOG_INTERVAL_MS) {
+        ++registry->suppressed_exhaustion_logs;
+        return;
+    }
+    report->emit = 1;
+    report->suppressed = registry->suppressed_exhaustion_logs;
+    registry->suppressed_exhaustion_logs = 0U;
+    registry->last_exhaustion_log_ms = now_ms;
+    registry->exhaustion_logged = 1;
+}
+
+/* Written after the registry lock is released; it carries counts only. */
+static void response_companion_log_exhaustion(
+    const response_companion_exhaustion_report *report) {
+    if (!report->emit) {
+        return;
+    }
+    (void)fprintf(stderr,
+        "msconnector warning: response companion capacity exhausted: "
+        "limit=%s pending=%zu/%u occupied=%zu/%u "
+        "pending_limit_rejections=%" PRIu64 " total_limit_rejections=%" PRIu64
+        " suppressed=%" PRIu64 "\n",
+        report->pending_limit ? "pending" : "total",
+        report->pending, MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY,
+        report->occupied,
+        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY,
+        report->pending_limit_rejections, report->total_limit_rejections,
+        report->suppressed);
+}
+
+int msconnector_runtime_response_companion_registry_stats(
+    msconnector_runtime_response_companion_registry *registry,
+    msconnector_runtime_response_companion_stats *stats) {
+    if (registry == NULL || stats == NULL) {
+        return 0;
+    }
+    memset(stats, 0, sizeof(*stats));
+    stats->pending_capacity = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
+    stats->total_capacity = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
+    response_companion_registry_lock(registry);
+    for (size_t index = 0U;
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
+        const msconnector_runtime_response_companion_entry *entry =
+            &registry->entries[index];
+        if (entry->occupied) {
+            ++stats->occupied;
+            if (!entry->transport_claimed) {
+                ++stats->pending;
+            }
+        }
+    }
+    stats->pending_limit_rejections = registry->pending_limit_rejections;
+    stats->total_limit_rejections = registry->total_limit_rejections;
+    response_companion_registry_unlock(registry);
+    return 1;
+}
+
 int msconnector_runtime_response_companion_handoff_with_handle(
     msconnector_runtime_response_companion_registry *registry,
     msconnector_runtime_transaction *transaction,
@@ -3817,7 +3937,9 @@ int msconnector_runtime_response_companion_handoff_with_handle(
     char handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE],
     msconnector_error *error) {
     const msconnector_transaction_profile *profile;
-    size_t free_index = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
+    size_t free_index = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
+    size_t pending_count = 0U;
+    size_t occupied_count = 0U;
     uint64_t now_ms;
     char generated_handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE];
 
@@ -3869,31 +3991,44 @@ int msconnector_runtime_response_companion_handoff_with_handle(
             "response companion registry is shutting down", "runtime");
     }
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY; ++index) {
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
         const msconnector_runtime_response_companion_entry *entry =
             &registry->entries[index];
-        if (!entry->occupied && free_index ==
-                MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY) {
-            free_index = index;
-        } else if (entry->occupied && strcmp(
-                entry->correlation.canonical_transaction_id,
+        if (!entry->occupied) {
+            if (free_index == MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY) {
+                free_index = index;
+            }
+            continue;
+        }
+        ++occupied_count;
+        if (!entry->transport_claimed) {
+            ++pending_count;
+        }
+        if (strcmp(entry->canonical_transaction_id,
                 transaction->contract.canonical_transaction_id) == 0) {
             response_companion_registry_unlock(registry);
             msconnector_secure_zero(generated_handle, sizeof(generated_handle));
             return runtime_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
                 "response companion canonical transaction ID is already registered",
                 "runtime");
-        } else if (entry->occupied && response_companion_handle_matches(
-                entry->response_handle, generated_handle)) {
+        }
+        if (response_companion_handle_matches(entry->response_handle, generated_handle)) {
             response_companion_registry_unlock(registry);
             msconnector_secure_zero(generated_handle, sizeof(generated_handle));
             return runtime_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
                 "secure response companion handle collision", "runtime");
         }
     }
-    if (free_index == MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY) {
+    /* Reserve a live entry before emitting Allow, so a valid pending
+     * capability has space to become an active session. */
+    if (pending_count >= MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY ||
+        free_index == MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY) {
+        response_companion_exhaustion_report report;
+        response_companion_record_exhaustion_locked(registry, now_ms,
+            pending_count, occupied_count, &report);
         response_companion_registry_unlock(registry);
         msconnector_secure_zero(generated_handle, sizeof(generated_handle));
+        response_companion_log_exhaustion(&report);
         return runtime_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
             "response companion registry capacity is exhausted", "runtime");
     }
@@ -3912,7 +4047,9 @@ int msconnector_runtime_response_companion_handoff_with_handle(
         return runtime_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
             "response companion handoff violates the shared contract", "runtime");
     }
-    registry->entries[free_index].correlation = transaction->contract;
+    memcpy(registry->entries[free_index].canonical_transaction_id,
+        transaction->contract.canonical_transaction_id,
+        sizeof(registry->entries[free_index].canonical_transaction_id));
     memcpy(registry->entries[free_index].response_handle, generated_handle,
         sizeof(generated_handle));
     transaction->completion.response_companion_handed_off = 1;
@@ -3935,7 +4072,7 @@ int msconnector_runtime_response_companion_confirm_preclaim(
     const uint64_t now_ms = transaction_now_ms();
     if (!registry->shutting_down && now_ms != 0U) {
         for (size_t index = 0U;
-             index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY; ++index) {
+             index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
             msconnector_runtime_response_companion_entry *entry = &registry->entries[index];
             if (!entry->occupied || !response_companion_handle_matches(
                     entry->response_handle, handle)) continue;
@@ -3973,7 +4110,7 @@ int msconnector_runtime_response_companion_revoke_handle(
     memset(&detached, 0, sizeof(detached));
     response_companion_registry_lock(registry);
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY; ++index) {
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
         msconnector_runtime_response_companion_entry *entry = &registry->entries[index];
         if (!entry->occupied || !response_companion_handle_matches(
                 entry->response_handle, handle)) {
@@ -4036,8 +4173,9 @@ response_companion_session_acquire(
     now_ms = transaction_now_ms();
     response_companion_registry_lock(session->registry);
     entry = session->entry;
-    if (session->registry->shutting_down || !entry->occupied || !entry->in_use ||
-        !entry->transport_claimed) {
+    /* A shutdown request closes admission. The current owner still needs
+     * access to release or cancel its lease so shutdown can be retried. */
+    if (!entry->occupied || !entry->in_use || !entry->transport_claimed) {
         response_companion_registry_unlock(session->registry);
         session->active = 0;
         session->entry = NULL;
@@ -4118,19 +4256,24 @@ int msconnector_runtime_response_companion_claim_handle(
             "response companion registry is shutting down", "runtime");
     }
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
          ++index) {
         msconnector_runtime_response_companion_entry *entry = &registry->entries[index];
 
-        if (!entry->occupied || !response_companion_handle_matches(
-                entry->response_handle, handle)) {
+        if (!entry->occupied || entry->in_use || entry->transport_claimed ||
+            !response_companion_handle_matches(entry->response_handle, handle)) {
             continue;
         }
+        /* A leased entry belongs to its active transport session even if its
+         * TTL elapsed inside a native phase. Only that owner may terminate it;
+         * another CLAIM must not detach/free a transaction still in use. */
         if (entry->expires_at_ms <= now_ms) {
             detached = *entry;
             response_companion_clear_entry(entry);
-        } else if (!(entry->in_use || entry->transport_claimed)) {
+        } else {
             entry->in_use = 1;
+            /* Transition out of the pending budget while holding the same
+             * lock used by handoff. The live reservation stays with the session. */
             entry->transport_claimed = 1;
             entry->expires_at_ms = now_ms + entry->ttl_ms;
             session->registry = registry;
@@ -4587,7 +4730,7 @@ int msconnector_runtime_response_companion_registry_shutdown(
     response_companion_registry_lock(registry);
     registry->shutting_down = 1;
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY; ++index) {
+         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
         if (registry->entries[index].occupied && registry->entries[index].in_use) {
             response_companion_registry_unlock(registry);
             return runtime_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
@@ -4674,9 +4817,7 @@ static int runtime_transaction_cleanup_checked(
         return 0;
     }
     if (transaction->native_started) {
-        runtime_operation_lock(transaction->runtime);
         msconnector_modsecurity_transaction_cleanup(&transaction->modsecurity);
-        runtime_operation_unlock(transaction->runtime);
         transaction->native_started = 0;
     }
     cleanup_result = msconnector_transaction_contract_cleanup(&transaction->contract,
@@ -4703,9 +4844,7 @@ static void runtime_transaction_cleanup_best_effort(
         (void)reserve_cleanup_event_sequence(transaction, &ignored);
     }
     if (transaction->native_started) {
-        runtime_operation_lock(transaction->runtime);
         msconnector_modsecurity_transaction_cleanup(&transaction->modsecurity);
-        runtime_operation_unlock(transaction->runtime);
         transaction->native_started = 0;
     }
     (void)msconnector_transaction_contract_cleanup(&transaction->contract,
@@ -4796,9 +4935,7 @@ static int finish_transaction_with_logging(
     if (transaction->native_started) {
         int logged;
 
-        runtime_operation_lock(transaction->runtime);
         logged = msconnector_modsecurity_process_logging(&transaction->modsecurity, error);
-        runtime_operation_unlock(transaction->runtime);
         if (!logged) {
             msconnector_error terminal_error;
             transaction->completion.finish_error = error == NULL || error->code == MSCONNECTOR_ERROR_NONE ?

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package processor
 
 import (
@@ -182,6 +184,12 @@ type Transaction interface {
 // whose mandatory event was delivered and whose resources were safely freed.
 // It remains a failed transaction completion without requiring a process restart.
 var ErrTransactionFinishPhaseSequence = errors.New("transaction finish phase sequence")
+
+// ErrCommonRuntimeTransactionCleanupTimeout means a transaction could not
+// acquire its transaction gate during bounded cleanup. Continuing to
+// serve with the transaction still registered would leak native state, so
+// the connector must stop and let its supervisor restart it.
+var ErrCommonRuntimeTransactionCleanupTimeout = errors.New("Common runtime transaction cleanup timed out; controlled process restart required")
 
 // CleanupFailureReporter reports mandatory finish-event failures and unsafe
 // native cleanup. A semantic ErrTransactionFinishPhaseSequence is local to the

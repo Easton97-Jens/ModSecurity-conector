@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "first.h"
 
 #include <stdio.h>
@@ -10,6 +11,7 @@
 #include "base.h"
 #include "buffer.h"
 #include "fdevent.h"
+#include "http_chunk.h"
 #include "http_header.h"
 #include "http_status.h"
 #include "log.h"
@@ -330,6 +332,13 @@ SETDEFAULTS_FUNC(mod_msconnector_set_defaults) {
             __FILE__,
             __LINE__,
             "msconnector.request-body-gate is only valid with request_body_mode=streaming");
+        msconnector_runtime_destroy(&p->runtime);
+        return HANDLER_ERROR;
+    }
+    if (msconnector_runtime_phase4_mode(p->runtime) == MSCONNECTOR_PHASE4_MODE_STRICT &&
+        response_body_mode != MSCONNECTOR_BODY_MODE_STREAMING) {
+        log_error(srv->errh, __FILE__, __LINE__,
+            "patched lighttpd phase4_mode=strict requires response_body_mode=streaming");
         msconnector_runtime_destroy(&p->runtime);
         return HANDLER_ERROR;
     }
@@ -795,6 +804,34 @@ static int mod_msconnector_response_body_committed(
         r->write_queue.bytes_out > (off_t)r->resp_header_len;
 }
 
+static plugin_body_hook_result mod_msconnector_abort_committed_response(
+        request_st *r,
+        const plugin_data *p,
+        handler_ctx *ctx,
+        msconnector_decision *decision) {
+    msconnector_error runtime_error;
+
+    if (!http_chunk_msconnector_abort_response(r)) {
+        (void)mod_msconnector_fail_request(r, p->runtime, ctx,
+            MSCONNECTOR_ERROR_HOST_API_FAILURE);
+        return PLUGIN_BODY_HOOK_ERROR;
+    }
+    decision->late_intervention = 1;
+    msconnector_error_init(&runtime_error);
+    if (msconnector_runtime_transaction_record_host_action(
+            ctx->transaction, decision,
+            MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION,
+            mod_msconnector_response_headers_committed(r) ? r->http_status : 0,
+            "connection_aborted", 1, &runtime_error) != 1) {
+        log_error(r->conf.errh, __FILE__, __LINE__,
+            "msconnector Phase-4 abort host action was not recorded: %s",
+            msconnector_error_code_name(runtime_error.code));
+        (void)mod_msconnector_fail_request(r, p->runtime, ctx, runtime_error.code);
+        return PLUGIN_BODY_HOOK_ERROR;
+    }
+    return PLUGIN_BODY_HOOK_ABORT;
+}
+
 static plugin_body_hook_result mod_msconnector_finish_response_body(
         request_st *r,
         const plugin_data *p,
@@ -803,7 +840,7 @@ static plugin_body_hook_result mod_msconnector_finish_response_body(
     msconnector_error runtime_error;
     msconnector_late_intervention_policy policy;
     msconnector_late_intervention_action action;
-    const int headers_committed = mod_msconnector_response_headers_committed(r);
+    const int headers_committed = r->write_queue.bytes_out > 0;
     const int body_committed = mod_msconnector_response_body_committed(r);
     const enum msconnector_phase4_mode phase4_mode =
         msconnector_runtime_phase4_mode(p->runtime);
@@ -840,15 +877,17 @@ static plugin_body_hook_result mod_msconnector_finish_response_body(
     if (!msconnector_decision_is_disruptive(&decision)) {
         return PLUGIN_BODY_HOOK_CONTINUE;
     }
-    /* Safe's late rule policy never downgrades native Reject or a technical
-     * engine failure. The existing host failure path stops this callback
-     * without claiming a client-observed connection abort. */
+    /* Native Reject and technical engine failures are never downgraded by
+     * Safe's late-rule policy. A committed Reject uses the observed H1 stop. */
     if (decision.status == MSCONNECTOR_STATUS_ERROR) {
         (void)mod_msconnector_fail_request(r, p->runtime, ctx,
             MSCONNECTOR_ERROR_MODSECURITY_FAILURE);
         return PLUGIN_BODY_HOOK_ERROR;
     }
     if (msconnector_decision_is_body_limit(&decision)) {
+        if (headers_committed) {
+            return mod_msconnector_abort_committed_response(r, p, ctx, &decision);
+        }
         return mod_msconnector_apply_decision(r, p, ctx, &decision) == HANDLER_ERROR
             ? PLUGIN_BODY_HOOK_ERROR : PLUGIN_BODY_HOOK_ABORT;
     }
@@ -865,18 +904,7 @@ static plugin_body_hook_result mod_msconnector_finish_response_body(
         phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT);
 
     if (action == MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION) {
-        /* The version-contract-selected entity hook can identify the policy point, but this
-         * connector does not yet have a client-validated abort primitive.
-         * Do not turn a local callback result into a claimed transport abort.
-         * Strict remains NOT EXECUTED until the dedicated real-client harness
-         * proves a committed first byte, incomplete body, host survival, and
-         * a separate follow-up request. */
-        log_error(
-            r->conf.errh,
-            __FILE__,
-            __LINE__,
-            "msconnector strict Phase-4 intervention is NOT EXECUTED: the Lighttpd entity hook has no client-validated connection-abort evidence");
-        return PLUGIN_BODY_HOOK_CONTINUE;
+        return mod_msconnector_abort_committed_response(r, p, ctx, &decision);
     }
 
     if (action == MSCONNECTOR_LATE_INTERVENTION_DENY_IF_POSSIBLE) {
@@ -967,7 +995,7 @@ static plugin_body_hook_result mod_msconnector_handle_response_body(
     msconnector_error_init(&runtime_error);
     if (msconnector_runtime_transaction_set_response_commit_state_checked(
             ctx->transaction,
-            mod_msconnector_response_headers_committed(r),
+            r->write_queue.bytes_out > 0,
             mod_msconnector_response_body_committed(r), &runtime_error) != 1) {
         (void)mod_msconnector_fail_request(r, p->runtime, ctx, runtime_error.code);
         return PLUGIN_BODY_HOOK_ERROR;
@@ -1285,6 +1313,7 @@ REQUEST_FUNC(mod_msconnector_handle_request_reset) {
          * commitment.  Reset observes the real host counters before logging. */
         msconnector_error_init(&runtime_error);
         if (ctx->response_processed && !ctx->host_response_attempted &&
+            !ctx->response_body_finished &&
             msconnector_runtime_transaction_set_response_commit_state_checked(
                 ctx->transaction, r->write_queue.bytes_out > 0,
                 r->resp_header_len > 0U &&

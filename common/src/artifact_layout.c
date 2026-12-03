@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/artifact_layout.h"
 
 const char *msconnector_artifact_name_result_json(void) { return "result.json"; }

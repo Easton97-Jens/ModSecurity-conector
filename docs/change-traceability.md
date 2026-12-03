@@ -77,6 +77,10 @@ For every non-trivial change:
 
 ## Change Records
 
+Archive a Change Record when its last change on `master` is more than seven days old. Preserve its Git revision in the archive index. Files read by active checks keep their paths. See the [report retention rules](../reports/README.md#archiving-after-seven-days).
+
+The [Change Record index](../reports/audits/change-records/README.md#archive-access) identifies the published archive revision for historical pairs.
+
 Store Change Record pairs under
 <code>reports/audits/change-records/</code>. Name every pair
 <code>&lt;change-id&gt;-&lt;name&gt;.md</code> and

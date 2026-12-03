@@ -4,88 +4,105 @@
 
 ## Stand und Ziel
 
-- Datum: **2026-11-14 (Europe/Berlin)**; Checkout: Repository-Root (`$CONNECTOR_ROOT`).
-- Branch: `codex/ai-handoff-and-framework-pin-20261114`; ursprüngliche Parent-Basis: `5672c5ff562495ddbc47a1932b1641e0073746f5`; zuletzt beobachteter Commit vor dieser Dokumentationsaktualisierung: `9bb05b578275d918f095e2a3a977e59a3e3ea405`. Späteren HEAD, Index und PR-Status aus Git/GitHub ermitteln.
-- **Gesprächskontext:** Zunächst eine rein dokumentarische Claude-Code-Übergabe vorbereiten, danach einen PR einschließlich der anderen vorhandenen Änderungen erstellen. Der zweite Auftrag erlaubt Task-Branch-Commit/Push/PR und die Aufnahme des Framework-Pins, keinen Merge. Der Nutzer erlaubte anschließend die exakte Operator-Freigabe für Gitlink/Index; diese ist jetzt installiert. Frühere Produktgespräche oder Testprotokolle liegen hier nicht vor.
-- **Belegte Fakten:** Lokale Diffs und native Befehlsdefinitionen wurden untersucht. Frische Remote-Abfragen bestätigten Parent-`master` bei der obigen Basis und Framework-`master` bei `31531f74cfe26c2a40d4bb5f6eaae4c0920127e1`.
-- **Annahme:** Claude Code setzt in diesem Checkout fort, wo ignorierte lokale Anweisungen verfügbar bleiben. Diesen Stand vor Verwendung abgleichen.
+Stand **2026-11-28 UTC** (Claude Code). Ziel: Upstream ModSecurity-nginx #410
+(`satisfy any`), die Kontextprüfung im Request-Body-Post-Handler aus #411 und
+die offenen Upstream-PRs #421 (von den Regeln gesehene Chunked-/
+`Connection`-Header) und #423 (von den Regeln gesehenes absolutes `Location`)
+in den Parent-NGINX-Connector übernehmen und bei jedem anderen Connector
+anwenden, bei dem derselbe Fehler besteht. Parent-Branch:
+`claude/nginx-upstream-sync-20261128`; Basis
+`48c4672dc07458411288570515bb8357f1e9e581`. Lieferziel: ein Draft-PR aus
+diesem Branch auf `Easton97-Jens/ModSecurity-conector`; vor dem Weiterarbeiten
+dessen aktuellen Head sowie CI- und Sonar-Status zurücklesen. Ein Merge ist
+nicht freigegeben.
+
+Die vorherige Pin-Kette MRTS → Framework → Parent ist abgeschlossen: Parent
+#460 (`d21e34eb`) hat Framework `b4d619127a3fbd2a4074998e874c592d693413b9`
+integriert. Die Details stehen weiter im
+[Change Record vom 2026-11-22 (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261122-reviewed-mrts-pin-chain.de.md).
 
 ## Relevante Komponenten und umgesetzte Arbeit
 
-- `common/` besitzt gemeinsame Produktverträge/Laufzeitlogik; `connectors/` besitzt Adapter für Apache, NGINX, HAProxy, Envoy, Traefik und lighttpd. Logische Profile behalten getrennte Laufzeitaussagen; siehe [Connector-Übersicht](connectors/README.de.md) und [Architektur](architecture.de.md).
-- Das Root-`Makefile` definiert Produkt-Build-Einstiege und delegiert Test-/Check-Targets an `modules/ModSecurity-test-Framework/connector_suite/connector.mk`. Framework und dessen verschachteltes `tools/MRTS` bleiben getrennte Repositorys.
-- Der bestehende Parent-HEAD aktualisiert Workflow-Werkzeug-Pins in `.github/workflows/`, `ci/tooling/security-tools.lock.yml` und `docs/security/ci-security-tooling{,.de}.md` (#447). Vorhandene Commits belegen keine bestandenen Prüfungen.
-- Diese Arbeit ergänzt das Übergabepaar, dauerhafte Übergaberegeln in `AGENTS.md`, einen lokalen `CLAUDE.md`-Einstieg und den [Change Record](../reports/audits/change-records/CR-20261114-ai-handoff-and-framework-pin.de.md).
-- Das native `ci/tools/sync-framework-component-versions.py` synchronisierte Parent-Lock und 22 Workflow-Identitäten für den ausgewählten Framework-Commit. Ein unabhängiger Bytevergleich bestätigte, dass jede Workflow-Änderung nur die alte Framework-SHA durch die neue ersetzt; im Lock ändert sich nur `framework_sha`. Kein Connector-, Framework- oder MRTS-Quelltext wurde bearbeitet.
+- `connectors/nginx/src/ngx_http_modsecurity_access.c`:
+  `ngx_http_modsecurity_access_result()` finalisiert Interventionen der
+  Access-Phase unter `satisfy any`, gibt unter `satisfy all` weiter den Status
+  zurück und meldet `NGX_OK` als `NGX_DECLINED`;
+  `ngx_http_modsecurity_request_read()` behandelt einen fehlenden Kontext.
+- `connectors/nginx/src/ngx_http_modsecurity_header_filter.c`:
+  `ngx_http_modsecurity_chunked_outcome()` (#421) und
+  `ngx_http_modsecurity_location()` (#423).
+- Provenienz in `connectors/nginx/SOURCE_MAP.json` sowie in Origin-Map und
+  README (EN/DE); Fakten, Befehle und Laufzeitergebnisse in
+  [CR-20261128-nginx-upstream-access-and-response-headers](../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.de.md).
+
+Connectorübergreifende Prüfung: Apache (Phase 1 in `post_read_request`,
+Phase 2 in `fixups`), HAProxy (HTX `http_reply_and_close()`, SPOE über die
+Regelreihenfolge des Betreibers), Envoy, Traefik und lighttpd haben keinen
+gleichartigen Fehler; daher wurde kein anderer Connector-Source geändert.
 
 ## Für den PR ausgewählte Änderungen
 
-Die folgende ursprüngliche 30-Pfade-Auswahl wurde in `82472f02170c34183998780f8ab77b90a7c8a299` committet. Danach war der Arbeitsbaum sauber; diese Aktualisierung ändert nur Übergabe- und Change-Record-Paar für einen reinen Dokumentations-Folgecommit. Gestagte, ungestagte und neue Dateien vor weiterer Arbeit erneut prüfen.
-
-| Pfad | Herkunft / PR-Inhalt |
-| --- | --- |
-| `.gitignore` | Vorhandene ungestagte Ergänzungen `.claude`, `.rtk`, `.aws`; zusätzliche abschließende Leerzeile während der PR-Vorbereitung für die Whitespace-Prüfung entfernt. |
-| `AGENTS.md` | Drei dauerhafte Übergaberegeln; ursprüngliche Regeln erhalten. |
-| `docs/AI-HANDOFF.md`, `docs/AI-HANDOFF.de.md` | Neues englisches/deutsches Übergabepaar, vor ausdrücklichem Staging unversioniert. |
-| `modules/ModSecurity-test-Framework` | Vorhandene Checkout-Abweichung für den Parent-Commit ausgewählt: `62b411e073551ef0fef22ab3d372e2489f2ae168` nach `31531f74cfe26c2a40d4bb5f6eaae4c0920127e1`. |
-| `ci/tooling/project-versions.lock.json`, 22 Dateien unter `.github/workflows/` | Erforderliche generierte Framework-Identitätsprojektionen, über ihren nativen Eigentümer synchronisiert. |
-| `reports/audits/change-records/CR-20261114-ai-handoff-and-framework-pin.md`, `reports/audits/change-records/CR-20261114-ai-handoff-and-framework-pin.de.md` | Neues Change-Record-Paar aus der nativen Vorlage. |
-| `CLAUDE.md` | Vorhandene ignorierte lokale Datei, um den Projektanweisungseinstieg ergänzt; ursprüngliche RTK-Hinweise erhalten. Vom PR ausgeschlossen und nicht durch einen normalen Clone übertragen. |
-
-Framework ist auf `master` intern sauber; ausgewählt ist dessen bereits veröffentlichte Wartungsaktualisierung #170. MRTS bleibt bei `ee2174431c4edf97e66afe32558ce8454deb2397`, passend zum Framework-Gitlink. Kein verschachteltes Repository wurde gestagt oder committet. `CLAUDE.md` bleibt durch `.gitignore:50` ignoriert; keine Zugangsdatenablagen oder Anmeldekonfigurationsdateien wurden untersucht.
+Die beiden NGINX-Source-Dateien, `SOURCE_MAP.json`, Origin-Map und README
+(EN/DE), das Change-Record-Paar und dieses Handoff-Paar. Keine Änderung an
+Framework, MRTS, Gitlink, Workflows oder Common.
 
 ## Entscheidungen, verworfene Ansätze und offene Arbeit
 
-- Dauerhafte Regeln gehören in `AGENTS.md`, wechselnder Arbeitsstand hierher. EN/DE-Begleiter, verpflichtendes RTK und Secrets-Prüfung vor Dateilektüre erhalten. `.codex/context/index.md` und geltende Verzeichnisanweisungen heranziehen.
-- Ein reines Framework-Zeigerupdate wurde verworfen: Parent-Lock und Workflow-Identitäten müssen übereinstimmen. Der vorhandene Synchronisierer besitzt diese generierten Projektionen; keine manuellen Workflow-Änderungen oder abgeschwächten Gates.
-- Frühere verworfene Produktansätze sind im verfügbaren Gespräch nicht belegt. Die historische Reparatur `prepare-reviewed-framework-handoff.py` wurde nicht verwendet, weil sie andere feste Revisionen adressiert.
-- Die ursprüngliche globale Whitespace-Prüfung scheiterte an `.gitignore:55`; die PR-Vorbereitung entfernte diese Leerzeile. Hier wurde kein Produktfehler reproduziert.
-- Keine Laufzeitqualifikation für den aktuellen HEAD oder Merge-Bereitschaft wird beansprucht. Der [Readiness-Bericht vom 2026-11-03](../reports/audits/change-records/CR-20261103-runtime-readiness-prerequisites.de.md) ist historischer Nachweis mit älteren Pins, kein frisches Ergebnis dieses Branches.
+- Die `satisfy any`-Behandlung sitzt am einzigen Handler-Ausgang statt an den
+  fünf Upstream-Aufrufstellen, weil der Parent-Handler alle Ergebnisse über
+  `ngx_http_modsecurity_request_result()` bündelt.
+- Kein Framework-Fall: Die Szenarien brauchen hostspezifische
+  NGINX-Direktiven, der I12-Pfad ist eingefroren, und die kompakte
+  Default-Suite wurde nicht erweitert. Evidence sind run-private
+  Vorher/Nachher-Prüfungen.
+- 407 wird durch die Common-Block-Status-Tabelle auf 403 normalisiert, und
+  Anfragen ohne `Host` weist der Common-Request-Mapper ab; beides ist
+  bestehende lokale Regelung und wird hier nicht geändert.
+- Offen: HTTP/3-Laufzeit; ein weiterer Abgleich, falls sich Upstream
+  #421/#423 vor dem Merge ändern; Upstream #414/#416/#417 berühren dieselben
+  Resolver.
 
 ## Ausgeführte Prüfungen und Grenzen
 
-**Behobene Auslieferungssperre:** Nach ausdrücklicher Nutzerfreigabe wurde eine operatorseitige Freigabe für den exakten ursprünglichen Worktree/Index/Gitlink installiert. Vollständige Secrets-Nachweise erfassen alle 2514 regulären Framework-Blobs und 9 reinen Git-Aliasse sowie alle 431 regulären MRTS-Blobs und 41 Aliasse; alle abgeschlossenen Scans bestanden. Der normale Git-Hook erzeugte danach `82472f02170c34183998780f8ab77b90a7c8a299`. [Draft-PR #449](https://github.com/Easton97-Jens/ModSecurity-conector/pull/449) ist offen; zuletzt beobachteter HEAD war `9bb05b578275d918f095e2a3a977e59a3e3ea405`. Dieser Folgecommit korrigiert den CI-Pfadkonventionsfehler; Checks des aktuellen HEAD nach dem Push erneut abfragen.
-
-| Befehl oder Vorgehen | Beobachtetes Ergebnis |
+| Bereich | Ergebnis und Grenze |
 | --- | --- |
-| `rtk bypass git status --short --branch --untracked-files=all`; Prüfung gestagter/ungestagter Diffs; `rtk bypass git submodule status --recursive` | Obige Identitäten und Änderungen untersucht; Framework intern sauber. |
-| `rtk bypass git ls-remote https://github.com/Easton97-Jens/ModSecurity-conector.git refs/heads/master`; gleichwertige Framework-Remote-Abfrage | Exit 0; die beiden obigen Remote-master-Identitäten bestätigt. |
-| `rtk bypass /usr/local/bin/sonar-with-env analyze secrets --stdin` für ausgewählte Anweisungs-/Quelltext-/Diff-/Dokumentationsbytes | Abgeschlossene ausdrückliche Scans mit Exit 0; rohe Ausgabe unterdrückt. Ein früherer Hook beim externen Prüfhelfer blieb unvollständig, gefolgt von einem erfolgreichen ausdrücklichen Scan. Keine Aussage zur Codequalität. |
-| `rtk bypass python3 -B /var/tmp/codex/ModSecurity-conector/ai-handoff-20261114/validate_handoff.py` | Begrenzte ursprüngliche Übergabeprüfungen bestanden; ein vorheriger Fehler des deutschen Sprachumschalters/von vier Links war vor diesem Erfolg korrigiert. |
-| Nativer Kandidatenprüfer vor/nach Synchronisation; nativer Synchronisierer `--check` und `--verify-primary` | Exit 0; Kandidat verifiziert, `changed=[]`, `FRAMEWORK_PRIMARY_VERIFIED`. Exakte Befehle stehen im Change Record. |
-| `rtk make check-doc-links`; `rtk bypass git diff --cached --check` | Exit 0; Repository-Pfade, lokale Links und gestagter Whitespace sauber. |
-| `rtk make check-bilingual-docs` | Nach 15 Minuten CPU-Arbeit in wiederholter Ignore-Pfadabfrage beendet; Exit 2 nach Abbruch, kein PASS. |
-| `rtk bypass env CONNECTOR_REVISION=5672c5ff562495ddbc47a1932b1641e0073746f5 .venv/bin/python -B /var/tmp/codex/ModSecurity-conector/ai-handoff-pr-20261114/check_bilingual.py` | Exit 0, `bilingual docs ok`; alle vorhandenen Regeln/Auswahlen des vollständigen Prüfers erhalten, mit gleichwertigem indiziertem Ignore-Pfadprädikat. Kein Prüferquelltext geändert. |
-| Native Change-Record-Archivprüfung | Exit 0; Strukturvertrag bestanden. |
-| `rtk make check-variable-documentation` | Zunächst Exit 2; nach Pfadkorrektur über Repository-Variable Exit 0, 109 Referenzen. |
-| `rtk bypass git commit -m 'Prepare AI handoff and synchronize Framework maintenance pin'` | Exit 1; pre-commit-Hook verweigerte den gestagten Gitlink: `No exact operator V2 admission for selected Gitlink`. In diesem ersten Versuch kein Commit erstellt. |
-| `rtk bypass python3 -B /var/tmp/codex/ModSecurity-conector/ai-handoff-pr-20261114/operator_admission.py install --expected-plan-sha256 4da207519ebc4839396b5ea98de19b6db3b4bc5f747e98e0a4ca6ae1822dd362` | Exit 0; vom Nutzer autorisierte exakte Indexfreigabe nach vollständigen Quellen-/geschützten nativen Prüfungen installiert; bestehende Einträge und ausführbare Guards erhalten. |
-| `rtk bypass git commit -m 'Prepare AI handoff and synchronize Framework maintenance pin'` | Folgeversuch mit Exit 0 durch den normalen Hook; erster 30-Dateien-Commit `82472f02170c34183998780f8ab77b90a7c8a299`. |
-| `rtk bypass .venv/bin/python -I ci/tools/read-framework-revisions.py --parent-sha 82472f02170c34183998780f8ab77b90a7c8a299` | Exit 0; committete Framework-/MRTS-Pins stimmen mit den materialisierten Checkouts überein. |
+| `SECURITY_TOOLS_AUTO=0 rtk make check-nginx-c-standards` | bestanden (C17, C23, c2y mit `-Wall -Wextra -Werror`) |
+| NGINX-1.31.8-Builds über `prepare-nginx-build.sh` | h1 und h1-h2, Fix und `origin/master`-Baseline; gepinnte libModSecurity v3.0.17 und PCRE2 aus dem Codex-Cache |
+| run-private H1-Prüfungen (39) | Fix 35/39, Baseline 20/39; die vier Abweichungen sind die Common-Regeln zu 407 und `Host` |
+| run-private H2/TLS-Prüfungen (8) | Fix 8/8, Baseline 4/8 |
+| `rtk make check-nginx-common-adoption` | mit dem alten Pin `b4d6191` fehlgeschlagen (Sammlungsvertrag vor #423); besteht mit Framework `3ee3ac86`, das #465 jetzt auf `master` pinnt |
 
-Den ersten Vorlagenaufrufen fehlten explizite Framework-Umgebung/Importpfade; der erfolgreiche native Aufruf setzte beides. Der Kandidatenprüfung mit System-Python fehlte `yaml`; mit der Repository-`.venv/bin/python` bestand sie. Der erste Synchronisiereraufruf verweigerte eine Eingabe außerhalb seines erlaubten temporären Wurzelverzeichnisses; mit dem aufgabeneigenen `RUNNER_TEMP` bestand er ohne Lockerung der Pfadprüfungen.
-
-Gehostete CI bei `9bb05b578275d918f095e2a3a977e59a3e3ea405` fand das maschinenspezifische Checkout-Literal der Übergabe in [test-apache](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/43584116251). `rtk make check-variable-documentation` reproduzierte lokal Exit 2; der Ersatz durch `$CONNECTOR_ROOT` in beiden Übergaben ergab Exit 0 (109 Referenzen). Gehostetes `make check-bilingual-docs` bestand an diesem historischen HEAD. Frische CI für den späteren Korrekturcommit gesondert abfragen.
-
-Der erste große Quellenbatch lief in eine Zeitüberschreitung (Exit 1); sein gesamter Inhalt wurde vor Ausgabe der vollständigen Nachweise erfolgreich in kleineren vollständigen Blob-Batches erneut geprüft. Zwei große Git-Blobs wurden tatsächlich über ganze Dateien geprüft; keine Quellbytes ausgelassen. Die Prüfung mit verkürzter Parent-SHA wurde abgewiesen (Exit 1); der obige Aufruf mit vollen 40 Zeichen bestand.
-
-**Nicht ausgeführt:** Produkt-Builds, `quick-check`, `test`, Host-/Konfigurations-/Laufzeitprüfungen, CI oder Cloud Quality Gates. CI-/Review-Status für den aktuellen HEAD nach dem Push abfragen; ältere Ergebnisse qualifizieren den neuen Commit nicht.
+HTTP/3, Sanitizer, Valgrind, Spezial-Smokes und Framework-Fälle liefen
+nicht. Rohergebnisse:
+`/var/tmp/codex/ModSecurity-conector/runs/nginx-upstream-sync-20261128/`.
+Die Ergebnisse der Dokumentations- und Change-Record-Prüfungen stehen im
+Change Record.
 
 ## Aus dem Repository ermittelte Start-, Build- und Testbefehle
 
-Die folgenden Referenzen sind keine ausgeführten Produkttestergebnisse. Vom Parent-Root mit den ausgewählten Voraussetzungen aus [Erste Schritte](getting-started.de.md) und externen beschreibbaren Build-/Laufzeitpfaden aus `.codex/config.toml` ausführen.
-
-| Zweck | Befehl / Quelle |
-| --- | --- |
-| Framework-Verzeichnis / aktive Auswahl | `rtk make check-framework`; `rtk make check-active-inventory` — Root-`Makefile`, `README.md`. Verzeichnisexistenz belegt keine Pin-Gleichheit. |
-| Schnelle Checks / Standardtests | `rtk make quick-check`; `rtk make test` — Root-`Makefile`, `README.md`; einfaches `make` führt standardmäßig `test` aus. |
-| NGINX-Build / Konfiguration | `rtk make build-nginx BUILD_ROOT=/var/tmp/codex/ModSecurity-conector/build`; `rtk make check-config-nginx BUILD_ROOT=/var/tmp/codex/ModSecurity-conector/build` — `docs/getting-started.md`. |
-| Dokumentation | `rtk make check-bilingual-docs`; `rtk make check-doc-links` — `README.md`, delegierte Framework-Targets. Ausgewählte neue Dateien vor Prüfungen mit Auswahl versionierter Dateien stagen. |
-| Envoy-ext_proc-Dienst | `rtk make -C connectors/envoy serve-envoy-ext-proc BUILD_ROOT=/var/tmp/codex/ModSecurity-conector/build EXT_PROC_RULES_FILE=/absolute/path/to/reviewed/rules.conf` — `connectors/envoy/Makefile`. Regelpfad durch eine vorhandene geprüfte Datei ersetzen; benötigt Go/CGo/libmodsecurity-Eingaben. Startet den Dienst, nicht den Envoy-Host. |
+Aktuelle `AGENTS.md`, geroutete Policies, das Root-`Makefile` und das
+gepinnte Framework verwenden. Relevante Prüfungen für diese Änderung:
+`rtk make check-nginx-c-standards`, `rtk make check-bilingual-docs`,
+`rtk make check-doc-links`, `ci/tools/new-change-record.py check` und
+`rtk bypass git diff --check`. Lokale NGINX-Builds nutzen
+`modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh`
+mit run-spezifischem `BUILD_ROOT` und `MSCONNECTOR_COMMON_SRC` auf
+`common/src`.
 
 ## Nächste Schritte
 
-1. `AGENTS.md`, geltende Verzeichnisanweisungen und diese Übergabe lesen; Branch/HEAD, gestagte/ungestagte Dateien sowie Framework-/MRTS-Identitäten abgleichen.
-2. Vorhandenen PR des Task-Branches und Prüfungen seines aktuellen HEAD prüfen; nur bei Bedarf veröffentlichen/einen Draft-PR öffnen. Erfasste lokale Ergebnisse und Grenzen erhalten. Merge benötigt eigene Autorisierung.
-3. Das nächste konkrete Produktziel festlegen. Betroffenen Quelltext untersuchen und nur relevante Prüfungen auswählen; archivierte I12-/Matrix-Kampagnen ohne ausdrücklichen Auftrag nicht wieder aufnehmen.
-4. Tatsächliche Ergebnisse und verbleibende Lücken vor dem nächsten Codex-/Claude-Code-Wechsel in beiden Übergabefassungen erfassen. Die ignorierte lokale `CLAUDE.md` bei einem Workspace-Wechsel gesondert erhalten.
+1. Erledigt: Framework #189 gemergt (`3ee3ac86`); den Gitlink hat #465
+   (`update-submodules.yml`, gemergt als `0c2698a2`) auf Parent-`master`
+   aktualisiert, weil der lokale Pre-Commit-Hook einen gestagten Gitlink nur
+   mit betreiberseitiger Freigabe zulässt. Folge für SonarCloud `c:S1659`:
+   Framework #195 (`987cd754`) und Parent-Pin #466 (`252991a5`) gemergt; beide
+   Deklarationen sind in diesem Branch aufgeteilt. Die lokale
+   Sonar-Integration ist auf Anweisung des Nutzers ausgesetzt (Scanner:
+   „Pending workspace limit reached“); Commits und Pushes laufen ohne lokalen
+   Sonar-Hook, Secret-Scanning der PR-CI und SonarCloud bleiben wirksam.
+2. Head, CI-Checks, Reviews und Sonar-Quality-Gate des Draft-PR zu diesem
+   Branch zurücklesen; nur task-eigene Befunde mit Folge-Commits beheben.
+3. Falls sich Upstream #421 oder #423 vor dem Merge ändern, ihre finalen
+   Heads mit `connectors/nginx/SOURCE_MAP.json` vergleichen und erneut
+   abgleichen.
+4. Optional: HTTP/3-Laufzeitprüfung mit dem Profil `h1-h2-h3-quic`.

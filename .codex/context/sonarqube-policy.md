@@ -9,8 +9,9 @@ and Quality-Gate semantics. Other policies delegate these rules here.
 ## Existing installation and execution boundaries
 
 Use the existing `sonar` command or canonical `/usr/local/bin/sonar-with-env`
-starter. Project files, Codex and Git remain on 192.168.189.173; native CLI and
-Secrets scanning run through SSH on 192.168.193.59:2222. Consult the installed
+starter. Project files, Codex and Git remain on the local workstation; native CLI
+and Secrets scanning run through SSH on the separate Sonar host configured in the
+starter (the address is host-local and not versioned). Consult the installed
 `/usr/local/lib/sonar-remote/README.md` for implemented capabilities and blockers.
 Do not install a native CLI here or change global installation, hooks, trust,
 authentication, SSH keys, firewall or subscriptions as part of project setup.

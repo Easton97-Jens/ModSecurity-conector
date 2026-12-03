@@ -413,8 +413,9 @@ darf OUTCOME aus dem abgeschlossenen Zustand speichern, ohne ein P4-Entscheidung
 zu erfinden. Der Owner kann die HTX-Einstellung phase4-mode aus dem aktuellen
 Wire-Vertrag nicht beobachten; sein Event lässt deshalb das optionale Feld
 `late_intervention_mode` aus. Hostmodus ist separat aus effektiver
-Filterkonfiguration und wirklichem Transport zu belegen. Native Direct-Events
-verwenden ihre eigene bekannte Filterkonfiguration.
+Filterkonfiguration und wirklichem Transport zu belegen. Native Direct-Events kennzeichnen den wirksamen Filtermodus
+`phase4-mode` als `off`, `safe` oder `strict`; dieses Feld belegt allein keine
+für den Client sichtbare Aktion.
 
 Für Strict nach Commit bei H1 löscht der native Filter wartende Responsebytes und
 ruft die Hard-Shutdown-API des bereiten Frontendtransports auf, bevor der H1-Mux
@@ -429,4 +430,4 @@ OUTCOME vor RELEASE auf.
 SDK-, Sinkfehler-, Parallelitäts-, Sanitizer-, API- und Mutationskontrollen liefern
 Komponentenbelege. I12 benötigt weiterhin frische integrierte Host-/Clientläufe
 und unabhängige Qualifikation; siehe den
-[konsolidierten Change Record zu PR #410](../../reports/audits/change-records/CR-20261024-pr410-sonar-remediation.de.md).
+[konsolidierten Change Record zu PR #410 (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261024-pr410-sonar-remediation.de.md).

@@ -28,7 +28,7 @@ Full source-digest, schema, duplicate/reference, exact-selector and expanded-cas
 
 Sonar retains the authoritative source/scanner/security pipeline and real Quality Gate wait. The earlier separate automatic Python/Go/Common coverage catalogs are now explicitly on demand and absent from automatic workflows. This closes the shared-budget bypass; tests and their assertions remain in source. Coverage was later removed from security and merge acceptance by the user. `sonar.coverage.exclusions=**` changes coverage applicability only; security, reliability, maintainability and duplication analysis remain.
 
-Source scope excludes only root `modules/**` and `reports/**`, preserves Python/Go TEST and all CFamily MAIN classification, and includes nested report generators and YAML fixtures. SCM ignores do not silently reduce it. Configured scope, actual analyzer support, a build, host execution and terminal server acceptance are distinct evidence layers. Current bounded closure evidence and earlier revision-bound results are recorded in [PR #382 status](pr-382-merge-readiness.md).
+Source scope excludes only root `modules/**` and `reports/**`, preserves Python/Go TEST and all CFamily MAIN classification, and includes nested report generators and YAML fixtures. SCM ignores do not silently reduce it. Configured scope, actual analyzer support, a build, host execution and terminal server acceptance are distinct evidence layers. Current bounded closure evidence and earlier revision-bound results are recorded in [PR #382 status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.md).
 
 ## Test layers
 
@@ -52,6 +52,7 @@ HAProxy, Envoy, Traefik, or lighttpd in lowercase target form.
 | Explicit specialist aggregate candidate | <code>ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=&lt;run-id&gt; make full-lifecycle-all-connectors</code> | Produces candidate artifacts only |
 | Aggregate core validation | <code>NO_CRS_RUN_ID=&lt;run-id&gt; make check-six-connector-core-completion</code> | Reads finalized evidence for that run ID |
 | One configuration check | <code>make check-config-&lt;connector&gt;</code> | Does not send traffic |
+| Bounded fuzzing, on demand | <code>ON_DEMAND_TESTS=1 make check-common-http-header-fuzz</code>; <code>ON_DEMAND_TESTS=1 make check-connector-parser-fuzz</code> | The second target needs the pinned libModSecurity (<code>MODSECURITY_INCLUDE_DIR</code>, <code>MODSECURITY_LIB_DIR</code>) and fuzzes the authorization HTTP parser, the Traefik engine protocol and the SPOP payload decoders. <code>fuzz-common.yml</code> runs both daily. A pass covers the stated duration only, not the absence of defects |
 
 <code>NO_CRS_RUN_ID</code> is a filesystem-safe, non-secret identifier. It
 binds artifacts to one invocation; it is not a result label or a promotion

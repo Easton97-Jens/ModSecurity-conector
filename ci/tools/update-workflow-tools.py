@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Resolve, validate, and narrowly apply Connector CI Action/tool updates.
 
 The updater deliberately separates three capabilities used by the GitHub
@@ -554,7 +555,7 @@ PRIVATE_SONAR_SUFFIX = "/.github/actions/sonar-private"
 WORKFLOW_DESCRIPTION_PREFIX = "workflow "
 PRIVATE_SONAR_REFERENCE = (
     "Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@"
-    "9ae8ecc4f686e9cc70413e5494bc098a24eb18d7"
+    "ed2de63098effb27933506a043cc7c55b7620568"
 )
 PRIVATE_SONAR_UPSTREAM_NAME = "SonarSource/sonarqube-scan-action"
 PRIVATE_SONAR_UPSTREAM_SHA = "e805d875275f728fac1885b413934be6d7c63f65"

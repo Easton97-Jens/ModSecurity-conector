@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/dos_guard.h"
 
 static void set_error(msconnector_error *error, msconnector_error_code code, const char *message) { msconnector_error_set(error, code, message, "common/dos_guard"); }

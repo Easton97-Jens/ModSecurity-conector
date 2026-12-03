@@ -57,6 +57,8 @@ MRTS is read-only by default during Parent or Framework tasks. MRTS write/Git/de
 
 Before Framework work, load `framework-orchestration.md`, then the active Framework instructions and applicable Framework-local policies.
 
+Parent PRs that depend on Framework changes must follow the dedicated `Update submodules` workflow. Keep the Framework gitlink and its revision pins out of the dependent PR's diff. See [Framework orchestration](.codex/context/framework-orchestration.md#parent-prs-with-a-framework-dependency).
+
 ## Resources
 
 Heavy task data belongs under the external roots exported by the active project `.codex/config.toml`, especially `/var/tmp/codex/ModSecurity-conector`.
@@ -71,7 +73,7 @@ Prefer current repository-native `make` targets and checked-in scripts. Discover
 
 Before issuing local project commands, read `command-execution-policy.md`. RTK is the mandatory shell-command execution proxy; repository-native execution remains RTK-wrapped. Tool-specific authentication wrappers remain separate mandatory controls and no wrapper may bypass another policy boundary.
 
-Sonar uses the existing `sonar` / `/usr/local/bin/sonar-with-env` SSH starter: project files, Codex and Git stay on 192.168.189.173; the CLI and Secrets scanner run on 192.168.193.59:2222. Before reading file contents or searching within files, explicitly run `analyze secrets`; stop on findings or scanner errors without printing raw findings. Load `sonarqube-policy.md` for the exact procedure.
+Sonar uses the existing `sonar` / `/usr/local/bin/sonar-with-env` SSH starter: project files, Codex and Git stay on the local workstation; the CLI and Secrets scanner run on the separate Sonar host that the starter reaches over SSH (host-local configuration, not versioned). Before reading file contents or searching within files, explicitly run `analyze secrets`; stop on findings or scanner errors without printing raw findings. Load `sonarqube-policy.md` for the exact procedure.
 
 The automatic `UserPromptSubmit` and `PostToolUse/apply_patch` Sonar hooks check Secrets only and use the direct starter without RTK; shell commands still use RTK. Do not require Vortex/STANDARD/DEEP success or automatically invoke aggregate `sonar analyze`, Vortex/agentic, paid remediation or Advanced-Security/SCA. Sonar MCP stays disabled. Preserve existing CI SonarScanner analyses and independently applicable current-head PR Quality Gates. Free Cloud reads require the correct explicit project key from the current local binding; they describe the last Cloud analysis, and a Secrets pass proves no complete code-quality analysis.
 
@@ -92,6 +94,8 @@ Commit/push/PR authority never implies merge authority. Parent `master` integrat
 ## Documentation and evidence
 
 Versioned reader-facing technical documentation follows the repository EN/DE companion convention. Generated documentation/reports must be changed through their generator/source contract.
+
+A pull request adds at most one report to `reports/`: its EN/DE Change Record, which later commits of the same pull request update. Reports whose last change on `master` is more than seven days old are archived as described in `reports/README.md`.
 
 A build, config load, source wiring, capability declaration, generated report, scanner result, or client-only probe proves only its own layer. Runtime claims require the applicable host/profile/run evidence.
 

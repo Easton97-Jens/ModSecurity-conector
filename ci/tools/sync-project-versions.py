@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Check or regenerate fixed setup-action views from the central version lock."""
 from __future__ import annotations
 

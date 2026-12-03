@@ -86,5 +86,5 @@ on-demand archive; reconcile those interfaces without copying the importer or
 moving the corpus again. HTTP/2, HTTP/3, coverage and dependency-matrix expansion
 remain separate work.
 
-See the [Parent Change Record](../../reports/audits/change-records/CR-20261028-mrts-package-integration.md)
+See the [Parent Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261028-mrts-package-integration.md)
 for actual checks and runtime limitations.

@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@95f228936efe17fda24f21323ad87cd698940b48
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@88a8de24bc8e2bbc01c486560b9493fdf6e8cbec
         with:
-          framework-revision: 95f228936efe17fda24f21323ad87cd698940b48
+          framework-revision: 88a8de24bc8e2bbc01c486560b9493fdf6e8cbec
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@95f228936efe17fda24f21323ad87cd698940b48
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@88a8de24bc8e2bbc01c486560b9493fdf6e8cbec
         with:
-          framework-revision: 95f228936efe17fda24f21323ad87cd698940b48
+          framework-revision: 88a8de24bc8e2bbc01c486560b9493fdf6e8cbec
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@95f228936efe17fda24f21323ad87cd698940b48
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@88a8de24bc8e2bbc01c486560b9493fdf6e8cbec
         with:
-          framework-revision: 95f228936efe17fda24f21323ad87cd698940b48
+          framework-revision: 88a8de24bc8e2bbc01c486560b9493fdf6e8cbec

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/adapter_contract.h"
 
 static void set_result(msconnector_adapter_contract_result *result, int ok, const char *message) {

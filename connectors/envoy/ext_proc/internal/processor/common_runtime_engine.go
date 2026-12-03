@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 //go:build libmodsecurity
 
 package processor
@@ -29,23 +31,16 @@ const (
 	commonRuntimePhase4ModeStrict = int(C.MSC_ENVOY_EXT_PROC_PHASE4_MODE_STRICT)
 )
 
-var (
-	// ErrCommonRuntimeShutdownTimeout means a native operation kept the runtime
-	// mutex past shutdown's deadline. Native CGo calls cannot be interrupted
-	// safely; the process must terminate for a supervisor restart.
-	ErrCommonRuntimeShutdownTimeout = errors.New("Common runtime shutdown timed out; controlled process restart required")
-	// ErrCommonRuntimeTransactionCleanupTimeout means a transaction could not
-	// acquire the native runtime gate during its bounded cleanup. Continuing to
-	// serve with the transaction still registered would leak native state, so
-	// the connector must stop and let its supervisor restart it.
-	ErrCommonRuntimeTransactionCleanupTimeout = errors.New("Common runtime transaction cleanup timed out; controlled process restart required")
-)
+// ErrCommonRuntimeShutdownTimeout means runtime shutdown did not finish
+// before its deadline. Native CGo calls cannot be interrupted
+// safely; the process must terminate for a supervisor restart.
+var ErrCommonRuntimeShutdownTimeout = errors.New("Common runtime shutdown timed out; controlled process restart required")
 
 // CommonRuntimeEngine is the Envoy-specific, CGo-backed adapter for the
 // checked-in Common Runtime. It holds one libmodsecurity engine and opens one
-// native Common transaction for each ext_proc Process stream. All native calls
-// are serialized because Common Runtime's event/transaction bookkeeping is
-// not documented as concurrent-safe.
+// native Common transaction for each ext_proc Process stream. The engine mutex
+// protects registration and lifetime only; independent transactions evaluate
+// concurrently and each transaction serializes its own native calls.
 type CommonRuntimeEngine struct {
 	mu           sync.Mutex
 	runtime      *C.msc_envoy_ext_proc_runtime
@@ -157,9 +152,9 @@ func (engine *CommonRuntimeEngine) Close(ctx context.Context) error {
 		engine.mu.Unlock()
 		return fmt.Errorf("cannot close Common runtime after unsafe transaction cleanup: %w", err)
 	}
-	if len(engine.transactions) != 0 {
+	if active := len(engine.transactions); active != 0 {
 		engine.mu.Unlock()
-		return fmt.Errorf("cannot close Common runtime with %d active transactions", len(engine.transactions))
+		return fmt.Errorf("cannot close Common runtime with %d active transactions", active)
 	}
 	engine.destructorMu.Lock()
 	if engine.destroyDone == nil {
@@ -193,6 +188,8 @@ func (engine *CommonRuntimeEngine) Close(ctx context.Context) error {
 	}
 	engine.mu.Lock()
 	defer engine.mu.Unlock()
+	engine.destructorMu.Lock()
+	defer engine.destructorMu.Unlock()
 	if !engine.destroyed {
 		return fmt.Errorf("%w: destructor completion state unavailable", ErrCommonRuntimeShutdownTimeout)
 	}
@@ -219,19 +216,26 @@ func (engine *CommonRuntimeEngine) Open(ctx context.Context, metadata StreamMeta
 	if engine.closed || engine.runtime == nil || engine.closing.Load() {
 		return nil, fmt.Errorf("Common runtime engine is closed")
 	}
-	transaction := &commonRuntimeTransaction{engine: engine, metadata: metadata}
+	transaction := &commonRuntimeTransaction{engine: engine, runtime: engine.runtime, metadata: metadata}
 	engine.transactions[transaction] = struct{}{}
 	return transaction, nil
 }
 
 type commonRuntimeTransaction struct {
-	engine   *CommonRuntimeEngine
+	engine *CommonRuntimeEngine
+	// Immutable while registered. Engine destruction requires an empty map,
+	// and registration is removed only after the last native cleanup returns.
+	runtime  *C.msc_envoy_ext_proc_runtime
 	metadata StreamMetadata
-	native   *C.msc_envoy_ext_proc_transaction
-	begun    bool
-	closed   bool
+
+	operationOnce sync.Once
+	operationGate chan struct{}
+	native        *C.msc_envoy_ext_proc_transaction
+	begun         bool
+	closed        bool
 
 	transactionID string
+	idMu          sync.RWMutex
 	cleanupMu     sync.Mutex
 	cleanupErr    error
 }
@@ -244,11 +248,11 @@ func (transaction *commonRuntimeTransaction) ProcessHeaders(ctx context.Context,
 	if transaction == nil || transaction.engine == nil {
 		return Decision{}, fmt.Errorf("Common transaction is nil")
 	}
-	if err := lockCommonRuntimeMutex(ctx, &transaction.engine.mu); err != nil {
+	if err := transaction.lockOperation(ctx); err != nil {
 		return Decision{}, err
 	}
-	defer transaction.engine.mu.Unlock()
-	if err := transaction.assertUsableLocked(); err != nil {
+	defer transaction.unlockOperation()
+	if err := transaction.assertUsableLocked(ctx); err != nil {
 		return Decision{}, err
 	}
 	if direction == DirectionRequest {
@@ -269,7 +273,7 @@ func (transaction *commonRuntimeTransaction) processRequestHeadersLocked(headers
 	var native *C.msc_envoy_ext_proc_transaction
 	var nativeDecision C.msc_envoy_ext_proc_decision
 	var nativeError [commonRuntimeErrorBufferSize]C.char
-	if C.msc_envoy_ext_proc_transaction_begin(transaction.engine.runtime,
+	if C.msc_envoy_ext_proc_transaction_begin(transaction.runtime,
 		request.value, cBoolean(endOfStream), &native, &nativeDecision,
 		&nativeError[0], C.size_t(len(nativeError))) != 1 {
 		return Decision{}, fmt.Errorf("Common request headers: %s", nativeErrorText(nativeError[:]))
@@ -311,11 +315,11 @@ func (transaction *commonRuntimeTransaction) ProcessBody(ctx context.Context, di
 	if transaction == nil || transaction.engine == nil {
 		return Decision{}, fmt.Errorf("Common transaction is nil")
 	}
-	if err := lockCommonRuntimeMutex(ctx, &transaction.engine.mu); err != nil {
+	if err := transaction.lockOperation(ctx); err != nil {
 		return Decision{}, err
 	}
-	defer transaction.engine.mu.Unlock()
-	if err := transaction.assertUsableLocked(); err != nil {
+	defer transaction.unlockOperation()
+	if err := transaction.assertUsableLocked(ctx); err != nil {
 		return Decision{}, err
 	}
 	if !transaction.begun || transaction.native == nil {
@@ -357,11 +361,11 @@ func (transaction *commonRuntimeTransaction) MarkResponseCommitted(ctx context.C
 	if transaction == nil || transaction.engine == nil {
 		return fmt.Errorf("Common transaction is nil")
 	}
-	if err := lockCommonRuntimeMutex(ctx, &transaction.engine.mu); err != nil {
+	if err := transaction.lockOperation(ctx); err != nil {
 		return err
 	}
-	defer transaction.engine.mu.Unlock()
-	if err := transaction.assertUsableLocked(); err != nil {
+	defer transaction.unlockOperation()
+	if err := transaction.assertUsableLocked(ctx); err != nil {
 		return err
 	}
 	if !transaction.begun || transaction.native == nil {
@@ -406,11 +410,11 @@ func (transaction *commonRuntimeTransaction) RecordHostAction(ctx context.Contex
 	}
 	cTransportResult := C.CString(action.TransportResult)
 	defer C.free(unsafe.Pointer(cTransportResult))
-	if err := lockCommonRuntimeMutex(ctx, &transaction.engine.mu); err != nil {
+	if err := transaction.lockOperation(ctx); err != nil {
 		return err
 	}
-	defer transaction.engine.mu.Unlock()
-	if err := transaction.assertUsableLocked(); err != nil {
+	defer transaction.unlockOperation()
+	if err := transaction.assertUsableLocked(ctx); err != nil {
 		return err
 	}
 	if !transaction.begun || transaction.native == nil {
@@ -429,6 +433,8 @@ func (transaction *commonRuntimeTransaction) TransactionID() string {
 	if transaction == nil {
 		return ""
 	}
+	transaction.idMu.RLock()
+	defer transaction.idMu.RUnlock()
 	return transaction.transactionID
 }
 
@@ -437,17 +443,25 @@ func (transaction *commonRuntimeTransaction) Close(ctx context.Context, summary 
 		return
 	}
 	ctx = commonRuntimeContext(ctx)
+	if err := transaction.lockOperation(ctx); err != nil {
+		failure := fmt.Errorf("%w: %w", ErrCommonRuntimeTransactionCleanupTimeout, err)
+		transaction.setCleanupFailure(failure)
+		transaction.engine.markTerminalFailure(failure)
+		return
+	}
+	defer transaction.unlockOperation()
+	if transaction.closed {
+		return
+	}
 	if err := lockCommonRuntimeMutex(ctx, &transaction.engine.mu); err != nil {
 		failure := fmt.Errorf("%w: %w", ErrCommonRuntimeTransactionCleanupTimeout, err)
 		transaction.setCleanupFailure(failure)
 		transaction.engine.markTerminalFailure(failure)
 		return
 	}
-	defer transaction.engine.mu.Unlock()
-	if transaction.closed {
-		return
-	}
-	if transaction.native != nil && !transaction.engine.closed {
+	runtimeAvailable := !transaction.engine.closed && transaction.engine.runtime != nil
+	transaction.engine.mu.Unlock()
+	if transaction.native != nil && runtimeAvailable {
 		var nativeError [commonRuntimeErrorBufferSize]C.char
 		// Explicit observed composite expiry/restart or companion transport
 		// termination supplies a typed cause. Unknown closes retain the EOS gate.
@@ -470,7 +484,9 @@ func (transaction *commonRuntimeTransaction) Close(ctx context.Context, summary 
 		transaction.native = nil
 	}
 	transaction.closed = true
+	transaction.engine.mu.Lock()
 	delete(transaction.engine.transactions, transaction)
+	transaction.engine.mu.Unlock()
 }
 
 func commonRuntimeObservedCloseCause(reason CloseReason) C.msc_envoy_ext_proc_observed_close_cause {
@@ -495,8 +511,8 @@ func (transaction *commonRuntimeTransaction) setCleanupFailure(err error) {
 }
 
 // markTerminalFailure prevents new native work as soon as a transaction cannot
-// be safely cleaned up. It deliberately does not acquire the native mutex:
-// that mutex may be held by the uninterruptible CGo call which made cleanup
+// be safely cleaned up. It deliberately does not acquire the transaction gate:
+// that gate may be held by the uninterruptible CGo call which made cleanup
 // unsafe in the first place.
 func (engine *CommonRuntimeEngine) markTerminalFailure(err error) {
 	if engine == nil || err == nil {
@@ -539,9 +555,8 @@ func commonRuntimeContext(ctx context.Context) context.Context {
 	return ctx
 }
 
-// lockCommonRuntimeMutex waits for the serial native-runtime gate without
-// spending a stream's context budget on a queued CGo call. If it returns nil,
-// the caller owns mutex and must unlock it.
+// lockCommonRuntimeMutex bounds waits for short engine bookkeeping. Native
+// calls never hold this mutex. If it returns nil, the caller owns mutex.
 func lockCommonRuntimeMutex(ctx context.Context, mutex *sync.Mutex) error {
 	ctx = commonRuntimeContext(ctx)
 	if err := ctx.Err(); err != nil {
@@ -572,10 +587,44 @@ func lockCommonRuntimeMutex(ctx context.Context, mutex *sync.Mutex) error {
 	}
 }
 
-func (transaction *commonRuntimeTransaction) assertUsableLocked() error {
+// lockOperation grants exclusive ownership of this transaction's phases and
+// cleanup. A capacity-one channel lets contending callers wait on cancellation
+// directly; independent transactions do not share this gate. sync.Once makes
+// concurrent first use safe without requiring a separately initialized gate.
+func (transaction *commonRuntimeTransaction) lockOperation(ctx context.Context) error {
+	ctx = commonRuntimeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	transaction.operationOnce.Do(func() {
+		transaction.operationGate = make(chan struct{}, 1)
+	})
+	select {
+	case transaction.operationGate <- struct{}{}:
+		if err := ctx.Err(); err != nil {
+			transaction.unlockOperation()
+			return err
+		}
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (transaction *commonRuntimeTransaction) unlockOperation() {
+	<-transaction.operationGate
+}
+
+// The caller owns the transaction gate. Registration prevents destruction
+// after the short engine check and throughout the subsequent native call.
+func (transaction *commonRuntimeTransaction) assertUsableLocked(ctx context.Context) error {
 	if transaction.closed {
 		return fmt.Errorf("Common transaction is closed")
 	}
+	if err := lockCommonRuntimeMutex(ctx, &transaction.engine.mu); err != nil {
+		return err
+	}
+	defer transaction.engine.mu.Unlock()
 	if transaction.engine.closed || transaction.engine.runtime == nil {
 		return fmt.Errorf("Common runtime engine is closed")
 	}
@@ -590,7 +639,9 @@ func (transaction *commonRuntimeTransaction) updateTransactionIDLocked() {
 		return
 	}
 	if nativeID := C.msc_envoy_ext_proc_transaction_id(transaction.native); nativeID != nil {
+		transaction.idMu.Lock()
 		transaction.transactionID = C.GoString(nativeID)
+		transaction.idMu.Unlock()
 	}
 }
 

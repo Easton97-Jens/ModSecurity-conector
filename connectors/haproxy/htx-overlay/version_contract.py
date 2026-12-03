@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Read and validate the HAProxy HTX overlay version contract."""
 
 from __future__ import annotations

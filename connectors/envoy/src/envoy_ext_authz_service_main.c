@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "envoy_modsecurity_mapper.h"
 #include "envoy_ext_authz_response_companion.h"
 
@@ -6,12 +7,6 @@
 #include "connectors/profile_registry.h"
 
 #include <stdlib.h>
-
-static const char *const envoy_original_uri_headers[] = {
-    "x-envoy-original-path",
-    "x-forwarded-uri",
-    "x-original-uri"
-};
 
 static msconnector_envoy_ext_authz_response_companion envoy_response_companion;
 static int envoy_response_companion_ready;
@@ -94,27 +89,36 @@ static int envoy_revoke_response_companion(void *userdata,
 }
 
 static const msconnector_http_authorization_profile envoy_ext_authz_profile = {
-    "envoy",
-    "ext_authz",
-    NULL,
-    envoy_original_uri_headers,
-    sizeof(envoy_original_uri_headers) / sizeof(envoy_original_uri_headers[0]),
-    envoy_modsecurity_map_request,
-    envoy_modsecurity_map_response,
-    envoy_handoff_response_companion,
-    &envoy_response_companion,
-    envoy_revoke_response_companion,
-    envoy_shutdown_response_companion,
-    "x-msconnector-terminal-authz",
-    "1"
+    .connector_name = "envoy",
+    .integration_mode = "ext_authz",
+    .transaction_profile = NULL,
+    /* The HTTP request target carries Envoy's path and query. */
+    .original_uri_headers = NULL,
+    .original_uri_header_count = 0U,
+    .map_request = envoy_modsecurity_map_request,
+    .map_response = envoy_modsecurity_map_response,
+    .handoff_response_companion = envoy_handoff_response_companion,
+    .response_companion_userdata = &envoy_response_companion,
+    .revoke_response_companion = envoy_revoke_response_companion,
+    .shutdown_response_companion = envoy_shutdown_response_companion,
+    .terminal_response_marker_header = "x-msconnector-terminal-authz",
+    .terminal_response_marker_value = "1"
 };
 
 int main(int argc, char **argv)
 {
     msconnector_http_authorization_profile profile = envoy_ext_authz_profile;
+    const msconnector_transaction_profile *registered_profile =
+        msconnector_profile_registry_find("envoy-ext-authz");
+    static msconnector_transaction_profile transaction_profile;
 
-    profile.transaction_profile = msconnector_profile_registry_find(
-        "envoy-ext-authz");
+    if (registered_profile == NULL) {
+        return 1;
+    }
+    transaction_profile = *registered_profile;
+    /* The classic MRC1 observer can only log a post-commit intervention. */
+    transaction_profile.strict_post_commit_action = 0;
+    profile.transaction_profile = &transaction_profile;
     return msconnector_http_authorization_service_main(
         argc,
         argv,

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/json_escape.h"
 #include <stdint.h>
 #include <string.h>

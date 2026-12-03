@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_TRANSACTION_ID_H
 #define MSCONNECTOR_TRANSACTION_ID_H
 

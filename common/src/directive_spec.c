@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/directive_spec.h"
 #include "msconnector/directives.h"
 #include <string.h>

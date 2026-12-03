@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_LIGHTTPD_BRIDGE_H
 #define MSCONNECTOR_LIGHTTPD_BRIDGE_H
 

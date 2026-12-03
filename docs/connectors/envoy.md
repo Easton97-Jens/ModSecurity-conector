@@ -57,6 +57,19 @@ present ext_authz response visibility as ext_proc P4 support.
 
 ## ext_authz logical response companion
 
+The classic C authorization service with the MRC1 response observer accepts
+`phase4_mode=off` and `phase4_mode=safe`. Its post-commit action is
+log-only. Selecting `phase4_mode=strict` fails configuration validation and
+service start before opening the listener. The MSC2 composite uses a
+separate configuration and host action path.
+
+The classic HTTP authorization service inspects the path and query from the
+authorization request target. Forwarded URI headers remain ordinary request
+headers. Leave `http_service.path_prefix` and `http_service.path_override`
+unset so that Envoy sends the downstream path and query to ModSecurity.
+Remove any legacy `path_prefix: /auth` when upgrading the classic route.
+Envoy's `allowed_headers` controls header visibility independently.
+
 The <code>ext_authz</code> request protocol does not carry a response stream.
 For the shared contract it transfers the live Common/native transaction after
 completed P1/P2 into a fixed 64-entry, TTL-bounded response companion. The

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/response_helpers.h"
 #include "msconnector/headers.h"
 #include "msconnector/http_status.h"

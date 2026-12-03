@@ -106,13 +106,37 @@ startup boundary.
 
 Header aggregates are capped at 256 fields and 65536 bytes. Native engine
 configuration owns body inspection limits and actions; independent resource
-controls remain checked. The response-companion registry has 64 fixed slots
-and a monotonic TTL (30 seconds by the supplied request-only adapters). It creates a random
-opaque handle at handoff, atomically permits exactly one claim, and removes an
-entry on expiry, cancel, release, or shutdown. A missing, expired, malformed,
-or replayed handle yields the same bounded correlation failure to the peer;
-the implementation does not disclose which condition matched. Event JSONL
-remains metadata-only and has a separate 16384-byte limit.
+controls remain checked. The response-companion registry holds at most 64
+pending capabilities. Admission reserves one of 128 total Runtime companion
+positions, counting pending handoffs and active sessions together. A successful
+<code>CLAIM</code> atomically transfers ownership to the active session and
+immediately releases its pending reservation. The live transaction keeps a
+stable address within a bounded pool shared by pending and active companions.
+Running responses therefore leave pending handoff capacity available within
+the total admission budget. The Runtime-backed MRC1 listener permits 144 connection workers,
+including headroom for claim and cleanup traffic. The generic backend listener
+retains its separate 64-worker limit. These bounded budgets can still reject
+requests under sustained overload; admission fails closed.
+
+Each rejected handoff increments exactly one registry counter:
+<code>pending_limit_rejections</code> when 64 handoffs are pending, otherwise
+<code>total_limit_rejections</code> when all 128 positions are occupied. The
+error code and message are unchanged. The Runtime also writes at most one line
+per second per registry to <code>stderr</code>, for example
+<code>msconnector warning: response companion capacity exhausted: limit=pending pending=64/64 occupied=64/128 pending_limit_rejections=1 total_limit_rejections=0 suppressed=0</code>.
+<code>suppressed</code> counts the rejections whose line was withheld since the
+previous line. The line carries counts only, never request data or handles.
+<code>msconnector_runtime_response_companion_registry_stats()</code> returns the
+current occupancy and both counters for monitoring integrations. The
+capacities themselves remain fixed.
+
+The registry creates a random opaque handle at handoff and permits exactly one
+claim. Canonical transaction IDs and handles are checked against both pending
+and active ownership. A monotonic TTL bounds ownership (30 seconds by the
+supplied request-only adapters). Expiry, cancel, release, and shutdown detach
+ownership before cleanup. A missing, expired, malformed, or replayed handle
+yields the same bounded correlation failure to the peer. Event JSONL remains
+metadata-only and has a separate 16384-byte limit.
 
 An exact native P2 body-limit rejection is a canonical, rule-ID-free deny:
 it preserves the actual native status, such as 403 or 413, emits the bounded
@@ -123,10 +147,19 @@ status; an earlier phase's rule correlation must not be inherited.
 A live handoff records <code>handed_off</code> until the trusted observer
 atomically claims it for P3; only then can companion-only P3/P4 advance the
 FSM. Registry locks protect only short ownership changes, not native engine
-work. Common Runtime serializes its shared native engine and integrity-chain
-event state independently. On expiry, cancel, release, or shutdown the entry
-is detached before native cleanup; shutdown refuses to free an in-use entry,
-so the observer must quiesce first. The private <code>MRC1</code> UDS protocol
+work. Independent transactions evaluate concurrently against the immutable
+loaded engine and rules. A blocking mutex protects only the shared JSONL sink
+and integrity hash chain; fallback transaction IDs use an atomic counter.
+Each adapter serializes calls on one transaction and drains them before
+destroying the runtime. Active sessions retain stable storage until terminal
+cleanup. CLAIM releases the pending reservation while retaining the bounded
+active slot, which is released once at cleanup. An expired entry already leased
+to a companion remains owned by that session: a duplicate CLAIM or pending
+expiry cannot detach or free it during native processing. Unleased entries may
+expire and be detached before native cleanup; their owner handles release or
+cancel even after shutdown closes admission. Shutdown refuses to free an in-use
+entry and requires active observers to quiesce before draining pending handoffs.
+The private <code>MRC1</code> UDS protocol
 uses a fixed 12-byte frame header, bounded frames, a required first
 <code>CLAIM</code>, P3 headers, monotonic commit, bounded P4 chunks, one EOS,
 then outcome and release/cancel. It carries only the opaque handle at CLAIM.

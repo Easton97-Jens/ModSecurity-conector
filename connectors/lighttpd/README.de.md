@@ -20,8 +20,15 @@ Für P4 verwendet der Sidecar jeweils genau einen begrenzten Response-Chunk: Er
 hängt diesen Chunk einmal an Common/libModSecurity an und reicht ihn sofort an
 den Client weiter; nur Response-EOS ruft die finale P4-Entscheidung auf. Nach
 einem committed Präfix erfasst Safe `log_only` und setzt fort, während Strict
-die Client-Verbindung beendet. Das ist Sidecar-Komponentenverhalten und keine
-Behauptung nativer Body-Hooks im unveränderten Stock-lighttpd-Prozess.
+die Client-Verbindung beendet. Beim ausgewählten Transport mit fester
+`Content-Length` können zu diesem Zeitpunkt bereits alle deklarierten
+Entitybytes beim Client angekommen sein. Ein spätes Strict-Match kann daher
+den ursprünglichen Status `200`, die vollständige Entity und EOF liefern.
+Auch der reguläre Abschluss verwendet `Connection: close` und Socket-Shutdown.
+EOF allein unterscheidet diese Ergebnisse nicht. Die Abnahme korreliert
+P4-Entscheidung, ausgeführte Hostaktion, gesendete Bytes und Clientende.
+Die Stock-Hostabnahme benötigt zusätzlich einen echten Backendlauf im
+vorgesehenen Servicekontext.
 
 Die unveränderte native Stock-Modulroute (`stock-lighttpd`) bleibt nur eine
 ausdrückliche nichtkanonische P1/P3-Kompatibilitätsübersetzung. Sie besitzt
@@ -227,33 +234,46 @@ können den Entity-Bereich deshalb nicht erneut übergeben. Dies ist inkrementel
 Body-Aufnahme mit Phase-4-Auswertung am End-of-Stream; es ist nicht die
 Behauptung, dass Regeln pro Chunk laufen.
 
-Der ausgewählte Umfang beansprucht weder gzip/br noch HTTP/2 oder jeden
-Datei-/Zero-Copy-Ausgabepfad. Der aktuelle Harness führt keinen Streaming-P4-
-Traffic aus; es gibt keinen Real-Client-Nachweis für ein sichtbares Safe-Ergebnis,
-ein Pre-Commit-Deny, First-Byte-Auslieferung oder einen strikten
-Verbindungsabbruch. Der Quellpfad zeichnet eine späte Safe-Regelintervention
-nach gesundem P4-Abschluss als `log_only` auf. Natives Reject, technische Fehler
-sowie API-/Auditfehler sind ausgeschlossen; ein Fehler ausschließlich beim optionalen
-Ereignislogging bricht die Response nicht ab und ersetzt natives Audit/Cleanup
-nicht. Der [gemeinsame Transaktionsvertrag](../../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse)
-definiert diese Ausnahme. Off bewahrt die native Behandlung ohne zusätzliche
-Late-Policy. Die gepatchte ABI definiert `PLUGIN_BODY_HOOK_ABORT`, aber der
-aktuelle Strict-Zweig nach dem Commit protokolliert `NOT EXECUTED` und gibt
-`PLUGIN_BODY_HOOK_CONTINUE` zurück; dies belegt keinen Transportabbruch. Die
-gemeinsame Runtime weist Strict bei der Adapteraktivierung zurück, weil dieses
-Profil keine Strict-Aktion nach dem Commit deklariert. Client-sichtbarer Abbruch
-und Follow-up-Health-Nachweis fehlen weiterhin. Entsprechend bleiben die
-eingecheckten Phase-4-bezogenen Capability-Zustände für das ausgewählte Evidenzprofil
-`not_implemented`.
+Der ausgewählte gepatchte Umfang umfasst HTTP/1.1-Identity-Entity-Ausgabe.
+Safe erfasst späte Regelinterventionen als `log_only`. Off bewahrt die native
+Behandlung. Ein nativer Response-Body-Limit-Reject nach dem Commit verwendet
+in Safe und Strict den H1-Abbruchhelper; er wird niemals zum Log-only-Ereignis
+einer späten Regel herabgestuft. Technische/API-/Auditfehler behalten ihre Fehlerpfade. Der
+[gemeinsame Transaktionsvertrag](../../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse)
+definiert die Ausnahme für das optionale Safe-Ereignislogging.
 
-Dies ist eine Evidenzgrenze, nicht die Aussage, dass lighttpd niemals
-Response-Body-Verarbeitung unterstützen kann. Phase-4-Fälle bleiben
-unverifiziert (oder werden durch die Capability-Auswahl ausgelassen), bis ein
-echter Hostlauf die fehlenden Client- und Transportartefakte liefert. Ohne
-Architekturbeleg dürfen sie nicht `UNSUPPORTED` heißen. Folglich gibt es noch
-keinen clientverifizierten Nachweis einer Phase-4-Aufteilung von originalem,
-angefordertem und sichtbarem Status, einer späten Aktion oder eines
-Verbindungsabbruchs.
+Die aktuelle Quelle ergänzt `http_chunk_msconnector_abort_response()` im
+gepatchten Host. Nach irreversibler Ausgabe verwirft sie wartende ungesendete
+Bytes, erhält die Zähler der tatsächlich gesendeten Bytes, deaktiviert
+Keep-Alive und unterdrückt das abschließende Chunk-Framing über den nativen
+Backendfehlerpfad. Das Modul erfasst die ausgeführte Abbruchaktion und gibt
+`PLUGIN_BODY_HOOK_ABORT` zurück. Strict benötigt
+`response_body_mode=streaming`. Der Helper ist ein zusätzlicher Export im
+bestehenden ABI-v2-Layout. Aktuelle Module benötigen diesen Export beim Laden.
+Gepatchter Host und Modul werden gemeinsam neu gebaut. Quell- und Buildprüfungen
+belegen den Mechanismus. Eine begrenzte native H1-Diagnose mit synchronisierter
+Ausgabe und fester `Content-Length` beobachtete Safe `200` mit 49/49 Bytes und
+`log_only`, Strict `200` mit 21/49 Bytes und `abort_connection` sowie eine gesunde
+`200`-Folgeanfrage. P1–P3 und kompaktes P4-Deny vor dem Commit lieferten `403`.
+Candidate4 prüfte außerdem einen expliziten nativen Response-Body-Limit-Reject:
+Safe und Strict endeten nach 65535/65537 deklarierten Bytes mit korreliertem
+`body_limit`-Deny und Host-`abort_connection`; die Folgeanfrage lieferte `200`.
+Der Clientpräfix lag vor der Freigabe des Upstream-Tails; ein Resetfehler
+`phase_sequence` trat nicht auf.
+Diese tasklokale synthetische Diagnose nimmt weder den kanonischen
+Framework-Lifecycle noch den echten Stock-Host ab. Bestehende Capability-Evidenz
+behält ihre ursprüngliche Revisionsbindung. Das Capability-Manifest kennzeichnet
+die H1/P4-Mechanismen bis zur kanonischen Abnahme als `implemented_not_asserted`;
+das ist keine Promotion zu unterstützten oder verifizierten Capabilities.
+
+Beide ausgewählten Routen werden unter HTTP/1.1 abgenommen. Stock-HTTP/2 benötigt
+einen eigenen streamfähigen Verkehrspfad mit Framing, Flusskontrolle und
+Abbruchbehandlung. Patched-HTTP/2 benötigt einen zugelassenen TLS-H2-Build und
+einen nativen Streamhook mit streamspezifischer Intervention. Jede Route braucht
+eine ausdrückliche Produktentscheidung und eigene Nachweise für P1–P4,
+progressive Ausgabe, parallele Streams und Recovery. Die aktuelle H1-Arbeit
+enthält keine H2-Zusage. gzip/br und ungeprüfte File-/Zero-Copy-Ausgabe benötigen
+eigene Verträge und Nachweise.
 
 Das vorhandene Phase-1-Header-Deny ist getrennte Evidenz. Ereignisse und
 Berichte bleiben reine Metadaten und enthalten niemals eine

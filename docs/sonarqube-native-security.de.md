@@ -2,7 +2,7 @@
 
 **Sprache:** [English](sonarqube-native-security.md) | Deutsch
 
-SDK-Vorbereitung und alle zwölf Ziele verwenden `ubuntu-26.04`; [aktuelle Readiness](pr-382-merge-readiness.de.md) bindet finale Lieferung und individuelle Dispositionsnachweise.
+SDK-Vorbereitung und alle zwölf Ziele verwenden `ubuntu-26.04`; [aktuelle Readiness](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md) bindet finale Lieferung und individuelle Dispositionsnachweise.
 
 ## Umfang und aktueller Status
 
@@ -13,7 +13,7 @@ ausgeschlossen. Ihr CFamily-AutoConfig-Scan bleibt erhalten; er belegt keine
 C/C++-Taintanalyse. Der separate [native Workflow](../.github/workflows/sonar-native-security.yml)
 ergänzt eine Kompilierungsdatenbank je echtem Buildziel, insgesamt zwölf.
 
-Am veröffentlichten Parent `011cb197` schloss [Lauf 40392396874](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/40392396874) SDK-Vorbereitung und alle zwölf nativen Build-/Capture-/Index-/CTU-/Taint-Analysen ab: insgesamt 611 Compilation Units, keine partiellen Units und 100 % Indexierung je Ziel. Vor Einzeltriage bestanden drei native Gates, neun scheiterten. Zwanzig von 22 Workflows bestanden; die breiten C++17/20/23-Gates scheiterten. Die Quellprüfung bestätigte zwölf Python-Security-Issues und 39 native Issue-Instanzen als False Positives; alle 36 Main-/Advisory-Python-Instanzen und 39 nativen Instanzen sind einzeln als False Positive aufgelöst und frisch zurückgelesen. Ursprüngliche Job-Ergebnisse bleiben unverändert. Diese Analyse liegt vor dem endlichen Abschlusscommit und ist keine Abnahme des finalen Heads. Siehe [zentralen Status](pr-382-merge-readiness.de.md).
+Am veröffentlichten Parent `011cb197` schloss [Lauf 40392396874](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/40392396874) SDK-Vorbereitung und alle zwölf nativen Build-/Capture-/Index-/CTU-/Taint-Analysen ab: insgesamt 611 Compilation Units, keine partiellen Units und 100 % Indexierung je Ziel. Vor Einzeltriage bestanden drei native Gates, neun scheiterten. Zwanzig von 22 Workflows bestanden; die breiten C++17/20/23-Gates scheiterten. Die Quellprüfung bestätigte zwölf Python-Security-Issues und 39 native Issue-Instanzen als False Positives; alle 36 Main-/Advisory-Python-Instanzen und 39 nativen Instanzen sind einzeln als False Positive aufgelöst und frisch zurückgelesen. Ursprüngliche Job-Ergebnisse bleiben unverändert. Diese Analyse liegt vor dem endlichen Abschlusscommit und ist keine Abnahme des finalen Heads. Siehe [zentralen Status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md).
 
 Coverage liegt außerhalb der Security- und Merge-Kriterien des Nutzers.
 `sonar.coverage.exclusions=**` ändert ausschließlich Coverage. Sicherheitsregeln,
@@ -131,10 +131,10 @@ Framework-Revision `03da9353561bf632a1f7bfc71b0a2671ec7aa257` bestand alle zwöl
 
 Die automatische Auswahl umfasst jetzt 100 expandierte Fälle / 80 Ausführungen einschließlich dreier Schutzkontrollen. Weitere 1893 Fälle / 839 Ausführungen sind ausschließlich ausdrücklich auf Abruf verfügbar. Automatische Coverage-Katalogbefehle wurden entfernt; der erhaltene Collector verlangt `--on-demand`. Coverage ist laut Benutzeranweisung für den Merge irrelevant. Breite Quell-/Scanner-/Gate-Analyse bleibt aktiv; nur root `modules/**` und root `reports/**` sind ausgeschlossen.
 
-Readback der einzelnen False-positive-Dispositionen und Abnahme des finalen Heads bleiben im [zentralen Status](pr-382-merge-readiness.de.md); der beobachtete Lauf wird nicht auf unveröffentlichte Änderungen übertragen.
+Readback der einzelnen False-positive-Dispositionen und Abnahme des finalen Heads bleiben im [zentralen Status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md); der beobachtete Lauf wird nicht auf unveröffentlichte Änderungen übertragen.
 
 ## Referenzen
 
 - [CFamily-Analysemodi](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/languages/c-family/analysis-modes), [Ziel-Scope](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/languages/c-family/understanding-the-analysis), [Taint- und CTU-Konfiguration](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/languages/c-family/customizing-the-analysis).
 - [Deprecation-Ankündigungen](https://docs.sonarsource.com/sonarqube-cloud/deprecations-and-removals#deprecation-announcements); aktuelle Sprach- und Toolchain-Grenzen stehen im [breiten Leitfaden](sonarqube-analysis.de.md).
-- [Change Record](../reports/audits/change-records/CR-20261026-sonar-native-security.de.md).
+- [Change Record (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261026-sonar-native-security.de.md).

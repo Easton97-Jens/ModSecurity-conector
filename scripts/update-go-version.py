@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Safely check or update the repository's latest stable Go release."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "profile_registry.h"
 
 #include <string.h>
@@ -28,7 +29,7 @@ static const msconnector_transaction_profile profiles[] = {
         "stock-lighttpd-sidecar", MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL,
         0U, 1, 1},
     {MSCONNECTOR_PROFILE_LIGHTTPD_PATCHED, "lighttpd-patched", "lighttpd",
-        "patched-native-lighttpd", MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 0, 1}
+        "patched-native-lighttpd", MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 1, 1}
 };
 
 static const msconnector_transaction_profile stock_native_translation = {

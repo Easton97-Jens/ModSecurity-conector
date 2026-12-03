@@ -28,7 +28,11 @@ component and retain an equivalent private traffic owner.
 Only one HTTP/1.1 exchange is accepted per client connection. The sidecar
 closes that connection after the exchange, so it has no cross-request state or
 reuse correlation. It supports identity framing with an optional request
-`Content-Length` and a response `Content-Length` (except HEAD, 204, and 304).
+`Content-Length`. A final response uses its declared `Content-Length` or, when
+that field is absent, a close-delimited body ending at clean upstream EOF.
+HEAD responses and statuses with no body retain their no-body semantics.
+The Common `Content-Length` parser rejects signs, overflow, duplicates, and
+invalid decimal values; ordinary surrounding header whitespace is accepted.
 Ordinary HTTP/1.1 response reason phrases and `Connection: close`/
 `keep-alive` are accepted; connection fields are stripped before forwarding.
 Non-upgrade informational `1xx` responses are forwarded within the configured
@@ -62,7 +66,12 @@ cannot reach the client, it records a connection abort instead.
 The sidecar maps and writes response headers before the body. It then reads one
 bounded response chunk, appends that chunk once to Common/libModSecurity, and
 writes it to the client before reading another chunk. It calls the P4 finish
-operation exactly once at response EOS. A genuine P4 rule intervention can
+operation exactly once at response EOS. For a close-delimited response, only
+clean upstream EOF establishes EOS; timeout and socket errors remain failures.
+The sidecar preserves the absence of `Content-Length`, forwards bounded body
+chunks, and closes the client connection after the exchange. Because all
+received bytes may precede the EOF-triggered P4 decision, Strict cannot retract
+those bytes. A genuine P4 rule intervention can
 therefore be late: after a committed prefix and healthy P4 completion, Safe
 records `log_only` and continues even if only its optional event logging fails;
 native audit and cleanup remain required. Native Reject and technical failures
@@ -121,6 +130,30 @@ passes its explicit path as `STOCK_SIDECAR_TEST_MANIFEST`; it verifies both
 manifests before running. Direct Framework callers must supply that path too.
 Rebuild old schema-1 product manifests instead of mixing the two ownership
 domains. Neither manifest replaces the independent operator attestation below.
+
+To prepare review material for an independent operator, first provision the
+unchanged Stock lighttpd 1.4.85 binary and its module directory under an
+external private build root. With the explicit SDK paths from the build section
+above, run:
+
+```sh
+make -C connectors/lighttpd ON_DEMAND_TESTS=1 \
+  STOCK_LIGHTTPD_BIN=/absolute/path/to/stock-lighttpd \
+  STOCK_LIGHTTPD_MODULE_DIR=/absolute/path/to/stock-modules \
+  STOCK_REVIEW_OUTPUT_ROOT=/var/tmp/ModSecurity-conector-runs/stock-review-unique/stock-review \
+  prepare-lighttpd-stock-artifact-review
+```
+
+The output root must be new, absolute, external to both source checkouts and
+named `stock-review` below an existing private parent. Choose a new private
+parent for a retry. The target builds the Sidecar and the
+Framework runtime-begin smoke, then checks the exact clean Parent/Framework
+pair, Stock host provenance, both manifests, source/SDK digests and artifact
+paths. It writes review JSON, checksums and operator instructions. It does not
+provision or start Stock lighttpd and does not issue the `key=value` attestation.
+The independently reviewed attestation remains required by the official real
+backend target below. A review package from an older Parent or Framework head
+must be regenerated for the newly selected pair.
 
 The real backend target therefore additionally requires
 `STOCK_SIDECAR_ARTIFACT_ATTESTATION` to name an operator-supplied, regular,

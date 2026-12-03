@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_LATE_INTERVENTION_H
 #define MSCONNECTOR_LATE_INTERVENTION_H
 

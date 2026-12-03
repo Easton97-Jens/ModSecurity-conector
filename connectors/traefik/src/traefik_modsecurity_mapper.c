@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "traefik_modsecurity_mapper.h"
 
 void traefik_modsecurity_config_init(msconnector_config *config)

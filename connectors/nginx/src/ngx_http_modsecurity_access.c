@@ -1,6 +1,15 @@
 /*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Derived from ModSecurity-nginx
+ * (https://github.com/owasp-modsecurity/ModSecurity-nginx) and modified for
+ * ModSecurity-conector. Upstream notices below are retained; see
+ * licenses/nginx/ORIGIN.md and connectors/nginx/SOURCE_MAP.json.
+ */
+/*
  * ModSecurity connector for nginx, http://www.modsecurity.org/
  * Copyright (c) 2015 Trustwave Holdings, Inc. (http://www.trustwave.com/)
+ * Copyright (c) 2026 OWASP Foundation (http://www.owasp.org/)
  *
  * You may not use this file except in compliance with
  * the License.  You may obtain a copy of the License at
@@ -41,6 +50,16 @@ ngx_http_modsecurity_request_read(ngx_http_request_t *r)
 #if defined(nginx_version) && nginx_version >= 8011
     r->main->count--;
 #endif
+
+    /* Defensive: create_ctx() publishes the context only once it is complete,
+     * so the post handler should always find it (upstream #411). */
+    if (ctx == NULL) {
+        ngx_log_error(NGX_LOG_ALERT, r->connection->log, 0,
+                      "ModSecurity: no context in the request body "
+                      "post handler");
+        ngx_http_finalize_request(r, NGX_HTTP_INTERNAL_SERVER_ERROR);
+        return;
+    }
 
     if (ctx->waiting_more_body)
     {
@@ -1021,6 +1040,41 @@ ngx_http_modsecurity_process_request_body(ngx_http_request_t *r,
     return NGX_DECLINED;
 }
 
+/*
+ * The connector runs in NGX_HTTP_ACCESS_PHASE.  With "satisfy any" the access
+ * phase checker takes a 401 or 403 (and, since nginx 1.31.0, a 407) returned
+ * by a handler as one vote only, and serves the request if another access
+ * module (allow, auth_basic, auth_request) admits the client.  A ModSecurity
+ * decision is final, so under "satisfy any" finalize the request here and
+ * return NGX_DONE instead of handing the status to the checker.  Under
+ * "satisfy all" return the status: the checker finalizes the request with it,
+ * after auth_delay for a 401 or 407 (upstream ModSecurity-nginx #410).
+ *
+ * NGX_OK would grant access under "satisfy any" and skip the location's
+ * other access modules.  The connector never authorizes a request, so it is
+ * reported as NGX_DECLINED, which continues the phase under either mode.
+ */
+static ngx_int_t
+ngx_http_modsecurity_access_result(ngx_http_request_t *r, ngx_int_t rc)
+{
+    const ngx_http_core_loc_conf_t *clcf;
+
+    if (rc == NGX_OK) {
+        return NGX_DECLINED;
+    }
+    if (rc < NGX_HTTP_SPECIAL_RESPONSE) {
+        return rc;
+    }
+
+    clcf = ngx_http_get_module_loc_conf(r, ngx_http_core_module);
+    if (clcf->satisfy == NGX_HTTP_SATISFY_ALL) {
+        return rc;
+    }
+
+    ngx_http_finalize_request(r, rc);
+    return NGX_DONE;
+}
+
 ngx_int_t
 ngx_http_modsecurity_access_handler(ngx_http_request_t *r)
 {
@@ -1030,7 +1084,8 @@ ngx_http_modsecurity_access_handler(ngx_http_request_t *r)
 
     mcf = ngx_http_get_module_loc_conf(r, ngx_http_modsecurity_module);
     if (ngx_http_modsecurity_prepare_location(r, mcf) != NGX_OK) {
-        return NGX_HTTP_INTERNAL_SERVER_ERROR;
+        return ngx_http_modsecurity_access_result(r,
+            NGX_HTTP_INTERNAL_SERVER_ERROR);
     }
     if (mcf == NULL || mcf->enable != 1) {
         dd("ModSecurity not enabled... returning");
@@ -1044,17 +1099,21 @@ ngx_http_modsecurity_access_handler(ngx_http_request_t *r)
     ctx = ngx_http_modsecurity_get_module_ctx(r);
     dd("current location ctx: %p", ctx);
     if (ctx != NULL && ctx->request_error_status != 0) {
-        return ngx_http_modsecurity_request_terminal_status(r, ctx->request_error_status);
+        return ngx_http_modsecurity_access_result(r,
+            ngx_http_modsecurity_request_terminal_status(r,
+                ctx->request_error_status));
     }
     if (ctx == NULL) {
         rc = ngx_http_modsecurity_initialize_request(r, mcf);
         if (rc != NGX_OK) {
-            return ngx_http_modsecurity_request_result(r, mcf,
-                MSCONNECTOR_PHASE_REQUEST_HEADERS, rc);
+            return ngx_http_modsecurity_access_result(r,
+                ngx_http_modsecurity_request_result(r, mcf,
+                    MSCONNECTOR_PHASE_REQUEST_HEADERS, rc));
         }
     }
 
     rc = ngx_http_modsecurity_process_request_body(r, mcf);
-    return ngx_http_modsecurity_request_result(r, mcf,
-        MSCONNECTOR_PHASE_REQUEST_BODY, rc);
+    return ngx_http_modsecurity_access_result(r,
+        ngx_http_modsecurity_request_result(r, mcf,
+            MSCONNECTOR_PHASE_REQUEST_BODY, rc));
 }

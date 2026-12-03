@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/http_status.h"
 
 #define MSCONNECTOR_HTTP_STATUS_MIN 100
