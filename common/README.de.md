@@ -55,6 +55,7 @@ ist kein Production-, CRS-, Full-Matrix- oder Runtime-Verification-Claim.
 | \`runtime/\` | Wiederverwendbare lokale Decision-Service-/Runtime-Unterstützung | Muss host-neutral bleiben und darf nicht zu einer Server-Hook-Implementierung werden. |
 | \`rules/\` | Eingecheckte targeted smoke rules | Repository-Testinputs, keine Aussage über vollständige Rule-Coverage. |
 | \`scripts/\` | Lokale Test-/Evidence-Helfer | Nur portable Helfer ohne Host-SDK- oder System-Path-Abhängigkeit ergänzen. |
+| \`tests/\` | Parent-lokale Prüfungen der Common-Runtime | \`runtime_concurrency_bench.c\` und \`run-runtime-concurrency.sh\` treiben echte Transaktionen mit 1 bis N Threads; siehe \`make test-common-runtime-concurrency\`. |
 | \`docs/\` | Aktuelle Common-Grenznotiz | Die [Common-Designnotiz](docs/design.de.md) fasst die aktuelle Common-Grenze zusammen; die [Common-Architektur](../docs/architecture.de.md) bleibt der aktuelle Dokumentationsindex für Grenzen und Ownership. |
 
 Die eingecheckten Header und der Source sind maßgeblich für den Shared-Code-
@@ -106,6 +107,7 @@ aufnehmen.
 | \`make check-common-memory-safety\` | Führt den fokussierten Memory-Safety-Contract des Repositorys aus. Er beweist nicht sämtliches Runtime-Memory-Verhalten. |
 | \`make check-common-flow-integrity\` | Prüft Flow-/Ownership-Wiring auf Contract-Ebene. |
 | \`make check-directive-parity\` | Prüft die Parität gemeinsamer Directive-Specs; connector-spezifisches Host-Parsing bleibt außerhalb von \`common/\`. |
+| \`make test-common-runtime-concurrency\` | Baut den Nebenläufigkeits-Harness gegen die gepinnte libModSecurity (\`MODSECURITY_INCLUDE_DIR\`, \`MODSECURITY_LIB_DIR\`), meldet den Durchsatz für 1 bis \`THREADS\` Threads, prüft die Hash-Kette der Events und führt einen ThreadSanitizer-Build aus. Das Ausgabeverzeichnis (\`OUTPUT_ROOT\` oder \`RUNNER_TEMP\`) muss absolut sein und außerhalb des Checkouts liegen. Der Durchsatz wird gemeldet, nicht geprüft; er ist keine Host- oder CRS-Performance-Evidence. Der Workflow \`common-runtime-concurrency.yml\` führt ihn wöchentlich und bei Common-Pull-Requests aus. |
 | \`make lint\` | Enthält diese Strukturchecks plus weitere Repository-Checks; erzeugt keine kanonische Runtime-Evidence. |
 
 Vor der Wertung eines Ergebnisses als Implementierungs- oder Runtime-Claim die
