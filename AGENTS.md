@@ -57,6 +57,8 @@ MRTS is read-only by default during Parent or Framework tasks. MRTS write/Git/de
 
 Before Framework work, load `framework-orchestration.md`, then the active Framework instructions and applicable Framework-local policies.
 
+Parent PRs that depend on Framework changes must follow the dedicated `Update submodules` workflow. Keep the Framework gitlink and its revision pins out of the dependent PR's diff. See [Framework orchestration](.codex/context/framework-orchestration.md#parent-prs-with-a-framework-dependency).
+
 ## Resources
 
 Heavy task data belongs under the external roots exported by the active project `.codex/config.toml`, especially `/var/tmp/codex/ModSecurity-conector`.
