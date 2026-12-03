@@ -505,6 +505,18 @@ static int haproxy_modsecurity_htx_event_eos(
     return 0;
 }
 
+static const char *haproxy_modsecurity_htx_phase4_mode_name(
+    enum msconnector_phase4_mode mode)
+{
+    switch (mode) {
+    case MSCONNECTOR_PHASE4_MODE_OFF: return "off";
+    case MSCONNECTOR_PHASE4_MODE_SAFE: return "safe";
+    case MSCONNECTOR_PHASE4_MODE_STRICT: return "strict";
+    case MSCONNECTOR_PHASE4_MODE_UNSET:
+    default: return NULL;
+    }
+}
+
 static void haproxy_modsecurity_htx_prepare_event(
     const struct haproxy_modsecurity_htx_filter_context *ctx,
     const haproxy_modsecurity_decision *decision, msconnector_event *event,
@@ -556,8 +568,8 @@ static void haproxy_modsecurity_htx_prepare_event(
     event->flags.response_started = ctx->response.headers_committed;
     event->flags.eos_seen = haproxy_modsecurity_htx_event_eos(ctx, decision->phase);
     event->flags.late_intervention = decision->phase == 4 && ctx->response.headers_committed;
-    event->flags.late_intervention_mode = config->common_config.phase4_mode ==
-        MSCONNECTOR_PHASE4_MODE_STRICT ? "strict" : "safe";
+    event->flags.late_intervention_mode = haproxy_modsecurity_htx_phase4_mode_name(
+        config->common_config.phase4_mode);
 }
 
 /* Sink failure is sticky for every later request, including ordinary Allow

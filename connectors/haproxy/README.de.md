@@ -413,8 +413,9 @@ darf OUTCOME aus dem abgeschlossenen Zustand speichern, ohne ein P4-Entscheidung
 zu erfinden. Der Owner kann die HTX-Einstellung phase4-mode aus dem aktuellen
 Wire-Vertrag nicht beobachten; sein Event lässt deshalb das optionale Feld
 `late_intervention_mode` aus. Hostmodus ist separat aus effektiver
-Filterkonfiguration und wirklichem Transport zu belegen. Native Direct-Events
-verwenden ihre eigene bekannte Filterkonfiguration.
+Filterkonfiguration und wirklichem Transport zu belegen. Native Direct-Events kennzeichnen den wirksamen Filtermodus
+`phase4-mode` als `off`, `safe` oder `strict`; dieses Feld belegt allein keine
+für den Client sichtbare Aktion.
 
 Für Strict nach Commit bei H1 löscht der native Filter wartende Responsebytes und
 ruft die Hard-Shutdown-API des bereiten Frontendtransports auf, bevor der H1-Mux
