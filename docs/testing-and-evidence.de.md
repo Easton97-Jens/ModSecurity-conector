@@ -55,6 +55,7 @@ Target-Form.
 | Ausdrücklicher Spezial-Aggregatkandidat | <code>ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=&lt;run-id&gt; make full-lifecycle-all-connectors</code> | Erzeugt nur Kandidatenartefakte |
 | Aggregierte Kernvalidierung | <code>NO_CRS_RUN_ID=&lt;run-id&gt; make check-six-connector-core-completion</code> | Liest finalisierte Evidence für diese Run-ID |
 | Eine Konfigurationsprüfung | <code>make check-config-&lt;connector&gt;</code> | Sendet keinen Verkehr |
+| Begrenztes Fuzzing auf Abruf | <code>ON_DEMAND_TESTS=1 make check-common-http-header-fuzz</code>; <code>ON_DEMAND_TESTS=1 make check-connector-parser-fuzz</code> | Das zweite Target braucht die gepinnte libModSecurity (<code>MODSECURITY_INCLUDE_DIR</code>, <code>MODSECURITY_LIB_DIR</code>) und fuzzt den HTTP-Parser der Autorisierung, das Traefik-Engine-Protokoll und die SPOP-Payload-Decoder. <code>fuzz-common.yml</code> führt beide täglich aus. Ein Bestehen deckt nur die genannte Laufzeit ab, nicht die Abwesenheit von Fehlern |
 
 <code>NO_CRS_RUN_ID</code> ist ein dateisystemsicherer, nicht geheimer
 Bezeichner. Er bindet Artefakte an eine Invocation; er ist kein Ergebnislabel
