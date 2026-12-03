@@ -22,6 +22,12 @@ The EN/DE Change Record must truthfully describe scope, old/new behavior, actual
 
 Never invent SHA, PR number, CI/review/Sonar result, merge status, runtime evidence, or delivery outcome.
 
+A pull request adds at most one report to `reports/`: its EN/DE Change Record. Later commits, review rounds, and CI or SonarQube Cloud results of the same pull request update that record; they add no second record, audit, or evidence file. A report whose last change on `master` is more than seven days old is removed from the tree and linked by revision in the change-record index; files that active checks read keep their paths. `reports/README.md` holds the details.
+
+## Local task reports
+
+Task and analysis reports under `.codex/Analyse/` and `.codex/reports/` are local and not versioned. Keep one report per pull request, named with repository and PR number, and update it for later runs instead of adding another; an investigation without a pull request keeps one report. Move reports whose last change is more than seven days old to the folder's `archive/` with the same subpath; never delete or overwrite them. The `README.md` of each folder holds the naming scheme and the archive command.
+
 ## PR lifecycle evidence
 
 For actual authorized PR lifecycle work retain only observed repository-scoped facts: ownership/authorization, current head SHA, dependencies/order, required checks/reviews/conversations/Sonar, merge/closure result, resulting master SHA where applicable, restoration, and branch-cleanup disposition.
