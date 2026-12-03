@@ -22,6 +22,8 @@ Record one native P2 completion with offered and retained counts. An actual Engi
 
 Query the Engine retained length after P2 processing. Record the observed append return and count. Emit a bounded completion event through the existing optional sink. Keep the existing terminal error event as the rejection entry. Distinguish invalid headers from aggregate H1 overflow before mapping the header list.
 
+Follow-up for SonarQube Cloud: the three P2 evidence members share the nested `request_body_evidence` structure, so the context stays within the field limit. The completion event takes a `const` context and selects the limit outcome with an `if`/`else` chain.
+
 ## Changed files
 
 `connectors/nginx/src/ngx_http_modsecurity_access.c` and `connectors/nginx/src/ngx_http_modsecurity_common.h`.
@@ -29,6 +31,8 @@ Query the Engine retained length after P2 processing. Record the observed append
 ## Commands executed
 
 The native `check-nginx-c17` compiler check and development module link passed. Three isolated H1 requests and their valid controls passed on the development module source at `f5fde830`. The four native H1 header limits and a control passed on the development module source at `32200f22`.
+
+After the Sonar follow-up, `make check-nginx-c17` passed again. With Framework PR #234, `check-nginx-common-adoption.py` (77 PASS), `test_nginx_common_adoption` (125 tests OK) and `test_nginx_request_native_results` (including three evidence cases) passed against this head.
 
 ## Security impact
 
@@ -52,4 +56,4 @@ The full lifecycle matrix requires the canonical P2 runner integration. This cha
 
 ## Final diff and review status
 
-The native change was reviewed against the original accept, reject, and cleanup paths. GitHub evaluates the published pull-request head.
+The native change was reviewed against the original accept, reject, and cleanup paths. GitHub evaluates the published pull-request head. This PR depends on Framework #234 and waits for the separate submodule-update PR; it carries no gitlink change.

@@ -22,6 +22,8 @@ Ein natives P2-Abschlussereignis enthält die angebotenen und behaltenen Bytezah
 
 Nach der P2-Verarbeitung wird die von der Engine behaltene Länge abgefragt. Der Rückgabewert und die Anzahl der Append-Aufrufe werden erfasst. Der bestehende optionale Ereignispfad erhält einen begrenzten Abschlusseintrag. Das vorhandene terminale Fehlerereignis bleibt der Ablehnungseintrag. Vor dem Mapping werden ungültige Header und überschrittene H1-Gesamtgrenzen unterschieden.
 
+Nacharbeit für SonarQube Cloud: Die drei P2-Evidenzfelder liegen in der verschachtelten Struktur `request_body_evidence`, sodass der Kontext unter der Feldgrenze bleibt. Das Abschlussereignis erhält einen `const`-Kontext und wählt das Grenzergebnis mit einer `if`/`else`-Kette.
+
 ## Geänderte Dateien
 
 `connectors/nginx/src/ngx_http_modsecurity_access.c` und `connectors/nginx/src/ngx_http_modsecurity_common.h`.
@@ -29,6 +31,8 @@ Nach der P2-Verarbeitung wird die von der Engine behaltene Länge abgefragt. Der
 ## Ausgeführte Befehle
 
 Der native Compilercheck `check-nginx-c17` und das Linken des Entwicklungsmoduls bestanden. Drei isolierte H1-Requests und ihre legitimen Kontrollen bestanden mit dem Entwicklungsmodul aus `f5fde830`. Die vier nativen H1-Headerfälle und eine Kontrolle bestanden mit dem Entwicklungsmodul aus `32200f22`.
+
+Nach der Sonar-Nacharbeit bestand `make check-nginx-c17` erneut. Mit Framework-PR #234 bestanden `check-nginx-common-adoption.py` (77 PASS), `test_nginx_common_adoption` (125 Tests OK) und `test_nginx_request_native_results` (einschließlich dreier Evidenzfälle) gegen diesen Head.
 
 ## Security-Auswirkung
 
@@ -52,4 +56,4 @@ Die vollständige Lifecycle-Matrix erfordert die kanonische P2-Runner-Anbindung.
 
 ## Finaler Diff- und Review-Status
 
-Die native Änderung wurde mit den bestehenden Annahme-, Ablehnungs- und Cleanup-Pfaden abgeglichen. GitHub prüft den veröffentlichten PR-Head.
+Die native Änderung wurde mit den bestehenden Annahme-, Ablehnungs- und Cleanup-Pfaden abgeglichen. GitHub prüft den veröffentlichten PR-Head. Dieser PR hängt von Framework #234 ab und wartet auf den separaten Submodul-Update-PR; er enthält keine Gitlink-Änderung.

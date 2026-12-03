@@ -311,9 +311,6 @@ typedef struct {
      * ordinary rule-ID-bearing denies and permits the canonical rule-ID-free
      * native BODY_LIMIT status reporting only at this native boundary. */
     unsigned native_request_body_limit_rejection:1;
-    /* This Engine's ProcessPartial overflow branch returns zero; Reject
-     * returns one and is identified by its separately collected intervention. */
-    unsigned native_request_body_zero_append:1;
     unsigned request_intervention_pending:1;
     ModSecurityIntervention pending_request_intervention;
     unsigned native_response_body_limit_rejection:1;
@@ -321,9 +318,16 @@ typedef struct {
     unsigned native_response_body_append_active:1;
     unsigned replacement_body_terminal_sent:1;
     uint64_t response_body_append_calls;
-    uint64_t request_body_append_calls;
-    /* Actual Engine prefix length, not an inferred configured body limit. */
-    size_t request_body_bytes_retained;
+    /* Native P2 evidence for the optional completion event. bytes_retained
+     * is the actual Engine prefix length, not an inferred configured body
+     * limit. This Engine's ProcessPartial overflow branch returns zero from
+     * append; Reject returns one and is identified by its separately
+     * collected intervention. */
+    struct {
+        uint64_t append_calls;
+        size_t bytes_retained;
+        unsigned zero_append:1;
+    } request_body_evidence;
     /* Bounded inspection accounting has one lifetime and no payload ownership.
      * Keep the established member names and order for the native helpers. */
     struct {
