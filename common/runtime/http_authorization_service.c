@@ -1051,6 +1051,23 @@ static int error_status_from_message(const char *message) {
     return 400;
 }
 
+static const char *authorization_error_source_label(const msconnector_error *error) {
+    const char *source = error == NULL ? NULL : error->source;
+    if (source == NULL || strcmp(source, "runtime") == 0) {
+        return "runtime";
+    }
+    if (strcmp(source, "http_authorization_service") == 0) {
+        return "http_authorization_service";
+    }
+    if (strcmp(source, "response_companion_transport") == 0) {
+        return "response_companion_transport";
+    }
+    if (strcmp(source, "traefik_provenance") == 0) {
+        return "traefik_provenance";
+    }
+    return "unknown";
+}
+
 static void authorization_response_set_runtime_error(
     const authorization_service *service,
     const msconnector_error *common_error,
@@ -1073,8 +1090,7 @@ static void authorization_response_set_runtime_error(
             service->profile->connector_name,
             service->profile->integration_mode,
             msconnector_error_code_name(code),
-            common_error != NULL && common_error->source != NULL ?
-                common_error->source : "runtime");
+            authorization_error_source_label(common_error));
     }
     response->status = service != NULL && service->runtime != NULL ?
         msconnector_runtime_error_http_status(service->runtime, code) : 500;
