@@ -20,6 +20,25 @@ Konfigurationsinventar und die zugehörigen Beispielreferenzen mit
 `make generate-connector-config-reference` neu erzeugen; Source-/
 Dokumentationsparität mit `make check-connector-config-reference` prüfen.
 
+## Ein Record pro Pull Request
+
+Ein Pull Request fügt `reports/` höchstens einen Bericht hinzu: seinen Change
+Record in `audits/change-records/`, benannt `CR-<JJJJMMTT>-<thema>.md` mit der
+deutschen Fassung `.de.md`. Beide Sprachfassungen sind ein Record. Spätere
+Commits, Review-Runden und CI- oder SonarQube-Cloud-Ergebnisse desselben Pull
+Requests aktualisieren diesen Record. Sie fügen keinen zweiten Record, kein
+Audit und keine Evidence-Datei hinzu. Rohlogs und Laufnachweise bleiben in
+CI-Artefakten oder im Run-Root; der Record verweist darauf.
+
+## Archivierung nach sieben Tagen
+
+Ein Bericht, dessen letzte Änderung auf `master` länger als sieben Tage
+zurückliegt, wird aus dem Baum entfernt. Der
+[Change-Record-Index](audits/change-records/README.de.md) nennt die Revision,
+die ihn noch enthält. Dateien, die aktive Checks lesen, behalten ihren Pfad:
+`current/`, das Konfigurationsinventar, das Architektur- und Evidence-Audit
+und die unten genannten historischen Audit-Eingaben.
+
 <a id="historische-i12-nachweise"></a>
 
 ## Historische Artefakte
