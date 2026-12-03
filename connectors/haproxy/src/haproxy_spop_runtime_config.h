@@ -225,9 +225,10 @@ static int config_set(agent_config *config, const char *key, const char *value) 
     if (strcmp(key, "request-body-limit") == 0 ||
             strcmp(key, "response-body-limit") == 0 ||
             strcmp(key, "body-limit-action") == 0) {
+        /* Name the retired keys as constants; never echo the caller's key. */
         fprintf(stderr,
-            "%s is removed; configure native SecRequestBodyLimit/Action or SecResponseBodyLimit/Action in the rules file\n",
-            key);
+            "request-body-limit, response-body-limit and body-limit-action are removed; "
+            "configure native SecRequestBodyLimit/Action or SecResponseBodyLimit/Action in the rules file\n");
         return -1;
     }
     {

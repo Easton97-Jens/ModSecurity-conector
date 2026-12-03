@@ -49,6 +49,12 @@ start-up all lived in one file, which made review and navigation hard.
   change record `CR-20261203-b11-spop-runtime-reader`). Until the bot pin brings
   that Framework revision, Framework source contracts read only the main
   file.
+- Follow-up: SonarQube Cloud treats the moved code as new. In `master` the
+  log-injection finding `csecurity:S5145` in `config_set()` was resolved as a
+  false positive on the old file; the resolution does not follow the move.
+  The retired-key diagnostic now prints a constant that names the three
+  retired keys instead of echoing the caller's `key`. This is the only
+  intended difference from the cut.
 
 ## Changed files
 
@@ -80,13 +86,19 @@ start-up all lived in one file, which made review and navigation hard.
 
 ## Security impact
 
-None on product behavior: the compiler sees the same token stream and emits
-the same object.
+None on product behavior: apart from the retired-key diagnostic, the
+compiler sees the same token stream. That diagnostic still rejects the three
+retired keys with `-1`; its text names them as constants and no longer echoes
+the caller's key.
 
 ## Runtime evidence
 
-No new host traffic. The identical object and the Framework source contracts
-show that the runtime behavior is unchanged.
+No new host traffic. The identical object of the cut and the Framework source
+contracts show that the runtime behavior is unchanged apart from the
+retired-key diagnostic text. After that follow-up, `build-spoa-runtime`
+passed without warnings, `check-haproxy-common-adoption.py` and the
+configuration reference `--check` passed, and the HAProxy configuration and
+Sonar reliability test modules showed the same five failures as `master`.
 
 ## Known limitations
 

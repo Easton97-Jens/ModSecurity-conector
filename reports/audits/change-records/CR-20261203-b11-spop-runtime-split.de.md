@@ -52,6 +52,12 @@ Agent-Start lagen in einer Datei. Das erschwerte Review und Navigation.
   Change-Record `CR-20261203-b11-spop-runtime-reader`). Bis der Bot-Pin diese
   Framework-Revision bringt, lesen Framework-Quellverträge nur die
   Hauptdatei.
+- Nacharbeit: SonarQube Cloud wertet den verschobenen Code als neu. Auf
+  `master` war der Log-Injection-Fund `csecurity:S5145` in `config_set()` an
+  der alten Datei als False Positive markiert; die Markierung wandert nicht
+  mit. Die Meldung zu entfernten Schlüsseln gibt jetzt eine Konstante aus,
+  die die drei Schlüssel nennt, statt den übergebenen `key` auszugeben. Das
+  ist der einzige beabsichtigte Unterschied zum Schnitt.
 
 ## Geänderte Dateien
 
@@ -83,13 +89,19 @@ Agent-Start lagen in einer Datei. Das erschwerte Review und Navigation.
 
 ## Security-Auswirkung
 
-Keine auf das Produktverhalten: Der Compiler sieht denselben Tokenstrom und
-erzeugt dasselbe Objekt.
+Keine auf das Produktverhalten: Bis auf die Meldung zu entfernten Schlüsseln
+sieht der Compiler denselben Tokenstrom. Die drei entfernten Schlüssel werden
+weiterhin mit `-1` abgelehnt; die Meldung nennt sie als Konstanten und gibt
+den übergebenen Schlüssel nicht mehr aus.
 
 ## Runtime-Evidence
 
-Kein neuer Host-Traffic. Das identische Objekt und die
-Framework-Quellverträge zeigen, dass das Runtime-Verhalten unverändert ist.
+Kein neuer Host-Traffic. Das identische Objekt des Schnitts und die
+Framework-Quellverträge zeigen, dass das Runtime-Verhalten bis auf den
+Meldungstext zu entfernten Schlüsseln unverändert ist. Nach dieser Nacharbeit
+bestand `build-spoa-runtime` ohne Warnungen, `check-haproxy-common-adoption.py`
+und die Konfigurationsreferenz `--check` bestanden, und die HAProxy-Konfigurations-
+und Sonar-Reliability-Testmodule zeigten dieselben fünf Fehler wie `master`.
 
 ## Bekannte Einschränkungen
 
