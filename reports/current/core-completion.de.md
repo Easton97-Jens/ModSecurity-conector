@@ -4,6 +4,21 @@
 
 ## Evidenzgrenze
 
+<!-- readiness-evidence revision=e16e7f1ac5bb43e087f5edde88ce4f4f9ffd3edf common-tree=56db71e31774a0d90ecdebb6bbe6e4ab928d8637 connectors-tree=a502e5560254a552d02540ab82c591f02a8a9954 status=stale -->
+
+| Evidenzfeld | Wert |
+| --- | --- |
+| Lauf | `six-connectors-core-final-20260712T164725Z-e16e7f1` |
+| Evidenz-Revision | `e16e7f1ac5bb43e087f5edde88ce4f4f9ffd3edf` (2026-07-12) |
+| Status | **veraltet**: `common/` oder `connectors/` haben sich nach der Evidenz-Revision geändert |
+
+Die folgenden PASS-Ergebnisse beschreiben nur die Evidenz-Revision. Sie sind
+keine Evidence für den aktuellen `master`, bis der ausgewählte Kern erneut läuft
+und dieser Stempel die neue Revision mit `status=current` festhält.
+`ci/tools/check-readiness-evidence.py` lehnt `status=current` ab, sobald der
+festgehaltene Tree von `common/` oder `connectors/` vom ausgecheckten Tree
+abweicht.
+
 Diese kompakte Matrix umfasst nur die ausgewählten echten HTTP/1.1-Hostpfade
 und vorhandenen Kern-Katalogfälle. Sie dokumentiert kanonische Lauf-Evidence;
 sie behauptet weder einen vollständigen Katalog noch eine Capability-Promotion
