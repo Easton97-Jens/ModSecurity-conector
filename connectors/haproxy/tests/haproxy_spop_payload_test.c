@@ -285,11 +285,10 @@ static void hello_truncated_value(builder *out) {
     put_varint(out, 4U);
     put_bytes(out, "ab", 2U);
 }
-static void hello_empty(builder *out) { (void)out; }
 
 typedef struct hello_case {
     const char *name;
-    void (*build)(builder *out);
+    void (*build)(builder *out); /* NULL: empty payload */
     int accepted;
     unsigned int max_frame_size;
     int healthcheck;
@@ -310,7 +309,7 @@ static const hello_case hello_cases[] = {
     {"hello-unknown-key-skipped", hello_unknown_key, 1, 16380U, 0},
     {"hello-unknown-type", hello_unknown_type, 0, 0U, 0},
     {"hello-truncated-value", hello_truncated_value, 0, 0U, 0},
-    {"hello-empty", hello_empty, 0, 0U, 0},
+    {"hello-empty", NULL, 0, 0U, 0},
 };
 
 static int run_hello_case(const hello_case *test) {
@@ -320,7 +319,9 @@ static int run_hello_case(const hello_case *test) {
     int ok;
 
     start(&scratch);
-    test->build(&scratch);
+    if (test->build != NULL) {
+        test->build(&scratch);
+    }
     if (scratch.overflow) {
         (void)fprintf(stderr, "case %s: payload builder overflow\n", test->name);
         return 0;
@@ -788,13 +789,15 @@ static int run_notify_case(const notify_case *test) {
 }
 
 static int run_notify_null_cases(void) {
+    static const size_t lengths[] = {0U, 1U};
     notify_request request;
-    int ok = parse_notify_payload(NULL, 0U, &request) != 0 &&
-        notify_request_is_clear(&request) &&
-        parse_notify_payload(NULL, 1U, &request) != 0 &&
-        notify_request_is_clear(&request);
+    int ok = 1;
 
-    free_notify_request(&request);
+    for (size_t index = 0U; ok && index < sizeof(lengths) / sizeof(lengths[0]); ++index) {
+        ok = parse_notify_payload(NULL, lengths[index], &request) != 0 &&
+            notify_request_is_clear(&request);
+        free_notify_request(&request);
+    }
     if (!ok) {
         (void)fprintf(stderr, "case notify-null-payload failed\n");
     }

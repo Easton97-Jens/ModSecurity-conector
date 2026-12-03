@@ -78,13 +78,13 @@ typedef struct response_fields {
 
 typedef struct begin_case {
     const char *name;
-    void (*mutate)(begin_fields *fields);
+    void (*mutate)(begin_fields *fields); /* NULL: defaults unchanged */
     int accepted;
 } begin_case;
 
 typedef struct response_case {
     const char *name;
-    void (*mutate)(response_fields *fields);
+    void (*mutate)(response_fields *fields); /* NULL: defaults unchanged */
     int accepted;
 } response_case;
 
@@ -233,7 +233,6 @@ static void build_begin(builder *out, const begin_fields *fields) {
     finish_payload(out, fields->trailing, fields->truncate);
 }
 
-static void begin_unchanged(begin_fields *fields) { (void)fields; }
 static void begin_optional_empty(begin_fields *fields) {
     fields->hostname = (text)TEXT("");
     fields->client_address = (text)TEXT("");
@@ -326,7 +325,7 @@ static void begin_trailing_byte(begin_fields *fields) { fields->trailing = 1U; }
 static void begin_truncated(begin_fields *fields) { fields->truncate = 1U; }
 
 static const begin_case begin_cases[] = {
-    {"begin-complete", begin_unchanged, 1},
+    {"begin-complete", NULL, 1},
     {"begin-optional-fields-empty", begin_optional_empty, 1},
     {"begin-method-empty", begin_method_empty, 0},
     {"begin-uri-empty", begin_uri_empty, 0},
@@ -399,7 +398,9 @@ static int run_begin_case(const begin_case *test) {
     int accepted;
     int ok;
 
-    test->mutate(&fields);
+    if (test->mutate != NULL) {
+        test->mutate(&fields);
+    }
     build_begin(&scratch, &fields);
     if (scratch.overflow) {
         (void)fprintf(stderr, "case %s: payload builder overflow\n", test->name);
@@ -443,7 +444,6 @@ static void build_response(builder *out, const response_fields *fields) {
     finish_payload(out, fields->trailing, fields->truncate);
 }
 
-static void response_unchanged(response_fields *fields) { (void)fields; }
 static void response_no_headers(response_fields *fields) {
     fields->header_entries = 0U;
     fields->header_count = 0U;
@@ -477,7 +477,7 @@ static void response_trailing_byte(response_fields *fields) { fields->trailing =
 static void response_truncated(response_fields *fields) { fields->truncate = 1U; }
 
 static const response_case response_cases[] = {
-    {"response-complete", response_unchanged, 1},
+    {"response-complete", NULL, 1},
     {"response-no-headers", response_no_headers, 1},
     {"response-status-99", response_status_99, 0},
     {"response-status-100", response_status_100, 1},
@@ -499,7 +499,9 @@ static int run_response_case(const response_case *test) {
     int accepted;
     int ok;
 
-    test->mutate(&fields);
+    if (test->mutate != NULL) {
+        test->mutate(&fields);
+    }
     build_response(&scratch, &fields);
     if (scratch.overflow) {
         (void)fprintf(stderr, "case %s: payload builder overflow\n", test->name);
