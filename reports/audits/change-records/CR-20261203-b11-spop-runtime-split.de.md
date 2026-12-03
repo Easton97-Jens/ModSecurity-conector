@@ -26,8 +26,10 @@ Agent-Start lagen in einer Datei. Das erschwerte Review und Navigation.
 - `haproxy_spop_diagnostic_runtime.c` behält die Includes, bindet die Teile in
   fester Reihenfolge ein und behält die Kommandozeile. Der Agent bleibt eine
   Übersetzungseinheit; keine Funktion ändert ihre Bindung.
-- Der präprozessierte Quelltext (`gcc -E -P`) und das kompilierte Objekt sind
-  vor und nach dem Schnitt identisch.
+- Der erste mechanische Schnitt erhält den präprozessierten Quelltext
+  (`gcc -E -P`) und das kompilierte Objekt. Ein anschließender Diagnosefix
+  verwendet nur festen Text beim Ablehnen entfernter Body-Limit-Optionen;
+  die Ablehnung bleibt unverändert.
 - Die SPOA-Runtime wird neu gebaut, wenn sich ein Teil ändert.
 - `SOURCE_MAP.json`, `ORIGIN.md`/`.de.md` und `src/README.md`/`.de.md` nennen
   die Teile. Die generierte Konfigurationsinventur nennt den Teil mit dem
@@ -45,6 +47,9 @@ Agent-Start lagen in einer Datei. Das erschwerte Review und Navigation.
   kompiliert.
 - Die Teile haben keine Include-Guards: Jeder ist ein Ausschnitt, der nur an
   seiner Include-Position gültig ist; ein Kopfkommentar sagt das.
+- Die Diagnose für entfernte Optionen nennt die drei alten Namen in einem
+  festen Literal. Sie interpoliert den Konfigurationsschlüssel nicht mehr
+  in stderr. Die exakten Vergleiche und die Ablehnung bleiben unverändert.
 - Ein einmaliges Werkzeug hat die Datei an dreizehn eindeutigen Ankerzeilen
   geschnitten und den Round-Trip geprüft, bevor es schrieb. Das Werkzeug ist
   nicht Teil des Repositorys.
@@ -81,15 +86,35 @@ Agent-Start lagen in einer Datei. Das erschwerte Review und Navigation.
 | Framework-HAProxy-Vertragsauswahl (`ON_DEMAND_TESTS=1`, 535 Tests) mit Framework-PR #226, auf der Basis-Revision und auf diesem Branch | auf beiden dieselben 48 fehlschlagenden Tests |
 | Dieselbe Auswahl auf diesem Branch mit einer lokalen, nicht gepushten Nachbildung des Bot-Pins auf #226 | 37 fehlschlagende Tests, jeder scheitert auch mit Framework-`master` am ungeteilten Parent; die übrigen 11 sind Workflow-Verträge, die den Pin brauchen |
 
+Folgende Prüfungen liefen nach dem festen Diagnosefix mit explizitem
+Framework `5e2dfc17` und der isolierten Parent-Quelle:
+
+| Befehl | Ergebnis |
+| --- | --- |
+| Laufprivater kompilierter `config_set()`-Verhaltensprüfer | PASS: sieben Kontrollen; Ablehnung entfernter Optionen, unbekannte/eingeschleuste Schlüssel und gültiger Delegate |
+| `python -m unittest` für `test_haproxy_spop_config_security_contract`, `test_haproxy_spop_resource_limits_contract`, `test_haproxy_spop_runtime_source` mit `ON_DEMAND_TESTS=1` | 14 Tests, 13 PASS, 1 übersprungen, weil kein Runtime-Binary ausgewählt war |
+| `rtk bypass make check-haproxy-common-adoption check-connector-config-reference PYTHON_ENV_AUTO=0 SECURITY_TOOLS_AUTO=0` mit expliziten Python-/Framework-Pfaden | PASS; 21 generierte Dateien aktuell |
+| `rtk bypass make check-bilingual-docs check-doc-links` mit expliziten Python-/Framework-Pfaden; `new-change-record.py check`; `git diff --check` | PASS; Change-Record-Prüfung deckt nur Struktur ab |
+
 ## Security-Auswirkung
 
-Keine auf das Produktverhalten: Der Compiler sieht denselben Tokenstrom und
-erzeugt dasselbe Objekt.
+Der erste Schnitt erhält den Compiler-Tokenstrom. Der spätere Fix für
+`csecurity:S5145` gibt beim Ablehnen von `request-body-limit`,
+`response-body-limit` oder `body-limit-action` ein vertrauenswürdiges Literal
+aus. Die bestehenden exakten Vergleiche begrenzten diesen Zweig bereits auf
+diese drei Namen; beliebiger eingeschleuster Text konnte ihn nicht erreichen.
+Das Entfernen des Schlüsselarguments beseitigt auch den mehrdeutigen Fluss
+vom Konfigurationseingang zum Log. Alle drei Optionen bleiben abgelehnt.
 
 ## Runtime-Evidence
 
-Kein neuer Host-Traffic. Das identische Objekt und die
-Framework-Quellverträge zeigen, dass das Runtime-Verhalten unverändert ist.
+Kein neuer Host-Traffic. Die Objektidentität gilt für den ersten mechanischen
+Schnitt. Für den Diagnosefix wurde das extrahierte echte `config_set()` mit
+`-std=c17 -Wall -Wextra -Werror` kompiliert: Es lehnte alle drei entfernten
+Optionen mit der festen Diagnose und drei unbekannte/mit CR/LF versehene
+Schlüssel ohne Ausgabe ab und akzeptierte einen gültigen Endpunkt über seinen
+Delegate. Die Delegates waren Stubs; diese fokussierte Prüfung qualifiziert
+keine vollständige native Runtime.
 
 ## Bekannte Einschränkungen
 
@@ -107,8 +132,9 @@ Verhalten.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-- Live-HAProxy-Läufe: Das kompilierte Objekt ist unverändert, darum wurde
-  kein Host-Lauf wiederholt.
+- Live-HAProxy-Läufe: Dieser Nachtrag ändert nur die Diagnose einer
+  abgelehnten Option; kein Host-Lauf wurde wiederholt. Die Objektidentität
+  wurde vor diesem Fix belegt.
 - Framework-Quellverträge mit dem aktuell gepinnten Framework: Sie lesen nur
   die Hauptdatei und schlagen voraussichtlich fehl, bis der Bot-Pin die
   Framework-Änderung bringt. Bis dahin bleibt dieser Pull Request rot.

@@ -26,8 +26,9 @@ start-up all lived in one file, which made review and navigation hard.
 - `haproxy_spop_diagnostic_runtime.c` keeps the includes, includes the parts
   in a fixed order and keeps the command line. The agent stays one
   translation unit; no function changes its linkage.
-- The preprocessed source (`gcc -E -P`) and the compiled object are identical
-  before and after the split.
+- The initial mechanical split preserves preprocessed source (`gcc -E -P`)
+  and compiled object identity. A subsequent diagnostic fix uses only fixed
+  text when rejecting removed body-limit options; rejection stays unchanged.
 - The SPOA runtime rebuilds when a part changes.
 - `SOURCE_MAP.json`, `ORIGIN.md`/`.de.md` and `src/README.md`/`.de.md` name
   the parts. The generated configuration inventory names the part that holds
@@ -43,6 +44,9 @@ start-up all lived in one file, which made review and navigation hard.
   parts would be compiled standalone by tools that scan all `.c` files.
 - The parts have no include guards: each is a slice that is valid only at its
   include position, and a header comment says so.
+- The removed-option diagnostic lists the three retired names in a fixed
+  literal. It no longer interpolates the configuration key into stderr. The
+  exact-key guards and rejection return remain unchanged.
 - A one-shot tool cut the file at thirteen unique anchor lines and checked the
   round trip before it wrote anything. The tool is not part of the repository.
 - The Framework reads the runtime through the includes (Framework PR #226,
@@ -78,15 +82,33 @@ start-up all lived in one file, which made review and navigation hard.
 | Framework HAProxy contract selection (`ON_DEMAND_TESTS=1`, 535 tests) with Framework PR #226, on the base revision and on this branch | the same 48 failing tests on both |
 | Same selection on this branch with a local, unpushed simulation of the bot pin to #226 | 37 failing tests, each also failing with Framework `master` on the unsplit Parent; the other 11 are workflow contracts that need the pin |
 
+The following checks ran after the fixed diagnostic change with explicit
+Framework `5e2dfc17` and the isolated Parent source:
+
+| Command | Result |
+| --- | --- |
+| Run-private compiled `config_set()` behavioral harness | PASS: seven controls; removed-option rejection, unknown/injected keys and legitimate delegate |
+| `python -m unittest` for `test_haproxy_spop_config_security_contract`, `test_haproxy_spop_resource_limits_contract`, `test_haproxy_spop_runtime_source` with `ON_DEMAND_TESTS=1` | 14 tests, 13 PASS, 1 skipped because no runtime binary was selected |
+| `rtk bypass make check-haproxy-common-adoption check-connector-config-reference PYTHON_ENV_AUTO=0 SECURITY_TOOLS_AUTO=0` with explicit Python/Framework paths | PASS; 21 generated files current |
+| `rtk bypass make check-bilingual-docs check-doc-links` with explicit Python/Framework paths; `new-change-record.py check`; `git diff --check` | PASS; Change Record check covers structure only |
+
 ## Security impact
 
-None on product behavior: the compiler sees the same token stream and emits
-the same object.
+The initial split preserves the compiler token stream. The later fix for
+`csecurity:S5145` emits a trusted literal when rejecting `request-body-limit`,
+`response-body-limit` or `body-limit-action`. The existing exact comparisons
+already restricted that branch to these three names; arbitrary injected text
+could not match it. Removing the key argument also removes the ambiguous
+configuration-input-to-log flow. All three options remain rejected.
 
 ## Runtime evidence
 
-No new host traffic. The identical object and the Framework source contracts
-show that the runtime behavior is unchanged.
+No new host traffic. Object identity applies to the initial mechanical split.
+For the diagnostic fix, an extracted actual `config_set()` compiled with
+`-std=c17 -Wall -Wextra -Werror` rejected all three removed options with the
+fixed diagnostic, rejected three unknown/CR/LF-injected keys without output,
+and accepted a legitimate endpoint through its delegate. The delegates were
+stubbed; this focused check does not qualify a full native runtime.
 
 ## Known limitations
 
@@ -102,8 +124,8 @@ translation unit, so this affects readability, not behavior.
 
 ## Checks not run and rationale
 
-- Live HAProxy runs: the compiled object is unchanged, so no host run was
-  repeated.
+- Live HAProxy runs: this follow-up changes only a rejected-option diagnostic;
+  no host run was repeated. Object identity was established before this fix.
 - Framework source contracts with the currently pinned Framework: they read
   only the main file and are expected to fail until the bot pin brings the
   Framework change. This pull request stays red until then.
