@@ -152,12 +152,14 @@ bereitstellen. Mit den oben genannten expliziten SDK-Pfaden dann ausführen:
 make -C connectors/lighttpd ON_DEMAND_TESTS=1 \
   STOCK_LIGHTTPD_BIN=/absolute/path/to/stock-lighttpd \
   STOCK_LIGHTTPD_MODULE_DIR=/absolute/path/to/stock-modules \
-  STOCK_REVIEW_OUTPUT_ROOT=/var/tmp/ModSecurity-conector-runs/stock-review-unique \
+  STOCK_REVIEW_OUTPUT_ROOT=/var/tmp/ModSecurity-conector-runs/stock-review-unique/stock-review \
   prepare-lighttpd-stock-artifact-review
 ```
 
-Der Ausgabe-Root muss neu, absolut, außerhalb beider Quell-Checkouts und unter
-einem bestehenden privaten Elternverzeichnis liegen. Der Target baut Sidecar
+Der Ausgabe-Root muss neu, absolut, außerhalb beider Quell-Checkouts und mit
+dem Namen `stock-review` unter einem bestehenden privaten Elternverzeichnis
+liegen. Für einen erneuten Versuch ein neues privates Elternverzeichnis wählen.
+Der Target baut Sidecar
 und Framework-Runtime-Begin-Smoke und prüft dann das exakte saubere Parent-/
 Framework-Paar, die Stock-Host-Provenienz, beide Manifeste, Quell-/SDK-Digests
 und Artefaktpfade. Er schreibt Review-JSON, Prüfsummen und eine

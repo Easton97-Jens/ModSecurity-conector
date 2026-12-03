@@ -140,12 +140,13 @@ above, run:
 make -C connectors/lighttpd ON_DEMAND_TESTS=1 \
   STOCK_LIGHTTPD_BIN=/absolute/path/to/stock-lighttpd \
   STOCK_LIGHTTPD_MODULE_DIR=/absolute/path/to/stock-modules \
-  STOCK_REVIEW_OUTPUT_ROOT=/var/tmp/ModSecurity-conector-runs/stock-review-unique \
+  STOCK_REVIEW_OUTPUT_ROOT=/var/tmp/ModSecurity-conector-runs/stock-review-unique/stock-review \
   prepare-lighttpd-stock-artifact-review
 ```
 
 The output root must be new, absolute, external to both source checkouts and
-below an existing private parent. The target builds the Sidecar and the
+named `stock-review` below an existing private parent. Choose a new private
+parent for a retry. The target builds the Sidecar and the
 Framework runtime-begin smoke, then checks the exact clean Parent/Framework
 pair, Stock host provenance, both manifests, source/SDK digests and artifact
 paths. It writes review JSON, checksums and operator instructions. It does not

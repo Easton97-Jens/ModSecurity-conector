@@ -22,15 +22,15 @@ The on-demand target must require explicit Stock host/module paths, an external 
 
 ## Implementation decision and rationale
 
-Add a guarded Make target after the existing Stock Sidecar builder. It builds the Framework runtime-begin smoke in a new private build directory and passes its actual test manifest, resolved SDK library, external Stock host and module paths to the Framework exporter. Keep the 15-field attestation outside the target and official runner. Pin Framework commit 0f992b2c123976f6d2b2be5ab9bd31c2c286df04 (Framework PR #227); this also incorporates intervening Framework master commits from the old 5e2dfc17 gitlink.
+Add a guarded Make target after the existing Stock Sidecar builder. It builds the Framework runtime-begin smoke in a new private build directory and passes its actual test manifest, resolved SDK library, external Stock host and module paths to the Framework exporter. The caller selects a private review parent and the exporter creates its fixed `stock-review` child. Keep the 15-field attestation outside the target and official runner. Pin Framework commit 88a8de24bc8e2bbc01c486560b9493fdf6e8cbec (Framework PR #227); this incorporates the Framework master line now used by Parent master. The checked-in component-version synchronizer updates the Parent revision lock and fixed workflow references to the same commit.
 
 ## Changed files
 
-connectors/lighttpd/Makefile adds prepare-lighttpd-stock-artifact-review. The paired Stock Sidecar README explains invocation and limits. The Framework gitlink is updated to the reviewed helper commit; this paired Change Record documents the Parent boundary.
+connectors/lighttpd/Makefile adds prepare-lighttpd-stock-artifact-review. The paired Stock Sidecar README explains invocation and limits. The Framework gitlink, component-version lock and fixed CI workflow references are updated to the reviewed helper commit through the repository synchronizer; this paired Change Record documents the Parent boundary.
 
 ## Commands executed
 
-The no-opt-in Make invocation exited 2 before building. A make -n rendering with explicit parameters completed. The integrated Framework helper tests passed 20/20 for Stock and 14/14 for patched diagnostic; Framework documentation checks passed. A positive native export on this committed Parent/Framework pair and Parent documentation/build checks are still pending at this record's first commit.
+The no-opt-in Make invocation exited 2 before building. A make -n rendering with explicit parameters completed. The integrated Framework helper tests passed 23/23 for Stock and 18/18 for patched diagnostic; Framework documentation and generated-archive checks passed. A positive nine-input native review export passed on the first clean PR pair (Parent 7a733001, Framework 0f992b2c); it is revision-bound and does not qualify this updated pair. The synchronizer validated the updated inputs, wrote 23 fixed targets and passed `--check` with no remaining changes. Final-pair native export and Parent checks remain pending at this record update.
 
 ## Security impact
 
@@ -46,12 +46,12 @@ Stock still needs an external operator-issued attestation for the exact new bina
 
 ## Remaining risks
 
-The Parent gitlink advances over intervening Framework master changes, so Parent integration tests and PR gates must run on the final pair. The review package is mutable by its owner and cannot stand in for operator review. No H2 or production capability is promoted.
+The Parent branch merged current Parent master before updating the gitlink, so Parent integration tests and PR gates must run on the final pair. The review package is mutable by its owner and cannot stand in for operator review. No H2 or production capability is promoted.
 
 ## Checks not run and rationale
 
-Current-pair positive export, Parent documentation/build checks, hosted CI and SonarCloud on the final Parent PR head remain pending. Local Sonar is suspended by user instruction; no complete local code-quality result is claimed.
+Current-pair positive export, Parent documentation/build checks, hosted CI and SonarCloud on the final Parent PR head remain pending. The restored Sonar SSH bridge was used for Secrets scans of affected inputs; this is not a complete local code-quality result.
 
 ## Final diff and review status
 
-The scoped Make/README/gitlink diff was reviewed for opt-in order and host/attestation separation. Final integration evidence and delivery state will be added in a follow-up record update; no master merge is claimed.
+The scoped Make/README/gitlink/synchronized-pin diff was reviewed for opt-in order, exact revision consistency and host/attestation separation. Final integration evidence and delivery state will be retained in PR #499 and the local Lighttpd handoff; no master merge is claimed.
