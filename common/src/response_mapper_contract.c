@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/response_mapper_contract.h"
 
 #include <stdio.h>

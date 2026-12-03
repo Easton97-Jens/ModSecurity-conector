@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_ORIGIN_GOVERNANCE_H
 #define MSCONNECTOR_ORIGIN_GOVERNANCE_H
 #include "msconnector/adapter_metadata.h"

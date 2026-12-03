@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_JSON_ESCAPE_H
 #define MSCONNECTOR_JSON_ESCAPE_H
 #include <stddef.h>

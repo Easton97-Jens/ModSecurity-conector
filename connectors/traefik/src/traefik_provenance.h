@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_TRAEFIK_PROVENANCE_H
 #define MSCONNECTOR_TRAEFIK_PROVENANCE_H
 

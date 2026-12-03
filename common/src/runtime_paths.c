@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/runtime_paths.h"
 #include "msconnector/path_policy.h"
 #include <stdio.h>

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Package compositetraefik contains the private service side of the Traefik
 // composite connector. The local plugin and this loopback service share only
 // an opaque, UDS-reserved lease; no lease is ever emitted in an HTTP response.

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef TRAEFIK_ENGINE_PROTOCOL_H
 #define TRAEFIK_ENGINE_PROTOCOL_H
 

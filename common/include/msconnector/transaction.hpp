@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_TRANSACTION_HPP
 #define MSCONNECTOR_TRANSACTION_HPP
 #include "msconnector/transaction.h"

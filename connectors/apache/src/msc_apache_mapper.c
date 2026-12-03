@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msc_apache_mapper.h"
 
 #include "msconnector/headers.h"

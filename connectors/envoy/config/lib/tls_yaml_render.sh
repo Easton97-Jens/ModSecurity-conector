@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
 
 # Render a path for a YAML double-quoted scalar embedded in a fixed sed
 # replacement expression. Callers own the surrounding YAML quotes.

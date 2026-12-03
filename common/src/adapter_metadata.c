@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/adapter_metadata.h"
 
 static int string_is_nonempty(const char *value) { return value != 0 && value[0] != '\0'; }

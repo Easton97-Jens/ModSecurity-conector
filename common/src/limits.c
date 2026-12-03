@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/limits.h"
 size_t msconnector_limit_header_count(void) { return MSCONNECTOR_MAX_HEADER_COUNT; }
 size_t msconnector_limit_header_name_length(void) { return MSCONNECTOR_MAX_HEADER_NAME_LENGTH; }

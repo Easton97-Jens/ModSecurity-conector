@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/flow_guard.h"
 
 static int phase_valid(enum msconnector_phase phase) { return phase >= MSCONNECTOR_PHASE_CONNECTION && phase <= MSCONNECTOR_PHASE_LOGGING; }

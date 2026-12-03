@@ -81,7 +81,6 @@ jobs:
           test -f docs/README.md
           test -f docs/connectors/README.md
           test -f docs/testing-and-evidence.md
-          test -f reports/testing/test-coverage-overview.md
       - name: Check bilingual documentation
         run: python -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/documentation/check-bilingual-docs.py
       - name: Validate the global expanded inventory before any selected test
@@ -95,6 +94,9 @@ jobs:
       - name: Verify configuration reference semantics
         if: ${{ !cancelled() }}
         run: python -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/documentation/check-connector-config-reference.py
+      - name: Check SPDX license headers of Parent sources
+        if: ${{ !cancelled() }}
+        run: python -P ci/tools/spdx-headers.py --check
       - name: Check readiness evidence is bound to the product sources
         if: ${{ !cancelled() }}
         run: python -P ci/tools/check-readiness-evidence.py

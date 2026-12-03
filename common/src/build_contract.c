@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/build_contract.h"
 #include <string.h>
 static const char *targets[] = {"build-metadata","build-starter","build-runtime","self-test","self-test-runtime","smoke","clean"};
