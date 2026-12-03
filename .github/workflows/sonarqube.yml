@@ -120,7 +120,7 @@ jobs:
           printf 'includes=%s\n' "$includes" >> "$GITHUB_OUTPUT"
       - name: Analyze exact revision and await Quality Gate
         id: scan
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@ed2de63098effb27933506a043cc7c55b7620568
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@4967d2afb771c2d61b1f505a6ae153b169cbcf23
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
