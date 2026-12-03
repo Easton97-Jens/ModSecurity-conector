@@ -44,6 +44,15 @@ upstream notice, without a copyright holder line.
 - Framework #219 lets `check-common-sdk-contract.py` ignore whole-line SPDX
   identifiers. Without it, "Apache-2.0" in Common files is read as an Apache
   integration reference. This change needs that Framework revision pinned.
+- `ci/run-trusted-framework.py` gets no header (`DIGEST_PINNED`). The Framework
+  with-CRS runtime action authenticates its exact bytes by SHA-256
+  (`1ef4d6fb…`) before it runs it; with a header the HAProxy with-CRS job
+  failed with "projector bootstrap bridge does not match its immutable source
+  digest".
+- The historical I12 fixtures of 2026-10-15 also record source digests. They
+  are not a product contract: master already differs from them (for example
+  `connectors/lighttpd/stock_sidecar/stock_sidecar.c` since #472), so those
+  files keep their header.
 
 ## Changed files
 
@@ -69,6 +78,10 @@ Run ID `b3-spdx-20261202`; Framework candidate #219 (`b2d5e54a`).
 | `rtk make check-common-sdk-contract` with the pinned Framework | failed: `'apache' lacks non-integration context` (fixed by Framework #219) |
 | Same check with Framework #219 | passed; two mutations with real server references still fail |
 | `make quick-check` with Framework #219 (`TEST_ROOT`/`FRAMEWORK_ROOT` set to it) | passed (exit 0); a first run failed only because `lint.yml` changed during the run (inventory digest recheck) |
+| CI `Runtime with CRS / no MRTS / haproxy` on `a68912c9` | failed: bridge digest mismatch; fixed by `DIGEST_PINNED` |
+| `sha256sum ci/run-trusted-framework.py` after the fix | `1ef4d6fb…`, equal to the Framework action pin |
+| Framework `test_haproxy_evidence_workflow_contract`, `test_haproxy_i12_oracle_fixture` against this branch (Framework `865c3bee`) | passed |
+| archived Framework `test_traefik_i12_current_capture` (on demand) | fails on master as well (5 failures, 4 errors, all at the stale `stock_sidecar.c` digest); pre-existing, not part of the standard CI |
 
 ## Security impact
 

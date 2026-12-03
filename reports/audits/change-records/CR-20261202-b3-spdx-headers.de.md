@@ -47,6 +47,14 @@ Upstream-Hinweis, ohne Zeile für einen Rechteinhaber.
   ignorieren. Ohne diese Änderung wird „Apache-2.0“ in Common-Dateien als
   Apache-Integrationsbezug gelesen. Diese Änderung braucht diese
   Framework-Revision im Pin.
+- `ci/run-trusted-framework.py` bekommt keinen Kopf (`DIGEST_PINNED`). Die
+  With-CRS-Runtime-Action des Frameworks prüft vor dem Start die exakten Bytes
+  per SHA-256 (`1ef4d6fb…`); mit Kopf scheiterte der HAProxy-With-CRS-Job mit
+  „projector bootstrap bridge does not match its immutable source digest“.
+- Auch die historischen I12-Fixtures vom 2026-10-15 halten Quell-Digests fest.
+  Sie sind kein Produktvertrag: master weicht bereits davon ab (zum Beispiel
+  `connectors/lighttpd/stock_sidecar/stock_sidecar.c` seit #472), daher
+  behalten diese Dateien ihren Kopf.
 
 ## Geänderte Dateien
 
@@ -72,6 +80,10 @@ Run-ID `b3-spdx-20261202`; Framework-Kandidat #219 (`b2d5e54a`).
 | `rtk make check-common-sdk-contract` mit dem gepinnten Framework | fehlgeschlagen: `'apache' lacks non-integration context` (behoben durch Framework #219) |
 | Dieselbe Prüfung mit Framework #219 | bestanden; zwei Mutationen mit echten Serverbezügen scheitern weiterhin |
 | `make quick-check` mit Framework #219 (`TEST_ROOT`/`FRAMEWORK_ROOT` darauf gesetzt) | bestanden (Exit 0); ein erster Lauf scheiterte nur, weil sich `lint.yml` während des Laufs änderte (Digest-Neuprüfung des Inventars) |
+| CI `Runtime with CRS / no MRTS / haproxy` auf `a68912c9` | fehlgeschlagen: Bridge-Digest weicht ab; behoben durch `DIGEST_PINNED` |
+| `sha256sum ci/run-trusted-framework.py` nach der Korrektur | `1ef4d6fb…`, gleich dem Pin der Framework-Action |
+| Framework `test_haproxy_evidence_workflow_contract`, `test_haproxy_i12_oracle_fixture` gegen diesen Branch (Framework `865c3bee`) | bestanden |
+| archivierter Framework-Test `test_traefik_i12_current_capture` (on demand) | scheitert auch auf master (5 Failures, 4 Errors, alle am veralteten `stock_sidecar.c`-Digest); vorbestehend, nicht Teil der Standard-CI |
 
 ## Security-Auswirkung
 
