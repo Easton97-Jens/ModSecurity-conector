@@ -118,6 +118,18 @@ including headroom for claim and cleanup traffic. The generic backend listener
 retains its separate 64-worker limit. These bounded budgets can still reject
 requests under sustained overload; admission fails closed.
 
+Each rejected handoff increments exactly one registry counter:
+<code>pending_limit_rejections</code> when 64 handoffs are pending, otherwise
+<code>total_limit_rejections</code> when all 128 positions are occupied. The
+error code and message are unchanged. The Runtime also writes at most one line
+per second per registry to <code>stderr</code>, for example
+<code>msconnector warning: response companion capacity exhausted: limit=pending pending=64/64 occupied=64/128 pending_limit_rejections=1 total_limit_rejections=0 suppressed=0</code>.
+<code>suppressed</code> counts the rejections whose line was withheld since the
+previous line. The line carries counts only, never request data or handles.
+<code>msconnector_runtime_response_companion_registry_stats()</code> returns the
+current occupancy and both counters for monitoring integrations. The
+capacities themselves remain fixed.
+
 The registry creates a random opaque handle at handoff and permits exactly one
 claim. Canonical transaction IDs and handles are checked against both pending
 and active ownership. A monotonic TTL bounds ownership (30 seconds by the

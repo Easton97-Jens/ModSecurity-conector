@@ -76,6 +76,12 @@ typedef struct msconnector_runtime_response_companion_entry {
 typedef struct msconnector_runtime_response_companion_registry {
     atomic_flag lock;
     int shutting_down;
+    /* Admission-rejection diagnostics; guarded by `lock`. */
+    uint64_t pending_limit_rejections;
+    uint64_t total_limit_rejections;
+    uint64_t last_exhaustion_log_ms;
+    uint64_t suppressed_exhaustion_logs;
+    int exhaustion_logged;
     msconnector_runtime_response_companion_entry entries[
         MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY];
 } msconnector_runtime_response_companion_registry;
@@ -471,6 +477,25 @@ size_t msconnector_runtime_response_companion_expire(
 int msconnector_runtime_response_companion_registry_shutdown(
     msconnector_runtime_response_companion_registry *registry,
     msconnector_error *error);
+
+/* Point-in-time occupancy and cumulative admission rejections of one
+ * registry. `occupied` counts pending and claimed entries against
+ * `total_capacity`; `pending` counts unclaimed handoffs against
+ * `pending_capacity`. Each rejected handoff increments exactly one counter.
+ * When a handoff is rejected, the runtime also writes at most one
+ * `msconnector warning: response companion capacity exhausted` line per
+ * second to stderr and reports the suppressed count in the next line. */
+typedef struct msconnector_runtime_response_companion_stats {
+    size_t pending;
+    size_t occupied;
+    size_t pending_capacity;
+    size_t total_capacity;
+    uint64_t pending_limit_rejections;
+    uint64_t total_limit_rejections;
+} msconnector_runtime_response_companion_stats;
+int msconnector_runtime_response_companion_registry_stats(
+    msconnector_runtime_response_companion_registry *registry,
+    msconnector_runtime_response_companion_stats *stats);
 
 void msconnector_runtime_transaction_request_body_progress(
     const msconnector_runtime_transaction *transaction,
