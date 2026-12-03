@@ -170,7 +170,7 @@ fixed MRC1 fields and up to 256 field-length prefixes can carry Common's
 header limit: decoders still reject more than 256 fields or more than 65536
 aggregate name/value bytes, and every other opcode remains limited to 65536
 payload bytes.
-The MRC1 family currently requires protocol version 2. Its one-byte
+The MRC1 family currently requires protocol version 3. Its one-byte
 <code>CANCEL</code> payload is a canonical terminal cause:
 <code>0=client_cancel</code>, <code>1=upstream_disconnect</code>,
 <code>2=connector_error</code>, <code>3=protocol_error</code>,
@@ -178,7 +178,7 @@ The MRC1 family currently requires protocol version 2. Its one-byte
 <code>6=invalid_engine_response</code>. Values 0 and 1 retain their lifecycle
 meaning; values 2--6 invoke the Common failure path with that exact error
 class. An observer/listener version mismatch, an unknown cause, or an observer
-that cannot speak v2 is fail closed: there is no v1 or capability fallback.
+that cannot speak v3 is fail closed: there is no v1/v2 or capability fallback.
 An unexpected private-socket EOF is a connector error, never guessed to be an
 upstream disconnect; a real upstream disconnect must be sent explicitly as
 cause 1 before the peer closes.
@@ -195,6 +195,25 @@ sentinel. An adapter may accept that sentinel only for those two cleanup
 operations, never for P1--P4. Nonzero MRC1 statuses are canonical HTTP
 statuses from <code>100</code> through <code>599</code>, never an
 acknowledgement code or an arbitrary three-digit value.
+Version 3 reserves bit 0 of RESULT payload byte 3 for a native response-body
+limit rejection. The sender derives it only from a typed native body-limit
+decision in response-body phase. It is valid only on successful
+<code>RESPONSE_EOS</code> or <code>OUTCOME</code> results with
+<code>deny</code>, HTTP 403, no error, and empty rule-ID and redirect fields.
+Unknown bits and inconsistent operation, decision, status or text fields are
+protocol errors. Cleanup acknowledgements carry no body-limit flag. HAProxy
+uses the flag to stop post-commit output even in Safe or Off; it never infers
+a native limit from HTTP 403 or an empty rule ID alone. The Envoy and Traefik
+Go response observers require v3 but currently reject typed limit results
+fail closed; this does not qualify clean native Reject handling in those routes.
+
+A successful HAProxy Strict or typed Reject intervention is distinguished from
+a technical failure. Its clean action log requires successful terminal
+<code>RELEASE</code>/close. A rejected, timed-out or disconnected release
+retains a technical error and still stops output. Calling a stream-abort
+primitive does not manufacture an observed <code>OUTCOME</code>; client-visible
+termination and healthy follow-up traffic require independent host/wire evidence.
+
 The Common listener requires an absolute, canonical, owner-only parent
 directory, creates a 0600 socket, records its exact inode for cleanup, and on
 Linux checks <code>SO_PEERCRED</code> for every peer; unsupported identity

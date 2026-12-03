@@ -202,6 +202,13 @@ private directory whose full ancestor chain resists cross-UID replacement.
 Matching Unix IDs are one trust domain: `SO_PEERCRED` does not attest binary
 integrity, security labels, or user-namespace mapping.
 
+The response-observer peer requires MRC1 v3 with exact version matching and
+no v1/v2 fallback. Its Go result decoder currently rejects typed native
+response-body Reject flags as protocol errors. Those results fail closed and
+cannot become Safe/log-only rule outcomes. This compatibility update does not
+qualify clean native Reject handling for the response-observer route; fresh
+host/wire evidence is required for any such claim.
+
 ## Remaining promotion boundary
 
 The service records message delivery rather than a client-byte observation.

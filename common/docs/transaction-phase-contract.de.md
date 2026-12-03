@@ -189,7 +189,7 @@ logisches 65536-Byte-Namens-/Wertaggregat transportieren können. Das erhöht
 das logische Headerlimit nicht: Decoder weisen weiterhin mehr als 256 Felder
 oder mehr als 65536 aggregierte Namens-/Wertbytes zurück, und jeder andere
 Opcode bleibt auf 65536 Payloadbytes begrenzt.
-Die MRC1-Familie erfordert derzeit Protokollversion 2. Ihr ein Byte großer
+Die MRC1-Familie erfordert derzeit Protokollversion 3. Ihr ein Byte großer
 <code>CANCEL</code>-Payload ist eine kanonische terminale Ursache:
 <code>0=client_cancel</code>, <code>1=upstream_disconnect</code>,
 <code>2=connector_error</code>, <code>3=protocol_error</code>,
@@ -197,8 +197,8 @@ Die MRC1-Familie erfordert derzeit Protokollversion 2. Ihr ein Byte großer
 <code>6=invalid_engine_response</code>. Die Werte 0 und 1 behalten ihre
 Lifecycle-Bedeutung; die Werte 2--6 rufen den Common-Fehlerpfad mit genau
 dieser Fehlerklasse auf. Ein Versionskonflikt zwischen Observer und Listener,
-eine unbekannte Ursache oder ein Observer ohne v2-Unterstützung schlägt fail
-closed fehl: Es gibt keinen v1- oder Capability-Fallback. Ein unerwartetes EOF
+eine unbekannte Ursache oder ein Observer ohne v3-Unterstützung schlägt fail
+closed fehl: Es gibt keinen v1/v2- oder Capability-Fallback. Ein unerwartetes EOF
 des privaten Sockets ist ein Connector-Fehler und wird niemals als
 Upstream-Disconnect geraten; ein tatsächlicher Upstream-Disconnect muss vor
 dem Schließen explizit als Ursache 1 gesendet werden.
@@ -217,6 +217,27 @@ nur bei diesen beiden Cleanup-Operationen akzeptieren, niemals bei P1--P4.
 Von null verschiedene MRC1-Statuswerte sind kanonische HTTP-Statuswerte von
 <code>100</code> bis <code>599</code>, niemals ein Acknowledgement-Code oder
 ein beliebiger dreistelliger Wert.
+Version 3 reserviert Bit 0 von RESULT-Payload-Byte 3 für ein natives
+Response-Body-Limit-Reject. Der Sender leitet es ausschließlich aus einer
+typisierten nativen Body-Limit-Entscheidung in der Response-Body-Phase ab.
+Es ist nur in erfolgreichen <code>RESPONSE_EOS</code>- oder
+<code>OUTCOME</code>-Ergebnissen mit <code>deny</code>, HTTP 403, ohne Fehler
+und mit leeren Regel-ID- und Redirect-Feldern gültig. Unbekannte Bits und
+widersprüchliche Operations-, Entscheidungs-, Status- oder Textfelder sind
+Protokollfehler. Cleanup-Bestätigungen tragen kein Body-Limit-Flag. HAProxy
+stoppt damit die Ausgabe nach Commit auch bei Safe oder Off; HTTP 403 oder
+eine leere Regel-ID allein klassifizieren kein natives Limit. Die Go-Response-
+Observer von Envoy und Traefik verlangen v3, verwerfen typisierte Limitergebnisse
+aber derzeit fail-closed; dies qualifiziert dort keine saubere native Reject-Behandlung.
+
+Eine erfolgreiche HAProxy-Strict- oder typisierte Reject-Intervention wird von
+einem technischen Fehler unterschieden. Ihr sauberes Aktionslog setzt ein
+erfolgreiches terminales <code>RELEASE</code>/Close voraus. Eine abgelehnte,
+zeitüberschrittene oder getrennte Freigabe behält einen technischen Fehler und
+stoppt weiterhin die Ausgabe. Der Aufruf einer Stream-Abbruchprimitive erzeugt
+kein beobachtetes <code>OUTCOME</code>; clientseitige Terminalwirkung und gesunder
+Folgeverkehr brauchen unabhängige Host-/Wire-Belege.
+
 Der Common-Listener verlangt einen absoluten kanonischen owner-only-Parent,
 erstellt einen 0600-
 Socket, speichert dessen exakte Inode für Cleanup und prüft unter Linux für

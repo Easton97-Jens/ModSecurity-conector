@@ -273,10 +273,10 @@ Response-Header-/DATA-/EOS-Callbacks aus den HAProxy-Filter-Hooks
 `http_payload`/`http_end` auf. Fehlende, ungültige, abgelaufene oder doppelte
 Handles bleiben Fail-Closed; der Standardpfad `response-companion=none` weist
 Response-Body-Aktivierung weiterhin zurück, weil dort kein Response-EOS-
-Transport vorhanden ist. Der repository-native Current-Source-MRC1-v2-
-Hostharness prüft den kombinierten P1/P2-zu-P3/P4-Pfad lokal; ein externes
-v1-Artefakt ist kein Ersatz, und dieses qualifizierte lokale Ergebnis ist keine
-allgemeine Produktionsreifebehauptung. Interne Connector-, Protokoll-,
+Transport vorhanden ist. Der repository-native Harness baut die aktuellen MRC1-v3-Peers für den
+kombinierten P1/P2-zu-P3/P4-Pfad. Frühere lokale Harness-Evidenz gehört zu
+ihrem aufgezeichneten Quellen-/Protokollpaar und qualifiziert die neuen
+v3-Terminalpfade nicht. Externe v1/v2-Artefakte ersetzen die aktuellen Peers nicht. Interne Connector-, Protokoll-,
 Timeout-, Unavailable- und Invalid-Engine-Response-Cleanups müssen die
 entsprechende typisierte MRC1-Terminalursache verwenden und dürfen nicht als
 geratener Client- oder Upstream-Disconnect erscheinen.
@@ -286,6 +286,17 @@ ist getrennt von einem für den Client sichtbaren 403; die semantischen Fälle
 für Pre-Commit, Late-Action und Statusmetadaten bleiben `NOT_EXECUTED`, bis
 das fehlende Hostverhalten implementiert ist. Response-Body-Payloads dürfen
 niemals in Ereignisse oder Berichte geschrieben werden.
+
+Der Companion verlangt MRC1 v3 auf beiden Seiten mit exakter Versionsgleichheit
+und ohne v2-Fallback. Typisiertes natives Response-Body-Reject stoppt die Ausgabe
+auch bei Safe oder Off. Eine gesunde Strict-Regelintervention fordert den nativen
+Stream-Abbruch ohne erfundenen Connectorfehler an. Beide sauberen Pfade setzen
+ein erfolgreiches terminales RELEASE/Close voraus; Fehler, Timeout oder
+Verbindungsabbruch bei der Freigabe bleiben technische Fehler. Das Aktionslog
+belegt die angeforderte native Aktion; tatsächlich unvollständiges Response-
+Framing, Clientabbruch und eine gesunde Folgeanfrage brauchen einen frischen
+quellengebundenen Hostlauf. Frühere Harness-Ergebnisse qualifizieren die neuen
+v3-Strict-/Reject-Pfade nicht.
 
 ## Natives HTX-Precommit-Overlay für das vollständige Lebenszyklusprofil
 

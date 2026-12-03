@@ -112,15 +112,25 @@ P4 at HTX EOS. Missing, expired, malformed, or unclaimed correlation must
 fail closed and clean up the transaction; it must not silently become a
 request-only result.
 
-The repository-native combined harness builds the current MRC1-v2 SPOP agent
-and HTX overlay and has locally observed ordered P1/P2 acknowledgement, P3
-claim, P4 DATA/EOS, cancellation, TTL, missing-correlation, and cleanup cases.
-It is qualified local runtime evidence, not a production-readiness or broad
-deployment claim. Production activation remains explicit: the private companion
+The repository-native combined harness builds the current MRC1-v3 SPOP agent
+and HTX overlay. Earlier local evidence for ordered P1/P2 acknowledgement, P3
+claim, P4 DATA/EOS, cancellation, TTL, missing-correlation and cleanup remains
+bound to its recorded source/protocol pair. It does not qualify the new v3
+terminal paths or a broad deployment. Production activation remains explicit: the private companion
 socket, matching uid/gid, and bounded response-body limit are mandatory. The
 default `response-companion=none` compatibility path continues to reject
 response-body activation because it cannot transport response EOS. The selected
 native HTX route above remains independently available.
+
+The companion requires MRC1 v3 on both peers, with exact version matching and
+no v2 fallback. Typed native response-body Reject stops output even in Safe or
+Off. A healthy Strict rule intervention requests the native stream abort
+without inventing a connector error. Both clean paths require successful
+terminal RELEASE/close; release failure, timeout or disconnect remains a
+technical failure. The action log records the requested native action, while
+actual incomplete response framing, client termination and a healthy subsequent
+request require a fresh source-bound host run. Earlier harness results do not
+qualify the new v3 Strict/Reject paths.
 
 ### SPOP request-ID byte boundary
 
