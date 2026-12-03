@@ -49,6 +49,14 @@ upstream notice, without a copyright holder line.
   (`1ef4d6fb…`) before it runs it; with a header the HAProxy with-CRS job
   failed with "projector bootstrap bridge does not match its immutable source
   digest".
+- `connectors/lighttpd/build/build_stock_sidecar.sh` gets no header either. The
+  Framework Sonar native build (`build-target.py`) binds this producer by
+  SHA-256 (`66a4df03…`); with a header `Native security
+  (lighttpd-stock-sidecar)` failed with "split adapter canonical producer
+  changed; explicit parity review required".
+- A scan of all 313 changed files found no other active binding: no other
+  master SHA-256 outside the I12 fixtures and change records, and no Git blob
+  ID in the Framework.
 - The historical I12 fixtures of 2026-10-15 also record source digests. They
   are not a product contract: master already differs from them (for example
   `connectors/lighttpd/stock_sidecar/stock_sidecar.c` since #472), so those
@@ -80,6 +88,9 @@ Run ID `b3-spdx-20261202`; Framework candidate #219 (`b2d5e54a`).
 | `make quick-check` with Framework #219 (`TEST_ROOT`/`FRAMEWORK_ROOT` set to it) | passed (exit 0); a first run failed only because `lint.yml` changed during the run (inventory digest recheck) |
 | CI `Runtime with CRS / no MRTS / haproxy` on `a68912c9` | failed: bridge digest mismatch; fixed by `DIGEST_PINNED` |
 | `sha256sum ci/run-trusted-framework.py` after the fix | `1ef4d6fb…`, equal to the Framework action pin |
+| CI `Native security (lighttpd-stock-sidecar)` on `5dc01cdf` | failed: producer digest mismatch; fixed by `DIGEST_PINNED` |
+| `sha256sum connectors/lighttpd/build/build_stock_sidecar.sh` after the fix | `66a4df03…`, equal to the `build-target.py` pin |
+| Framework scan of the master SHA-256 and Git blob ID of every changed file | only the two exempted files are actively bound |
 | Framework `test_haproxy_evidence_workflow_contract`, `test_haproxy_i12_oracle_fixture` against this branch (Framework `865c3bee`) | passed |
 | archived Framework `test_traefik_i12_current_capture` (on demand) | fails on master as well (5 failures, 4 errors, all at the stale `stock_sidecar.c` digest); pre-existing, not part of the standard CI |
 

@@ -7,8 +7,8 @@ examples/, docs/ and licenses/ starts with an Apache-2.0 SPDX line (after a
 shebang, if any). Files that the Apache and NGINX source maps record as derived
 from an upstream connector also carry a modification notice that points to the
 retained upstream license material. Existing upstream notices stay untouched.
-ci/run-trusted-framework.py stays unchanged because the Framework
-authenticates its exact bytes by SHA-256 (DIGEST_PINNED).
+Files whose exact bytes the Framework authenticates by SHA-256
+(DIGEST_PINNED) stay unchanged.
 
 --check (default) lists files whose header differs and exits 1; --apply
 inserts missing headers. Neither mode rewrites any other line.
@@ -32,10 +32,15 @@ UPSTREAMS = {
     "nginx": ("ModSecurity-nginx", "https://github.com/owasp-modsecurity/ModSecurity-nginx"),
 }
 REPO_OWNED_REASONS = ("Repo-owned", "Parent-owned")
-# The with-CRS runtime action in the Framework authenticates the exact bytes of
-# this bridge by SHA-256 before it runs it. A header would change the digest, so
-# the file stays unchanged; the top-level LICENSE covers it.
-DIGEST_PINNED = frozenset({"ci/run-trusted-framework.py"})
+# The Framework authenticates the exact bytes of these files by SHA-256 before
+# it runs them: the with-CRS runtime action checks the trusted bridge, and the
+# Sonar native build (build-target.py) checks the lighttpd stock sidecar
+# producer. A header would change the digest, so these files stay unchanged;
+# the top-level LICENSE covers them.
+DIGEST_PINNED = frozenset({
+    "ci/run-trusted-framework.py",
+    "connectors/lighttpd/build/build_stock_sidecar.sh",
+})
 
 
 def derived_files(root: Path) -> dict[str, str]:

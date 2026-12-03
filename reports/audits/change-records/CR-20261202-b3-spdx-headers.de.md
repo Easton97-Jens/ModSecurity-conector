@@ -51,6 +51,14 @@ Upstream-Hinweis, ohne Zeile für einen Rechteinhaber.
   With-CRS-Runtime-Action des Frameworks prüft vor dem Start die exakten Bytes
   per SHA-256 (`1ef4d6fb…`); mit Kopf scheiterte der HAProxy-With-CRS-Job mit
   „projector bootstrap bridge does not match its immutable source digest“.
+- Auch `connectors/lighttpd/build/build_stock_sidecar.sh` bekommt keinen Kopf.
+  Der Sonar-Native-Build des Frameworks (`build-target.py`) bindet diesen
+  Producer per SHA-256 (`66a4df03…`); mit Kopf scheiterte `Native security
+  (lighttpd-stock-sidecar)` mit „split adapter canonical producer changed;
+  explicit parity review required“.
+- Eine Prüfung aller 313 geänderten Dateien fand keine weitere aktive Bindung:
+  kein weiterer master-SHA-256 außerhalb der I12-Fixtures und Change Records,
+  keine Git-Blob-ID im Framework.
 - Auch die historischen I12-Fixtures vom 2026-10-15 halten Quell-Digests fest.
   Sie sind kein Produktvertrag: master weicht bereits davon ab (zum Beispiel
   `connectors/lighttpd/stock_sidecar/stock_sidecar.c` seit #472), daher
@@ -82,6 +90,9 @@ Run-ID `b3-spdx-20261202`; Framework-Kandidat #219 (`b2d5e54a`).
 | `make quick-check` mit Framework #219 (`TEST_ROOT`/`FRAMEWORK_ROOT` darauf gesetzt) | bestanden (Exit 0); ein erster Lauf scheiterte nur, weil sich `lint.yml` während des Laufs änderte (Digest-Neuprüfung des Inventars) |
 | CI `Runtime with CRS / no MRTS / haproxy` auf `a68912c9` | fehlgeschlagen: Bridge-Digest weicht ab; behoben durch `DIGEST_PINNED` |
 | `sha256sum ci/run-trusted-framework.py` nach der Korrektur | `1ef4d6fb…`, gleich dem Pin der Framework-Action |
+| CI `Native security (lighttpd-stock-sidecar)` auf `5dc01cdf` | fehlgeschlagen: Producer-Digest weicht ab; behoben durch `DIGEST_PINNED` |
+| `sha256sum connectors/lighttpd/build/build_stock_sidecar.sh` nach der Korrektur | `66a4df03…`, gleich dem Pin in `build-target.py` |
+| Framework-Suche nach master-SHA-256 und Git-Blob-ID jeder geänderten Datei | nur die zwei ausgenommenen Dateien sind aktiv gebunden |
 | Framework `test_haproxy_evidence_workflow_contract`, `test_haproxy_i12_oracle_fixture` gegen diesen Branch (Framework `865c3bee`) | bestanden |
 | archivierter Framework-Test `test_traefik_i12_current_capture` (on demand) | scheitert auch auf master (5 Failures, 4 Errors, alle am veralteten `stock_sidecar.c`-Digest); vorbestehend, nicht Teil der Standard-CI |
 
