@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_PROFILE_REGISTRY_H
 #define MSCONNECTOR_PROFILE_REGISTRY_H
 

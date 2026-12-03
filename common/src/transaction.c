@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/transaction.h"
 
 static msconnector_decision_kind kind_from_status(enum msconnector_status status)

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_ARTIFACTS_H
 #define MSCONNECTOR_ARTIFACTS_H
 #ifdef __cplusplus

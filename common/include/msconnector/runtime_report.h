@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_RUNTIME_REPORT_H
 #define MSCONNECTOR_RUNTIME_REPORT_H
 #include "msconnector/status.h"

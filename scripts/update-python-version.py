@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Safely check or update the repository's Python 3.15 patch version."""
 
 from __future__ import annotations

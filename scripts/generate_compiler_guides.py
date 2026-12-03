@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Generate the current bilingual compiler/build guides.
 
 The guides deliberately document repository targets and selected host profiles,

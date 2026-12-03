@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "traefik_decision_service.h"
 
 #include <string.h>

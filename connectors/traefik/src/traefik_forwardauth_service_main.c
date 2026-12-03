@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "traefik_modsecurity_mapper.h"
 #include "traefik_forwardauth_response_companion.h"
 #include "traefik_provenance.h"

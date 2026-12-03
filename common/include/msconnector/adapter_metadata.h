@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_ADAPTER_METADATA_H
 #define MSCONNECTOR_ADAPTER_METADATA_H
 #include "msconnector/capabilities.h"

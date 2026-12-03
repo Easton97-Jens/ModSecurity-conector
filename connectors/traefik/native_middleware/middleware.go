@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Package native_middleware provides a repository-owned Traefik middleware
 // entry point with a deliberately narrow, streaming engine seam.
 //

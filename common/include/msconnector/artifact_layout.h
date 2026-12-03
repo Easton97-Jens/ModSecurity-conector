@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_ARTIFACT_LAYOUT_H
 #define MSCONNECTOR_ARTIFACT_LAYOUT_H
 

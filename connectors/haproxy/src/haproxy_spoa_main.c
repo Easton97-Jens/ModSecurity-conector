@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "haproxy_spoa_agent_starter.h"
 
 #include <stdio.h>

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_BLOCK_STATUSES_H
 #define MSCONNECTOR_BLOCK_STATUSES_H
 

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_BUILD_CONTRACT_H
 #define MSCONNECTOR_BUILD_CONTRACT_H
 #include <stddef.h>

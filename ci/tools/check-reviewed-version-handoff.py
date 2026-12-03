@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Check reviewed NGINX/ModSecurity handoff data without executing candidate code.
 
 This is an early consistency check, not approval of a new upstream release.

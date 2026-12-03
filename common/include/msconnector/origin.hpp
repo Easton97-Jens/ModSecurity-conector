@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_ORIGIN_HPP
 #define MSCONNECTOR_ORIGIN_HPP
 #include "msconnector/origin.h"
