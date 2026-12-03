@@ -50,6 +50,8 @@ Optionales betreiberseitiges `--run-id` mit 1–128 ASCII-Zeichen aus `[A-Za-z0-
 - `ci/tools/new-change-record.py check`: bestanden (nur Struktur).
 - `git diff --check`: bestanden.
 
+Der Merge-Kandidat vom 3. Dezember integriert Parent-master `7c498c19b16e280bb7973491a25339b2e3f56f49` (SPDX-Header und Berichtsregeln) normal in PR #487. Auf Quellmerge `265766d0a5a0e2e6e3ffa2bc695318ec33fbfb39` bestanden mit explizit gebundenem Framework `b9d8d8b6ccbda35c49a1744f426f3c0a8069bd11` die fokussierten Provenienz-/Engine-Vertragsmodule **19/19**, der frische C17-Engine-Build ohne Warnungen, die einfachen Common-Kapazitäts-/Parser-Units und `python3 -P ci/tools/spdx-headers.py --check`. Der erste fokussierte Aufruf stoppte vor den Tests wegen fehlendem expliziten Profil; der korrigierte Aufruf mit `CONNECTOR_TEST_PROFILE=h1`, `ON_DEMAND_TESTS=1` bestand. Build-, Temporär- und Logdateien bleiben außerhalb des Checkouts. Nach Materialisierung des unveränderten durch Parent gepinnten Framework `3d7ac0666e924a1cb36118b3efa6a1e93e48c3be` bestanden `make check-bilingual-docs check-doc-links` mit explizitem PR-Framework-Testroot, `ci/tools/new-change-record.py check`, `ci/tools/generate-connector-config-reference.py --check` und `git diff --check`. Kein Framework-Commit/-Ref, Gitlink oder MRTS-Checkout wurde geändert.
+
 ## Security-Auswirkung
 
 Nur Betreiberaufrufdaten können das vertrauenswürdige Lauftoken setzen. BEGIN-Daten und HTTP-Header bleiben unvertrauenswürdige Requestmetadaten und können es nicht überschreiben. Begrenzte Validierung weist Whitespace, Steuerzeichen, Nicht-ASCII und Pfadsyntax ab. Es wird keine Fall- oder physische Verbindungsidentität abgeleitet. Vorhandene vollständige Provenienz, Fehlerbehandlung, Socketisolation und Regelentscheidungen behalten ihren Vertrag.
@@ -64,7 +66,9 @@ Run-only-Metadaten belegen keinen Transportfall, keine physische Downstream-Verb
 
 ## Verbleibende Risiken
 
-Neue gehostete CI, SonarCloud und kanonische Traefik-H1/H2-Belege für das finale Parent-/Framework-Paar bleiben separate Lieferanforderungen. Hier wird kein Master-Merge und kein veröffentlichter PR behauptet.
+Parent-PR #487 ist veröffentlicht; sein früherer Head `fefe862a96ab0cbbc47c64c67950212f8cd1f8cc` bestand 22/22 gehostete Workflows, alle sechs Pflichtkontexte und drei explizite SonarCloud-Projekt-Quality-Gates mit null neuen offenen/bestätigten Issues und null neuen Hotspots. Diese Beobachtungen qualifizieren keinen späteren Merge-Kandidaten. Der normale aktuelle Basissync ist bei dieser Record-Aktualisierung lokal und ungepusht; neue exakte Head-CI/SonarCloud- und abschließende Mergeprüfungen bleiben Pflicht. Es wird kein Mastermerge behauptet.
+
+Die beobachteten Hostreceipts auf Parent `b11289710eeac443f8b71b03eb2726d0004a19b1` / Framework `b9d8d8b6ccbda35c49a1744f426f3c0a8069bd11` bleiben historisch: ausgewähltes kanonisches Native H1 11/11, klassisches MRC1 H1 6/6, Native TLS-H2 22/22, MSC2-forwardAuth TLS-H2 8/8 und drei CRS-H1-Kontrollen mit getrennter Parent-Attestierung. Der aktuelle Mastermerge ändert 168 Common-/Traefik-Quellblobs ausschließlich durch SPDX-Präfixe; exakte Präfixnormalisierung stellt deren alte Bytes wieder her, während 44 weitere Dateien unverändert sind. Dieser Quellvergleich ist keine neue Hostausführung und benennt alte Receipts nicht in aktuelle Head-Runtimeabnahmen um. Vollmatrix/Produktionsreife, das generische Hostruntime-Evidenzobjekt und direkter terminaler ACK-Empfang bleiben außerhalb dieses begrenzten API-Nachweises.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
@@ -72,4 +76,4 @@ Lokale Sonar-CLI/Hooks sind durch die ausdrückliche Nutzeranweisung ausgesetzt.
 
 ## Finaler Diff- und Review-Status
 
-Quell-Diff auf Tokengrenzen, Lebensdauer, unverändertes Verhalten bei Auslassung, erhaltene vollständige Provenienzvalidierung und abwesende unbekannte Identitätsfelder geprüft. Dokumentation als EN/DE-Paare gepflegt. Dokumentations-, Change-Record- und Diffprüfungen bestanden. Der unabhängige lesende Security-Review fand keinen wesentlichen Befund. Die vorhandene bestandene Regression zum Cleanup-Sinkfehler deckt denselben laufgebundenen Cleanup-Pfad ab, erhält den IO-Fehler und verhindert wiederholtes natives Free. Der lokale Taskcommit hält dieses begrenzte Ergebnis fest; kein Push, PR oder Merge wird behauptet.
+Quell-Diff auf Tokengrenzen, Lebensdauer, unverändertes Verhalten bei Auslassung, erhaltene vollständige Provenienzvalidierung und abwesende unbekannte Identitätsfelder geprüft. Dokumentation als EN/DE-Paare gepflegt. Dokumentations-, Change-Record- und Diffprüfungen bestanden. Der unabhängige lesende Security-Review fand keinen wesentlichen Befund. Die vorhandene bestandene Regression zum Cleanup-Sinkfehler deckt denselben laufgebundenen Cleanup-Pfad ab, erhält den IO-Fehler und verhindert wiederholtes natives Free. Der aktuelle lokale Merge-Kandidat erhält den bestehenden veröffentlichten PR-Umfang und die Upstream-SPDX-/Berichtsregeln. Abschließende aktuelle Head-CI und Merge-Disposition werden erst nach ihren autoritativen Ergebnissen erfasst.

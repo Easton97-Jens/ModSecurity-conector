@@ -50,6 +50,8 @@ Add `msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id` a
 - `ci/tools/new-change-record.py check`: passed (structure only).
 - `git diff --check`: passed.
 
+The 3 December merge candidate normally integrates Parent master `7c498c19b16e280bb7973491a25339b2e3f56f49` (SPDX headers and report governance) into PR #487. On source merge `265766d0a5a0e2e6e3ffa2bc695318ec33fbfb39`, the explicitly bound Framework `b9d8d8b6ccbda35c49a1744f426f3c0a8069bd11` focused provenance/engine contract modules passed **19/19**, the fresh C17 warning-clean engine build passed, plain Common capacity/parser units passed, and `python3 -P ci/tools/spdx-headers.py --check` passed. The first focused invocation stopped before tests because its explicit profile was absent; the corrected `CONNECTOR_TEST_PROFILE=h1`, `ON_DEMAND_TESTS=1` invocation passed. Build, temporary and log files remain outside the checkout. After materializing the unchanged Parent-tracked Framework `3d7ac0666e924a1cb36118b3efa6a1e93e48c3be`, `make check-bilingual-docs check-doc-links` with explicit PR Framework test root, `ci/tools/new-change-record.py check`, `ci/tools/generate-connector-config-reference.py --check` and `git diff --check` passed. No Framework commit/ref, gitlink or MRTS checkout was changed.
+
 ## Security impact
 
 Only operator command input can set the trusted run token. BEGIN data and HTTP headers remain untrusted request metadata and cannot override it. Bounded validation rejects whitespace, controls, non-ASCII and path syntax. No case or physical connection identity is inferred. Existing full provenance, error handling, socket isolation and rule decisions retain their contract.
@@ -64,7 +66,9 @@ Run-only metadata does not establish a transport case, physical downstream conne
 
 ## Remaining risks
 
-New hosted CI, SonarCloud and canonical Traefik H1/H2 evidence for the final Parent/Framework pair remain separate delivery requirements. No master merge or published PR is claimed here.
+Parent PR #487 is published; its earlier head `fefe862a96ab0cbbc47c64c67950212f8cd1f8cc` passed 22/22 hosted workflows, all six required contexts and three explicit SonarCloud project Quality Gates with zero new open/confirmed issues and zero new hotspots. Those observations do not qualify a later merge candidate. The normal current-base merge is local and unpushed at this record update; new exact-head hosted CI/SonarCloud and final merge approval checks remain mandatory. No master merge is claimed.
+
+The observed host receipts on Parent `b11289710eeac443f8b71b03eb2726d0004a19b1` / Framework `b9d8d8b6ccbda35c49a1744f426f3c0a8069bd11` remain historical: selected canonical Native H1 11/11, classic MRC1 H1 6/6, Native TLS-H2 22/22, MSC2 forwardAuth TLS-H2 8/8 and three CRS-H1 controls with separate Parent attestation. The current master merge changes 168 Common/Traefik source blobs only through SPDX prefixes; exact prefix normalization reproduces their old bytes, while 44 other files are unchanged. This source comparison is not a new host execution and does not relabel old receipts as current-head runtime acceptance. Full matrix/production readiness, the generic hostruntime evidence object and direct terminal ACK reception remain outside this scoped API proof.
 
 ## Checks not run and rationale
 
@@ -72,4 +76,4 @@ Local Sonar CLI/hooks are suspended by the explicit user instruction. No broad c
 
 ## Final diff and review status
 
-Source diff reviewed for token bounds, lifetime, unchanged omitted-input behavior, preserved complete-provenance validation and absent unknown identity fields. Documentation is maintained as EN/DE pairs. Documentation, Change Record and diff checks passed. Independent read-only security review found no material issue. The existing passing cleanup sink-failure regression covers the same run-gated cleanup path, preserves the IO failure and prevents repeated native Free. The local task commit records this scoped result; no push, PR or merge is claimed.
+Source diff reviewed for token bounds, lifetime, unchanged omitted-input behavior, preserved complete-provenance validation and absent unknown identity fields. Documentation is maintained as EN/DE pairs. Documentation, Change Record and diff checks passed. Independent read-only security review found no material issue. The existing passing cleanup sink-failure regression covers the same run-gated cleanup path, preserves the IO failure and prevents repeated native Free. The current local merge candidate preserves the existing published PR scope and upstream SPDX/report rules. Final current-head CI and merge disposition are recorded only after their authoritative results exist.
