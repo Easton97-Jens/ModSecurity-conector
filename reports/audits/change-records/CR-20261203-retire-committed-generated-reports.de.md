@@ -39,7 +39,7 @@ und Records blieben nach ihrer Ablösung im Baum.
   erzeugt die Matrix in einem privaten Klon und belegt, dass die Erzeugung
   funktioniert.
 - `reports/README.md`, `.de.md` und `AGENTS.md` legen zwei Regeln fest: Ein
-  Pull Request fügt genau einen Bericht hinzu, seinen EN/DE-Change-Record, und
+  Pull Request fügt höchstens einen Bericht hinzu, seinen EN/DE-Change-Record, und
   aktualisiert ihn bei späteren Commits; ein Bericht, dessen letzte Änderung
   auf `master` länger als sieben Tage zurückliegt, wird aus dem Baum entfernt,
   ausgenommen Dateien, die aktive Checks lesen.
@@ -47,6 +47,15 @@ und Records blieben nach ihrer Ablösung im Baum.
   nicht; er nennt die Archiv-Revision jedes entfernten Records.
 - `20261109-02-private-sonar-callers`, zuletzt geändert am 2026-11-15, ist
   archiviert.
+- Die kanonische Agent-Richtlinie
+  `.codex/context/documentation-and-traceability.md`, die Codex und Claude über
+  `AGENTS.md` lesen, enthält dieselbe Regel und eine Regel für lokale
+  Aufgabenberichte in `.codex/Analyse/` und `.codex/reports/`: ein Bericht pro
+  Pull Request, bei späteren Läufen aktualisiert, nach sieben Tagen archiviert.
+- Der Parent-Katalog `.codex/inheritance-manifest.toml` führt den neuen
+  Richtlinien-Digest und korrigiert den Digest von `PARENT-SONARQUBE-POLICY`,
+  den #476 veraltet ließ. Framework #225 erbt beide Digests und ist hier
+  gepinnt.
 
 ## Implementierungsentscheidung und Begründung
 
@@ -71,7 +80,10 @@ der Konvention aus #462 und bleiben über einen Revisionslink erreichbar.
 
 - `.github/workflows/lint.yml`
 - `.gitignore`
+- `.codex/context/documentation-and-traceability.md`
+- `.codex/inheritance-manifest.toml`
 - `AGENTS.md`
+- `modules/ModSecurity-test-Framework` (Pin auf Framework #225)
 - `reports/README.md`
 - `reports/README.de.md`
 - `reports/testing/test-coverage-overview.md` (entfernt)
@@ -91,6 +103,8 @@ der Konvention aus #462 und bleiben über einen Revisionslink erreichbar.
 | `git grep` nach beiden Dateinamen in Parent und Framework | nur `lint.yml` sowie Framework-Generatoren und -Checks verweisen darauf; keine Inventarbindung |
 | `git check-ignore -v` auf die drei Ausgabepfade | von den neuen Regeln erfasst |
 | `git log -1 --format=%cs` für jede Datei unter `reports/` | älter als sieben Tage: die drei entfernten erzeugten Dateien, `20261109-02-private-sonar-callers` und Dateien, die aktive Checks lesen |
+| `.codex/bin/validate-codex-inheritance.py --check --repository parent` | OK; vor der Änderung meldete es den veralteten Digest von `PARENT-SONARQUBE-POLICY` |
+| Einträge `[[inherit]]` von Framework #225 gegen diesen Parent-Katalog | 21 Einträge, 0 Abweichungen |
 | `git grep` nach `20261109-02-private-sonar-callers` und `architecture-and-evidence` | der Record wird nirgends referenziert; das Audit liest der Framework-Apache-Adoption-Check, es bleibt |
 | `check-connector-test-matrix.py` gegen diesen Branch mit Framework `8d5e7025` (aktueller Pin) und `98937062` (master) | beide PASS: Erzeugung, Frische, stabile Ausgaben, unveränderte Quell-Checkouts |
 | `ci/tools/new-change-record.py check`, `make check-bilingual-docs`, `make check-doc-links`, `make lint`, `git diff --check` (nach der Regeländerung, auf `4becf4d3` mit Framework `865c3bee`) | bestanden |

@@ -37,12 +37,19 @@ stayed in the tree after they were superseded.
 - The Framework check `check-connector-test-matrix.py` still passes: it
   renders the matrix in a private clone and proves that generation works.
 - `reports/README.md`, `.de.md` and `AGENTS.md` set two rules: a pull request
-  adds exactly one report, its EN/DE Change Record, and updates it for later
+  adds at most one report, its EN/DE Change Record, and updates it for later
   commits; a report whose last change on `master` is more than seven days old
   is removed from the tree, except files that active checks read.
 - The change-record index lists no records, so pull requests do not edit it,
   and it names the archive revision of every removed record.
 - `20261109-02-private-sonar-callers`, last changed on 2026-11-15, is archived.
+- The canonical agent policy `.codex/context/documentation-and-traceability.md`,
+  which Codex and Claude read through `AGENTS.md`, carries the same rule and a
+  rule for local task reports in `.codex/Analyse/` and `.codex/reports/`: one
+  report per pull request, updated for later runs, archived after seven days.
+- The Parent catalog `.codex/inheritance-manifest.toml` carries the new policy
+  digest and corrects the `PARENT-SONARQUBE-POLICY` digest that #476 left
+  stale. Framework #225 inherits both digests and is pinned here.
 
 ## Implementation decision and rationale
 
@@ -66,7 +73,10 @@ historical audit inputs are read by active checks. Removed records follow the
 
 - `.github/workflows/lint.yml`
 - `.gitignore`
+- `.codex/context/documentation-and-traceability.md`
+- `.codex/inheritance-manifest.toml`
 - `AGENTS.md`
+- `modules/ModSecurity-test-Framework` (pin to Framework #225)
 - `reports/README.md`
 - `reports/README.de.md`
 - `reports/testing/test-coverage-overview.md` (removed)
@@ -86,6 +96,8 @@ historical audit inputs are read by active checks. Removed records follow the
 | `git grep` for both file names in Parent and Framework | only `lint.yml` and Framework generators/checks reference them; no inventory binding |
 | `git check-ignore -v` on the three output paths | matched by the new rules |
 | `git log -1 --format=%cs` for every file under `reports/` | older than seven days: the three removed generated files, `20261109-02-private-sonar-callers`, and files read by active checks |
+| `.codex/bin/validate-codex-inheritance.py --check --repository parent` | OK; before the change it reported the stale `PARENT-SONARQUBE-POLICY` digest |
+| Framework #225 `[[inherit]]` entries against this Parent catalog | 21 entries, 0 mismatches |
 | `git grep` for `20261109-02-private-sonar-callers` and `architecture-and-evidence` | the record is not referenced; the audit is read by the Framework Apache adoption check and stays |
 | `check-connector-test-matrix.py` against this branch with Framework `8d5e7025` (current pin) and `98937062` (master) | PASS for both: generation, freshness, stable outputs, unchanged source checkouts |
 | `ci/tools/new-change-record.py check`, `make check-bilingual-docs`, `make check-doc-links`, `make lint`, `git diff --check` (after the rule change, on `4becf4d3` with Framework `865c3bee`) | passed |

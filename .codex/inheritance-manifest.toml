@@ -49,7 +49,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-DOCUMENTATION-AND-TRACEABILITY"
 source = ".codex/context/documentation-and-traceability.md"
-sha256 = "bd7a18cf341a2092e0b7e859f7cdd6359730ba679f809fc1b266172228572759"
+sha256 = "7c6f3d419e4c6278592d1f24794201ed592819b12062270a2e86c7a880f89099"
 inheritable = true
 
 [[policies]]
@@ -139,7 +139,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-SONARQUBE-POLICY"
 source = ".codex/context/sonarqube-policy.md"
-sha256 = "3ec379f76a3f13f59769e585634d3eee8e79a237e3c309a5b59b330b897b2f3b"
+sha256 = "b824210d82090a3eeeb1c86bf7f7d064fa9a87d5f649f96e0bbad94974c531c3"
 inheritable = true
 
 [[policies]]

@@ -2,8 +2,8 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
-Jeder Pull Request fügt diesem Verzeichnis genau einen Change Record hinzu und
-aktualisiert ihn bei späteren Commits desselben Pull Requests. Die
+Ein Pull Request fügt diesem Verzeichnis höchstens einen Change Record hinzu
+und aktualisiert ihn bei späteren Commits desselben Pull Requests. Die
 [Regeln für `reports/`](../../README.de.md#ein-record-pro-pull-request)
 legen den Record und das Sieben-Tage-Archiv fest.
 

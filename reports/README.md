@@ -29,7 +29,7 @@ with `make check-connector-config-reference`.
 
 ## One record per pull request
 
-A pull request adds exactly one report to `reports/`: its Change Record in
+A pull request adds at most one report to `reports/`: its Change Record in
 `audits/change-records/`, named `CR-<YYYYMMDD>-<topic>.md` with the German
 companion `.de.md`. The two language versions are one record. Later commits,
 review rounds and CI or SonarQube Cloud results of the same pull request update

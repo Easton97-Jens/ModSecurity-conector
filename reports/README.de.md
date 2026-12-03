@@ -31,7 +31,7 @@ Dokumentationsparität mit `make check-connector-config-reference` prüfen.
 
 ## Ein Record pro Pull Request
 
-Ein Pull Request fügt `reports/` genau einen Bericht hinzu: seinen Change
+Ein Pull Request fügt `reports/` höchstens einen Bericht hinzu: seinen Change
 Record in `audits/change-records/`, benannt `CR-<JJJJMMTT>-<thema>.md` mit der
 deutschen Fassung `.de.md`. Beide Sprachfassungen sind ein Record. Spätere
 Commits, Review-Runden und CI- oder SonarQube-Cloud-Ergebnisse desselben Pull

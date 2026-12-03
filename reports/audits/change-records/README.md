@@ -2,8 +2,8 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
-Each pull request adds exactly one Change Record to this directory and updates
-it for later commits of the same pull request. The
+A pull request adds at most one Change Record to this directory and updates it
+for later commits of the same pull request. The
 [rules for `reports/`](../../README.md#one-record-per-pull-request) define the
 record and the seven-day archive.
 
