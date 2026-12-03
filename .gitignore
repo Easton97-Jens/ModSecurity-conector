@@ -54,3 +54,11 @@ RTK.md
 .aws
 .sonarlint
 .cto-toolkit
+
+# Generated test-matrix and runtime reports are never committed: the
+# repository moves faster than any generated snapshot stays current. The
+# Framework generators may still write these paths during a local run.
+/reports/testing/generated/
+/reports/testing/test-coverage-overview.md
+/reports/testing/test-coverage-overview.de.md
+/reports/testing/runtime-validation-snapshot.json

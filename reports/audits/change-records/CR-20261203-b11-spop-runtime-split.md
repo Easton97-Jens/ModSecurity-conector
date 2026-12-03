@@ -50,9 +50,10 @@ start-up all lived in one file, which made review and navigation hard.
 - A one-shot tool cut the file at thirteen unique anchor lines and checked the
   round trip before it wrote anything. The tool is not part of the repository.
 - The Framework reads the runtime through the includes (Framework PR #226,
-  change record `CR-20261203-b11-spop-runtime-reader`). Until the bot pin brings
-  that Framework revision, Framework source contracts read only the main
-  file.
+  change record `CR-20261203-b11-spop-runtime-reader`). Parent master
+  `5e2199dc84c2848bf05251307acdb6b2c4b9a441` brings the pin to Framework
+  `5e2dfc171db9b382b40ca764aff9ff19c7bcd256`; this branch merges that master
+  forward without rewriting the existing split or diagnostic fix.
 
 ## Changed files
 
@@ -69,6 +70,8 @@ start-up all lived in one file, which made review and navigation hard.
 - `reports/audits/change-records/CR-20261203-b11-spop-runtime-split.de.md`
 
 ## Commands executed
+
+The initial split checks below predate the fixed diagnostic and master update.
 
 | Command | Result |
 | --- | --- |
@@ -91,6 +94,20 @@ Framework `5e2dfc17` and the isolated Parent source:
 | `python -m unittest` for `test_haproxy_spop_config_security_contract`, `test_haproxy_spop_resource_limits_contract`, `test_haproxy_spop_runtime_source` with `ON_DEMAND_TESTS=1` | 14 tests, 13 PASS, 1 skipped because no runtime binary was selected |
 | `rtk bypass make check-haproxy-common-adoption check-connector-config-reference PYTHON_ENV_AUTO=0 SECURITY_TOOLS_AUTO=0` with explicit Python/Framework paths | PASS; 21 generated files current |
 | `rtk bypass make check-bilingual-docs check-doc-links` with explicit Python/Framework paths; `new-change-record.py check`; `git diff --check` | PASS; Change Record check covers structure only |
+
+After merging Parent master `5e2199dc` (pin `5e2dfc17`), the same focused
+Framework selection again ran 14 tests (13 PASS, 1 runtime-binary skip).
+Common-adoption, configuration-reference (21 generated files), C-standard
+wiring, bilingual documentation, path references, doc links and Change Record
+structure checks passed. The repository-native `build-spoa-runtime` passed
+with `-std=c17 -O2 -Wall -Wextra -Werror -pthread` and pinned libModSecurity
+3.0.17. Its library SHA256 was
+`6968328f9f1b8346a214f7f067cdeb21d26869e2a54df0dd8763835d1ce1ab41`.
+No built runtime was started. Expanding all 13 unique private includes and
+restoring only the intended diagnostic yielded 37,985 identical lexical
+tokens against current master. The master gitlink and workflow projections
+were preserved; the final diff remains 23 files in total, including the
+existing Change Record pair.
 
 ## Security impact
 
@@ -126,9 +143,9 @@ translation unit, so this affects readability, not behavior.
 
 - Live HAProxy runs: this follow-up changes only a rejected-option diagnostic;
   no host run was repeated. Object identity was established before this fix.
-- Framework source contracts with the currently pinned Framework: they read
-  only the main file and are expected to fail until the bot pin brings the
-  Framework change. This pull request stays red until then.
+- Current-head CI and Cloud gates after the master update remain pending.
+  Local checks use the pinned Framework runtime reader; the original
+  single-file-parser failure on pin `3d7ac066` is historical.
 - Local Sonar is suspended at the operator's direction; SonarQube Cloud on the
   pull request applies.
 
