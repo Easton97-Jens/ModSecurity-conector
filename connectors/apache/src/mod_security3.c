@@ -509,7 +509,8 @@ static int apache_store_native_intervention(msc_t *msr, request_rec *r,
     /* A genuine late Safe EOS rule needs only bounded validated metadata.
      * The Engine retains its native audit record independently. */
     if (config != NULL &&
-        config->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_SAFE &&
+        msc_config_effective_phase4_mode(&config->common_config) ==
+        MSCONNECTOR_PHASE4_MODE_SAFE &&
         msr->native_event_phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
         msr->response_body_processed && !msr->response.body_append_active &&
         (msr->response.committed || r->bytes_sent > 0) &&
@@ -792,7 +793,8 @@ static apache_tx_context_result create_tx_context(request_rec *r, msc_t **out,
         if (profile == NULL || msconnector_transaction_contract_init(
                 &msr->contract, profile, msr->event_transaction_id,
                 "apache", host_id,
-                z->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT
+                msc_config_effective_phase4_mode(&z->common_config) ==
+                    MSCONNECTOR_PHASE4_MODE_STRICT
                     ? MSCONNECTOR_TRANSACTION_MODE_STRICT
                     : MSCONNECTOR_TRANSACTION_MODE_SAFE,
                 apache_contract_now_ms()) != MSCONNECTOR_TRANSACTION_TRANSITION_OK) {
