@@ -76,6 +76,10 @@ jobs:
         # Ubuntu runners use 32 bits of mmap randomization, which older
         # ThreadSanitizer runtimes cannot map; 28 bits is the upstream remedy.
         run: sudo sysctl -w vm.mmap_rnd_bits=28
+      - name: Run Common unit tests (plain and ASan/UBSan)
+        run: |
+          set -euo pipefail
+          OUTPUT_ROOT="$RUNNER_TEMP" make test-common-unit
       - name: Benchmark 1 to 4 threads and run ThreadSanitizer
         env:
           THREADS: "4"
