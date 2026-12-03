@@ -54,8 +54,10 @@ und Records blieben nach ihrer Ablösung im Baum.
   Pull Request, bei späteren Läufen aktualisiert, nach sieben Tagen archiviert.
 - Der Parent-Katalog `.codex/inheritance-manifest.toml` führt den neuen
   Richtlinien-Digest und korrigiert den Digest von `PARENT-SONARQUBE-POLICY`,
-  den #476 veraltet ließ. Framework #225 erbt beide Digests und ist hier
-  gepinnt.
+  den #476 veraltet ließ. Framework #225 (`3d7ac066`, zuerst gemergt) erbt
+  beide Digests. Der Parent-Pin folgt über den üblichen Bot-Pull-Request von
+  `update-submodules.yml`, der auch die 28 `uses:`-Referenzen der Workflows
+  nachzieht.
 
 ## Implementierungsentscheidung und Begründung
 
@@ -83,7 +85,6 @@ der Konvention aus #462 und bleiben über einen Revisionslink erreichbar.
 - `.codex/context/documentation-and-traceability.md`
 - `.codex/inheritance-manifest.toml`
 - `AGENTS.md`
-- `modules/ModSecurity-test-Framework` (Pin auf Framework #225)
 - `reports/README.md`
 - `reports/README.de.md`
 - `reports/testing/test-coverage-overview.md` (entfernt)
@@ -105,6 +106,7 @@ der Konvention aus #462 und bleiben über einen Revisionslink erreichbar.
 | `git log -1 --format=%cs` für jede Datei unter `reports/` | älter als sieben Tage: die drei entfernten erzeugten Dateien, `20261109-02-private-sonar-callers` und Dateien, die aktive Checks lesen |
 | `.codex/bin/validate-codex-inheritance.py --check --repository parent` | OK; vor der Änderung meldete es den veralteten Digest von `PARENT-SONARQUBE-POLICY` |
 | Einträge `[[inherit]]` von Framework #225 gegen diesen Parent-Katalog | 21 Einträge, 0 Abweichungen |
+| CI mit nur dem Gitlink auf `3d7ac066` (`6f957635`) | 28 Checks rot: die `uses:`-Referenzen der Workflows nannten noch `865c3bee`; der Pin wurde wieder aus diesem Pull Request genommen |
 | `git grep` nach `20261109-02-private-sonar-callers` und `architecture-and-evidence` | der Record wird nirgends referenziert; das Audit liest der Framework-Apache-Adoption-Check, es bleibt |
 | `check-connector-test-matrix.py` gegen diesen Branch mit Framework `8d5e7025` (aktueller Pin) und `98937062` (master) | beide PASS: Erzeugung, Frische, stabile Ausgaben, unveränderte Quell-Checkouts |
 | `ci/tools/new-change-record.py check`, `make check-bilingual-docs`, `make check-doc-links`, `make lint`, `git diff --check` (nach der Regeländerung, auf `4becf4d3` mit Framework `865c3bee`) | bestanden |

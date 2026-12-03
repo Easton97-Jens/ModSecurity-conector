@@ -49,7 +49,9 @@ stayed in the tree after they were superseded.
   report per pull request, updated for later runs, archived after seven days.
 - The Parent catalog `.codex/inheritance-manifest.toml` carries the new policy
   digest and corrects the `PARENT-SONARQUBE-POLICY` digest that #476 left
-  stale. Framework #225 inherits both digests and is pinned here.
+  stale. Framework #225 (`3d7ac066`, merged first) inherits both digests. The
+  Parent pin follows through the standard `update-submodules.yml` bot pull
+  request, which also moves the 28 workflow `uses:` references.
 
 ## Implementation decision and rationale
 
@@ -76,7 +78,6 @@ historical audit inputs are read by active checks. Removed records follow the
 - `.codex/context/documentation-and-traceability.md`
 - `.codex/inheritance-manifest.toml`
 - `AGENTS.md`
-- `modules/ModSecurity-test-Framework` (pin to Framework #225)
 - `reports/README.md`
 - `reports/README.de.md`
 - `reports/testing/test-coverage-overview.md` (removed)
@@ -98,6 +99,7 @@ historical audit inputs are read by active checks. Removed records follow the
 | `git log -1 --format=%cs` for every file under `reports/` | older than seven days: the three removed generated files, `20261109-02-private-sonar-callers`, and files read by active checks |
 | `.codex/bin/validate-codex-inheritance.py --check --repository parent` | OK; before the change it reported the stale `PARENT-SONARQUBE-POLICY` digest |
 | Framework #225 `[[inherit]]` entries against this Parent catalog | 21 entries, 0 mismatches |
+| CI with the gitlink alone moved to `3d7ac066` (`6f957635`) | 28 checks failed: the workflow `uses:` references still named `865c3bee`; the pin was taken back out of this pull request |
 | `git grep` for `20261109-02-private-sonar-callers` and `architecture-and-evidence` | the record is not referenced; the audit is read by the Framework Apache adoption check and stays |
 | `check-connector-test-matrix.py` against this branch with Framework `8d5e7025` (current pin) and `98937062` (master) | PASS for both: generation, freshness, stable outputs, unchanged source checkouts |
 | `ci/tools/new-change-record.py check`, `make check-bilingual-docs`, `make check-doc-links`, `make lint`, `git diff --check` (after the rule change, on `4becf4d3` with Framework `865c3bee`) | passed |
