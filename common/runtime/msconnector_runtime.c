@@ -234,6 +234,7 @@ struct msconnector_runtime_transaction {
 typedef struct msconnector_runtime_begin_options {
     int defer_request_body_eos;
     const msconnector_runtime_trusted_provenance *provenance;
+    const char *run_id;
 } msconnector_runtime_begin_options;
 
 typedef struct msconnector_runtime_host_action {
@@ -1899,9 +1900,13 @@ static void populate_event_response_state(
     const msconnector_runtime_transaction *transaction) {
     if (transaction->provenance.run_id[0] != '\0') {
         event->meta.run_id = transaction->provenance.run_id;
-        event->meta.transport_case_id = transaction->provenance.transport_case_id;
-        event->protocol.connection_id = transaction->provenance.connection_id;
-        event->protocol.connection_reused = transaction->provenance.connection_reused;
+        if (transaction->provenance.transport_case_id[0] != '\0') {
+            event->meta.transport_case_id = transaction->provenance.transport_case_id;
+        }
+        if (transaction->provenance.connection_id[0] != '\0') {
+            event->protocol.connection_id = transaction->provenance.connection_id;
+            event->protocol.connection_reused = transaction->provenance.connection_reused;
+        }
         /* Successful native/contract EOS processing, never socket EOF. */
         event->flags.eos_seen = transaction->response_headers_processed ?
             transaction->response_body.finished : transaction->request_body.finished;
@@ -2781,6 +2786,11 @@ static int transaction_begin_internal(
         return runtime_error(error, MSCONNECTOR_ERROR_INTERNAL,
             "invalid trusted transport provenance", "runtime");
     }
+    if (options.run_id != NULL &&
+        (provenance != NULL || !valid_trusted_provenance_text(options.run_id))) {
+        return runtime_error(error, MSCONNECTOR_ERROR_INTERNAL,
+            "invalid trusted run identity", "runtime");
+    }
     if (!validate_transaction_begin_request(runtime, request, decision, error)) {
         return 0;
     }
@@ -2797,6 +2807,9 @@ static int transaction_begin_internal(
         memcpy(transaction->provenance.connection_id, provenance->connection_id,
             strlen(provenance->connection_id) + 1U);
         transaction->provenance.connection_reused = provenance->connection_reused;
+    } else if (options.run_id != NULL) {
+        memcpy(transaction->provenance.run_id, options.run_id,
+            strlen(options.run_id) + 1U);
     }
     *out = transaction;
     if (!begin_native_transaction(transaction, request, decision, error)) {
@@ -2810,7 +2823,7 @@ int msconnector_runtime_transaction_begin(
     const char *host_request_id, msconnector_runtime_transaction **out,
     msconnector_decision *decision, msconnector_error *error) {
     return transaction_begin_internal(runtime, request, host_request_id, out,
-        decision, error, (msconnector_runtime_begin_options){0, NULL});
+        decision, error, (msconnector_runtime_begin_options){0, NULL, NULL});
 }
 
 int msconnector_runtime_transaction_begin_request_stream(
@@ -2818,7 +2831,7 @@ int msconnector_runtime_transaction_begin_request_stream(
     const char *host_request_id, msconnector_runtime_transaction **out,
     msconnector_decision *decision, msconnector_error *error) {
     return transaction_begin_internal(runtime, request, host_request_id, out,
-        decision, error, (msconnector_runtime_begin_options){1, NULL});
+        decision, error, (msconnector_runtime_begin_options){1, NULL, NULL});
 }
 
 int msconnector_runtime_transaction_begin_with_trusted_provenance(
@@ -2828,7 +2841,7 @@ int msconnector_runtime_transaction_begin_with_trusted_provenance(
     msconnector_runtime_transaction **out, msconnector_decision *decision,
     msconnector_error *error) {
     return transaction_begin_internal(runtime, request, host_request_id, out,
-        decision, error, (msconnector_runtime_begin_options){0, provenance});
+        decision, error, (msconnector_runtime_begin_options){0, provenance, NULL});
 }
 
 int msconnector_runtime_transaction_begin_request_stream_with_trusted_provenance(
@@ -2838,7 +2851,22 @@ int msconnector_runtime_transaction_begin_request_stream_with_trusted_provenance
     msconnector_runtime_transaction **out, msconnector_decision *decision,
     msconnector_error *error) {
     return transaction_begin_internal(runtime, request, host_request_id, out,
-        decision, error, (msconnector_runtime_begin_options){1, provenance});
+        decision, error, (msconnector_runtime_begin_options){1, provenance, NULL});
+}
+
+int msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id(
+    msconnector_runtime *runtime, const msconnector_request *request,
+    const char *host_request_id, const char *run_id,
+    msconnector_runtime_transaction **out, msconnector_decision *decision,
+    msconnector_error *error) {
+    if (run_id == NULL) {
+        if (out != NULL) *out = NULL;
+        if (error != NULL) msconnector_error_init(error);
+        return runtime_error(error, MSCONNECTOR_ERROR_INTERNAL,
+            "trusted run identity is required", "runtime");
+    }
+    return transaction_begin_internal(runtime, request, host_request_id, out,
+        decision, error, (msconnector_runtime_begin_options){1, NULL, run_id});
 }
 
 int msconnector_runtime_transaction_append_request_body_chunk(

@@ -36,3 +36,20 @@ Harnesses, Fixtures und Runtime-Smoke-Skripte gehören zum Framework unter
 Connector und laden keinen Framework-Code. Native Middleware und das
 Kompatibilitätsprofil `forwardAuth` bleiben getrennte Nachweisprofile. Ein Build
 oder lokaler Test promotet keine Request-/Response-Unterstützung im Host.
+
+## Betreiberseitige Laufidentität
+
+`--serve` akzeptiert optional `--run-id TOKEN`. Das Token enthält 1–128
+ASCII-Zeichen aus `[A-Za-z0-9._:-]`; leere, ungültige, zu lange oder wiederholte
+Werte sind Aufruffehler. `--check-config` akzeptiert `--run-id` nicht. Ohne
+Angabe bleibt das bisherige Ereignisverhalten erhalten. Der Wert stammt nur
+aus dem Betreiberaufruf, wird vor Verkehr in diensteigenen Speicher und vor
+nativem P1 in jede Transaktion kopiert. Requestheader und BEGIN-Payloadfelder
+können ihn weder liefern noch überschreiben.
+
+Bei konfiguriertem `event_path` tragen echte Phasenabschlussereignisse und
+Ereignisse nach abgeschlossenem nativem und Vertrags-Cleanup diese `run_id`.
+Sie identifiziert nur den Lauf: `transport_case_id` und `connection_id` bleiben
+abwesend. Eine Client-/Hostprobe muss physische Verbindung, Stream und
+Fallkorrelation unabhängig belegen. Diese Option ändert keine
+Regelentscheidungen und begründet keinen Traefik-Host-PASS.
