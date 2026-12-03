@@ -4,6 +4,21 @@
 
 ## Aktuelle Evidenzgrenze
 
+<!-- readiness-evidence revision=e16e7f1ac5bb43e087f5edde88ce4f4f9ffd3edf common-tree=56db71e31774a0d90ecdebb6bbe6e4ab928d8637 connectors-tree=a502e5560254a552d02540ab82c591f02a8a9954 status=stale -->
+
+| Evidenzfeld | Wert |
+| --- | --- |
+| Lauf | `six-connectors-core-final-20260712T164725Z-e16e7f1` |
+| Evidenz-Revision | `e16e7f1ac5bb43e087f5edde88ce4f4f9ffd3edf` (2026-07-12) |
+| Status | **veraltet**: `common/` oder `connectors/` haben sich nach der Evidenz-Revision geändert |
+
+Die folgenden PASS-Ergebnisse beschreiben nur die Evidenz-Revision. Sie sind
+keine Evidence für den aktuellen `master`, bis der ausgewählte Kern erneut läuft
+und dieser Stempel die neue Revision mit `status=current` festhält.
+`ci/tools/check-readiness-evidence.py` lehnt `status=current` ab, sobald der
+festgehaltene Tree von `common/` oder `connectors/` vom ausgecheckten Tree
+abweicht.
+
 Die ausgewählten echten HTTP/1.1-Hostpfade schlossen den gemeinsamen
 kanonischen Lauf `six-connectors-core-final-20260712T164725Z-e16e7f1` ab.
 Jeder ausgewählte Runner und das Aggregat-Target
@@ -15,7 +30,7 @@ Kern. Sie ersetzt keine lauflokalen Artefakte und belegt weder eine
 vollständige Connector-Matrix noch eine Capability-Promotion oder ein
 Production-Ergebnis.
 
-| Connector | Ausgewählte Integration | Ausgewählter HTTP/1.1-Kern | Erweiterter Katalog | Geltungsgrenze |
+| Connector | Ausgewählte Integration | Ausgewählter HTTP/1.1-Kern bei `e16e7f1` | Erweiterter Katalog | Geltungsgrenze |
 | --- | --- | --- | --- | --- |
 | Apache | `native-httpd-module` | PASS | NOT EXECUTED | Nur ausgewählter P1--P4-Kern |
 | NGINX | `native-nginx-http-module` | PASS | NOT EXECUTED | Nur ausgewählter P1--P4-Kern |

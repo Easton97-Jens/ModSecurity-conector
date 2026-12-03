@@ -1,0 +1,103 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Build and run the Common unit tests (review items B5 and B10).
+#
+# Required: MODSECURITY_INCLUDE_DIR and MODSECURITY_LIB_DIR of the pinned
+# libModSecurity build, and an absolute OUTPUT_ROOT (default: RUNNER_TEMP)
+# outside the checkout. Optional: MODE=all|plain|asan (default all), CC.
+#
+# plain: optimized build with -Wconversion.
+# asan:  AddressSanitizer and UndefinedBehaviorSanitizer build; any report
+#        fails the run.
+#
+# runtime_companion_capacity_test   response companion pending and total
+#                                   limits, rejection counters, warning line
+# http_authorization_request_test   Common authorization request parser:
+#                                   request line, headers, body framing, URI
+#                                   override, duplicates and Host
+set -eu
+
+script_dir=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+repo_root=$(CDPATH='' cd "$script_dir/../.." && pwd)
+mode=${MODE:-all}
+output_root=${OUTPUT_ROOT:-${RUNNER_TEMP:-}}
+cc_bin=${CC:-cc}
+
+fail() {
+    printf 'common unit tests: FAIL: %s\n' "$1" >&2
+    exit 1
+}
+
+case "$mode" in all|plain|asan) ;; *) fail "MODE must be all, plain or asan" ;; esac
+: "${MODSECURITY_INCLUDE_DIR:?MODSECURITY_INCLUDE_DIR is required}"
+: "${MODSECURITY_LIB_DIR:?MODSECURITY_LIB_DIR is required}"
+[ -f "$MODSECURITY_INCLUDE_DIR/modsecurity/modsecurity.h" ] || fail "missing libModSecurity headers"
+[ -f "$MODSECURITY_LIB_DIR/libmodsecurity.so" ] || fail "missing libmodsecurity.so"
+case "$output_root" in /*) ;; *) fail "OUTPUT_ROOT (or RUNNER_TEMP) must be an absolute path" ;; esac
+case "$output_root/" in "$repo_root"/*) fail "OUTPUT_ROOT must be outside the checkout" ;; *) : ;; esac
+
+run_root=$(mktemp -d "$output_root/common-unit.XXXXXX")
+sources="$repo_root/common/runtime/msconnector_runtime.c"
+for source in "$repo_root"/common/src/*.c; do
+    sources="$sources $source"
+done
+tests="runtime_companion_capacity_test http_authorization_request_test"
+
+build() {
+    label=$1
+    test_name=$2
+    shift 2
+    build_dir="$run_root/build-$label"
+    mkdir -p "$build_dir"
+    # shellcheck disable=SC2086
+    $cc_bin -std=c17 -Wall -Wextra -Werror -Wconversion -pthread "$@" \
+        -I"$repo_root" -I"$repo_root/common/include" -I"$repo_root/common/runtime" \
+        -I"$MODSECURITY_INCLUDE_DIR" \
+        "$script_dir/$test_name.c" $sources \
+        -L"$MODSECURITY_LIB_DIR" -Wl,-rpath,"$MODSECURITY_LIB_DIR" \
+        -lmodsecurity -pthread -o "$build_dir/$test_name"
+    printf '%s\n' "$build_dir/$test_name"
+}
+
+run_test() {
+    label=$1
+    test_name=$2
+    binary=$3
+    work="$run_root/work-$label-$test_name"
+    output="$run_root/$label-$test_name.out"
+    mkdir -m 700 "$work"
+    if ! "$binary" "$work" > "$output" 2>&1; then
+        cat "$output" >&2
+        fail "$label $test_name"
+    fi
+    cat "$output"
+    summary="${summary}$label: $test_name passed
+"
+}
+
+run_mode() {
+    label=$1
+    shift
+    for test_name in $tests; do
+        binary=$(build "$label" "$test_name" "$@")
+        run_test "$label" "$test_name" "$binary"
+    done
+}
+
+summary=""
+if [ "$mode" = all ] || [ "$mode" = plain ]; then
+    run_mode plain -O2
+fi
+if [ "$mode" = all ] || [ "$mode" = asan ]; then
+    ASAN_OPTIONS="halt_on_error=1 detect_leaks=1${ASAN_OPTIONS:+ $ASAN_OPTIONS}"
+    UBSAN_OPTIONS="halt_on_error=1 print_stacktrace=1${UBSAN_OPTIONS:+ $UBSAN_OPTIONS}"
+    export ASAN_OPTIONS UBSAN_OPTIONS
+    run_mode asan -O1 -g -fsanitize=address,undefined \
+        -fno-sanitize-recover=all -fno-omit-frame-pointer
+fi
+printf 'common unit tests: PASS\n%s' "$summary"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    fence='```'
+    printf '### Common unit tests\n\n%stext\ncommon unit tests: PASS\n%s%s\n' \
+        "$fence" "$summary" "$fence" >> "$GITHUB_STEP_SUMMARY"
+fi
