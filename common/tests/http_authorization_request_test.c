@@ -205,6 +205,30 @@ static int hostile_complete(void *userdata, const msconnector_request *request,
     return 0;
 }
 
+static FILE *create_error_log_capture(const char *work) {
+    char path[4096];
+    const int written = snprintf(path, sizeof(path), "%s/error-log-capture.XXXXXX", work);
+    int descriptor;
+    FILE *stream;
+
+    if (written < 0 || (size_t)written >= sizeof(path)) {
+        return NULL;
+    }
+    descriptor = mkstemp(path);
+    if (descriptor < 0) {
+        return NULL;
+    }
+    if (unlink(path) != 0) {
+        (void)close(descriptor);
+        return NULL;
+    }
+    stream = fdopen(descriptor, "w+");
+    if (stream == NULL) {
+        (void)close(descriptor);
+    }
+    return stream;
+}
+
 static int run_runtime_error_log_case(const char *work) {
     char config_path[4096];
     char error_text[256] = "configuration write failed";
@@ -253,10 +277,7 @@ static int run_runtime_error_log_case(const char *work) {
     msconnector_error_init(&error);
     ok = authorization_complete_binding(&service, NULL, 200, "test-handle", &error) == 0;
     ok = ok && error.code == MSCONNECTOR_ERROR_INTERNAL;
-    log = fopen(config_path, "w+");
-    if (log != NULL) {
-        (void)unlink(config_path);
-    }
+    log = create_error_log_capture(work);
     saved_stderr = dup(STDERR_FILENO);
     if (log == NULL || saved_stderr < 0 || fflush(stderr) != 0 ||
         dup2(fileno(log), STDERR_FILENO) < 0) {
