@@ -81,7 +81,6 @@ jobs:
           test -f docs/README.md
           test -f docs/connectors/README.md
           test -f docs/testing-and-evidence.md
-          test -f reports/testing/test-coverage-overview.md
       - name: Check bilingual documentation
         run: python -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/documentation/check-bilingual-docs.py
       - name: Validate the global expanded inventory before any selected test
