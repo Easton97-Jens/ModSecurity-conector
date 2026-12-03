@@ -684,7 +684,8 @@ static int haproxy_modsecurity_htx_write_event(
     if (haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0)) { return 0; }
     if (decision == NULL) { return 0; }
     if (!decision->disruptive &&
-            decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) { return 1; }
+            decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
+            decision->phase != 2) { return 1; }
     if (pthread_mutex_lock(&config->events_lock) != 0) {
         ctx->lifecycle.fail_closed = 1;
         if (ctx->lifecycle.error.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
@@ -700,7 +701,23 @@ static int haproxy_modsecurity_htx_write_event(
         (void)haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0);
         return 0;
     }
-    haproxy_modsecurity_htx_prepare_event(ctx, decision, &event, rule_id, sizeof(rule_id));
+    if (!decision->disruptive &&
+            decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
+        if (!haproxy_modsecurity_transaction_request_body_event(ctx->transaction,
+                &event, &config->events_error) ||
+                event.meta.transaction_id == NULL ||
+                strcmp(event.meta.transaction_id, ctx->lifecycle.transaction_id) != 0) {
+            if (config->events_error.code == MSCONNECTOR_ERROR_NONE) {
+                msconnector_error_set(&config->events_error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+                    "native P2 event correlation mismatch", "haproxy-htx");
+            }
+            (void)pthread_mutex_unlock(&config->events_lock);
+            haproxy_modsecurity_htx_record_event_failure(ctx, decision);
+            return 0;
+        }
+    } else {
+        haproxy_modsecurity_htx_prepare_event(ctx, decision, &event, rule_id, sizeof(rule_id));
+    }
     ok = msconnector_event_write_jsonl_stream(&event, config->events_file,
         line, sizeof(line), &config->events_error);
     (void)pthread_mutex_unlock(&config->events_lock);
