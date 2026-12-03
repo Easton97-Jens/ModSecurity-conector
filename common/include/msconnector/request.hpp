@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_REQUEST_HPP
 #define MSCONNECTOR_REQUEST_HPP
 #include "msconnector/request.h"

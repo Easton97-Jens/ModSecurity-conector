@@ -1,4 +1,10 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+#
+# Derived from ModSecurity-apache
+# (https://github.com/owasp-modsecurity/ModSecurity-apache) and modified for
+# ModSecurity-conector. Upstream notices below are retained; see
+# licenses/apache/ORIGIN.md and connectors/apache/SOURCE_MAP.json.
 
 rm -rf autom4te.cache
 rm -f aclocal.m4

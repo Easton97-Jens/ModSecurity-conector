@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_FLOW_GUARD_H
 #define MSCONNECTOR_FLOW_GUARD_H
 

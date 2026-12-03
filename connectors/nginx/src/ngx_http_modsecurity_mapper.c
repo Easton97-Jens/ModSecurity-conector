@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "ngx_http_modsecurity_mapper.h"
 
 #include "msconnector/headers.h"

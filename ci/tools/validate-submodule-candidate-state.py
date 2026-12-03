@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Fail-closed checks for a read-only submodule-update candidate.
 
 The caller supplies the Parent baseline captured before the candidate runs.

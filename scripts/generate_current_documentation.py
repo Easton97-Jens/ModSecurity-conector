@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Generate the paired current-contract guides from one reviewed source."""
 
 from __future__ import annotations

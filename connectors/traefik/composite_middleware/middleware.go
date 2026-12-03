@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Package composite_middleware is the outer, response-capable half of the
 // Traefik composite connector. It reserves a random lease only over a private
 // UDS connection, injects it for the immediately following ForwardAuth call,

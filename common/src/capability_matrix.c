@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/capability_matrix.h"
 
 const char *msconnector_capability_required_test(enum msconnector_capability_flag flag) {

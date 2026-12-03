@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_DOS_GUARD_H
 #define MSCONNECTOR_DOS_GUARD_H
 

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/log_sanitize.h"
 #include <stdio.h>
 

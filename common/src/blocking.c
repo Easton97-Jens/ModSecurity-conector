@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/blocking.h"
 
 const char *msconnector_block_action_name(enum msconnector_block_action action) {

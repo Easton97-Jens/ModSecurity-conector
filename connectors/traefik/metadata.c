@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "metadata.h"
 
 static const msconnector_traefik_adapter_metadata traefik_metadata = {

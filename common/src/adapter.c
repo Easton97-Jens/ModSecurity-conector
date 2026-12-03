@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/adapter.h"
 
 void msconnector_adapter_init(msconnector_adapter *adapter) {

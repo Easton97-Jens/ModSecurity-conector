@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_EVENT_JSONL_H
 #define MSCONNECTOR_EVENT_JSONL_H
 
