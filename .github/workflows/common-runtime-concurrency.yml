@@ -9,6 +9,12 @@ on:
     paths:
       - "common/**"
       - "connectors/profile_registry.*"
+      # Decoders and connector code linked by the connector unit tests.
+      - "connectors/traefik/src/traefik_engine_service.c"
+      - "connectors/traefik/src/traefik_engine_protocol.h"
+      - "connectors/traefik/tests/**"
+      - "connectors/haproxy/src/**"
+      - "connectors/haproxy/tests/**"
       - "Makefile"
       - ".github/workflows/common-runtime-concurrency.yml"
 
@@ -76,7 +82,7 @@ jobs:
         # Ubuntu runners use 32 bits of mmap randomization, which older
         # ThreadSanitizer runtimes cannot map; 28 bits is the upstream remedy.
         run: sudo sysctl -w vm.mmap_rnd_bits=28
-      - name: Run Common unit tests (plain and ASan/UBSan)
+      - name: Run Common and connector unit tests (plain and ASan/UBSan)
         run: |
           set -euo pipefail
           OUTPUT_ROOT="$RUNNER_TEMP" make test-common-unit
