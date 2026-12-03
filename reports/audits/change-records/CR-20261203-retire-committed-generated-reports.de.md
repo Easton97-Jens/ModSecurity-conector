@@ -22,6 +22,10 @@ Dateien committet:
 - `runtime-validation-snapshot.json`, ein Laufzeit-Snapshot vom 2026-06-16
   (Commit `614c804`).
 
+Pull Requests fügten außerdem mehrere Berichte zu `reports/` hinzu (bis zu 54
+Dateien in einem Pull Request, mehrere Change Records in #462, #468 und #472),
+und Records blieben nach ihrer Ablösung im Baum.
+
 ## Akzeptanzkriterien
 
 - Die drei Dateien sind entfernt.
@@ -34,6 +38,15 @@ Dateien committet:
 - Der Framework-Check `check-connector-test-matrix.py` besteht weiter: Er
   erzeugt die Matrix in einem privaten Klon und belegt, dass die Erzeugung
   funktioniert.
+- `reports/README.md`, `.de.md` und `AGENTS.md` legen zwei Regeln fest: Ein
+  Pull Request fügt genau einen Bericht hinzu, seinen EN/DE-Change-Record, und
+  aktualisiert ihn bei späteren Commits; ein Bericht, dessen letzte Änderung
+  auf `master` länger als sieben Tage zurückliegt, wird aus dem Baum entfernt,
+  ausgenommen Dateien, die aktive Checks lesen.
+- Der Change-Record-Index listet keine Records, daher ändern Pull Requests ihn
+  nicht; er nennt die Archiv-Revision jedes entfernten Records.
+- `20261109-02-private-sonar-callers`, zuletzt geändert am 2026-11-15, ist
+  archiviert.
 
 ## Implementierungsentscheidung und Begründung
 
@@ -48,15 +61,26 @@ Quellcode abgeleitet und in der CI auf Parität geprüft und kann daher nicht
 veralten. Die historische lighttpd-Falldatei bleibt, weil das aktive Inventar
 sie bindet.
 
+Die Sieben-Tage-Regel nutzt das Datum der letzten Änderung auf `master`, das
+Git für jede Datei festhält. Betroffen sind derzeit nur Change Records:
+`current/`, das Konfigurationsinventar, das Architektur- und Evidence-Audit und
+die historischen Audit-Eingaben lesen aktive Checks. Entfernte Records folgen
+der Konvention aus #462 und bleiben über einen Revisionslink erreichbar.
+
 ## Geänderte Dateien
 
 - `.github/workflows/lint.yml`
 - `.gitignore`
+- `AGENTS.md`
 - `reports/README.md`
 - `reports/README.de.md`
 - `reports/testing/test-coverage-overview.md` (entfernt)
 - `reports/testing/test-coverage-overview.de.md` (entfernt)
 - `reports/testing/runtime-validation-snapshot.json` (entfernt)
+- `reports/audits/change-records/README.md`
+- `reports/audits/change-records/README.de.md`
+- `reports/audits/change-records/20261109-02-private-sonar-callers.md` (archiviert)
+- `reports/audits/change-records/20261109-02-private-sonar-callers.de.md` (archiviert)
 - `reports/audits/change-records/CR-20261203-retire-committed-generated-reports.md`
 - `reports/audits/change-records/CR-20261203-retire-committed-generated-reports.de.md`
 
@@ -66,8 +90,10 @@ sie bindet.
 | --- | --- |
 | `git grep` nach beiden Dateinamen in Parent und Framework | nur `lint.yml` sowie Framework-Generatoren und -Checks verweisen darauf; keine Inventarbindung |
 | `git check-ignore -v` auf die drei Ausgabepfade | von den neuen Regeln erfasst |
+| `git log -1 --format=%cs` für jede Datei unter `reports/` | älter als sieben Tage: die drei entfernten erzeugten Dateien, `20261109-02-private-sonar-callers` und Dateien, die aktive Checks lesen |
+| `git grep` nach `20261109-02-private-sonar-callers` und `architecture-and-evidence` | der Record wird nirgends referenziert; das Audit liest der Framework-Apache-Adoption-Check, es bleibt |
 | `check-connector-test-matrix.py` gegen diesen Branch mit Framework `8d5e7025` (aktueller Pin) und `98937062` (master) | beide PASS: Erzeugung, Frische, stabile Ausgaben, unveränderte Quell-Checkouts |
-| `ci/tools/new-change-record.py check`, `make check-bilingual-docs`, `make check-doc-links`, `git diff --check` | bestanden |
+| `ci/tools/new-change-record.py check`, `make check-bilingual-docs`, `make check-doc-links`, `make lint`, `git diff --check` (nach der Regeländerung, auf `4becf4d3` mit Framework `865c3bee`) | bestanden |
 
 ## Security-Auswirkung
 

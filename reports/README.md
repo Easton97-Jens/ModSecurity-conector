@@ -27,6 +27,24 @@ Regenerate the configuration inventory and its paired example references with
 `make generate-connector-config-reference`; verify source/documentation parity
 with `make check-connector-config-reference`.
 
+## One record per pull request
+
+A pull request adds exactly one report to `reports/`: its Change Record in
+`audits/change-records/`, named `CR-<YYYYMMDD>-<topic>.md` with the German
+companion `.de.md`. The two language versions are one record. Later commits,
+review rounds and CI or SonarQube Cloud results of the same pull request update
+this record. They add no second record, audit or evidence file. Raw logs and
+run evidence stay in CI artifacts or the run root, and the record references
+them.
+
+## Archiving after seven days
+
+A report whose last change on `master` is more than seven days old is removed
+from the tree. The [change-record index](audits/change-records/README.md) names
+the revision that still contains it. Files that active checks read keep their
+paths: `current/`, the configuration inventory, the architecture and evidence
+audit, and the historical audit inputs listed below.
+
 <a id="historical-i12-evidence"></a>
 
 ## Historical artifacts
