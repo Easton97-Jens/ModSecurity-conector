@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@3d7ac0666e924a1cb36118b3efa6a1e93e48c3be
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@1b8a0905ea503240e471d5acece7e90890d4cfdf
         with:
-          framework-revision: 3d7ac0666e924a1cb36118b3efa6a1e93e48c3be
+          framework-revision: 1b8a0905ea503240e471d5acece7e90890d4cfdf
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@3d7ac0666e924a1cb36118b3efa6a1e93e48c3be
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@1b8a0905ea503240e471d5acece7e90890d4cfdf
         with:
-          framework-revision: 3d7ac0666e924a1cb36118b3efa6a1e93e48c3be
+          framework-revision: 1b8a0905ea503240e471d5acece7e90890d4cfdf
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@3d7ac0666e924a1cb36118b3efa6a1e93e48c3be
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@1b8a0905ea503240e471d5acece7e90890d4cfdf
         with:
-          framework-revision: 3d7ac0666e924a1cb36118b3efa6a1e93e48c3be
+          framework-revision: 1b8a0905ea503240e471d5acece7e90890d4cfdf

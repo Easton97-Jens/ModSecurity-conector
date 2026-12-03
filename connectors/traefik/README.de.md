@@ -564,7 +564,7 @@ ON_DEMAND_TESTS=1 make smoke-open-connectors-crs
 ON_DEMAND_TESTS=1 make smoke-open-connectors-crs-secondary
 ```
 
-Traefik-Quellmetadaten sind in `common.sh` zentralisiert: `TRAEFIK_VERSION=3.7.10`,
+Traefik-Quellmetadaten sind in `common.sh` zentralisiert: `TRAEFIK_VERSION=3.7.17`,
 die offizielle GitHub-Release-URL, die Installationsdokument-URL, die Linux-amd64-
 Download-URL, `TRAEFIK_SHA256_URL` und der angeheftete SHA256. Der
 maschinenlesbare Spiegel ist

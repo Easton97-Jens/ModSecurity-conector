@@ -108,3 +108,19 @@ Use the [Common architecture](../docs/architecture.md),
 [testing guide](../docs/testing-and-evidence.md), and
 [evidence guide](../docs/testing-and-evidence.md) before treating any result as an
 implementation or runtime claim.
+
+## Trusted run identity
+
+`msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id`
+accepts one operator-owned run token of 1–128 ASCII characters from
+`[A-Za-z0-9._:-]`. It rejects missing or invalid values before native P1 and
+deep-copies the token before the first native callback. It supplies run-bound
+phase-completion and actual cleanup events without populating
+`transport_case_id` or `connection_id`. It provides no physical transport or
+case proof. Never map an HTTP header or other untrusted request field into this
+argument.
+
+The existing `*_with_trusted_provenance` APIs retain their full contract:
+run, transport-case and connection identifiers must all be nonempty valid
+tokens, and connection reuse must be independently established by the adapter.
+The ordinary begin APIs retain their previous behavior without run metadata.

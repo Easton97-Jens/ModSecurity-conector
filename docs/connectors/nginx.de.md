@@ -114,15 +114,21 @@ Der Response-Body-Filter ist ein separates P4-Timing-Modell. Ein P4-Regelmatch
 belegt ohne passende Host-/Client-Artefakte weder sichtbares 403 noch Abort oder
 HTTP/2- oder HTTP/3-Ergebnis.
 
-Die Task stellt eine vor der Task bestehende Parent-Regression bei der
-Content-Type-Aufnahme wieder her: Begrenzte Response-Bytes erreichen
-ModSecurity unabhängig vom Connector-Content-Type-Scope. Der Scope wird erst
-beim Mapping einer erkannten Intervention angewendet, sodass eine außerhalb des
-Scopes liegende Intervention zu <code>log_only</code> mit
-<code>content_type_not_in_scope</code> wird. Dies erhält die ausgewählte
-#384-Grenze: Finales <code>msc_process_response_body()</code> mit einem
-Ergebnis ungleich <code>1</code> bleibt fail-closed, während Append-/From-
-File-<code>ProcessPartial</code>-Verhalten absichtlich nicht fatal bleibt.
+Der Connector übergibt begrenzte Response-Chunks in jedem P4-Modus
+inkrementell an libModSecurity. libModSecurity steuert die Response-Body-Prüfung
+über <code>SecResponseBodyAccess</code>, <code>SecResponseBodyMimeType</code>,
+<code>SecResponseBodyMimeTypesClear</code>, <code>SecResponseBodyLimit</code>
+und <code>SecResponseBodyLimitAction</code>. Die MIME-Auswahl wird im
+ModSecurity-Regelsatz konfiguriert. Finales
+<code>msc_process_response_body()</code> mit einem Ergebnis ungleich
+<code>1</code> bleibt fail-closed. Append-/From-File-
+<code>ProcessPartial</code>-Verhalten bleibt für akzeptierte Engine-Chunks
+absichtlich nicht fatal.
+
+Die Fähigkeit <code>phase4_pre_commit_deny</code> ist
+<code>not_implemented</code>. Die native P4-Entscheidung erfolgt im Body-Filter
+nach dem Response-Header-Pfad. Ein sichtbares P4-HTTP-403 erfordert eine
+nachgewiesene Response-Body-Entscheidung vor dem Header-Commit.
 
 Auf Source-Ebene erhält ein Pre-Commit-Redirect seinen `Location`-Header,
 verwirft obsolet gewordene Entity-Metadaten und veranlasst den Body-Filter, den
@@ -138,16 +144,17 @@ oder Strict-Runtime-Ergebnis.
 | Safe Late Result | Angeforderte Aktion, tatsächliches <code>log_only</code>, unveränderter sichtbarer Status und Late-Flag |
 | Strict Late Result | Tatsächliche Abort-Aktion, erhaltener bereits sichtbarer Status und Client-/Hostnachweis |
 
-Der ausgewählte native H1-Out-of-Scope-Fall ohne CRS und ohne MRTS bestand. Die
-ausgewählten Parent-Safe-/Strict-Ergebnisse wurden als Safe
+Der historisch ausgewählte native H1-Out-of-Scope-Fall ohne CRS und ohne MRTS
+bestand. Die ausgewählten Parent-Safe-/Strict-Ergebnisse wurden als Safe
 <code>log_only</code> mit unverändertem sichtbarem Status und Strict
 <code>abort_connection</code> nach Commit beobachtet. Der vollständige
-ausgewählte Runner endet dennoch nichtnull, weil read-only-Framework-Fixtures
-diesen Contracts widersprechen: Safe erwartet den Modus als Reason, und Strict
-erwartet zugleich einen stabilen <code>403</code>/eine obsolete Action trotz
-Connection-Abort. Dies ist `FND-FRAMEWORK-0058` (`blocked`, `out_of_scope`);
-es wird keine Framework-Änderung behauptet, und die Beobachtungen werden nicht
-zu einem kanonischen Lifecycle-Pass hochgestuft.
+historische Runner endete nichtnull, weil seine Framework-Fixtures den Modus
+als Safe-Reason und einen stabilen <code>403</code>/eine obsolete Strict-Action
+trotz Connection-Abort erwarteten. Der Befund wurde als
+`FND-FRAMEWORK-0058` (`blocked`, `out_of_scope`) erfasst. Diese Beobachtungen
+behalten ihre aufgezeichnete Revisionsbindung. Der kanonische Ergebnisdatensatz
+und das Manifest des ausgewählten Laufs bestimmen dessen aktuellen
+Lifecycle-Status.
 
 Ein HTTP/2- oder HTTP/3-Build-Flag ist kein Transportnachweis. Source-Level-
 Negotiated-Version-Mapping und die Auslassung synthetischer HTTP/1.x-Hop-by-
