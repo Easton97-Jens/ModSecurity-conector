@@ -31,6 +31,11 @@
         __FILE__, __LINE__, #condition); \
     exit(1); } } while (0)
 
+/* Formats into a char array; an output error or truncation fails the test. */
+#define REQUIRE_FORMAT(buffer, ...) do { \
+    int written_ = snprintf((buffer), sizeof(buffer), __VA_ARGS__); \
+    REQUIRE(written_ > 0 && (size_t)written_ < sizeof(buffer)); } while (0)
+
 /* A test-local profile keeps this Common test independent of connector code:
  * P1 and P2 run in the host thread, P3 and P4 require the companion. */
 static const msconnector_transaction_profile capacity_profile = {
@@ -67,11 +72,11 @@ static msconnector_runtime *create_runtime(const char *directory) {
     char error[512];
     msconnector_runtime *runtime = NULL;
 
-    REQUIRE(snprintf(config_path, sizeof(config_path), "%s/runtime.conf", directory) > 0);
-    REQUIRE(snprintf(rules_path, sizeof(rules_path), "%s/rules.conf", directory) > 0);
-    REQUIRE(snprintf(event_path, sizeof(event_path), "%s/events.jsonl", directory) > 0);
+    REQUIRE_FORMAT(config_path, "%s/runtime.conf", directory);
+    REQUIRE_FORMAT(rules_path, "%s/rules.conf", directory);
+    REQUIRE_FORMAT(event_path, "%s/events.jsonl", directory);
     write_file(rules_path, "SecRuleEngine DetectionOnly\n");
-    REQUIRE(snprintf(config, sizeof(config),
+    REQUIRE_FORMAT(config,
         "enabled=on\n"
         "rules_file=%s\n"
         "transaction_id_header=x-request-id\n"
@@ -85,7 +90,7 @@ static msconnector_runtime *create_runtime(const char *directory) {
         "max_header_value_size=512\n"
         "max_total_header_bytes=4096\n"
         "max_event_json_bytes=16384\n"
-        "event_path=%s\n", rules_path, event_path) > 0);
+        "event_path=%s\n", rules_path, event_path);
     write_file(config_path, config);
     if (!msconnector_runtime_create("common", config_path, &runtime, error, sizeof(error))) {
         (void)fprintf(stderr, "runtime create: %s\n", error);
@@ -167,7 +172,7 @@ static void fill_and_claim(msconnector_runtime *runtime,
     msconnector_error error;
 
     for (size_t index = 0U; index < count; ++index) {
-        REQUIRE(snprintf(id, sizeof(id), "%s-%zu", prefix, index) > 0);
+        REQUIRE_FORMAT(id, "%s-%zu", prefix, index);
         hand_off(runtime, registry, id, handle);
         memset(&sessions[index], 0, sizeof(sessions[index]));
         msconnector_error_init(&error);
@@ -222,22 +227,22 @@ int main(int argc, char **argv) {
 
     /* Pending limit: unclaimed handoffs fill their reservation first. */
     for (size_t index = 0U; index < pending_capacity; ++index) {
-        REQUIRE(snprintf(id, sizeof(id), "pending-%zu", index) > 0);
+        REQUIRE_FORMAT(id, "pending-%zu", index);
         hand_off(runtime, &registry, id, handle);
     }
     expect_stats(&registry, pending_capacity, pending_capacity, 0U, 0U);
-    REQUIRE(snprintf(stderr_path, sizeof(stderr_path), "%s/stderr.log", argv[1]) > 0);
+    REQUIRE_FORMAT(stderr_path, "%s/stderr.log", argv[1]);
     hand_off_rejected_capturing_stderr(runtime, &registry, "pending-overflow", stderr_path);
     expect_stats(&registry, pending_capacity, pending_capacity, 1U, 0U);
 
     /* The first rejection of a registry is never rate-limited; the line
      * carries counts only, no transaction identifier or handle. */
     read_file(stderr_path, captured, sizeof(captured));
-    REQUIRE(snprintf(expected, sizeof(expected),
+    REQUIRE_FORMAT(expected,
         "msconnector warning: response companion capacity exhausted: "
         "limit=pending pending=%zu/%zu occupied=%zu/%zu "
         "pending_limit_rejections=1 total_limit_rejections=0 suppressed=0\n",
-        pending_capacity, pending_capacity, pending_capacity, total_capacity) > 0);
+        pending_capacity, pending_capacity, pending_capacity, total_capacity);
     REQUIRE(strcmp(captured, expected) == 0);
 
     /* Expiry reclaims every pending entry; the counters are cumulative. */
