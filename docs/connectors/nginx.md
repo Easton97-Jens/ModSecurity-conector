@@ -108,14 +108,20 @@ The response-body filter is a separate P4 timing model. A P4 rule match does
 not make a visible 403, abort, HTTP/2, or HTTP/3 result without the corresponding
 host/client artifacts.
 
-The task restores a pre-task Parent content-type ingestion regression: bounded
-response bytes reach ModSecurity irrespective of connector Content-Type scope.
-Scope is applied only when a detected intervention is mapped, so an out-of-
-scope intervention becomes <code>log_only</code> with
-<code>content_type_not_in_scope</code>. This preserves the selected #384
-boundary: final <code>msc_process_response_body()</code> with a result other
-than <code>1</code> remains fail-closed, whereas append/from-file
-<code>ProcessPartial</code> behavior remains intentionally nonfatal.
+The connector passes bounded response chunks incrementally to libModSecurity
+in every P4 mode. libModSecurity controls response-body inspection through
+<code>SecResponseBodyAccess</code>, <code>SecResponseBodyMimeType</code>,
+<code>SecResponseBodyMimeTypesClear</code>, <code>SecResponseBodyLimit</code>,
+and <code>SecResponseBodyLimitAction</code>. Configure MIME selection in the
+ModSecurity ruleset. Final <code>msc_process_response_body()</code> processing
+with a result other than <code>1</code> remains fail-closed. Append/from-file
+<code>ProcessPartial</code> handling remains intentionally nonfatal for accepted
+engine chunks.
+
+The capability <code>phase4_pre_commit_deny</code> is
+<code>not_implemented</code>. The native P4 decision runs in the body filter
+after the response-header path. A visible P4 HTTP 403 requires a demonstrated
+response-body decision before header commitment.
 
 At source level, a pre-commit redirect preserves its `Location` header,
 discards obsolete entity metadata, and causes the body filter to drain the
@@ -130,15 +136,16 @@ redirect, body-filter, Safe, or Strict runtime result.
 | Safe late result | Requested action, actual <code>log_only</code>, unchanged visible status, and late flag |
 | Strict late result | Actual abort action, retained already-visible status, and client/host evidence |
 
-The selected native no-CRS/no-MRTS H1 out-of-scope case passed. The selected
-Parent Safe/Strict outcomes were observed as Safe <code>log_only</code> with
-unchanged visible status and Strict post-commit <code>abort_connection</code>.
-The full selected runner nevertheless exits nonzero because read-only Framework
-fixtures contradict those contracts: Safe expects the mode as its reason, and
-Strict jointly expects a stable <code>403</code>/obsolete action despite the
-connection abort. This is `FND-FRAMEWORK-0058` (`blocked`, `out_of_scope`); no
-Framework edit is asserted and the observations do not promote the result to a
-canonical lifecycle pass.
+The historical selected native no-CRS/no-MRTS H1 out-of-scope case passed.
+The selected Parent Safe/Strict outcomes were observed as Safe
+<code>log_only</code> with unchanged visible status and Strict post-commit
+<code>abort_connection</code>. The historical full selected runner exited
+nonzero because its Framework fixtures expected the mode as the Safe reason
+and a stable <code>403</code>/obsolete Strict action despite the connection
+abort. That finding was recorded as `FND-FRAMEWORK-0058` (`blocked`,
+`out_of_scope`). Those observations retain their recorded revisions. Inspect
+the selected run's canonical result and manifest for its current lifecycle
+status.
 
 An HTTP/2 or HTTP/3 build flag is not transport evidence. Source-level
 negotiated-version mapping and omission of synthetic HTTP/1.x hop-by-hop

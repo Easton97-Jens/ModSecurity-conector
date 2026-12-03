@@ -384,8 +384,8 @@ is copied into owned bounded storage. Valid P4 Allow may record OUTCOME from
 the completed state without an invented P4 decision event. The owner cannot
 observe the HTX phase4-mode setting from the current wire contract, so its event
 omits optional `late_intervention_mode`. Prove host mode separately from the
-effective filter configuration and actual transport. Native direct events use
-their own known filter configuration.
+effective filter configuration and actual transport. Native direct events label their effective filter `phase4-mode` as `off`,
+`safe`, or `strict`; this field does not itself prove a client-visible action.
 
 For Strict postcommit H1, the native filter erases queued response bytes and
 invokes the ready frontend transport hard-shutdown API before the H1 mux can send
