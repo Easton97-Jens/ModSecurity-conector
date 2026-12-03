@@ -12,6 +12,7 @@
 #endif
 
 #include "msc_filters.h"
+#include "msc_config.h"
 #include "msc_utils.h"
 #include "http_protocol.h"
 #include "msconnector/event.h"
@@ -747,7 +748,8 @@ static msconnector_error_code apache_log_intervention_event(msc_t *msr, request_
     mandatory = input->phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
         input->response_already_committed &&
         strcmp(input->actual, "log_only") == 0 &&
-        conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_SAFE &&
+        msc_config_effective_phase4_mode(&conf->common_config) ==
+        MSCONNECTOR_PHASE4_MODE_SAFE &&
         !msr->last_intervention_body_limit &&
         !msr->intervention.mandatory_event_failed &&
         msr->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE ? -1 : 1;
@@ -809,7 +811,7 @@ static msconnector_error_code apache_log_intervention_event(msc_t *msr, request_
     if (input->response_already_committed)
     {
         event.flags.late_intervention_mode = apache_phase4_mode_name(
-            conf->common_config.phase4_mode);
+            msc_config_effective_phase4_mode(&conf->common_config));
     }
     event.flags.response_started = input->response_already_committed;
     event.flags.response_committed = input->response_already_committed;
@@ -991,7 +993,8 @@ msconnector_error_code apache_log_rule_match_event(msc_t *msr, request_rec *r,
     return apache_intervention_write_event(msr, r,
         conf->common_config.phase4_log_path, &event,
         phase == MSCONNECTOR_PHASE_RESPONSE_BODY && msr->response.committed &&
-        conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_SAFE &&
+        msc_config_effective_phase4_mode(&conf->common_config) ==
+        MSCONNECTOR_PHASE4_MODE_SAFE &&
         msr->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE ? -1 : 0);
 }
 
@@ -2284,7 +2287,8 @@ static apr_status_t apache_phase4_handle_intervention(msc_t *msr,
         msc_discard_response_brigade(msr);
         return rc;
     }
-    if (conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF)
+    if (msc_config_effective_phase4_mode(&conf->common_config) ==
+        MSCONNECTOR_PHASE4_MODE_OFF)
     {
         if (apache_phase4_log_event(msr, r, wanted, wanted, "native_phase4_mode_off") !=
             MSCONNECTOR_ERROR_NONE)
@@ -2298,6 +2302,8 @@ static apr_status_t apache_phase4_handle_intervention(msc_t *msr,
         return apache_send_precommit_terminal_error(msr, f, NULL, intervention);
     }
     msconnector_late_intervention_policy_init(&policy);
+    /* Common's UNSET default is OFF, so only an explicit or inherited Strict
+     * value can select the committed-response abort policy. */
     action = msconnector_late_intervention_resolve(&policy,
         msr->response.committed, msr->response.committed,
         conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT);
