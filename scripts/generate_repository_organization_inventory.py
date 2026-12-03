@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Create a temporary documentation-reorganization inventory and move plan.
 
 This repository-maintenance tool reads tracked files only. Its audit outputs

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Fail closed when a Framework candidate disagrees with Parent contracts.
 
 This tool reads an extracted Framework ``common.sh`` strictly as data.  It is

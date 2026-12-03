@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "metadata.h"
 
 static const msconnector_nginx_adapter_metadata nginx_metadata = {

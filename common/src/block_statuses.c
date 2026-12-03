@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/block_statuses.h"
 
 int msconnector_block_status_is_allowed(int status) {

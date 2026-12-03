@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Package response_observer is a response-only Traefik middleware. It
 // consumes the opaque handle emitted by the preceding forwardAuth middleware
 // and talks to the canonical C runtime over one private UDS session.

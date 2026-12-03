@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Generate source-backed connector configuration references and inventory."""
 
 from __future__ import annotations

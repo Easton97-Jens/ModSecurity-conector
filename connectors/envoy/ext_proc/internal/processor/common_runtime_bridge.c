@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 //go:build libmodsecurity
 
 #include "common_runtime_bridge.h"

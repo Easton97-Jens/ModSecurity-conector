@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Reject HAProxy Makefiles whose overlay anchor would require an offset."""
 
 from __future__ import annotations

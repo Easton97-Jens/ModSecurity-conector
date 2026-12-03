@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "metadata.h"
 
 static const msconnector_apache_adapter_metadata apache_metadata = {

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_STATUS_HPP
 #define MSCONNECTOR_STATUS_HPP
 #include "msconnector/status.h"

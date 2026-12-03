@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef ENVOY_MODSECURITY_MAPPER_H
 #define ENVOY_MODSECURITY_MAPPER_H
 

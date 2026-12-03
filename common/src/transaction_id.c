@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/transaction_id.h"
 #include "msconnector/headers.h"
 #include <ctype.h>

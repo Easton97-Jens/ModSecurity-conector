@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Generate, but never apply, the reviewed repair for Actions run 36608694822.
 
 This is a one-time recovery aid, not a new candidate-approval mechanism.

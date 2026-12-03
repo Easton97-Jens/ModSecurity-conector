@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
 set -eu
 
 # Build the composite Envoy/Traefik service against the exact Common Runtime

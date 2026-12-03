@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/origin.h"
 
 static int field_is_empty(const char *field) {

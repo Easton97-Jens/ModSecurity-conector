@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_RULE_ERROR_H
 #define MSCONNECTOR_RULE_ERROR_H
 #include "msconnector/error.h"
