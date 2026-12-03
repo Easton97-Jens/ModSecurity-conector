@@ -144,6 +144,29 @@ Pfad ebenfalls übergeben. Alte Schema-1-Produktmanifeste neu bauen, statt die
 beiden Zuständigkeiten zu vermischen. Keines der Manifeste ersetzt die folgende
 unabhängige Betreiber-Attestierung.
 
+Für die unabhängige Betreiberprüfung zuerst die unveränderte Stock-lighttpd-
+1.4.85-Binärdatei und ihr Modulverzeichnis in einem externen privaten Build-Root
+bereitstellen. Mit den oben genannten expliziten SDK-Pfaden dann ausführen:
+
+```sh
+make -C connectors/lighttpd ON_DEMAND_TESTS=1 \
+  STOCK_LIGHTTPD_BIN=/absolute/path/to/stock-lighttpd \
+  STOCK_LIGHTTPD_MODULE_DIR=/absolute/path/to/stock-modules \
+  STOCK_REVIEW_OUTPUT_ROOT=/var/tmp/ModSecurity-conector-runs/stock-review-unique \
+  prepare-lighttpd-stock-artifact-review
+```
+
+Der Ausgabe-Root muss neu, absolut, außerhalb beider Quell-Checkouts und unter
+einem bestehenden privaten Elternverzeichnis liegen. Der Target baut Sidecar
+und Framework-Runtime-Begin-Smoke und prüft dann das exakte saubere Parent-/
+Framework-Paar, die Stock-Host-Provenienz, beide Manifeste, Quell-/SDK-Digests
+und Artefaktpfade. Er schreibt Review-JSON, Prüfsummen und eine
+Betreiberanleitung. Er stellt Stock-lighttpd weder bereit noch startet er es;
+auch die `key=value`-Attestierung stellt er nicht aus. Das offizielle
+Real-Backend-Target verlangt weiterhin die unabhängig geprüfte Attestierung.
+Ein Review-Paket für einen älteren Parent- oder Framework-Stand muss für das
+neu ausgewählte Paar erneut erzeugt werden.
+
 Der Real-Backend-Target verlangt daher zusätzlich, dass
 `STOCK_SIDECAR_ARTIFACT_ATTESTATION` auf eine vom Operator bereitgestellte,
 reguläre, nicht verlinkte, nicht gruppen-/weltweit schreibbare Datei außerhalb

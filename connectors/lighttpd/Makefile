@@ -22,6 +22,7 @@ BUILD_ROOT ?= $(if $(XDG_STATE_HOME),$(XDG_STATE_HOME),$(HOME)/.local/state)/Mod
 	build-lighttpd-patched-connector check-lighttpd-patched-host \
 	runtime-smoke-lighttpd-patched \
 	build-lighttpd-stock-sidecar self-test-lighttpd-stock-sidecar \
+	prepare-lighttpd-stock-artifact-review \
 	self-test-lighttpd-stock-real-backend \
 	check-lighttpd-config start-smoke-lighttpd runtime-smoke-lighttpd \
 	no-crs-baseline-lighttpd clean
@@ -80,6 +81,29 @@ ifeq ($(ON_DEMAND_TESTS),1)
 else
 	$(ACTIVE_TEST_RUNNER) --group lighttpd
 endif
+
+# Prepare bounded review material for an independent Stock artifact operator.
+# This target never supplies the required external key=value attestation and
+# never starts a Stock host or the official real-backend runner.
+prepare-lighttpd-stock-artifact-review:
+	@test "$(ON_DEMAND_TESTS)" = 1 || { echo "FAIL: Stock artifact review requires ON_DEMAND_TESTS=1" >&2; exit 2; }
+	@test -n "$(STOCK_LIGHTTPD_BIN)" && test -n "$(STOCK_LIGHTTPD_MODULE_DIR)" || { echo "FAIL: explicit Stock host binary and module directory are required" >&2; exit 2; }
+	@test -n "$(STOCK_REVIEW_OUTPUT_ROOT)" || { echo "FAIL: a fresh external review output root is required" >&2; exit 2; }
+	@test -n "$(MODSECURITY_LIB_DIR)" || { echo "FAIL: explicit libModSecurity SDK directory is required" >&2; exit 2; }
+	@$(MAKE) build-lighttpd-stock-sidecar
+	@mkdir -m 700 -- "$(BUILD_ROOT)/stock-review-test-artifacts" || { echo "FAIL: smoke root must be new" >&2; exit 2; }
+	@framework_revision=$$(git -C "$(FRAMEWORK_ROOT)" rev-parse HEAD) || exit $$?; \
+	test_manifest=$$(FRAMEWORK_REVISION="$$framework_revision" $(PYTHON) -P -m connector_suite.adapters.lighttpd.build.build_runtime_begin_smoke \
+		--sidecar-binary "$(BUILD_ROOT)/lighttpd-stock-sidecar/lighttpd-stock-sidecar" \
+		--output-root "$(BUILD_ROOT)/stock-review-test-artifacts") || exit $$?; \
+	resolved_sdk=$$(realpath -e -- "$(MODSECURITY_LIB_DIR)/libmodsecurity.so") || exit $$?; \
+	FRAMEWORK_REVISION="$$framework_revision" $(PYTHON) -P -m connector_suite.adapters.lighttpd.build.prepare_stock_artifact_review \
+		--sidecar-binary "$(BUILD_ROOT)/lighttpd-stock-sidecar/lighttpd-stock-sidecar" \
+		--stock-binary "$(STOCK_LIGHTTPD_BIN)" \
+		--stock-module-dir "$(STOCK_LIGHTTPD_MODULE_DIR)" \
+		--test-manifest "$$test_manifest" \
+		--sdk-library "$$resolved_sdk" \
+		--output-root "$(STOCK_REVIEW_OUTPUT_ROOT)"
 
 self-test-lighttpd-stock-real-backend: build-lighttpd-stock-sidecar
 	@test "$(ON_DEMAND_TESTS)" = 1 || { echo "FAIL: specialist self-test is archived; explicit ON_DEMAND_TESTS=1 is required" >&2; exit 2; }

@@ -131,6 +131,29 @@ manifests before running. Direct Framework callers must supply that path too.
 Rebuild old schema-1 product manifests instead of mixing the two ownership
 domains. Neither manifest replaces the independent operator attestation below.
 
+To prepare review material for an independent operator, first provision the
+unchanged Stock lighttpd 1.4.85 binary and its module directory under an
+external private build root. With the explicit SDK paths from the build section
+above, run:
+
+```sh
+make -C connectors/lighttpd ON_DEMAND_TESTS=1 \
+  STOCK_LIGHTTPD_BIN=/absolute/path/to/stock-lighttpd \
+  STOCK_LIGHTTPD_MODULE_DIR=/absolute/path/to/stock-modules \
+  STOCK_REVIEW_OUTPUT_ROOT=/var/tmp/ModSecurity-conector-runs/stock-review-unique \
+  prepare-lighttpd-stock-artifact-review
+```
+
+The output root must be new, absolute, external to both source checkouts and
+below an existing private parent. The target builds the Sidecar and the
+Framework runtime-begin smoke, then checks the exact clean Parent/Framework
+pair, Stock host provenance, both manifests, source/SDK digests and artifact
+paths. It writes review JSON, checksums and operator instructions. It does not
+provision or start Stock lighttpd and does not issue the `key=value` attestation.
+The independently reviewed attestation remains required by the official real
+backend target below. A review package from an older Parent or Framework head
+must be regenerated for the newly selected pair.
+
 The real backend target therefore additionally requires
 `STOCK_SIDECAR_ARTIFACT_ATTESTATION` to name an operator-supplied, regular,
 non-symlink, non-group/world-writable file outside the selected Stock build,
