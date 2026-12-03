@@ -4664,10 +4664,32 @@ static int spop_bridge_outcome_event_write(spop_bridge_task_context *context)
             "SPOP response event sink is unavailable", "haproxy-spoe-spop");
         return 0;
     }
-    if (event_result == 2 ||
-            (state->decision_log == NULL && state->config.decision_log[0] == '\0')) {
-        success = state->decision_log_error.code == MSCONNECTOR_ERROR_NONE;
-    } else {
+    success = state->decision_log_error.code == MSCONNECTOR_ERROR_NONE;
+    if (event_result == 2 && context->command.decision->phase == MSCONNECTOR_PHASE_RESPONSE_BODY) {
+        int begin = success ? haproxy_modsecurity_transaction_begin_p4_match_events(
+            context->transaction, &state->decision_log_error) : 0;
+        if (begin == 0) { success = 0; }
+        for (size_t index = 0U; success && begin == 1; ++index) {
+            char rule_id[32];
+            int result = haproxy_modsecurity_transaction_p4_match_event(context->transaction,
+                index, &event, rule_id, sizeof(rule_id), &state->decision_log_error);
+            if (result == 2) { break; }
+            if (result == 0) { success = 0; break; }
+            if (event.meta.transaction_id == NULL ||
+                    strcmp(event.meta.transaction_id, context->transaction_id) != 0 ||
+                    event.meta.integration_mode == NULL ||
+                    strcmp(event.meta.integration_mode, "spop-htx-response-companion") != 0) {
+                msconnector_error_set(&state->decision_log_error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+                    "native P4 match owner mismatch", "haproxy-spoe-spop");
+                success = 0; break;
+            }
+            if (state->decision_log != NULL || state->config.decision_log[0] != '\0') {
+                success = msconnector_event_write_jsonl_stream(&event, state->decision_log,
+                    line, sizeof(line), &state->decision_log_error);
+            }
+        }
+    } else if (event_result != 2 &&
+            !(state->decision_log == NULL && state->config.decision_log[0] == '\0')) {
         success = msconnector_event_write_jsonl_stream(&event, state->decision_log,
             line, sizeof(line), &state->decision_log_error);
     }

@@ -668,6 +668,35 @@ static void haproxy_modsecurity_htx_record_event_failure(
     (void)haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0);
 }
 
+/* Caller holds events_lock and the native transaction's host ownership. */
+static int haproxy_modsecurity_htx_write_p4_matches_locked(
+    struct haproxy_modsecurity_htx_filter_context *ctx)
+{
+    struct haproxy_modsecurity_htx_filter_config *config = ctx->config;
+    int begin = haproxy_modsecurity_transaction_begin_p4_match_events(ctx->transaction,
+        &config->events_error);
+    if (begin != 1) { return begin == 2; }
+    for (size_t index = 0U; ; ++index) {
+        msconnector_event event;
+        char rule_id[32];
+        char line[8192];
+        int result = haproxy_modsecurity_transaction_p4_match_event(ctx->transaction,
+            index, &event, rule_id, sizeof(rule_id), &config->events_error);
+        if (result == 2) { return 1; }
+        if (result == 0) { return 0; }
+        if (event.meta.transaction_id == NULL ||
+                strcmp(event.meta.transaction_id, ctx->lifecycle.transaction_id) != 0 ||
+                event.meta.integration_mode == NULL ||
+                strcmp(event.meta.integration_mode, "native-htx") != 0) {
+            msconnector_error_set(&config->events_error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+                "native P4 match owner mismatch", "haproxy-htx");
+            return 0;
+        }
+        if (!msconnector_event_write_jsonl_stream(&event, config->events_file,
+                line, sizeof(line), &config->events_error)) { return 0; }
+    }
+}
+
 static int haproxy_modsecurity_htx_write_event(
     struct haproxy_modsecurity_htx_filter_context *ctx,
     const haproxy_modsecurity_decision *decision)
@@ -685,7 +714,7 @@ static int haproxy_modsecurity_htx_write_event(
     if (decision == NULL) { return 0; }
     if (!decision->disruptive &&
             decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
-            decision->phase != 2) { return 1; }
+            decision->phase != 2 && decision->phase != 4) { return 1; }
     if (pthread_mutex_lock(&config->events_lock) != 0) {
         ctx->lifecycle.fail_closed = 1;
         if (ctx->lifecycle.error.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
@@ -700,6 +729,13 @@ static int haproxy_modsecurity_htx_write_event(
         (void)pthread_mutex_unlock(&config->events_lock);
         (void)haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0);
         return 0;
+    }
+    if (!decision->disruptive && decision->phase == 4 &&
+            decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
+        ok = haproxy_modsecurity_htx_write_p4_matches_locked(ctx);
+        (void)pthread_mutex_unlock(&config->events_lock);
+        if (!ok) { haproxy_modsecurity_htx_record_event_failure(ctx, decision); }
+        return ok;
     }
     if (!decision->disruptive &&
             decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {

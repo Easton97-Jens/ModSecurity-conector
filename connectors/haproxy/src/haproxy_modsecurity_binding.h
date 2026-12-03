@@ -160,6 +160,18 @@ int haproxy_modsecurity_transaction_record_response_companion_outcome(
     msconnector_decision_action actual_action,
     const char *transport_result,
     int visible_http_status, int connection_aborted);
+/* Reserve this owner's one event-emission attempt: 1 first, 2 already begun,
+ * 0 invalid native state. An attempted/failed write is never replayed. */
+int haproxy_modsecurity_transaction_begin_p4_match_events(
+    haproxy_modsecurity_transaction *transaction, msconnector_error *error);
+/* Enumerate the genuine new logged native rule IDs between first P4 input
+ * and successful P4 EOS. The owner supplies only an index and scratch buffer.
+ * Returns 1 for a match, 2 at complete end, 0 for invalid/incomplete observation.
+ * SPOP requires recorded OUTCOME, and every pointer remains borrowed until finish. */
+int haproxy_modsecurity_transaction_p4_match_event(
+    const haproxy_modsecurity_transaction *transaction, size_t index,
+    msconnector_event *event, char *rule_id, size_t rule_id_size,
+    msconnector_error *error);
 /* Borrowed metadata snapshot, valid only during this owner call before finish.
  * Requires a validated, recorded response OUTCOME; native contract supplies
  * phase/rule/correlation/commit. Returns 0 for invalid input, 1 for an event,
