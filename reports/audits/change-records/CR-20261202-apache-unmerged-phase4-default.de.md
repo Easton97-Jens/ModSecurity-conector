@@ -36,7 +36,7 @@ Für den Kandidaten der CI-Folgekorrektur führte der Aufgabenkoordinator die Pr
 
 ## Security-Auswirkung
 
-Die geänderte Grenze ist die Interventionspolicy für Antwortkörper samt begrenzten Ereignismetadaten. Eine ausgelassene Konfiguration muss natives `Off` wählen; explizites/geerbtes `Safe` und `Strict` muss seine Policy behalten. Der Helfer allokiert nichts, verändert keine Konfiguration und erhält ausschließlich bereits geparste interne Konfiguration. Ungültige Werte behalten das bestehende Validierungsverhalten. Lokale Sonar-Scans sind durch direkte Benutzeranweisung ausgesetzt; das Cloud Quality Gate bleibt eine gesonderte Lieferbedingung.
+Die geänderte Grenze ist die Interventionspolicy für Antwortkörper samt begrenzten Ereignismetadaten. Eine ausgelassene Konfiguration muss natives `Off` wählen; explizites/geerbtes `Safe` und `Strict` muss seine Policy behalten. Der Helfer allokiert nichts, verändert keine Konfiguration und erhält ausschließlich bereits geparste interne Konfiguration. Ungültige Werte behalten das bestehende Validierungsverhalten. Der Nutzer hat die lokalen Sonar-Secrets-Scans später wieder freigegeben; das Cloud Quality Gate bleibt eine gesonderte Lieferbedingung.
 
 ## Runtime-Evidence
 
@@ -62,7 +62,7 @@ Validierung ist revisionsgebunden: Die abgeschlossene r15-Abnahme qualifiziert P
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Die historische Hostabnahme des ursprünglichen Revisionspaars und die spätere Host-/CI-/Cloud-Abnahme von r15 stehen oben mit ihren exakten Revisionen. Eine optionale archivierte Event-Sink-Fixture wurde versucht, konnte aber wegen fehlender Apache-Symbole `ap_bucket_error_create` und `ap_pass_brigade` in ihrer lokalen Fixture nicht linken; für diese Diagnose außerhalb der aktiven CI-Auswahl wird kein PASS behauptet. Lokale Sonar-Scans wurden wegen der Aussetzung durch den Benutzer nicht ausgeführt. Andere Connectoren, die eingefrorene historische I12-Kampagne, Sanitizer und breite Matrizen wurden für diese begrenzte Apache-Standardmoduskorrektur nicht ausgeführt.
+Die historische Hostabnahme des ursprünglichen Revisionspaars und die spätere Host-/CI-/Cloud-Abnahme von r15 stehen oben mit ihren exakten Revisionen. Eine optionale archivierte Event-Sink-Fixture wurde versucht, konnte aber wegen fehlender Apache-Symbole `ap_bucket_error_create` und `ap_pass_brigade` in ihrer lokalen Fixture nicht linken; für diese Diagnose außerhalb der aktiven CI-Auswahl wird kein PASS behauptet. Während der früheren Aussetzung wurden lokale Sonar-Scans nicht ausgeführt; die später wiederaufgenommenen Secrets-Prüfungen stehen im laufbezogenen Bericht. Andere Connectoren, die eingefrorene historische I12-Kampagne, Sanitizer und breite Matrizen wurden für diese begrenzte Apache-Standardmoduskorrektur nicht ausgeführt.
 
 ## Finaler Diff- und Review-Status
 

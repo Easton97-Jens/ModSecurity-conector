@@ -36,7 +36,7 @@ For the CI-follow-up candidate, the task coordinator ran the exact pinned Framew
 
 ## Security impact
 
-The changed boundary is the response-body intervention policy and its bounded event metadata. Omitted configuration must select native `Off`; explicit/inherited `Safe` and `Strict` must retain their policy. The helper allocates nothing, changes no configuration and accepts only already-parsed internal configuration. Invalid values retain existing validation behavior. Local Sonar scanning is suspended by the direct user instruction; Cloud Quality Gate remains a separate delivery requirement.
+The changed boundary is the response-body intervention policy and its bounded event metadata. Omitted configuration must select native `Off`; explicit/inherited `Safe` and `Strict` must retain their policy. The helper allocates nothing, changes no configuration and accepts only already-parsed internal configuration. Invalid values retain existing validation behavior. The user later resumed local Sonar Secrets scanning; the Cloud Quality Gate remains a separate delivery requirement.
 
 ## Runtime evidence
 
@@ -62,7 +62,7 @@ Validation is revision-bound: the completed r15 acceptance qualifies P5/F4, whil
 
 ## Checks not run and rationale
 
-The historical original-pair host acceptance and the later r15 host/CI/Cloud acceptance are recorded above with their exact revisions. An optional archived event-sink fixture was attempted but could not link because its local fixture lacked Apache symbols `ap_bucket_error_create` and `ap_pass_brigade`; no pass is claimed for that diagnostic, which is outside the active CI selection. Local Sonar scanning was not run because the user suspended it. Unrelated connectors, the frozen historical I12 campaign, sanitizers and broad matrices were not run for this bounded Apache default-mode correction.
+The historical original-pair host acceptance and the later r15 host/CI/Cloud acceptance are recorded above with their exact revisions. An optional archived event-sink fixture was attempted but could not link because its local fixture lacked Apache symbols `ap_bucket_error_create` and `ap_pass_brigade`; no pass is claimed for that diagnostic, which is outside the active CI selection. Local Sonar scanning was not run during that earlier suspension; the later resumed Secrets checks are recorded in the run-scoped report. Unrelated connectors, the frozen historical I12 campaign, sanitizers and broad matrices were not run for this bounded Apache default-mode correction.
 
 ## Final diff and review status
 
