@@ -84,7 +84,7 @@ Für jede nicht triviale Änderung:
 
 ## Change Records
 
-Datierte Records der letzten sieben UTC-Kalendertage bleiben im Checkout. Ältere Records liegen in der Git-Historie und sind im Archivindex als historisch gekennzeichnet. Aktive Test-Fixtures folgen den Verträgen ihrer Verbraucher.
+Archiviere einen Change Record, sobald seine letzte Änderung auf `master` mehr als sieben Tage zurückliegt. Halte die Git-Revision im Archivindex fest. Dateien, die aktive Checks lesen, behalten ihren Pfad. Siehe die [Archivierungsregeln für Berichte](../reports/README.de.md#archivierung-nach-sieben-tagen).
 
 Der [Change-Record-Index](../reports/audits/change-records/README.de.md#archivzugriff) nennt die veröffentlichte Archiv-Revision für historische Paare.
 
