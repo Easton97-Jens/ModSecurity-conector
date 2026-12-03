@@ -23,7 +23,7 @@ Load only the policies needed for the current task. `AGENTS.md` is the concise e
 | Explicit Parent `master` integration | `master-integration.md` |
 | Worktree/branch cleanup and Parent restoration | `cleanup-and-restoration.md` |
 | Parent/Framework/MRTS orchestration | `framework-orchestration.md` |
-| EN/DE docs, Change Records, lifecycle evidence | `documentation-and-traceability.md` |
+| EN/DE docs, Change Records, local reports, report archiving, lifecycle evidence | `documentation-and-traceability.md` |
 | C/C++/Go/Shell/CLI/tool selection | `tooling-and-language.md` |
 | Python environments, dependencies, external Python CLIs | `python-policy.md` |
 | Subagents and background commands | `subagents-and-background.md` |

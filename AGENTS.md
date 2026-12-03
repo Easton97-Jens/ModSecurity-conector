@@ -93,6 +93,8 @@ Commit/push/PR authority never implies merge authority. Parent `master` integrat
 
 Versioned reader-facing technical documentation follows the repository EN/DE companion convention. Generated documentation/reports must be changed through their generator/source contract.
 
+A pull request adds at most one report to `reports/`: its EN/DE Change Record, which later commits of the same pull request update. Reports whose last change on `master` is more than seven days old are archived as described in `reports/README.md`.
+
 A build, config load, source wiring, capability declaration, generated report, scanner result, or client-only probe proves only its own layer. Runtime claims require the applicable host/profile/run evidence.
 
 ## Completion
