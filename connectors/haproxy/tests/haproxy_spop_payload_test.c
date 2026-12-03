@@ -793,10 +793,12 @@ static int run_notify_null_cases(void) {
     notify_request request;
     int ok = 1;
 
-    for (size_t index = 0U; ok && index < sizeof(lengths) / sizeof(lengths[0]); ++index) {
-        ok = parse_notify_payload(NULL, lengths[index], &request) != 0 &&
-            notify_request_is_clear(&request);
+    for (size_t index = 0U; index < sizeof(lengths) / sizeof(lengths[0]); ++index) {
+        const int rejected = parse_notify_payload(NULL, lengths[index], &request) != 0;
+        const int clear = notify_request_is_clear(&request);
+
         free_notify_request(&request);
+        ok = ok && rejected && clear;
     }
     if (!ok) {
         (void)fprintf(stderr, "case notify-null-payload failed\n");
