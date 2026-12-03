@@ -14,7 +14,14 @@ run-local artifacts from which a claim was validated.
 | Configuration inventory | [connector-configuration-inventory.json](connector-configuration-inventory.json) | Generated source-backed connector, Common Runtime, and engine option inventory. |
 | Historical testing reports | [testing/ARCHIVE.md](testing/ARCHIVE.md) | Archived outputs with their recorded source revisions. |
 
-The previous files under `testing/generated/` are linked as historical reports. The archived versions describe their recorded source revisions. Report generators use that output path when a new report run writes results.
+The previous files under `testing/generated/` are linked as historical reports. The archived versions describe their recorded source revisions.
+
+Generated test-matrix and runtime reports are not committed. The repository
+changes faster than a generated snapshot stays current. A local generator run
+still writes `testing/generated/`, `testing/test-coverage-overview*.md` and
+`testing/runtime-validation-snapshot.json`; `.gitignore` keeps these outputs
+out of commits. The Framework check `check-connector-test-matrix.py` renders
+them in a private clone to prove that generation still works.
 
 Regenerate the configuration inventory and its paired example references with
 `make generate-connector-config-reference`; verify source/documentation parity

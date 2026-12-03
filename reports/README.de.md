@@ -14,7 +14,16 @@ nicht die lauflokalen Artefakte, aus denen ein Claim validiert wurde.
 | Konfigurationsinventar | [connector-configuration-inventory.json](connector-configuration-inventory.json) | Generiertes quellenbasiertes Inventar für Connector-, Common-Runtime- und Engine-Optionen. |
 | Historische Testberichte | [testing/ARCHIVE.de.md](testing/ARCHIVE.de.md) | Archivierte Ausgaben mit ihren jeweiligen Quellrevisionen. |
 
-Die bisherigen Dateien unter `testing/generated/` sind als historische Berichte verlinkt. Die Versionen im Archiv dokumentieren ihre jeweiligen Quellrevisionen. Bei einem neuen Berichtslauf verwenden die Generatoren diesen Ausgabepfad.
+Die bisherigen Dateien unter `testing/generated/` sind als historische Berichte verlinkt. Die Versionen im Archiv dokumentieren ihre jeweiligen Quellrevisionen.
+
+Erzeugte Testmatrix- und Laufzeitberichte werden nicht committet. Das
+Repository ändert sich schneller, als ein erzeugter Stand aktuell bleibt. Ein
+lokaler Generatorlauf schreibt weiterhin `testing/generated/`,
+`testing/test-coverage-overview*.md` und
+`testing/runtime-validation-snapshot.json`; `.gitignore` hält diese Ausgaben
+aus Commits heraus. Der Framework-Check `check-connector-test-matrix.py`
+erzeugt sie in einem privaten Klon und belegt so, dass die Erzeugung weiter
+funktioniert.
 
 Konfigurationsinventar und die zugehörigen Beispielreferenzen mit
 `make generate-connector-config-reference` neu erzeugen; Source-/
