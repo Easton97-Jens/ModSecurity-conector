@@ -36,6 +36,8 @@
 #include "msconnector/event.h"
 #include "msconnector/native_result.h"
 
+#define NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE 431
+
 static void ngx_http_modsecurity_request_intervention_log_event(
     ngx_http_request_t *r, const ngx_http_modsecurity_conf_t *mcf,
     enum msconnector_phase phase, const char *reason);
@@ -176,7 +178,8 @@ ngx_http_modsecurity_request_error_cause(
     if (result == NGX_HTTP_REQUEST_ENTITY_TOO_LARGE) {
         return MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT;
     }
-    if (result == NGX_HTTP_BAD_REQUEST) {
+    if (result == NGX_HTTP_BAD_REQUEST ||
+        result == NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE) {
         return MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL;
     }
     return MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR;
@@ -250,6 +253,13 @@ ngx_http_modsecurity_request_error_log_event(ngx_http_request_t *r,
     event.body.bytes_seen = ctx->request_body_bytes_seen;
     event.body.limit_outcome = cause == MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT
         ? "reject" : NULL;
+    if (phase == MSCONNECTOR_PHASE_REQUEST_BODY &&
+        cause == MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT &&
+        ctx->native_request_body_limit_rejection) {
+        event.body.bytes_inspected = ctx->request_body_bytes_seen;
+        event.flags.body_truncated = ctx->request_body_evidence.bytes_retained <
+            ctx->request_body_bytes_seen;
+    }
     event.flags.eos_seen = phase == MSCONNECTOR_PHASE_REQUEST_BODY &&
         ctx->request_body_processed;
     if (cause == MSCONNECTOR_TRANSACTION_ERROR_ENGINE_TIMEOUT) {
@@ -716,12 +726,26 @@ ngx_http_modsecurity_initialize_request(ngx_http_request_t *r,
 {
     ngx_http_modsecurity_ctx_t *ctx;
     ngx_int_t rc;
+    size_t header_count;
+    size_t header_bytes;
 
     ctx = ngx_http_modsecurity_create_ctx(r);
     dd("ctx was NULL, creating new context: %p", ctx);
     if (ctx == NULL) {
         dd("ctx still null; Nothing we can do, returning an error.");
         return NGX_HTTP_INTERNAL_SERVER_ERROR;
+    }
+
+    /* Classify only the aggregate H1 limits before the Common mapper copies
+     * the header list. Individual invalid entries retain their failure path. */
+    if ((r->http_version == NGX_HTTP_VERSION_10 ||
+         r->http_version == NGX_HTTP_VERSION_11) &&
+        ngx_http_modsecurity_header_metrics_checked(&r->headers_in.headers,
+            &header_count, &header_bytes) == NGX_MODSECURITY_HEADER_METRICS_LIMIT) {
+        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
+            "ModSecurity: aggregate request header limit exceeded");
+        ctx->intervention_triggered = 1;
+        return NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE;
     }
 
     rc = ngx_http_modsecurity_validate_common_request_mapper(r);
@@ -790,6 +814,90 @@ ngx_http_modsecurity_request_body_start(ngx_http_request_t *r,
     return NGX_OK;
 }
 
+/* This optional record proves only the successful native/Common P2 boundary
+ * and its collected decision. It does not prove a client-visible response or
+ * infer the configured Engine limit from a supplied byte count. */
+static void
+ngx_http_modsecurity_request_body_completion_log_event(ngx_http_request_t *r,
+    const ngx_http_modsecurity_ctx_t *ctx, const ngx_http_modsecurity_conf_t *mcf,
+    int native_result, ngx_int_t intervention_result)
+{
+    msconnector_event event;
+    ngx_http_modsecurity_event_request_metadata_t metadata;
+    char reason[256];
+    int length;
+    int body_limit = ctx->native_request_body_limit_rejection &&
+        intervention_result > 0 &&
+        ctx->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT;
+
+    if (mcf == NULL || mcf->phase4_log_file == NULL ||
+        mcf->phase4_log_file->fd == NGX_INVALID_FILE) {
+        return;
+    }
+    if (!ctx->request_body_processed ||
+        !msconnector_native_phase_succeeded(native_result) ||
+        intervention_result < 0 ||
+        (!body_limit &&
+            ctx->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE) ||
+        ctx->contract.active_phase != -1 ||
+        ctx->contract.last_completed_phase != MSCONNECTOR_PHASE_REQUEST_BODY ||
+        !(ctx->contract.completed_phase_mask & MSCONNECTOR_TRANSACTION_PHASE_MASK_P2) ||
+        ctx->contract.cleanup_started || ctx->contract.cleanup_complete ||
+        ctx->request_body_evidence.bytes_retained >
+            ctx->request_body_bytes_seen) {
+        ngx_log_error(NGX_LOG_WARN, r->connection->log, 0,
+            "modsecurity optional phase2 completion counters are invalid");
+        return;
+    }
+    length = snprintf(reason, sizeof(reason),
+        "native_return=%d;common_completed=1;engine_retained_bytes=%zu;"
+        "append_calls=%llu;append_return_zero=%d",
+        native_result, ctx->request_body_evidence.bytes_retained,
+        (unsigned long long)ctx->request_body_evidence.append_calls,
+        ctx->request_body_evidence.zero_append ? 1 : 0);
+    if (length < 0 || (size_t)length >= sizeof(reason)) {
+        return;
+    }
+    metadata = ngx_http_modsecurity_event_request_metadata(r);
+    msconnector_event_init(&event);
+    event.meta.message_id = "MSCONN_PHASE2_COMPLETE";
+    event.meta.message = "Native request body processing completed.";
+    event.meta.event = "request_body_complete";
+    event.meta.connector = "nginx";
+    event.meta.integration_mode = "native-nginx-http-module";
+    event.meta.transaction_id = ctx->event_transaction_id.len > 0U
+        ? (const char *)ctx->event_transaction_id.data : "";
+    event.decision.phase = MSCONNECTOR_PHASE_REQUEST_BODY;
+    event.decision.status = intervention_result > 0
+        ? MSCONNECTOR_STATUS_BLOCKED : MSCONNECTOR_STATUS_OK;
+    /* Intervention events retain their existing deny/redirect classification.
+     * Completion records do not claim that core applied the requested action. */
+    event.decision.action = "";
+    event.decision.requested_action = "";
+    event.decision.actual_action = "";
+    event.decision.rule_id = "";
+    event.decision.reason = reason;
+    event.http.transport_result = "not_observable";
+    event.request.method = metadata.method;
+    event.request.uri = metadata.uri;
+    event.body.content_type = metadata.content_type;
+    event.body.bytes_seen = ctx->request_body_bytes_seen;
+    event.body.bytes_inspected = ctx->request_body_bytes_seen;
+    event.flags.body_truncated = ctx->request_body_evidence.bytes_retained <
+        ctx->request_body_bytes_seen;
+    if (body_limit) {
+        event.body.limit_outcome = "reject";
+    } else if (ctx->request_body_evidence.zero_append &&
+               event.flags.body_truncated) {
+        event.body.limit_outcome = "process_partial";
+    } else {
+        event.body.limit_outcome = NULL;
+    }
+    (void)ngx_http_modsecurity_write_event_jsonl(r, mcf, &event,
+        "modsecurity phase2 completion event serialization failed",
+        "modsecurity phase2 completion log write failed");
+}
+
 static ngx_int_t
 ngx_http_modsecurity_append_request_chunk(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx, const u_char *data, size_t chunk_size)
@@ -813,6 +921,12 @@ ngx_http_modsecurity_append_request_chunk(ngx_http_request_t *r,
     ctx->native_event_phase_active = 1;
     ret = msc_append_request_body(ctx->modsec_transaction, data, chunk_size);
     ctx->native_event_phase_active = 0;
+    ctx->request_body_evidence.append_calls =
+        msconnector_transaction_counter_add(
+            ctx->request_body_evidence.append_calls, 1U);
+    if (ret == 0) {
+        ctx->request_body_evidence.zero_append = 1;
+    }
     if (!msconnector_native_body_append_can_continue(ret)) {
         (void)msconnector_transaction_contract_fail(&ctx->contract,
             MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE, 0U);
@@ -919,6 +1033,7 @@ ngx_http_modsecurity_inspect_request_body(ngx_http_request_t *r,
     int ret;
     ngx_http_modsecurity_engine_call_measurement measurement;
     ngx_int_t budget_result;
+    int native_result;
 
     dd("request body is ready to be processed");
     r->write_event_handler = ngx_http_core_run_phases;
@@ -973,6 +1088,8 @@ ngx_http_modsecurity_inspect_request_body(ngx_http_request_t *r,
         ctx->intervention_triggered = 1;
         return NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
+    ctx->request_body_evidence.bytes_retained = msc_get_request_body_length(
+        ctx->modsec_transaction);
     if (ngx_http_modsecurity_contract_complete(ctx,
             MSCONNECTOR_PHASE_REQUEST_BODY) != NGX_OK) {
         ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
@@ -981,6 +1098,7 @@ ngx_http_modsecurity_inspect_request_body(ngx_http_request_t *r,
         return NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
     ctx->request_body_processed = 1;
+    native_result = ret;
 
     ret = ngx_http_modsecurity_process_intervention(ctx->modsec_transaction,
         r, 0);
@@ -990,6 +1108,8 @@ ngx_http_modsecurity_inspect_request_body(ngx_http_request_t *r,
         ctx->intervention_triggered = 1;
         return NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
+    ngx_http_modsecurity_request_body_completion_log_event(r, ctx, mcf,
+        native_result, ret);
     if (ret > 0) {
         ngx_http_modsecurity_request_intervention_log_event(r, mcf,
             MSCONNECTOR_PHASE_REQUEST_BODY, "request_body_before_handler");
