@@ -36,6 +36,8 @@
 #include "msconnector/event.h"
 #include "msconnector/native_result.h"
 
+#define NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE 431
+
 static void ngx_http_modsecurity_request_intervention_log_event(
     ngx_http_request_t *r, const ngx_http_modsecurity_conf_t *mcf,
     enum msconnector_phase phase, const char *reason);
@@ -176,7 +178,8 @@ ngx_http_modsecurity_request_error_cause(
     if (result == NGX_HTTP_REQUEST_ENTITY_TOO_LARGE) {
         return MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT;
     }
-    if (result == NGX_HTTP_BAD_REQUEST) {
+    if (result == NGX_HTTP_BAD_REQUEST ||
+        result == NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE) {
         return MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL;
     }
     return MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR;
@@ -723,12 +726,26 @@ ngx_http_modsecurity_initialize_request(ngx_http_request_t *r,
 {
     ngx_http_modsecurity_ctx_t *ctx;
     ngx_int_t rc;
+    size_t header_count;
+    size_t header_bytes;
 
     ctx = ngx_http_modsecurity_create_ctx(r);
     dd("ctx was NULL, creating new context: %p", ctx);
     if (ctx == NULL) {
         dd("ctx still null; Nothing we can do, returning an error.");
         return NGX_HTTP_INTERNAL_SERVER_ERROR;
+    }
+
+    /* Classify only the aggregate H1 limits before the Common mapper copies
+     * the header list. Individual invalid entries retain their failure path. */
+    if ((r->http_version == NGX_HTTP_VERSION_10 ||
+         r->http_version == NGX_HTTP_VERSION_11) &&
+        ngx_http_modsecurity_header_metrics_checked(&r->headers_in.headers,
+            &header_count, &header_bytes) == NGX_MODSECURITY_HEADER_METRICS_LIMIT) {
+        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
+            "ModSecurity: aggregate request header limit exceeded");
+        ctx->intervention_triggered = 1;
+        return NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE;
     }
 
     rc = ngx_http_modsecurity_validate_common_request_mapper(r);

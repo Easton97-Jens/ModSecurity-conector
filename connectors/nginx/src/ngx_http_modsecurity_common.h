@@ -161,10 +161,15 @@ ngx_http_modsecurity_http3_authority(const ngx_http_request_t *r)
 }
 
 
-/* Validate and measure one bounded NGINX header list.  Request and response
- * phases use the same limits; only the owning list differs. */
-static ngx_inline ngx_int_t
-ngx_http_modsecurity_header_metrics(ngx_list_t *headers,
+typedef enum {
+    NGX_MODSECURITY_HEADER_METRICS_INVALID = -1,
+    NGX_MODSECURITY_HEADER_METRICS_OK = 0,
+    NGX_MODSECURITY_HEADER_METRICS_LIMIT = 1
+} ngx_http_modsecurity_header_metrics_result_t;
+
+/* Keep malformed entries distinct from the aggregate resource limits. */
+static ngx_inline ngx_http_modsecurity_header_metrics_result_t
+ngx_http_modsecurity_header_metrics_checked(ngx_list_t *headers,
     size_t *count, size_t *bytes)
 {
     ngx_list_part_t *part;
@@ -172,7 +177,7 @@ ngx_http_modsecurity_header_metrics(ngx_list_t *headers,
     ngx_uint_t index;
 
     if (headers == NULL || count == NULL || bytes == NULL) {
-        return NGX_ERROR;
+        return NGX_MODSECURITY_HEADER_METRICS_INVALID;
     }
     *count = 0U;
     *bytes = 0U;
@@ -180,28 +185,45 @@ ngx_http_modsecurity_header_metrics(ngx_list_t *headers,
     data = part->elts;
     index = 0U;
     for (;;) {
+        if (part->nelts > 0U && data == NULL) {
+            return NGX_MODSECURITY_HEADER_METRICS_INVALID;
+        }
         if (index >= part->nelts) {
             if (part->next == NULL) {
-                return NGX_OK;
+                return NGX_MODSECURITY_HEADER_METRICS_OK;
             }
             part = part->next;
             data = part->elts;
             index = 0U;
             continue;
         }
-        if (data[index].key.len == 0U ||
+        if (data[index].key.data == NULL ||
+            (data[index].value.len > 0U && data[index].value.data == NULL) ||
+            data[index].key.len == 0U ||
             data[index].key.len > MSCONNECTOR_MAX_HEADER_NAME_LENGTH ||
-            data[index].value.len > MSCONNECTOR_MAX_HEADER_VALUE_LENGTH ||
-            *count >= MSCONNECTOR_MAX_HEADER_COUNT ||
+            data[index].value.len > MSCONNECTOR_MAX_HEADER_VALUE_LENGTH) {
+            return NGX_MODSECURITY_HEADER_METRICS_INVALID;
+        }
+        if (*count >= MSCONNECTOR_MAX_HEADER_COUNT ||
             data[index].key.len > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES - *bytes ||
             data[index].value.len > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES - *bytes -
                 data[index].key.len) {
-            return NGX_ERROR;
+            return NGX_MODSECURITY_HEADER_METRICS_LIMIT;
         }
         ++*count;
         *bytes += data[index].key.len + data[index].value.len;
         ++index;
     }
+}
+
+
+/* Existing request/response callers retain their binary validation result. */
+static ngx_inline ngx_int_t
+ngx_http_modsecurity_header_metrics(ngx_list_t *headers,
+    size_t *count, size_t *bytes)
+{
+    return ngx_http_modsecurity_header_metrics_checked(headers, count, bytes) ==
+        NGX_MODSECURITY_HEADER_METRICS_OK ? NGX_OK : NGX_ERROR;
 }
 
 

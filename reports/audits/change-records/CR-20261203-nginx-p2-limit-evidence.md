@@ -12,15 +12,15 @@
 
 ## Motivation and problem statement
 
-Native NGINX request-body events lacked the Engine retained byte count and the observed ProcessPartial result.
+Native NGINX request-body events lacked the Engine retained byte count and the observed ProcessPartial result. Aggregate H1 request-header rejection used an internal error response.
 
 ## Acceptance criteria
 
-Record one native P2 completion with offered and retained counts. An actual Engine Reject keeps its existing client status and one rejection event. The lifecycle retains exactly one transaction cleanup.
+Record one native P2 completion with offered and retained counts. An actual Engine Reject keeps its existing client status and one rejection event. The lifecycle retains exactly one transaction cleanup. H1 requests at the header count and byte limits are admitted. A request over either aggregate limit returns HTTP 431.
 
 ## Implementation decision and rationale
 
-Query the Engine retained length after P2 processing. Record the observed append return and count. Emit a bounded completion event through the existing optional sink. Keep the existing terminal error event as the rejection entry.
+Query the Engine retained length after P2 processing. Record the observed append return and count. Emit a bounded completion event through the existing optional sink. Keep the existing terminal error event as the rejection entry. Distinguish invalid headers from aggregate H1 overflow before mapping the header list.
 
 ## Changed files
 
@@ -28,7 +28,7 @@ Query the Engine retained length after P2 processing. Record the observed append
 
 ## Commands executed
 
-The native `check-nginx-c17` compiler check and development module link passed. Three isolated H1 requests and their valid controls passed on the development module source at `f5fde830`.
+The native `check-nginx-c17` compiler check and development module link passed. Three isolated H1 requests and their valid controls passed on the development module source at `f5fde830`. The four native H1 header limits and a control passed on the development module source at `32200f22`.
 
 ## Security impact
 
@@ -36,11 +36,11 @@ Observations contain bounded counts and the existing redacted request metadata. 
 
 ## Runtime evidence
 
-With a 16-byte Engine limit, 16 bytes returned HTTP 200 and retained 16 bytes. A 17-byte Reject returned HTTP 403, emitted one rejection event and did not reach the origin. A 17-byte ProcessPartial returned HTTP 200 and retained a 16-byte prefix. Each case had a successful control and verified cleanup.
+With a 16-byte Engine limit, 16 bytes returned HTTP 200 and retained 16 bytes. A 17-byte Reject returned HTTP 403, emitted one rejection event and did not reach the origin. A 17-byte ProcessPartial returned HTTP 200 and retained a 16-byte prefix. Each case had a successful control and verified cleanup. Requests at 256 fields and 65,536 name/value bytes returned HTTP 200. Requests at 257 fields and 65,537 name/value bytes returned HTTP 431. Each header case emitted one cleanup.
 
 ## Known limitations
 
-Native NGINX P2 starts after the host collects the request body. Framework catalog admission and canonical runtime evidence require the P2 runner and an exact pinned build.
+Native NGINX P2 starts after the host collects the request body. Framework catalog admission and canonical runtime evidence require the bound H1 runners and an exact pinned build.
 
 ## Remaining risks
 
