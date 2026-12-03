@@ -12,12 +12,19 @@ typedef struct MsShimTransaction MsShimTransaction;
 
 MsShimEngine *msc_shim_engine_new(void);
 void msc_shim_engine_free(MsShimEngine *engine);
-MsShimRules *msc_shim_rules_load(MsShimEngine *engine, const char *path, char *error, size_t error_len);
+MsShimRules *msc_shim_rules_new(void);
+int msc_shim_rules_add_file(MsShimRules *rules, const char *path, char *error, size_t error_len);
+int msc_shim_rules_add_inline(MsShimRules *rules, const char *source, char *error, size_t error_len);
 void msc_shim_rules_free(MsShimRules *rules);
-MsShimTransaction *msc_shim_transaction_new(MsShimEngine *engine, MsShimRules *rules);
+MsShimTransaction *msc_shim_transaction_new(MsShimEngine *engine, MsShimRules *rules, const char *id);
 void msc_shim_transaction_free(MsShimTransaction *transaction);
-int msc_shim_process_connection(MsShimTransaction *transaction, const char *client_ip);
-int msc_shim_process_uri(MsShimTransaction *transaction, const char *uri, const char *protocol, const char *http_version);
+int msc_shim_process_connection(
+    MsShimTransaction *transaction,
+    const char *client_ip,
+    int client_port,
+    const char *server_ip,
+    int server_port);
+int msc_shim_process_uri(MsShimTransaction *transaction, const char *uri, const char *method, const char *http_version);
 int msc_shim_add_request_header(MsShimTransaction *transaction, const char *name, const char *value);
 int msc_shim_process_request_headers(MsShimTransaction *transaction);
 int msc_shim_append_request_body(MsShimTransaction *transaction, const uint8_t *data, size_t len);

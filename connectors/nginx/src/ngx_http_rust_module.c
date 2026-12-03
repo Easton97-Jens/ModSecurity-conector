@@ -10,7 +10,12 @@ extern MscRustEngine *msc_rust_engine_new(const char *rules_path);
 extern void msc_rust_engine_free(MscRustEngine *engine);
 extern MsShimTransaction *msc_rust_transaction_new(MscRustEngine *engine, const char *id);
 extern void msc_rust_transaction_free(MsShimTransaction *transaction);
-extern int msc_rust_process_connection(MsShimTransaction *transaction, const char *client_ip);
+extern int msc_rust_process_connection(
+    MsShimTransaction *transaction,
+    const char *client_ip,
+    int client_port,
+    const char *server_ip,
+    int server_port);
 extern int msc_rust_process_uri(MsShimTransaction *transaction, const char *uri, const char *protocol, const char *http_version);
 extern int msc_rust_add_request_header(MsShimTransaction *transaction, const char *name, const char *value);
 extern int msc_rust_process_request_headers(MsShimTransaction *transaction);
@@ -30,6 +35,7 @@ typedef struct {
 } nginx_rust_location_conf;
 
 static ngx_int_t ngx_http_rust_waf_handler(ngx_http_request_t *request);
+static const char *ngx_http_rust_http_version(ngx_http_request_t *request);
 static void *ngx_http_rust_create_main_conf(ngx_conf_t *conf);
 static char *ngx_http_rust_init_rules(ngx_conf_t *conf, ngx_command_t *command, void *mconfig);
 static void *ngx_http_rust_create_loc_conf(ngx_conf_t *conf);
@@ -126,6 +132,38 @@ static char *ngx_http_rust_init_rules(ngx_conf_t *conf, ngx_command_t *command, 
     return NGX_CONF_OK;
 }
 
+static const char *ngx_http_rust_http_version(ngx_http_request_t *request) {
+    switch (request->http_version) {
+    case NGX_HTTP_VERSION_9:
+        return "0.9";
+    case NGX_HTTP_VERSION_10:
+        return "1.0";
+    case NGX_HTTP_VERSION_11:
+        return "1.1";
+#if defined(nginx_version) && nginx_version >= 1009005
+    case NGX_HTTP_VERSION_20:
+        return "2.0";
+#endif
+#if defined(NGX_HTTP_VERSION_30)
+    case NGX_HTTP_VERSION_30:
+        return "3.0";
+#endif
+    default:
+        if (request->http_protocol.len > 5 &&
+            ngx_strncmp(request->http_protocol.data, "HTTP/", 5) == 0) {
+            size_t len = request->http_protocol.len - 5;
+            u_char *version = ngx_pnalloc(request->pool, len + 1);
+            if (version == NULL) {
+                return NULL;
+            }
+            ngx_memcpy(version, request->http_protocol.data + 5, len);
+            version[len] = '\0';
+            return (const char *)version;
+        }
+        return "1.0";
+    }
+}
+
 static ngx_int_t ngx_http_rust_waf_handler(ngx_http_request_t *request) {
     nginx_rust_main_conf *main_conf =
         ngx_http_get_module_main_conf(request, ngx_http_rust_module);
@@ -139,19 +177,44 @@ static ngx_int_t ngx_http_rust_waf_handler(ngx_http_request_t *request) {
     if (transaction == NULL) {
         return NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
-    char client_ip[INET6_ADDRSTRLEN];
-    ngx_str_t client = request->connection->addr_text;
-    ngx_snprintf((u_char *)client_ip, sizeof(client_ip), "%*s",
-        (int)client.len, client.data);
-    if (msc_rust_process_connection(transaction, client_ip) < 0) {
+    ngx_connection_t *connection = request->connection;
+    if (connection->sockaddr == NULL || connection->local_sockaddr == NULL) {
         msc_rust_transaction_free(transaction);
         return NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
-    char uri[4097];
-    ngx_snprintf((u_char *)uri, sizeof(uri), "%*s",
-        (int)request->unparsed_uri.len, request->unparsed_uri.data);
-    if (msc_rust_process_uri(transaction, uri, "http",
-            request->http_protocol.len > 0 ? "HTTP/1.1" : "HTTP/1.1") < 0) {
+    char client_ip[INET6_ADDRSTRLEN];
+    ngx_str_t client = connection->addr_text;
+    ngx_snprintf((u_char *)client_ip, sizeof(client_ip), "%*s",
+        (int)client.len, client.data);
+    u_char server_address[NGX_SOCKADDR_STRLEN];
+    ngx_str_t server = { NGX_SOCKADDR_STRLEN, server_address };
+    if (ngx_connection_local_sockaddr(connection, &server, 0) != NGX_OK) {
+        msc_rust_transaction_free(transaction);
+        return NGX_HTTP_INTERNAL_SERVER_ERROR;
+    }
+    char server_ip[INET6_ADDRSTRLEN];
+    ngx_snprintf((u_char *)server_ip, sizeof(server_ip), "%*s",
+        (int)server.len, server.data);
+    int client_port = ngx_inet_get_port(connection->sockaddr);
+    int server_port = ngx_inet_get_port(connection->local_sockaddr);
+    if (msc_rust_process_connection(
+            transaction, client_ip, client_port, server_ip, server_port) < 0) {
+        msc_rust_transaction_free(transaction);
+        return NGX_HTTP_INTERNAL_SERVER_ERROR;
+    }
+    u_char *uri = ngx_pnalloc(request->pool, request->unparsed_uri.len + 1);
+    u_char *method = ngx_pnalloc(request->pool, request->method_name.len + 1);
+    const char *http_version = ngx_http_rust_http_version(request);
+    if (uri == NULL || method == NULL || http_version == NULL) {
+        msc_rust_transaction_free(transaction);
+        return NGX_HTTP_INTERNAL_SERVER_ERROR;
+    }
+    ngx_memcpy(uri, request->unparsed_uri.data, request->unparsed_uri.len);
+    uri[request->unparsed_uri.len] = '\0';
+    ngx_memcpy(method, request->method_name.data, request->method_name.len);
+    method[request->method_name.len] = '\0';
+    if (msc_rust_process_uri(transaction, (const char *)uri, (const char *)method,
+            http_version) < 0) {
         msc_rust_transaction_free(transaction);
         return NGX_HTTP_INTERNAL_SERVER_ERROR;
     }

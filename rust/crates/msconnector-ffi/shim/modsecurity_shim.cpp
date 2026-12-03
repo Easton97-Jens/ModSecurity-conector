@@ -21,13 +21,22 @@ void msc_shim_engine_free(MsShimEngine *engine) {
     delete engine;
 }
 
-MsShimRules *msc_shim_rules_load(MsShimEngine *engine, const char *path, char *error, size_t error_len) {
-    if (!engine || !path) return nullptr;
-    auto *rules = new modsecurity::RulesSet();
-    if (rules->loadFromUri(path) >= 0) return new MsShimRules{rules};
+MsShimRules *msc_shim_rules_new(void) {
+    return new MsShimRules{new modsecurity::RulesSet()};
+}
+
+int msc_shim_rules_add_file(MsShimRules *rules, const char *path, char *error, size_t error_len) {
+    if (!rules || !path) return 0;
+    if (rules->rules->loadFromUri(path) >= 0) return 1;
     if (error && error_len > 0) std::snprintf(error, error_len, "libmodsecurity rules load failed");
-    delete rules;
-    return nullptr;
+    return 0;
+}
+
+int msc_shim_rules_add_inline(MsShimRules *rules, const char *source, char *error, size_t error_len) {
+    if (!rules || !source) return 0;
+    if (rules->rules->load(source) >= 0) return 1;
+    if (error && error_len > 0) std::snprintf(error, error_len, "libmodsecurity inline rules load failed");
+    return 0;
 }
 
 void msc_shim_rules_free(MsShimRules *rules) {
@@ -36,9 +45,9 @@ void msc_shim_rules_free(MsShimRules *rules) {
     delete rules;
 }
 
-MsShimTransaction *msc_shim_transaction_new(MsShimEngine *engine, MsShimRules *rules) {
-    if (!engine || !rules) return nullptr;
-    auto *transaction = new modsecurity::Transaction(engine->engine, rules->rules, nullptr);
+MsShimTransaction *msc_shim_transaction_new(MsShimEngine *engine, MsShimRules *rules, const char *id) {
+    if (!engine || !rules || !id) return nullptr;
+    auto *transaction = new modsecurity::Transaction(engine->engine, rules->rules, id, nullptr);
     return new MsShimTransaction{transaction};
 }
 
@@ -48,16 +57,26 @@ void msc_shim_transaction_free(MsShimTransaction *transaction) {
     delete transaction;
 }
 
-int msc_shim_process_connection(MsShimTransaction *transaction, const char *client_ip) {
-    if (!transaction) return -1;
-    return transaction->transaction->processConnection(client_ip ? client_ip : "127.0.0.1", 0, "127.0.0.1", 80);
+int msc_shim_process_connection(
+    MsShimTransaction *transaction,
+    const char *client_ip,
+    int client_port,
+    const char *server_ip,
+    int server_port) {
+    if (!transaction || !client_ip || !server_ip ||
+        client_port < 0 || client_port > 65535 ||
+        server_port < 0 || server_port > 65535) {
+        return -1;
+    }
+    return transaction->transaction->processConnection(
+        client_ip, client_port, server_ip, server_port);
 }
 
-int msc_shim_process_uri(MsShimTransaction *transaction, const char *uri, const char *protocol, const char *http_version) {
-    if (!transaction || !uri) return -1;
+int msc_shim_process_uri(MsShimTransaction *transaction, const char *uri, const char *method, const char *http_version) {
+    if (!transaction || !uri || !method) return -1;
     return transaction->transaction->processURI(
         uri,
-        protocol ? protocol : "http",
+        method,
         http_version ? http_version : "1.1");
 }
 

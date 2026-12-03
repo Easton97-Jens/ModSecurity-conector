@@ -9,9 +9,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build_server(true)
         .build_client(false)
         .compile_protos(
-            &[
-                format!("{root}/api/envoy/service/ext_proc/v3/external_processor.proto"),
-            ],
+            &[format!(
+                "{root}/api/envoy/service/ext_proc/v3/external_processor.proto"
+            )],
             &[
                 format!("{root}/api"),
                 format!("{root}/bazel-bin"),

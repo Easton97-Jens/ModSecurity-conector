@@ -4,6 +4,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 const MAGIC: &[u8; 4] = b"MSE1";
 const VERSION: u8 = 1;
@@ -16,6 +17,8 @@ const RESPONSE_EOS: u8 = 6;
 const FINISH: u8 = 8;
 const DESTROY: u8 = 9;
 const RESULT: u8 = 128;
+
+static NEXT_TRANSACTION_ID: AtomicU64 = AtomicU64::new(1);
 
 fn read_exact(stream: &mut UnixStream, len: usize) -> std::io::Result<Vec<u8>> {
     let mut bytes = vec![0u8; len];
@@ -77,37 +80,72 @@ fn read_text(payload: &[u8], offset: &mut usize) -> Option<String> {
     Some(text)
 }
 
-fn parse_begin(payload: &[u8]) -> Option<(String, String, String, Vec<(String, String)>)> {
+fn parse_begin(
+    payload: &[u8],
+) -> Option<(
+    String,
+    String,
+    String,
+    String,
+    u16,
+    String,
+    u16,
+    Vec<(String, String)>,
+)> {
     let mut offset = 0;
-    let _method = read_text(payload, &mut offset)?;
+    let method = read_text(payload, &mut offset)?;
     let uri = read_text(payload, &mut offset)?;
     let http_version = read_text(payload, &mut offset)?;
     let _hostname = read_text(payload, &mut offset)?;
     let client_address = read_text(payload, &mut offset)?;
-    let _client_port = read_u16(payload, &mut offset)?;
-    let _server_address = read_text(payload, &mut offset)?;
-    let _server_port = read_u16(payload, &mut offset)?;
+    let client_port = read_u16(payload, &mut offset)?;
+    let server_address = read_text(payload, &mut offset)?;
+    let server_port = read_u16(payload, &mut offset)?;
     let _host_request_id = read_text(payload, &mut offset)?;
     let header_count = read_u16(payload, &mut offset)? as usize;
-    let mut headers = Vec::new();
-    for _ in 0..header_count.min(128) {
+    if header_count > 128 {
+        return None;
+    }
+    let mut headers = Vec::with_capacity(header_count);
+    for _ in 0..header_count {
         let name = read_text(payload, &mut offset)?;
         let value = read_text(payload, &mut offset)?;
         headers.push((name, value));
     }
-    Some((uri, http_version, client_address, headers))
+    if offset != payload.len() {
+        return None;
+    }
+    Some((
+        method,
+        uri,
+        http_version,
+        client_address,
+        client_port,
+        server_address,
+        server_port,
+        headers,
+    ))
 }
 
 fn parse_response_headers(payload: &[u8]) -> Option<(u16, Vec<(String, String)>)> {
     let mut offset = 0;
     let status = read_u16(payload, &mut offset)?;
+    if !(100..=599).contains(&status) {
+        return None;
+    }
     let _http_version = read_text(payload, &mut offset)?;
     let header_count = read_u16(payload, &mut offset)? as usize;
-    let mut headers = Vec::new();
-    for _ in 0..header_count.min(128) {
+    if header_count > 128 {
+        return None;
+    }
+    let mut headers = Vec::with_capacity(header_count);
+    for _ in 0..header_count {
         let name = read_text(payload, &mut offset)?;
         let value = read_text(payload, &mut offset)?;
         headers.push((name, value));
+    }
+    if offset != payload.len() {
+        return None;
     }
     Some((status, headers))
 }
@@ -123,6 +161,70 @@ fn result_payload(status: u16, action: u8, phase: u8, flags: u16) -> Vec<u8> {
     payload
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn append_text(payload: &mut Vec<u8>, value: &str) {
+        payload.extend_from_slice(&(value.len() as u16).to_be_bytes());
+        payload.extend_from_slice(value.as_bytes());
+    }
+
+    fn begin_payload(header_count: u16) -> Vec<u8> {
+        let mut payload = Vec::new();
+        append_text(&mut payload, "POST");
+        append_text(&mut payload, "/inspect");
+        append_text(&mut payload, "HTTP/1.1");
+        append_text(&mut payload, "example.test");
+        append_text(&mut payload, "192.0.2.15");
+        payload.extend_from_slice(&54321u16.to_be_bytes());
+        append_text(&mut payload, "198.51.100.20");
+        payload.extend_from_slice(&8443u16.to_be_bytes());
+        append_text(&mut payload, "host-request-1");
+        payload.extend_from_slice(&header_count.to_be_bytes());
+        payload
+    }
+
+    #[test]
+    fn begin_parser_preserves_method_and_both_host_endpoints() {
+        let mut payload = begin_payload(1);
+        append_text(&mut payload, "x-test");
+        append_text(&mut payload, "value");
+
+        let parsed = parse_begin(&payload).unwrap();
+        assert_eq!(parsed.0, "POST");
+        assert_eq!(parsed.1, "/inspect");
+        assert_eq!(parsed.2, "HTTP/1.1");
+        assert_eq!(parsed.3, "192.0.2.15");
+        assert_eq!(parsed.4, 54321);
+        assert_eq!(parsed.5, "198.51.100.20");
+        assert_eq!(parsed.6, 8443);
+        assert_eq!(parsed.7, vec![("x-test".to_owned(), "value".to_owned())]);
+    }
+
+    #[test]
+    fn begin_parser_rejects_trailing_bytes_and_excess_headers() {
+        let mut trailing = begin_payload(0);
+        trailing.push(0);
+        assert!(parse_begin(&trailing).is_none());
+
+        let excessive_headers = begin_payload(129);
+        assert!(parse_begin(&excessive_headers).is_none());
+    }
+
+    #[test]
+    fn response_header_parser_rejects_invalid_status_and_trailing_bytes() {
+        let mut payload = 99u16.to_be_bytes().to_vec();
+        append_text(&mut payload, "HTTP/1.1");
+        payload.extend_from_slice(&0u16.to_be_bytes());
+        assert!(parse_response_headers(&payload).is_none());
+
+        payload[0..2].copy_from_slice(&200u16.to_be_bytes());
+        payload.push(0);
+        assert!(parse_response_headers(&payload).is_none());
+    }
+}
+
 fn handle_connection(mut stream: UnixStream, engine: &Engine, rules: &msconnector_ffi::Rules) {
     let mut transaction: Option<Transaction> = None;
     let mut begun = false;
@@ -133,22 +235,44 @@ fn handle_connection(mut stream: UnixStream, engine: &Engine, rules: &msconnecto
         };
         match opcode {
             BEGIN if !begun => {
-                let Some((uri, http_version, client_address, headers)) = parse_begin(&payload)
+                let Some((
+                    method,
+                    uri,
+                    http_version,
+                    client_address,
+                    client_port,
+                    server_address,
+                    server_port,
+                    headers,
+                )) = parse_begin(&payload)
                 else {
                     let _ = write_frame(&mut stream, RESULT, &result_payload(400, 2, 1, 0));
                     break;
                 };
-                let id = format!("traefik-{}", std::process::id());
+                let id = format!(
+                    "traefik-{}-{}",
+                    std::process::id(),
+                    NEXT_TRANSACTION_ID.fetch_add(1, Ordering::Relaxed)
+                );
                 let Some(mut tx) = Transaction::new(engine, rules, id) else {
                     let _ = write_frame(&mut stream, RESULT, &result_payload(500, 2, 1, 0));
                     break;
                 };
-                let _ = tx.process_connection(&client_address);
-                let _ = tx.process_uri(&uri, "http", &http_version);
-                for (name, value) in headers {
-                    let _ = tx.add_request_header(&name, &value);
+                let processing_succeeded = tx.process_connection(
+                    &client_address,
+                    client_port,
+                    &server_address,
+                    server_port,
+                ) == 1
+                    && tx.process_uri(&uri, &method, &http_version) == 1
+                    && headers
+                        .into_iter()
+                        .all(|(name, value)| tx.add_request_header(&name, &value) == 1)
+                    && tx.process_request_headers() == 1;
+                if !processing_succeeded {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(500, 2, 1, 0));
+                    break;
                 }
-                let _status = tx.process_request_headers();
                 let disruptive = tx.disruptive_status();
                 begun = true;
                 transaction = Some(tx);
@@ -157,82 +281,115 @@ fn handle_connection(mut stream: UnixStream, engine: &Engine, rules: &msconnecto
                 let _ = write_frame(&mut stream, RESULT, &result_payload(status, action, 1, 0));
             }
             REQUEST_CHUNK => {
-                if let Some(tx) = transaction.as_mut() {
-                    let _status = tx.append_request_body(&payload);
-                    let disruptive = tx.disruptive_status();
-                    let action = if disruptive >= 400 { 2 } else { 0 };
-                    let status = if disruptive >= 100 { disruptive } else { 200 };
-                    let _ = write_frame(&mut stream, RESULT, &result_payload(status, action, 2, 0));
-                    let _ = status;
+                let Some(tx) = transaction.as_mut() else {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(400, 2, 2, 0));
+                    break;
+                };
+                if tx.append_request_body(&payload) != 1 {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(500, 2, 2, 0));
+                    break;
                 }
+                let disruptive = tx.disruptive_status();
+                let action = if disruptive >= 400 { 2 } else { 0 };
+                let status = if disruptive >= 100 { disruptive } else { 200 };
+                let _ = write_frame(&mut stream, RESULT, &result_payload(status, action, 2, 0));
             }
             REQUEST_EOS => {
-                if let Some(tx) = transaction.as_mut() {
-                    let result = tx.finish_request_body();
-                    let disruptive = tx.disruptive_status();
-                    let action = if disruptive >= 400 { 2 } else { 0 };
-                    let status = if disruptive >= 100 { disruptive } else { 200 };
-                    let flags = if result >= 0 { 1 << 2 } else { 0 };
-                    let _ = write_frame(
-                        &mut stream,
-                        RESULT,
-                        &result_payload(status, action, 2, flags),
-                    );
+                let Some(tx) = transaction.as_mut() else {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(400, 2, 2, 0));
+                    break;
+                };
+                if tx.finish_request_body() != 1 {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(500, 2, 2, 0));
+                    break;
                 }
+                let disruptive = tx.disruptive_status();
+                let action = if disruptive >= 400 { 2 } else { 0 };
+                let status = if disruptive >= 100 { disruptive } else { 200 };
+                let _ = write_frame(
+                    &mut stream,
+                    RESULT,
+                    &result_payload(status, action, 2, 1 << 2),
+                );
             }
             RESPONSE_HEADERS => {
-                if let Some(tx) = transaction.as_mut() {
-                    if let Some((status, headers)) = parse_response_headers(&payload) {
-                        for (name, value) in headers {
-                            let _ = tx.add_response_header(&name, &value);
-                        }
-                        let result = tx.process_response_headers(status);
-                        let disruptive = tx.disruptive_status();
-                        let action = if disruptive >= 400 { 2 } else { 0 };
-                        let status = if disruptive >= 100 {
-                            disruptive
-                        } else {
-                            status
-                        };
-                        let flags = if result >= 0 { 1 << 3 } else { 0 };
-                        let _ = write_frame(
-                            &mut stream,
-                            RESULT,
-                            &result_payload(status, action, 3, flags),
-                        );
-                    }
+                let Some((status, headers)) = parse_response_headers(&payload) else {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(400, 2, 3, 0));
+                    break;
+                };
+                let Some(tx) = transaction.as_mut() else {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(400, 2, 3, 0));
+                    break;
+                };
+                let headers_succeeded = headers
+                    .into_iter()
+                    .all(|(name, value)| tx.add_response_header(&name, &value) == 1);
+                let result = if headers_succeeded {
+                    tx.process_response_headers(status)
+                } else {
+                    -1
+                };
+                if result != 1 {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(500, 2, 3, 0));
+                    break;
                 }
+                let disruptive = tx.disruptive_status();
+                let action = if disruptive >= 400 { 2 } else { 0 };
+                let status = if disruptive >= 100 {
+                    disruptive
+                } else {
+                    status
+                };
+                let _ = write_frame(
+                    &mut stream,
+                    RESULT,
+                    &result_payload(status, action, 3, 1 << 3),
+                );
             }
             RESPONSE_CHUNK => {
-                if let Some(tx) = transaction.as_mut() {
-                    let result = tx.append_response_body(&payload);
-                    let disruptive = tx.disruptive_status();
-                    let action = if disruptive >= 400 { 2 } else { 0 };
-                    let status = if disruptive >= 100 { disruptive } else { 200 };
-                    let _ = write_frame(
-                        &mut stream,
-                        RESULT,
-                        &result_payload(status, action, 4, if result >= 0 { 1 << 4 } else { 0 }),
-                    );
+                let Some(tx) = transaction.as_mut() else {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(400, 2, 4, 0));
+                    break;
+                };
+                if tx.append_response_body(&payload) != 1 {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(500, 2, 4, 0));
+                    break;
                 }
+                let disruptive = tx.disruptive_status();
+                let action = if disruptive >= 400 { 2 } else { 0 };
+                let status = if disruptive >= 100 { disruptive } else { 200 };
+                let _ = write_frame(
+                    &mut stream,
+                    RESULT,
+                    &result_payload(status, action, 4, 1 << 4),
+                );
             }
             RESPONSE_EOS => {
-                if let Some(tx) = transaction.as_mut() {
-                    let result = tx.finish_response_body();
-                    let disruptive = tx.disruptive_status();
-                    let action = if disruptive >= 400 { 2 } else { 0 };
-                    let status = if disruptive >= 100 { disruptive } else { 200 };
-                    let flags = if result >= 0 { 1 << 4 } else { 0 };
-                    let _ = write_frame(
-                        &mut stream,
-                        RESULT,
-                        &result_payload(status, action, 4, flags),
-                    );
+                let Some(tx) = transaction.as_mut() else {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(400, 2, 4, 0));
+                    break;
+                };
+                if tx.finish_response_body() != 1 {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(500, 2, 4, 0));
+                    break;
                 }
+                let disruptive = tx.disruptive_status();
+                let action = if disruptive >= 400 { 2 } else { 0 };
+                let status = if disruptive >= 100 { disruptive } else { 200 };
+                let _ = write_frame(
+                    &mut stream,
+                    RESULT,
+                    &result_payload(status, action, 4, 1 << 4),
+                );
             }
             FINISH => {
-                if let Some(tx) = transaction.as_mut() {
-                    let _ = tx.process_logging();
+                let Some(tx) = transaction.as_mut() else {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(400, 2, 4, 0));
+                    break;
+                };
+                if tx.process_logging() != 1 {
+                    let _ = write_frame(&mut stream, RESULT, &result_payload(500, 2, 4, 0));
+                    break;
                 }
                 let _ = write_frame(&mut stream, RESULT, &result_payload(200, 0, 4, 1 << 5));
             }

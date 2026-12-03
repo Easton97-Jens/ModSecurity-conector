@@ -199,6 +199,9 @@ compile_common "$REPO_ROOT/connectors/profile_registry.c" "$PROFILE_REGISTRY_OBJ
     -L "$MODSECURITY_LIB_DIR" \
     "-Wl,-rpath,$MODSECURITY_LIB_DIR" \
     -lmodsecurity \
+    -L "$REPO_ROOT/rust/target/debug" \
+    "-Wl,-rpath,$REPO_ROOT/rust/target/debug" \
+    -lmsconnector_host_api \
     -o "$MODULE_DIR/mod_msconnector.so"
 
 {

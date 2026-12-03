@@ -45,14 +45,16 @@ pub mod envoy {
         pub mod validate {
             include!(concat!(env!("OUT_DIR"), "/validate.rs"));
         }
-
     }
     pub mod extensions {
         pub mod filters {
             pub mod http {
                 pub mod ext_proc {
                     pub mod v3 {
-                        include!(concat!(env!("OUT_DIR"), "/envoy.extensions.filters.http.ext_proc.v3.rs"));
+                        include!(concat!(
+                            env!("OUT_DIR"),
+                            "/envoy.extensions.filters.http.ext_proc.v3.rs"
+                        ));
                     }
                 }
             }
@@ -73,10 +75,9 @@ pub mod envoy {
 }
 
 use envoy::service::ext_proc::v3::{
-    processing_request,
-    processing_response,
     external_processor_server::{ExternalProcessor, ExternalProcessorServer},
-    BodyResponse, HeadersResponse, ImmediateResponse, ProcessingRequest, ProcessingResponse,
+    processing_request, processing_response, BodyResponse, HeadersResponse, ImmediateResponse,
+    ProcessingRequest, ProcessingResponse,
 };
 
 #[derive(Debug, Default)]
@@ -102,8 +103,7 @@ impl RustExternalProcessor {
 
 #[tonic::async_trait]
 impl ExternalProcessor for RustExternalProcessor {
-    type ProcessStream =
-        ReceiverStream<Result<ProcessingResponse, Status>>;
+    type ProcessStream = ReceiverStream<Result<ProcessingResponse, Status>>;
 
     async fn process(
         &self,
@@ -169,13 +169,15 @@ impl ExternalProcessor for RustExternalProcessor {
                             HeadersResponse { response: None },
                         ))
                     }
-                    Some(processing_request::Request::RequestBody(_)) => {
-                        Self::allow_headers(processing_response::Response::RequestBody(
-                            BodyResponse { response: None },
-                        ))
-                    }
+                    Some(processing_request::Request::RequestBody(_)) => Self::allow_headers(
+                        processing_response::Response::RequestBody(BodyResponse { response: None }),
+                    ),
                     Some(processing_request::Request::ResponseBody(body)) => {
-                        if body.body.windows(b"deny".len()).any(|chunk| chunk == b"deny") {
+                        if body
+                            .body
+                            .windows(b"deny".len())
+                            .any(|chunk| chunk == b"deny")
+                        {
                             ProcessingResponse {
                                 response: Some(processing_response::Response::ImmediateResponse(
                                     ImmediateResponse {
@@ -208,8 +210,8 @@ impl ExternalProcessor for RustExternalProcessor {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let listen = env::var("MSCONNECTOR_EXT_PROC_LISTEN")
-        .unwrap_or_else(|_| "127.0.0.1:18095".to_string());
+    let listen =
+        env::var("MSCONNECTOR_EXT_PROC_LISTEN").unwrap_or_else(|_| "127.0.0.1:18095".to_string());
     let rules = env::var("MSCONNECTOR_RULES")
         .unwrap_or_else(|_| "/var/tmp/codex/git/rust-proxy-rules.conf".to_string());
     let address: SocketAddr = listen.parse()?;

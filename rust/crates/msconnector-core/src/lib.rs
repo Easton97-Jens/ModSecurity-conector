@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+pub mod config;
+pub use config::{path_has_parent_reference, BodyMode, ConfigError, Phase4Mode, RuntimeConfig};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     P1,

@@ -1,7 +1,18 @@
+use msconnector_core::RuntimeConfig;
 use msconnector_ffi::{Engine, Rules, Transaction};
-use std::ffi::{c_char, CStr};
+use std::ffi::{c_char, c_int, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
+
+fn c_string_to_string(value: *const c_char) -> Option<String> {
+    if value.is_null() {
+        return None;
+    }
+    unsafe { CStr::from_ptr(value) }
+        .to_str()
+        .ok()
+        .map(str::to_owned)
+}
 
 #[repr(C)]
 pub struct MscRustEngine {
@@ -15,9 +26,12 @@ pub extern "C" fn msc_rust_engine_new(rules_path: *const c_char) -> *mut MscRust
         return ptr::null_mut();
     }
     let result = catch_unwind(AssertUnwindSafe(|| {
-        let path = unsafe { CStr::from_ptr(rules_path) }.to_string_lossy();
+        let path = c_string_to_string(rules_path)?;
+        let mut config = RuntimeConfig::parse_str("host-api", "").ok()?;
+        config.enabled = true;
+        config.rules_file = Some(path);
         let mut engine = Engine::new()?;
-        let rules = engine.load_rules(path.as_ref()).ok()?;
+        let rules = engine.load_configured_rules(&config).ok()??;
         Some(MscRustEngine { engine, rules })
     }));
     match result {
@@ -45,7 +59,7 @@ pub extern "C" fn msc_rust_transaction_new(
     }
     let result = catch_unwind(AssertUnwindSafe(|| {
         let engine = unsafe { &mut *engine };
-        let id = unsafe { CStr::from_ptr(id) }.to_string_lossy().into_owned();
+        let id = c_string_to_string(id)?;
         Transaction::new(&engine.engine, &engine.rules, id)
     }));
     match result {
@@ -67,14 +81,34 @@ pub extern "C" fn msc_rust_transaction_free(transaction: *mut Transaction) {
 pub extern "C" fn msc_rust_process_connection(
     transaction: *mut Transaction,
     client_ip: *const c_char,
+    client_port: c_int,
+    server_ip: *const c_char,
+    server_port: c_int,
 ) -> i32 {
-    if transaction.is_null() || client_ip.is_null() {
+    if transaction.is_null()
+        || client_ip.is_null()
+        || server_ip.is_null()
+        || !(0..=u16::MAX as c_int).contains(&client_port)
+        || !(0..=u16::MAX as c_int).contains(&server_port)
+    {
         return -1;
     }
     catch_unwind(AssertUnwindSafe(|| {
         let transaction = unsafe { &mut *transaction };
-        let client_ip = unsafe { CStr::from_ptr(client_ip) }.to_string_lossy();
-        transaction.process_connection(client_ip.as_ref())
+        let client_ip = match c_string_to_string(client_ip) {
+            Some(value) => value,
+            None => return -1,
+        };
+        let server_ip = match c_string_to_string(server_ip) {
+            Some(value) => value,
+            None => return -1,
+        };
+        transaction.process_connection(
+            &client_ip,
+            client_port as u16,
+            &server_ip,
+            server_port as u16,
+        )
     }))
     .unwrap_or(-1)
 }
@@ -83,30 +117,55 @@ pub extern "C" fn msc_rust_process_connection(
 pub extern "C" fn msc_rust_process_uri(
     transaction: *mut Transaction,
     uri: *const c_char,
-    protocol: *const c_char,
+    method: *const c_char,
     http_version: *const c_char,
 ) -> i32 {
-    if transaction.is_null() || uri.is_null() {
+    if transaction.is_null() || uri.is_null() || method.is_null() {
         return -1;
     }
     catch_unwind(AssertUnwindSafe(|| {
         let transaction = unsafe { &mut *transaction };
-        let uri = unsafe { CStr::from_ptr(uri) }.to_string_lossy();
-        let protocol = if protocol.is_null() {
-            "http"
-        } else {
-            unsafe { CStr::from_ptr(protocol) }
-                .to_str()
-                .unwrap_or("http")
+        let uri = match c_string_to_string(uri) {
+            Some(value) => value,
+            None => return -1,
+        };
+        let method = match c_string_to_string(method) {
+            Some(value) => value,
+            None => return -1,
         };
         let http_version = if http_version.is_null() {
-            "1.1"
+            "1.1".to_owned()
         } else {
-            unsafe { CStr::from_ptr(http_version) }
-                .to_str()
-                .unwrap_or("1.1")
+            match c_string_to_string(http_version) {
+                Some(value) => value,
+                None => return -1,
+            }
         };
-        transaction.process_uri(uri.as_ref(), protocol, http_version)
+        transaction.process_uri(&uri, &method, &http_version)
+    }))
+    .unwrap_or(-1)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn msc_rust_add_request_header(
+    transaction: *mut Transaction,
+    name: *const c_char,
+    value: *const c_char,
+) -> i32 {
+    if transaction.is_null() || name.is_null() || value.is_null() {
+        return -1;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let transaction = unsafe { &mut *transaction };
+        let name = match c_string_to_string(name) {
+            Some(value) => value,
+            None => return -1,
+        };
+        let value = match c_string_to_string(value) {
+            Some(value) => value,
+            None => return -1,
+        };
+        transaction.add_request_header(&name, &value)
     }))
     .unwrap_or(-1)
 }
@@ -115,24 +174,6 @@ pub extern "C" fn msc_rust_process_uri(
 pub extern "C" fn msc_rust_process_request_headers(transaction: *mut Transaction) -> i32 {
     if transaction.is_null() {
         return -1;
-    }
-
-    #[unsafe(no_mangle)]
-    pub extern "C" fn msc_rust_add_request_header(
-        transaction: *mut Transaction,
-        name: *const c_char,
-        value: *const c_char,
-    ) -> i32 {
-        if transaction.is_null() || name.is_null() || value.is_null() {
-            return -1;
-        }
-        catch_unwind(AssertUnwindSafe(|| {
-            let transaction = unsafe { &mut *transaction };
-            let name = unsafe { CStr::from_ptr(name) }.to_string_lossy();
-            let value = unsafe { CStr::from_ptr(value) }.to_string_lossy();
-            transaction.add_request_header(name.as_ref(), value.as_ref())
-        }))
-        .unwrap_or(-1)
     }
     catch_unwind(AssertUnwindSafe(|| {
         unsafe { &mut *transaction }.process_request_headers()
@@ -174,10 +215,106 @@ pub extern "C" fn msc_rust_finish_request_body(transaction: *mut Transaction) ->
 #[unsafe(no_mangle)]
 pub extern "C" fn msc_rust_disruptive_status(transaction: *mut Transaction) -> i32 {
     if transaction.is_null() {
-        return 0;
+        return 500;
     }
     catch_unwind(AssertUnwindSafe(|| {
         unsafe { &mut *transaction }.disruptive_status() as i32
     }))
-    .unwrap_or(0)
+    .unwrap_or(500)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn msc_rust_process_response_headers(
+    transaction: *mut Transaction,
+    status: i32,
+) -> i32 {
+    if transaction.is_null() || !(100..=599).contains(&status) {
+        return -1;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        unsafe { &mut *transaction }.process_response_headers(status as u16)
+    }))
+    .unwrap_or(-1)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn msc_rust_add_response_header(
+    transaction: *mut Transaction,
+    name: *const c_char,
+    value: *const c_char,
+) -> i32 {
+    if transaction.is_null() || name.is_null() || value.is_null() {
+        return -1;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let transaction = unsafe { &mut *transaction };
+        let name = match c_string_to_string(name) {
+            Some(value) => value,
+            None => return -1,
+        };
+        let value = match c_string_to_string(value) {
+            Some(value) => value,
+            None => return -1,
+        };
+        transaction.add_response_header(&name, &value)
+    }))
+    .unwrap_or(-1)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn msc_rust_append_response_body(
+    transaction: *mut Transaction,
+    data: *const u8,
+    len: usize,
+) -> i32 {
+    if transaction.is_null() || (len > 0 && data.is_null()) {
+        return -1;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let bytes = if len == 0 {
+            &[][..]
+        } else {
+            unsafe { std::slice::from_raw_parts(data, len) }
+        };
+        unsafe { &mut *transaction }.append_response_body(bytes)
+    }))
+    .unwrap_or(-1)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn msc_rust_finish_response_body(transaction: *mut Transaction) -> i32 {
+    if transaction.is_null() {
+        return -1;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        unsafe { &mut *transaction }.finish_response_body()
+    }))
+    .unwrap_or(-1)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn msc_rust_process_logging(transaction: *mut Transaction) -> i32 {
+    if transaction.is_null() {
+        return -1;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        unsafe { &mut *transaction }.process_logging()
+    }))
+    .unwrap_or(-1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn c_strings_must_be_valid_utf8() {
+        let bytes = [0xff_u8, 0];
+        assert!(c_string_to_string(bytes.as_ptr().cast()).is_none());
+    }
+
+    #[test]
+    fn null_transaction_status_fails_closed() {
+        assert_eq!(msc_rust_disruptive_status(ptr::null_mut()), 500);
+    }
 }

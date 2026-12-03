@@ -15,7 +15,12 @@ extern MscRustEngine *msc_rust_engine_new(const char *rules_path);
 extern void msc_rust_engine_free(MscRustEngine *engine);
 extern MsShimTransaction *msc_rust_transaction_new(MscRustEngine *engine, const char *id);
 extern void msc_rust_transaction_free(MsShimTransaction *transaction);
-extern int msc_rust_process_connection(MsShimTransaction *transaction, const char *client_ip);
+extern int msc_rust_process_connection(
+    MsShimTransaction *transaction,
+    const char *client_ip,
+    int client_port,
+    const char *server_ip,
+    int server_port);
 extern int msc_rust_process_uri(MsShimTransaction *transaction, const char *uri, const char *protocol, const char *http_version);
 extern int msc_rust_add_request_header(MsShimTransaction *transaction, const char *name, const char *value);
 extern int msc_rust_process_request_headers(MsShimTransaction *transaction);
@@ -102,12 +107,27 @@ static int rust_security_translate(request_rec *request) {
     }
     apr_pool_cleanup_register(request->pool, context, rust_security_cleanup,
         apr_pool_cleanup_null);
-    const char *client_ip = request->connection->client_ip;
-    if (msc_rust_process_connection(context->transaction,
-            client_ip != NULL ? client_ip : "127.0.0.1") < 0 ||
+#if AP_SERVER_MAJORVERSION_NUMBER > 1 && AP_SERVER_MINORVERSION_NUMBER < 3
+    const char *client_ip = request->connection->remote_ip;
+    int client_port = request->connection->remote_addr != NULL
+        ? request->connection->remote_addr->port : 0;
+#else
+    const char *client_ip = request->useragent_ip != NULL
+        ? request->useragent_ip : request->connection->client_ip;
+    int client_port = request->useragent_addr != NULL
+        ? request->useragent_addr->port
+        : (request->connection->client_addr != NULL
+            ? request->connection->client_addr->port : 0);
+#endif
+    const char *server_ip = request->server != NULL
+        ? request->server->server_hostname : NULL;
+    int server_port = request->server != NULL ? (int)request->server->port : 0;
+    if (client_ip == NULL || server_ip == NULL ||
+        msc_rust_process_connection(context->transaction,
+            client_ip, client_port, server_ip, server_port) < 0 ||
         msc_rust_process_uri(context->transaction,
             request->unparsed_uri != NULL ? request->unparsed_uri : "/",
-            "http",
+            request->method,
             request->protocol != NULL ? request->protocol : "HTTP/1.1") < 0) {
         return HTTP_INTERNAL_SERVER_ERROR;
     }
