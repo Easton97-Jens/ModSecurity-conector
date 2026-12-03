@@ -188,7 +188,24 @@ $(SPOA_STARTER_BIN): src/haproxy_spoa_main.c src/haproxy_spoa_agent_starter.c sr
 		src/haproxy_spoa_main.c src/haproxy_spoa_agent_starter.c "$(COMMON_SRC)/intervention.c" "$(COMMON_SRC)/block_statuses.c" "$(COMMON_SRC)/http_status.c" \
 		-o "$@"
 
-$(SPOA_RUNTIME_BIN): FORCE src/haproxy_spop_diagnostic_runtime.c src/haproxy_modsecurity_binding.c src/haproxy_modsecurity_binding.h src/haproxy_modsecurity_mapper.c src/haproxy_modsecurity_mapper.h $(COMMON_SDK_SRCS) $(RESPONSE_COMPANION_SRCS) $(MODSECURITY_BINDING_BIN)
+# The SPOP runtime is one translation unit; these private parts are
+# included by haproxy_spop_diagnostic_runtime.c in this order.
+SPOP_RUNTIME_PARTS := \
+	src/haproxy_spop_runtime_types.h \
+	src/haproxy_spop_runtime_support.h \
+	src/haproxy_spop_runtime_wire.h \
+	src/haproxy_spop_runtime_notify.h \
+	src/haproxy_spop_runtime_frames.h \
+	src/haproxy_spop_runtime_config.h \
+	src/haproxy_spop_runtime_decision_log.h \
+	src/haproxy_spop_runtime_transactions.h \
+	src/haproxy_spop_runtime_production.h \
+	src/haproxy_spop_runtime_owner_queue.h \
+	src/haproxy_spop_runtime_native_bridge.h \
+	src/haproxy_spop_runtime_connections.h \
+	src/haproxy_spop_runtime_agent.h
+
+$(SPOA_RUNTIME_BIN): FORCE src/haproxy_spop_diagnostic_runtime.c $(SPOP_RUNTIME_PARTS) src/haproxy_modsecurity_binding.c src/haproxy_modsecurity_binding.h src/haproxy_modsecurity_mapper.c src/haproxy_modsecurity_mapper.h $(COMMON_SDK_SRCS) $(RESPONSE_COMPANION_SRCS) $(MODSECURITY_BINDING_BIN)
 	@set -eu; \
 	mkdir -p "$(HAPROXY_SPOA_RUNTIME_DIR)"; \
 	. "$(HAPROXY_MODSECURITY_BINDING_DIR)/paths.env"; \
