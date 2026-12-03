@@ -77,7 +77,7 @@ For every non-trivial change:
 
 ## Change Records
 
-Keep dated records from the latest seven UTC calendar days in the checkout. Earlier records belong in Git history and are identified as historical in the archive index. Active test fixtures follow their consuming contracts.
+Archive a Change Record when its last change on `master` is more than seven days old. Preserve its Git revision in the archive index. Files read by active checks keep their paths. See the [report retention rules](../reports/README.md#archiving-after-seven-days).
 
 The [Change Record index](../reports/audits/change-records/README.md#archive-access) identifies the published archive revision for historical pairs.
 

@@ -79,7 +79,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-INDEX"
 source = ".codex/context/index.md"
-sha256 = "940d7cd4ced92328be08c34b1055c5cae6a52977ce91186c34ba73311befeac5"
+sha256 = "4dbe973ce8204b2b42312fe1cf7b096fabebd7dbfe3cc1115f609db0deb5cf81"
 inheritable = true
 
 [[policies]]
