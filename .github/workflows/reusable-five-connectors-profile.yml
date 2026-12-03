@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@1b8a0905ea503240e471d5acece7e90890d4cfdf
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@6cdc21b25e06a3850e65b970afb3a2330d952e59
         with:
-          framework-revision: 1b8a0905ea503240e471d5acece7e90890d4cfdf
+          framework-revision: 6cdc21b25e06a3850e65b970afb3a2330d952e59
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@1b8a0905ea503240e471d5acece7e90890d4cfdf
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@6cdc21b25e06a3850e65b970afb3a2330d952e59
         with:
-          framework-revision: 1b8a0905ea503240e471d5acece7e90890d4cfdf
+          framework-revision: 6cdc21b25e06a3850e65b970afb3a2330d952e59
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@1b8a0905ea503240e471d5acece7e90890d4cfdf
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@6cdc21b25e06a3850e65b970afb3a2330d952e59
         with:
-          framework-revision: 1b8a0905ea503240e471d5acece7e90890d4cfdf
+          framework-revision: 6cdc21b25e06a3850e65b970afb3a2330d952e59

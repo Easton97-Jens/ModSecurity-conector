@@ -45,6 +45,7 @@
 
 #include "msc_filters.h"
 #include "msconnector/config.h"
+#include "msc_config.h"
 #include "msconnector/rule_id.h"
 #include "msconnector/error.h"
 #include "msconnector/phase.h"

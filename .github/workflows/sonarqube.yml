@@ -54,7 +54,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected_framework=1b8a0905ea503240e471d5acece7e90890d4cfdf
+          expected_framework=6cdc21b25e06a3850e65b970afb3a2330d952e59
           declared_framework=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
           actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
           test "$declared_framework" = "$expected_framework"
@@ -80,9 +80,9 @@ jobs:
           EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
         run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
       - name: Validate the pinned Framework and explicit connector context
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@1b8a0905ea503240e471d5acece7e90890d4cfdf
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@6cdc21b25e06a3850e65b970afb3a2330d952e59
         with:
-          framework-revision: 1b8a0905ea503240e471d5acece7e90890d4cfdf
+          framework-revision: 6cdc21b25e06a3850e65b970afb3a2330d952e59
       - name: Validate Parent analysis scope
         run: |
           set -eu
@@ -120,7 +120,7 @@ jobs:
           printf 'includes=%s\n' "$includes" >> "$GITHUB_OUTPUT"
       - name: Analyze exact revision and await Quality Gate
         id: scan
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@ed2de63098effb27933506a043cc7c55b7620568
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@4967d2afb771c2d61b1f505a6ae153b169cbcf23
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
