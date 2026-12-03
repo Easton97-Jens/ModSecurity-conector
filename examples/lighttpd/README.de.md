@@ -146,6 +146,19 @@ Eine Response mit festem `Content-Length` kann vor der End-of-Stream-Entscheidun
 vollständig beim Client ankommen. Für einen Strict-Nachweis Regel, Hostaktion,
 übertragene Bytezahl und Clientabschluss korrelieren.
 
+## Framing des Stock-Sidecars <a id="framing-des-stock-sidecars"></a>
+
+Der Stock-Sidecar akzeptiert einen HTTP/1.1-Austausch pro Clientverbindung und
+unterstützt nur Identity-Framing. Ein Request-Body braucht ein gültiges
+`Content-Length`. Ein Response-Body nutzt sein `Content-Length` oder endet,
+wenn dieses Feld fehlt, mit einem sauberen Upstream-EOF. Ein Client-Request mit
+`Transfer-Encoding` oder Upgrade wird mit `400` beantwortet. Eine Backend-Antwort
+mit `Transfer-Encoding: chunked`, Upgrade oder `101` wird nicht weitergeleitet;
+der Client erhält `502`. Das private Backend hinter dem Stock-Sidecar so
+konfigurieren, dass es Identity-Bodies sendet. Die
+[Sidecar-Hinweise](../../connectors/lighttpd/stock_sidecar/README.de.md) nennen
+alle akzeptierten und abgelehnten Felder.
+
 ## Verwandtes Material
 
 - [lighttpd-Connector-Anleitung](../../connectors/lighttpd/README.de.md)

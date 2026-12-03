@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@865c3beefa04132938760260075243771cedaf5e
         with:
-          framework-revision: 8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
+          framework-revision: 865c3beefa04132938760260075243771cedaf5e
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@865c3beefa04132938760260075243771cedaf5e
         with:
-          framework-revision: 8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
+          framework-revision: 865c3beefa04132938760260075243771cedaf5e
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@865c3beefa04132938760260075243771cedaf5e
         with:
-          framework-revision: 8d5e7025f1ab0c07d91f58c61a69b5eca29a6654
+          framework-revision: 865c3beefa04132938760260075243771cedaf5e
