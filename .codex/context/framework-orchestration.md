@@ -26,6 +26,16 @@ Parent and Framework changes never share a commit. Framework branch/commit/push/
 
 If the current Parent task includes a Parent gitlink update, Framework change must first be remotely available and, when Parent integration depends on Framework `master`, the separately authorized Framework merge and exact Framework `master` SHA must be verified before the Parent change.
 
+## Parent PRs with a Framework dependency
+
+A Parent PR that depends on a Framework change waits for a separate submodule-update PR. This rule applies even to a dependency on one Framework commit.
+
+1. Deliver the dependency separately in the Framework repository. Take the candidate from the official Framework `master` and verify the required CI and Secrets checks for its exact commit SHA.
+2. Use [Update submodules](../../.github/workflows/update-submodules.yml) from Parent `master` to publish the dedicated submodule-update PR. Verify that it pins the checked Framework SHA containing the dependency. If the workflow chooses a different SHA after Framework `master` advances, verify that exact SHA before using the update PR.
+3. After the dedicated update PR merges, bring the dependent PR up to date with Parent `master` and rerun its required checks.
+
+The dependent PR inherits the Framework gitlink and corresponding revision pins from its Parent base. It must not stage, commit, or publish a Framework gitlink or revision-pin update directly.
+
 ## No Parent pointer update
 
 When Framework task work is delivered but a Parent gitlink update is out of scope, preserve the Framework task branch/PR and, when safe and non-forcing, return the Framework worktree to the exact commit recorded by Parent. If local state prevents safe restoration, preserve it and report `framework_restoration_blocked`.
