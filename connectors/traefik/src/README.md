@@ -32,3 +32,19 @@ Harnesses, fixtures and runtime smoke scripts belong to Framework
 Connector and do not load Framework code. Native middleware and compatibility
 `forwardAuth` remain separate evidence profiles. A build or local test does not
 promote hosted request/response support.
+
+## Operator run identity
+
+`--serve` accepts optional `--run-id TOKEN`. The token contains 1–128 ASCII
+characters from `[A-Za-z0-9._:-]`; empty, invalid, overlong or repeated values
+are usage errors. `--check-config` does not accept `--run-id`. Omission retains
+the previous event behavior. The value comes only from the operator command,
+is copied into service-owned storage before traffic, and is copied into each
+transaction before native P1. Request headers and BEGIN payload fields cannot
+supply or override it.
+
+When an `event_path` is configured, genuine phase-completion and completed
+native/contract cleanup events carry this `run_id`. It identifies the run only:
+`transport_case_id` and `connection_id` remain absent. A client/host probe must
+independently establish physical connection, stream and case correlation. This
+option does not change rule decisions or establish a Traefik host PASS.
