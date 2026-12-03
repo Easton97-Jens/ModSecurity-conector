@@ -194,7 +194,108 @@ static int run_case(const parser_case *test) {
     return ok;
 }
 
-int main(void) {
+static int hostile_complete(void *userdata, const msconnector_request *request,
+    int status, const char *response_handle, msconnector_error *error) {
+    (void)userdata;
+    (void)request;
+    (void)status;
+    (void)response_handle;
+    msconnector_error_set(error, MSCONNECTOR_ERROR_INTERNAL,
+        "untrusted callback message", "attacker\r\nforged=entry");
+    return 0;
+}
+
+static int run_runtime_error_log_case(const char *work) {
+    char config_path[4096];
+    char error_text[256] = "configuration write failed";
+    char captured[512];
+    FILE *config;
+    FILE *log;
+    int saved_stderr;
+    int written;
+    size_t size;
+    int ok;
+    int read_ok;
+    int close_ok;
+    authorization_service service;
+    authorization_response_state response;
+    msconnector_error error;
+    const char *const known_sources[] = {
+        "runtime", "http_authorization_service", "response_companion_transport",
+        "traefik_provenance"
+    };
+
+    memset(&service, 0, sizeof(service));
+    memset(&response, 0, sizeof(response));
+    written = snprintf(config_path, sizeof(config_path), "%s/error-log.conf", work);
+    if (written < 0 || (size_t)written >= sizeof(config_path)) {
+        return 0;
+    }
+    config = fopen(config_path, "w");
+    if (config == NULL) {
+        return 0;
+    }
+    ok = fputs("enabled=off\nuse_error_log=on\n", config) >= 0;
+    if (fclose(config) != 0 || !ok ||
+        !msconnector_runtime_create("common-test", config_path, &service.runtime,
+            error_text, sizeof(error_text))) {
+        (void)fprintf(stderr, "runtime error log fixture setup failed: %s\n", error_text);
+        (void)unlink(config_path);
+        return 0;
+    }
+    (void)unlink(config_path);
+    service.profile = &test_profile;
+    service.trusted_binding.complete = hostile_complete;
+    if (pthread_mutex_init(&service.callback_lock, NULL) != 0) {
+        msconnector_runtime_destroy(&service.runtime);
+        return 0;
+    }
+    msconnector_error_init(&error);
+    ok = authorization_complete_binding(&service, NULL, 200, "test-handle", &error) == 0;
+    ok = ok && error.code == MSCONNECTOR_ERROR_INTERNAL;
+    log = fopen(config_path, "w+");
+    if (log != NULL) {
+        (void)unlink(config_path);
+    }
+    saved_stderr = dup(STDERR_FILENO);
+    if (log == NULL || saved_stderr < 0 || fflush(stderr) != 0 ||
+        dup2(fileno(log), STDERR_FILENO) < 0) {
+        (void)fprintf(stderr, "runtime error log capture setup failed: %s\n", strerror(errno));
+        if (log != NULL) (void)fclose(log);
+        if (saved_stderr >= 0) (void)close(saved_stderr);
+        (void)pthread_mutex_destroy(&service.callback_lock);
+        msconnector_runtime_destroy(&service.runtime);
+        return 0;
+    }
+    authorization_response_set_runtime_error(&service, &error, &response);
+    ok = fflush(stderr) == 0 && ok;
+    ok = dup2(saved_stderr, STDERR_FILENO) >= 0 && ok;
+    (void)close(saved_stderr);
+    rewind(log);
+    size = fread(captured, 1U, sizeof(captured) - 1U, log);
+    captured[size] = '\0';
+    read_ok = ferror(log) == 0;
+    close_ok = fclose(log) == 0;
+    ok = read_ok && close_ok && ok;
+    ok = ok && strcmp(captured,
+        "connector=common-test integration_mode=common-test "
+        "runtime_error=internal source=unknown\n") == 0;
+    ok = ok && response.status == msconnector_runtime_error_http_status(
+        service.runtime, MSCONNECTOR_ERROR_INTERNAL) && response.success == 0;
+    for (size_t index = 0U; index < sizeof(known_sources) / sizeof(known_sources[0]); ++index) {
+        error.source = known_sources[index];
+        ok = strcmp(authorization_error_source_label(&error), known_sources[index]) == 0 && ok;
+    }
+    ok = strcmp(authorization_error_source_label(NULL), "runtime") == 0 && ok;
+    (void)pthread_mutex_destroy(&service.callback_lock);
+    msconnector_runtime_destroy(&service.runtime);
+    if (!ok) {
+        (void)fprintf(stderr, "runtime error log did not retain safe callback classification\n");
+    }
+    return ok;
+}
+
+int main(int argc, char **argv) {
     const size_t count = sizeof(cases) / sizeof(cases[0]);
     size_t failed = 0U;
 
@@ -203,6 +304,12 @@ int main(void) {
             ++failed;
         }
     }
-    (void)printf("http authorization request parser: %zu cases, %zu failed\n", count, failed);
+    if (argc != 2) {
+        (void)fprintf(stderr, "runtime error log test requires external work directory\n");
+        ++failed;
+    } else if (!run_runtime_error_log_case(argv[1])) {
+        ++failed;
+    }
+    (void)printf("http authorization request parser: %zu cases, %zu failed\n", count + 1U, failed);
     return failed == 0U ? 0 : 1;
 }
