@@ -54,9 +54,11 @@ anpassen noch die Lebensdauer nicht abgeholter Übergaben verkürzen.
   schlüsselübergreifende Prüfung in `validate_runtime_limits`).
 - Die Konfigurationsreferenz stammt aus dem Framework-Renderer. Dieser kennt die
   Schlüssel durch eine separate Framework-Änderung
-  (`CR-20261204-b5-response-companion-keys` im Framework). Dieser Pull-Request
-  übernimmt diese Framework-Revision über das eigene Submodul-Update aus
-  `master`, wie es für Framework-Abhängigkeiten vorgeschrieben ist.
+  (`CR-20261204-b5-response-companion-keys` im Framework, gemergt als
+  `4d49db8178d8707d44a2ece8c5e9388cdc51bd2b`). Dieser Pull-Request übernimmt
+  diese Framework-Revision über das eigene Submodul-Update (#509) aus `master`,
+  wie es für Framework-Abhängigkeiten vorgeschrieben ist; er ändert keinen
+  Gitlink.
 
 ## Geänderte Dateien
 
@@ -90,8 +92,19 @@ anpassen noch die Lebensdauer nicht abgeholter Übergaben verkürzen.
 - `ci/tools/generate-connector-config-reference.py`, danach
   `make check-connector-config-reference`: bestanden (`common=24`) mit der
   Framework-Änderung.
-- Vertragsprüfungen: siehe Pull-Request; der Record nennt nur ausgeführte
-  Befehle.
+- Vertragsprüfungen mit der Framework-Änderung:
+  `check-common-security-contract`, `check-common-sdk-contract`,
+  `check-repository-architecture`, `check-bilingual-docs`, `check-doc-links`,
+  `check-traefik-common-adoption`, `check-envoy-common-adoption`,
+  `check-i10-{common,traefik,envoy}-callers`, `check-common-flow-integrity`,
+  `check-runtime-path-policy`, `check-active-inventory`: bestanden. Der erste
+  Lauf von `check-i10-traefik-callers` stoppte mit `FRAMEWORK_REVISION does not
+  match the explicit checkout`, weil der Framework-Commit während des Laufs
+  entstand; der zweite Lauf bestand.
+- SonarQube Cloud meldete in Runde 1 c:S107 (acht Parameter) für den
+  Warnzeilen-Helfer des Kapazitätstests. Der Helfer erhält die erwarteten Werte
+  jetzt als eine `msconnector_runtime_response_companion_stats`; die
+  Unit-Tests bestehen in beiden Builds erneut.
 
 ## Security-Auswirkung
 

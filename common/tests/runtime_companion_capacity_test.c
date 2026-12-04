@@ -217,9 +217,9 @@ static void hand_off_rejected_capturing_stderr(msconnector_runtime *runtime,
     REQUIRE(close(saved_fd) == 0);
 }
 
-static void expect_warning(const char *path, const char *limit, size_t pending,
-    size_t pending_capacity, size_t occupied, size_t total_capacity,
-    uint64_t pending_rejections, uint64_t total_rejections) {
+/* Compares the captured line with the counts and limits in `state`. */
+static void expect_warning(const char *path, const char *limit,
+    const msconnector_runtime_response_companion_stats *state) {
     char captured[4096];
     char expected[512];
 
@@ -228,8 +228,9 @@ static void expect_warning(const char *path, const char *limit, size_t pending,
         "msconnector warning: response companion capacity exhausted: "
         "limit=%s pending=%zu/%zu occupied=%zu/%zu "
         "pending_limit_rejections=%" PRIu64 " total_limit_rejections=%" PRIu64
-        " suppressed=0\n", limit, pending, pending_capacity, occupied, total_capacity,
-        pending_rejections, total_rejections);
+        " suppressed=0\n", limit, state->pending, state->pending_capacity,
+        state->occupied, state->total_capacity, state->pending_limit_rejections,
+        state->total_limit_rejections);
     REQUIRE(strcmp(captured, expected) == 0);
 }
 
@@ -272,8 +273,17 @@ static void fill_to_limits(msconnector_runtime *runtime,
 
     /* The first rejection of a registry is never rate-limited; the line
      * carries counts and limits only, no transaction identifier or handle. */
-    expect_warning(stderr_path, "pending", pending_capacity, pending_capacity,
-        pending_capacity, total_capacity, 1U, 0U);
+    {
+        const msconnector_runtime_response_companion_stats expected = {
+            .pending_capacity = pending_capacity,
+            .total_capacity = total_capacity,
+            .pending = pending_capacity,
+            .occupied = pending_capacity,
+            .pending_limit_rejections = 1U,
+            .total_limit_rejections = 0U,
+        };
+        expect_warning(stderr_path, "pending", &expected);
+    }
 
     /* Expiry reclaims every pending entry; the counters are cumulative. */
     REQUIRE(msconnector_runtime_response_companion_expire(registry, UINT64_MAX) ==

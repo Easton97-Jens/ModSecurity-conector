@@ -52,9 +52,10 @@ handoffs without rebuilding.
   cross-key check in `validate_runtime_limits`).
 - The configuration reference comes from the Framework renderer, which learned
   the keys in a separate Framework change
-  (`CR-20261204-b5-response-companion-keys` in the Framework). This pull
-  request inherits that Framework revision from `master` through the dedicated
-  submodule update, as required for Framework dependencies.
+  (`CR-20261204-b5-response-companion-keys` in the Framework, merged as
+  `4d49db8178d8707d44a2ece8c5e9388cdc51bd2b`). This pull request inherits that
+  Framework revision from `master` through the dedicated submodule update
+  (#509), as required for Framework dependencies; it changes no gitlink.
 
 ## Changed files
 
@@ -88,8 +89,18 @@ handoffs without rebuilding.
 - `ci/tools/generate-connector-config-reference.py`, then
   `make check-connector-config-reference`: pass (`common=24`) with the
   Framework change.
-- Contract checks: see the pull request; the record lists only the commands
-  that ran.
+- Contract checks with the Framework change: `check-common-security-contract`,
+  `check-common-sdk-contract`, `check-repository-architecture`,
+  `check-bilingual-docs`, `check-doc-links`, `check-traefik-common-adoption`,
+  `check-envoy-common-adoption`, `check-i10-{common,traefik,envoy}-callers`,
+  `check-common-flow-integrity`, `check-runtime-path-policy`,
+  `check-active-inventory`: pass. The first `check-i10-traefik-callers` run
+  stopped with `FRAMEWORK_REVISION does not match the explicit checkout`
+  because the Framework commit was made during the run; the rerun passed.
+- SonarQube Cloud round 1 reported c:S107 (eight parameters) for the
+  warning-line helper of the capacity test. The helper now takes the expected
+  values as one `msconnector_runtime_response_companion_stats`; the unit tests
+  pass again in both builds.
 
 ## Security impact
 
