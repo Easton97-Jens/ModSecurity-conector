@@ -67,7 +67,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-FRAMEWORK-ORCHESTRATION"
 source = ".codex/context/framework-orchestration.md"
-sha256 = "f7f36d5bf469422331f030bb5bb23e4b7473fec502ab4fdab2e0f71128cc1971"
+sha256 = "66b2e870d255f99a69fb147127ed8fdb16f42738ab1014628ab3a7bcedf0cbbc"
 inheritable = true
 
 [[policies]]
@@ -121,7 +121,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-RESOURCES-AND-STORAGE"
 source = ".codex/context/resources-and-storage.md"
-sha256 = "6258b815f57d05ce5e95f92729751ffbe3f8c9ebd75f5b9e45a6c220c5e64586"
+sha256 = "ffc7844dbd7a872333fec6af27a86778e2186630fd93ece9639ecf730764b745"
 inheritable = true
 
 [[policies]]
@@ -133,7 +133,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-SECURITY-RUNTIME-PREFLIGHT"
 source = ".codex/context/security-runtime-preflight.md"
-sha256 = "8baa6df3c2ba1fe8090a18dff52e1535fef5054f0e62caeb535ff6582735ecab"
+sha256 = "df3033305132cc961258f05a9620874c2655f791676ccb7bec681b53438e785a"
 inheritable = true
 
 [[policies]]
@@ -151,7 +151,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-TASK-WORKFLOW"
 source = ".codex/context/task-workflow.md"
-sha256 = "88ec5469763a1a1717ecb5ab4fd745bb0bd008b9f255530edba6dbee768777cd"
+sha256 = "0d5f4f457a04d4dc3422efc814346d2ec12a0913a14e2816243815117d01d3df"
 inheritable = true
 
 [[policies]]

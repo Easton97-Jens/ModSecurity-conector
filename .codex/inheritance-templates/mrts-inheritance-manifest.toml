@@ -8,7 +8,7 @@ parent_sha256 = "72fb1a260491f297e951f696255c743ae88a6ca29c3e2555f4823438de3f578
 
 [[inherit]]
 id = "PARENT-TASK-WORKFLOW"
-parent_sha256 = "88ec5469763a1a1717ecb5ab4fd745bb0bd008b9f255530edba6dbee768777cd"
+parent_sha256 = "0d5f4f457a04d4dc3422efc814346d2ec12a0913a14e2816243815117d01d3df"
 
 [[inherit]]
 id = "PARENT-FEASIBILITY"
@@ -24,7 +24,7 @@ parent_sha256 = "1b30804d4dc461b9074f6358682b6a4b1fe8588cd35059baea2d037ded7d2cd
 
 [[inherit]]
 id = "PARENT-RESOURCES-AND-STORAGE"
-parent_sha256 = "6258b815f57d05ce5e95f92729751ffbe3f8c9ebd75f5b9e45a6c220c5e64586"
+parent_sha256 = "ffc7844dbd7a872333fec6af27a86778e2186630fd93ece9639ecf730764b745"
 
 [[inherit]]
 id = "PARENT-SECURITY-POLICY"

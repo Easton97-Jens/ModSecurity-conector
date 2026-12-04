@@ -5,7 +5,7 @@
 For every task:
 
 1. read active instructions;
-2. read completely `/root/.agents/skills/goal-driven-execution/SKILL.md`;
+2. read completely `~/.agents/skills/goal-driven-execution/SKILL.md`;
 3. parse the exact current prompt;
 4. create a requirement inventory;
 5. determine repository/ownership scope;

@@ -83,7 +83,7 @@ Before retrying, retain a fresh same-context status, exact selected profile/sour
 
 ## Task evidence and limits
 
-The dated original-task evidence root is `/var/tmp/codex/ModSecurity-conector/runs/20261101-connector-context`; its reviewable bounded receipt is `private/verification.json`. Where locally available, it records the original run's source/artifact hashes, observed process credentials, HTTP sequence, additional launcher probes and cleanup. It is private, is not committed, and does not qualify another commit pair or prove a fresh host run. Read it as dated evidence, never as permission to skip a new preflight. Envoy remains unconfirmed without its own host run; reused NGINX artifacts still require matching product-source, build and artifact admission evidence.
+The dated original-task evidence root is `$CODEX_RUN_ROOT/20261101-connector-context`; its reviewable bounded receipt is `private/verification.json`. Where locally available, it records the original run's source/artifact hashes, observed process credentials, HTTP sequence, additional launcher probes and cleanup. It is private, is not committed, and does not qualify another commit pair or prove a fresh host run. Read it as dated evidence, never as permission to skip a new preflight. Envoy remains unconfirmed without its own host run; reused NGINX artifacts still require matching product-source, build and artifact admission evidence.
 
 At the 2026-11-02 source/documentation reconciliation, no fresh native NGINX or
 Envoy host run has been produced for the final task commit pair. The November 1

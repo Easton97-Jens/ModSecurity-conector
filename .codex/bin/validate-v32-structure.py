@@ -4,7 +4,7 @@ import json, sys, tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 CTX = ROOT / '.codex' / 'context'
-SKILL = '/root/.agents/skills/goal-driven-execution/SKILL.md'
+SKILL = '~/.agents/skills/goal-driven-execution/SKILL.md'
 SONAR_WRAPPER = '/usr/local/bin/sonar-with-env'
 
 required = [
@@ -91,7 +91,8 @@ if '../sonarqube-policy.md' not in services:
 for q in ROOT.rglob('*'):
     if q.is_file() and q.suffix in {'.md','.toml','.py'}:
         text=q.read_text(errors='replace')
-        legacy = '/root/git' + '/.codex-runtime/'
+        # Legacy runtime root below any checkout parent; split to avoid a self-match.
+        legacy = '/.codex' + '-runtime/'
         if legacy in text:
             errors.append(f'legacy runtime root in {q.relative_to(ROOT)}')
 
