@@ -4,9 +4,9 @@
 
 ## Scope
 
-This file governs Codex work started from the Parent repository:
-
-`/root/git/ModSecurity-conector`
+This file governs Codex work started from the Parent repository: the root of
+this checkout, exported as `CONNECTOR_ROOT` by the active project
+`.codex/config.toml`.
 
 Keep this file concise. Detailed operational rules live in `.codex/context/` and are loaded only when their domain applies.
 
@@ -32,7 +32,7 @@ A local policy may define a future target contract, but it must say so explicitl
 
 Before task-changing work:
 
-1. read active instructions and then read completely `/root/.agents/skills/goal-driven-execution/SKILL.md`;
+1. read active instructions and then read completely `~/.agents/skills/goal-driven-execution/SKILL.md`;
 2. parse the current user request exactly;
 3. read `.codex/context/index.md` and only the routed policies/profiles;
 4. establish repository ownership, feasibility, security relevance, and resource needs;
@@ -45,7 +45,7 @@ A bounded read-only inspection may precede the full plan only to locate instruct
 
 Parent, Framework, and MRTS are separate Git, ownership, test, evidence, and delivery boundaries.
 
-- Parent: `/root/git/ModSecurity-conector`
+- Parent: the repository root (`CONNECTOR_ROOT`)
 - Framework: `modules/ModSecurity-test-Framework`
 - MRTS: `modules/ModSecurity-test-Framework/tools/MRTS`
 
@@ -61,7 +61,7 @@ Parent PRs that depend on Framework changes must follow the dedicated `Update su
 
 ## Resources
 
-Heavy task data belongs under the external roots exported by the active project `.codex/config.toml`, especially `/var/tmp/codex/ModSecurity-conector`.
+Heavy task data belongs under the external roots exported by the active project `.codex/config.toml`, especially the task root `CODEX_PROJECT_STATE`.
 
 Do not use the source checkout, `/tmp`, `$HOME`, or the smaller source filesystem as overflow storage for builds, caches, runtime data, logs, downloads, matrices, analysis, or evidence.
 

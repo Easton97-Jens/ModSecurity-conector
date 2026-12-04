@@ -4,7 +4,7 @@
 
 Concrete machine paths and numeric storage thresholds come from the active project `.codex/config.toml` and its exported environment variables. Do not duplicate those numeric limits in policy prose.
 
-The canonical heavy-work area is the configured `/var/tmp/codex/ModSecurity-conector` tree. Use the configured variables such as:
+The canonical heavy-work area is the configured `CODEX_PROJECT_STATE` tree. Use the configured variables such as:
 
 - `CODEX_TEMP_ROOT`, `CODEX_RUN_ROOT`, `STATE_HOME`
 - `BUILD_ROOT`, `TMP_ROOT`, `LOG_ROOT`, `CACHE_ROOT`
@@ -47,7 +47,7 @@ Run runtime/connector/matrix jobs concurrently only when ports, build roots, run
 
 ## Worktrees and cleanup
 
-Use task-owned external worktrees under the configured `/var/tmp/codex/worktrees/...` convention. Register task-owned data and delete only data whose ownership and retention disposition are proven.
+Use task-owned external worktrees under the `worktrees/` directory next to `CODEX_PROJECT_STATE`. Register task-owned data and delete only data whose ownership and retention disposition are proven.
 
 Unknown/foreign paths are preserved. Broad deletion and `git clean` are never storage shortcuts.
 
