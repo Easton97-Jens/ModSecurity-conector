@@ -4,7 +4,7 @@
 
 Parent, Framework, and MRTS are separate source, Git, test, and delivery units:
 
-- Parent: `/root/git/ModSecurity-conector`
+- Parent: the repository root (`CONNECTOR_ROOT`)
 - Framework: `modules/ModSecurity-test-Framework`
 - MRTS: `modules/ModSecurity-test-Framework/tools/MRTS`
 

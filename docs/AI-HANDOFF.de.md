@@ -74,7 +74,8 @@ Framework, MRTS, Gitlink, Workflows oder Common.
 
 HTTP/3, Sanitizer, Valgrind, Spezial-Smokes und Framework-Fälle liefen
 nicht. Rohergebnisse:
-`/var/tmp/codex/ModSecurity-conector/runs/nginx-upstream-sync-20261128/`.
+`$CODEX_RUN_ROOT/nginx-upstream-sync-20261128/` (lokale Run-Wurzel, nicht
+versioniert).
 Die Ergebnisse der Dokumentations- und Change-Record-Prüfungen stehen im
 Change Record.
 

@@ -70,7 +70,8 @@ gitlink, workflow or Common change.
 
 HTTP/3, sanitizers, Valgrind, specialist smokes and Framework cases were not
 run. Raw results:
-`/var/tmp/codex/ModSecurity-conector/runs/nginx-upstream-sync-20261128/`.
+`$CODEX_RUN_ROOT/nginx-upstream-sync-20261128/` (local run root, not
+committed).
 Documentation and Change Record check results are in the Change Record.
 
 ## Repository-derived start, build and test commands
