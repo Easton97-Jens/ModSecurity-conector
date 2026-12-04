@@ -5,18 +5,11 @@ on:
   schedule:
     # Weekly benchmark and ThreadSanitizer run on the default branch.
     - cron: "41 4 * * 1"
+  # Every pull request: the unit tests link Common and connector code, and a
+  # change anywhere (connector code, pinned Framework, build files) can break
+  # them. The job takes about seven minutes, most of it the libModSecurity
+  # build, and runs in parallel with the longer runtime jobs.
   pull_request:
-    paths:
-      - "common/**"
-      - "connectors/profile_registry.*"
-      # Decoders and connector code linked by the connector unit tests.
-      - "connectors/traefik/src/traefik_engine_service.c"
-      - "connectors/traefik/src/traefik_engine_protocol.h"
-      - "connectors/traefik/tests/**"
-      - "connectors/haproxy/src/**"
-      - "connectors/haproxy/tests/**"
-      - "Makefile"
-      - ".github/workflows/common-runtime-concurrency.yml"
 
 permissions: {}
 
