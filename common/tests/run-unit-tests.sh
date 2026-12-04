@@ -1,20 +1,33 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Build and run the Common unit tests (review items B5 and B10).
+# Build and run the Common unit tests and the connector decoder unit tests
+# (review items B5 and B10).
 #
 # Required: MODSECURITY_INCLUDE_DIR and MODSECURITY_LIB_DIR of the pinned
 # libModSecurity build, and an absolute OUTPUT_ROOT (default: RUNNER_TEMP)
 # outside the checkout. Optional: MODE=all|plain|asan (default all), CC.
+# CI uses GCC. Clang's -Wconversion also reports enum-to-int sign changes in
+# existing HAProxy sources, so the HAProxy SPOP test needs GCC.
 #
 # plain: optimized build with -Wconversion.
 # asan:  AddressSanitizer and UndefinedBehaviorSanitizer build; any report
 #        fails the run.
 #
-# runtime_companion_capacity_test   response companion pending and total
+# Tests (repository-relative, without .c):
+#
+# common/tests/runtime_companion_capacity_test
+#                                   response companion pending and total
 #                                   limits, rejection counters, warning line
-# http_authorization_request_test   Common authorization request parser:
+# common/tests/http_authorization_request_test
+#                                   Common authorization request parser:
 #                                   request line, headers, body framing, URI
 #                                   override, duplicates and Host
+# connectors/traefik/tests/traefik_engine_protocol_test
+#                                   Traefik native engine protocol: frame
+#                                   header, BEGIN, RESPONSE_HEADERS, OUTCOME
+# connectors/haproxy/tests/haproxy_spop_payload_test
+#                                   HAProxy SPOP decoders: varint, HELLO,
+#                                   NOTIFY arguments
 set -eu
 
 script_dir=$(CDPATH='' cd "$(dirname "$0")" && pwd)
@@ -41,19 +54,45 @@ sources="$repo_root/common/runtime/msconnector_runtime.c"
 for source in "$repo_root"/common/src/*.c; do
     sources="$sources $source"
 done
-tests="runtime_companion_capacity_test http_authorization_request_test"
+tests="common/tests/runtime_companion_capacity_test
+common/tests/http_authorization_request_test
+connectors/traefik/tests/traefik_engine_protocol_test
+connectors/haproxy/tests/haproxy_spop_payload_test"
+
+# Connector sources each test links besides the Common sources; the test
+# itself includes the connector translation unit it exercises.
+test_sources() {
+    case "$1" in
+        traefik_engine_protocol_test)
+            printf '%s\n' "$repo_root/connectors/profile_registry.c"
+            ;;
+        haproxy_spop_payload_test)
+            printf '%s\n' \
+                "$repo_root/connectors/haproxy/src/haproxy_modsecurity_binding.c" \
+                "$repo_root/connectors/haproxy/src/haproxy_modsecurity_mapper.c" \
+                "$repo_root/connectors/haproxy/src/haproxy_spop_response_companion_backend.c" \
+                "$repo_root/common/runtime/response_companion_transport.c" \
+                "$repo_root/common/runtime/response_companion_client.c" \
+                "$repo_root/connectors/profile_registry.c"
+            ;;
+        *)
+            ;;
+    esac
+}
 
 build() {
     label=$1
-    test_name=$2
+    test_path=$2
+    test_name=${test_path##*/}
     shift 2
     build_dir="$run_root/build-$label"
+    extra_sources=$(test_sources "$test_name")
     mkdir -p "$build_dir"
     # shellcheck disable=SC2086
     $cc_bin -std=c17 -Wall -Wextra -Werror -Wconversion -pthread "$@" \
         -I"$repo_root" -I"$repo_root/common/include" -I"$repo_root/common/runtime" \
         -I"$MODSECURITY_INCLUDE_DIR" \
-        "$script_dir/$test_name.c" $sources \
+        "$repo_root/$test_path.c" $sources $extra_sources \
         -L"$MODSECURITY_LIB_DIR" -Wl,-rpath,"$MODSECURITY_LIB_DIR" \
         -lmodsecurity -pthread -o "$build_dir/$test_name"
     printf '%s\n' "$build_dir/$test_name"
@@ -78,9 +117,9 @@ run_test() {
 run_mode() {
     label=$1
     shift
-    for test_name in $tests; do
-        binary=$(build "$label" "$test_name" "$@")
-        run_test "$label" "$test_name" "$binary"
+    for test_path in $tests; do
+        binary=$(build "$label" "$test_path" "$@")
+        run_test "$label" "${test_path##*/}" "$binary"
     done
 }
 

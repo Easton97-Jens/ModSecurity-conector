@@ -38,3 +38,26 @@ Other harnesses and fixtures belong to Framework
 `connector_suite/adapters/haproxy/`. Native HTX and SPOE/SPOP with a response
 companion remain distinct runtime profiles. Source, compilation and local
 self-tests alone do not establish hosted lifecycle or response-body evidence.
+
+## SPOP runtime parts
+
+`haproxy_spop_diagnostic_runtime.c` is one translation unit. It keeps the
+includes and the command line and includes thirteen private parts in a fixed
+order. Each part may use the definitions of the parts before it, so its
+functions stay `static`. Do not include a part from any other file.
+
+| Part | Content |
+| --- | --- |
+| `haproxy_spop_runtime_types.h` | SPOP wire constants, runtime limits and shared state types |
+| `haproxy_spop_runtime_support.h` | Signals, serialized log lines, private files and deadline socket I/O |
+| `haproxy_spop_runtime_wire.h` | SPOP varint and typed-data encoding and decoding primitives |
+| `haproxy_spop_runtime_notify.h` | NOTIFY request model and message argument parsers |
+| `haproxy_spop_runtime_frames.h` | ACK set-var payloads, HELLO negotiation and frame send/receive |
+| `haproxy_spop_runtime_config.h` | Agent configuration defaults, keys and file loading |
+| `haproxy_spop_runtime_decision_log.h` | JSON decision log and Phase 4 Common event records |
+| `haproxy_spop_runtime_transactions.h` | Peer limits, transaction cache and NOTIFY failure outcomes |
+| `haproxy_spop_runtime_production.h` | Production NOTIFY processing and owner task admission |
+| `haproxy_spop_runtime_owner_queue.h` | Native owner thread and its bounded task queue |
+| `haproxy_spop_runtime_native_bridge.h` | Bridge from owner tasks to the native ModSecurity decision |
+| `haproxy_spop_runtime_connections.h` | Legacy evaluation, NOTIFY dispatch, connection workers and accept loop |
+| `haproxy_spop_runtime_agent.h` | Agent logs, engine start-up and bounded runtime teardown |

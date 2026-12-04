@@ -542,7 +542,7 @@ static int response_companion_send_result(
     }
     memset(payload, 0, sizeof(payload));
     payload[0] = request_opcode;
-    payload[1] = success ? 0U : 1U;
+    payload[1] = (unsigned char)(success ? 0U : 1U);
     payload[2] = (unsigned char)kind;
     response_companion_write_u16(payload + 4U, (uint16_t)status);
     response_companion_write_u16(payload + 6U, (uint16_t)error_code);

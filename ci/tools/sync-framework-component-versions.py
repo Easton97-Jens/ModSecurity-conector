@@ -1150,13 +1150,13 @@ def _render_inline_caller(spec: FrameworkShaProjectionSpec, text: str,
 
 PRIVATE_SONAR_REFERENCE = (
     "Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@"
-    "ed2de63098effb27933506a043cc7c55b7620568"
+    "4967d2afb771c2d61b1f505a6ae153b169cbcf23"
 )
 
 
 PREVIOUS_PRIVATE_SONAR_REFERENCE = (
     "Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@"
-    "9ae8ecc4f686e9cc70413e5494bc098a24eb18d7"
+    "ed2de63098effb27933506a043cc7c55b7620568"
 )
 
 

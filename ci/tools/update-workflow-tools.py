@@ -555,7 +555,7 @@ PRIVATE_SONAR_SUFFIX = "/.github/actions/sonar-private"
 WORKFLOW_DESCRIPTION_PREFIX = "workflow "
 PRIVATE_SONAR_REFERENCE = (
     "Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@"
-    "ed2de63098effb27933506a043cc7c55b7620568"
+    "4967d2afb771c2d61b1f505a6ae153b169cbcf23"
 )
 PRIVATE_SONAR_UPSTREAM_NAME = "SonarSource/sonarqube-scan-action"
 PRIVATE_SONAR_UPSTREAM_SHA = "e805d875275f728fac1885b413934be6d7c63f65"

@@ -221,6 +221,10 @@
     {
       "path": "connectors/traefik/config/traefik-response-observer-dynamic.yaml",
       "purpose": "Traefik response-observer dynamic middleware reference"
+    },
+    {
+      "path": "connectors/traefik/tests/traefik_engine_protocol_test.c",
+      "purpose": "unit test of the native engine protocol decoders (frame header, BEGIN, RESPONSE_HEADERS, OUTCOME); run by make test-common-unit"
     }
   ],
   "shared_dependencies": [
