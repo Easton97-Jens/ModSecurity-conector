@@ -49,10 +49,20 @@ typedef struct msconnector_runtime_transaction msconnector_runtime_transaction;
 /* A request-only adapter reserves space for a live native transaction before
  * issuing a pending capability. CLAIM releases pending capacity and the
  * observer session owns the live transaction until completion or expiry.
- * Pending and active transactions share bounded, stable-address storage. */
+ * Pending and active transactions share bounded, stable-address storage.
+ *
+ * CAPACITY and ACTIVE_CAPACITY are the default pending and total limits of a
+ * registry. The runtime keys response_companion_pending_limit and
+ * response_companion_total_limit select other limits with
+ * 1 <= pending <= total <= MAX_CAPACITY; the storage is sized for the maximum.
+ * response_companion_ttl selects the capability lifetime in milliseconds. */
 #define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY \
     MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY
 #define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY 128U
+#define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY 1024U
+#define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS 30000U
+#define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MIN_TTL_MS 1000U
+#define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_TTL_MS 600000U
 #define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_BYTES 32U
 #define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE \
     (MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_BYTES * 2U + 1U)
@@ -76,6 +86,10 @@ typedef struct msconnector_runtime_response_companion_entry {
 typedef struct msconnector_runtime_response_companion_registry {
     atomic_flag lock;
     int shutting_down;
+    /* Admission limits; set by init() or configure() while no entry is
+     * occupied, so every occupied entry lies below total_limit. */
+    size_t pending_limit;
+    size_t total_limit;
     /* Admission-rejection diagnostics; guarded by `lock`. */
     uint64_t pending_limit_rejections;
     uint64_t total_limit_rejections;
@@ -83,7 +97,7 @@ typedef struct msconnector_runtime_response_companion_registry {
     uint64_t suppressed_exhaustion_logs;
     int exhaustion_logged;
     msconnector_runtime_response_companion_entry entries[
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY];
+        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY];
 } msconnector_runtime_response_companion_registry;
 
 /* A live claimed observer session owns its entry, which no longer consumes
@@ -203,6 +217,17 @@ int msconnector_runtime_error_log_enabled(const msconnector_runtime *runtime);
  * cancellation primitive, so callers must not treat the getter as proof that
  * their transport enforces a deadline. */
 size_t msconnector_runtime_late_intervention_timeout_ms(
+    const msconnector_runtime *runtime);
+
+/* Response companion limits and capability lifetime from the runtime keys
+ * response_companion_pending_limit, response_companion_total_limit and
+ * response_companion_ttl; the defaults when the keys are absent. A NULL
+ * runtime yields the defaults. */
+size_t msconnector_runtime_response_companion_pending_limit(
+    const msconnector_runtime *runtime);
+size_t msconnector_runtime_response_companion_total_limit(
+    const msconnector_runtime *runtime);
+uint64_t msconnector_runtime_response_companion_ttl_ms(
     const msconnector_runtime *runtime);
 
 /*
@@ -406,6 +431,14 @@ int msconnector_runtime_transaction_record_failure_host_action(
  */
 void msconnector_runtime_response_companion_registry_init(
     msconnector_runtime_response_companion_registry *registry);
+/* Selects the pending and total limits of an empty registry; init() selects
+ * the defaults. Fails without a change unless
+ * 1 <= pending_limit <= total_limit <= MAX_CAPACITY and no entry is occupied. */
+int msconnector_runtime_response_companion_registry_configure(
+    msconnector_runtime_response_companion_registry *registry,
+    size_t pending_limit,
+    size_t total_limit,
+    msconnector_error *error);
 /* Secure transport handoff. On success `handle` receives a 64-character
  * lower-case hexadecimal opaque capability plus NUL. The caller may pass the
  * handle only to its trusted local observer; it must never substitute a

@@ -22,6 +22,9 @@ This is the complete current `key=value` parser surface of `common/runtime/mscon
 | [`phase4_mode`](#phase4-mode) | Common Runtime | enum | no | off | Common Runtime key=value file | Stores the late P4 policy. Common alone owns no host abort primitive. |
 | [`request_body_mode`](#request-body-mode) | Common Runtime | enum | no | buffered | Common Runtime key=value file | Selects the Common request-body handling mode; a particular host may support only a subset. |
 | [`response_body_mode`](#response-body-mode) | Common Runtime | enum | no | none | Common Runtime key=value file | Selects the Common response-body handling mode; a particular host may support only a subset. |
+| [`response_companion_pending_limit`](#response-companion-pending-limit) | Common Runtime | positive decimal count | no | 64 | Common Runtime key=value file | Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services. |
+| [`response_companion_total_limit`](#response-companion-total-limit) | Common Runtime | positive decimal count | no | 128 | Common Runtime key=value file | Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services. |
+| [`response_companion_ttl`](#response-companion-ttl) | Common Runtime | positive decimal milliseconds | no | 30000 | Common Runtime key=value file | Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable. |
 | [`rules_file`](#rules-file) | Common Runtime | path | no | none | Common Runtime key=value file | Loads rules from a local file. |
 | [`rules_inline`](#rules-inline) | Common Runtime | string | no | none | Common Runtime key=value file | Adds inline rule configuration. |
 | [`rules_remote_key`](#rules-remote-key) | Common Runtime | registered but always rejected runtime setting | no | no usable value | Common Runtime key=value file | Policy A rejects remote-rule configuration before a rule loader or network operation. |
@@ -801,6 +804,171 @@ Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../e
 ### Safety and operations
 
 Limits bound resource use. Selects the Common response-body handling mode; a particular host may support only a subset.
+
+<a id="response-companion-pending-limit"></a>
+## `response_companion_pending_limit`
+
+### Short description
+
+Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services.
+
+### Syntax
+
+```text
+response_companion_pending_limit=<value>
+```
+
+### Valid contexts
+
+- Common Runtime key=value file
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| positive decimal count | 1 through 1024 | no |
+
+### Default
+
+64
+
+Source: `common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY`.
+
+### Inheritance and merge
+
+No file-level inheritance; host integrations may merge their own configuration before starting Common Runtime.
+
+Merge: When a host uses msconnector_config, scalar child values override parent values; runtime files are parsed as one concrete configuration.
+
+### Phases and runtime effect
+
+Applies between the P1/P2 authorization decision and the P3/P4 response companion that claims the transaction.
+
+Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services.
+
+### Validation and errors
+
+Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, and a pending limit above response_companion_total_limit.
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+
+### Safety and operations
+
+The hard cap of 1024 bounds registry storage; a handoff beyond a limit is rejected, counted and logged without a transaction identifier.
+
+<a id="response-companion-total-limit"></a>
+## `response_companion_total_limit`
+
+### Short description
+
+Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services.
+
+### Syntax
+
+```text
+response_companion_total_limit=<value>
+```
+
+### Valid contexts
+
+- Common Runtime key=value file
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| positive decimal count | 1 through 1024 | no |
+
+### Default
+
+128
+
+Source: `common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY`.
+
+### Inheritance and merge
+
+No file-level inheritance; host integrations may merge their own configuration before starting Common Runtime.
+
+Merge: When a host uses msconnector_config, scalar child values override parent values; runtime files are parsed as one concrete configuration.
+
+### Phases and runtime effect
+
+Applies between the P1/P2 authorization decision and the P3/P4 response companion that claims the transaction.
+
+Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services.
+
+### Validation and errors
+
+Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, and a total limit below response_companion_pending_limit.
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+
+### Safety and operations
+
+The hard cap of 1024 bounds registry storage; a handoff beyond a limit is rejected, counted and logged without a transaction identifier.
+
+<a id="response-companion-ttl"></a>
+## `response_companion_ttl`
+
+### Short description
+
+Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable.
+
+### Syntax
+
+```text
+response_companion_ttl=<value>
+```
+
+### Valid contexts
+
+- Common Runtime key=value file
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| positive decimal milliseconds | 1000 through 600000 | no |
+
+### Default
+
+30000
+
+Source: `common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS`.
+
+### Inheritance and merge
+
+No file-level inheritance; host integrations may merge their own configuration before starting Common Runtime.
+
+Merge: When a host uses msconnector_config, scalar child values override parent values; runtime files are parsed as one concrete configuration.
+
+### Phases and runtime effect
+
+Applies between the P1/P2 authorization decision and the P3/P4 response companion that claims the transaction.
+
+Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable.
+
+### Validation and errors
+
+Runtime configuration rejects non-decimal values and values outside 1000 through 600000 milliseconds.
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+
+### Safety and operations
+
+Expiry releases an unclaimed handoff and the transaction it holds; a longer lifetime keeps that memory and its registry entry longer.
 
 <a id="rules-file"></a>
 ## `rules_file`

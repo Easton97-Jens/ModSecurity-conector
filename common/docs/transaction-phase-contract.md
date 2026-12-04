@@ -107,20 +107,28 @@ startup boundary.
 Header aggregates are capped at 256 fields and 65536 bytes. Native engine
 configuration owns body inspection limits and actions; independent resource
 controls remain checked. The response-companion registry holds at most 64
-pending capabilities. Admission reserves one of 128 total Runtime companion
-positions, counting pending handoffs and active sessions together. A successful
+pending capabilities by default. Admission reserves one of 128 total Runtime
+companion positions by default, counting pending handoffs and active sessions
+together. The Common Runtime keys <code>response_companion_pending_limit</code>
+and <code>response_companion_total_limit</code> select other limits with
+1 &lt;= pending &lt;= total &lt;= 1024; <code>response_companion_ttl</code>
+selects the capability lifetime between 1000 and 600000 ms (default 30000).
+See [Common connector configuration](../../examples/common/common-connector-configuration.md).
+A successful
 <code>CLAIM</code> atomically transfers ownership to the active session and
 immediately releases its pending reservation. The live transaction keeps a
 stable address within a bounded pool shared by pending and active companions.
 Running responses therefore leave pending handoff capacity available within
-the total admission budget. The Runtime-backed MRC1 listener permits 144 connection workers,
-including headroom for claim and cleanup traffic. The generic backend listener
+the total admission budget. The Runtime-backed MRC1 listener permits the total
+limit plus 16 connection workers (144 by default), including headroom for claim
+and cleanup traffic. The generic backend listener
 retains its separate 64-worker limit. These bounded budgets can still reject
 requests under sustained overload; admission fails closed.
 
 Each rejected handoff increments exactly one registry counter:
-<code>pending_limit_rejections</code> when 64 handoffs are pending, otherwise
-<code>total_limit_rejections</code> when all 128 positions are occupied. The
+<code>pending_limit_rejections</code> when the pending limit is reached,
+otherwise <code>total_limit_rejections</code> when all total positions are
+occupied. The
 error code and message are unchanged. The Runtime also writes at most one line
 per second per registry to <code>stderr</code>, for example
 <code>msconnector warning: response companion capacity exhausted: limit=pending pending=64/64 occupied=64/128 pending_limit_rejections=1 total_limit_rejections=0 suppressed=0</code>.
@@ -286,7 +294,7 @@ the normal Safe/Strict and response-commit policy after this canonicalization.
 | HAProxy SPOE/SPOP | SPOP notifications | mandatory native-HTX response companion | Common profile <code>haproxy-spoe-spop</code> / <code>spoe-spop-agent</code> routes P1/P2 directly and P3/P4 through the companion. Raw SPOP notifications, including optional response headers, are not a response DATA/EOS boundary; native-HTX is selected only through an explicit fail-closed private-UDS/peer-identity/body-limit gate and has current-source local harness evidence. |
 | Envoy ext_authz | authorization service | mandatory MRC1 response companion | Same live Common/native transaction is retained behind a single-claim opaque handle; the Envoy response observer supplies P3/P4. |
 | Envoy ext_proc | ext_proc CGo Common bridge | ext_proc CGo Common bridge | Direct streaming profile <code>envoy-ext-proc</code> / <code>ext_proc</code>. |
-| Traefik forwardAuth | authorization service | mandatory MRC1 response companion | Same live-transaction, fixed-capacity, TTL-bounded opaque-handle P3/P4 model as ext_authz; the response-observer middleware supplies P3/P4. |
+| Traefik forwardAuth | authorization service | mandatory MRC1 response companion | Same live-transaction, bounded-capacity, TTL-bounded opaque-handle P3/P4 model as ext_authz; the response-observer middleware supplies P3/P4. |
 | Traefik Native UDS | native middleware | native middleware | Direct profile <code>traefik-native-uds</code> / <code>native-traefik-middleware</code>. |
 | lighttpd Stock | traffic-owning Common Runtime sidecar | same sidecar | Canonical profile `lighttpd-stock` / `stock-lighttpd-sidecar`: a private loopback HTTP/1.1 sidecar owns the complete exchange, immediately forwards each bounded P4 chunk after append, and finishes P4 once at EOS. The native `stock-lighttpd` route is an explicit noncanonical P1/P3 compatibility translation, never a fallback. |
 | lighttpd Patched | patched request-range hook | patched response-entity hook | Direct profile <code>lighttpd-patched</code> / <code>patched-native-lighttpd</code>. |

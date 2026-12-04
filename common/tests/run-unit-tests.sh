@@ -17,7 +17,9 @@
 #
 # common/tests/runtime_companion_capacity_test
 #                                   response companion pending and total
-#                                   limits, rejection counters, warning line
+#                                   limits (default and configured), the
+#                                   response_companion_* runtime keys,
+#                                   rejection counters, warning line
 # common/tests/http_authorization_request_test
 #                                   Common authorization request parser:
 #                                   request line, headers, body framing, URI

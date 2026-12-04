@@ -75,8 +75,11 @@ Nachweis befördert werden.
 
 Das <code>forwardAuth</code>-Request-Protokoll kann P3/P4 nicht selbst
 transportieren. Sein Authorization-Service übergibt dieselbe lebende
-Common-/native Transaktion nach abgeschlossenem P1/P2 an einen festen,
-TTL-begrenzten Response-Companion mit 64 Einträgen. Er gibt genau einen
+Common-/native Transaktion nach abgeschlossenem P1/P2 an einen begrenzten,
+TTL-befristeten Response-Companion (standardmäßig 64 ausstehende Übergaben,
+128 Einträge und 30 s; siehe die Schlüssel <code>response_companion_*</code>
+in der [Common-Connector-Konfiguration](../../examples/common/common-connector-configuration.de.md)).
+Er gibt genau einen
 serverseitig erzeugten opaken 256-Bit-Response-Handle aus, niemals eine
 Transaktions-ID, Connector-ID oder Host-ID. Der private MRC1-Listener
 akzeptiert diesen Handle genau einmal; damit bleibt jeder zurückgehaltene

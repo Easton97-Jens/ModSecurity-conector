@@ -47,12 +47,18 @@ static int traefik_handoff_response_companion(
             memory_order_acquire)) {
         if (!msconnector_traefik_forwardauth_response_companion_init(companion,
                 traefik_response_companion_socket_path(),
-                MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_TTL_MS)) {
+                msconnector_runtime_response_companion_ttl_ms(runtime))) {
             return 0;
         }
         if (!msconnector_traefik_forwardauth_response_companion_set_limits(companion,
                 msconnector_runtime_header_count_limit(runtime),
                 msconnector_runtime_total_header_limit(runtime))) {
+            return 0;
+        }
+        if (!msconnector_runtime_response_companion_registry_configure(
+                &companion->runtime_transactions,
+                msconnector_runtime_response_companion_pending_limit(runtime),
+                msconnector_runtime_response_companion_total_limit(runtime), error)) {
             return 0;
         }
         atomic_store_explicit(&traefik_response_companion_ready, 1,

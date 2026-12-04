@@ -72,7 +72,10 @@ Envoy's `allowed_headers` controls header visibility independently.
 
 The <code>ext_authz</code> request protocol does not carry a response stream.
 For the shared contract it transfers the live Common/native transaction after
-completed P1/P2 into a fixed 64-entry, TTL-bounded response companion. The
+completed P1/P2 into a bounded, TTL-limited response companion (64 pending
+handoffs, 128 entries and 30 s by default; see the
+<code>response_companion_*</code> keys in the
+[Common connector configuration](../../examples/common/common-connector-configuration.md)). The
 authorization service generates a 256-bit opaque response handle with the
 kernel randomness API; it never exposes a transaction ID, connector ID, or
 host ID for correlation. The handle is accepted exactly once over the private

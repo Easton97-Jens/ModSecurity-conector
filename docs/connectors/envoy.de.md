@@ -75,8 +75,11 @@ regelt die Sichtbarkeit der Header separat.
 
 Das <code>ext_authz</code>-Request-Protokoll transportiert keinen Response-
 Stream. Für den gemeinsamen Vertrag übergibt es deshalb die lebende
-Common-/native Transaktion nach abgeschlossenem P1/P2 an einen festen,
-TTL-begrenzten Response-Companion mit 64 Einträgen. Der Authorization-Service
+Common-/native Transaktion nach abgeschlossenem P1/P2 an einen begrenzten,
+TTL-befristeten Response-Companion (standardmäßig 64 ausstehende Übergaben,
+128 Einträge und 30 s; siehe die Schlüssel <code>response_companion_*</code>
+in der [Common-Connector-Konfiguration](../../examples/common/common-connector-configuration.de.md)).
+Der Authorization-Service
 erzeugt dafür mit der Kernel-Zufallsschnittstelle einen opaken 256-Bit-
 Response-Handle; er legt niemals Transaktions-ID, Connector-ID oder Host-ID
 für die Korrelation offen. Der Handle wird genau einmal über die private MRC1-
