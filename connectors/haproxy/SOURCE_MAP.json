@@ -124,6 +124,10 @@
     {
       "path": "connectors/haproxy/harness/test_haproxy_htx_smoke_helper.py",
       "purpose": "focused connector-local tests for HTX configuration and metadata-only evidence generation"
+    },
+    {
+      "path": "connectors/haproxy/tests/haproxy_spop_payload_test.c",
+      "purpose": "unit test of the SPOP varint, HELLO and NOTIFY payload decoders; run by make test-common-unit"
     }
   ],
   "shared_inputs": [
