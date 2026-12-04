@@ -2303,11 +2303,13 @@ int msconnector_response_companion_transport_init(
     result = msconnector_response_companion_transport_init_with_backend(transport,
         &backend, options, error);
     if (result) {
+        msconnector_runtime_response_companion_stats stats;
+
         transport->config.registry = registry;
-        /* Keep bounded connection headroom above the live Runtime budget
-         * for incoming CLAIMs and cleanup. */
-        transport->config.worker_limit =
-            MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY + 16U;
+        /* Keep bounded connection headroom above the registry's configured
+         * live budget for incoming CLAIMs and cleanup. */
+        (void)msconnector_runtime_response_companion_registry_stats(registry, &stats);
+        transport->config.worker_limit = stats.total_capacity + 16U;
     }
     return result;
 }

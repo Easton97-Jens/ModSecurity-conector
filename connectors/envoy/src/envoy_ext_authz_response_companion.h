@@ -15,7 +15,6 @@ extern "C" {
 #define MSCONNECTOR_ENVOY_EXT_AUTHZ_COMPANION_SOCKET \
     "/run/modsecurity/envoy-ext-authz-companion.sock"
 #define MSCONNECTOR_ENVOY_EXT_AUTHZ_COMPANION_SOCKET_SIZE 108U
-#define MSCONNECTOR_ENVOY_EXT_AUTHZ_COMPANION_TTL_MS 30000ULL
 
 /* Host-specific configuration only. Correlation, state transitions, and
  * response processing live in the common opaque-handle MRC1 transport. */

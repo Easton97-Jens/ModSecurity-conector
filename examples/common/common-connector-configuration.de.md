@@ -22,6 +22,9 @@ Dies ist die vollständige aktuelle `key=value`-Parseroberfläche von `common/ru
 | [`phase4_mode`](#phase4-mode) | Common Runtime | Aufzählung | nein | off | Common-Runtime-key=value-Datei | Speichert die späte P4-Policy. Common allein besitzt keine Host-Abbruchprimitive. |
 | [`request_body_mode`](#request-body-mode) | Common Runtime | Aufzählung | nein | buffered | Common-Runtime-key=value-Datei | Wählt den Common-Modus zur Request-Body-Verarbeitung; ein bestimmter Host unterstützt möglicherweise nur eine Teilmenge. |
 | [`response_body_mode`](#response-body-mode) | Common Runtime | Aufzählung | nein | none | Common-Runtime-key=value-Datei | Wählt den Common-Modus zur Response-Body-Verarbeitung; ein bestimmter Host unterstützt möglicherweise nur eine Teilmenge. |
+| [`response_companion_pending_limit`](#response-companion-pending-limit) | Common Runtime | positive dezimale Anzahl | nein | 64 | Common-Runtime-key=value-Datei | Begrenzt nicht abgeholte Response-Companion-Übergaben der Dienste Envoy ext_authz und Traefik ForwardAuth. |
+| [`response_companion_total_limit`](#response-companion-total-limit) | Common Runtime | positive dezimale Anzahl | nein | 128 | Common-Runtime-key=value-Datei | Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der Dienste Envoy ext_authz und Traefik ForwardAuth. |
+| [`response_companion_ttl`](#response-companion-ttl) | Common Runtime | positive dezimale Millisekundenanzahl | nein | 30000 | Common-Runtime-key=value-Datei | Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der Dienste Envoy ext_authz und Traefik ForwardAuth abholbar bleibt. |
 | [`rules_file`](#rules-file) | Common Runtime | Pfad | nein | none | Common-Runtime-key=value-Datei | Lädt Regeln aus einer lokalen Datei. |
 | [`rules_inline`](#rules-inline) | Common Runtime | Zeichenkette | nein | none | Common-Runtime-key=value-Datei | Fügt eine Inline-Regelkonfiguration hinzu. |
 | [`rules_remote_key`](#rules-remote-key) | Common Runtime | registrierte, aber stets abgewiesene Runtime-Einstellung | nein | kein verwendbarer Wert | Common-Runtime-key=value-Datei | Policy A weist Remote-Rule-Konfiguration ab, bevor ein Regellader- oder Netzwerkvorgang stattfindet. |
@@ -801,6 +804,171 @@ Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../
 ### Sicherheit und Betrieb
 
 Limits begrenzen den Ressourcenverbrauch. Wählt den Common-Modus zur Response-Body-Verarbeitung; ein bestimmter Host unterstützt möglicherweise nur eine Teilmenge.
+
+<a id="response-companion-pending-limit"></a>
+## `response_companion_pending_limit`
+
+### Kurzbeschreibung
+
+Begrenzt nicht abgeholte Response-Companion-Übergaben der Dienste Envoy ext_authz und Traefik ForwardAuth.
+
+### Syntax
+
+```text
+response_companion_pending_limit=<value>
+```
+
+### Gültige Kontexte
+
+- Common-Runtime-key=value-Datei
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| positive dezimale Anzahl | 1 bis 1024 | nein |
+
+### Standardwert
+
+64
+
+Quelle: `common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY`.
+
+### Vererbung und Zusammenführung
+
+Keine Vererbung auf Dateiebene; Hostintegrationen können ihre eigene Konfiguration vor dem Start der Common Runtime zusammenführen.
+
+Zusammenführung: Wenn ein Host msconnector_config verwendet, überschreiben Skalarkindwerte Elternwerte; Runtime-Dateien werden als eine konkrete Konfiguration geparst.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Gilt zwischen der P1/P2-Autorisierungsentscheidung und dem P3/P4-Response-Companion, der die Transaktion abholt.
+
+Begrenzt nicht abgeholte Response-Companion-Übergaben der Dienste Envoy ext_authz und Traefik ForwardAuth.
+
+### Validierung und Fehler
+
+Die Runtime-Konfiguration weist null, nichtdezimale Werte, Werte oberhalb der harten Obergrenze von 1024 und ein Pending-Limit oberhalb von response_companion_total_limit ab.
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+
+### Sicherheit und Betrieb
+
+Die harte Obergrenze von 1024 begrenzt den Registry-Speicher; eine Übergabe jenseits eines Limits wird abgewiesen, gezählt und ohne Transaktionskennung protokolliert.
+
+<a id="response-companion-total-limit"></a>
+## `response_companion_total_limit`
+
+### Kurzbeschreibung
+
+Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der Dienste Envoy ext_authz und Traefik ForwardAuth.
+
+### Syntax
+
+```text
+response_companion_total_limit=<value>
+```
+
+### Gültige Kontexte
+
+- Common-Runtime-key=value-Datei
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| positive dezimale Anzahl | 1 bis 1024 | nein |
+
+### Standardwert
+
+128
+
+Quelle: `common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY`.
+
+### Vererbung und Zusammenführung
+
+Keine Vererbung auf Dateiebene; Hostintegrationen können ihre eigene Konfiguration vor dem Start der Common Runtime zusammenführen.
+
+Zusammenführung: Wenn ein Host msconnector_config verwendet, überschreiben Skalarkindwerte Elternwerte; Runtime-Dateien werden als eine konkrete Konfiguration geparst.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Gilt zwischen der P1/P2-Autorisierungsentscheidung und dem P3/P4-Response-Companion, der die Transaktion abholt.
+
+Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der Dienste Envoy ext_authz und Traefik ForwardAuth.
+
+### Validierung und Fehler
+
+Die Runtime-Konfiguration weist null, nichtdezimale Werte, Werte oberhalb der harten Obergrenze von 1024 und ein Gesamtlimit unterhalb von response_companion_pending_limit ab.
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+
+### Sicherheit und Betrieb
+
+Die harte Obergrenze von 1024 begrenzt den Registry-Speicher; eine Übergabe jenseits eines Limits wird abgewiesen, gezählt und ohne Transaktionskennung protokolliert.
+
+<a id="response-companion-ttl"></a>
+## `response_companion_ttl`
+
+### Kurzbeschreibung
+
+Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der Dienste Envoy ext_authz und Traefik ForwardAuth abholbar bleibt.
+
+### Syntax
+
+```text
+response_companion_ttl=<value>
+```
+
+### Gültige Kontexte
+
+- Common-Runtime-key=value-Datei
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| positive dezimale Millisekundenanzahl | 1000 bis 600000 | nein |
+
+### Standardwert
+
+30000
+
+Quelle: `common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS`.
+
+### Vererbung und Zusammenführung
+
+Keine Vererbung auf Dateiebene; Hostintegrationen können ihre eigene Konfiguration vor dem Start der Common Runtime zusammenführen.
+
+Zusammenführung: Wenn ein Host msconnector_config verwendet, überschreiben Skalarkindwerte Elternwerte; Runtime-Dateien werden als eine konkrete Konfiguration geparst.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Gilt zwischen der P1/P2-Autorisierungsentscheidung und dem P3/P4-Response-Companion, der die Transaktion abholt.
+
+Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der Dienste Envoy ext_authz und Traefik ForwardAuth abholbar bleibt.
+
+### Validierung und Fehler
+
+Die Runtime-Konfiguration weist nichtdezimale Werte und Werte außerhalb von 1000 bis 600000 Millisekunden ab.
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+
+### Sicherheit und Betrieb
+
+Der Ablauf gibt eine nicht abgeholte Übergabe und die gehaltene Transaktion frei; eine längere Lebensdauer hält diesen Speicher und den Registry-Eintrag länger.
 
 <a id="rules-file"></a>
 ## `rules_file`

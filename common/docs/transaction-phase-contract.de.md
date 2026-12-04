@@ -115,22 +115,30 @@ muss dieselbe Bedingung an seiner eigenen Startgrenze erzwingen.
 Headeraggregate sind auf 256 Felder und 65536 Bytes begrenzt. Native
 Enginekonfiguration besitzt Body-Inspektionslimits und deren Aktionen;
 unabhängige Ressourcenkontrollen bleiben geprüft. Die Response-Companion-Registry
-hält höchstens 64 ausstehende Capabilities. Die Zulassung reserviert einen von
-insgesamt 128 Runtime-Companion-Plätzen, die ausstehende Übergaben und aktive
-Sessions gemeinsam zählen. Ein erfolgreiches <code>CLAIM</code> überträgt die
+hält standardmäßig höchstens 64 ausstehende Capabilities. Die Zulassung
+reserviert standardmäßig einen von insgesamt 128 Runtime-Companion-Plätzen, die
+ausstehende Übergaben und aktive Sessions gemeinsam zählen. Die
+Common-Runtime-Schlüssel <code>response_companion_pending_limit</code> und
+<code>response_companion_total_limit</code> wählen andere Limits mit
+1 &lt;= pending &lt;= total &lt;= 1024; <code>response_companion_ttl</code>
+wählt die Lebensdauer der Capability zwischen 1000 und 600000 ms (Standard
+30000). Siehe [Common-Connector-Konfiguration](../../examples/common/common-connector-configuration.de.md).
+Ein erfolgreiches <code>CLAIM</code> überträgt die
 Ownership atomar an die aktive Session und gibt ihre ausstehende Reservierung
 sofort frei. Die lebende Transaktion behält eine stabile Adresse in einem
 begrenzten Pool, den ausstehende und aktive Companions gemeinsam nutzen.
 Laufende Antworten lassen dadurch innerhalb des gesamten Zulassungsbudgets
 Kapazität für ausstehende Übergaben verfügbar. Der
-Runtime-gestützte MRC1-Listener erlaubt 144 Verbindungsworker, einschließlich
-Reserve für Claim- und Cleanup-Verkehr. Der generische Backend-Listener behält
+Runtime-gestützte MRC1-Listener erlaubt das Gesamtlimit plus 16
+Verbindungsworker (standardmäßig 144), einschließlich Reserve für Claim- und
+Cleanup-Verkehr. Der generische Backend-Listener behält
 sein separates Limit von 64 Workern. Diese begrenzten Budgets können bei
 anhaltender Überlast weiterhin Anfragen abweisen; die Zulassung ist fail-closed.
 
 Jede abgewiesene Übergabe erhöht genau einen Registry-Zähler:
-<code>pending_limit_rejections</code>, wenn 64 Übergaben ausstehen, sonst
-<code>total_limit_rejections</code>, wenn alle 128 Plätze belegt sind.
+<code>pending_limit_rejections</code>, wenn das Pending-Limit erreicht ist,
+sonst <code>total_limit_rejections</code>, wenn alle Plätze des Gesamtlimits
+belegt sind.
 Fehlercode und Fehlermeldung bleiben unverändert. Die Runtime schreibt außerdem
 höchstens eine Zeile pro Sekunde und Registry nach <code>stderr</code>, zum
 Beispiel
@@ -317,7 +325,7 @@ umgehen.
 | HAProxy SPOE/SPOP | SPOP-Notifications | verpflichtende native-HTX-Response-Begleitkomponente | Das Common-Profil <code>haproxy-spoe-spop</code> / <code>spoe-spop-agent</code> routet P1/P2 direkt und P3/P4 über die Begleitkomponente. Rohe SPOP-Notifications, auch optionale Response-Header, sind keine Response-DATA/EOS-Grenze; native-HTX wird nur über ein explizites Fail-Closed-Gate für Private-UDS, Peer-Identity und Body-Limit ausgewählt und besitzt Current-Source-lokale Harness-Evidenz. |
 | Envoy ext_authz | Authorization-Service | verpflichtender MRC1-Response-Companion | Dieselbe lebende Common-/native Transaktion bleibt hinter einem opaque Single-Claim-Handle; der Envoy-Response-Observer liefert P3/P4. |
 | Envoy ext_proc | ext_proc-CGo-Common-Bridge | ext_proc-CGo-Common-Bridge | Direktes Streamingprofil <code>envoy-ext-proc</code> / <code>ext_proc</code>. |
-| Traefik forwardAuth | Authorization-Service | verpflichtender MRC1-Response-Companion | Dasselbe Modell aus lebender Transaktion, fester Kapazität sowie TTL-begrenztem opaque-Handle-P3/P4 wie ext_authz; die Response-Observer-Middleware liefert P3/P4. |
+| Traefik forwardAuth | Authorization-Service | verpflichtender MRC1-Response-Companion | Dasselbe Modell aus lebender Transaktion, begrenzter Kapazität sowie TTL-begrenztem opaque-Handle-P3/P4 wie ext_authz; die Response-Observer-Middleware liefert P3/P4. |
 | Traefik Native UDS | native Middleware | native Middleware | Direktes Profil <code>traefik-native-uds</code> / <code>native-traefik-middleware</code>. |
 | lighttpd Stock | traffic-owning Common-Runtime-Sidecar | dasselbe Sidecar | Kanonisches Profil `lighttpd-stock` / `stock-lighttpd-sidecar`: Ein privates Loopback-HTTP/1.1-Sidecar besitzt den vollständigen Austausch, leitet jeden begrenzten P4-Chunk nach dem Append sofort weiter und schließt P4 einmal bei EOS ab. Die native Route `stock-lighttpd` ist eine ausdrücklich nichtkanonische P1/P3-Kompatibilitätsübersetzung und niemals ein Fallback. |
 | lighttpd Patched | gepatchter Request-Range-Hook | gepatchter Response-Entity-Hook | Direktes Profil <code>lighttpd-patched</code> / <code>patched-native-lighttpd</code>. |

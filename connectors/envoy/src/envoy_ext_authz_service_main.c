@@ -38,12 +38,18 @@ static int envoy_handoff_response_companion(
     if (!envoy_response_companion_ready) {
         if (!msconnector_envoy_ext_authz_response_companion_init(companion,
                 envoy_response_companion_socket(),
-                MSCONNECTOR_ENVOY_EXT_AUTHZ_COMPANION_TTL_MS)) {
+                msconnector_runtime_response_companion_ttl_ms(runtime))) {
             return 0;
         }
         if (!msconnector_envoy_ext_authz_response_companion_set_limits(companion,
                 msconnector_runtime_header_count_limit(runtime),
                 msconnector_runtime_total_header_limit(runtime))) {
+            return 0;
+        }
+        if (!msconnector_runtime_response_companion_registry_configure(
+                &companion->runtime_transactions,
+                msconnector_runtime_response_companion_pending_limit(runtime),
+                msconnector_runtime_response_companion_total_limit(runtime), error)) {
             return 0;
         }
         envoy_response_companion_ready = 1;

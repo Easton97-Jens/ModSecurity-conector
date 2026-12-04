@@ -175,6 +175,12 @@ struct msconnector_runtime {
     msconnector_runtime_owned_config owned;
     msconnector_body_policy body_policy;
     msconnector_resource_limits limits;
+    /* Response companion registry limits and capability lifetime. */
+    struct {
+        size_t pending_limit;
+        size_t total_limit;
+        uint64_t ttl_ms;
+    } response_companion;
     msconnector_modsecurity_engine engine;
     ModSecurity *modsecurity;
     FILE *event_file;
@@ -795,6 +801,45 @@ static int assign_special_config_value(
     return 1;
 }
 
+static int assign_response_companion_config_value(
+    msconnector_runtime *runtime,
+    const char *key,
+    const char *value,
+    char *error,
+    size_t error_len) {
+    size_t parsed;
+
+    if (strcmp(key, "response_companion_pending_limit") == 0 ||
+        strcmp(key, "response_companion_total_limit") == 0) {
+        if (!msconnector_parse_size(value, &parsed) || parsed == 0U ||
+            parsed > MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY) {
+            set_text_error(error, error_len, strcmp(key,
+                    "response_companion_pending_limit") == 0 ?
+                "response_companion_pending_limit must be between 1 and 1024" :
+                "response_companion_total_limit must be between 1 and 1024");
+            return 0;
+        }
+        if (strcmp(key, "response_companion_pending_limit") == 0) {
+            runtime->response_companion.pending_limit = parsed;
+        } else {
+            runtime->response_companion.total_limit = parsed;
+        }
+        return 1;
+    }
+    if (strcmp(key, "response_companion_ttl") == 0) {
+        if (!msconnector_parse_size(value, &parsed) ||
+            parsed < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MIN_TTL_MS ||
+            parsed > MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_TTL_MS) {
+            set_text_error(error, error_len,
+                "response_companion_ttl must be between 1000 and 600000 milliseconds");
+            return 0;
+        }
+        runtime->response_companion.ttl_ms = (uint64_t)parsed;
+        return 1;
+    }
+    return -1;
+}
+
 static int assign_config_value(
     msconnector_runtime *runtime,
     const char *key,
@@ -834,6 +879,11 @@ static int assign_config_value(
     if (result >= 0) {
         return result;
     }
+    result = assign_response_companion_config_value(runtime, key, value, error,
+        error_len);
+    if (result >= 0) {
+        return result;
+    }
     if (error != NULL && error_len > 0U) {
         (void)snprintf(error, error_len, "unknown configuration key: %s", key);
     }
@@ -846,6 +896,12 @@ static void runtime_defaults(msconnector_runtime *runtime) {
     msconnector_config_init(&runtime->config);
     msconnector_body_policy_init(&runtime->body_policy);
     msconnector_resource_limits_init(&runtime->limits);
+    runtime->response_companion.pending_limit =
+        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
+    runtime->response_companion.total_limit =
+        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
+    runtime->response_companion.ttl_ms =
+        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS;
     runtime->body_policy.request_body_mode = MSCONNECTOR_BODY_MODE_BUFFERED;
     runtime->body_policy.response_body_mode = MSCONNECTOR_BODY_MODE_NONE;
     (void)snprintf(runtime->owned.transaction_id_header,
@@ -862,6 +918,13 @@ static int validate_runtime_limits(
     }
     if (runtime->limits.max_event_json_bytes > SIZE_MAX - 2U) {
         set_text_error(error, error_len, "max_event_json_bytes is too large");
+        return 0;
+    }
+    if (runtime->response_companion.pending_limit >
+        runtime->response_companion.total_limit) {
+        set_text_error(error, error_len,
+            "response_companion_pending_limit must not exceed "
+            "response_companion_total_limit");
         return 0;
     }
     return 1;
@@ -1723,6 +1786,24 @@ int msconnector_runtime_error_log_enabled(const msconnector_runtime *runtime) {
 size_t msconnector_runtime_late_intervention_timeout_ms(
     const msconnector_runtime *runtime) {
     return runtime == NULL ? 0U : runtime->config.late_intervention_timeout_ms;
+}
+
+size_t msconnector_runtime_response_companion_pending_limit(
+    const msconnector_runtime *runtime) {
+    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY :
+        runtime->response_companion.pending_limit;
+}
+
+size_t msconnector_runtime_response_companion_total_limit(
+    const msconnector_runtime *runtime) {
+    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY :
+        runtime->response_companion.total_limit;
+}
+
+uint64_t msconnector_runtime_response_companion_ttl_ms(
+    const msconnector_runtime *runtime) {
+    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS :
+        runtime->response_companion.ttl_ms;
 }
 
 int msconnector_runtime_error_http_status(
@@ -3791,8 +3872,18 @@ static void response_companion_destroy_detached_entry(
     response_companion_clear_entry(entry);
 }
 
+/* Number of entries that can be occupied. configure() changes total_limit
+ * only while the registry is empty and handoff() takes the first free entry
+ * below it, so no entry at or above total_limit is ever occupied. An
+ * uninitialized (zeroed) registry has no slots and rejects every handoff. */
+static size_t response_companion_slots(
+    const msconnector_runtime_response_companion_registry *registry) {
+    return registry->total_limit < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY ?
+        registry->total_limit : MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY;
+}
+
 /* A registry lock protects only ownership metadata. Native engine processing
- * runs while the entry is leased (in_use), never while the fixed-capacity
+ * runs while the entry is leased (in_use), never while the bounded
  * registry lock is held. */
 static int response_companion_registry_take_expired_locked(
     msconnector_runtime_response_companion_registry *registry,
@@ -3800,7 +3891,7 @@ static int response_companion_registry_take_expired_locked(
     msconnector_runtime_response_companion_entry *out) {
 
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
+         index < response_companion_slots(registry); ++index) {
         msconnector_runtime_response_companion_entry *entry =
             &registry->entries[index];
         if (entry->occupied && !entry->in_use && entry->expires_at_ms <= now_ms) {
@@ -3835,8 +3926,44 @@ void msconnector_runtime_response_companion_registry_init(
     msconnector_runtime_response_companion_registry *registry) {
     if (registry != NULL) {
         memset(registry, 0, sizeof(*registry));
+        registry->pending_limit = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
+        registry->total_limit = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
         atomic_flag_clear_explicit(&registry->lock, memory_order_release);
     }
+}
+
+int msconnector_runtime_response_companion_registry_configure(
+    msconnector_runtime_response_companion_registry *registry,
+    size_t pending_limit,
+    size_t total_limit,
+    msconnector_error *error) {
+    if (error != NULL) {
+        msconnector_error_init(error);
+    }
+    if (registry == NULL || pending_limit == 0U || pending_limit > total_limit ||
+        total_limit > MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY) {
+        return runtime_error(error, MSCONNECTOR_ERROR_INVALID_CONFIG,
+            "response companion limits require 1 <= pending <= total <= 1024",
+            "runtime");
+    }
+    response_companion_registry_lock(registry);
+    if (registry->shutting_down) {
+        response_companion_registry_unlock(registry);
+        return runtime_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
+            "response companion registry is shutting down", "runtime");
+    }
+    for (size_t index = 0U; index < response_companion_slots(registry); ++index) {
+        if (registry->entries[index].occupied) {
+            response_companion_registry_unlock(registry);
+            return runtime_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+                "response companion limits may change only while the registry is empty",
+                "runtime");
+        }
+    }
+    registry->pending_limit = pending_limit;
+    registry->total_limit = total_limit;
+    response_companion_registry_unlock(registry);
+    return 1;
 }
 
 #define RESPONSE_COMPANION_EXHAUSTION_LOG_INTERVAL_MS 1000U
@@ -3846,6 +3973,8 @@ typedef struct response_companion_exhaustion_report {
     int pending_limit;
     size_t pending;
     size_t occupied;
+    size_t pending_capacity;
+    size_t total_capacity;
     uint64_t pending_limit_rejections;
     uint64_t total_limit_rejections;
     uint64_t suppressed;
@@ -3860,8 +3989,9 @@ static void response_companion_record_exhaustion_locked(
     size_t occupied,
     response_companion_exhaustion_report *report) {
     memset(report, 0, sizeof(*report));
-    report->pending_limit =
-        pending >= MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
+    report->pending_limit = pending >= registry->pending_limit;
+    report->pending_capacity = registry->pending_limit;
+    report->total_capacity = registry->total_limit;
     if (report->pending_limit) {
         ++registry->pending_limit_rejections;
     } else {
@@ -3892,13 +4022,12 @@ static void response_companion_log_exhaustion(
     }
     (void)fprintf(stderr,
         "msconnector warning: response companion capacity exhausted: "
-        "limit=%s pending=%zu/%u occupied=%zu/%u "
+        "limit=%s pending=%zu/%zu occupied=%zu/%zu "
         "pending_limit_rejections=%" PRIu64 " total_limit_rejections=%" PRIu64
         " suppressed=%" PRIu64 "\n",
         report->pending_limit ? "pending" : "total",
-        report->pending, MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY,
-        report->occupied,
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY,
+        report->pending, report->pending_capacity,
+        report->occupied, report->total_capacity,
         report->pending_limit_rejections, report->total_limit_rejections,
         report->suppressed);
 }
@@ -3910,11 +4039,11 @@ int msconnector_runtime_response_companion_registry_stats(
         return 0;
     }
     memset(stats, 0, sizeof(*stats));
-    stats->pending_capacity = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
-    stats->total_capacity = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
     response_companion_registry_lock(registry);
+    stats->pending_capacity = registry->pending_limit;
+    stats->total_capacity = registry->total_limit;
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
+         index < response_companion_slots(registry); ++index) {
         const msconnector_runtime_response_companion_entry *entry =
             &registry->entries[index];
         if (entry->occupied) {
@@ -3937,7 +4066,7 @@ int msconnector_runtime_response_companion_handoff_with_handle(
     char handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE],
     msconnector_error *error) {
     const msconnector_transaction_profile *profile;
-    size_t free_index = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
+    size_t free_index = MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY;
     size_t pending_count = 0U;
     size_t occupied_count = 0U;
     uint64_t now_ms;
@@ -3991,11 +4120,11 @@ int msconnector_runtime_response_companion_handoff_with_handle(
             "response companion registry is shutting down", "runtime");
     }
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
+         index < response_companion_slots(registry); ++index) {
         const msconnector_runtime_response_companion_entry *entry =
             &registry->entries[index];
         if (!entry->occupied) {
-            if (free_index == MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY) {
+            if (free_index == MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY) {
                 free_index = index;
             }
             continue;
@@ -4021,8 +4150,8 @@ int msconnector_runtime_response_companion_handoff_with_handle(
     }
     /* Reserve a live entry before emitting Allow, so a valid pending
      * capability has space to become an active session. */
-    if (pending_count >= MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY ||
-        free_index == MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY) {
+    if (pending_count >= registry->pending_limit ||
+        free_index == MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY) {
         response_companion_exhaustion_report report;
         response_companion_record_exhaustion_locked(registry, now_ms,
             pending_count, occupied_count, &report);
@@ -4072,7 +4201,7 @@ int msconnector_runtime_response_companion_confirm_preclaim(
     const uint64_t now_ms = transaction_now_ms();
     if (!registry->shutting_down && now_ms != 0U) {
         for (size_t index = 0U;
-             index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
+             index < response_companion_slots(registry); ++index) {
             msconnector_runtime_response_companion_entry *entry = &registry->entries[index];
             if (!entry->occupied || !response_companion_handle_matches(
                     entry->response_handle, handle)) continue;
@@ -4110,7 +4239,7 @@ int msconnector_runtime_response_companion_revoke_handle(
     memset(&detached, 0, sizeof(detached));
     response_companion_registry_lock(registry);
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
+         index < response_companion_slots(registry); ++index) {
         msconnector_runtime_response_companion_entry *entry = &registry->entries[index];
         if (!entry->occupied || !response_companion_handle_matches(
                 entry->response_handle, handle)) {
@@ -4256,7 +4385,7 @@ int msconnector_runtime_response_companion_claim_handle(
             "response companion registry is shutting down", "runtime");
     }
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
+         index < response_companion_slots(registry);
          ++index) {
         msconnector_runtime_response_companion_entry *entry = &registry->entries[index];
 
@@ -4730,7 +4859,7 @@ int msconnector_runtime_response_companion_registry_shutdown(
     response_companion_registry_lock(registry);
     registry->shutting_down = 1;
     for (size_t index = 0U;
-         index < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY; ++index) {
+         index < response_companion_slots(registry); ++index) {
         if (registry->entries[index].occupied && registry->entries[index].in_use) {
             response_companion_registry_unlock(registry);
             return runtime_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,

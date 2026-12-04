@@ -15,7 +15,6 @@ extern "C" {
 #define MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_SOCKET \
     "/run/modsecurity/traefik-forwardauth-companion.sock"
 #define MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_SOCKET_SIZE 108U
-#define MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_TTL_MS 30000ULL
 
 /* Host-specific configuration only. Correlation, state transitions, and
  * response processing live in the common opaque-handle MRC1 transport. */
