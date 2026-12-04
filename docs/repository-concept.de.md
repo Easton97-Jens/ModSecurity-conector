@@ -50,7 +50,7 @@ hinaus.
 | --- | --- | --- |
 | Produkt-Source, eingecheckte Contracts und fokussierte Tests | Implementierungs-Ownership, Lifecycle-Invarianten und Build-/Contract-Verhalten. | `verified` für den zitierten Source-Contract; für sich kein Runtime-Nachweis. |
 | Aktuelle Architektur und Connector-Guides | Aktueller ausgewählter Pfad und dokumentierte Grenze. | `verified` als Dokumentationsstruktur; Runtime-Claims benötigen weiterhin Run-Evidence. |
-| `reports/current/core-completion.md` und `reports/current/readiness.md` | Abgegrenzte Selected-Core-Berichtsaussage für Run `six-connectors-core-final-20260712T164725Z-e16e7f1`. | Hier `documented_not_runtime_verified`, weil rohe kanonische Artefakte nicht unabhängig revalidiert wurden; niemals ein Production-Claim. |
+| `reports/current/readiness.md` | Aktueller Readiness-Status; für die aktuellen Quellen liegt kein Selected-Core-Lauf vor, daher steht jeder Connector auf `NOT EXECUTED`. | `unknown` für jeden Runtime-Status, bis ein neuer Lauf seine Evidenz-Revision festhält; niemals ein Production-Claim. |
 | `connectors/*/capabilities.json` und generierte Capability-Kataloge | Capability- und Source-Grenzen-Deklarationen. | `documented_not_runtime_verified`; allein niemals Runtime-Promotion. |
 | `reports/testing/generated/` | Generatorverwaltete Berichtssnapshots. | `unknown` für aktuelle Promotion, wenn Report-Freshness `stale`, `skipped` oder `skipped_stale_input` meldet. |
 | `.codex/context/` und lokales `AGENTS.md` | Lokale Arbeitsunterstützung und Codex-Anweisungen. | Als versionierte Produktquelle `out_of_scope`; sie ersetzen dieses Konzept nicht. |
@@ -217,20 +217,15 @@ Buffer, Wire-Semantik und Commit-Semantik der Response.
 | Traefik | Native Middleware und ihr lokaler UDS-Engine-Service halten eine Transaction pro Request; ResponseWriter-Commit begrenzt späte Action. Das separate Profil <code>traefik-forwardauth</code> koppelt request-only forwardAuth an seinen verpflichtenden Response-Observer. | `verified` Source-Contract; direktes forwardAuth allein ist keine Native-Middleware- oder Response-Phasen-Evidence. |
 | lighttpd | Kanonisches <code>lighttpd-stock</code> ist ein traffic-owning Sidecar mit einem begrenzten HTTP/1.1-Austausch; <code>lighttpd-patched</code> ist ein separater nativer Pfad, dessen Hooks geliehene Identity-Entity-Ranges und ein EOS erhalten. | Stock-Sidecar-Source-/Component-Evidence ist keine Native-Stock-Modul-Host-Evidence; patched-native-Evidence ist getrennt; breite Fault Tolerance ist <code>out_of_scope</code>. |
 
-Für den aufgezeichneten Selected Core sagt `reports/current/core-completion.md`,
-dass P1, P2, P3, P4-Rule-Evaluation, Safe-Late-Action, erstes Byte vor
-Upstream-EOS, kein connector-eigener vollständiger Response-Buffer und Cleanup
-für Run `six-connectors-core-final-20260712T164725Z-e16e7f1` bestanden haben.
-Das ist hier ein historischer, `documented_not_runtime_verified` Cross-
-Connector-Report-Claim, weil diese Aufgabe rohe kanonische Artefakte nicht
-unabhängig revalidiert hat. Er beschreibt nicht den aktuellen progressiven
-Apache-Phase-4-Source-Contract: Apache hält keine vollständige normalisierte
-Brigade über Callbacks hinweg, aber dieser Task behauptet kein aktuelles
-Native-Host-First-Byte-before-EOS-Ergebnis. Der Report bleibt auf die genannten
-HTTP/1.1-Core-Pfade und Cases begrenzt. Er behauptet keine P4-Decisions pro
-Chunk, kein HTTP/2/HTTP/3,
-kein CRS, keinen vollständigen Katalog, kein Strict-Post-Commit-Enforcement und
-keine Production Readiness.
+Für die aktuellen Quellen liegt kein Selected-Core-Lauf vor. Der Lauf vom
+2026-07-12 wurde als veraltet aus `reports/current/` entfernt; der
+[Berichtsindex](../reports/README.de.md#historische-artefakte) nennt die
+Revision, die ihn noch enthält. Ein neuer Lauf muss
+`make check-six-connector-core-completion` bestehen und seine Evidenz-Revision
+festhalten, bevor ein Runtime-Label promotet wird. Der Selected Core bleibt auf
+die genannten HTTP/1.1-Pfade und Cases begrenzt. Er behauptet keine
+P4-Decisions pro Chunk, kein HTTP/2/HTTP/3, kein CRS, keinen vollständigen
+Katalog, kein Strict-Post-Commit-Enforcement und keine Production Readiness.
 
 ## Ownership- und Cleanup-Invarianten
 
@@ -393,7 +388,7 @@ ist diese Reihenfolge einzuhalten:
 | Verbindliches Zielkonzept | Eine explizite Produkt-Monorepo-Zielquelle. | Die aktuelle Architektur ist current-state-orientiert; ein Zielkonzept gab es nicht. | Durch dieses Dokument adressiert, vorbehaltlich Review/Annahme. | Dieses Konzept aktuell halten und künftige ADRs verlinken. | High | Parent |
 | ADR-Prozess | Kleiner versionierter ADR-Prozess für dauerhafte connectorübergreifende Entscheidungen. | Es wurde kein ADR-Verzeichnis/-Prozess gefunden. | Durch `docs/decisions/README.md` adressiert; keine rückwirkenden ADRs werden angelegt. | `ADR-001` bis `ADR-005` nur annehmen, wenn jede Entscheidung bereit ist. | Medium | Parent |
 | Capability-Integrationsmodi | Ausgewähltes Profil und Capability-Metadaten stimmen überein. | HAProxy-, Envoy-, Traefik- und lighttpd-Manifeste benennen Legacy-/Alternativmodi, während aktuelle Route-Dokumentation ausgewählte native Routen benennt. | `documented_not_runtime_verified` Metadaten-Divergenz. | Metadaten/Manifeste und Generatoren in einer getrennten reviewten Änderung angleichen. | High | Parent |
-| Runtime-Report-Provenance | Ein aktueller profilpassender kanonischer Artefaktsatz stützt jedes Runtime-Label. | Aktuelle Reports zitieren `PASS` für `six-connectors-core-final-20260712T164725Z-e16e7f1`, rohe Artefakte wurden in dieser Aufgabe aber nicht unabhängig revalidiert. | Ihr Ergebnis ist hier `documented_not_runtime_verified`. | Rohe kanonische Artefakte auffinden/revalidieren, bevor ein aktueller Runtime-Status promotet wird. | High | Parent + Framework |
+| Runtime-Report-Provenance | Ein aktueller profilpassender kanonischer Artefaktsatz stützt jedes Runtime-Label. | Aktuelle Reports halten keinen Selected-Core-Lauf fest; die veralteten Ergebnisse vom 2026-07-12 wurden entfernt. | Der Runtime-Status ist `unknown`. | Den Selected Core ausführen und seine Evidenz-Revision festhalten, bevor ein Runtime-Status promotet wird. | High | Parent + Framework |
 | Generated-Report-Freshness | Aktuelle Reports leiten sich aus frischen Inputs für geprüfte Revisionen ab. | Viele generierte Reports zitieren den älteren Input `2026-06-16T19-12-00Z-614c8049` und sind `stale` oder skipped. | Sie sind für aktuelle Promotion `unknown`. | Mit gültigen Inputs über den Generator reproduzieren/refreshen; nicht hand editieren. | High | Parent + Framework |
 | Common-Design-Notiz | Aktuelle Designnotizen beschreiben ausgewählte Produktpfade. | `common/docs/design.md` und `common/docs/design.de.md` beschreiben jetzt die aktuelle Common-Grenze und unterscheiden Kompatibilitätsmaterial von ausgewählten Routen. | Durch `CR-20260714-common-design-note` und den Common-Designnotiz-Contract in `check-bilingual-docs` adressiert. | Die Notiz bei Änderungen ausgewählter Routen mit verbindlichem Konzept, Architektur und Connector-Guides synchron halten. | Medium | Parent |
 | Testgrenze | Sämtliche Tests und Testinfrastruktur gehören ins Framework; Parent behält Produkt und gepinnte Einstiege. | Im Migrationsworktree implementiert; finale Integration und Hostvalidierung bleiben erforderlich. | Siehe `docs/test-ownership-migration.de.md`. | Revisionsgebundene Validierung und getrennte PR-Delivery abschließen. | High | Parent + Framework |

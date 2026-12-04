@@ -5,11 +5,16 @@
 Each current readiness report carries one machine-readable stamp:
 
     <!-- readiness-evidence revision=<sha> common-tree=<sha> connectors-tree=<sha> status=<current|stale> -->
+    <!-- readiness-evidence status=none -->
 
 `status=current` is accepted only while the recorded `common/` and
 `connectors/` tree IDs equal the tree IDs of the checked-out `HEAD`. Any product
 change therefore forces the stamp to `status=stale` or to a new evidence run.
 Tree IDs of `HEAD` are available in shallow CI checkouts, so no history is read.
+
+`status=none` records that no selected-core run is on record. The core
+completion reports must then be absent and no readiness table cell may read
+`PASS`. A stamp with a revision requires both core completion reports.
 """
 
 from __future__ import annotations
@@ -21,18 +26,21 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-REPORTS = (
+READINESS_REPORTS = (
     "reports/current/readiness.md",
     "reports/current/readiness.de.md",
+)
+CORE_REPORTS = (
     "reports/current/core-completion.md",
     "reports/current/core-completion.de.md",
 )
 STAMP = re.compile(
-    r"<!-- readiness-evidence revision=(?P<revision>[0-9a-f]{40})"
+    r"<!-- readiness-evidence (?:revision=(?P<revision>[0-9a-f]{40})"
     r" common-tree=(?P<common>[0-9a-f]{40})"
     r" connectors-tree=(?P<connectors>[0-9a-f]{40})"
-    r" status=(?P<status>current|stale) -->"
+    r" status=(?P<status>current|stale)|status=(?P<none>none)) -->"
 )
+PASS_CELL = re.compile(r"\|\s*PASS\s*\|")
 GERMAN_SUFFIX = ".de.md"
 STALE_WORD_GERMAN = "**veraltet**"
 STALE_WORD_ENGLISH = "**stale**"
@@ -51,7 +59,8 @@ def head_tree(root: Path, directory: str) -> str:
 
 def stamps(root: Path) -> dict[str, re.Match[str]]:
     found: dict[str, re.Match[str]] = {}
-    for relative in REPORTS:
+    present_core = [relative for relative in CORE_REPORTS if (root / relative).exists()]
+    for relative in READINESS_REPORTS + tuple(present_core):
         try:
             text = (root / relative).read_text(encoding="utf-8")
         except UnicodeDecodeError as error:
@@ -74,6 +83,17 @@ def check(root: Path) -> list[str]:
     if len(values) != 1:
         return ["readiness reports carry different readiness-evidence stamps"]
     stamp = next(iter(found.values()))
+    present_core = [relative for relative in CORE_REPORTS if relative in found]
+    if stamp["none"]:
+        errors = [f"{relative}: status=none forbids a core completion report" for relative in present_core]
+        for relative in READINESS_REPORTS:
+            if PASS_CELL.search((root / relative).read_text(encoding="utf-8")):
+                errors.append(f"{relative}: status=none forbids a PASS table cell")
+        return errors
+    missing = [relative for relative in CORE_REPORTS if relative not in found]
+    if missing:
+        return [f"{relative}: a stamp with an evidence revision requires the core completion report"
+                for relative in missing]
     if stamp["status"] == "stale":
         return []
     errors = []
