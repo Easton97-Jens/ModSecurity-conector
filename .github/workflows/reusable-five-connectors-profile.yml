@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@add6253a79ec90424642e0bee040a6cc7803809d
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
         with:
-          framework-revision: add6253a79ec90424642e0bee040a6cc7803809d
+          framework-revision: ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@add6253a79ec90424642e0bee040a6cc7803809d
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
         with:
-          framework-revision: add6253a79ec90424642e0bee040a6cc7803809d
+          framework-revision: ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@add6253a79ec90424642e0bee040a6cc7803809d
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
         with:
-          framework-revision: add6253a79ec90424642e0bee040a6cc7803809d
+          framework-revision: ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
