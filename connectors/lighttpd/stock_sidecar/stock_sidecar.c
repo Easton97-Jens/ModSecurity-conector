@@ -114,6 +114,31 @@ typedef struct sidecar_deadline {
     uint64_t at_ms;
 } sidecar_deadline;
 
+/* RFC 9112 chunked transfer coding is decoded incrementally from the fixed IO
+ * buffer. One chunk-size line, extensions included, is bounded; extensions
+ * are discarded and a non-empty trailer section fails closed. */
+#define SIDECAR_CHUNK_LINE_LIMIT 1024U
+
+typedef enum sidecar_chunk_state {
+    SIDECAR_CHUNK_SIZE = 0,
+    SIDECAR_CHUNK_EXTENSION,
+    SIDECAR_CHUNK_SIZE_LF,
+    SIDECAR_CHUNK_DATA,
+    SIDECAR_CHUNK_DATA_CR,
+    SIDECAR_CHUNK_DATA_LF,
+    SIDECAR_CHUNK_TRAILER_CR,
+    SIDECAR_CHUNK_TRAILER_LF,
+    SIDECAR_CHUNK_DONE,
+    SIDECAR_CHUNK_MALFORMED
+} sidecar_chunk_state;
+
+typedef struct sidecar_chunk_decoder {
+    sidecar_chunk_state state;
+    /* The chunk size while its line is parsed, then the data bytes left. */
+    size_t remaining;
+    size_t line_size;
+} sidecar_chunk_decoder;
+
 static uint64_t sidecar_now_ms(void) {
     struct timespec value;
     (void)clock_gettime(CLOCK_MONOTONIC, &value);
@@ -298,6 +323,87 @@ static int sidecar_safe_text(const char *value) {
     return 1;
 }
 
+static int sidecar_chunked_hex(unsigned char value) {
+    if (value >= '0' && value <= '9') return value - '0';
+    if (value >= 'a' && value <= 'f') return value - 'a' + 10;
+    if (value >= 'A' && value <= 'F') return value - 'A' + 10;
+    return -1;
+}
+
+/* One byte of a chunk-size line: 1*HEXDIG, then optionally ";" and an
+ * extension that is discarded. Whitespace, bare LF, control and non-ASCII
+ * bytes, and a size that does not fit size_t fail closed. */
+static sidecar_chunk_state sidecar_chunked_line_byte(sidecar_chunk_decoder *decoder,
+                                                     unsigned char value) {
+    int digit;
+    if (++decoder->line_size > SIDECAR_CHUNK_LINE_LIMIT) return SIDECAR_CHUNK_MALFORMED;
+    if (value == '\r') {
+        return decoder->line_size > 1U ? SIDECAR_CHUNK_SIZE_LF : SIDECAR_CHUNK_MALFORMED;
+    }
+    if (decoder->state == SIDECAR_CHUNK_EXTENSION) {
+        return value == '\t' || (value >= 0x20U && value < 0x7fU) ?
+            SIDECAR_CHUNK_EXTENSION : SIDECAR_CHUNK_MALFORMED;
+    }
+    if (value == ';') {
+        return decoder->line_size > 1U ? SIDECAR_CHUNK_EXTENSION : SIDECAR_CHUNK_MALFORMED;
+    }
+    digit = sidecar_chunked_hex(value);
+    if (digit < 0 || decoder->remaining > (SIZE_MAX >> 4U)) return SIDECAR_CHUNK_MALFORMED;
+    decoder->remaining = (decoder->remaining << 4U) | (size_t)digit;
+    return SIDECAR_CHUNK_SIZE;
+}
+
+/* One framing byte outside chunk data. */
+static sidecar_chunk_state sidecar_chunked_framing_byte(sidecar_chunk_decoder *decoder,
+                                                        unsigned char value) {
+    switch (decoder->state) {
+    case SIDECAR_CHUNK_SIZE:
+    case SIDECAR_CHUNK_EXTENSION:
+        return sidecar_chunked_line_byte(decoder, value);
+    case SIDECAR_CHUNK_SIZE_LF:
+        if (value != '\n') return SIDECAR_CHUNK_MALFORMED;
+        decoder->line_size = 0U;
+        return decoder->remaining == 0U ? SIDECAR_CHUNK_TRAILER_CR : SIDECAR_CHUNK_DATA;
+    case SIDECAR_CHUNK_DATA_CR:
+        return value == '\r' ? SIDECAR_CHUNK_DATA_LF : SIDECAR_CHUNK_MALFORMED;
+    case SIDECAR_CHUNK_DATA_LF:
+        return value == '\n' ? SIDECAR_CHUNK_SIZE : SIDECAR_CHUNK_MALFORMED;
+    case SIDECAR_CHUNK_TRAILER_CR:
+        /* Trailer fields would bypass header inspection; only the empty
+         * trailer section is accepted. */
+        return value == '\r' ? SIDECAR_CHUNK_TRAILER_LF : SIDECAR_CHUNK_MALFORMED;
+    case SIDECAR_CHUNK_TRAILER_LF:
+        return value == '\n' ? SIDECAR_CHUNK_DONE : SIDECAR_CHUNK_MALFORMED;
+    default:
+        return SIDECAR_CHUNK_MALFORMED;
+    }
+}
+
+/* Decodes `buffer` in place: data bytes move to its front and framing bytes
+ * are dropped. Returns the number of data bytes. Bytes after the last chunk
+ * stay unused; each connection carries exactly one exchange. */
+static size_t sidecar_chunked_decode(sidecar_chunk_decoder *decoder,
+                                     unsigned char *buffer, size_t size) {
+    size_t consumed = 0U;
+    size_t produced = 0U;
+    while (consumed < size && decoder->state != SIDECAR_CHUNK_DONE &&
+           decoder->state != SIDECAR_CHUNK_MALFORMED) {
+        if (decoder->state == SIDECAR_CHUNK_DATA) {
+            size_t span = size - consumed;
+            if (span > decoder->remaining) span = decoder->remaining;
+            memmove(buffer + produced, buffer + consumed, span);
+            produced += span;
+            consumed += span;
+            decoder->remaining -= span;
+            if (decoder->remaining == 0U) decoder->state = SIDECAR_CHUNK_DATA_CR;
+        } else {
+            decoder->state = sidecar_chunked_framing_byte(decoder, buffer[consumed]);
+            ++consumed;
+        }
+    }
+    return produced;
+}
+
 static int sidecar_hop_by_hop(const char *name) {
     return strcasecmp(name, "Proxy-Connection") == 0 ||
         strcasecmp(name, "TE") == 0 || strcasecmp(name, "Trailer") == 0 ||
@@ -385,7 +491,15 @@ static int sidecar_parse_header_field(char *line, size_t line_size,
     out->items[count].name_size = strlen(line);
     out->items[count].value = sidecar_trim(colon + 1);
     out->items[count].value_size = strlen(out->items[count].value);
-    if (!sidecar_safe_text(out->items[count].value) || sidecar_hop_by_hop(line)) return 0;
+    if (!sidecar_safe_text(out->items[count].value)) return 0;
+    if (strcasecmp(line, "Transfer-Encoding") == 0) {
+        /* Hop-by-hop: one field with exactly the coding "chunked" is decoded
+         * here and framed again on the other side; anything else fails. */
+        if (out->chunked || strcasecmp(out->items[count].value, "chunked") != 0) return 0;
+        out->chunked = 1;
+        return 1;
+    }
+    if (sidecar_hop_by_hop(line)) return 0;
     if (strcasecmp(line, "Connection") == 0 &&
         !sidecar_connection_value_allowed(out->items[count].value)) return 0;
     if (strcasecmp(line, "Content-Length") == 0) {
@@ -497,6 +611,13 @@ static int sidecar_parse_headers(char *block, size_t block_size,
     if (!sidecar_parse_header_lines(cursor, count_limit,
                                     is_request, out)) return 0;
     if (is_request && out->host_count != 1U) {
+        sidecar_headers_release(out);
+        return 0;
+    }
+    /* RFC 9112 section 6.3: a length next to the coding is a smuggling
+     * signal, and 1xx/204 responses must not carry the coding at all. */
+    if (out->chunked && (out->has_content_length ||
+            (!is_request && (out->status_code < 200 || out->status_code == 204)))) {
         sidecar_headers_release(out);
         return 0;
     }
@@ -856,8 +977,18 @@ static int sidecar_write_upstream_request(int upstream, const char *request_line
                           strlen(request_line), deadline)) return 0;
     for (size_t i = 0U; i < headers->count; ++i) {
         if (strcasecmp(headers->items[i].name, "Connection") == 0 ||
-            strcasecmp(headers->items[i].name, "Keep-Alive") == 0) continue;
+            strcasecmp(headers->items[i].name, "Keep-Alive") == 0 ||
+            strcasecmp(headers->items[i].name, "Transfer-Encoding") == 0) continue;
         if (!sidecar_write_header_field(upstream, &headers->items[i], deadline)) return 0;
+    }
+    if (headers->chunked) {
+        /* The spooled body is replayed decoded; its length replaces the coding. */
+        char length[48];
+        int length_size = snprintf(length, sizeof(length), "Content-Length: %zu\r\n",
+                                   headers->content_length);
+        if (length_size <= 0 || (size_t)length_size >= sizeof(length) ||
+            !sidecar_send_all(upstream, (const unsigned char *)length,
+                              (size_t)length_size, deadline)) return 0;
     }
     if (!sidecar_send_all(upstream, (const unsigned char *)"Connection: close\r\n\r\n", 21U, deadline)) return 0;
     return body_size == 0U || sidecar_send_all(upstream, body, body_size, deadline);
@@ -872,9 +1003,17 @@ static int sidecar_write_upstream_response_headers_observed(
                                       strlen(status_line), deadline, bytes_sent)) return 0;
     for (size_t i = 0U; i < headers->count; ++i) {
         if (strcasecmp(headers->items[i].name, "Connection") == 0 ||
-            strcasecmp(headers->items[i].name, "Keep-Alive") == 0) continue;
+            strcasecmp(headers->items[i].name, "Keep-Alive") == 0 ||
+            strcasecmp(headers->items[i].name, "Transfer-Encoding") == 0) continue;
         if (!sidecar_write_header_field_observed(client, &headers->items[i],
                                                  deadline, bytes_sent)) return 0;
+    }
+    if (headers->chunked) {
+        /* A decoded upstream body is framed again for the client, so a
+         * missing last chunk stays visible as an incomplete message. */
+        static const unsigned char coding[] = "Transfer-Encoding: chunked\r\n";
+        if (!sidecar_send_all_accumulated(client, coding, sizeof(coding) - 1U,
+                                          deadline, bytes_sent)) return 0;
     }
     return sidecar_send_all_accumulated(client,
         (const unsigned char *)"Connection: close\r\n\r\n", 21U, deadline,
@@ -927,6 +1066,7 @@ typedef struct sidecar_exchange_payload {
     int request_spool_fd;
     size_t spool_reservation;
     size_t body_read;
+    sidecar_chunk_decoder response_decoder;
 } sidecar_exchange_payload;
 
 typedef struct sidecar_request_endpoints {
@@ -1019,7 +1159,7 @@ static int sidecar_read_final_response_headers(sidecar_exchange_state *state) {
             return 0;
         }
         if (!sidecar_parse_headers(block, block_size, state->header_limit, state->count_limit,
-                                   0, state->request_is_head, &headers) || headers.chunked ||
+                                   0, state->request_is_head, &headers) ||
             headers.upgrade || headers.status_code == 101) {
             sidecar_headers_release(&headers);
             free(block);
@@ -1209,47 +1349,52 @@ static void sidecar_release_request_spool(sidecar_exchange_state *state) {
     }
 }
 
-static int sidecar_admit_request_spool(sidecar_exchange_state *state) {
+/* Grows the private spool to `needed` bytes before any of them reaches the
+ * engine. The first call opens the spool; later calls extend the same
+ * reservation, so chunked and Content-Length bodies share one disk budget. */
+static int sidecar_reserve_request_spool(sidecar_exchange_state *state, size_t needed) {
     sidecar_spool_budget *budget = state->dependencies.spool_budget;
-    size_t requested = state->payload.request_headers.content_length;
+    int directory_fd = state->dependencies.options->spool_directory_fd;
     size_t rounded = 0U;
-    off_t length = (off_t)requested;
+    off_t length = (off_t)needed;
+    int opened = 0;
     int result = 0;
     int allocation_error;
-    /* No body chunk is passed to the engine until disk admission succeeds.
-     * Regular-file allocation is synchronous; deadline checks bound the
+    /* Regular-file allocation is synchronous; deadline checks bound the
      * exchange before/after it, but cannot cancel a blocked filesystem call. */
+    if (needed <= state->payload.spool_reservation) return 1;
     state->failure_status = 503;
-    if (length < 0 || (uintmax_t)length != (uintmax_t)requested) {
+    if (length < 0 || (uintmax_t)length != (uintmax_t)needed) {
         errno = EOVERFLOW;
         return 0;
     }
     if (sidecar_remaining(&state->deadline) == 0) return 0;
     (void)pthread_mutex_lock(&budget->lock);
     if (sidecar_remaining(&state->deadline) == 0 ||
-        !sidecar_spool_space(state->dependencies.options->spool_directory_fd,
-            requested, budget->free_reserve, &rounded)) goto done;
+        !sidecar_spool_space(directory_fd, needed - state->payload.spool_reservation,
+            budget->free_reserve, &rounded)) goto done;
     if (budget->reserved > budget->capacity || rounded > budget->capacity - budget->reserved) {
         errno = ENOSPC;
         goto done;
     }
-    state->payload.request_spool_fd = sidecar_open_request_spool(
-        state->dependencies.options->spool_directory_fd);
-    if (state->payload.request_spool_fd < 0) goto done;
+    if (state->payload.request_spool_fd < 0) {
+        state->payload.request_spool_fd = sidecar_open_request_spool(directory_fd);
+        if (state->payload.request_spool_fd < 0) goto done;
+        opened = 1;
+    }
     allocation_error = posix_fallocate(state->payload.request_spool_fd, 0, length);
     if (allocation_error != 0) { errno = allocation_error; goto done; }
     /* Other filesystem users can consume space between the first check and
-     * allocation. A failed post-check rolls the new extent back by close. */
+     * allocation. A failed post-check rolls a new spool back by close. */
     size_t ignored;
-    if (!sidecar_spool_space(state->dependencies.options->spool_directory_fd,
-            0U, budget->free_reserve, &ignored) ||
+    if (!sidecar_spool_space(directory_fd, 0U, budget->free_reserve, &ignored) ||
         sidecar_remaining(&state->deadline) == 0) goto done;
     budget->reserved += rounded;
-    state->payload.spool_reservation = rounded;
+    state->payload.spool_reservation += rounded;
     state->failure_status = 502;
     result = 1;
 done:
-    if (!result && state->payload.request_spool_fd >= 0) {
+    if (!result && opened) {
         int saved_errno = errno;
         close(state->payload.request_spool_fd);
         state->payload.request_spool_fd = -1;
@@ -1259,31 +1404,73 @@ done:
     return result;
 }
 
+static int sidecar_admit_request_spool(sidecar_exchange_state *state) {
+    return sidecar_reserve_request_spool(state, state->payload.request_headers.content_length);
+}
+
+/* Admits, inspects and spools one request body block, in that order. */
+static int sidecar_spool_request_bytes(sidecar_exchange_state *state,
+                                       const unsigned char *data, size_t size) {
+    size_t written = 0U;
+    if (!sidecar_reserve_request_spool(state, state->payload.body_read + size)) return 0;
+    if (msconnector_runtime_transaction_append_request_body_chunk(state->transaction,
+            data, size, &state->error) != 1) {
+        state->failure_status = msconnector_runtime_error_http_status(state->dependencies.runtime,
+            state->error.code);
+        return 0;
+    }
+    while (written < size) {
+        ssize_t count = write(state->payload.request_spool_fd, data + written, size - written);
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) { state->failure_status = 503; return 0; }
+        written += (size_t)count;
+    }
+    state->payload.body_read += size;
+    return 1;
+}
+
 static int sidecar_read_request_body(sidecar_exchange_state *state) {
     unsigned char chunk[SIDECAR_IO_CHUNK];
     while (state->payload.body_read < state->payload.request_headers.content_length) {
         size_t received;
-        size_t written = 0U;
         size_t wanted = state->payload.request_headers.content_length - state->payload.body_read;
         if (wanted > sizeof(chunk)) wanted = sizeof(chunk);
         if (!sidecar_recv_some(state->client, chunk, wanted, &state->deadline, &received)) {
             state->failure_origin = SIDECAR_FAILURE_CLIENT; return 0;
         }
-        if (msconnector_runtime_transaction_append_request_body_chunk(state->transaction,
-                chunk, received, &state->error) != 1) {
-            state->failure_status = msconnector_runtime_error_http_status(state->dependencies.runtime,
-                state->error.code); return 0;
-        }
-        while (written < received) {
-            ssize_t count = write(state->payload.request_spool_fd, chunk + written, received - written);
-            if (count < 0 && errno == EINTR) continue;
-            if (count <= 0) { state->failure_status = 503; return 0; }
-            written += (size_t)count;
-        }
-        state->payload.body_read += received;
+        if (!sidecar_spool_request_bytes(state, chunk, received)) return 0;
     }
     return 1;
 }
+
+/* Decodes a chunked request body into the private spool. Each decoded block is
+ * admitted to disk before the engine sees it, as for Content-Length. The
+ * upstream request then carries the decoded length instead of the coding. */
+static int sidecar_read_chunked_request_body(sidecar_exchange_state *state) {
+    unsigned char chunk[SIDECAR_IO_CHUNK];
+    sidecar_chunk_decoder decoder;
+    memset(&decoder, 0, sizeof(decoder));
+    while (decoder.state != SIDECAR_CHUNK_DONE) {
+        size_t received;
+        size_t decoded;
+        if (sidecar_remaining(&state->deadline) == 0 ||
+            !sidecar_recv_some(state->client, chunk, sizeof(chunk), &state->deadline, &received)) {
+            state->failure_origin = SIDECAR_FAILURE_CLIENT;
+            return 0;
+        }
+        decoded = sidecar_chunked_decode(&decoder, chunk, received);
+        if (decoder.state == SIDECAR_CHUNK_MALFORMED ||
+            decoded > SIZE_MAX - state->payload.body_read) {
+            state->failure_origin = SIDECAR_FAILURE_PROTOCOL;
+            state->failure_status = 400;
+            return 0;
+        }
+        if (decoded > 0U && !sidecar_spool_request_bytes(state, chunk, decoded)) return 0;
+    }
+    state->payload.request_headers.content_length = state->payload.body_read;
+    return 1;
+}
+
 static int sidecar_replay_request_body(const sidecar_exchange_state *state) {
     unsigned char chunk[SIDECAR_IO_CHUNK];
     size_t replayed = 0U;
@@ -1302,10 +1489,64 @@ static int sidecar_replay_request_body(const sidecar_exchange_state *state) {
     return 1;
 }
 
-static int sidecar_receive_response_chunk(const sidecar_exchange_state *state,
+/* Frames one decoded block as a chunk in a single write. `bytes_sent`
+ * counts every byte that reached the client, framing included. */
+static int sidecar_chunked_send(int fd, const unsigned char *data, size_t size,
+                                const sidecar_deadline *deadline, size_t *bytes_sent) {
+    unsigned char frame[SIDECAR_IO_CHUNK + 2U * sizeof(size_t) + 4U];
+    int prefix;
+    *bytes_sent = 0U;
+    if (size == 0U || size > SIDECAR_IO_CHUNK) return 0;
+    prefix = snprintf((char *)frame, sizeof(frame), "%zx\r\n", size);
+    if (prefix <= 0 || (size_t)prefix + size + 2U > sizeof(frame)) return 0;
+    memcpy(frame + prefix, data, size);
+    memcpy(frame + (size_t)prefix + size, "\r\n", 2U);
+    return sidecar_send_all_observed(fd, frame, (size_t)prefix + size + 2U, deadline,
+                                     bytes_sent);
+}
+
+/* Reads upstream bytes until the decoder yields data, reaches the last chunk,
+ * or fails. An upstream EOF before the last chunk is a failure, never EOS. */
+static int sidecar_chunked_receive_response(sidecar_exchange_state *state,
+        unsigned char *chunk, size_t capacity, size_t *received, int *clean_eof) {
+    sidecar_chunk_decoder *decoder = &state->payload.response_decoder;
+    *received = 0U;
+    *clean_eof = 0;
+    while (decoder->state != SIDECAR_CHUNK_DONE) {
+        size_t raw = 0U;
+        if (decoder->state == SIDECAR_CHUNK_MALFORMED ||
+            sidecar_remaining(&state->deadline) == 0 ||
+            !sidecar_recv_some(state->upstream, chunk, capacity, &state->deadline, &raw)) {
+            return 0;
+        }
+        *received = sidecar_chunked_decode(decoder, chunk, raw);
+        if (decoder->state == SIDECAR_CHUNK_MALFORMED) return 0;
+        if (*received > 0U) return 1;
+    }
+    *clean_eof = 1;
+    return 1;
+}
+
+/* The last chunk follows the P4 outcome, so a Strict abort or any failure
+ * leaves the client with a visibly incomplete message. */
+static int sidecar_chunked_finish_response(sidecar_exchange_state *state) {
+    static const unsigned char last_chunk[] = "0\r\n\r\n";
+    if (!state->payload.response_headers.chunked || state->payload.response_headers.no_body) {
+        return 1;
+    }
+    if (sidecar_send_all(state->client, last_chunk, sizeof(last_chunk) - 1U,
+                         &state->deadline)) return 1;
+    state->failure_origin = SIDECAR_FAILURE_CLIENT;
+    return 0;
+}
+
+static int sidecar_receive_response_chunk(sidecar_exchange_state *state,
         unsigned char *chunk, size_t capacity, size_t *received, int *clean_eof) {
     size_t wanted = capacity;
     *clean_eof = 0;
+    if (state->payload.response_headers.chunked) {
+        return sidecar_chunked_receive_response(state, chunk, capacity, received, clean_eof);
+    }
     if (!state->payload.response_headers.has_content_length) {
         return sidecar_recv_some_or_eof(state->upstream, chunk, wanted,
             &state->deadline, received, clean_eof);
@@ -1327,7 +1568,9 @@ static int sidecar_read_response_body(sidecar_exchange_state *state) {
         int clean_eof;
         if (!sidecar_receive_response_chunk(state, chunk, sizeof(chunk),
                                             &received, &clean_eof)) {
-            state->failure_origin = SIDECAR_FAILURE_UPSTREAM;
+            state->failure_origin =
+                state->payload.response_decoder.state == SIDECAR_CHUNK_MALFORMED ?
+                SIDECAR_FAILURE_PROTOCOL : SIDECAR_FAILURE_UPSTREAM;
             return 0;
         }
         if (clean_eof) return 1;
@@ -1343,8 +1586,12 @@ static int sidecar_read_response_body(sidecar_exchange_state *state) {
         }
         {
             size_t bytes_sent = 0U;
-            if (!sidecar_send_all_observed(state->client, chunk, received,
-                                           &state->deadline, &bytes_sent)) {
+            int sent = state->payload.response_headers.chunked ?
+                sidecar_chunked_send(state->client, chunk, received,
+                                     &state->deadline, &bytes_sent) :
+                sidecar_send_all_observed(state->client, chunk, received,
+                                          &state->deadline, &bytes_sent);
+            if (!sent) {
                 if (bytes_sent > 0U) {
                     (void)msconnector_runtime_transaction_set_response_commit_state_checked(
                         state->transaction, 1, 1, &state->error);
@@ -1652,7 +1899,7 @@ static int sidecar_exchange_request(sidecar_exchange_state *state) {
                                    &state->payload.request_block, &state->payload.request_size) ||
         !sidecar_parse_headers(state->payload.request_block, state->payload.request_size, state->header_limit,
                                 state->count_limit, 1, 0, &state->payload.request_headers) ||
-        state->payload.request_headers.chunked || state->payload.request_headers.upgrade) {
+        state->payload.request_headers.upgrade) {
         (void)sidecar_write_error(state->client, 400, &state->deadline);
         state->handled = 1;
         return 0;
@@ -1690,7 +1937,9 @@ static int sidecar_exchange_request(sidecar_exchange_state *state) {
         sidecar_finish_decision(state);
         return 0;
     }
-    if (state->payload.request_headers.content_length > 0U &&
+    if (state->payload.request_headers.chunked) {
+        if (!sidecar_read_chunked_request_body(state)) return 0;
+    } else if (state->payload.request_headers.content_length > 0U &&
         (!sidecar_admit_request_spool(state) || !sidecar_read_request_body(state))) return 0;
     if (msconnector_runtime_transaction_finish_request_body(state->transaction,
                                                               &state->decision,
@@ -1837,7 +2086,8 @@ static int sidecar_exchange(int client, const sidecar_options *options,
     int receipt_ready = 0;
     sidecar_exchange_state_init(&state, client, options, runtime);
     state.dependencies.spool_budget = budget;
-    state.result = sidecar_exchange_request(&state) && sidecar_exchange_response(&state);
+    state.result = sidecar_exchange_request(&state) && sidecar_exchange_response(&state) &&
+        sidecar_chunked_finish_response(&state);
     if (!state.result && !state.handled) {
         sidecar_exchange_error(&state);
     }
