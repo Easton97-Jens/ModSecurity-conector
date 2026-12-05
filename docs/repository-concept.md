@@ -46,7 +46,7 @@ widens a claim beyond that evidence.
 | --- | --- | --- |
 | Product source, checked-in contracts, and focused tests | Implementation ownership, lifecycle invariants, and build/contract behavior. | `verified` for the cited source contract; not runtime proof by itself. |
 | Current architecture and connector guides | Current selected route and documented boundary. | `verified` as documentation structure; runtime claims still require run evidence. |
-| `reports/current/core-completion.md` and `reports/current/readiness.md` | Bounded selected-core report statement for run `six-connectors-core-final-20260712T164725Z-e16e7f1`. | `documented_not_runtime_verified` here because raw canonical artifacts were not independently revalidated; never a production claim. |
+| `reports/current/readiness.md` | Current readiness status; no selected-core run is on record for the current sources, so every connector is `NOT EXECUTED`. | `unknown` for every runtime status until a new run records its evidence revision; never a production claim. |
 | `connectors/*/capabilities.json` and generated capability catalogs | Capability and source-boundary declarations. | `documented_not_runtime_verified`; never a runtime promotion on their own. |
 | `reports/testing/generated/` | Generator-managed report snapshots. | `unknown` for current promotion when report freshness says `stale`, `skipped`, or `skipped_stale_input`. |
 | `.codex/context/` and local `AGENTS.md` | Local work assistance and Codex instructions. | `out_of_scope` as a versioned product source; they do not replace this concept. |
@@ -208,17 +208,13 @@ and committed-response semantics.
 | Traefik | Native middleware and its local UDS engine service maintain a per-request transaction; response-writer commitment limits late action. The separate <code>traefik-forwardauth</code> profile couples request-only forwardAuth to its mandatory response observer. | `verified` source contract; direct forwardAuth alone is not native-middleware or response-phase evidence. |
 | lighttpd | Canonical <code>lighttpd-stock</code> is a traffic-owning sidecar with one bounded HTTP/1.1 exchange; <code>lighttpd-patched</code> is a separate native path whose hooks receive borrowed identity entity ranges and one EOS. | Stock-sidecar source/component evidence is not native Stock-module host evidence; patched-native evidence is separate; broad fault tolerance is <code>out_of_scope</code>. |
 
-For the recorded selected core, `reports/current/core-completion.md` says P1,
-P2, P3, P4 rule evaluation, Safe late action, first byte before upstream EOS,
-no connector-owned full response buffer, and cleanup passed for run
-`six-connectors-core-final-20260712T164725Z-e16e7f1`. That is a historical,
-`documented_not_runtime_verified` cross-connector report claim here because
-this task did not independently revalidate raw canonical artifacts. It does
-not describe the current Apache progressive Phase-4 source contract: Apache
-does not retain a full normalized brigade across callbacks, but this task does
-not claim a current native-host first-byte-before-EOS result. The report remains
-limited to the listed HTTP/1.1 core paths and cases. It does not assert
-per-chunk P4 decisions,
+No selected-core run is on record for the current sources. The run of
+2026-07-12 was removed from `reports/current/` as stale; the
+[reports index](../reports/README.md#historical-artifacts) names the revision
+that still contains it. A new run must pass
+`make check-six-connector-core-completion` and record its evidence revision
+before any runtime label is promoted. The selected core stays limited to the
+listed HTTP/1.1 paths and cases. It does not assert per-chunk P4 decisions,
 HTTP/2/HTTP/3, CRS, a complete catalog, strict post-commit enforcement, or
 production readiness.
 
@@ -379,7 +375,7 @@ Use this order for a new connector or a material cross-connector feature:
 | Binding target concept | One explicit product-monorepo target source. | Current architecture is current-state focused; no target concept existed. | Addressed by this document, pending review/acceptance. | Keep this concept current and link future ADRs. | High | Parent |
 | ADR process | Small versioned ADR process for durable cross-connector choices. | No ADR directory/process was found. | Addressed by `docs/decisions/README.md`; no retrospective ADRs are created. | Accept `ADR-001` through `ADR-005` only when each decision is ready. | Medium | Parent |
 | Capability integration modes | Selected profile and capability metadata agree. | HAProxy, Envoy, Traefik, and lighttpd manifests name legacy/alternate modes while current route docs name selected native routes. | `documented_not_runtime_verified` metadata divergence. | Align metadata/manifests and generators in a separate reviewed change. | High | Parent |
-| Runtime report provenance | A current profile-matching canonical artifact set backs any runtime label. | Current reports quote `PASS` for `six-connectors-core-final-20260712T164725Z-e16e7f1`, but raw artifacts were not independently revalidated in this task. | Their result is `documented_not_runtime_verified` here. | Locate/revalidate the raw canonical artifact set before promoting any current runtime status. | High | Parent + Framework |
+| Runtime report provenance | A current profile-matching canonical artifact set backs any runtime label. | Current reports record no selected-core run; the stale 2026-07-12 results were removed. | Runtime status is `unknown`. | Run the selected core and record its evidence revision before promoting any runtime status. | High | Parent + Framework |
 | Generated report freshness | Current reports derive from fresh inputs for the checked revisions. | Many generated reports cite the older `2026-06-16T19-12-00Z-614c8049` input and are `stale` or skipped. | They are `unknown` for current promotion. | Reproduce/refresh through the generator with valid inputs; do not hand edit. | High | Parent + Framework |
 | Common design note | Current design notes describe selected product routes. | `common/docs/design.md` and `common/docs/design.de.md` now state the current Common boundary and distinguish compatibility material from selected routes. | Addressed by `CR-20260714-common-design-note` and the Common design-note contract in `check-bilingual-docs`. | Keep the note synchronized with the binding concept, architecture, and connector guides when selected routes change. | Medium | Parent |
 | Test boundary | All tests and test infrastructure belong to Framework; Parent retains product and pinned entrypoints. | Implemented in the migration worktree; final integration and host validation remain required. | See `docs/test-ownership-migration.md`. | Complete revision-bound validation and independent PR delivery. | High | Parent + Framework |
