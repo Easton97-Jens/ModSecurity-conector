@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3
         with:
-          framework-revision: ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
+          framework-revision: 1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3
         with:
-          framework-revision: ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
+          framework-revision: 1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3
         with:
-          framework-revision: ee2c7e9092d303834ebb5a5d9aad9c2bcd678545
+          framework-revision: 1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3

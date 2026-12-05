@@ -7,7 +7,6 @@ run-local artifacts from which a claim was validated.
 
 | Area | Canonical source | Purpose |
 | --- | --- | --- |
-| Current core evidence | [current/core-completion.md](current/core-completion.md) | Bounded selected six-connector HTTP/1.1 core evidence. |
 | Current readiness | [current/readiness.md](current/readiness.md) | Current status, boundaries, and deliberately unmade claims. |
 | Architecture and evidence audit | [audits/architecture-and-evidence.md](audits/architecture-and-evidence.md) | Consolidated architecture, runtime-root, transport, and evidence contract. |
 | Change Records | [audits/change-records/README.md](audits/change-records/README.md) | Versioned, manually maintained records for non-trivial changes. |
@@ -57,6 +56,7 @@ The historical run artifacts and reports are available in their original Git rev
 - [Sonar follow-up of 2026-10-28](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/sonar-connectors-followup-20261028.json)
 - [Sonar Cloud triage of 2026-10-28](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/sonarqube-cloud-20261028-triage.json)
 - [I09 command evidence](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/i09-native-route-command-evidence.md)
+- [Selected-core run of 2026-07-12, removed as stale](https://github.com/Easton97-Jens/ModSecurity-conector/blob/483e0813e8d288c899dda3144bb4f335941061bb/reports/current/core-completion.md) and the [readiness report of that revision](https://github.com/Easton97-Jens/ModSecurity-conector/blob/483e0813e8d288c899dda3144bb4f335941061bb/reports/current/readiness.md)
 
 A clone containing the archive revision can retrieve an original file with `git show <revision>:<repository-relative-path>`.
 

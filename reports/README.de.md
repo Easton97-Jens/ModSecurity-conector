@@ -7,7 +7,6 @@ nicht die lauflokalen Artefakte, aus denen ein Claim validiert wurde.
 
 | Bereich | Kanonische Quelle | Zweck |
 | --- | --- | --- |
-| Aktuelle Kern-Evidence | [current/core-completion.de.md](current/core-completion.de.md) | Abgegrenzte ausgewählte Sechs-Connector-HTTP/1.1-Kern-Evidence. |
 | Aktuelle Readiness | [current/readiness.de.md](current/readiness.de.md) | Aktueller Status, Grenzen und bewusst nicht erhobene Claims. |
 | Architektur- und Evidence-Audit | [audits/architecture-and-evidence.de.md](audits/architecture-and-evidence.de.md) | Konsolidierter Architektur-, Runtime-Root-, Transport- und Evidence-Vertrag. |
 | Change Records | [audits/change-records/README.de.md](audits/change-records/README.de.md) | Versionierte, manuell gepflegte Records für nicht triviale Änderungen. |
@@ -60,6 +59,7 @@ Die historischen Laufartefakte und Berichte sind in ihrer ursprünglichen Git-Re
 - [Sonar-Nachverfolgung vom 2026-10-28](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/sonar-connectors-followup-20261028.json)
 - [Sonar-Cloud-Triage vom 2026-10-28](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/sonarqube-cloud-20261028-triage.json)
 - [I09-Befehlsnachweise](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/i09-native-route-command-evidence.de.md)
+- [Lauf des ausgewählten Kerns vom 2026-07-12, als veraltet entfernt](https://github.com/Easton97-Jens/ModSecurity-conector/blob/483e0813e8d288c899dda3144bb4f335941061bb/reports/current/core-completion.de.md) und der [Readiness-Bericht dieser Revision](https://github.com/Easton97-Jens/ModSecurity-conector/blob/483e0813e8d288c899dda3144bb4f335941061bb/reports/current/readiness.de.md)
 
 Ein Klon mit der Archiv-Revision kann eine Originaldatei mit `git show <revision>:<repository-relative-path>` abrufen.
 
