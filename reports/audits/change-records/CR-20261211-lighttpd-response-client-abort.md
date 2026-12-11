@@ -8,18 +8,24 @@
 | --- | --- |
 | Change ID | CR-20261211-lighttpd-response-client-abort |
 | Date (UTC) | 2026-12-11 |
-| Base revision | `97020285` (the tested Lighttpd source was unchanged from `d77b6d3a`) |
+| Base revision | `970202851979f940746632f5fefb1ed41da26748` |
 
-## Motivation and acceptance criteria
+## Motivation and problem statement
 
 During an idle upstream response, a Stock sidecar worker did not observe a
 client reset until its exchange deadline. The upstream socket stayed open
-despite the client having gone away. A fix must close that upstream promptly,
-record the cancellation for the same transaction without a fabricated P4 EOS,
-and preserve a complete response for a client that only half-closes its request
-direction. A subsequent exchange must remain healthy.
+despite the client having gone away.
 
-## Implementation decision
+## Acceptance criteria
+
+- Close the upstream promptly after a client reset while awaiting response
+  headers or body.
+- Record cancellation for that transaction without a fabricated P4 EOS or rule
+  decision; leave a subsequent exchange healthy.
+- Preserve a complete response when the client only half-closes its request
+  direction.
+
+## Implementation decision and rationale
 
 While waiting for upstream connect, read, or write readiness during response
 handling, poll the client socket for errors as well. A clean client half-close
@@ -35,10 +41,11 @@ chunk after cancellation.
 - `connectors/lighttpd/stock_sidecar/README.md` and `README.de.md`
 - This English/German Change Record pair.
 
-## Validation and evidence
+## Commands executed
 
 - The Stock sidecar compiled with C17, `-Wall -Wextra -Werror`, and the pinned
-  ModSecurity SDK.
+  ModSecurity SDK. Its source was unchanged between the initial test base
+  `d77b6d3a` and this PR's base.
 - The new Framework loopback test failed in both stalled-response cases against
   the old sidecar binary: the backend did not see EOF within two seconds of the
   client reset. The same test passed against the changed binary, both while
@@ -55,17 +62,37 @@ chunk after cancellation.
   The repeated broad module run passed 77/77 with no skip in 83.815 seconds.
   Together with the separate service-UID method, all 78 methods passed.
 
-## Security impact and limits
+## Security impact
 
 The fix releases the upstream and worker after an observed client reset rather
 than retaining them until the exchange timeout. It does not relax request
 framing, response limits, rule decisions, or the one-exchange connection model.
-The tests above are sidecar component evidence. A qualified Stock lighttpd host
-run still requires independent operator attestation of the exact host and
-sidecar artifacts; patched host qualification has a separate protected-runtime
-prerequisite. Neither host result is claimed by this record.
 
-## Final review status
+## Runtime evidence
+
+The loopback tests observed real backend EOF and correlated sidecar events on
+the changed binary. They are sidecar component evidence, not a qualified Stock
+lighttpd host run.
+
+## Known limitations
+
+The official Stock host run requires independent operator attestation of the
+exact host and sidecar artifacts. Patched host qualification has a separate
+protected-runtime prerequisite. Neither host result is claimed here.
+
+## Remaining risks
+
+The test covers a reset while waiting for headers or body and a clean request
+half-close. A later reset after a harmless hangup is handled in the code but
+does not yet have a dedicated regression method.
+
+## Checks not run and rationale
+
+The canonical Stock and patched host qualifications require the independent
+prerequisites above. PR CI and SonarQube Cloud are evaluated at the current
+head before merge.
+
+## Final diff and review status
 
 The scoped C patch received an independent read-only review without a blocking
 finding. The test review improved EOF timing and transaction correlation.

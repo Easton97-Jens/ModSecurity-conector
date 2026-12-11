@@ -8,19 +8,24 @@
 | --- | --- |
 | Change-ID | CR-20261211-lighttpd-response-client-abort |
 | Datum (UTC) | 2026-12-11 |
-| Basisrevision | `97020285` (der getestete Lighttpd-Quelltext war seit `d77b6d3a` unverändert) |
+| Basis-Revision | `970202851979f940746632f5fefb1ed41da26748` |
 
-## Motivation und Akzeptanzkriterien
+## Motivation und Problemstellung
 
 Während einer stillstehenden Upstream-Response bemerkte ein Stock-Sidecar-
 Worker einen Client-Reset erst zum Ablauf seiner Austauschfrist. Der
-Upstream-Socket blieb offen, obwohl der Client weg war. Die Korrektur muss den
-Upstream zeitnah schließen, den Abbruch für dieselbe Transaktion ohne
-erfundenes P4-EOS erfassen und bei einem Client, der nur seine Senderichtung
-schließt, eine vollständige Response erhalten. Ein Folgeaustausch muss gesund
-bleiben.
+Upstream-Socket blieb offen, obwohl der Client weg war.
 
-## Implementierungsentscheidung
+## Akzeptanzkriterien
+
+- Den Upstream nach einem Client-Reset beim Warten auf Response-Header oder
+  -Body zeitnah schließen.
+- Den Abbruch für dieselbe Transaktion ohne erfundenes P4-EOS oder eine
+  Regelentscheidung erfassen und einen gesunden Folgeaustausch erhalten.
+- Bei einem Client, der nur seine Senderichtung schließt, eine vollständige
+  Response bewahren.
+
+## Implementierungsentscheidung und Begründung
 
 Beim Warten auf Upstream-Connect-, Read- oder Write-Bereitschaft während der
 Response-Verarbeitung werden auch Client-Socketfehler beobachtet. Ein sauberer
@@ -37,10 +42,11 @@ abzuschließen.
 - `connectors/lighttpd/stock_sidecar/README.md` und `README.de.md`
 - Dieses englisch/deutsche Change-Record-Paar.
 
-## Validierung und Nachweise
+## Ausgeführte Befehle
 
 - Der Stock-Sidecar wurde mit C17, `-Wall -Wextra -Werror` und dem gepinnten
-  ModSecurity-SDK gebaut.
+  ModSecurity-SDK gebaut. Sein Quelltext war zwischen der ersten Testbasis
+  `d77b6d3a` und der Basis dieses PRs unverändert.
 - Der neue Framework-Loopback-Test scheiterte mit dem alten Sidecar-Binary in
   beiden Fällen der stillstehenden Response: Das Backend sah innerhalb von
   zwei Sekunden nach dem Client-Reset kein EOF. Mit dem geänderten Binary
@@ -61,19 +67,40 @@ abzuschließen.
   77/77 ohne Skip in 83,815 Sekunden. Zusammen mit der getrennten
   Service-UID-Methode bestanden alle 78 Methoden.
 
-## Sicherheitsauswirkung und Grenzen
+## Security-Auswirkung
 
 Die Korrektur gibt Upstream und Worker nach einem beobachteten Client-Reset
 frei, statt sie bis zum Exchange-Timeout zu halten. Request-Framing,
 Response-Limits, Regelentscheidungen und das Modell eines Austauschs pro
-Verbindung werden nicht gelockert. Die Tests oben sind Sidecar-
-Komponentennachweise. Ein qualifizierter Stock-Lighttpd-Hostlauf benötigt
-weiterhin eine unabhängige Betreiberattestierung der genauen Host- und
-Sidecar-Artefakte. Die gepatchte Host-Abnahme hat eine eigene Voraussetzung
-für eine geschützte Runtime. Dieser Record beansprucht keinen dieser
-Hostnachweise.
+Verbindung werden nicht gelockert.
 
-## Finaler Review-Status
+## Runtime-Evidence
+
+Die Loopback-Tests beobachteten echtes Backend-EOF und korrelierte Sidecar-
+Ereignisse mit dem geänderten Binary. Das sind Sidecar-Komponentennachweise,
+kein qualifizierter Stock-Lighttpd-Hostlauf.
+
+## Bekannte Einschränkungen
+
+Der offizielle Stock-Hostlauf benötigt eine unabhängige Betreiberattestierung
+der genauen Host- und Sidecar-Artefakte. Die gepatchte Host-Abnahme hat eine
+eigene Voraussetzung für eine geschützte Runtime. Dieser Record beansprucht
+keinen dieser Hostnachweise.
+
+## Verbleibende Risiken
+
+Der Test deckt einen Reset beim Warten auf Header oder Body sowie einen
+sauberen einseitigen Request-Schluss ab. Ein späterer Reset nach einem
+harmlosen Hangup wird im Code behandelt, hat aber noch keine eigene
+Regressionsmethode.
+
+## Nicht ausgeführte Prüfungen mit Begründung
+
+Die kanonischen Stock- und patched-Hostabnahmen brauchen die oben genannten
+unabhängigen Voraussetzungen. PR-CI und SonarQube Cloud werden vor dem Merge
+am aktuellen Head bewertet.
+
+## Finaler Diff- und Review-Status
 
 Ein unabhängiger lesender Review des begrenzten C-Patches fand keinen
 blockierenden Befund. Der Test-Review verbesserte die EOF-Zeitmessung und
