@@ -33,6 +33,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/ci-findings-regressions/nginx-b09-regression@583545b2aed3ca0fdf8f75843f729b5b640eaf03
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/ci-findings-regressions/nginx-b09-regression@2dd0f9498c9bcd31431f84bd4a6e7d180d317527
         with:
-          framework-revision: 583545b2aed3ca0fdf8f75843f729b5b640eaf03
+          framework-revision: 2dd0f9498c9bcd31431f84bd4a6e7d180d317527
