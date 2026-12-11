@@ -1237,3 +1237,58 @@ ngx_http_modsecurity_access_handler(ngx_http_request_t *r)
         ngx_http_modsecurity_request_result(r, mcf,
             MSCONNECTOR_PHASE_REQUEST_BODY, rc));
 }
+
+#if defined(nginx_version) && nginx_version >= 1013004
+/* Keep main-request inspection after the access decision when another module
+ * completes satisfy-any. Generic precontent processing owns terminal statuses
+ * and must continue to handlers such as try_files on success. */
+ngx_int_t
+ngx_http_modsecurity_precontent_handler(ngx_http_request_t *r)
+{
+    const ngx_http_core_loc_conf_t *clcf;
+    const ngx_http_modsecurity_conf_t *mcf;
+    ngx_http_modsecurity_ctx_t *ctx;
+    ngx_int_t rc;
+
+    if (r != r->main) {
+        return NGX_DECLINED;
+    }
+    clcf = ngx_http_get_module_loc_conf(r, ngx_http_core_module);
+    if (clcf->satisfy != NGX_HTTP_SATISFY_ANY) {
+        return NGX_DECLINED;
+    }
+    ctx = ngx_http_modsecurity_get_module_ctx(r);
+    if (ctx != NULL && !ctx->access_fallback) {
+        return NGX_DECLINED;
+    }
+    mcf = ngx_http_get_module_loc_conf(r, ngx_http_modsecurity_module);
+    if (ngx_http_modsecurity_prepare_location(r, mcf) != NGX_OK) {
+        return NGX_HTTP_INTERNAL_SERVER_ERROR;
+    }
+    if (mcf == NULL || mcf->enable != 1) {
+        return NGX_DECLINED;
+    }
+
+    if (ctx != NULL && ctx->request_error_status != 0) {
+        return ngx_http_modsecurity_request_terminal_status(r,
+            ctx->request_error_status);
+    }
+    if (ctx == NULL) {
+        rc = ngx_http_modsecurity_initialize_request(r, mcf);
+        if (rc != NGX_OK) {
+            return ngx_http_modsecurity_request_result(r, mcf,
+                MSCONNECTOR_PHASE_REQUEST_HEADERS, rc);
+        }
+        ctx = ngx_http_modsecurity_get_module_ctx(r);
+        if (ctx == NULL) {
+            return NGX_HTTP_INTERNAL_SERVER_ERROR;
+        }
+        ctx->access_fallback = 1;
+    }
+
+    rc = ngx_http_modsecurity_process_request_body(r, mcf);
+    rc = ngx_http_modsecurity_request_result(r, mcf,
+        MSCONNECTOR_PHASE_REQUEST_BODY, rc);
+    return rc == NGX_OK ? NGX_DECLINED : rc;
+}
+#endif

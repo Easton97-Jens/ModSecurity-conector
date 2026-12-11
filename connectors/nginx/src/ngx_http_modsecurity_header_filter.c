@@ -173,6 +173,11 @@ ngx_http_modsecurity_resolv_header_server(ngx_http_request_t *r, ngx_str_t name,
     ctx = ngx_http_modsecurity_get_module_ctx(r);
 
     if (r->headers_out.server == NULL) {
+#if defined(nginx_version) && nginx_version >= 1011010
+        if (clcf->server_tokens == NGX_HTTP_SERVER_TOKENS_BUILD) {
+            ngx_str_set(&value, NGINX_VER_BUILD);
+        } else
+#endif
         if (clcf->server_tokens) {
             value.data = (u_char *)ngx_http_server_full_string;
             value.len = sizeof(ngx_http_server_full_string) - 1U;
@@ -286,6 +291,31 @@ ngx_http_modsecurity_chunked_outcome(const ngx_http_request_t *r)
 }
 
 
+/* NGINX's terminal filters strip entity headers from a core-built 204.
+ * HTTP/2 and HTTP/3 always strip them; HTTP/1 preserves an upstream status
+ * line and the corresponding headers. Mirror that later filter decision. */
+static ngx_int_t
+ngx_http_modsecurity_204_stripped(const ngx_http_request_t *r)
+{
+    if (r->headers_out.status != NGX_HTTP_NO_CONTENT) {
+        return 0;
+    }
+
+#if (NGX_HTTP_V2)
+    if (r->stream) {
+        return 1;
+    }
+#endif
+#if defined(nginx_version) && nginx_version >= 1009005
+    if (r->http_version >= NGX_HTTP_VERSION_20) {
+        return 1;
+    }
+#endif
+
+    return r->headers_out.status_line.len == 0;
+}
+
+
 static ngx_int_t
 ngx_http_modsecurity_resolv_header_content_length(ngx_http_request_t *r, ngx_str_t name, off_t offset)
 {
@@ -295,6 +325,10 @@ ngx_http_modsecurity_resolv_header_content_length(ngx_http_request_t *r, ngx_str
     char buf[NGX_INT64_LEN+2];
 
     ctx = ngx_http_modsecurity_get_module_ctx(r);
+
+    if (ngx_http_modsecurity_204_stripped(r)) {
+        return 1;
+    }
 
 #if defined(nginx_version) && nginx_version >= 1013002
     /* The chunked filter drops the length when it sends trailers. */
@@ -330,6 +364,10 @@ ngx_http_modsecurity_resolv_header_content_type(ngx_http_request_t *r, ngx_str_t
     ngx_http_modsecurity_ctx_t *ctx = NULL;
 
     ctx = ngx_http_modsecurity_get_module_ctx(r);
+
+    if (ngx_http_modsecurity_204_stripped(r)) {
+        return 1;
+    }
 
     if (r->headers_out.content_type.len > 0)
     {
@@ -409,6 +447,11 @@ ngx_http_modsecurity_resolv_header_connection(ngx_http_request_t *r, ngx_str_t n
         return 1;
     }
 #endif
+
+    /* The HTTP/1 terminal filter sends no headers for HTTP/0.9. */
+    if (r->http_version < NGX_HTTP_VERSION_10) {
+        return 1;
+    }
 
     /* The chunked filter and, while the worker shuts down, the HTTP/1 header
      * filter clear r->keepalive after this filter has run (upstream #421). */
