@@ -265,6 +265,9 @@ typedef struct {
 
     unsigned waiting_more_body:1;
     unsigned body_requested:1;
+    /* Native core body-filter buffers are borrowed only during each callback.
+     * When this owner starts the read, feed each core-decoded buffer once. */
+    unsigned request_body_ingress:1;
     unsigned processed:1;
     unsigned logged:1;
     /* Native audit-log completion is distinct from the one-attempt marker.
@@ -767,5 +770,6 @@ ngx_int_t ngx_http_modsecurity_log_request_contexts(ngx_http_request_t *r);
 
 /* ngx_http_modsecurity_access.c */
 ngx_int_t ngx_http_modsecurity_access_handler(ngx_http_request_t *r);
+ngx_int_t ngx_http_modsecurity_request_body_filter_init(void);
 
 #endif /* _NGX_HTTP_MODSECURITY_COMMON_H_INCLUDED_ */
