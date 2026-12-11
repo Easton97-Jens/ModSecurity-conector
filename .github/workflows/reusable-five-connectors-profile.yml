@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@02db2e5fc12c1ff84a28b9108764020a8c184887
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@583545b2aed3ca0fdf8f75843f729b5b640eaf03
         with:
-          framework-revision: 02db2e5fc12c1ff84a28b9108764020a8c184887
+          framework-revision: 583545b2aed3ca0fdf8f75843f729b5b640eaf03
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@02db2e5fc12c1ff84a28b9108764020a8c184887
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@583545b2aed3ca0fdf8f75843f729b5b640eaf03
         with:
-          framework-revision: 02db2e5fc12c1ff84a28b9108764020a8c184887
+          framework-revision: 583545b2aed3ca0fdf8f75843f729b5b640eaf03
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@02db2e5fc12c1ff84a28b9108764020a8c184887
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@583545b2aed3ca0fdf8f75843f729b5b640eaf03
         with:
-          framework-revision: 02db2e5fc12c1ff84a28b9108764020a8c184887
+          framework-revision: 583545b2aed3ca0fdf8f75843f729b5b640eaf03
