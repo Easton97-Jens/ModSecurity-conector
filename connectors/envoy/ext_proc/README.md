@@ -40,6 +40,8 @@ separate evidence-review decision.
 - unit and CGo lifecycle tests covering P1/P2/P3/P4, incremental EOS,
   cancellation, commit ordering, and parallel transactions.
 
+The completion log includes `request_body_nonempty_chunks`, the count of nonempty request-body chunks processed by a stream.
+
 ## Listener and stream admission safety
 
 The unauthenticated ext_proc gRPC endpoint accepts only numeric loopback
