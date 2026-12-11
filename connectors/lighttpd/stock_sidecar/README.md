@@ -27,9 +27,10 @@ component and retain an equivalent private traffic owner.
 
 Only one HTTP/1.1 exchange is accepted per client connection. The sidecar
 closes that connection after the exchange, so it has no cross-request state or
-reuse correlation. It supports identity framing with an optional request
-`Content-Length`. A final response uses its declared `Content-Length` or, when
-that field is absent, a close-delimited body ending at clean upstream EOF.
+reuse correlation. A request body uses an optional `Content-Length` or
+`Transfer-Encoding: chunked`. A final response uses its declared
+`Content-Length`, `Transfer-Encoding: chunked`, or, when both are absent, a
+close-delimited body ending at clean upstream EOF.
 HEAD responses and statuses with no body retain their no-body semantics.
 The Common `Content-Length` parser rejects signs, overflow, duplicates, and
 invalid decimal values; ordinary surrounding header whitespace is accepted.
@@ -38,9 +39,39 @@ Ordinary HTTP/1.1 response reason phrases and `Connection: close`/
 Non-upgrade informational `1xx` responses are forwarded within the configured
 bounds and never enter P3; only the following final response enters P3. A
 `101` upgrade remains rejected.
-Chunked transfer encoding, upgrades, TE, Trailer, Proxy-Connection, unknown
-Connection tokens, conflicting lengths, malformed start lines, and oversized
-headers fail closed.
+Upgrades, TE, Trailer, Proxy-Connection, unknown Connection tokens, conflicting
+lengths, malformed start lines, and oversized headers fail closed.
+
+### Chunked transfer coding
+
+Exactly one `Transfer-Encoding` field with the single coding `chunked` is
+accepted in each direction. A `Content-Length` next to it, any other or
+additional coding, and a second field fail closed: requests with `400` before
+the upstream is contacted, upstream responses with `502` before the response is
+committed. A `1xx` or `204` response with the coding is rejected as well.
+The decoder runs incrementally on the fixed 2 KiB I/O buffer and enforces:
+
+- a chunk-size line of at most 1024 bytes, CR included; extensions after `;`
+  are discarded;
+- hexadecimal sizes that fit `size_t`;
+- CRLF line ends, without whitespace, bare LF, control, or non-ASCII bytes;
+- an empty trailer section, because trailer fields would bypass header
+  inspection.
+
+A request body is decoded into the private spool. Disk admission grows one
+reservation per exchange in filesystem blocks before the engine sees a block;
+the aggregate `--spool-capacity-bytes` and `--spool-free-reserve-bytes`
+budget therefore bounds chunked bodies exactly like declared lengths and fails
+with `503`. A framing error answers `400`. Only after native P2 allows the
+request does the sidecar replay the decoded body upstream with
+`Content-Length` instead of the coding.
+
+A chunked upstream response is decoded block by block, appended to P4, and
+framed again as chunks towards the client. The sidecar writes the last chunk
+only after P4 finished without a Strict abort, so a Strict abort, a framing
+error, or an upstream EOF before the last chunk leaves the client with a
+visibly incomplete message. HEAD and `304` responses keep the coding header
+without a body.
 
 Body inspection limits and their actions belong to libModSecurity. A declared
 `Content-Length` alone does not create a second cumulative Common body limit
@@ -102,7 +133,7 @@ make -C connectors/lighttpd self-test-lighttpd-stock-sidecar
 
 The self-test compiles/runs the real C sidecar on loopback with a fake private
 upstream. It covers P1–P4 allow/block paths, multi-chunk P2/P4, response EOS,
-native inspection limits, header/resource guards, unsafe framing, timeout,
+native inspection limits, header/resource guards, chunked and unsafe framing, timeout,
 client cancel, bounded parallelism, connection reuse, and non-reading-client deadline cleanup. It is
 sidecar component evidence, not a claim that an unmodified Stock lighttpd
 process has native body hooks.

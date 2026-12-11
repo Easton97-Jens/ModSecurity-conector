@@ -30,9 +30,10 @@ privaten Traffic Owner erhalten.
 
 Pro Client-Verbindung wird genau ein HTTP/1.1-Austausch akzeptiert. Der
 Sidecar schließt die Verbindung danach; dadurch existieren weder
-requestübergreifender State noch Reuse-Korrelation. Unterstützt wird
-Identity-Framing mit optionalem Request-`Content-Length`. Eine finale Response
-verwendet ihre deklarierte `Content-Length` oder bei fehlendem Feld einen
+requestübergreifender State noch Reuse-Korrelation. Ein Request-Body nutzt
+ein optionales `Content-Length` oder `Transfer-Encoding: chunked`. Eine finale
+Response verwendet ihre deklarierte `Content-Length`,
+`Transfer-Encoding: chunked` oder, wenn beides fehlt, einen
 Close-delimited-Body bis zum sauberen Upstream-EOF. HEAD-Responses und Status
 ohne Body behalten ihre No-Body-Semantik. Der Common-`Content-Length`-Parser
 lehnt Vorzeichen, Überlauf, Duplikate und ungültige Dezimalwerte ab;
@@ -42,9 +43,42 @@ akzeptiert; Connection-Felder werden vor dem Forwarding entfernt.
 Nicht-Upgrade-informative `1xx`-Responses werden innerhalb der konfigurierten
 Grenzen weitergeleitet und treten nicht in P3 ein; nur die folgende finale
 Response tritt in P3 ein. Ein `101`-Upgrade bleibt abgelehnt.
-Chunked Transfer-Encoding, Upgrades, TE, Trailer, Proxy-Connection, unbekannte
-Connection-Tokens, widersprüchliche Längen, fehlerhafte Startzeilen sowie zu
-große Header schlagen fail-closed fehl.
+Upgrades, TE, Trailer, Proxy-Connection, unbekannte Connection-Tokens,
+widersprüchliche Längen, fehlerhafte Startzeilen sowie zu große Header
+schlagen fail-closed fehl.
+
+### Chunked Transfer Coding
+
+In jeder Richtung wird genau ein `Transfer-Encoding`-Feld mit der einzigen
+Codierung `chunked` akzeptiert. Ein `Content-Length` daneben, jede andere oder
+zusätzliche Codierung und ein zweites Feld schlagen fail-closed fehl: Requests
+mit `400`, bevor der Upstream kontaktiert wird, Upstream-Responses mit `502`,
+bevor die Response committet ist. Eine `1xx`- oder `204`-Response mit der
+Codierung wird ebenfalls abgelehnt. Der Decoder arbeitet inkrementell auf dem
+festen 2-KiB-I/O-Puffer und erzwingt:
+
+- eine Chunk-Size-Zeile von höchstens 1024 Bytes einschließlich CR;
+  Extensions nach `;` werden verworfen;
+- hexadezimale Größen, die in `size_t` passen;
+- CRLF-Zeilenenden ohne Whitespace, nacktes LF, Steuer- oder Nicht-ASCII-Bytes;
+- einen leeren Trailer-Abschnitt, weil Trailer-Felder die Header-Inspektion
+  umgehen würden.
+
+Ein Request-Body wird in die private Dateipufferung dekodiert. Die
+Disk-Admission vergrößert eine Reservierung pro Austausch in
+Dateisystemblöcken, bevor die Engine einen Block sieht; das gemeinsame Budget
+aus `--spool-capacity-bytes` und `--spool-free-reserve-bytes` begrenzt
+Chunked-Bodies daher genau wie deklarierte Längen und scheitert mit `503`. Ein
+Framing-Fehler antwortet mit `400`. Erst wenn native P2 den Request erlaubt,
+spielt der Sidecar den dekodierten Body mit `Content-Length` statt der
+Codierung zum Upstream ab.
+
+Eine Chunked-Upstream-Response wird blockweise dekodiert, an P4 übergeben und
+zum Client erneut als Chunks gerahmt. Den letzten Chunk schreibt der Sidecar
+erst, wenn P4 ohne Strict-Abbruch abgeschlossen ist. Ein Strict-Abbruch, ein
+Framing-Fehler oder ein Upstream-EOF vor dem letzten Chunk hinterlässt beim
+Client daher eine erkennbar unvollständige Nachricht. HEAD- und
+`304`-Responses behalten den Codierungs-Header ohne Body.
 
 Body-Inspektionslimits und deren Aktionen gehören libModSecurity. Ein
 deklarierter `Content-Length` erzeugt allein weder ein zweites kumulatives
@@ -112,7 +146,7 @@ make -C connectors/lighttpd self-test-lighttpd-stock-sidecar
 Der Selbsttest kompiliert und führt den echten C-Sidecar auf Loopback mit einem
 falschen privaten Upstream aus. Er deckt P1–P4-Allow/Block-Pfade,
 mehrteilige P2/P4, Response-EOS, native Inspektionslimits,
-Header-/Ressourcenkontrollen, unsicheres Framing, Timeout, Client-Cancel, begrenzte Parallelität, Connection-Reuse und
+Header-/Ressourcenkontrollen, Chunked- und unsicheres Framing, Timeout, Client-Cancel, begrenzte Parallelität, Connection-Reuse und
 Deadline-Cleanup bei nicht lesenden Clients ab. Er ist Sidecar-Komponenten-
 Evidence und keine Behauptung, dass ein unveränderter Stock-lighttpd-Prozess
 native Body-Hooks besitzt.
