@@ -83,10 +83,11 @@ framework-go-test:
 test-common-runtime-concurrency:
 	@sh "$(CONNECTOR_ROOT)/common/tests/run-runtime-concurrency.sh"
 
-# Common unit tests (common/tests): response companion capacity (B5) and the
-# authorization request parser (B10); connector decoder unit tests
-# (connectors/{traefik,haproxy}/tests, B10). Each runs in a plain and an
-# ASan/UBSan build. Same requirements as test-common-runtime-concurrency.
+# Common unit tests (common/tests): response companion capacity and the
+# authorization parser; Parent connector decoder and native P4 observation
+# regressions (connectors/{traefik,haproxy}/tests). Plain and ASan/UBSan builds;
+# P4 controls cover both optional logged-rule-ID API variants.
+# Same requirements as test-common-runtime-concurrency.
 .PHONY: test-common-unit
 test-common-unit:
 	@sh "$(CONNECTOR_ROOT)/common/tests/run-unit-tests.sh"

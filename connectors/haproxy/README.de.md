@@ -128,9 +128,11 @@ verifizierter SPOA-Server und verknüpft libmodsecurity nicht.
 Nachweis der Protokollkompatibilität; `ON_DEMAND_TESTS=1 make smoke-haproxy` ist das Live-Gate, das
 startet HAProxy gegen diesen Produktionsagenten und führt Framework-YAML-Fälle aus.
 
-`build-modsecurity-binding` überprüft zunächst die lokale libmodsecurity C-API
-Signaturen durch eine kompilierte Sonde und erstellt dann eine kleine Selbsttest-Binärdatei.
-`self-test-modsecurity-binding` beweist die In-Process-Phase-1-Header-Blockierung und
+`build-modsecurity-binding` prüft die ausgewählte libmodsecurity-C-API durch
+Compile-/Link-Proben und erzeugt das statische Produktarchiv
+`libhaproxy-modsecurity-binding.a`. Das getrennte Target
+`self-test-modsecurity-binding` delegiert an den Framework-eigenen
+Spezialtreiber. Dieser beweist die In-Process-Phase-1-Header-Blockierung und
 Request-Body-Rule-Verarbeitung sowie Request-/Response-Body-Wrapper-Lifecycle-
 Guards für einen Nichtnull-Längen-Nullpointer, Append nach EOS und doppelte
 Finalisierung. Diese Wrapper-Kontrollen sind nur Selbsttest-Evidenz: Sie
@@ -190,9 +192,14 @@ Pfade ersetzt den anderen.
 
 ## Tests
 
-Ein lokaler Ordner `connectors/haproxy/tests` wird nicht verwendet. Das Framework
-besitzt wiederverwendbare Katalogdefinitionen; Parent besitzt Integrations- und
-Regressionstests sowie die automatische Auswahl über
+Parent-Connectorregressionen liegen unter `connectors/haproxy/tests` und laufen
+über `make test-common-unit` mit den ausgewählten libModSecurity-Include- und
+Bibliothekspfaden sowie einem externen `OUTPUT_ROOT`. Native P4-Snapshot- und
+SPOP-EOS-Kontrollen laufen mit und ohne optionale Liste geloggter Regel-IDs in
+den Plain- und Sanitizer-Modi des Runners. Sie prüfen Eventerzeugung und Cleanup
+mit kontrollierten nativen API-Seams; vollständige Hostausführung und
+H2-Streamwirkung benötigen getrennte Laufzeitbelege. Das Framework besitzt
+wiederverwendbare Katalogdefinitionen und die automatische Auswahl über
 [config/testing/active-cases.json](../../modules/ModSecurity-test-Framework/connector_suite/config/testing/active-cases.json).
 
 Normale <code>make test-no-crs</code>- und <code>make test-with-crs</code>-Aliase
@@ -411,9 +418,15 @@ verwenden denselben Opener. Ein unsicherer Pfad lässt die Initialisierung
 scheitern; es gibt kein Ausweichen auf ein anderes Eventziel.
 
 Der native Filter schreibt begrenzte Common-JSONL-Metadaten für disruptive native
-Entscheidungen und technische Ursachen. Bodybytes, Header, URI und nativer
-Logtext sind ausgeschlossen. Normales Allow erzeugt kein erfundenes
-Entscheidungsevent. Ein Mutex schützt den konfigurierten Stream; Serialisierung,
+Entscheidungen, technische Ursachen und abgeschlossene native P4-Beobachtungen.
+Bodybytes, Header, URI und nativer Logtext sind ausgeschlossen. Ein begrenzter
+Vorher-/Nachher-Snapshot der nativ geloggten Regel-IDs erzeugt `rule_match`-Zeilen
+für neue P4-Einträge und eine `phase_complete`-Zeile mit dem Grund
+`native_phase4_matches_complete`, auch bei vollständig beobachteten null Matches.
+Fehlende oder inkonsistente optionale API-Daten erzeugen
+`observation_incomplete`; sie können keine leere Matchliste bestätigen. Diese
+Beobachtungen benennen keine ursächlich disruptive Regel und belegen keine
+Host-Transportwirkung. Ein Mutex schützt den konfigurierten Stream; Serialisierung,
 `fputs`, `ferror`, `fflush` und `fclose` werden geprüft. Der erste verpflichtende
 Sinkfehler bleibt erhalten; nachfolgende Requests schlagen bei diesem Fehler
 fail-closed fehl. Nur ein gesundes, abgeschlossenes und bereits committetes
@@ -431,13 +444,16 @@ dauerhafte Speicherung oder Clientzustellung. Die native Filter-Deinitialisierun
 kann einen Close-Fehler melden, aber über ihren void-Callback keinen
 Prozessexitstatus setzen.
 
-Beim Response-Companion erzeugt der native Owner ein Entscheidungsevent erst
-nach validiertem OUTCOME und vor RELEASE. Phase, Entscheidungsart, nativer Status
-und Regelidentität werden mit der gehaltenen nativen Transaktion verglichen;
-Queue-Metadaten werden in eigenen begrenzten Speicher kopiert. Gültiges P4-Allow
-darf OUTCOME aus dem abgeschlossenen Zustand speichern, ohne ein P4-Entscheidungsevent
-zu erfinden. Der Owner kann die HTX-Einstellung phase4-mode aus dem aktuellen
-Wire-Vertrag nicht beobachten; sein Event lässt deshalb das optionale Feld
+Beim Response-Companion erzeugt erfolgreiches natives Allow-EOS die P4-Match-
+und Abschlussbeobachtungen vor RELEASE. Die normale EOS-zu-RELEASE-Sequenz
+verlangt kein OUTCOME: Ohne OUTCOME bleibt `actual_action` leer, der sichtbare
+Status ist `0` und der Transport `not_observable`. Ein später validiertes
+OUTCOME erzeugt eine getrennte `host_outcome`-Zeile und wiederholt keine nativen
+Matches. Disruptive Entscheidungsevents bleiben nach validiertem OUTCOME und
+vor RELEASE. Phase, Entscheidungsart, nativer Status und Regelidentität werden
+mit der gehaltenen nativen Transaktion verglichen; Queue-Metadaten werden in
+eigenen begrenzten Speicher kopiert. Der Owner kann die HTX-Einstellung
+phase4-mode aus dem aktuellen Wire-Vertrag nicht beobachten; sein Event lässt deshalb das optionale Feld
 `late_intervention_mode` aus. Hostmodus ist separat aus effektiver
 Filterkonfiguration und wirklichem Transport zu belegen. Native Direct-Events kennzeichnen den wirksamen Filtermodus
 `phase4-mode` als `off`, `safe` oder `strict`; dieses Feld belegt allein keine

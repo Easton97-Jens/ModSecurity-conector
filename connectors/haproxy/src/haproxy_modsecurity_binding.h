@@ -160,10 +160,33 @@ int haproxy_modsecurity_transaction_record_response_companion_outcome(
     msconnector_decision_action actual_action,
     const char *transport_result,
     int visible_http_status, int connection_aborted);
+/* Reserve this owner's one event-emission attempt: 1 first, 2 already begun,
+ * 0 invalid native state. An attempted/failed write is never replayed. */
+int haproxy_modsecurity_transaction_begin_p4_match_events(
+    haproxy_modsecurity_transaction *transaction, msconnector_error *error);
+typedef enum haproxy_modsecurity_p4_event_result {
+    HAPROXY_MODSECURITY_P4_EVENT_ERROR = 0,
+    HAPROXY_MODSECURITY_P4_EVENT_MATCH = 1,
+    HAPROXY_MODSECURITY_P4_EVENT_COMPLETE = 2,
+    HAPROXY_MODSECURITY_P4_EVENT_INCOMPLETE = 3
+} haproxy_modsecurity_p4_event_result;
+/* Enumerate genuine new logged native rule IDs between first P4 input and
+ * successful P4 EOS in order from zero. MATCH is followed by one COMPLETE
+ * event, including zero-match snapshots. INCOMPLETE carries an explicit
+ * observation event and never means exhaustion or a new product block.
+ * ERROR is an invalid call or event construction failure. SPOP requires its
+ * claimed owner, and normal native EOS observations precede any host OUTCOME.
+ * Without OUTCOME, actual_action is absent and transport is not_observable.
+ * Event pointers remain borrowed until finish. */
+haproxy_modsecurity_p4_event_result haproxy_modsecurity_transaction_p4_match_event(
+    haproxy_modsecurity_transaction *transaction, size_t index,
+    msconnector_event *event, char *rule_id, size_t rule_id_size,
+    msconnector_error *error);
 /* Borrowed metadata snapshot, valid only during this owner call before finish.
  * Requires a validated, recorded response OUTCOME; native contract supplies
  * phase/rule/correlation/commit. Returns 0 for invalid input, 1 for an event,
- * and 2 for a validated native Allow (no event). No ACK/RELEASE inference. */
+ * and 2 for native P3 Allow (no event). Native P4 Allow returns a separate
+ * host_outcome event. No ACK/RELEASE inference. */
 int haproxy_modsecurity_transaction_response_event(
     const haproxy_modsecurity_transaction *transaction,
     const msconnector_decision *requested, msconnector_event *event,

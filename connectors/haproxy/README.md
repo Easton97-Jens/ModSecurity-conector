@@ -123,9 +123,11 @@ verified SPOA server, and does not link libmodsecurity.
 protocol compatibility evidence; `ON_DEMAND_TESTS=1 make smoke-haproxy` is the live gate that
 starts HAProxy against this production agent and executes framework YAML cases.
 
-`build-modsecurity-binding` first verifies the local libmodsecurity C API
-signatures through a compiled probe, then builds a small self-test binary.
-`self-test-modsecurity-binding` proves in-process phase-1 header blocking and
+`build-modsecurity-binding` verifies the selected libmodsecurity C API through
+compile/link probes and creates the static product archive
+`libhaproxy-modsecurity-binding.a`. The separate
+`self-test-modsecurity-binding` target delegates to the Framework-owned
+specialist driver. It proves in-process phase-1 header blocking and
 request-body rule processing, plus request/response body-wrapper lifecycle
 guards for a nonzero-length null pointer, append after EOS, and duplicate
 finalization. Those wrapper controls are self-test-only: they do not prove
@@ -181,8 +183,13 @@ the other.
 
 ## Tests
 
-No local `connectors/haproxy/tests` folder is used. The Framework owns reusable
-catalog definitions; Parent owns integration/regression tests and automatic
+Parent connector regressions live in `connectors/haproxy/tests` and run through
+`make test-common-unit` with the selected libModSecurity include/library paths
+and an external `OUTPUT_ROOT`. Native P4 snapshot and SPOP EOS controls run with
+the optional logged-rule-ID API enabled and disabled, in the runner's plain and
+sanitizer modes. They exercise event production and cleanup with controlled
+native API seams; full host execution and H2 stream effects require separate
+runtime evidence. The Framework owns reusable catalog definitions and automatic
 selection through [config/testing/active-cases.json](../../modules/ModSecurity-test-Framework/connector_suite/config/testing/active-cases.json).
 
 Standard <code>make test-no-crs</code> and <code>make test-with-crs</code> aliases
@@ -385,8 +392,14 @@ logs use the same opener. An unsafe path fails initialization; there is no
 fallback to another event destination.
 
 The native filter writes bounded Common JSONL metadata for disruptive native
-decisions and technical causes. It excludes body bytes, headers, URI and native
-log text. Ordinary Allow produces no invented decision event. A mutex protects
+decisions, technical causes and completed native P4 observations. It excludes
+body bytes, headers, URI and native log text. A bounded before/after snapshot of
+the native logged-rule-ID list produces `rule_match` rows for new P4 entries and
+one `phase_complete` row with reason `native_phase4_matches_complete`, including
+a complete zero-match observation. Missing or inconsistent optional API data
+produces `observation_incomplete`; it cannot certify an empty match list. These
+observations do not identify a causally disruptive rule or establish host
+transport behavior. A mutex protects
 the configured stream; serialization, `fputs`, `ferror`, `fflush` and `fclose`
 are checked. The first mandatory sink error is sticky, and subsequent requests
 fail closed on that failure. Only a healthy, completed, committed late Safe P4
@@ -401,12 +414,15 @@ Successful flushing proves stream acceptance, not durable storage or client
 transport. Native filter deinitialization can alert on close failure but cannot
 set a process exit status through its void callback.
 
-For the response companion, the native owner emits a decision event only after
-validated OUTCOME and before RELEASE. Phase, decision kind, native status and
-rule identity are checked against the held native transaction; queued metadata
-is copied into owned bounded storage. Valid P4 Allow may record OUTCOME from
-the completed state without an invented P4 decision event. The owner cannot
-observe the HTX phase4-mode setting from the current wire contract, so its event
+For the response companion, successful native Allow-EOS emits the P4 match and
+completion observations before RELEASE. An ordinary EOS-to-RELEASE sequence does
+not require OUTCOME: without it, `actual_action` stays empty, visible status is
+zero and transport is `not_observable`. A later validated OUTCOME produces a
+separate `host_outcome` row; it does not replay the native matches. Disruptive
+decision events remain after validated OUTCOME and before RELEASE. Phase,
+decision kind, native status and rule identity are checked against the held
+native transaction; queued metadata is copied into owned bounded storage. The
+owner cannot observe the HTX phase4-mode setting from the current wire contract, so its event
 omits optional `late_intervention_mode`. Prove host mode separately from the
 effective filter configuration and actual transport. Native direct events label their effective filter `phase4-mode` as `off`,
 `safe`, or `strict`; this field does not itself prove a client-visible action.
