@@ -1,0 +1,71 @@
+# Change Record: CR-20261211-apache-precommit-terminal-intervention
+
+**Language:** English | [Deutsch](CR-20261211-apache-precommit-terminal-intervention.de.md)
+
+## Identity
+
+| Field | Value |
+| --- | --- |
+| Change ID | CR-20261211-apache-precommit-terminal-intervention |
+| Date (UTC) | 2026-12-11 |
+| Base revision | `b18ce3d185855ceac8e3848bed4550822034f95e` |
+
+## Motivation and problem statement
+
+An Apache output-filter invocation can contain the final response data and EOS before any response has been committed. Releasing that data before the final Phase 4 decision turns a possible precommit intervention into a late decision. A truly empty producer callback used to establish Phase 3 must also avoid creating a downstream response boundary before the terminal decision. These cases are relevant to the outstanding H2 ErrorDocument regression.
+
+## Acceptance criteria
+
+Evaluate Phase 4 before releasing a terminal brigade when the response is uncommitted. Consume a truly empty Phase 3 callback without passing it downstream. Preserve progressive delivery, first-byte behavior and the existing Safe/Strict actions for responses that have already committed. Complete the prescribed Apache suites, H1, H2, all four supplemental groups, the independent final audit and the H2 ErrorDocument regression with their original criteria. Delivery requires completed analyses for the actual PR heads with zero new SonarQube Cloud Issues and a passing Quality Gate, followed by verification of the integrated master revisions and cleanup.
+
+## Implementation decision and rationale
+
+After preparing and normalizing the current brigade, `output_filter` returns `APR_SUCCESS` for a genuinely empty brigade. A nonterminal brigade is released immediately. If EOS is present and `apache_phase4_response_committed` is false, the filter calls `apache_output_filter_finish_response` on the entire current brigade before forwarding data. The committed terminal path retains its existing split, release and finalization sequence. This decision uses the brigade already available in the current call; it does not retain response data across output-filter calls.
+
+The Apache English/German README pair describes this terminal-brigade behavior. The configuration reference pair and configuration inventory were regenerated through their source generator. The dependent Framework change supplies the named precommit producer route and preserves the progressive producer controls and the existing ErrorDocument assertions.
+
+## Changed files
+
+`connectors/apache/src/msc_filters.c`, `examples/apache/README.md`, `examples/apache/README.de.md`, `examples/apache/configuration-reference.md`, `examples/apache/configuration-reference.de.md`, `reports/connector-configuration-inventory.json`, and this English/German Change Record pair. Framework delivery and the dedicated Parent submodule-update PR retain their own repository and delivery boundaries.
+
+## Commands executed
+
+The coordinator observed successful completion of the following Parent commands against the task working trees:
+
+- `make check-active-inventory`
+- `make check-connector-config-reference`
+- `make check-bilingual-docs`
+- `make check-apache-common-adoption`
+- `make check-apache-c-standard-wiring`
+- `make check-apache-c-standards`
+- `make check-apache-intervention-cleanup`
+- `make check-apache-native-response-limit`
+- `make check-apache-event-sink`
+- `make check-apache-request-transaction-cleanup`
+- `make check-apache-ruleset-cleanup`
+
+On-demand checks used `ON_DEMAND_TESTS=1`. These results qualify the checked layers of the current task working trees; they do not establish host acceptance or a final committed revision. Run-local logs remain under `<verified-run-root>/logs/`, with run ID `apache-closeout-20261211`.
+
+## Security impact
+
+The changed boundary is the release of response bytes relative to a disruptive Phase 4 decision. A decision reached before commit must be able to prevent release of the current terminal brigade. Progressive responses remain subject to the existing measured postcommit policy. Secrets checks and the CI SonarQube Cloud analysis are separate requirements; neither a successful static check nor source inspection establishes response confidentiality on the host.
+
+## Runtime evidence
+
+`make build-apache` passed against the task working tree using the verified Apache component cache. This command completed the build stage before configuration checks, startup or requests. `make check-config-apache` and the full suites are running. The current candidate has no terminal H1/H2 or H2 ErrorDocument acceptance result yet. Historical acceptance from earlier Parent/Framework revisions is not promoted to this candidate. The four supplemental groups, independent audit, final integrated-master validation and cleanup evidence remain part of the active execution plan.
+
+## Known limitations
+
+The completed checks cover inventory, documentation, compilation contracts and targeted native fixtures. They do not prove complete HTTPD lifecycle behavior, TLS ALPN, H2 stream reset isolation, connection reuse or ErrorDocument handling. Those claims require the prescribed host runs and original validators for the final revision pair.
+
+## Remaining risks
+
+The Apache change and its Framework fixture dependency must be validated together and delivered in dependency order. A later source, Framework pin or master revision change requires matching evidence. The H2 ErrorDocument regression remains in the completion scope until its original assertions pass.
+
+## Checks not run and rationale
+
+Validation is in progress. The full prescribed suites, H1/H2, supplemental groups, independent final audit, final PR CI and SonarQube Cloud results, and integrated-master acceptance have no terminal successful result recorded in this revision of the Change Record. The coordinator will update this same record as the required evidence becomes available.
+
+## Final diff and review status
+
+This record describes the current Parent candidate and its observed checks. Final diff review, completed CI and Cloud checks, integration and restoration are pending in the active execution plan; no successful master integration is claimed here.
