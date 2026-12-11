@@ -1002,7 +1002,6 @@ static ngx_int_t
 ngx_http_modsecurity_request_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
 {
     ngx_http_modsecurity_ctx_t *ctx;
-    ngx_chain_t *cl;
     ngx_int_t rc;
 
     ctx = r == r->main ? ngx_http_modsecurity_get_module_ctx(r) : NULL;
@@ -1012,7 +1011,7 @@ ngx_http_modsecurity_request_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
         if (ctx->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE) {
             return NGX_HTTP_INTERNAL_SERVER_ERROR;
         }
-        for (cl = in; cl != NULL; cl = cl->next) {
+        for (ngx_chain_t *cl = in; cl != NULL; cl = cl->next) {
             if (cl->buf == NULL) {
                 return NGX_HTTP_INTERNAL_SERVER_ERROR;
             }
