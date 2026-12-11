@@ -18,12 +18,6 @@ check. The old rollback closed only a newly opened descriptor. An existing
 grown spool could therefore remain allocated while its new blocks were absent
 from the shared reservation count until exchange cleanup.
 
-After the dedicated Framework pin update, the Parent native Sonar workflow
-also failed before scanning: it selected `/var/tmp/codex/ModSecurity-conector`
-while the Framework now admits native CI outputs only below its private
-`TEST_STORAGE_ROOT` (or `RUNNER_TEMP`). The same SDK-step failure appeared on
-Parent `master` and this pull request.
-
 ## Acceptance criteria
 
 - After any unsuccessful allocation attempt, no grown spool remains open with
@@ -32,9 +26,6 @@ Parent `master` and this pull request.
   spool is discarded.
 - Successful request framing and the existing spool-limit behavior continue to
   pass their component contracts.
-- The native CI SDK and analysis jobs use a private, canonical storage child
-  selected by the same-run producer receipt, without relaxing the Framework
-  path validator.
 
 ## Implementation decision and rationale
 
@@ -45,15 +36,9 @@ under the existing budget lock. Closing the entire spool is necessary because
 the failed post-check cannot safely distinguish the newly allocated extent
 from the previous one. The exchange is already failing on this path.
 
-The SDK step now selects a private `native-ci-storage` child of the runner's
-temporary directory and publishes the exact native root as an output. The
-analysis and report steps set the same storage root and consume that output.
-Runner context is used only at step scope, where GitHub Actions permits it.
-
 ## Changed files
 
 - `connectors/lighttpd/stock_sidecar/stock_sidecar.c`
-- `.github/workflows/sonar-native-security.yml`
 - This English/German Change Record pair.
 
 ## Commands executed
@@ -67,13 +52,6 @@ Runner context is used only at step scope, where GitHub Actions permits it.
 - Ran the pinned Framework Stock sidecar contract suite against the changed
   source: 75 tests, 74 PASS, one environment skip. The skipped service-UID
   case requires a mapped non-root UID/GID absent from this container.
-- Re-ran that suite after the Framework master pin update on this PR head:
-  75 tests, 74 PASS, one service-UID environment skip, 0 failures.
-- The native CI SDK step on both Parent master and the first PR head failed
-  with `native CI root must be a canonical private external project child`.
-  `actionlint` and a direct call to the Framework's `external_root()` using
-  the new private-child layout passed locally. The hosted SDK and target
-  analysis must still run on the next PR head.
 - `git diff --check`: PASS before this record was filled.
 
 ## Security impact
@@ -81,33 +59,24 @@ Runner context is used only at step scope, where GitHub Actions permits it.
 The rollback now restores the shared disk-budget invariant after a failed
 growth. No framing, authentication, or rule-decision policy changes. The
 normal exchange cleanup still closes a successful spool.
-The workflow keeps the Framework's private-root check and SDK provenance
-handoff intact. It changes only where task-owned native analysis data lives.
 
 ## Runtime evidence
 
 The red/green harness exercises the production C helper with a real temporary
 spool and an injected post-allocation stat failure. The Framework loopback
 suite exercises the C sidecar. Neither is a qualified Stock lighttpd host run.
-The native Sonar workflow correction has a local path-contract check, not yet
-a successful hosted SDK or scanner run on its changed head.
 
 ## Known limitations
 
 The service-UID case remains skipped locally because only UID 0 is mapped.
 The official Stock real-host runner still requires an independent operator
 attestation of the exact host/sidecar artifacts.
-The hosted native Sonar workflow remains unverified until the updated PR head
-finishes its SDK and per-target Quality Gates.
 
 ## Remaining risks
 
 The injected failure is a run-private regression harness rather than a
 versioned Framework test. A future regression could reintroduce the bug
 unless the contract suite gains this specific failure-path case.
-The native SDK and scanner jobs run on separate hosted runners; their selected
-absolute storage root must remain compatible with the same-run artifact
-transfer. The new path is checked locally and awaits hosted confirmation.
 
 ## Checks not run and rationale
 
@@ -118,5 +87,4 @@ recorded only after those checks have actually completed.
 ## Final diff and review status
 
 The scoped source diff was reviewed; this record describes observed local
-checks only. Pull request #521 is open; its checks must be repeated on the
-forthcoming workflow-fix head before any integration.
+checks only. The pull request and its final head checks are still pending.

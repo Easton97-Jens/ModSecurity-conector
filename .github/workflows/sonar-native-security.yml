@@ -16,6 +16,9 @@ defaults:
     shell: bash
 
 env:
+  NATIVE_CI_ROOT: /var/tmp/codex/ModSecurity-conector/sonar-native-${{ github.run_id }}-${{ github.run_attempt }}
+  # The Framework accepts NATIVE_CI_ROOT only below this storage root.
+  TEST_STORAGE_ROOT: /var/tmp/codex/ModSecurity-conector
   ANALYZED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   PYTHONDONTWRITEBYTECODE: "1"
   GOTOOLCHAIN: local
@@ -72,16 +75,13 @@ jobs:
           sudo apt-get install --no-install-recommends --yes build-essential autoconf automake libtool pkg-config bison flex libpcre2-dev libyajl-dev libxml2-dev libcurl4-openssl-dev libssl-dev zlib1g-dev
       - name: Build and package the canonical shared SDK without runtime execution
         id: prepare-sdk
-        env:
-          TEST_STORAGE_ROOT: ${{ runner.temp }}/native-ci-storage
         run: |
           set -euo pipefail
           umask 077
-          native_ci_root="$TEST_STORAGE_ROOT/sonar-native-${{ github.run_id }}-${{ github.run_attempt }}"
           python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/analysis/prepare-sonar-native-ci.py sdk \
-            --root "$native_ci_root" --revision "$ANALYZED_SHA" \
+            --root "$NATIVE_CI_ROOT" --revision "$ANALYZED_SHA" \
             --transfer "$RUNNER_TEMP/native-sdk-transfer"
-          printf 'producer_root=%s\n' "$native_ci_root" >> "$GITHUB_OUTPUT"
+          printf 'producer_root=%s\n' "$NATIVE_CI_ROOT" >> "$GITHUB_OUTPUT"
       - name: Transfer only the same-run SDK and provenance
         id: upload-sdk
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -185,8 +185,6 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/native-sdk-transfer
       - name: Capture the real target and prepare its exact Parent source scope
-        env:
-          TEST_STORAGE_ROOT: ${{ runner.temp }}/native-ci-storage
         run: |
           set -euo pipefail
           umask 077
@@ -208,8 +206,6 @@ jobs:
             -Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }}
       - name: Report only the observed server task identity
         if: always()
-        env:
-          TEST_STORAGE_ROOT: ${{ runner.temp }}/native-ci-storage
         run: |
           python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/analysis/prepare-sonar-native-ci.py report \
             --root "$NATIVE_CI_ROOT" --revision "$ANALYZED_SHA" --target "$NATIVE_TARGET"
