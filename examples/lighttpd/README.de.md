@@ -148,16 +148,19 @@ vollständig beim Client ankommen. Für einen Strict-Nachweis Regel, Hostaktion,
 
 ## Framing des Stock-Sidecars <a id="framing-des-stock-sidecars"></a>
 
-Der Stock-Sidecar akzeptiert einen HTTP/1.1-Austausch pro Clientverbindung und
-unterstützt nur Identity-Framing. Ein Request-Body braucht ein gültiges
-`Content-Length`. Ein Response-Body nutzt sein `Content-Length` oder endet,
-wenn dieses Feld fehlt, mit einem sauberen Upstream-EOF. Ein Client-Request mit
-`Transfer-Encoding` oder Upgrade wird mit `400` beantwortet. Eine Backend-Antwort
-mit `Transfer-Encoding: chunked`, Upgrade oder `101` wird nicht weitergeleitet;
-der Client erhält `502`. Das private Backend hinter dem Stock-Sidecar so
-konfigurieren, dass es Identity-Bodies sendet. Die
-[Sidecar-Hinweise](../../connectors/lighttpd/stock_sidecar/README.de.md) nennen
-alle akzeptierten und abgelehnten Felder.
+Der Stock-Sidecar akzeptiert einen HTTP/1.1-Austausch pro Clientverbindung.
+Ein Request-Body nutzt ein gültiges `Content-Length` oder
+`Transfer-Encoding: chunked`; einen Chunked-Body dekodiert der Sidecar in seine
+private Dateipufferung und spielt ihn mit `Content-Length` zum Upstream ab. Ein
+Response-Body nutzt sein `Content-Length`, `Transfer-Encoding: chunked` oder
+endet, wenn beides fehlt, mit einem sauberen Upstream-EOF. Eine
+Chunked-Response erreicht den Client als Chunks; ihr letzter Chunk folgt dem
+P4-Ergebnis. Ein Client-Request mit einer anderen Codierung, einem
+`Content-Length` neben der Codierung oder einem Upgrade wird mit `400`
+beantwortet. Eine Backend-Antwort mit solchem Framing, Upgrade oder `101` wird
+nicht weitergeleitet; der Client erhält `502`. Die
+[Sidecar-Hinweise](../../connectors/lighttpd/stock_sidecar/README.de.md#chunked-transfer-coding)
+nennen alle akzeptierten und abgelehnten Felder und die Chunked-Limits.
 
 ## Verwandtes Material
 
