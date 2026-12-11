@@ -291,6 +291,10 @@ typedef struct {
      * passes through on reinvocation. */
     unsigned response_headers_processing_failed:1;
     unsigned response_headers_seen:1;
+    /* Delay only the first bounded body decision. No response bytes or
+     * chains are retained between native output-filter calls. */
+    unsigned response_headers_pending:1;
+    unsigned phase4_precommit_active:1;
     unsigned response_body_seen:1;
     unsigned response_body_truncated:1;
     unsigned response_committed:1;
@@ -747,6 +751,8 @@ ngx_int_t ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *i
 /* ngx_http_modsecurity_header_filter.c */
 ngx_int_t ngx_http_modsecurity_header_filter_init(void);
 ngx_int_t ngx_http_modsecurity_header_filter(ngx_http_request_t *r);
+ngx_int_t ngx_http_modsecurity_release_response_headers(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx);
 #if defined(MODSECURITY_SANITY_CHECKS) && (MODSECURITY_SANITY_CHECKS)
 int ngx_http_modsecurity_store_ctx_header(ngx_http_request_t *r, const ngx_str_t *name, const ngx_str_t *value);
 #endif

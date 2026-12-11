@@ -886,10 +886,12 @@ ngx_http_modsecurity_process_response_body_chain(ngx_http_request_t *r,
             segment_previous = chain;
             continue;
         }
-        ret = ngx_http_modsecurity_forward_response_body_prefix(r,
-            segment_start, segment_previous, chain, &in);
-        if (ret != NGX_OK) {
-            return ret;
+        if (!ctx->phase4_precommit_active) {
+            ret = ngx_http_modsecurity_forward_response_body_prefix(r,
+                segment_start, segment_previous, chain, &in);
+            if (ret != NGX_OK) {
+                return ret;
+            }
         }
         ret = ngx_http_modsecurity_finalize_terminal_response_body(r, ctx, mcf,
             in, &final_body_forwarded, &terminal_processed);
@@ -908,7 +910,43 @@ ngx_http_modsecurity_process_response_body_chain(ngx_http_request_t *r,
     {
         dd("buffer was not fully loaded! ctx: %p", ctx);
     }
+    if (ctx->response_headers_pending) {
+        ngx_int_t header_result = ngx_http_modsecurity_release_response_headers(r,
+            ctx);
+        if (header_result == NGX_ERROR || header_result > NGX_OK) {
+            return header_result;
+        }
+    }
     return ngx_http_next_body_filter(r, in);
+}
+
+/* The precommit opportunity is confined to the already available first chain.
+ * Positive Content-Length bounds native file reads as well as memory spans. */
+static int
+ngx_http_modsecurity_complete_first_response_chain(ngx_http_request_t *r,
+    const ngx_chain_t *in)
+{
+    off_t total = 0;
+    int terminal = 0;
+
+    for (const ngx_chain_t *chain = in; chain != NULL; chain = chain->next) {
+        off_t length;
+        if (chain->buf == NULL) {
+            return 0;
+        }
+        length = ngx_buf_size(chain->buf);
+        if (length < 0 ||
+            (chain->buf->last_in_chain && !chain->buf->last_buf) ||
+            (terminal && (length > 0 || chain->buf->last_buf)) ||
+            length > r->headers_out.content_length_n - total) {
+            return 0;
+        }
+        total += length;
+        if (chain->buf->last_buf) {
+            terminal = 1;
+        }
+    }
+    return terminal && total == r->headers_out.content_length_n;
 }
 
 ngx_int_t
@@ -917,6 +955,18 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
     ngx_http_modsecurity_ctx_t *ctx;
     ngx_int_t status;
 
+    ctx = ngx_http_modsecurity_get_module_ctx(r);
+    if (ctx != NULL && ctx->response_headers_pending) {
+        if (in != NULL &&
+            ngx_http_modsecurity_complete_first_response_chain(r, in)) {
+            ctx->phase4_precommit_active = 1;
+        } else {
+            status = ngx_http_modsecurity_release_response_headers(r, ctx);
+            if (status == NGX_ERROR || status > NGX_OK) {
+                return status;
+            }
+        }
+    }
     status = ngx_http_modsecurity_prepare_response_body_filter(r, in, &ctx);
     if (status == NGX_DONE) {
         return ngx_http_modsecurity_discard_replaced_response_body(r, ctx, in);
@@ -927,7 +977,16 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
     if (status != NGX_OK) {
         return status;
     }
-    return ngx_http_modsecurity_process_response_body_chain(r, in, ctx);
+    status = ngx_http_modsecurity_process_response_body_chain(r, in, ctx);
+    if (ctx->phase4_precommit_active) {
+        ctx->phase4_precommit_active = 0;
+        if (status >= NGX_HTTP_SPECIAL_RESPONSE && !r->header_sent) {
+            ctx->response_headers_pending = 0;
+            return ngx_http_modsecurity_phase4_send_terminal_error(r, ctx,
+                status);
+        }
+    }
+    return status;
 }
 
 static ngx_int_t
@@ -1084,7 +1143,8 @@ ngx_http_modsecurity_phase4_response_started(const ngx_http_request_t *r,
         return 1;
     }
 
-    return ctx != NULL && ctx->response_body_seen;
+    return ctx != NULL && !ctx->phase4_precommit_active &&
+        ctx->response_body_seen;
 }
 
 static void
