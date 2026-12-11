@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@c8730aaf15f4f4591128292111f09bf38b564028
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@cd78309802954041aa27846cd6f07c77826869d1
         with:
-          framework-revision: c8730aaf15f4f4591128292111f09bf38b564028
+          framework-revision: cd78309802954041aa27846cd6f07c77826869d1
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@c8730aaf15f4f4591128292111f09bf38b564028
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@cd78309802954041aa27846cd6f07c77826869d1
         with:
-          framework-revision: c8730aaf15f4f4591128292111f09bf38b564028
+          framework-revision: cd78309802954041aa27846cd6f07c77826869d1
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@c8730aaf15f4f4591128292111f09bf38b564028
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@cd78309802954041aa27846cd6f07c77826869d1
         with:
-          framework-revision: c8730aaf15f4f4591128292111f09bf38b564028
+          framework-revision: cd78309802954041aa27846cd6f07c77826869d1
