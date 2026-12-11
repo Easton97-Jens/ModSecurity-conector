@@ -8,7 +8,7 @@
 | --- | --- |
 | Change ID | CR-20261211-lighttpd-response-client-abort |
 | Date (UTC) | 2026-12-11 |
-| Base revision | `d77b6d3abfb7c36e5467f210f5c0339af02bad2b` |
+| Base revision | `97020285` (the tested Lighttpd source was unchanged from `d77b6d3a`) |
 
 ## Motivation and acceptance criteria
 
