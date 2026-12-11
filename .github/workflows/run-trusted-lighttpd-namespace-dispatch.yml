@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: read
       statuses: write
-    uses: Easton97-Jens/ModSecurity-test-Framework/.github/workflows/connector-trusted-lighttpd-namespace.yml@02db2e5fc12c1ff84a28b9108764020a8c184887
+    uses: Easton97-Jens/ModSecurity-test-Framework/.github/workflows/connector-trusted-lighttpd-namespace.yml@8ecfbf2a29608c8d28cf772dcf42b103e36a91b3
     with:
       target: ${{ inputs.target }}
       on_demand: ${{ inputs.on_demand }}
