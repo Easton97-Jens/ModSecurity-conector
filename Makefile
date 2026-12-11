@@ -13,6 +13,9 @@ PYTHON ?= $(if $(filter 1,$(PYTHON_ENV_AUTO)),$(CONNECTOR_ROOT)/.venv/bin/python
 ifneq ($(origin PYTHON),file)
 override PYTHON := $(value PYTHON)
 endif
+# Snapshot the resolved interpreter before target-local recipe quoting.
+override PYTHON_EXEC := $(PYTHON)
+export PYTHON_EXEC
 PYTHON_ENV_MANAGED := $(and $(filter 1,$(PYTHON_ENV_AUTO)),$(filter $(CONNECTOR_ROOT)/.venv/bin/python,$(abspath $(PYTHON))))
 PYTHON_ENV_HELPER = $(or $(PYTHON_BASE),python3) -P "$(CONNECTOR_ROOT)/ci/tools/ensure-python-env.py" $(if $(PYTHON_BASE),--base "$(PYTHON_BASE)")
 # Local runs install the locked release and Go security tools at run time into
@@ -37,6 +40,9 @@ Makefile: ;
 # the run-private security tools.
 FORCE: python-env security-tools-auto
 framework-native-selftest framework-go-test: python-env
+# Preserve the pinned Framework delegation spelling while keeping caller text
+# out of shell syntax. Private prevents this recipe form reaching prerequisites.
+framework-native-selftest framework-go-test: private override PYTHON := "$${PYTHON_EXEC}"
 
 # Explicit request: strict. Automatic step: a tool that cannot be installed is
 # reported, and only the checks that need it fail with their own message.
@@ -76,10 +82,10 @@ build-haproxy:
 	$(MAKE) -C "$(CONNECTOR_ROOT)/connectors/haproxy" build-spoa-runtime
 
 framework-native-selftest:
-	@"$${PYTHON}" -P "$(TEST_ROOT)/connector_native_tests/invoke.py"
+	@$(PYTHON) -P "$(TEST_ROOT)/connector_native_tests/invoke.py"
 
 framework-go-test:
-	@"$${PYTHON}" -P "$(TEST_ROOT)/connector_native_tests/go_invoke.py"
+	@$(PYTHON) -P "$(TEST_ROOT)/connector_native_tests/go_invoke.py"
 
 # Common Runtime concurrency benchmark and ThreadSanitizer run (common/tests).
 # Requires MODSECURITY_INCLUDE_DIR/MODSECURITY_LIB_DIR of the pinned build and an
