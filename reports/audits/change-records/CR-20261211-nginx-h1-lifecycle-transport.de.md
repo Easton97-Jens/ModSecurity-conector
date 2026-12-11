@@ -41,11 +41,11 @@ Die bestehenden Engine-Interventions- und Cancellation-Verträge bleiben für di
 
 Die lokalen Entwicklungsläufe verwenden NGINX 1.31.8 und libModSecurity 3.0.17. Die Abbruchproben beobachteten vor jeder Clientaktion acht übergebene Bytes, eine Cancellation und eine Freigabe. Der Idle-Timeout ergab intern 408 und einen leeren HTTP-Datenstrom zum Client. Der über zwei Chunks gesendete Marker löste nach dem zweiten Append eine vollständige 403-Antwort aus. In den lokalen P4-Kontrollen ergab Regel 1100301 HTTP 403 bei ungesendeten Originalheadern und ohne Ausgabe des Markers. Die Upstream-Streamingkontrolle lieferte das erste Byte vor EOS des Upstreams.
 
-Native Framework-Belege und der offiziell gepinnte Vollauf brauchen ihre eigene Integration und Prüfung. Die gepinnte Engine führt P1-Drop als Deny aus.
+Alle 129 ausgewählten Fälle bestanden den privaten H1-Lauf auf Parent `7629a75f` und Framework `2ddb282d`. Der unabhängige kanonische Evidenzleser und die Transport-Hardening-Prüfung waren erfolgreich.
 
 ## Bekannte Einschränkungen
 
-Native Framework-Belege und der offiziell gepinnte Vollauf brauchen ihre eigene Integration und Prüfung. Die gepinnte Engine führt P1-Drop als Deny aus.
+Die gepinnte libModSecurity 3.0.17 meldet Phase-1-Drop als Deny. Die zugehörigen Drop- und Abortfälle benötigen ein eigenständiges natives Engine-Ergebnis. Die offizielle gepinnte H1-Abnahme folgt nach der Integration dieser Parent-Revision.
 
 ## Verbleibende Risiken
 

@@ -41,11 +41,11 @@ The existing engine intervention and cancellation contracts remain the enforceme
 
 Local development runs use NGINX 1.31.8 and libModSecurity 3.0.17. Partial body runs observed eight bytes appended before each client action, one cancellation and one release. The idle timeout recorded host 408 with an empty client wire capture. The two-chunk rule matched after the second append and returned a complete 403. The local P4 controls returned 403 with rule 1100301, unsent original headers and no original marker. A proxied streaming control delivered its first byte before origin EOS.
 
-The native Framework receipts and official pinned lifecycle result require their own integration and validation. The pinned engine executes Phase 1 drop as a deny.
+All 129 selected cases passed the private H1 run on Parent `7629a75f` and Framework `2ddb282d`. The independent canonical evidence and transport hardening validators both completed successfully.
 
 ## Known limitations
 
-The native Framework receipts and official pinned lifecycle result require their own integration and validation. The pinned engine executes Phase 1 drop as a deny.
+The pinned libModSecurity 3.0.17 engine reports a Phase 1 drop as a deny. The corresponding drop and abort cases require a distinct native engine outcome. Official pinned H1 acceptance follows integration of this Parent revision.
 
 ## Remaining risks
 
