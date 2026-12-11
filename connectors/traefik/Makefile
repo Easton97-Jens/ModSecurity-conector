@@ -36,7 +36,11 @@ export CONNECTOR_ROOT CONNECTOR_REVISION FRAMEWORK_ROOT TEST_ROOT CONNECTOR_TEST
 export PYTHONPATH := $(TEST_ROOT):$(TEST_ROOT)/connector_suite
 export PYTHONSAFEPATH := 1
 export PYTHONNOUSERSITE := 1
-ACTIVE_TEST_RUNNER = "$${PYTHON}" -P -m modsecurity_test_framework.connector
+ACTIVE_TEST_RUNNER = $(PYTHON) -P -m modsecurity_test_framework.connector
+# Keep the public Framework runner signature while transporting the actual
+# interpreter through its literal exported value. Scope the safe recipe form
+# to every caller and keep it out of prerequisites and recursive Make inputs.
+check-config runtime-smoke runtime-smoke-traefik-native test-engine-service: private override ACTIVE_TEST_RUNNER = "$${PYTHON}" -P -m modsecurity_test_framework.connector
 
 # Shared read-only host-runtime gate. These snapshots are exported to the
 # recursive root make; the recipe itself contains no caller-controlled shell
