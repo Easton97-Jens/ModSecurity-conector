@@ -523,6 +523,21 @@ static int response_companion_send_result(
     const msconnector_error_code error_code = error == NULL ?
         MSCONNECTOR_ERROR_NONE : error->code;
     size_t offset = 12U;
+    const unsigned flags = decision != NULL && decision->body_limit != 0 ?
+        MSCONNECTOR_RESPONSE_COMPANION_RESULT_RESPONSE_BODY_LIMIT : 0U;
+
+    /* A native limit must retain its typed policy contract.  Refuse malformed
+     * producer state rather than encoding it as an ordinary rule decision. */
+    if (flags != 0U &&
+        (!msconnector_decision_is_body_limit(decision) ||
+         decision->phase != MSCONNECTOR_PHASE_RESPONSE_BODY ||
+         !msconnector_response_companion_result_flags_valid(flags,
+            request_opcode == RESPONSE_COMPANION_RESPONSE_EOS ||
+                request_opcode == RESPONSE_COMPANION_OUTCOME,
+            success, kind, (unsigned)status, (unsigned)error_code,
+            redirect_size, rule_size))) {
+        return 0;
+    }
 
     /* A missing optional string is encoded as an empty field, never as a
      * non-zero length with a NULL source pointer. */
@@ -544,6 +559,7 @@ static int response_companion_send_result(
     payload[0] = request_opcode;
     payload[1] = (unsigned char)(success ? 0U : 1U);
     payload[2] = (unsigned char)kind;
+    payload[3] = (unsigned char)flags;
     response_companion_write_u16(payload + 4U, (uint16_t)status);
     response_companion_write_u16(payload + 6U, (uint16_t)error_code);
     response_companion_write_u16(payload + 8U, (uint16_t)redirect_size);

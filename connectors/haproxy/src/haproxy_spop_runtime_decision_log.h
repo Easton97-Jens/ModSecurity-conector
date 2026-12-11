@@ -216,7 +216,8 @@ static void decision_log_render_metadata(
         const haproxy_modsecurity_decision *decision,
         int modsecurity_processed,
         const char *decision_text,
-        int phase4_disruptive) {
+        int phase4_disruptive,
+        const msconnector_event *request_body_event) {
     /* Canonical evidence never includes payloads or native intervention text. */
     const char *decision_name;
     const char *reason_code;
@@ -250,6 +251,17 @@ static void decision_log_render_metadata(
     fprintf(file, "\"" name "\":%s,", (value) ? "true" : "false")
     JSON_FIELD_UINT("timestamp", (unsigned int)now);
     JSON_FIELD_STRING("connector", "haproxy");
+    JSON_FIELD_STRING("integration_mode", "spoe-spop-agent");
+    if (request_body_event != NULL) {
+        /* Native P2 metadata is borrowed from the live owner before handoff.
+         * Neither request samples nor ACK construction can supply it. */
+        JSON_FIELD_STRING("status", msconnector_status_name(request_body_event->decision.status));
+        JSON_FIELD_BOOL("eos_seen", request_body_event->flags.eos_seen);
+        JSON_FIELD_BOOL("body_truncated", request_body_event->flags.body_truncated);
+        fprintf(file, "\"body_bytes_seen\":%llu,\"body_bytes_inspected\":%llu,",
+            (unsigned long long)request_body_event->body.bytes_seen,
+            (unsigned long long)request_body_event->body.bytes_inspected);
+    }
     JSON_FIELD_STRING("mode", state->config.mode);
     JSON_FIELD_STRING("runtime_mode", state->config.runtime_mode);
     JSON_FIELD_STRING("variant", state->config.variant);
@@ -347,12 +359,13 @@ static int decision_log_stage_error_event(FILE *file,
     return 1;
 }
 
-static int decision_log_write(
+static int decision_log_write_observation(
         agent_state *state,
         const notify_request *request,
         const haproxy_modsecurity_decision *decision,
         int modsecurity_processed,
-        const char *decision_text) {
+        const char *decision_text,
+        const msconnector_event *request_body_event) {
     /*
      * Canonical evidence is metadata-only.  Do not serialize request values,
      * redirect targets, matched data, or libmodsecurity intervention messages:
@@ -396,7 +409,7 @@ static int decision_log_write(
         decision->phase == 4 && decision->disruptive != 0 &&
         decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;
     decision_log_render_metadata(file, state, request, decision,
-        modsecurity_processed, decision_text, phase4_disruptive);
+        modsecurity_processed, decision_text, phase4_disruptive, request_body_event);
     if (phase4_disruptive) {
         event_serialized = phase4_common_event_write(file, request, decision,
             phase4_requested_action(decision, decision_text), "",
@@ -420,6 +433,44 @@ static int decision_log_write(
 unlock:
     (void)pthread_mutex_unlock(&state->decision_log_lock);
     return success;
+}
+
+static int decision_log_write(
+        agent_state *state, const notify_request *request,
+        const haproxy_modsecurity_decision *decision,
+        int modsecurity_processed, const char *decision_text) {
+    return decision_log_write_observation(state, request, decision,
+        modsecurity_processed, decision_text, NULL);
+}
+
+/* Project the live native P2 snapshot into the existing atomic metadata row. */
+static int decision_log_write_request_complete(
+        agent_state *state, const notify_request *request,
+        const haproxy_modsecurity_decision *decision,
+        const char *decision_text,
+        const haproxy_modsecurity_transaction *transaction) {
+    msconnector_event event;
+    msconnector_error error;
+    msconnector_error_init(&error);
+    if (!haproxy_modsecurity_transaction_request_body_event(transaction, &event, &error) ||
+            event.meta.transaction_id == NULL ||
+            strcmp(event.meta.transaction_id, request->request_id) != 0 ||
+            event.meta.integration_mode == NULL ||
+            strcmp(event.meta.integration_mode, "spoe-spop-agent") != 0) {
+        if (error.code == MSCONNECTOR_ERROR_NONE) {
+            msconnector_error_set(&error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+                "native P2 event owner mismatch", "haproxy-spoe-spop");
+        }
+        if (pthread_mutex_lock(&state->decision_log_lock) == 0) {
+            if (state->decision_log_error.code == MSCONNECTOR_ERROR_NONE) {
+                state->decision_log_error = error;
+            }
+            (void)pthread_mutex_unlock(&state->decision_log_lock);
+        }
+        return 0;
+    }
+    return decision_log_write_observation(state, request, decision, 1,
+        decision_text, &event);
 }
 
 static int decision_log_failed(agent_state *state) {

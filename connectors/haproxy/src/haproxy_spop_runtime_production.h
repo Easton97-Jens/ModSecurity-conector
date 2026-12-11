@@ -428,7 +428,10 @@ static void process_production_request_notify(
             *decision_text = decision->action;
         }
     }
-    if (!decision_log_write(state, request, decision, *modsec_processed, *decision_text)) {
+    if (!(modsec_rc == 0 && !decision->disruptive && decision->phase == 2 ?
+            decision_log_write_request_complete(state, request, decision,
+                *decision_text, transaction) :
+            decision_log_write(state, request, decision, *modsec_processed, *decision_text))) {
         if (transaction != NULL) {
             haproxy_modsecurity_transaction_abort(transaction);
         }
