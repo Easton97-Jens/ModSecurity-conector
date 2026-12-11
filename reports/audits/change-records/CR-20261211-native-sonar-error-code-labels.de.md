@@ -14,19 +14,26 @@
 
 Der Native-target-SonarQube-Cloud-Workflow auf der Basisrevision scheitert an den Gates für Traefik Engine, Traefik forwardAuth und drei Envoy-Projekte. Jedes Projekt meldet drei New-Code-Pfade `csecurity:S5145` von vertrauenswürdigen Autorisierungs-Callbacks zum klassifizierten Fehlerlog. Die Quellenprüfung fand an diesem Sink keine beliebigen Callback-Bytes: Das Quellenlabel ist auf feste Werte begrenzt, der Fehlername stammt aus einer statischen Literaltabelle und Request-/Transaktionsdaten werden nicht ausgegeben. Der Tabellenzugriff über die Übersetzungseinheitsgrenze ist für den Analyzer möglicherweise nicht als geschlossene Literalzuordnung erkennbar.
 
+Die vollständige archivierte Runner-Regression zeigte zusätzlich zwei Make-Eingabepfade: Die Traefik-Aufrufervariablen wurden erst eingefroren, nachdem die Revisionsabfrage bereits eine Shell-Umgebung aufgebaut hatte; Interpreterwerte wurden direkt in Traefik- und Root-Testrezepte eingesetzt. Aufrufertext mit Make-Funktionen oder Shell-Syntax konnte dadurch ausgewertet werden. Dieser Record umfasst die fokussierte Korrektur zum Abschluss dieser Regression.
+
 ## Akzeptanzkriterien
 
 - `msconnector_error_code_name()` liefert für jeden vorhandenen Fehlercode dasselbe feste Label und für unbekannte Codes `internal`.
 - Das Autorisierungslog bleibt bei einer feindlichen Callback-Quelle eine einzige begrenzte Klassifikationszeile; die vorhandene Regression mit echtem Callback und legitimes Common-Verhalten bestehen.
+- Traefik-Aufrufervariablen bleiben vor der ersten Shell-Abfrage literal; Interpreterpfade bleiben in den Traefik- und Root-Framework-Testrezepten ein einzelnes ausführbares Argument. Alle 13 archivierten Selected-Runner-Tests bestehen mit erhaltenen Assertions für feindliche Eingaben.
 - Die fokussierte C17-Prüfung mit Warnungen als Fehler und die Common-Unit-Suite bestehen. Aktuelle CI und alle fünf betroffenen Native-SonarCloud-Projektgates sind vor einem Qualitätsclaim zurückzulesen.
 
 ## Implementierungsentscheidung und Begründung
 
 Nur die Namensauflösung in `common/src/error.c` wird durch einen geschlossenen `switch` mit Stringliteral-Rückgaben ersetzt. Die vorhandene Beschreibungstabelle für `msconnector_error_default_message()` bleibt erhalten; Status, Quellen-Allowlist, Konfiguration und Logformat bleiben unverändert. Damit wird die Grenze aus festen Literalen direkt an der öffentlichen Funktion sichtbar, ohne Suppression oder Gateänderung. Die Parität zwischen Tabelle und Switch wurde für alle 21 vorhandenen Code-/Namenpaare und den Fallback `internal` geprüft.
 
+Traefik friert `PYTHON`, `TRAEFIK_BIN` und beide Socket-Parent-Variablen nun vor dem ersten `$(shell)`-Aufruf ein. `ACTIVE_TEST_RUNNER` ruft den exportierten Interpreter über quotierte Shell-Umgebungsexpansion auf. Das Root-Makefile friert vom Aufrufer gesetztes `PYTHON` vor der Revisionsabfrage ein, exportiert es und nutzt dieselbe quotierte Ausführung für native und Go-Framework-Testeinstiege. Repositoryeigene Interpreterdefaults bleiben auswertbar.
+
 ## Geänderte Dateien
 
 - `common/src/error.c`
+- `Makefile`
+- `connectors/traefik/Makefile`
 - `reports/audits/change-records/CR-20261211-native-sonar-error-code-labels.md`
 - `reports/audits/change-records/CR-20261211-native-sonar-error-code-labels.de.md`
 
@@ -35,31 +42,38 @@ Nur die Namensauflösung in `common/src/error.c` wird durch einen geschlossenen 
 - Manuelles `analyze secrets --stdin` über `rtk bypass /usr/local/bin/sonar-with-env`: Exit 0 für die geänderte Quelle und dieses Record-Paar nach dem Edit.
 - `rtk bypass cc -std=c17 -Wall -Wextra -Werror -Wconversion -Icommon/include -fsyntax-only common/src/error.c`: Exit 0.
 - `rtk bypass env ... make test-common-unit` mit externem libModSecurity-3.0.17-Header-/Bibliothekscache und externem `OUTPUT_ROOT`: Exit 0. Plain und ASan/UBSan bestanden jeweils Response-Companion-Kapazität, Autorisierungsrequest, Traefik-Engine-Protokoll und HAProxy-SPOP-Decoder.
-- `rtk bypass git diff --check`: Exit 0 nach dem Ausfüllen des Record-Paars; Staged-Diff-Prüfung Exit 0.
-- `rtk bypass env FRAMEWORK_ROOT=<parent-worktree>/modules/ModSecurity-test-Framework ... make check-bilingual-docs` und `make check-doc-links`: jeweils Exit 0 auf dem gepinnten Framework `02db2e5f`.
+- Frühere Prüfungen vor den Make-Änderungen: `rtk bypass git diff --check` und die Staged-Diff-Prüfung endeten jeweils mit Exit 0. Finale Diffprüfungen nach den Make- und Record-Änderungen stehen aus.
+- Frühere Dokumentationsprüfungen vor den Make-Änderungen: `rtk bypass env FRAMEWORK_ROOT=<parent-worktree>/modules/ModSecurity-test-Framework ... make check-bilingual-docs` und `make check-doc-links` endeten jeweils mit Exit 0 auf dem gepinnten Framework `02db2e5f`. Finale Dokumentationsprüfungen nach diesen Änderungen stehen aus.
 - `rtk bypass env ... python3 ci/tools/new-change-record.py check`: Exit 0 (Strukturprüfung). Framework-Record-Vertragstest: 4/4 PASS. Ein älterer im Traceability-Dokument genannter Parent-`tests.*`-Unit-Aufruf scheiterte beim Import, weil diese Module im aktuellen Parent-Checkout nicht existieren; der aktuelle Framework-Vertragstest bestand danach.
-- Read-only-Sonar-CLI-Quality-Gate-Abfragen für die fünf expliziten Native-Projektkeys auf Basis-`master`: jeweils ERROR bei `new_security_rating` (B) mit drei S5145-Pfaden. Dies sind Basisbefunde, kein Ergebnis für die neue Quelle.
+- Read-only-Sonar-CLI-Quality-Gate-Abfragen für die fünf expliziten Native-Projektkeys auf Basis-`master`-Revision `958c99a0c6641ec3e9e368204eab5083d2873b91`: jeweils ERROR bei `new_security_rating` (B) mit drei S5145-Pfaden. Dies sind Basisbefunde, kein Ergebnis für die neue Quelle.
+
+- Vollständiges archiviertes Modul `test_no_crs_selected_runner_wiring` mit exaktem Python 3.15.2, expliziten Parent-/Framework-Wurzeln, `TEST_ROOT`, `PYTHONPATH` und `ON_DEMAND_TESTS=1`: Exit 0, 13/13 Tests nach den Make-Korrekturen bestanden. Aufgabenlauf `t07-resume-20261211`, artefaktrelatives Log `framework-tests/selected-runner-after-root-make-fix.log`; die zugehörige `.exit.json` hält Aufruf und Revisionsidentitäten fest. Beide Worktrees enthielten die beschriebenen lokalen Änderungen; dies ist noch kein Retest auf finalen Commits.
+- PR #516 hatte auf Head `149e9a6de88723594632e46566e46d94e4f07c34` 20/20 erfolgreiche PR-Workflows sowie Quality Gate OK mit 0 neuen OPEN/CONFIRMED-Issues und 0 Hotspots im Parent-Hauptprojekt und allen fünf betroffenen Native-Projekten. Diese Ergebnisse liegen vor den Make-Änderungen und bestätigen den finalen Head nicht.
 
 ## Security-Auswirkung
 
 Das geprüfte Fehlerlog schreibt nur feste Connector-/Profilklassifikationen, das allowlistbegrenzte Quellenlabel und den Fehlercodenamen. Eine feindliche Callback-CR/LF-Quelle wurde bereits zu `unknown`; für die drei gemeldeten Pfade wurde keine Log-Injection-Schwachstelle validiert. Die Änderung bewahrt diese Invariante und macht die Abbildung des Fehlernamens auf feste Literale ausdrücklich sichtbar. Sie schwächt Redaction nicht ab und erlaubt weder Request-IDs, Header, Bodies noch Transaktionsbytes in der Diagnosezeile.
 
+Die Make-Korrektur betrifft vom Aufrufer kontrollierte Build-Eingaben, keinen beobachteten Remote-Requestpfad. Sie verhindert frühe Make-Funktionsauswertung und Shell-Interpretation von Interpreterwerten; die Tests für feindliche Eingaben bleiben erhalten.
+
 ## Runtime-Evidence
 
 Der Common-Unit-Test ruft den echten Autorisierungs-Completion-Callback auf und prüft eine einzige sichere stderr-Zeile sowie den unveränderten HTTP-Fehlerstatus. Das ist ein Unit-/Integrationsgrenztest, kein neuer Traefik- oder Envoy-Host-, Client-Wire-, CRS- oder H2-Beleg.
 
+Native-H1-Safe-Kandidat `t07nativeh1safe20261211d` lief auf Parent `149e9a6de88723594632e46566e46d94e4f07c34` und Framework `6367946c0a43d20f0a17172a87fa1c8102b71028`. Seine Quellstage endete mit Exit 0; alle 11 ausgewählten Fälle bestanden mit verifiziertem Hostprozess, Readiness, Clientinteraktion und Cleanup. Das kanonische Ergebnis ist dennoch FAIL und der umschließende Befehl endete mit Exit 2, weil sich der Framework-Worktree während des Laufs änderte. Das Ergebnis bleibt ohne Hochstufung erhalten; ein sauberer Retake auf finalen Commits ist erforderlich. Aufgabenlauf `t07-resume-20261211` enthält die artefaktrelative Receipt `host-native-safe-candidate/native-run-d.exit.json` und das Ergebnis `host-native-safe-candidate/evidence/no-crs-evidence/traefik/t07nativeh1safe20261211d/result.json`.
+
 ## Bekannte Einschränkungen
 
-Der wiederverwendete externe SDK-Cache reichte für lokale Kompilierung und Unit-Ausführung, aber dieser Lauf baute libModSecurity nicht selbst aus der aktuellen Revision neu. SonarClouds CFamily-Analyzer und das aktuelle PR-Quality-Gate haben diese Änderung noch nicht geprüft. Ein direkter Host-Runtime-Retake gehört zur separaten Chat-07-Arbeit.
+Der wiederverwendete externe SDK-Cache reichte für lokale Kompilierung und Unit-Ausführung, aber dieser Lauf baute libModSecurity nicht selbst aus der aktuellen Revision neu. Die frühere PR-Analyse prüfte den Literal-Label-Commit; aktuelle CI und SonarCloud müssen nach den Make-Änderungen erneut laufen. Ein direkter Host-Runtime-Retake gehört zur separaten Chat-07-Arbeit.
 
 ## Verbleibende Risiken
 
-Der Analyzer kann trotz des expliziten Switches noch einen oder mehrere Callback-Pfade melden. Dann müssen der aktuelle Flow und der tatsächliche Sink erneut geprüft werden, ohne Regelunterdrückung oder vorschnelle False-Positive-Einstufung. Der Native-target-Workflow auf Parent-`master` bleibt bis zu einer separat geprüften Integration fehlgeschlagen.
+Der Analyzer kann trotz des expliziten Switches noch einen oder mehrere Callback-Pfade melden. Dann müssen der aktuelle Flow und der tatsächliche Sink erneut geprüft werden, ohne Regelunterdrückung oder vorschnelle False-Positive-Einstufung. Der hier zitierte fehlgeschlagene Parent-Native-target-Workflow gehört zur Basis-`master`-Revision `958c99a0c6641ec3e9e368204eab5083d2873b91`; er belegt keinen Gatestatus der späteren `master`-Revision `981db3395832765d5a353e19408b1a51d7b0ba65`.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Für diesen neuen Quellstand gibt es noch keinen PR-/CI-/SonarCloud-Lauf; Delivery und unabhängige Gates stehen aus. Ein neuer Traefik-/Envoy-Hostruntime-Lauf liegt außerhalb dieser fokussierten Quellklärung für die Logklassifikation und wird unter Chat 07 gesondert verfolgt.
+PR-/CI-/SonarCloud-Prüfungen auf dem finalen Head, ein sauberer Native-H1-Safe-Retake und die weiteren Chat-07-Host-/Abschlusspflichten stehen aus. Das Ergebnis der 13 Tests ersetzt diese Prüfungen nicht.
 
 ## Finaler Diff- und Review-Status
 
-Quelldiff und statische Tabellen-/Switch-Parität wurden lokal geprüft. Dokumentations- und lokale Diffprüfungen bestanden; Staged-Diff-Prüfung bestand; PR-Review, aktuelle CI und Merge stehen aus; dieser Record behauptet weder Merge noch vollständigen Chat-07-Abschluss.
+Quelldiff und statische Tabellen-/Switch-Parität wurden lokal geprüft. Dokumentations-, lokale Diff- und Staged-Diff-Prüfungen bestanden vor den Make-Änderungen; ihre finalen Retests stehen aus; PR #516 ist offen; Review auf finalem Head, CI, SonarCloud und Merge stehen aus; dieser Record behauptet weder Merge noch vollständigen Chat-07-Abschluss.
