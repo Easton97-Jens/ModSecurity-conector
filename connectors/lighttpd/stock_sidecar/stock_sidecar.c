@@ -1357,7 +1357,7 @@ static int sidecar_reserve_request_spool(sidecar_exchange_state *state, size_t n
     int directory_fd = state->dependencies.options->spool_directory_fd;
     size_t rounded = 0U;
     off_t length = (off_t)needed;
-    int opened = 0;
+    int attempted_allocation = 0;
     int result = 0;
     int allocation_error;
     /* Regular-file allocation is synchronous; deadline checks bound the
@@ -1380,12 +1380,12 @@ static int sidecar_reserve_request_spool(sidecar_exchange_state *state, size_t n
     if (state->payload.request_spool_fd < 0) {
         state->payload.request_spool_fd = sidecar_open_request_spool(directory_fd);
         if (state->payload.request_spool_fd < 0) goto done;
-        opened = 1;
     }
+    attempted_allocation = 1;
     allocation_error = posix_fallocate(state->payload.request_spool_fd, 0, length);
     if (allocation_error != 0) { errno = allocation_error; goto done; }
     /* Other filesystem users can consume space between the first check and
-     * allocation. A failed post-check rolls a new spool back by close. */
+     * allocation. A failed post-check closes even an existing grown spool. */
     size_t ignored;
     if (!sidecar_spool_space(directory_fd, 0U, budget->free_reserve, &ignored) ||
         sidecar_remaining(&state->deadline) == 0) goto done;
@@ -1394,10 +1394,14 @@ static int sidecar_reserve_request_spool(sidecar_exchange_state *state, size_t n
     state->failure_status = 502;
     result = 1;
 done:
-    if (!result && opened) {
+    if (!result && attempted_allocation) {
         int saved_errno = errno;
+        /* A failed growth may have allocated blocks that were not yet added
+         * to the budget. Close the extent before releasing its old charge. */
         close(state->payload.request_spool_fd);
         state->payload.request_spool_fd = -1;
+        budget->reserved -= state->payload.spool_reservation;
+        state->payload.spool_reservation = 0U;
         errno = saved_errno;
     }
     (void)pthread_mutex_unlock(&budget->lock);
