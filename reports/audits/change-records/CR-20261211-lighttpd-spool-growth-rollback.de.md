@@ -19,6 +19,12 @@ geöffneten Deskriptor. Der vergrößerte Spool konnte deshalb bis zum
 Exchange-Cleanup belegt bleiben, ohne dass seine neuen Blöcke im gemeinsamen
 Reservierungszähler standen.
 
+Nach dem dedizierten Framework-Pin-Update scheiterte außerdem der native
+Parent-Sonar-Workflow vor der Analyse: Er wählte
+`/var/tmp/codex/ModSecurity-conector`, während das Framework native CI-Ausgaben
+nun nur unter seinem privaten `TEST_STORAGE_ROOT` beziehungsweise `RUNNER_TEMP`
+zulässt. Derselbe SDK-Schritt scheiterte auf Parent-`master` und in diesem PR.
+
 ## Akzeptanzkriterien
 
 - Nach jedem fehlgeschlagenen Allokationsversuch bleibt kein vergrößerter
@@ -27,6 +33,9 @@ Reservierungszähler standen.
   einmal freigegeben.
 - Erfolgreiches Request-Framing und die bestehende Spoolgrenze bestehen die
   Komponentenverträge weiterhin.
+- SDK- und Analysejobs der nativen CI nutzen einen privaten, kanonischen
+  Speicher-Unterordner aus demselben Lauf, ohne die Framework-Pfadprüfung zu
+  lockern.
 
 ## Implementierungsentscheidung und Begründung
 
@@ -38,9 +47,16 @@ des gesamten Spools ist nötig, weil die fehlgeschlagene Nachprüfung den neu
 belegten Bereich nicht sicher vom bisherigen trennen kann. Der Exchange
 schlägt in diesem Pfad ohnehin fehl.
 
+Der SDK-Schritt wählt nun einen privaten Unterordner `native-ci-storage` des
+temporären Runner-Verzeichnisses und veröffentlicht die genaue native Wurzel
+als Output. Analyse- und Berichtsschritt setzen dieselbe Speicherwurzel und
+verwenden den Output. Der Runner-Kontext steht nur auf Schrittebene, wo
+GitHub Actions ihn zulässt.
+
 ## Geänderte Dateien
 
 - `connectors/lighttpd/stock_sidecar/stock_sidecar.c`
+- `.github/workflows/sonar-native-security.yml`
 - Dieses englisch/deutsche Change-Record-Paar.
 
 ## Ausgeführte Befehle
@@ -55,6 +71,13 @@ schlägt in diesem Pfad ohnehin fehl.
 - Gepinnte Framework-Vertragssuite gegen den geänderten Sidecar: 75 Tests,
   74 PASS, ein Umgebungs-Skip. Der Service-UID-Fall braucht eine gemappte
   Nicht-Root-UID/GID, die diesem Container fehlt.
+- Suite nach dem Framework-Master-Pin auf diesem PR-Head erneut ausgeführt:
+  75 Tests, 74 PASS, ein Service-UID-Umgebungs-Skip, 0 Fehler.
+- Der native CI-SDK-Schritt auf Parent-Master und dem ersten PR-Head scheiterte
+  mit `native CI root must be a canonical private external project child`.
+  `actionlint` und ein direkter Aufruf des Framework-`external_root()` mit der
+  neuen privaten Pfadstruktur bestanden lokal. Der gehostete SDK-/Zielscan
+  muss auf dem nächsten PR-Head erneut laufen.
 - `git diff --check`: PASS vor Ausfüllen dieses Records.
 
 ## Security-Auswirkung
@@ -63,6 +86,9 @@ Die Rücknahme stellt die gemeinsame Plattenbudget-Invariante nach
 fehlgeschlagenem Wachstum wieder her. Framing, Authentifizierung und
 Regelentscheidungen ändern sich nicht. Bei Erfolg schließt weiterhin das
 normale Exchange-Cleanup den Spool.
+Der Workflow behält die private Framework-Pfadprüfung und die
+SDK-Provenienz-Übergabe bei. Nur der Speicherort laufprivater nativer
+Analysedaten ändert sich.
 
 ## Runtime-Evidence
 
@@ -70,12 +96,17 @@ Der Rot/Grün-Test prüft die produktive C-Hilfsfunktion mit einem echten
 temporären Spool und einem injizierten Fehler nach der Allokation. Die
 Framework-Loopback-Suite prüft den C-Sidecar. Beides ist keine qualifizierte
 Stock-Lighttpd-Hostausführung.
+Für die native Sonar-Workflow-Korrektur liegt eine lokale Pfadvertragsprüfung
+vor, noch kein erfolgreicher gehosteter SDK-/Scanner-Lauf auf dem geänderten
+Head.
 
 ## Bekannte Einschränkungen
 
 Der Service-UID-Fall bleibt lokal übersprungen, weil nur UID 0 gemappt ist.
 Der offizielle Stock-Hostrunner verlangt weiterhin eine unabhängige
 Betreiberattestierung der exakten Host-/Sidecar-Artefakte.
+Der gehostete native Sonar-Workflow bleibt ungeprüft, bis der aktualisierte
+PR-Head seine SDK- und Ziel-Quality-Gates abschließt.
 
 ## Verbleibende Risiken
 
@@ -83,6 +114,9 @@ Der injizierte Fehler wird in einem laufprivaten Regressionstest geprüft,
 nicht in einem versionierten Framework-Test. Ohne diesen spezifischen
 Fehlerpfad in der Vertragssuite kann eine spätere Regression den Fehler
 wiederherstellen.
+SDK- und Scanner-Job laufen auf getrennten gehosteten Runnern; ihre absolute
+Speicherwurzel muss zur Artefaktübergabe aus demselben Lauf passen. Der neue
+Pfad ist lokal geprüft und wartet auf gehostete Bestätigung.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
@@ -93,5 +127,5 @@ erst nach tatsächlicher Ausführung als Ergebnis eingetragen.
 ## Finaler Diff- und Review-Status
 
 Der begrenzte Quelltext-Diff wurde geprüft. Dieser Record nennt nur
-beobachtete lokale Checks. PR und Checks für dessen finalen Head stehen noch
-aus.
+beobachtete lokale Checks. PR #521 ist offen; seine Checks müssen am
+kommenden Workflow-Fix-Head vor einer Integration erneut laufen.
