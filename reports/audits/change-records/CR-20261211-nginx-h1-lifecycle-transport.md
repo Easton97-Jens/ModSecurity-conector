@@ -7,8 +7,8 @@
 | Field | Value |
 | --- | --- |
 | Change ID | CR-20261211-nginx-h1-lifecycle-transport |
-| UTC | 2026-12-11 |
-| Parent base | `931d778a` |
+| Date (UTC) | 2026-12-11 |
+| Base revision | `931d778a` |
 
 
 ## Motivation and problem statement
