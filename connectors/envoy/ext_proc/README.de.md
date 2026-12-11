@@ -40,6 +40,8 @@ gesonderte Entscheidung zur Beweiswürdigung.
 - Unit- und CGo-Lebenszyklustests für P1/P2/P3/P4, inkrementelles EOS,
   Stornierung, Commit-Reihenfolge und parallele Transaktionen.
 
+Das Abschlussprotokoll enthält `request_body_nonempty_chunks` mit der Anzahl nichtleerer Request-Body-Abschnitte, die der Stream verarbeitet hat.
+
 ## Sicherheit von Listener und Stream-Zulassung
 
 Der nicht authentifizierte ext_proc-gRPC-Endpunkt akzeptiert nur numerische

@@ -74,15 +74,16 @@ type StreamMetadata struct {
 // It records only counters and action metadata, never request or response body
 // content.
 type Summary struct {
-	TransactionID       string
-	RequestHeaderCount  uint64
-	ResponseHeaderCount uint64
-	RequestBodyChunks   uint64
-	ResponseBodyChunks  uint64
-	RequestBodyBytes    int64
-	ResponseBodyBytes   int64
-	LateAction          LateActionOutcome
-	CloseReason         CloseReason
+	TransactionID             string
+	RequestHeaderCount        uint64
+	ResponseHeaderCount       uint64
+	RequestBodyChunks         uint64
+	RequestBodyNonemptyChunks uint64
+	ResponseBodyChunks        uint64
+	RequestBodyBytes          int64
+	ResponseBodyBytes         int64
+	LateAction                LateActionOutcome
+	CloseReason               CloseReason
 }
 
 // Action is a prospective engine decision. A late strict decision requests
@@ -992,6 +993,9 @@ func (state *streamState) recordBodyProgress(direction Direction, bodyLength int
 			return
 		}
 		state.summary.RequestBodyChunks++
+		if bodyLength > 0 {
+			state.summary.RequestBodyNonemptyChunks++
+		}
 		state.summary.RequestBodyBytes = next
 		state.requestDone = endOfStream
 		return
