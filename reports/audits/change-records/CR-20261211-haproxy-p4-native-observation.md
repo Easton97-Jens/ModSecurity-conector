@@ -2,7 +2,7 @@
 
 **Language:** English | [Deutsch](CR-20261211-haproxy-p4-native-observation.de.md)
 
-Native P4 observation and component validation checkpoint. Full host and H2 qualification remain open.
+Native P4 observation with component validation and bounded native H2 profile qualification. Full active acceptance and PR delivery remain open.
 
 ## Identity
 
@@ -53,7 +53,24 @@ Native observation completeness cannot be inferred from missing optional API dat
 
 ## Runtime evidence
 
-No full HAProxy host execution, H2 stream reset, neighboring-stream isolation or canonical admission PASS is claimed by this record. The SPOP EOS seam executes the actual owner task, binding observation getters, writer and Common JSONL serialization, while native EOS, RELEASE and abort operations are controlled seams. Its sink failure uses a real closed-reader pipe and EPIPE.
+The SPOP EOS seam executes the actual owner task, binding observation getters, writer and Common JSONL serialization, while native EOS, RELEASE and abort operations are controlled seams. Its sink failure uses a real closed-reader pipe and EPIPE. These C seams establish component behavior.
+
+The prepared HTX/SPOP builds passed at Parent `a1d16ab72ebab6e206ba3755e459eb86593bb81d`
+and Framework `71b734d128b5a0246d21c906a07c4a718bfd42dd`.
+`h2-htx-dec11-05` and `h2-spop-dec11-03` each passed twelve native profile cases
+and separate bundle revalidation with `complete_profile=true`, `evaluated=12`
+and no case-level `NOT_EXECUTED`. Portable task references are
+`chat05-continuation-20261211/h2-htx-runtime-05/report.json`,
+`chat05-continuation-20261211/h2-spop-runtime-03/report.json` and the matching
+`h2-htx-dec11-05.bundle-validate.stdout.log` and
+`h2-spop-dec11-03.bundle-validate.stdout.log` under the same task root.
+
+- HTX receipt: `921352328aaddcd6a0fc46c5a07cc89fe5c2b49b0708bd0b7a085bafa02e852b`
+- SPOP receipt: `571ca640878e40f1333cf2bfaf3134438e0efc6521cb44d49b28971801439905`
+
+These receipts qualify the recorded source pair. `catalog_promotion` remains
+`not_performed`; the SPOP report records `full_acceptance_campaign=NOT_RUN`.
+The historical 51 cases and full active matrix remain open.
 
 ## Known limitations
 
@@ -61,12 +78,12 @@ The optional logged-rule-ID API can be unavailable or incomplete, producing an e
 
 ## Remaining risks
 
-Exact-source HTX and SPOP host builds, full host/client execution, H2 response and neighboring-stream effects, Framework validator admission, and the final Parent PR CI and SonarQubeCloud zero-new-issue gate remain required.
+The exact-source HTX/SPOP builds, both twelve-case native H2 profile campaigns and separate Framework bundle admissions passed for the recorded source pair. The final Parent PR CI, SonarQubeCloud zero-new-issue gate, full active campaign and qualification of any later source revision remain required.
 
 ## Checks not run and rationale
 
-Host and Framework qualification require the separately prepared source-bound runtime campaign. Current-source CI and SonarQubeCloud checks run through the PR after local validation. The integrated plain and ASan/UBSan runner checks completed successfully.
+The separately prepared source-bound host campaigns and Framework bundle checks completed successfully for the pair above. CI and SonarQubeCloud for the final source revision run through the PR after local validation. Full active acceptance, delivery gates and any later final-source rerun remain open. The integrated plain and ASan/UBSan runner checks completed successfully.
 
 ## Final diff and review status
 
-Independent source review found no new concrete finding after the EOS correction. The integrated plain and ASan/UBSan runner checks passed. Source review and C seams establish component behavior only; the final combined diff, host qualification, Framework admission and PR delivery gates remain subject to main-agent review.
+Independent source review found no new concrete finding after the EOS correction. The integrated plain and ASan/UBSan runner checks passed. Source review and C seams establish component behavior; the separate native campaigns and bundle admissions qualify their recorded source pair. The final combined diff, final-source qualification and PR delivery gates remain subject to main-agent review.

@@ -2,7 +2,7 @@
 
 **Sprache:** [English](CR-20261211-haproxy-p4-native-observation.md) | Deutsch
 
-Stand der nativen P4-Beobachtung und Komponentenprüfung. Vollständige Host- und H2-Qualifikation bleiben offen.
+Native P4-Beobachtung mit Komponentenprüfung und begrenzter nativer H2-Profilqualifikation. Vollständige aktive Abnahme und PR-Auslieferung bleiben offen.
 
 ## Identität
 
@@ -53,7 +53,26 @@ Die Vollständigkeit nativer Beobachtungen lässt sich nicht aus fehlenden optio
 
 ## Laufzeitbelege
 
-Dieser Record behauptet keinen vollständigen HAProxy-Hostlauf, H2-Streamreset, keine Nachbarstreamisolation und keinen kanonischen Zulassungs-PASS. Die SPOP-EOS-Seam führt echten Owner-Task, Binding-Beobachtungsgetter, Writer und Common-JSONL-Serialisierung aus; native EOS-, RELEASE- und Abort-Operationen sind kontrollierte Seams. Der Sinkfehler verwendet eine echte Pipe mit geschlossenem Leser und EPIPE.
+Die SPOP-EOS-Seam führt echten Owner-Task, Binding-Beobachtungsgetter, Writer und Common-JSONL-Serialisierung aus; native EOS-, RELEASE- und Abort-Operationen sind kontrollierte Seams. Der Sinkfehler verwendet eine echte Pipe mit geschlossenem Leser und EPIPE. Diese C-Seams belegen Komponentenverhalten.
+
+Die vorbereiteten HTX-/SPOP-Builds bestanden bei Parent
+`a1d16ab72ebab6e206ba3755e459eb86593bb81d` und Framework
+`71b734d128b5a0246d21c906a07c4a718bfd42dd`. `h2-htx-dec11-05` und
+`h2-spop-dec11-03` bestanden jeweils zwölf native Profilfälle und die separate
+erneute Bundle-Prüfung mit `complete_profile=true`, `evaluated=12` und ohne
+fallbezogenes `NOT_EXECUTED`. Portable Task-Referenzen sind
+`chat05-continuation-20261211/h2-htx-runtime-05/report.json`,
+`chat05-continuation-20261211/h2-spop-runtime-03/report.json` sowie die zugehörigen
+`h2-htx-dec11-05.bundle-validate.stdout.log` und
+`h2-spop-dec11-03.bundle-validate.stdout.log` unter derselben Task-Wurzel.
+
+- HTX-Receipt: `921352328aaddcd6a0fc46c5a07cc89fe5c2b49b0708bd0b7a085bafa02e852b`
+- SPOP-Receipt: `571ca640878e40f1333cf2bfaf3134438e0efc6521cb44d49b28971801439905`
+
+Diese Receipts qualifizieren das aufgezeichnete Quellpaar. `catalog_promotion`
+bleibt `not_performed`; der SPOP-Bericht enthält
+`full_acceptance_campaign=NOT_RUN`. Die historischen 51 Fälle und die
+vollständige aktive Matrix bleiben offen.
 
 ## Bekannte Einschränkungen
 
@@ -61,12 +80,12 @@ Die optionale Liste geloggter Regel-IDs kann fehlen oder unvollständig sein; da
 
 ## Verbleibende Risiken
 
-HTX- und SPOP-Hostbuilds für den exakten Quellstand, vollständige Host-/Clientausführung, H2-Response- und Nachbarstreamwirkung, Framework-Zulassung sowie finale Parent-PR-CI und das SonarQubeCloud-Gate mit null neuen Issues bleiben erforderlich.
+HTX-/SPOP-Builds für den exakten Quellstand, beide nativen H2-Profilkampagnen mit jeweils zwölf Fällen und die getrennten Framework-Bundle-Zulassungen bestanden für das aufgezeichnete Quellpaar. Finale Parent-PR-CI, SonarQubeCloud-Gate mit null neuen Issues, vollständige aktive Kampagne und Qualifikation jedes späteren Quellstands bleiben erforderlich.
 
 ## Nicht ausgeführte Prüfungen und Begründung
 
-Host- und Framework-Qualifikation benötigen die separat vorbereitete Laufzeitkampagne mit gebundenem Quellstand. CI und SonarQubeCloud für den aktuellen Quellstand laufen nach lokaler Prüfung über den PR. Die integrierten Plain- und ASan/UBSan-Runnerprüfungen sind erfolgreich abgeschlossen.
+Die separat vorbereiteten quellgebundenen Hostkampagnen und Framework-Bundle-Prüfungen bestanden für das oben genannte Paar. CI und SonarQubeCloud für den endgültigen Quellstand laufen nach lokaler Prüfung über den PR. Vollständige aktive Abnahme, Liefergates und jeder spätere Lauf für den endgültigen Quellstand bleiben offen. Die integrierten Plain- und ASan/UBSan-Runnerprüfungen sind erfolgreich abgeschlossen.
 
 ## Abschließender Diff- und Reviewstand
 
-Die unabhängige Quellprüfung fand nach der EOS-Korrektur keinen neuen konkreten Befund. Die integrierten Plain- und ASan/UBSan-Runnerprüfungen bestanden. Quellprüfung und C-Seams belegen nur Komponentenverhalten; endgültiger kombinierter Diff, Hostqualifikation, Framework-Zulassung und PR-Liefergates bleiben Gegenstand der Hauptagentenprüfung.
+Die unabhängige Quellprüfung fand nach der EOS-Korrektur keinen neuen konkreten Befund. Die integrierten Plain- und ASan/UBSan-Runnerprüfungen bestanden. Quellprüfung und C-Seams belegen Komponentenverhalten; die getrennten nativen Kampagnen und Bundle-Zulassungen qualifizieren ihr aufgezeichnetes Quellpaar. Endgültiger kombinierter Diff, Qualifikation des endgültigen Quellstands und PR-Liefergates bleiben Gegenstand der Hauptagentenprüfung.
