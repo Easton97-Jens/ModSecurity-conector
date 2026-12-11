@@ -172,48 +172,70 @@ static int sidecar_client_socket_error(sidecar_client_monitor *monitor) {
     return monitor->cancelled;
 }
 
+static nfds_t sidecar_prepare_client_poll(struct pollfd descriptors[2], int fd,
+                                         short events, sidecar_client_monitor *monitor,
+                                         int watch_client, int *wait_ms) {
+    memset(descriptors, 0, sizeof(struct pollfd) * 2U);
+    descriptors[0].fd = fd;
+    descriptors[0].events = events;
+    if (!watch_client) return 1U;
+    if (monitor->hangup_seen) {
+        /* Recheck SO_ERROR without spinning on persistent, benign HUP. */
+        if (*wait_ms > 50) *wait_ms = 50;
+        return 1U;
+    }
+    /* Do not subscribe to POLLIN/RDHUP: a client may half-close its request
+     * direction while still receiving the complete response. */
+    descriptors[1].fd = monitor->fd;
+    return 2U;
+}
+
+static int sidecar_client_poll_cancelled(sidecar_client_monitor *monitor,
+                                         int watch_client, nfds_t count,
+                                         short client_revents) {
+    if (!watch_client) return 0;
+    if (sidecar_client_socket_error(monitor)) return 1;
+    if (count != 2U) return 0;
+    if ((client_revents & (POLLERR | POLLNVAL)) != 0) {
+        monitor->cancelled = 1;
+        return 1;
+    }
+    if ((client_revents & POLLHUP) != 0) monitor->hangup_seen = 1;
+    return 0;
+}
+
+/* Return -1 to retry, 0 to stop, or 1 for the requested descriptor event. */
+static int sidecar_wait_once(int fd, short events, const sidecar_deadline *deadline,
+                             sidecar_client_monitor *monitor, int watch_client) {
+    struct pollfd descriptors[2];
+    nfds_t count;
+    int remaining = sidecar_remaining(deadline);
+    int wait_ms = remaining;
+    int result;
+    if (monitor != NULL && monitor->cancelled) return 0;
+    if (remaining == 0) return 0;
+    if (watch_client && sidecar_client_socket_error(monitor)) return 0;
+    count = sidecar_prepare_client_poll(descriptors, fd, events, monitor,
+                                        watch_client, &wait_ms);
+    result = poll(descriptors, count, wait_ms);
+    if (result < 0 && errno == EINTR && sidecar_remaining(deadline) > 0) return -1;
+    if (result < 0) return 0;
+    if (sidecar_client_poll_cancelled(monitor, watch_client, count,
+                                     descriptors[1].revents)) return 0;
+    if ((descriptors[0].revents & (events | POLLERR | POLLHUP)) != 0) return 1;
+    if ((descriptors[0].revents & POLLNVAL) != 0 || sidecar_remaining(deadline) == 0) return 0;
+    if (result == 0 && !(watch_client && monitor->hangup_seen)) return 0;
+    return -1;
+}
+
 static int sidecar_wait(int fd, short events, const sidecar_deadline *deadline) {
     sidecar_client_monitor *monitor = deadline == NULL ? NULL : deadline->client_monitor;
     int watch_client = monitor != NULL && monitor->fd != fd;
-    for (;;) {
-        struct pollfd descriptors[2];
-        nfds_t count = 1U;
-        int remaining = sidecar_remaining(deadline);
-        int wait_ms = remaining;
-        int result;
-        if (monitor != NULL && monitor->cancelled) return 0;
-        if (remaining == 0) return 0;
-        if (watch_client && sidecar_client_socket_error(monitor)) return 0;
-        memset(descriptors, 0, sizeof(descriptors));
-        descriptors[0].fd = fd;
-        descriptors[0].events = events;
-        if (watch_client) {
-            if (monitor->hangup_seen) {
-                /* Recheck SO_ERROR without spinning on persistent, benign
-                 * HUP. A later reset must still stop an idle upstream. */
-                if (wait_ms > 50) wait_ms = 50;
-            } else {
-                /* Do not subscribe to POLLIN/RDHUP: clients may half-close
-                 * their request direction while receiving the response. */
-                descriptors[1].fd = monitor->fd;
-                count = 2U;
-            }
-        }
-        result = poll(descriptors, count, wait_ms);
-        if (result < 0 && errno == EINTR && sidecar_remaining(deadline) > 0) continue;
-        if (result < 0) return 0;
-        if (watch_client && sidecar_client_socket_error(monitor)) return 0;
-        if (count == 2U) {
-            if ((descriptors[1].revents & (POLLERR | POLLNVAL)) != 0) {
-                monitor->cancelled = 1;
-                return 0;
-            }
-            if ((descriptors[1].revents & POLLHUP) != 0) monitor->hangup_seen = 1;
-        }
-        if ((descriptors[0].revents & (events | POLLERR | POLLHUP)) != 0) return 1;
-        if ((descriptors[0].revents & POLLNVAL) != 0 || sidecar_remaining(deadline) == 0) return 0;
-        if (result == 0 && !(watch_client && monitor->hangup_seen)) return 0;
-    }
+    int result;
+    do {
+        result = sidecar_wait_once(fd, events, deadline, monitor, watch_client);
+    } while (result < 0);
+    return result;
 }
 
 static int sidecar_send_all_observed(int fd, const unsigned char *data, size_t size,
@@ -777,9 +799,11 @@ static int sidecar_connect(const char *spec, const sidecar_deadline *deadline) {
     if (getaddrinfo(host, service, &hints, &results) != 0) {
         return -1;
     }
-    for (struct addrinfo *entry = results; entry != NULL; entry = entry->ai_next) {
+    for (struct addrinfo *entry = results;
+         entry != NULL && (deadline->client_monitor == NULL ||
+                           !deadline->client_monitor->cancelled);
+         entry = entry->ai_next) {
         int flags;
-        if (deadline->client_monitor != NULL && deadline->client_monitor->cancelled) break;
         fd = socket(entry->ai_family, entry->ai_socktype | SOCK_CLOEXEC, entry->ai_protocol);
         if (fd < 0) {
             continue;

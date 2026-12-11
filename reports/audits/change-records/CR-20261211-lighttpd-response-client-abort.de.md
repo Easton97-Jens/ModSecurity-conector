@@ -34,7 +34,9 @@ kurze Upstream-Warteintervalle auf einen späteren Reset. Ein bestätigter Reset
 wird festgehalten, damit eine spätere Fristüberschreitung die Klassifikation
 als Client-Cancel nicht ersetzt. Das normale Exchange-Cleanup schließt den
 Upstream, ohne nach dem Abbruch den Response-Body oder einen finalen Chunk
-abzuschließen.
+abzuschließen. Ein Poll-Durchlauf, die Deskriptorvorbereitung und die
+Behandlung des Client-Ereignisses sind getrennte Hilfsfunktionen, damit
+Frist- und Vorranglogik überprüfbar bleiben.
 
 ## Geänderte Dateien
 
@@ -66,6 +68,11 @@ abzuschließen.
   Korrektur der Initialisierung. Der wiederholte breite Modullauf bestand
   77/77 ohne Skip in 83,815 Sekunden. Zusammen mit der getrennten
   Service-UID-Methode bestanden alle 78 Methoden.
+- Nach der Aufteilung der Poll-Hilfsfunktionen wurde der Sidecar erneut mit
+  denselben strengen C-Flags gebaut. Die gezielten Reset-/Halbschlussmethoden
+  bestanden 2/2, der breite Modullauf 77/77 in 69,281 Sekunden ohne Skips und
+  die getrennte Service-UID-Methode 1/1. Ihr kurzlebiges Runtime-Fixture wurde
+  entfernt.
 
 ## Security-Auswirkung
 
@@ -102,7 +109,8 @@ am aktuellen Head bewertet.
 
 ## Finaler Diff- und Review-Status
 
-Ein unabhängiger lesender Review des begrenzten C-Patches fand keinen
-blockierenden Befund. Der Test-Review verbesserte die EOF-Zeitmessung und
+Unabhängige lesende Reviews des begrenzten C-Patches und der anschließenden
+Poll-Hilfsfunktionsaufteilung fanden keinen blockierenden Befund. Der
+Test-Review verbesserte die EOF-Zeitmessung und
 Transaktionszuordnung. PR-Checks für den aktuellen Head, SonarQube Cloud und
 Merge-Status werden vor der Integration geprüft.

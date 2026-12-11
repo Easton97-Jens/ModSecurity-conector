@@ -33,7 +33,9 @@ is not a cancellation; after a harmless hangup, short upstream waits recheck
 the client for a later reset. Latch a confirmed reset so that a later deadline
 does not replace its client-cancel classification. The normal exchange cleanup
 closes the upstream without finishing the response body or sending a final
-chunk after cancellation.
+chunk after cancellation. One poll iteration, descriptor setup, and client
+event handling are separate helpers to keep the deadline and precedence logic
+reviewable.
 
 ## Changed files
 
@@ -61,6 +63,10 @@ chunk after cancellation.
   Its two affected C harness methods passed after the initializer correction.
   The repeated broad module run passed 77/77 with no skip in 83.815 seconds.
   Together with the separate service-UID method, all 78 methods passed.
+- After the poll-helper refactor, the sidecar rebuilt with the same strict C
+  flags. The targeted reset/half-close methods passed 2/2, the broad module
+  passed 77/77 in 69.281 seconds without skips, and the separate service-UID
+  method passed 1/1. Its short-lived runtime fixture was removed.
 
 ## Security impact
 
@@ -94,7 +100,8 @@ head before merge.
 
 ## Final diff and review status
 
-The scoped C patch received an independent read-only review without a blocking
-finding. The test review improved EOF timing and transaction correlation.
+The scoped C patch and subsequent poll-helper refactor received independent
+read-only reviews without a blocking finding. The test review improved EOF
+timing and transaction correlation.
 Current-head PR checks, SonarQube Cloud results, and merge state are assessed
 before integration.
