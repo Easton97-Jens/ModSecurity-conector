@@ -94,6 +94,13 @@ their distinct shared terminal error classes. When a failure response reaches
 the client, the Common Runtime records that actual HTTP host action; when it
 cannot reach the client, it records a connection abort instead.
 
+While waiting for the upstream connection or response, the sidecar also
+observes client socket errors. A confirmed client reset stops the exchange
+and closes the upstream without waiting for the exchange deadline; it retains
+the client-cancel classification. A client that only shuts down its request
+direction may continue receiving the complete response. Cancellation itself
+does not establish response EOS or trigger P4 completion.
+
 The sidecar maps and writes response headers before the body. It then reads one
 bounded response chunk, appends that chunk once to Common/libModSecurity, and
 writes it to the client before reading another chunk. It calls the P4 finish

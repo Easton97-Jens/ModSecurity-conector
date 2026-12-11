@@ -110,8 +110,15 @@ typedef struct sidecar_headers {
     int no_body;
 } sidecar_headers;
 
+typedef struct sidecar_client_monitor {
+    int fd;
+    int cancelled;
+    int hangup_seen;
+} sidecar_client_monitor;
+
 typedef struct sidecar_deadline {
     uint64_t at_ms;
+    sidecar_client_monitor *client_monitor;
 } sidecar_deadline;
 
 /* RFC 9112 chunked transfer coding is decoded incrementally from the fixed IO
@@ -155,19 +162,58 @@ static int sidecar_remaining(const sidecar_deadline *deadline) {
     return remaining > (uint64_t)INT32_MAX ? INT32_MAX : (int)remaining;
 }
 
-static int sidecar_wait(int fd, short events, const sidecar_deadline *deadline) {
-    struct pollfd descriptor;
-    int result;
-    memset(&descriptor, 0, sizeof(descriptor));
-    descriptor.fd = fd;
-    descriptor.events = events;
-    do {
-        result = poll(&descriptor, 1U, sidecar_remaining(deadline));
-    } while (result < 0 && errno == EINTR && sidecar_remaining(deadline) > 0);
-    if (result <= 0 || (descriptor.revents & (events | POLLERR | POLLHUP)) == 0) {
-        return 0;
+static int sidecar_client_socket_error(sidecar_client_monitor *monitor) {
+    int socket_error = 0;
+    socklen_t error_size = sizeof(socket_error);
+    if (getsockopt(monitor->fd, SOL_SOCKET, SO_ERROR,
+                   &socket_error, &error_size) == 0 && socket_error != 0) {
+        monitor->cancelled = 1;
     }
-    return 1;
+    return monitor->cancelled;
+}
+
+static int sidecar_wait(int fd, short events, const sidecar_deadline *deadline) {
+    sidecar_client_monitor *monitor = deadline == NULL ? NULL : deadline->client_monitor;
+    int watch_client = monitor != NULL && monitor->fd != fd;
+    for (;;) {
+        struct pollfd descriptors[2];
+        nfds_t count = 1U;
+        int remaining = sidecar_remaining(deadline);
+        int wait_ms = remaining;
+        int result;
+        if (monitor != NULL && monitor->cancelled) return 0;
+        if (remaining == 0) return 0;
+        if (watch_client && sidecar_client_socket_error(monitor)) return 0;
+        memset(descriptors, 0, sizeof(descriptors));
+        descriptors[0].fd = fd;
+        descriptors[0].events = events;
+        if (watch_client) {
+            if (monitor->hangup_seen) {
+                /* Recheck SO_ERROR without spinning on persistent, benign
+                 * HUP. A later reset must still stop an idle upstream. */
+                if (wait_ms > 50) wait_ms = 50;
+            } else {
+                /* Do not subscribe to POLLIN/RDHUP: clients may half-close
+                 * their request direction while receiving the response. */
+                descriptors[1].fd = monitor->fd;
+                count = 2U;
+            }
+        }
+        result = poll(descriptors, count, wait_ms);
+        if (result < 0 && errno == EINTR && sidecar_remaining(deadline) > 0) continue;
+        if (result < 0) return 0;
+        if (watch_client && sidecar_client_socket_error(monitor)) return 0;
+        if (count == 2U) {
+            if ((descriptors[1].revents & (POLLERR | POLLNVAL)) != 0) {
+                monitor->cancelled = 1;
+                return 0;
+            }
+            if ((descriptors[1].revents & POLLHUP) != 0) monitor->hangup_seen = 1;
+        }
+        if ((descriptors[0].revents & (events | POLLERR | POLLHUP)) != 0) return 1;
+        if ((descriptors[0].revents & POLLNVAL) != 0 || sidecar_remaining(deadline) == 0) return 0;
+        if (result == 0 && !(watch_client && monitor->hangup_seen)) return 0;
+    }
 }
 
 static int sidecar_send_all_observed(int fd, const unsigned char *data, size_t size,
@@ -733,6 +779,7 @@ static int sidecar_connect(const char *spec, const sidecar_deadline *deadline) {
     }
     for (struct addrinfo *entry = results; entry != NULL; entry = entry->ai_next) {
         int flags;
+        if (deadline->client_monitor != NULL && deadline->client_monitor->cancelled) break;
         fd = socket(entry->ai_family, entry->ai_socktype | SOCK_CLOEXEC, entry->ai_protocol);
         if (fd < 0) {
             continue;
@@ -804,7 +851,7 @@ static int sidecar_listener(const char *spec) {
 
 static int sidecar_write_error(int fd, int status, const sidecar_deadline *deadline) {
     char response[160];
-    sidecar_deadline reply_deadline;
+    sidecar_deadline reply_deadline = {0};
     int length = snprintf(response, sizeof(response),
                           "HTTP/1.1 %d Error\r\nConnection: close\r\nContent-Length: 0\r\n\r\n", status);
 
@@ -1089,6 +1136,7 @@ typedef struct sidecar_exchange_state {
     sidecar_request_endpoints endpoints;
     sidecar_exchange_dependencies dependencies;
     sidecar_deadline deadline;
+    sidecar_client_monitor client_monitor;
     size_t header_limit;
     size_t count_limit;
     sidecar_exchange_payload payload;
@@ -1134,6 +1182,7 @@ static void sidecar_exchange_state_init(sidecar_exchange_state *state, int clien
                                         msconnector_runtime *runtime) {
     memset(state, 0, sizeof(*state));
     state->client = client;
+    state->client_monitor.fd = client;
     state->dependencies.options = options;
     state->dependencies.runtime = runtime;
     state->deadline.at_ms = sidecar_now_ms() + options->timeout_ms;
@@ -1972,6 +2021,7 @@ static int sidecar_finish_strict_response(sidecar_exchange_state *state) {
 
 static int sidecar_exchange_response(sidecar_exchange_state *state) {
     msconnector_response response;
+    state->deadline.client_monitor = &state->client_monitor;
     state->upstream = sidecar_connect(state->dependencies.options->upstream,
                                       &state->deadline);
     if (state->upstream < 0) {
@@ -2052,6 +2102,10 @@ static void sidecar_exchange_error(sidecar_exchange_state *state) {
     int response_written = 0;
     if (state->handled) return;
     state->handled = 1;
+    if (state->client_monitor.cancelled && state->error.code == MSCONNECTOR_ERROR_NONE &&
+        state->failure_status != 503) {
+        state->failure_origin = SIDECAR_FAILURE_CLIENT;
+    }
     msconnector_error_init(&completion_error);
     /* A later deadline must not replace the first typed failure or its status.
      * Completion APIs use scratch diagnostics to retain that original error. */
@@ -2060,7 +2114,7 @@ static void sidecar_exchange_error(sidecar_exchange_state *state) {
     } else if (state->error.code != MSCONNECTOR_ERROR_NONE) {
         status = msconnector_runtime_error_http_status(state->dependencies.runtime,
             state->error.code);
-    } else if (sidecar_remaining(&state->deadline) == 0) {
+    } else if (!state->client_monitor.cancelled && sidecar_remaining(&state->deadline) == 0) {
         status = 504;
     } else {
         status = state->transaction == NULL ? 502 : state->failure_status;
@@ -2070,7 +2124,7 @@ static void sidecar_exchange_error(sidecar_exchange_state *state) {
         return;
     }
     if (state->failure_status != 503 && state->error.code == MSCONNECTOR_ERROR_NONE &&
-            sidecar_remaining(&state->deadline) == 0) {
+            !state->client_monitor.cancelled && sidecar_remaining(&state->deadline) == 0) {
         (void)msconnector_runtime_transaction_timeout(state->transaction, &completion_error);
     } else {
         (void)msconnector_runtime_transaction_fail(state->transaction,
@@ -2166,7 +2220,7 @@ static int sidecar_parse_args(int argc, char **argv, sidecar_options *options) {
 static void sidecar_close_client(int client, int write_error) {
     if (write_error) {
         (void)sidecar_write_error(client, 503,
-            &(sidecar_deadline){ sidecar_now_ms() + 1000U });
+            &(sidecar_deadline){ .at_ms = sidecar_now_ms() + 1000U });
     }
     (void)shutdown(client, SHUT_RDWR);
     close(client);
