@@ -142,15 +142,17 @@ count and client completion.
 
 ## Stock sidecar framing <a id="stock-sidecar-framing"></a>
 
-The Stock sidecar accepts one HTTP/1.1 exchange per client connection and
-supports identity framing only. A request body needs a valid `Content-Length`.
-A response body uses its `Content-Length` or, when that field is absent, ends
-at a clean upstream EOF. A client request with `Transfer-Encoding` or an
-upgrade is answered with `400`. A backend response with
-`Transfer-Encoding: chunked`, an upgrade or `101` is not forwarded; the client
-receives `502`. Configure the private backend behind the Stock sidecar to send
-identity bodies. The [sidecar notes](../../connectors/lighttpd/stock_sidecar/README.md)
-list every accepted and rejected field.
+The Stock sidecar accepts one HTTP/1.1 exchange per client connection. A
+request body uses a valid `Content-Length` or `Transfer-Encoding: chunked`; the
+sidecar decodes a chunked body into its private spool and replays it upstream
+with `Content-Length`. A response body uses its `Content-Length`,
+`Transfer-Encoding: chunked`, or, when both are absent, ends at a clean
+upstream EOF. A chunked response reaches the client as chunks, and its last
+chunk follows the P4 result. A client request with any other coding, a
+`Content-Length` next to the coding, or an upgrade is answered with `400`. A
+backend response with such framing, an upgrade or `101` is not forwarded; the
+client receives `502`. The [sidecar notes](../../connectors/lighttpd/stock_sidecar/README.md#chunked-transfer-coding)
+list every accepted and rejected field and the chunked limits.
 
 ## Related material
 
