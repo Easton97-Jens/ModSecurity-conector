@@ -17,6 +17,8 @@ defaults:
 
 env:
   NATIVE_CI_ROOT: /var/tmp/codex/ModSecurity-conector/sonar-native-${{ github.run_id }}-${{ github.run_attempt }}
+  # The Framework accepts NATIVE_CI_ROOT only below this storage root.
+  TEST_STORAGE_ROOT: /var/tmp/codex/ModSecurity-conector
   ANALYZED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   PYTHONDONTWRITEBYTECODE: "1"
   GOTOOLCHAIN: local
