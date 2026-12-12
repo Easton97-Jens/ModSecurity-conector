@@ -6,6 +6,7 @@ umask 077
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 REPO_ROOT=$(CDPATH= cd "$SCRIPT_DIR/../../.." && pwd)
 BUILD_ROOT="${BUILD_ROOT:-${TMPDIR:-/var/tmp}/ModSecurity-conector-verified/build}"
+export BUILD_ROOT
 OUT_DIR="${TRAEFIK_CONNECTOR_BUILD_DIR:-$BUILD_ROOT/traefik-connector}"
 OBJECT_DIR="$OUT_DIR/objects"
 CONNECTOR_BIN="${TRAEFIK_CONNECTOR_BIN:-$OUT_DIR/traefik-forwardauth}"

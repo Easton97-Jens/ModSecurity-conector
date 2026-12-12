@@ -22,7 +22,7 @@ A Strict P4 abort must be acknowledged only after the actual H1 connection is cl
 
 The Native middleware hijacks and closes the real H1 connection before sending a CONNECTION_ABORT outcome on the existing UDS transaction. A bounded independent context permits acknowledgement after request cancellation. The C service requires effective Strict mode, H1, a started response, a pending disruptive P4 decision and unchanged visible status; it derives identity from service state and clears pending state to reject duplicates. The Go client validates the exact acknowledgement before FINISH and DESTROY while preserving ResponseIncomplete and ResponseEOS=false. The shared P4 wire phase is 5. The Go behavioral test belongs to the Framework overlay and is bound there as a test source.
 
-Both build scripts invoke a focused helper that reconstructs trusted compile and link roles, inputs, outputs, producer path and command provenance. Receipts bind run and revisions, retain hashes and explicitly mark loaded runtime identity and implicit linker inputs as unattested. They do not promote a build to host proof.
+Both build scripts export their selected private build root and invoke a focused helper that reconstructs trusted compile and link roles, inputs, outputs, producer path and command provenance. The helper uses anchored private directory descriptors for receipts, binds the executing checkout, removes verified stale outputs before each compiler invocation and requires a newly produced output after exit 0. Receipts bind run and revisions, retain hashes and explicitly mark loaded runtime identity and implicit linker inputs as unattested. They do not promote a build to host proof.
 
 ## Changed files
 
@@ -39,7 +39,7 @@ Both build scripts invoke a focused helper that reconstructs trusted compile and
 
 ## Commands executed
 
-Manual SSH Sonar Secrets scans of changed files and examined logs returned exit 0. Pinned Go 1.27.4 module tests and race tests passed with 23 executed behavioral subcases and no skips; go vet exited 0. The direct C17 warnings-as-errors protocol binary passed 77/77 cases after correcting an initial P4 fixture error. Fourteen adversarial build-provenance tests passed. Real Native Engine and MRC1 forwardAuth builds exited 0 with 63 and 67 compile/link commands, respectively. Parent make test-engine-service exited 0, including the actual UDS service and negative cleanup/deadline cases. Two Go overlay package runs against real C services, Reject and ProcessPartial, each exited 0 for Go and service with 101 PASS lines, no SKIP or FAIL, and removed private sockets. These are local dirty-worktree results from task run t07-resume-20261211; the early Parent Go test was subsequently moved into the Framework overlay. Final clean-revision retakes remain required.
+Manual SSH Sonar Secrets scans of changed files and examined logs returned exit 0. Pinned Go 1.27.4 module tests and race tests passed with 23 executed behavioral subcases and no skips; go vet exited 0. The direct C17 warnings-as-errors protocol binary passed 77/77 cases after correcting an initial P4 fixture error. Twenty adversarial build-provenance tests passed, including a real version-only linker invocation that exits 0 without producing a new binary; the hardened helper rejects that path. Real Native Engine and MRC1 forwardAuth builds exited 0 with 63 and 67 compile/link commands, respectively. Parent make test-engine-service exited 0, including the actual UDS service and negative cleanup/deadline cases. Two Go overlay package runs against real C services, Reject and ProcessPartial, each exited 0 for Go and service with 101 PASS lines, no SKIP or FAIL, and removed private sockets. These are local dirty-worktree results from task run t07-resume-20261211; the early Parent Go test was subsequently moved into the Framework overlay. Final clean-revision retakes remain required.
 
 ## Security impact
 
@@ -51,7 +51,7 @@ The Go test uses a real net/http server: visible status 200 and delivered body b
 
 ## Known limitations
 
-Current results are bound to modified worktrees based on Parent b2b6b40c and Framework a3802d73. Build receipts explicitly set worktree_dirty=true, runtime_loaded_attested=false and implicit_linker_inputs_attested=false. No final-head host, CI or Cloud result exists for this new Parent change. The full Chat 07 closure still has unresolved mappings and missing independent proof adapters.
+Current results are bound to modified worktrees on the Parent PR #534 branch based on 9edd9f41 and Framework PR #246 branch based on a3802d73. Build receipts explicitly set worktree_dirty=true, runtime_loaded_attested=false and implicit_linker_inputs_attested=false. A preliminary Parent PR #534 Cloud analysis on bc1a7186 had Quality Gate ERROR and 18 new open or confirmed issues; local corrections have not yet received a fresh Cloud analysis. No final-head host, CI or Cloud null result exists for this change. The full Chat 07 closure still has unresolved mappings and missing independent proof adapters.
 
 ## Remaining risks
 
@@ -63,4 +63,4 @@ Final clean-head Go/C/build/selftest/overlay retakes, Native H1 Safe/Strict and 
 
 ## Final diff and review status
 
-Source review found no additional substantiated false-PASS defect in the H1 close/ACK sequence or build verifier. The present diff and tests are intermediate. Final diff, Secrets, documentation, CI, Cloud and host review are still required. This record makes no full Chat 07 completion or merge claim for the new change.
+Security review found and reproduced a stale-output false-PASS defect in the build verifier; the helper now invalidates an existing output before execution, and an independent follow-up review found no further substantiated issue. The present diff and tests are intermediate. Final diff, Secrets, documentation, CI, Cloud and host review are still required. This record makes no full Chat 07 completion or merge claim for the new change.

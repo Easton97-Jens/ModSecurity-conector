@@ -13,7 +13,8 @@ from unittest import mock
 
 SPEC = importlib.util.spec_from_file_location(
     "traefik_build_provenance", Path(__file__).parents[1] / "build/build-provenance.py")
-assert SPEC and SPEC.loader
+assert SPEC is not None
+assert SPEC.loader is not None
 PROVENANCE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PROVENANCE)
 
@@ -50,6 +51,9 @@ class BuildProvenanceTest(unittest.TestCase):
         self.binary = self.output / "engine"
         self.receipt = self.output / "engine.build-provenance.json"
         self.checkout = {"revision": "a" * 40, "worktree_dirty": False}
+        self.source_root_mock = mock.patch.object(PROVENANCE, "source_checkout_root", return_value=self.root)
+        self.source_root_mock.start()
+        self.addCleanup(self.source_root_mock.stop)
         self.checkout_mock = mock.patch.object(PROVENANCE, "checkout", return_value=self.checkout)
         self.checkout_mock.start()
         self.addCleanup(self.checkout_mock.stop)
@@ -99,6 +103,93 @@ class BuildProvenanceTest(unittest.TestCase):
         self.finish()
         return PROVENANCE.read_json(self.receipt)
 
+    def test_command_rejects_foreign_argv_before_any_compiler_invocation(self):
+        self.begin()
+        commands, _library = PROVENANCE.expected_commands(
+            self.root, self.binary, "traefik-native-engine", self.root)
+        for replacement in (str(self.header), "/bin/sh", "-wrapper"):
+            with self.subTest(replacement=replacement):
+                command = list(commands[0]["argv"])
+                command[0] = replacement
+                with (mock.patch.object(PROVENANCE.subprocess, "run") as process,
+                      self.assertRaises(PROVENANCE.ProvenanceError)):
+                    PROVENANCE.execute(self.receipt, "compile", command)
+                process.assert_not_called()
+
+    def test_pending_receipt_cannot_rebind_the_executing_producer_checkout(self):
+        self.begin()
+        state = PROVENANCE.read_json(PROVENANCE.pending(self.receipt))
+        state["connector_root"] = str(self.base)
+        PROVENANCE.write_json(PROVENANCE.pending(self.receipt), state)
+        with (mock.patch.object(PROVENANCE.subprocess, "run") as process,
+              self.assertRaises(PROVENANCE.ProvenanceError)):
+            PROVENANCE.execute(self.receipt, "compile", ["cc", "-c", "foreign.c", "-o", "foreign.o"])
+        process.assert_not_called()
+
+    def test_receipt_parent_traversal_is_rejected_before_creation(self):
+        path = self.output / ".." / "outside.json"
+        with self.assertRaises(PROVENANCE.ProvenanceError):
+            PROVENANCE.write_json(path, {"foreign": True})
+        self.assertFalse((self.base / "outside.json").exists())
+
+    def test_successful_compiler_without_new_object_rejects_stale_output(self):
+        self.begin()
+        self.object.write_bytes(b"object-from-earlier-build")
+        commands, _library = PROVENANCE.expected_commands(
+            self.root, self.binary, "traefik-native-engine", self.root)
+        with (mock.patch.object(PROVENANCE.subprocess, "run",
+                                return_value=subprocess.CompletedProcess([], 0)),
+              self.assertRaises(PROVENANCE.ProvenanceError)):
+            PROVENANCE.execute(self.receipt, "compile", commands[0]["argv"])
+        self.assertFalse(self.object.exists())
+        state = PROVENANCE.read_json(PROVENANCE.pending(self.receipt))
+        self.assertEqual(state["commands"], [])
+        self.assertFalse(self.receipt.exists())
+
+    def test_version_only_linker_cannot_reuse_binary_from_previous_build(self):
+        self.build()
+        self.assertTrue(self.binary.is_file())
+        os.environ["TRAEFIK_ENGINE_SERVICE_LDFLAGS"] = "-Wl,--version"
+        self.begin()
+        commands, _library = PROVENANCE.expected_commands(
+            self.root, self.binary, "traefik-native-engine", self.root)
+
+        def compile_only(command, **_kwargs):
+            if "-c" in command:
+                Path(command[command.index("-o") + 1]).write_bytes(b"new-object")
+            return subprocess.CompletedProcess(command, 0)
+
+        with mock.patch.object(PROVENANCE.subprocess, "run", side_effect=compile_only):
+            for command in commands[:-1]:
+                self.assertEqual(PROVENANCE.execute(self.receipt, "compile", command["argv"]), 0)
+            self.assertTrue(self.binary.is_file())
+            with self.assertRaises(PROVENANCE.ProvenanceError):
+                PROVENANCE.execute(self.receipt, "link", commands[-1]["argv"])
+        self.assertFalse(self.binary.exists())
+        self.assertFalse(self.receipt.exists())
+        state = PROVENANCE.read_json(PROVENANCE.pending(self.receipt))
+        self.assertEqual([row["role"] for row in state["commands"]], ["compile"] * 4)
+        with self.assertRaises(FileNotFoundError):
+            self.finish()
+        self.assertFalse(self.receipt.exists())
+
+    def test_foreign_output_links_are_rejected_before_compiler_starts(self):
+        self.begin()
+        commands, _library = PROVENANCE.expected_commands(
+            self.root, self.binary, "traefik-native-engine", self.root)
+        for kind in ("symlink", "hardlink"):
+            with self.subTest(kind=kind):
+                if kind == "symlink":
+                    self.object.symlink_to(self.source)
+                else:
+                    os.link(self.source, self.object)
+                with (mock.patch.object(PROVENANCE.subprocess, "run") as process,
+                      self.assertRaises(PROVENANCE.ProvenanceError)):
+                    PROVENANCE.execute(self.receipt, "compile", commands[0]["argv"])
+                process.assert_not_called()
+                self.assertEqual(self.source.read_bytes(), b"bounded-build-input")
+                self.object.unlink()
+
     def test_completed_commands_bind_source_tool_library_and_binary(self):
         value = self.build()
         self.verify(value)
@@ -126,8 +217,9 @@ class BuildProvenanceTest(unittest.TestCase):
                 value = copy.deepcopy(original)
                 value["commands"][0]["inputs"] = inputs
                 PROVENANCE.write_json(self.receipt, value)
+                retained = PROVENANCE.read_json(self.receipt)
                 with self.assertRaises(PROVENANCE.ProvenanceError):
-                    self.verify(PROVENANCE.read_json(self.receipt))
+                    self.verify(retained)
         value = copy.deepcopy(original)
         value["commands"][-1]["inputs"] = [value["library"]]
         with self.assertRaises(PROVENANCE.ProvenanceError):
@@ -140,8 +232,9 @@ class BuildProvenanceTest(unittest.TestCase):
                 value = copy.deepcopy(original)
                 value[field] = PROVENANCE.binding(self.header)
                 PROVENANCE.write_json(self.receipt, value)
+                retained = PROVENANCE.read_json(self.receipt)
                 with self.assertRaises(PROVENANCE.ProvenanceError):
-                    self.verify(PROVENANCE.read_json(self.receipt))
+                    self.verify(retained)
         value = copy.deepcopy(original)
         value["commands"][0]["tool"] = PROVENANCE.binding(self.header)
         with self.assertRaises(PROVENANCE.ProvenanceError):
@@ -162,8 +255,9 @@ class BuildProvenanceTest(unittest.TestCase):
                 value = copy.deepcopy(original)
                 change(value)
                 PROVENANCE.write_json(self.receipt, value)
+                retained = PROVENANCE.read_json(self.receipt)
                 with self.assertRaises(PROVENANCE.ProvenanceError):
-                    self.verify(PROVENANCE.read_json(self.receipt))
+                    self.verify(retained)
 
     def test_external_run_target_and_false_attestation_flags_are_required(self):
         original = self.build()
@@ -202,7 +296,9 @@ class BuildProvenanceTest(unittest.TestCase):
         with mock.patch.object(PROVENANCE.shutil, "which", return_value=str(self.tool)), \
              mock.patch.object(PROVENANCE, "dependencies", return_value=[PROVENANCE.binding(self.source)]), \
              mock.patch.object(PROVENANCE.subprocess, "run", return_value=subprocess.CompletedProcess([], 3)):
-            self.assertEqual(PROVENANCE.execute(self.receipt, "compile", ["cc", "-c", str(self.source), "-o", str(self.object)]), 3)
+            commands, _library = PROVENANCE.expected_commands(
+                self.root, self.binary, "traefik-native-engine", self.root)
+            self.assertEqual(PROVENANCE.execute(self.receipt, "compile", commands[0]["argv"]), 3)
         with self.assertRaises((PROVENANCE.ProvenanceError, FileNotFoundError)):
             self.finish()
         self.assertFalse(self.receipt.exists())
@@ -253,11 +349,13 @@ class BuildProvenanceTest(unittest.TestCase):
             self.header.write_bytes(b"changed-during-compile")
             self.object.write_bytes(b"object")
             return subprocess.CompletedProcess(command, 0)
+        commands, _library = PROVENANCE.expected_commands(
+            self.root, self.binary, "traefik-native-engine", self.root)
         with mock.patch.object(PROVENANCE.shutil, "which", return_value=str(self.tool)), \
              mock.patch.object(PROVENANCE, "dependencies", return_value=[PROVENANCE.binding(self.header)]), \
              mock.patch.object(PROVENANCE.subprocess, "run", side_effect=process), \
              self.assertRaises(PROVENANCE.ProvenanceError):
-            PROVENANCE.execute(self.receipt, "compile", ["cc", "-c", str(self.source), "-o", str(self.object)])
+            PROVENANCE.execute(self.receipt, "compile", commands[0]["argv"])
         self.assertFalse(self.receipt.exists())
 
 

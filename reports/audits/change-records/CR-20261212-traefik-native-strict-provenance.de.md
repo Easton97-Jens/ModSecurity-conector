@@ -22,7 +22,7 @@ Ein Strict-P4-Abbruch darf erst nach tatsächlichem Schließen der H1-Verbindung
 
 Die Native-Middleware hijackt und schließt die echte H1-Verbindung, bevor sie einen CONNECTION_ABORT-Outcome über die bestehende UDS-Transaktion sendet. Ein eigener begrenzter Kontext erlaubt die Bestätigung nach Abbruch des Request-Kontexts. Der C-Service verlangt wirksames Strict, H1, eine gestartete Antwort, eine ausstehende disruptive P4-Entscheidung und unveränderten sichtbaren Status. Er leitet Identitäten aus dem Servicezustand ab und löscht Pending zum Schutz vor Duplikaten. Der Go-Client validiert die exakte Bestätigung vor FINISH und DESTROY bei ResponseIncomplete und ResponseEOS=false. Die gemeinsame P4-Wirephase ist 5. Der Go-Verhaltenstest gehört zum Framework-Overlay und wird dort als gebundene Testquelle geführt.
 
-Beide Buildskripte rufen einen eng begrenzten Helfer auf, der vertrauenswürdige Compile-/Linkrollen, Inputs, Outputs, Producerpfad und Befehlsherkunft rekonstruiert. Belege binden Run und Revisionen, halten Hashes fest und kennzeichnen geladene Runtime-Identität und implizite Linkerinputs ausdrücklich als unbelegt. Ein Build wird dadurch nicht zum Hostbeleg hochgestuft.
+Beide Buildskripte exportieren ihre gewählte private Buildwurzel und rufen einen eng begrenzten Helfer auf, der vertrauenswürdige Compile-/Linkrollen, Inputs, Outputs, Producerpfad und Befehlsherkunft rekonstruiert. Er verwendet verankerte private Verzeichnisdeskriptoren für Belege, bindet den ausführenden Checkout, entfernt geprüfte alte Ausgaben vor jedem Compileraufruf und verlangt nach Exit 0 eine neu erzeugte Ausgabe. Belege binden Run und Revisionen, halten Hashes fest und kennzeichnen geladene Runtime-Identität und implizite Linkerinputs ausdrücklich als unbelegt. Ein Build wird dadurch nicht zum Hostbeleg hochgestuft.
 
 ## Geänderte Dateien
 
@@ -39,7 +39,7 @@ Beide Buildskripte rufen einen eng begrenzten Helfer auf, der vertrauenswürdige
 
 ## Ausgeführte Befehle
 
-Manuelle SSH-Sonar-Secrets-Scans der geänderten Dateien und gelesenen Logs endeten mit Exit 0. Go-Modultests und Race-Tests mit gepinntem Go 1.27.4 bestanden mit 23 ausgeführten Verhaltensunterfällen und ohne Skips; go vet endete mit 0. Der direkte C17-Protokolltest mit Warnungen als Fehlern bestand nach Korrektur eines anfänglichen P4-Fixturefehlers 77/77 Fälle. Vierzehn adversariale Buildprovenienztests bestanden. Reale Native-Engine- und MRC1-forwardAuth-Builds endeten mit Exit 0 bei 63 beziehungsweise 67 Compile-/Linkbefehlen. Parent make test-engine-service endete mit Exit 0, einschließlich echtem UDS-Service und negativen Cleanup-/Deadline-Fällen. Zwei Go-Overlaypaketläufe gegen echte C-Services, Reject und ProcessPartial, endeten jeweils für Go und Service mit Exit 0, 101 PASS-Zeilen, keinem SKIP/FAIL und entfernten privaten Sockets. Das sind lokale Ergebnisse aus geänderten Arbeitsbäumen im Aufgabenlauf t07-resume-20261211; der frühe Parent-Go-Test wurde anschließend in das Framework-Overlay verlegt. Retakes auf sauberen endgültigen Revisionen stehen aus.
+Manuelle SSH-Sonar-Secrets-Scans der geänderten Dateien und gelesenen Logs endeten mit Exit 0. Go-Modultests und Race-Tests mit gepinntem Go 1.27.4 bestanden mit 23 ausgeführten Verhaltensunterfällen und ohne Skips; go vet endete mit 0. Der direkte C17-Protokolltest mit Warnungen als Fehlern bestand nach Korrektur eines anfänglichen P4-Fixturefehlers 77/77 Fälle. Zwanzig adversariale Buildprovenienztests bestanden, darunter ein echter Linkeraufruf nur mit Versionsausgabe, der Exit 0 liefert, aber keine neue Binärdatei erzeugt; der gehärtete Helfer lehnt diesen Pfad ab. Reale Native-Engine- und MRC1-forwardAuth-Builds endeten mit Exit 0 bei 63 beziehungsweise 67 Compile-/Linkbefehlen. Parent make test-engine-service endete mit Exit 0, einschließlich echtem UDS-Service und negativen Cleanup-/Deadline-Fällen. Zwei Go-Overlaypaketläufe gegen echte C-Services, Reject und ProcessPartial, endeten jeweils für Go und Service mit Exit 0, 101 PASS-Zeilen, keinem SKIP/FAIL und entfernten privaten Sockets. Das sind lokale Ergebnisse aus geänderten Arbeitsbäumen im Aufgabenlauf t07-resume-20261211; der frühe Parent-Go-Test wurde anschließend in das Framework-Overlay verlegt. Retakes auf sauberen endgültigen Revisionen stehen aus.
 
 ## Security-Auswirkung
 
@@ -51,7 +51,7 @@ Der Go-Test nutzt einen echten net/http-Server: sichtbarer Status 200 und gelief
 
 ## Bekannte Einschränkungen
 
-Die aktuellen Ergebnisse binden geänderte Arbeitsbäume auf den Basen Parent b2b6b40c und Framework a3802d73. Buildbelege setzen ausdrücklich worktree_dirty=true, runtime_loaded_attested=false und implicit_linker_inputs_attested=false. Für diese neue Parent-Änderung existiert noch kein Host-, CI- oder Cloudbeleg auf finalem Head. Der vollständige Chat-07-Abschluss hat noch ungelöste Zuordnungen und fehlende unabhängige Proofadapter.
+Die aktuellen Ergebnisse binden geänderte Arbeitsbäume auf dem Parent-PR-#534-Zweig mit Basis 9edd9f41 und dem Framework-PR-#246-Zweig mit Basis a3802d73. Buildbelege setzen ausdrücklich worktree_dirty=true, runtime_loaded_attested=false und implicit_linker_inputs_attested=false. Eine erste Cloudanalyse für Parent-PR #534 auf bc1a7186 hatte Quality Gate ERROR und 18 neue offene oder bestätigte Issues; die lokalen Korrekturen wurden noch nicht erneut in der Cloud analysiert. Für diese Änderung existiert noch kein Host-, CI- oder Cloud-Nullbeleg auf finalem Head. Der vollständige Chat-07-Abschluss hat noch ungelöste Zuordnungen und fehlende unabhängige Proofadapter.
 
 ## Verbleibende Risiken
 
@@ -63,4 +63,4 @@ Retakes auf sauberen endgültigen Heads für Go/C/Build/Selftest/Overlay, Native
 
 ## Finaler Diff- und Review-Status
 
-Der Quellenreview fand keinen weiteren belegten False-PASS-Fehler in der H1-Close-/ACK-Sequenz oder im Buildprüfer. Der aktuelle Diff und die Tests sind Zwischenstand. Finale Diff-, Secrets-, Dokumentations-, CI-, Cloud- und Hostprüfung stehen aus. Dieser Record behauptet weder den vollständigen Chat-07-Abschluss noch einen Merge der neuen Änderung.
+Der Security-Review fand und reproduzierte einen False-PASS-Fehler bei einer alten Buildausgabe; der Helfer entfernt sie nun vor der Ausführung, und ein unabhängiger Nachreview fand keinen weiteren belegten Fehler. Der aktuelle Diff und die Tests sind Zwischenstand. Finale Diff-, Secrets-, Dokumentations-, CI-, Cloud- und Hostprüfung stehen aus. Dieser Record behauptet weder den vollständigen Chat-07-Abschluss noch einen Merge der neuen Änderung.

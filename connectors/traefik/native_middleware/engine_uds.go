@@ -22,6 +22,7 @@ const (
 	udsMaxMethod             = 32
 	udsMaxURI                = 4096
 	udsMaxHTTPVersion        = 32
+	udsDefaultHTTPVersion    = "HTTP/1.1"
 	udsMaxHostname           = 255
 	udsMaxAddress            = 255
 	udsMaxHostRequestID      = 256
@@ -231,7 +232,7 @@ func (transaction *unixSocketTransaction) AcknowledgeStrictAbort(ctx context.Con
 	defer transaction.mu.Unlock()
 	pending := transaction.pendingLate
 	if transaction.closed || !transaction.begun || transaction.strictAbortAcknowledged ||
-		(transaction.metadata.HTTPVersion != "HTTP/1.0" && transaction.metadata.HTTPVersion != "HTTP/1.1") ||
+		(transaction.metadata.HTTPVersion != "HTTP/1.0" && transaction.metadata.HTTPVersion != udsDefaultHTTPVersion) ||
 		visibleStatus < 100 || visibleStatus > 999 || pending.phase != udsPhaseResponseBody ||
 		!pending.decision().disruptive() || pending.transactionID == "" || pending.ruleID == "" {
 		return errUDSEngineProtocol
@@ -272,8 +273,13 @@ func (transaction *unixSocketTransaction) CloseChecked(ctx context.Context, summ
 	var closeErr error
 	if transaction.begun && (!summary.ResponseIncomplete || transaction.strictAbortAcknowledged) {
 		if transaction.strictAbortAcknowledged {
+			if ctx == nil {
+				ctx = context.Background()
+			}
+			// The HTTP connection is already closed: retain request values while
+			// detaching cancellation, then bound FINISH/DESTROY independently.
 			var cancel context.CancelFunc
-			ctx, cancel = context.WithTimeout(context.Background(), transaction.timeout)
+			ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), transaction.timeout)
 			defer cancel()
 		}
 		_, closeErr = transaction.exchangeLocked(ctx, udsOpcodeFinish, nil)
@@ -478,7 +484,7 @@ func buildUDSBegin(metadata Metadata, headers []Header) ([]byte, error) {
 	}
 	httpVersion := metadata.HTTPVersion
 	if httpVersion == "" {
-		httpVersion = "HTTP/1.1"
+		httpVersion = udsDefaultHTTPVersion
 	}
 	if payload, err = appendUDSText(payload, httpVersion, udsMaxHTTPVersion, true); err != nil {
 		return nil, err
@@ -512,7 +518,7 @@ func buildUDSResponseHeaders(status int, httpVersion string, headers []Header) (
 	}
 	payload := appendUDSUint16(nil, uint16(status))
 	if httpVersion == "" {
-		httpVersion = "HTTP/1.1"
+		httpVersion = udsDefaultHTTPVersion
 	}
 	var err error
 	if payload, err = appendUDSText(payload, httpVersion, udsMaxHTTPVersion, true); err != nil {

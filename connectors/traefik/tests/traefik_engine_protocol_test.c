@@ -746,10 +746,15 @@ static size_t run_late_outcome_guards(size_t *total) {
     const struct {
         const char *name;
         enum msconnector_phase4_mode mode;
-        int http1, begun, pending;
+        int http1;
+        int begun;
+        int pending;
         enum msconnector_phase phase;
-        int committed, finished, destroyed;
-        uint8_t action, flags;
+        int committed;
+        int finished;
+        int destroyed;
+        uint8_t action;
+        uint8_t flags;
         uint16_t status;
         int accepted;
     } cases[] = {

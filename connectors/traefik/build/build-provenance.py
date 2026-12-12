@@ -12,7 +12,6 @@ import shlex
 import shutil
 import stat
 import subprocess
-import tempfile
 import uuid
 from pathlib import Path
 
@@ -50,7 +49,7 @@ def same_inputs(values: list[dict]) -> None:
 
 
 def private_parent(path: Path) -> None:
-    if not path.is_absolute() or ".." in path.parts:
+    if not path.is_absolute() or ".." in path.parts or path.name in ("", ".", ".."):
         raise ProvenanceError("receipt must use an absolute canonical path")
     for parent in (*reversed(path.parent.parents), path.parent):
         details = parent.lstat()
@@ -61,17 +60,37 @@ def private_parent(path: Path) -> None:
         raise ProvenanceError("receipt parent must be owned and private")
 
 
-def read_json(path: Path) -> dict:
-    private_parent(path)
-    details = path.lstat()
+def private_directory(path: Path) -> int:
+    """Anchor operations to one verified private directory, not CLI path text."""
+    private_parent(path / ".directory-check")
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    observed = os.fstat(descriptor)
+    current = path.lstat()
+    if (observed.st_dev, observed.st_ino) != (current.st_dev, current.st_ino):
+        os.close(descriptor)
+        raise ProvenanceError("private directory changed during open")
+    return descriptor
+
+
+def receipt_details(directory: int, name: str) -> os.stat_result:
+    details = os.stat(name, dir_fd=directory, follow_symlinks=False)
     if not stat.S_ISREG(details.st_mode) or details.st_nlink != 1 or details.st_size > MAX_BYTES:
         raise ProvenanceError("receipt must be one bounded regular file")
-    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(descriptor, "rb") as stream:
-        opened = os.fstat(stream.fileno())
-        if (opened.st_dev, opened.st_ino) != (details.st_dev, details.st_ino):
-            raise ProvenanceError("receipt changed during open")
-        raw = stream.read(MAX_BYTES + 1)
+    return details
+
+
+def read_json(path: Path) -> dict:
+    directory = private_directory(path.parent)
+    try:
+        details = receipt_details(directory, path.name)
+        descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        with os.fdopen(descriptor, "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if (opened.st_dev, opened.st_ino) != (details.st_dev, details.st_ino):
+                raise ProvenanceError("receipt changed during open")
+            raw = stream.read(MAX_BYTES + 1)
+    finally:
+        os.close(directory)
     if len(raw) > MAX_BYTES:
         raise ProvenanceError("receipt exceeds its size bound")
     value = json.loads(raw.decode("utf-8"))
@@ -81,22 +100,37 @@ def read_json(path: Path) -> dict:
 
 
 def write_json(path: Path, value: dict) -> None:
-    private_parent(path)
     data = (json.dumps(value, sort_keys=True, indent=2) + "\n").encode()
     if len(data) > MAX_BYTES:
         raise ProvenanceError("receipt exceeds its size bound")
-    if path.exists() or path.is_symlink():
-        details = path.lstat()
-        if not stat.S_ISREG(details.st_mode) or details.st_nlink != 1:
-            raise ProvenanceError("receipt destination is unsafe")
-    descriptor, temporary = tempfile.mkstemp(prefix=".provenance-", dir=path.parent)
+    directory = private_directory(path.parent)
+    temporary = ".provenance-" + uuid.uuid4().hex
+    created = False
     try:
+        try:
+            receipt_details(directory, path.name)
+        except FileNotFoundError:
+            pass
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                             0o600, dir_fd=directory)
+        created = True
         with os.fdopen(descriptor, "wb") as stream:
             stream.write(data)
-        os.replace(temporary, path)
+        os.replace(temporary, path.name, src_dir_fd=directory, dst_dir_fd=directory)
+        created = False
     finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+        if created:
+            os.unlink(temporary, dir_fd=directory)
+        os.close(directory)
+
+
+def remove_receipt(path: Path) -> None:
+    directory = private_directory(path.parent)
+    try:
+        receipt_details(directory, path.name)
+        os.unlink(path.name, dir_fd=directory)
+    finally:
+        os.close(directory)
 
 
 def checkout(root: Path) -> dict:
@@ -123,7 +157,7 @@ def begin(path: Path, root: Path, binary: Path, library: Path, target: str) -> N
     # Invalidate a previous success before collecting new inputs or metadata.
     if path.exists() or path.is_symlink():
         read_json(path)
-        path.unlink()
+        remove_receipt(path)
     run_id = os.environ.get("NO_CRS_RUN_ID") or "build-" + uuid.uuid4().hex
     if re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", run_id) is None:
         raise ProvenanceError("build run identity is invalid")
@@ -139,7 +173,7 @@ def begin(path: Path, root: Path, binary: Path, library: Path, target: str) -> N
     write_json(pending(path), state)
 
 
-def dependencies(command: list[str], parent: Path, *, cwd: Path | None = None) -> list[dict]:
+def dependency_argv(command: list[str], name: str) -> list[str]:
     if command.count("-c") != 1 or command.count("-o") != 1:
         raise ProvenanceError("compile argv must identify one source and output")
     output = command.index("-o")
@@ -147,11 +181,20 @@ def dependencies(command: list[str], parent: Path, *, cwd: Path | None = None) -
         raise ProvenanceError("compile output is missing")
     flags = command[:output] + command[output + 2:]
     flags.remove("-c")
-    descriptor, name = tempfile.mkstemp(prefix=".dependencies-", dir=parent)
+    return [*flags, "-M", "-MT", "input", "-MF", name]
+
+
+def dependencies(command: list[str], parent: Path, *, cwd: Path | None = None) -> list[dict]:
+    directory = private_directory(parent)
+    name = ".dependencies-" + uuid.uuid4().hex
+    descriptor = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                         0o600, dir_fd=directory)
     os.close(descriptor)
     try:
-        subprocess.run([*flags, "-M", "-MT", "input", "-MF", name], check=True, timeout=120, cwd=cwd)
-        raw = Path(name).read_bytes()
+        subprocess.run(dependency_argv(command, str(parent / name)), check=True, timeout=120, cwd=cwd)
+        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+        with os.fdopen(descriptor, "rb") as stream:
+            raw = stream.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES or not raw.startswith(b"input:"):
             raise ProvenanceError("compiler dependency output is invalid")
         names = shlex.split(raw.decode().replace("\\\n", " ").split(":", 1)[1])
@@ -159,39 +202,101 @@ def dependencies(command: list[str], parent: Path, *, cwd: Path | None = None) -
             raise ProvenanceError("compiler dependency count is invalid")
         return [binding(Path(cwd or Path.cwd()) / value) for value in sorted(set(names))]
     finally:
-        os.unlink(name)
+        os.unlink(name, dir_fd=directory)
+        os.close(directory)
+
+
+def admitted_command(state: dict, role: str, supplied: list[str]) -> list[str]:
+    """Reconstruct the next builder command before starting any executable."""
+    root = Path(state["connector_root"])
+    if root != source_checkout_root():
+        raise ProvenanceError("pending build source differs from the executing producer checkout")
+    binary = Path(state["binary_path"])
+    private_parent(binary)
+    if root == binary or root in binary.parents:
+        raise ProvenanceError("pending binary must be external to source")
+    commands, _library = expected_commands(root, binary, state["target"], Path.cwd())
+    index = len(state["commands"])
+    if index >= len(commands):
+        raise ProvenanceError("build has no remaining command")
+    expected = commands[index]
+    if role != expected["role"] or supplied != expected["argv"]:
+        raise ProvenanceError("build command differs from independently reconstructed builder")
+    return expected["argv"]
+
+
+def command_inputs(state: dict, role: str, command: list[str], parent: Path) -> list[dict]:
+    if role == "compile":
+        return dependencies(command, parent)
+    compiled = [item["output"] for item in state["commands"] if item["role"] == "compile"]
+    if not compiled:
+        raise ProvenanceError("link requires prior compilations")
+    return [state["library"], *compiled]
+
+
+def owned_output_details(directory: int, name: str) -> os.stat_result:
+    details = os.stat(name, dir_fd=directory, follow_symlinks=False)
+    if (not stat.S_ISREG(details.st_mode) or details.st_nlink != 1
+            or details.st_uid != os.geteuid() or details.st_size > MAX_INPUT_BYTES):
+        raise ProvenanceError("command output must be an owned bounded single-link regular file")
+    return details
+
+
+def discard_previous_output(directory: int, name: str) -> None:
+    try:
+        owned_output_details(directory, name)
+    except FileNotFoundError:
+        return
+    os.unlink(name, dir_fd=directory)
+
+
+def completed_output(directory: int, output: Path) -> dict:
+    anchored = os.fstat(directory)
+    current = output.parent.lstat()
+    if (anchored.st_dev, anchored.st_ino) != (current.st_dev, current.st_ino):
+        raise ProvenanceError("command output directory changed during execution")
+    try:
+        details = owned_output_details(directory, output.name)
+    except FileNotFoundError as error:
+        raise ProvenanceError("successful command did not produce its declared output") from error
+    artifact = binding(output)
+    after = owned_output_details(directory, output.name)
+    if (details.st_dev, details.st_ino, details.st_size, details.st_mtime_ns) != (
+            after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns):
+        raise ProvenanceError("new command output changed while binding")
+    return artifact
+
+
+def run_build_command(command: list[str]) -> tuple[int, dict | None]:
+    output = Path(command[command.index("-o") + 1])
+    directory = private_directory(output.parent)
+    try:
+        # A zero exit code cannot adopt a binary/object left by an earlier build.
+        discard_previous_output(directory, output.name)
+        result = subprocess.run(command, check=False, timeout=300)
+        if result.returncode:
+            return result.returncode, None
+        return 0, completed_output(directory, output)
+    finally:
+        os.close(directory)
 
 
 def execute(path: Path, role: str, command: list[str]) -> int:
     state = read_json(pending(path))
     if not command or len(state["commands"]) >= MAX_COMMANDS:
         raise ProvenanceError("build command count is invalid")
-    executable = shutil.which(command[0])
+    selected = admitted_command(state, role, command)
+    executable = shutil.which(selected[0])
     if not executable:
         raise ProvenanceError("build executable is missing")
     tool = binding(executable)
-    if role == "compile":
-        if any(item["role"] == "link" for item in state["commands"]):
-            raise ProvenanceError("compilation cannot follow the final link")
-        inputs = dependencies(command, path.parent)
-    else:
-        compiled = [item["output"] for item in state["commands"] if item["role"] == "compile"]
-        selected = [str(Path(value).absolute()) for value in command[1:]]
-        if not compiled or any(item["role"] == "link" for item in state["commands"]):
-            raise ProvenanceError("link requires prior compilations and cannot repeat")
-        if any(selected.count(item["path"]) != 1 for item in compiled):
-            raise ProvenanceError("link must consume every recorded object exactly once")
-        if command.count("-o") != 1 or command[command.index("-o") + 1] != state["binary_path"]:
-            raise ProvenanceError("link output differs from selected binary")
-        inputs = [state["library"], *compiled]
+    inputs = command_inputs(state, role, selected, path.parent)
     same_inputs(inputs)
-    result = subprocess.run(command, check=False, timeout=300)
-    if result.returncode:
-        return result.returncode
+    returncode, artifact = run_build_command(selected)
+    if returncode:
+        return returncode
     same_inputs([tool, *inputs])
-    output_index = command.index("-o")
-    artifact = binding(command[output_index + 1])
-    state["commands"].append({"role": role, "argv": command, "tool": tool,
+    state["commands"].append({"role": role, "argv": selected, "tool": tool,
                               "inputs": inputs, "output": artifact, "exit_code": 0,
                               "cwd": str(Path.cwd().resolve())})
     write_json(pending(path), state)
@@ -236,10 +341,16 @@ def expected_commands(root: Path, binary: Path, target: str, cwd: Path) -> tuple
     if library is None:
         raise ProvenanceError("independently selected library is unavailable")
     cc, cxx = os.environ.get("CC") or "cc", os.environ.get("CXX") or "c++"
-    build_root = Path(os.environ.get("BUILD_ROOT") or
-                      str(Path(os.environ.get("TMPDIR") or "/var/tmp") / "ModSecurity-conector-verified/build"))
-    suffix = "traefik-engine-service" if target == "traefik-native-engine" else "traefik-connector"
-    output = Path(os.environ.get(prefix + "_BUILD_DIR") or str(build_root / suffix))
+    output_text = os.environ.get(prefix + "_BUILD_DIR")
+    if not output_text:
+        build_root_text = os.environ.get("BUILD_ROOT")
+        if not build_root_text:
+            raise ProvenanceError("independent build requires an explicit external output root")
+        suffix = "traefik-engine-service" if target == "traefik-native-engine" else "traefik-connector"
+        output_text = str(Path(build_root_text) / suffix)
+    output = Path(output_text)
+    if not output.is_absolute() or ".." in output.parts:
+        raise ProvenanceError("independent build output must be canonical and absolute")
     objects = output / "objects"
     sources = [*sorted((root / "common/src").glob("*.c")),
                *sorted((root / "common/runtime").glob("*.c")), *(root / tail for tail in tails)]
@@ -277,8 +388,7 @@ def checked_command(record: dict, expected: dict, inputs: list[dict]) -> None:
         raise ProvenanceError("recorded command output differs from trusted graph")
 
 
-def verify(value: dict, root: Path, binary: Path, *, require_clean: bool,
-           target: str, run_id: str) -> None:
+def verify_identity(value: dict, root: Path, binary: Path, target: str, run_id: str) -> list[dict]:
     if value.get("schema_version") != 1 or value.get("kind") != "traefik-build-provenance":
         raise ProvenanceError("unknown build receipt")
     if (value.get("connector_root") != str(root) or value.get("binary_path") != str(binary) or
@@ -292,6 +402,10 @@ def verify(value: dict, root: Path, binary: Path, *, require_clean: bool,
     records = value.get("commands")
     if not isinstance(records, list) or not 2 <= len(records) <= MAX_COMMANDS:
         raise ProvenanceError("build command graph is incomplete")
+    return records
+
+
+def verify_graph(value: dict, records: list[dict], root: Path, binary: Path, target: str) -> None:
     cwd = Path(records[0].get("cwd", ""))
     if cwd not in (root, root / "connectors/traefik") or any(item.get("cwd") != str(cwd) for item in records):
         raise ProvenanceError("build working directory is not a trusted driver context")
@@ -300,14 +414,19 @@ def verify(value: dict, root: Path, binary: Path, *, require_clean: bool,
         raise ProvenanceError("build command graph or library differs from trusted builder")
     compiled = []
     for record, expected in zip(records, commands, strict=True):
-        # Do not execute receipt-declared argv: require the trusted builder argv
-        # before invoking the independently selected compiler for dependencies.
+        # Never execute receipt-declared argv; dependency commands are rebuilt.
         if record.get("argv") != expected["argv"] or record.get("role") != expected["role"]:
             raise ProvenanceError("build argv graph differs from trusted builder")
         inputs = (dependencies(expected["argv"], binary.parent, cwd=cwd)
                   if expected["role"] == "compile" else [library, *compiled])
         checked_command(record, expected, inputs)
         compiled.append(record["output"])
+
+
+def verify(value: dict, root: Path, binary: Path, *, require_clean: bool,
+           target: str, run_id: str) -> None:
+    records = verify_identity(value, root, binary, target, run_id)
+    verify_graph(value, records, root, binary, target)
     if value.get("binary") != binding(binary) or records[-1]["output"] != value["binary"]:
         raise ProvenanceError("final link output differs from binary receipt")
     if value.get("runtime_loaded_attested") is not False or value.get("implicit_linker_inputs_attested") is not False:
@@ -326,7 +445,47 @@ def finish(path: Path, root: Path, binary: Path, target: str) -> None:
     verify(value, root, binary, require_clean=False, target=target,
            run_id=os.environ.get("NO_CRS_RUN_ID") or value["run_id"])
     write_json(path, value)
-    pending(path).unlink()
+    remove_receipt(pending(path))
+
+
+def source_checkout_root() -> Path:
+    return Path(__file__).resolve(strict=True).parents[3]
+
+
+def selected_build_paths(args: argparse.Namespace) -> tuple[Path, Path]:
+    if not args.root or not args.binary or not args.target:
+        raise ProvenanceError("action requires independent build identities")
+    root = args.root.resolve(strict=True)
+    if root != source_checkout_root():
+        raise ProvenanceError("selected source differs from the executing producer checkout")
+    binary = args.binary.absolute()
+    private_parent(binary)
+    if root == binary or root in binary.parents:
+        raise ProvenanceError("build binary must be external to source")
+    if args.receipt != binary.with_name(binary.name + ".build-provenance.json"):
+        raise ProvenanceError("receipt differs from the independently selected binary")
+    return root, binary
+
+
+def run_action(args: argparse.Namespace, remainder: list[str]) -> int:
+    if args.action == "command":
+        if not args.role:
+            raise ProvenanceError("command requires its build role")
+        command = remainder[1:] if remainder[:1] == ["--"] else remainder
+        return execute(args.receipt, args.role, command)
+    root, binary = selected_build_paths(args)
+    if args.action == "begin":
+        if not args.library:
+            raise ProvenanceError("begin requires its independently selected library")
+        begin(args.receipt, root, binary, args.library, args.target)
+    elif args.action == "finish":
+        finish(args.receipt, root, binary, args.target)
+    else:
+        if not args.expected_run_id:
+            raise ProvenanceError("verify requires an expected run identity")
+        verify(read_json(args.receipt), root, binary, require_clean=True,
+               target=args.target, run_id=args.expected_run_id)
+    return 0
 
 
 def main() -> int:
@@ -343,28 +502,10 @@ def main() -> int:
     if args.action != "command" and remainder:
         parser.error("unexpected build arguments")
     try:
-        if args.action == "begin":
-            if not all((args.root, args.binary, args.library, args.target)):
-                raise ProvenanceError("begin requires explicit build identities")
-            begin(args.receipt, args.root.resolve(strict=True), args.binary.absolute(), args.library, args.target)
-        elif args.action == "command":
-            command = remainder[1:] if remainder[:1] == ["--"] else remainder
-            if not args.role:
-                raise ProvenanceError("command requires its build role")
-            return execute(args.receipt, args.role, command)
-        elif args.action == "finish":
-            if not all((args.root, args.binary, args.target)):
-                raise ProvenanceError("finish requires independent build identities")
-            finish(args.receipt, args.root.resolve(strict=True), args.binary.absolute(), args.target)
-        else:
-            if not all((args.root, args.binary, args.target, args.expected_run_id)):
-                raise ProvenanceError("verify requires explicit expected identities")
-            verify(read_json(args.receipt), args.root.resolve(strict=True), args.binary.absolute(),
-                   require_clean=True, target=args.target, run_id=args.expected_run_id)
+        return run_action(args, remainder)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         print("build_provenance=failed", file=__import__("sys").stderr)
         return 1
-    return 0
 
 
 if __name__ == "__main__":
