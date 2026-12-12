@@ -1,5 +1,12 @@
 PYTHON ?= python3
 
+# Freeze command-line values before the first $(shell) call constructs its
+# environment; otherwise their recursive Make syntax can execute during parse.
+override TRAEFIK_BIN := $(value TRAEFIK_BIN)
+override TRAEFIK_ENGINE_SOCKET_PARENT := $(value TRAEFIK_ENGINE_SOCKET_PARENT)
+override TRAEFIK_ENGINE_SOCKET_TEST_PARENT := $(value TRAEFIK_ENGINE_SOCKET_TEST_PARENT)
+override PYTHON := $(value PYTHON)
+
 # BUILD_ROOT is supplied by direct callers and the lifecycle runner. Freeze it
 # before export so a command-line value cannot retain active Make syntax.
 override BUILD_ROOT := $(value BUILD_ROOT)
@@ -30,6 +37,10 @@ export PYTHONPATH := $(TEST_ROOT):$(TEST_ROOT)/connector_suite
 export PYTHONSAFEPATH := 1
 export PYTHONNOUSERSITE := 1
 ACTIVE_TEST_RUNNER = $(PYTHON) -P -m modsecurity_test_framework.connector
+# Keep the public Framework runner signature while transporting the actual
+# interpreter through its literal exported value. Scope the safe recipe form
+# to every caller and keep it out of prerequisites and recursive Make inputs.
+check-config runtime-smoke runtime-smoke-traefik-native test-engine-service: private override ACTIVE_TEST_RUNNER = "$${PYTHON}" -P -m modsecurity_test_framework.connector
 
 # Shared read-only host-runtime gate. These snapshots are exported to the
 # recursive root make; the recipe itself contains no caller-controlled shell
@@ -124,10 +135,6 @@ runtime-smoke-traefik: runtime-smoke
 # It proves the pinned Traefik host selects the local plugin and its private
 # persistent UDS Common/libmodsecurity engine. It remains non-promoted targeted
 # evidence rather than a capability declaration.
-override TRAEFIK_BIN := $(value TRAEFIK_BIN)
-override TRAEFIK_ENGINE_SOCKET_PARENT := $(value TRAEFIK_ENGINE_SOCKET_PARENT)
-override TRAEFIK_ENGINE_SOCKET_TEST_PARENT := $(value TRAEFIK_ENGINE_SOCKET_TEST_PARENT)
-override PYTHON := $(value PYTHON)
 export BUILD_ROOT MODSECURITY_INCLUDE_DIR MODSECURITY_LIB_DIR MODSECURITY_PREFIX
 export TRAEFIK_BIN TRAEFIK_NATIVE_RUNTIME_ROOT TRAEFIK_ENGINE_SOCKET_PARENT TRAEFIK_ENGINE_SOCKET_TEST_PARENT PYTHON
 runtime-smoke-traefik-native:

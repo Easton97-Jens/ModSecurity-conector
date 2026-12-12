@@ -30,13 +30,13 @@ static const char *traefik_response_companion_socket_path(void)
 }
 
 static int traefik_handoff_response_companion(
-    const msconnector_runtime *runtime,
-    msconnector_runtime_transaction *transaction,
-    void *userdata,
-    char response_handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE],
-    msconnector_error *error)
+    const msconnector_runtime_response_companion_handoff *handoff)
 {
-    msconnector_traefik_forwardauth_response_companion *companion = userdata;
+    const msconnector_runtime *runtime = handoff->runtime;
+    msconnector_runtime_transaction *transaction = handoff->transaction;
+    char *response_handle = handoff->response_handle;
+    msconnector_error *error = handoff->error;
+    msconnector_traefik_forwardauth_response_companion *companion = handoff->userdata;
     const size_t configured_timeout =
         msconnector_runtime_late_intervention_timeout_ms(runtime);
 
@@ -167,6 +167,14 @@ static int traefik_check_profile_before_provenance(int argc, char **argv,
     return admitted;
 }
 
+static int traefik_complete_binding(
+    const msconnector_http_authorization_completion *completion)
+{
+    return msconnector_traefik_provenance_complete(completion->userdata,
+        completion->request, completion->reply_status, completion->response_handle,
+        completion->error);
+}
+
 int main(int argc, char **argv)
 {
     msconnector_http_authorization_profile profile = traefik_forwardauth_profile;
@@ -177,7 +185,7 @@ int main(int argc, char **argv)
     static const msconnector_http_authorization_trusted_binding binding = {
         msconnector_traefik_provenance_claim, NULL,
         MSCONNECTOR_TRAEFIK_PROVENANCE_HEADER,
-        msconnector_traefik_provenance_complete
+        traefik_complete_binding
     };
 
     profile.transaction_profile = msconnector_profile_registry_find(

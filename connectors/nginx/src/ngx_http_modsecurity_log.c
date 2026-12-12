@@ -148,6 +148,68 @@ ngx_http_modsecurity_logging_failure(ngx_http_request_t *r,
     return NGX_ERROR;
 }
 
+/* Record the actual unfinished host read before Common finish classifies a
+ * missing EOS as a phase-sequence error. Host receive timeout is distinct from
+ * the native engine-call timeout handled by the phase budget. */
+static void
+ngx_http_modsecurity_log_request_body_transport(ngx_http_modsecurity_ctx_t *ctx)
+{
+    ngx_http_request_t *r = ctx->r;
+    const ngx_http_modsecurity_conf_t *mcf = ctx->lifetime.conf;
+    ngx_http_modsecurity_event_request_metadata_t metadata;
+    msconnector_event event;
+    ngx_uint_t host_status;
+    int timed_out;
+
+    if (!ctx->contract_initialized || !ctx->body_requested ||
+        ctx->request_body_processed || r->request_body == NULL ||
+        r->request_body->rest <= 0 || r->connection->read == NULL ||
+        ctx->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE) {
+        return;
+    }
+    host_status = r->err_status ? r->err_status : r->headers_out.status;
+    timed_out = r->connection->timedout || r->connection->read->timedout;
+    if (!((timed_out && host_status == NGX_HTTP_REQUEST_TIME_OUT) ||
+          ((r->connection->error || r->connection->read->eof) &&
+           host_status == NGX_HTTP_BAD_REQUEST))) {
+        return;
+    }
+    if (msconnector_transaction_contract_cancel(&ctx->contract, 0, 0U) !=
+        MSCONNECTOR_TRANSACTION_TRANSITION_OK) {
+        return;
+    }
+    if (mcf == NULL || mcf->phase4_log_file == NULL ||
+        mcf->phase4_log_file->fd == NGX_INVALID_FILE) {
+        return;
+    }
+    metadata = ngx_http_modsecurity_event_request_metadata(r);
+    msconnector_event_init(&event);
+    event.meta.event = "client_cancelled";
+    event.meta.message_id = "MSCONN_REQUEST_BODY_CANCELLED";
+    event.meta.message = "Native host request body read ended before EOS.";
+    event.meta.connector = "nginx";
+    event.meta.integration_mode = "native-nginx-http-module";
+    event.meta.transaction_id = (const char *)ctx->event_transaction_id.data;
+    event.decision.phase = MSCONNECTOR_PHASE_REQUEST_BODY;
+    event.decision.status = MSCONNECTOR_STATUS_ERROR;
+    event.decision.reason = timed_out ? "host_request_body_timeout" : "host_request_body_disconnect";
+    event.http.http_status = (int)host_status;
+    event.http.transport_result = timed_out ? "timeout" : "client_disconnected";
+    event.flags.timeout_stage = timed_out ? "request_body" : NULL;
+    event.flags.client_disconnected = !timed_out;
+    event.flags.cancelled = 1;
+    event.flags.body_started = ctx->request_body_bytes_seen > 0U;
+    event.flags.eos_seen = 0;
+    event.request.method = metadata.method;
+    event.request.uri = metadata.uri;
+    event.body.content_type = metadata.content_type;
+    event.body.bytes_seen = ctx->request_body_bytes_seen;
+    event.body.bytes_inspected = ctx->request_body_bytes_seen;
+    (void)ngx_http_modsecurity_write_event_jsonl(r, mcf, &event,
+        "modsecurity request transport event serialization failed",
+        "modsecurity request transport log write failed");
+}
+
 ngx_int_t
 ngx_http_modsecurity_log_context(ngx_http_modsecurity_ctx_t *ctx)
 {
@@ -174,6 +236,7 @@ ngx_http_modsecurity_log_context(ngx_http_modsecurity_ctx_t *ctx)
             MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR,
             "ModSecurity: native logging transaction is unavailable");
     }
+    ngx_http_modsecurity_log_request_body_transport(ctx);
     if (ctx->contract_initialized &&
         msconnector_transaction_contract_finish(&ctx->contract, 0U) !=
             MSCONNECTOR_TRANSACTION_TRANSITION_OK) {

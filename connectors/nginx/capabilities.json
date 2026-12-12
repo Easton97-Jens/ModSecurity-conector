@@ -68,8 +68,8 @@
       "reason": "The bounded native response-body filter is wired to invoke Phase 4, but no current canonical real-host run proves that Phase-4 rule 1100301 was evaluated."
     },
     "phase4_pre_commit_deny": {
-      "state": "not_implemented",
-      "reason": "The native Phase-4 decision runs in the NGINX body filter after the response-header path; this connector has no demonstrated pre-commit response-body decision point, so a visible Phase-4 HTTP 403 must not be claimed."
+      "state": "implemented_not_asserted",
+      "reason": "Safe and Strict evaluate P4 before output for local responses up to 64 KiB with a complete first main-request body chain."
     },
     "late_intervention": {
       "state": "implemented_not_asserted",
@@ -132,8 +132,8 @@
       "reason": "The native filters retain response status and commitment state, but no canonical transport run has recorded it."
     },
     "request_body_incremental_ingest": {
-      "state": "not_implemented",
-      "reason": "The native request-body callback begins after NGINX has collected the host request body; it is not a real incremental host-ingestion path."
+      "state": "implemented_not_asserted",
+      "reason": "Fresh main-request reads deliver decoded native buffers to libModSecurity before NGINX retains the complete body."
     },
     "response_body_incremental_ingest": {
       "state": "implemented_not_asserted",
@@ -148,12 +148,12 @@
       "reason": "ModSecurity selects response MIME inspection through SecResponseBodyMimeType and SecResponseBodyAccess; there is no connector-owned MIME allowlist. NGINX offers response bytes through the bounded P4 path in off, safe, and strict modes. Real-host coverage of engine MIME selection is pending."
     },
     "header_limits": {
-      "state": "not_implemented",
-      "reason": "No canonical NGINX connector path asserts the shared header-limit behavior in the full-lifecycle catalog."
+      "state": "implemented_not_asserted",
+      "reason": "Native HTTP/1 parsing and connector header limits have dedicated count and byte boundary runners."
     },
     "request_body_limits": {
-      "state": "not_implemented",
-      "reason": "libModSecurity exclusively owns request body limits and actions; the connector passes complete chunks and preserves native outcomes. Fresh host evidence is required."
+      "state": "implemented_not_asserted",
+      "reason": "Native P2 passes decoded bytes to libModSecurity. Dedicated cases cover at-limit, reject and partial retention."
     },
     "response_body_limits": {
       "state": "implemented_not_asserted",
@@ -180,8 +180,8 @@
       "reason": "No canonical sequential-request keep-alive run is attached to the native module."
     },
     "parallel_requests": {
-      "state": "not_implemented",
-      "reason": "The canonical parallel full-lifecycle isolation evidence path is not implemented for this connector."
+      "state": "implemented_not_asserted",
+      "reason": "Native H1 parallel runners exercise overlapping requests with independent transaction identities, events and cleanup."
     },
     "http2": {
       "state": "configured_not_exercised",
@@ -248,12 +248,12 @@
       "reason": "No negotiated HTTP/2 or HTTP/3 no-full-buffer proof is implemented."
     },
     "client_abort": {
-      "state": "not_implemented",
-      "reason": "No native NGINX client-abort cleanup case currently records the canonical transport metadata."
+      "state": "implemented_not_asserted",
+      "reason": "Native H1 runners exercise client interruption at request-body and response boundaries and bind it to connector cleanup."
     },
     "upstream_abort": {
-      "state": "not_implemented",
-      "reason": "No native NGINX upstream-abort cleanup case currently records the canonical transport metadata."
+      "state": "implemented_not_asserted",
+      "reason": "Native H1 runners exercise upstream EOF, reset and read timeout before or after response headers and retain the actual wire outcome."
     },
     "response_body_decompression": {
       "state": "not_implemented",

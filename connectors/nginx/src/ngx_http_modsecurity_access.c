@@ -788,6 +788,15 @@ ngx_http_modsecurity_request_body_start(ngx_http_request_t *r,
     ngx_int_t rc;
 
     (void)mcf;
+    /* A body collected by another native owner is inspected through the
+     * existing retained-body path. A fresh read owns decoded ingress. */
+    if (r == r->main && r->request_body == NULL) {
+        if (ngx_http_modsecurity_contract_begin(ctx,
+                MSCONNECTOR_PHASE_REQUEST_BODY) != NGX_OK) {
+            return NGX_HTTP_INTERNAL_SERVER_ERROR;
+        }
+        ctx->request_body_ingress = 1;
+    }
     ctx->body_requested = 1;
     dd("asking for the request body, if any. Count: %d", r->main->count);
     r->request_body_in_single_buf = 1;
@@ -938,6 +947,105 @@ ngx_http_modsecurity_append_request_chunk(ngx_http_request_t *r,
     return NGX_OK;
 }
 
+/* Observe the decoded native buffers before NGINX saves or recycles them.
+ * The next filter retains exclusive ownership of all buffer positions. */
+static ngx_http_request_body_filter_pt ngx_http_modsecurity_next_request_body_filter;
+
+static void
+ngx_http_modsecurity_request_body_append_log_event(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    const ngx_http_modsecurity_conf_t *mcf = ctx->lifetime.conf;
+    ngx_http_modsecurity_event_request_metadata_t metadata;
+    msconnector_event event;
+    char reason[192];
+    int length;
+
+    if (mcf == NULL || mcf->phase4_log_file == NULL ||
+        mcf->phase4_log_file->fd == NGX_INVALID_FILE) {
+        return;
+    }
+    ctx->request_body_evidence.bytes_retained =
+        msc_get_request_body_length(ctx->modsec_transaction);
+    length = snprintf(reason, sizeof(reason),
+        "engine_retained_bytes=%zu;append_calls=%llu;host_body_complete=%d",
+        ctx->request_body_evidence.bytes_retained,
+        (unsigned long long)ctx->request_body_evidence.append_calls,
+        r->request_body != NULL && r->request_body->rest == 0 ? 1 : 0);
+    if (length < 0 || (size_t)length >= sizeof(reason)) {
+        return;
+    }
+    metadata = ngx_http_modsecurity_event_request_metadata(r);
+    msconnector_event_init(&event);
+    event.meta.event = "request_body_append";
+    event.meta.message_id = "MSCONN_PHASE2_APPEND";
+    event.meta.message = "Native decoded request body bytes appended to ModSecurity.";
+    event.meta.connector = "nginx";
+    event.meta.integration_mode = "native-nginx-http-module";
+    event.meta.transaction_id = (const char *)ctx->event_transaction_id.data;
+    event.decision.phase = MSCONNECTOR_PHASE_REQUEST_BODY;
+    event.decision.status = MSCONNECTOR_STATUS_OK;
+    event.decision.reason = reason;
+    event.http.transport_result = "not_observable";
+    event.request.method = metadata.method;
+    event.request.uri = metadata.uri;
+    event.body.content_type = metadata.content_type;
+    event.body.bytes_seen = ctx->request_body_bytes_seen;
+    event.body.bytes_inspected = ctx->request_body_bytes_seen;
+    event.flags.body_started = ctx->request_body_bytes_seen > 0U;
+    (void)ngx_http_modsecurity_write_event_jsonl(r, mcf, &event,
+        "modsecurity request append event serialization failed",
+        "modsecurity request append log write failed");
+}
+
+static ngx_int_t
+ngx_http_modsecurity_request_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
+{
+    ngx_http_modsecurity_ctx_t *ctx;
+    ngx_int_t rc;
+
+    ctx = r == r->main ? ngx_http_modsecurity_get_module_ctx(r) : NULL;
+    if (ctx != NULL && ctx->r == r && ctx->request_body_ingress &&
+        ctx->body_requested && !ctx->request_body_processed &&
+        !ctx->logged && !ctx->contract.cleanup_started) {
+        if (ctx->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE) {
+            return NGX_HTTP_INTERNAL_SERVER_ERROR;
+        }
+        for (ngx_chain_t *cl = in; cl != NULL; cl = cl->next) {
+            if (cl->buf == NULL) {
+                return NGX_HTTP_INTERNAL_SERVER_ERROR;
+            }
+            if (ngx_buf_special(cl->buf)) {
+                continue;
+            }
+            if (!ngx_buf_in_memory(cl->buf) || cl->buf->pos == NULL ||
+                cl->buf->last == NULL || cl->buf->last < cl->buf->pos) {
+                (void)msconnector_transaction_contract_fail(&ctx->contract,
+                    MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR, 0U);
+                return NGX_HTTP_INTERNAL_SERVER_ERROR;
+            }
+            if (cl->buf->last == cl->buf->pos) {
+                continue;
+            }
+            rc = ngx_http_modsecurity_append_request_chunk(r, ctx,
+                cl->buf->pos, (size_t)(cl->buf->last - cl->buf->pos));
+            if (rc != NGX_OK) {
+                return rc;
+            }
+            ngx_http_modsecurity_request_body_append_log_event(r, ctx);
+        }
+    }
+    return ngx_http_modsecurity_next_request_body_filter(r, in);
+}
+
+ngx_int_t
+ngx_http_modsecurity_request_body_filter_init(void)
+{
+    ngx_http_modsecurity_next_request_body_filter = ngx_http_top_request_body_filter;
+    ngx_http_top_request_body_filter = ngx_http_modsecurity_request_body_filter;
+    return NGX_OK;
+}
+
 static ngx_int_t
 ngx_http_modsecurity_append_request_body(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx, const ngx_http_modsecurity_conf_t *mcf)
@@ -1044,7 +1152,10 @@ ngx_http_modsecurity_inspect_request_body(ngx_http_request_t *r,
             "ModSecurity: invalid canonical P2 transition");
         return NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
-    if (r->request_body != NULL && r->request_body->temp_file != NULL) {
+    if (ctx->request_body_ingress) {
+        /* Every core-decoded ingress buffer has already reached the engine.
+         * Retained host memory or temp-file copies must not be appended again. */
+    } else if (r->request_body != NULL && r->request_body->temp_file != NULL) {
         /* Feed the validated host descriptor incrementally through the same
          * append and intervention path used for in-memory request chunks. */
         rc = ngx_http_modsecurity_inspect_request_body_file(r, ctx, mcf);

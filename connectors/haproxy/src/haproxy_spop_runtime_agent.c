@@ -7,6 +7,8 @@
  * else: it uses the definitions of the parts before it.
  */
 
+#include "haproxy_spop_runtime_internal.h"
+
 static FILE *open_private_event_stream(const char *path)
 {
     int fd = -1;
@@ -360,7 +362,7 @@ static int initialize_native_response_companion(
     return 0;
 }
 
-static int run_agent_server(const agent_config *config) {
+int run_agent_server(const agent_config *config) {
     int listen_fd = -1;
     unsigned int bound_port;
     FILE *log = 0;
