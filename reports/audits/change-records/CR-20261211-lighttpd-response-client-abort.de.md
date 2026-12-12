@@ -87,8 +87,14 @@ Frist- und Vorranglogik überprüfbar bleiben.
   die beiden gezielten Reset-/Halbschlusstests bestanden (2/2). Das private
   Stock-Modul bestand erneut 77/77 in 66,643 Sekunden ohne Skip; die getrennte
   Service-UID-Methode bestand 1/1 in 6,361 Sekunden. Das kurzlebige `/run`-
-  Fixture wurde entfernt, Port 8080 war danach frei. Für diese Quelländerung
-  ist eine neue SonarCloud-Analyse am neuen Head erforderlich.
+  Fixture wurde entfernt, Port 8080 war danach frei.
+- Die korrigierte Quelle auf PR-Head `1e4f08c2` bestand das SonarCloud-
+  Haupt-Quality-Gate mit null neuen Issues und null offenen Hotspots. Nach
+  dem Abgleich mit Parent-Master und dessen Framework-Pin `b24dbe79`
+  bestanden der strenge C17-Sidecar-Build und das Stock-Modul erneut:
+  77 Methoden bestanden, eine Service-UID-Methode wurde in dieser privaten
+  Testumgebung übersprungen. Diese Methode hatte auf der früheren exakten
+  Quellrevision wie oben dokumentiert getrennt bestanden.
 
 ## Security-Auswirkung
 

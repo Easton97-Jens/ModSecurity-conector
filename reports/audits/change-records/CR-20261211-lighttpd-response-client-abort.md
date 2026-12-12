@@ -80,7 +80,12 @@ reviewable.
   The repeated private-root module passed 77/77 in 66.643 seconds without
   skips; the separate service-UID method passed 1/1 in 6.361 seconds. The
   short-lived `/run` fixture was removed and port 8080 was free afterward.
-  This source update still requires a fresh SonarCloud analysis on its new head.
+- The corrected source on PR head `1e4f08c2` passed the SonarCloud main
+  Quality Gate with zero new issues and zero open hotspots. After synchronizing
+  with Parent master and its Framework pin `b24dbe79`, the strict C17 sidecar
+  build and the Stock module passed again: 77 methods passed, one service-UID
+  method was skipped in this private test environment. That method had passed
+  separately on the earlier exact source revision as recorded above.
 
 ## Security impact
 
