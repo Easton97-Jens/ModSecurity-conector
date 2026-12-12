@@ -188,24 +188,15 @@ $(SPOA_STARTER_BIN): src/haproxy_spoa_main.c src/haproxy_spoa_agent_starter.c sr
 		src/haproxy_spoa_main.c src/haproxy_spoa_agent_starter.c "$(COMMON_SRC)/intervention.c" "$(COMMON_SRC)/block_statuses.c" "$(COMMON_SRC)/http_status.c" \
 		-o "$@"
 
-# The SPOP runtime is one translation unit; these private parts are
-# included by haproxy_spop_diagnostic_runtime.c in this order.
-SPOP_RUNTIME_PARTS := \
-	src/haproxy_spop_runtime_types.h \
-	src/haproxy_spop_runtime_support.h \
-	src/haproxy_spop_runtime_wire.h \
-	src/haproxy_spop_runtime_notify.h \
-	src/haproxy_spop_runtime_frames.h \
-	src/haproxy_spop_runtime_config.h \
-	src/haproxy_spop_runtime_decision_log.h \
-	src/haproxy_spop_runtime_transactions.h \
-	src/haproxy_spop_runtime_production.h \
-	src/haproxy_spop_runtime_owner_queue.h \
-	src/haproxy_spop_runtime_native_bridge.h \
-	src/haproxy_spop_runtime_connections.h \
-	src/haproxy_spop_runtime_agent.h
+# The SPOP runtime is compiled as separate modules. They share only the
+# private interface haproxy_spop_runtime_internal.h and the wire and state
+# types in haproxy_spop_runtime_types.h. SPOP_RUNTIME_SOURCES lists the main
+# file first, then the modules in the order of the former single translation
+# unit. The Framework reads this list.
+SPOP_RUNTIME_HEADERS := src/haproxy_spop_runtime_internal.h src/haproxy_spop_runtime_types.h
+SPOP_RUNTIME_SOURCES := src/haproxy_spop_diagnostic_runtime.c src/haproxy_spop_runtime_support.c src/haproxy_spop_runtime_wire.c src/haproxy_spop_runtime_notify.c src/haproxy_spop_runtime_frames.c src/haproxy_spop_runtime_config.c src/haproxy_spop_runtime_decision_log.c src/haproxy_spop_runtime_transactions.c src/haproxy_spop_runtime_production.c src/haproxy_spop_runtime_owner_queue.c src/haproxy_spop_runtime_native_bridge.c src/haproxy_spop_runtime_connections.c src/haproxy_spop_runtime_agent.c
 
-$(SPOA_RUNTIME_BIN): FORCE src/haproxy_spop_diagnostic_runtime.c $(SPOP_RUNTIME_PARTS) src/haproxy_modsecurity_binding.c src/haproxy_modsecurity_binding.h src/haproxy_modsecurity_mapper.c src/haproxy_modsecurity_mapper.h $(COMMON_SDK_SRCS) $(RESPONSE_COMPANION_SRCS) $(MODSECURITY_BINDING_BIN)
+$(SPOA_RUNTIME_BIN): FORCE $(SPOP_RUNTIME_SOURCES) $(SPOP_RUNTIME_HEADERS) src/haproxy_modsecurity_binding.c src/haproxy_modsecurity_binding.h src/haproxy_modsecurity_mapper.c src/haproxy_modsecurity_mapper.h $(COMMON_SDK_SRCS) $(RESPONSE_COMPANION_SRCS) $(MODSECURITY_BINDING_BIN)
 	@set -eu; \
 	mkdir -p "$(HAPROXY_SPOA_RUNTIME_DIR)"; \
 	. "$(HAPROXY_MODSECURITY_BINDING_DIR)/paths.env"; \
@@ -213,10 +204,15 @@ $(SPOA_RUNTIME_BIN): FORCE src/haproxy_spop_diagnostic_runtime.c $(SPOP_RUNTIME_
 		echo "FAIL: HAProxy ModSecurity binding source did not compile for diagnostic SPOP runtime" >&2; \
 		exit 1; \
 	}; \
-	$(CC) $(CPPFLAGS) $(CFLAGS) -I"$$MODSECURITY_INCLUDE_DIR" $(COMMON_CPPFLAGS) -I"$(REPO_ROOT)/common/runtime" -Isrc -c src/haproxy_spop_diagnostic_runtime.c -o "$(HAPROXY_SPOA_RUNTIME_DIR)/haproxy_spop_diagnostic_runtime.o" || { \
-		echo "FAIL: HAProxy ModSecurity SPOA runtime source did not compile" >&2; \
-		exit 1; \
-	}; \
+	runtime_objects=""; \
+	for src in $(SPOP_RUNTIME_SOURCES); do \
+		obj="$(HAPROXY_SPOA_RUNTIME_DIR)/$$(basename "$$src" .c).o"; \
+		$(CC) $(CPPFLAGS) $(CFLAGS) -I"$$MODSECURITY_INCLUDE_DIR" $(COMMON_CPPFLAGS) -I"$(REPO_ROOT)/common/runtime" -Isrc -c "$$src" -o "$$obj" || { \
+			echo "FAIL: HAProxy ModSecurity SPOA runtime source did not compile: $$src" >&2; \
+			exit 1; \
+		}; \
+		runtime_objects="$$runtime_objects $$obj"; \
+	done; \
 	common_objects=""; \
 	for src in src/haproxy_modsecurity_mapper.c $(COMMON_SDK_SRCS) $(RESPONSE_COMPANION_SRCS); do \
 		obj="$(HAPROXY_SPOA_RUNTIME_DIR)/$$(printf '%s' "$$src" | tr '/.' '__').o"; \
@@ -226,7 +222,7 @@ $(SPOA_RUNTIME_BIN): FORCE src/haproxy_spop_diagnostic_runtime.c $(SPOP_RUNTIME_
 		}; \
 		common_objects="$$common_objects $$obj"; \
 	done; \
-	$(CXX) $(LDFLAGS) "$(HAPROXY_SPOA_RUNTIME_DIR)/haproxy_spop_diagnostic_runtime.o" "$(HAPROXY_SPOA_RUNTIME_DIR)/haproxy_modsecurity_binding.o" $$common_objects "$$MODSECURITY_LIBRARY" -Wl,-rpath,"$$MODSECURITY_LIB_DIR" $(LDLIBS) -o "$@" || { \
+	$(CXX) $(LDFLAGS) $$runtime_objects "$(HAPROXY_SPOA_RUNTIME_DIR)/haproxy_modsecurity_binding.o" $$common_objects "$$MODSECURITY_LIBRARY" -Wl,-rpath,"$$MODSECURITY_LIB_DIR" $(LDLIBS) -o "$@" || { \
 		echo "FAIL: HAProxy ModSecurity SPOA runtime did not link with libmodsecurity" >&2; \
 		exit 1; \
 	}

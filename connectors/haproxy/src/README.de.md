@@ -41,26 +41,33 @@ Weitere Harnesses und Fixtures gehören zum Framework unter
 Response-Companion bleiben getrennte Laufzeitprofile. Quellcode, Kompilierung
 und lokale Selbsttests allein belegen weder Host-Lifecycle noch Response-Body.
 
-## Teile der SPOP-Runtime
+## Module der SPOP-Runtime
 
-`haproxy_spop_diagnostic_runtime.c` ist eine Übersetzungseinheit. Die Datei
-enthält die Includes und die Kommandozeile und bindet dreizehn private Teile in
-fester Reihenfolge ein. Jeder Teil darf die Definitionen der Teile davor
-nutzen, deshalb bleiben seine Funktionen `static`. Teile nicht aus anderen
-Dateien einbinden.
+Die SPOP-Runtime wird als einzelne Module kompiliert.
+`haproxy_spop_diagnostic_runtime.c` enthält die Kommandozeile und `main`.
+Zwölf Module enthalten den Rest. Alle binden den privaten Header
+`haproxy_spop_runtime_internal.h` ein, der die gemeinsam genutzten Makros,
+Typen, Funktionen und Zustände deklariert. Alles andere bleibt im Modul
+`static`. Produktcode außerhalb der Runtime bindet weder die privaten Header
+noch ein Modul ein; nur Tests nutzen die private Schnittstelle.
 
-| Teil | Inhalt |
+Die Makefile-Variable `SPOP_RUNTIME_SOURCES` nennt zuerst die Hauptdatei und
+dann jedes Modul einmal. Das Framework liest diese Liste; ein neues Modul
+gehört deshalb dort hinein.
+
+| Datei | Inhalt |
 | --- | --- |
+| `haproxy_spop_runtime_internal.h` | Private Schnittstelle: gemeinsame Makros, Typen, Funktionsprototypen und Zustände |
 | `haproxy_spop_runtime_types.h` | SPOP-Konstanten, Runtime-Grenzen und gemeinsame Zustandstypen |
-| `haproxy_spop_runtime_support.h` | Signale, serialisierte Logzeilen, private Dateien und Socket-I/O mit Deadline |
-| `haproxy_spop_runtime_wire.h` | Varint- und Typed-Data-Kodierung und -Dekodierung |
-| `haproxy_spop_runtime_notify.h` | NOTIFY-Anfragemodell und Argument-Parser |
-| `haproxy_spop_runtime_frames.h` | ACK-set-var-Payloads, HELLO-Aushandlung, Frames senden und empfangen |
-| `haproxy_spop_runtime_config.h` | Agent-Konfiguration: Defaults, Schlüssel und Laden der Datei |
-| `haproxy_spop_runtime_decision_log.h` | JSON-Decision-Log und Phase-4-Common-Events |
-| `haproxy_spop_runtime_transactions.h` | Peer-Grenzen, Transaktions-Cache und NOTIFY-Fehlerergebnisse |
-| `haproxy_spop_runtime_production.h` | Produktive NOTIFY-Verarbeitung und Annahme von Owner-Tasks |
-| `haproxy_spop_runtime_owner_queue.h` | Nativer Owner-Thread und seine begrenzte Task-Queue |
-| `haproxy_spop_runtime_native_bridge.h` | Brücke von Owner-Tasks zur nativen ModSecurity-Entscheidung |
-| `haproxy_spop_runtime_connections.h` | Legacy-Auswertung, NOTIFY-Verteilung, Verbindungs-Worker und Accept-Loop |
-| `haproxy_spop_runtime_agent.h` | Agent-Logs, Engine-Start und begrenzter Abbau der Runtime |
+| `haproxy_spop_runtime_support.c` | Signale, serialisierte Logzeilen, private Dateien und Socket-I/O mit Deadline |
+| `haproxy_spop_runtime_wire.c` | Varint- und Typed-Data-Kodierung und -Dekodierung |
+| `haproxy_spop_runtime_notify.c` | NOTIFY-Anfragemodell und Argument-Parser |
+| `haproxy_spop_runtime_frames.c` | ACK-set-var-Payloads, HELLO-Aushandlung, Frames senden und empfangen |
+| `haproxy_spop_runtime_config.c` | Agent-Konfiguration: Defaults, Schlüssel und Laden der Datei |
+| `haproxy_spop_runtime_decision_log.c` | JSON-Decision-Log und Phase-4-Common-Events |
+| `haproxy_spop_runtime_transactions.c` | Peer-Grenzen, Transaktions-Cache und NOTIFY-Fehlerergebnisse |
+| `haproxy_spop_runtime_production.c` | Produktive NOTIFY-Verarbeitung und Annahme von Owner-Tasks |
+| `haproxy_spop_runtime_owner_queue.c` | Nativer Owner-Thread und seine begrenzte Task-Queue |
+| `haproxy_spop_runtime_native_bridge.c` | Brücke von Owner-Tasks zur nativen ModSecurity-Entscheidung |
+| `haproxy_spop_runtime_connections.c` | Legacy-Auswertung, NOTIFY-Verteilung, Verbindungs-Worker und Accept-Loop |
+| `haproxy_spop_runtime_agent.c` | Agent-Logs, Engine-Start und begrenzter Abbau der Runtime |

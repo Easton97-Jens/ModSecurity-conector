@@ -7,7 +7,8 @@
  * else: it uses the definitions of the parts before it.
  */
 
-#define SPOP_BRIDGE_MAX_HEADERS 128U
+#include "haproxy_spop_runtime_internal.h"
+
 #define SPOP_BRIDGE_HEADER_NAME_MAX (MSCONNECTOR_MAX_HEADER_NAME_LENGTH + 1U)
 #define SPOP_BRIDGE_HEADER_VALUE_MAX (MSCONNECTOR_MAX_HEADER_VALUE_LENGTH + 1U)
 
@@ -608,7 +609,7 @@ static int prepare_spop_bridge_context(
     return 0;
 }
 
-static int spop_response_companion_owner_dispatch(
+int spop_response_companion_owner_dispatch(
         void *opaque, haproxy_modsecurity_transaction *transaction,
         const haproxy_spop_response_companion_owner_command *command,
         msconnector_decision *decision, msconnector_error *error,

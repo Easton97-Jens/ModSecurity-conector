@@ -923,7 +923,7 @@ ngx_http_modsecurity_process_response_body_chain(ngx_http_request_t *r,
 /* The precommit opportunity is confined to the already available first chain.
  * Positive Content-Length bounds native file reads as well as memory spans. */
 static int
-ngx_http_modsecurity_complete_first_response_chain(ngx_http_request_t *r,
+ngx_http_modsecurity_complete_first_response_chain(const ngx_http_request_t *r,
     const ngx_chain_t *in)
 {
     off_t total = 0;

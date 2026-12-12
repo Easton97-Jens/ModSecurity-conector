@@ -7,15 +7,15 @@
  * else: it uses the definitions of the parts before it.
  */
 
-static void spop_owner_task_release(spop_owner_task *task);
+#include "haproxy_spop_runtime_internal.h"
 
-static unsigned int spop_owner_timeout_ms(unsigned int timeout_ms,
+unsigned int spop_owner_timeout_ms(unsigned int timeout_ms,
         unsigned int fallback_ms)
 {
     return timeout_ms == 0U ? fallback_ms : timeout_ms;
 }
 
-static void spop_owner_task_request_cancel(spop_owner_task *task)
+void spop_owner_task_request_cancel(spop_owner_task *task)
 {
     if (task->state == SPOP_OWNER_TASK_QUEUED ||
             task->state == SPOP_OWNER_TASK_RUNNING) {
@@ -39,7 +39,7 @@ static void spop_owner_queue_cancel_pending_locked(const spop_owner_queue *queue
     }
 }
 
-static void spop_owner_queue_request_restart(spop_owner_queue *queue)
+void spop_owner_queue_request_restart(spop_owner_queue *queue)
 {
     agent_state *state;
     int emit_event = 0;
@@ -130,7 +130,7 @@ static void *spop_owner_thread(void *opaque)
     }
 }
 
-static void spop_owner_task_release(spop_owner_task *task)
+void spop_owner_task_release(spop_owner_task *task)
 {
     void (*destroy_context)(void *);
     void *context;
@@ -159,7 +159,7 @@ static void spop_owner_task_release(spop_owner_task *task)
     free(task);
 }
 
-static int spop_owner_deadline(struct timespec *deadline, unsigned int timeout_ms)
+int spop_owner_deadline(struct timespec *deadline, unsigned int timeout_ms)
 {
     time_t seconds;
     long nanos;
@@ -181,7 +181,7 @@ static int spop_owner_deadline(struct timespec *deadline, unsigned int timeout_m
     return 0;
 }
 
-static int spop_owner_queue_init(agent_state *state)
+int spop_owner_queue_init(agent_state *state)
 {
     spop_owner_queue *queue;
 
@@ -236,7 +236,7 @@ static int spop_owner_queue_init(agent_state *state)
     return 0;
 }
 
-static void spop_owner_queue_set_listener(agent_state *state, int listener_fd)
+void spop_owner_queue_set_listener(agent_state *state, int listener_fd)
 {
     spop_owner_queue *queue;
 
@@ -249,7 +249,7 @@ static void spop_owner_queue_set_listener(agent_state *state, int listener_fd)
     pthread_mutex_unlock(&queue->lock);
 }
 
-static int spop_owner_queue_requires_restart(const agent_state *state)
+int spop_owner_queue_requires_restart(const agent_state *state)
 {
     const spop_owner_queue *queue;
     int restart_required;
@@ -266,7 +266,7 @@ static int spop_owner_queue_requires_restart(const agent_state *state)
     return restart_required;
 }
 
-static int spop_owner_queue_destroy(agent_state *state)
+int spop_owner_queue_destroy(agent_state *state)
 {
     spop_owner_queue *queue;
     struct timespec deadline;
@@ -324,7 +324,7 @@ static int spop_owner_queue_destroy(agent_state *state)
     return 0;
 }
 
-static int spop_owner_queue_submit(
+int spop_owner_queue_submit(
         agent_state *state,
         void (*run)(void *context),
         void *context,

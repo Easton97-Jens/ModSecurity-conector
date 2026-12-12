@@ -8,6 +8,14 @@ PYTHON_ENV_AUTO ?= $(if $(filter true,$(CI) $(GITHUB_ACTIONS)),0,1)
 PYTHON_ENV_ROOT ?=
 PYTHON_BASE ?=
 PYTHON ?= $(if $(filter 1,$(PYTHON_ENV_AUTO)),$(CONNECTOR_ROOT)/.venv/bin/python,$(if $(wildcard .venv/bin/python),.venv/bin/python,python3))
+# Freeze caller-provided Make syntax before variable expansion or the revision
+# query builds a shell environment. Keep the repository default evaluable.
+ifneq ($(origin PYTHON),file)
+override PYTHON := $(value PYTHON)
+endif
+# Snapshot the resolved interpreter before target-local recipe quoting.
+override PYTHON_EXEC := $(PYTHON)
+export PYTHON_EXEC
 PYTHON_ENV_MANAGED := $(and $(filter 1,$(PYTHON_ENV_AUTO)),$(filter $(CONNECTOR_ROOT)/.venv/bin/python,$(abspath $(PYTHON))))
 PYTHON_ENV_HELPER = $(or $(PYTHON_BASE),python3) -P "$(CONNECTOR_ROOT)/ci/tools/ensure-python-env.py" $(if $(PYTHON_BASE),--base "$(PYTHON_BASE)")
 # Local runs install the locked release and Go security tools at run time into
@@ -20,7 +28,7 @@ TEST_ROOT := $(FRAMEWORK_ROOT)
 CONNECTOR_TEST_PROFILE ?= h1
 CONNECTOR_TEST_OUTPUT_ROOT ?= $(if $(RUNNER_TEMP),$(RUNNER_TEMP),$(TMP_ROOT))
 # GNU make forwards caller-provided RUNNER_TEMP. Leave it unset for TMPDIR-only callers.
-export CONNECTOR_ROOT CONNECTOR_REVISION FRAMEWORK_ROOT TEST_ROOT
+export CONNECTOR_ROOT CONNECTOR_REVISION FRAMEWORK_ROOT TEST_ROOT PYTHON
 export CONNECTOR_TEST_PROFILE CONNECTOR_TEST_OUTPUT_ROOT
 export NATIVE_TEST_TARGET NATIVE_TEST_MODE NATIVE_TEST_RULES_FILE TRAEFIK_ENGINE_SOCKET_TEST_PARENT GO_TEST_MODULE
 export PYTHONPATH := $(TEST_ROOT):$(TEST_ROOT)/connector_suite
@@ -32,6 +40,9 @@ Makefile: ;
 # the run-private security tools.
 FORCE: python-env security-tools-auto
 framework-native-selftest framework-go-test: python-env
+# Preserve the pinned Framework delegation spelling while keeping caller text
+# out of shell syntax. Private prevents this recipe form reaching prerequisites.
+framework-native-selftest framework-go-test: private override PYTHON := "$${PYTHON_EXEC}"
 
 # Explicit request: strict. Automatic step: a tool that cannot be installed is
 # reported, and only the checks that need it fail with their own message.
