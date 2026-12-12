@@ -1,14 +1,14 @@
 # Fehlerdiagnostik der Autorisierungs-Callbacks isolieren
 
-**Sprache** | [English](CR-20261212-authorization-callback-context.md)
+**Sprache:** [English](CR-20261212-authorization-callback-context.md) | Deutsch
 
 ## Identität
 
 | Feld | Wert |
 | --- | --- |
 | Change-ID | CR-20261212-authorization-callback-context |
-| UTC-Datum | 2026-12-12 |
-| Parent-Basisrevision | `ed597c8951ef8b2c5ee2be06ebd717758f664720` |
+| Datum (UTC) | 2026-12-12 |
+| Basis-Revision | `ed597c8951ef8b2c5ee2be06ebd717758f664720` |
 
 ## Motivation und Problemstellung
 

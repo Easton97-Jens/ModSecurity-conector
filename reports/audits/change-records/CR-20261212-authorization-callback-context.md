@@ -1,14 +1,14 @@
 # Isolate authorization callback diagnostics
 
-**Language** | [Deutsch](CR-20261212-authorization-callback-context.de.md)
+**Language:** English | [Deutsch](CR-20261212-authorization-callback-context.de.md)
 
 ## Identity
 
 | Field | Value |
 | --- | --- |
 | Change ID | CR-20261212-authorization-callback-context |
-| UTC date | 2026-12-12 |
-| Parent base revision | `ed597c8951ef8b2c5ee2be06ebd717758f664720` |
+| Date (UTC) | 2026-12-12 |
+| Base revision | `ed597c8951ef8b2c5ee2be06ebd717758f664720` |
 
 ## Motivation and problem statement
 
