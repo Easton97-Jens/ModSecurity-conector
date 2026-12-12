@@ -103,6 +103,14 @@ terminalen Fehlerklassen. Erreicht eine Fehlerantwort den Client, erfasst die
 Common Runtime diese tatsächliche HTTP-Hostaktion; erreicht sie ihn nicht,
 erfasst sie stattdessen einen Connection-Abort.
 
+Während der Wartezeit auf die Upstream-Verbindung oder -Antwort beobachtet der
+Sidecar auch Client-Socketfehler. Ein bestätigter Client-Reset beendet den
+Austausch und schließt den Upstream, ohne die Austausch-Deadline abzuwarten;
+die Klassifikation als Client-Cancel bleibt erhalten. Ein Client, der nur
+seine Senderichtung schließt, kann weiterhin die vollständige Response
+empfangen. Ein Abbruch allein begründet kein Response-EOS und löst keinen
+P4-Abschluss aus.
+
 Der Sidecar bildet Response-Header ab und schreibt sie vor dem Body. Danach
 liest er jeweils einen begrenzten Response-Chunk, hängt ihn genau einmal an
 Common/libModSecurity an und schreibt ihn an den Client, bevor der nächste
