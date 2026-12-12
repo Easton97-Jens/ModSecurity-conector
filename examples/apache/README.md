@@ -53,8 +53,10 @@ evaluation through `SecRuleEngine Off`.
 
 [rules/request-only.conf](rules/request-only.conf) enables request inspection.
 [rules/p1-p4-safe.conf](rules/p1-p4-safe.conf) adds response inspection and local
-illustration rule `9002801`. Apache appends each data bucket to the engine,
-forwards it, and resolves the final body decision at EOS. After response
+illustration rule `9002801`. Apache appends each data bucket to the engine
+and forwards nonterminal brigades immediately. If the current brigade contains
+EOS before commitment, Apache finishes P4 before forwarding any of its data.
+The connector retains no response brigades across filter calls. After response
 commitment, Safe records a disruptive result as `log_only` and continues.
 
 ## Strict profile boundary <a id="strict-profile-boundary"></a>
