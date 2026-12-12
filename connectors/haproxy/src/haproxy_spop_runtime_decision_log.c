@@ -7,6 +7,8 @@
  * else: it uses the definitions of the parts before it.
  */
 
+#include "haproxy_spop_runtime_internal.h"
+
 static void json_write_string(FILE *file, const char *value) {
     const unsigned char *cursor;
     size_t value_len;
@@ -57,7 +59,7 @@ static void json_write_string(FILE *file, const char *value) {
     fputc('"', file);
 }
 
-static const char *safe_decision_name(
+const char *safe_decision_name(
         const char *decision_text,
         const haproxy_modsecurity_decision *decision) {
     static const char *const allowed[] = {
@@ -172,7 +174,7 @@ static int phase4_common_event_write(
     return 1;
 }
 
-static const char *safe_decision_reason_code(
+const char *safe_decision_reason_code(
         const haproxy_modsecurity_decision *decision,
         int modsecurity_processed,
         const char *decision_text) {
@@ -347,7 +349,7 @@ static int decision_log_stage_error_event(FILE *file,
     return 1;
 }
 
-static int decision_log_write(
+int decision_log_write(
         agent_state *state,
         const notify_request *request,
         const haproxy_modsecurity_decision *decision,
@@ -422,7 +424,7 @@ unlock:
     return success;
 }
 
-static int decision_log_failed(agent_state *state) {
+int decision_log_failed(agent_state *state) {
     int failed;
     if (state == NULL || !state->decision_log_lock_initialized ||
             pthread_mutex_lock(&state->decision_log_lock) != 0) {

@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /*
- * Unit test for the HAProxy SPOP payload decoders (review item B10). It
- * includes connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c with its
- * main() renamed, so the static decoders run exactly as the agent runs them
- * on a received frame payload:
+ * Unit test for the HAProxy SPOP payload decoders (review item B10). It links
+ * the separately compiled SPOP runtime modules and calls the decoders through
+ * their private interface, haproxy_spop_runtime_internal.h, exactly as the
+ * agent runs them on a received frame payload:
  *
  *   read_varint           SPOP variable-length integer
  *   parse_hello_payload   HAPROXY-HELLO key/value list
@@ -15,9 +15,7 @@
  * values; every payload is passed in an exactly sized heap copy, so the
  * sanitizer build reports any read past its end.
  */
-#define main haproxy_spoa_runtime_main_unused
-#include "../src/haproxy_spop_diagnostic_runtime.c"
-#undef main
+#include "../src/haproxy_spop_runtime_internal.h"
 
 #include <stdio.h>
 #include <stdlib.h>

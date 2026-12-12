@@ -7,6 +7,8 @@
  * else: it uses the definitions of the parts before it.
  */
 
+#include "haproxy_spop_runtime_internal.h"
+
 static int evaluate_legacy_notify(
         const notify_request *request,
         const char *rules_file,
@@ -187,7 +189,7 @@ static int handle_connection(int fd, agent_state *state, FILE *log,
     return 0;
 }
 
-static int bind_localhost(const char *host, unsigned int port, unsigned int *bound_port) {
+int bind_localhost(const char *host, unsigned int port, unsigned int *bound_port) {
     int fd;
     int yes = 1;
     struct sockaddr_in addr;
@@ -234,17 +236,6 @@ typedef struct spop_connection_task {
     unsigned int timeout_ms;
     spop_connection_gate *gate;
 } spop_connection_task;
-
-typedef struct spop_accept_loop_config {
-    int listen_fd;
-    agent_state *state;
-    FILE *log;
-    int max_connections;
-    const char *rules_file;
-    const char *crs_preamble_file;
-    unsigned int timeout_ms;
-    unsigned int worker_limit;
-} spop_accept_loop_config;
 
 typedef enum spop_connection_worker_result {
     SPOP_CONNECTION_WORKER_FATAL = -1,
@@ -375,7 +366,7 @@ static spop_accept_iteration_result process_spop_worker_result(
     return SPOP_ACCEPT_ITERATION_COUNT;
 }
 
-static int accept_loop(const spop_accept_loop_config *config) {
+int accept_loop(const spop_accept_loop_config *config) {
     const int listen_fd = config->listen_fd;
     const agent_state *state = config->state;
     FILE *log = config->log;
@@ -460,18 +451,7 @@ static int accept_loop(const spop_accept_loop_config *config) {
     return loop_rc;
 }
 
-typedef struct legacy_server_config {
-    const char *host;
-    unsigned int port;
-    const char *ready_file;
-    const char *pid_file;
-    const char *port_file;
-    const char *log_file;
-    const char *rules_file;
-    const char *crs_preamble_file;
-} legacy_server_config;
-
-static int write_server_runtime_files(
+int write_server_runtime_files(
         const char *pid_file,
         const char *port_file,
         const char *ready_file,
@@ -491,7 +471,7 @@ static int write_server_runtime_files(
     return 0;
 }
 
-static int run_server(const legacy_server_config *config) {
+int run_server(const legacy_server_config *config) {
     int listen_fd;
     unsigned int bound_port;
     FILE *log;
