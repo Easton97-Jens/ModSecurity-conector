@@ -49,12 +49,30 @@ static const msconnector_error_description *msconnector_error_description_for_co
 void msconnector_error_init(msconnector_error *error) { if (error != 0) { error->code = MSCONNECTOR_ERROR_NONE; error->message = 0; error->source = 0; } }
 void msconnector_error_set(msconnector_error *error, msconnector_error_code code, const char *message, const char *source) { if (error != 0) { error->code = code; error->message = message; error->source = source; } }
 const char *msconnector_error_code_name(msconnector_error_code code) {
-    const msconnector_error_description *description = msconnector_error_description_for_code(code);
-
-    if (description != NULL) {
-        return description->name;
+    switch (code) {
+    case MSCONNECTOR_ERROR_NONE: return "none";
+    case MSCONNECTOR_ERROR_INVALID_CONFIG: return "invalid_config";
+    case MSCONNECTOR_ERROR_RULE_PARSE_FAILED: return "rule_parse_failed";
+    case MSCONNECTOR_ERROR_RULE_LOAD_FAILED: return "rule_load_failed";
+    case MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE: return "runtime_unavailable";
+    case MSCONNECTOR_ERROR_UNSUPPORTED_PHASE: return "unsupported_phase";
+    case MSCONNECTOR_ERROR_UNSUPPORTED_CAPABILITY: return "unsupported_capability";
+    case MSCONNECTOR_ERROR_BODY_TOO_LARGE: return "body_too_large";
+    case MSCONNECTOR_ERROR_HEADER_TOO_LARGE: return "header_too_large";
+    case MSCONNECTOR_ERROR_EVENT_TOO_LARGE: return "event_too_large";
+    case MSCONNECTOR_ERROR_LOG_MESSAGE_TOO_LARGE: return "log_message_too_large";
+    case MSCONNECTOR_ERROR_HOST_API_FAILURE: return "host_api_failure";
+    case MSCONNECTOR_ERROR_MODSECURITY_FAILURE: return "modsecurity_failure";
+    case MSCONNECTOR_ERROR_TIMEOUT: return "timeout";
+    case MSCONNECTOR_ERROR_IO: return "io";
+    case MSCONNECTOR_ERROR_PROTOCOL: return "protocol";
+    case MSCONNECTOR_ERROR_PHASE_SEQUENCE: return "phase_sequence";
+    case MSCONNECTOR_ERROR_CORRELATION_MISSING: return "correlation_missing";
+    case MSCONNECTOR_ERROR_CORRELATION_EXPIRED: return "correlation_expired";
+    case MSCONNECTOR_ERROR_CORRELATION_MISMATCH: return "correlation_mismatch";
+    case MSCONNECTOR_ERROR_INTERNAL: return "internal";
+    default: return "internal";
     }
-    return "internal";
 }
 const char *msconnector_error_default_message(msconnector_error_code code) {
     const msconnector_error_description *description = msconnector_error_description_for_code(code);
