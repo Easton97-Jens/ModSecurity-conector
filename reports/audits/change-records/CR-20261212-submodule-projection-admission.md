@@ -12,7 +12,7 @@
 
 ## Motivation and problem statement
 
-The official `Update submodules` run `48984384538` passed the candidate quick check but failed when sealing the projected documents: its existing trusted namespace invokes the Parent generator with plain `--check`, leaving `/external/submodule-docs` absent. The newer Parent workflow then correctly rejected the missing three-file handoff. The Framework pin cannot proceed until the producer and seal contract agree.
+The official `Update submodules` run `48984384538` passed the candidate quick check but failed when sealing the projected documents: its existing trusted namespace invokes the Parent generator with plain `--check`, leaving `/external/submodule-docs` absent. The newer Parent workflow then correctly rejected the missing three-file handoff. A later pin must use the matching producer and seal contract. PR #541 was subsequently merged from an earlier updater run and does not exercise this new seal.
 
 ## Acceptance criteria
 
@@ -29,7 +29,7 @@ The Parent generator now uses its existing projection admission predicates both 
 
 ## Commands executed
 
-Pinned Python 3.15.2 compilation passed. Focused admission probes passed one allowed context and seven rejected variants; a generator-entry probe passed implicit projection, ordinary check behavior, and explicit invalid-request rejection. `git diff --check` passed for the source change. The first entry probe expected an incorrect rejection exit code; the corrected original-code assertion passed without changing product code.
+Pinned Python 3.15.2 compilation passed. Focused admission probes passed one allowed context and seven rejected variants; a generator-entry probe passed implicit projection, ordinary check behavior, and explicit invalid-request rejection. `make check-connector-config-reference`, `make check-bilingual-docs`, `make check-doc-links` and `git diff --check` passed. The first entry probe expected an incorrect rejection exit code; the corrected original-code assertion passed without changing product code.
 
 ## Security impact
 

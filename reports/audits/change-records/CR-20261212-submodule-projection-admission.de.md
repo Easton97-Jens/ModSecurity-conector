@@ -12,7 +12,7 @@
 
 ## Motivation und Problemstellung
 
-Der offizielle `Update submodules`-Lauf `48984384538` bestand den Kandidaten-Quick-Check, scheiterte aber beim Versiegeln der projizierten Dokumente: Der bestehende vertrauenswürdige Namespace ruft den Parent-Generator nur mit `--check` auf, sodass `/external/submodule-docs` fehlt. Der neue Parent-Workflow wies die fehlende Übergabe der drei Dateien korrekt zurück. Vor dem Framework-Pin müssen Erzeuger und Seal-Vertrag übereinstimmen.
+Der offizielle `Update submodules`-Lauf `48984384538` bestand den Kandidaten-Quick-Check, scheiterte aber beim Versiegeln der projizierten Dokumente: Der bestehende vertrauenswürdige Namespace ruft den Parent-Generator nur mit `--check` auf, sodass `/external/submodule-docs` fehlt. Der neue Parent-Workflow wies die fehlende Übergabe der drei Dateien korrekt zurück. Ein späterer Pin benötigt den passenden Erzeuger- und Seal-Vertrag. PR #541 wurde danach aus einem älteren Updater-Lauf gemergt und prüft das neue Seal nicht.
 
 ## Akzeptanzkriterien
 
@@ -29,7 +29,7 @@ Der Parent-Generator verwendet seine bestehenden Projektionsbedingungen sowohl z
 
 ## Ausgeführte Befehle
 
-Die Kompilierung mit gepinntem Python 3.15.2 bestand. Gezielte Zulassungsproben bestanden einen erlaubten Kontext und sieben abgewiesene Varianten; eine Generator-Einstiegsprobe bestand implizite Projektion, gewöhnliches Prüfverhalten und die Ablehnung eines explizit unzulässigen Aufrufs. `git diff --check` bestand für den Quelltext. Die erste Einstiegsprobe erwartete einen falschen Exit-Code für die Ablehnung; die korrigierte Assertion bestand ohne Produktcodeänderung.
+Die Kompilierung mit gepinntem Python 3.15.2 bestand. Gezielte Zulassungsproben bestanden einen erlaubten Kontext und sieben abgewiesene Varianten; eine Generator-Einstiegsprobe bestand implizite Projektion, gewöhnliches Prüfverhalten und die Ablehnung eines explizit unzulässigen Aufrufs. `make check-connector-config-reference`, `make check-bilingual-docs`, `make check-doc-links` und `git diff --check` bestanden. Die erste Einstiegsprobe erwartete einen falschen Exit-Code für die Ablehnung; die korrigierte Assertion bestand ohne Produktcodeänderung.
 
 ## Security-Auswirkung
 
