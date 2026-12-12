@@ -587,7 +587,7 @@ func (state *streamState) processRequestBody(contextValue context.Context, chunk
 // Off preserves native pre-commit enforcement and late log-only behavior.
 // Safe also leaves a late rule intervention log-only; Strict requests an abort.
 // Only the host transport observer can establish an actual abort.
-func (state *streamState) processResponseBody(contextValue context.Context, chunk []byte, end bool, beforeCommit bool) (Decision, error) {
+func (state *streamState) processResponseBody(contextValue context.Context, chunk []byte, end, beforeCommit bool) (Decision, error) {
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	if state.terminalError != nil {
@@ -738,7 +738,7 @@ func (state *streamState) recordRequestError(err error) {
 	state.mu.Unlock()
 }
 
-func (state *streamState) markResponseCommit(contextValue context.Context, status int, headersSent bool, bodyStarted bool) error {
+func (state *streamState) markResponseCommit(contextValue context.Context, status int, headersSent, bodyStarted bool) error {
 	state.mu.Lock()
 	if headersSent || bodyStarted {
 		state.responseCommitted = true
@@ -755,7 +755,7 @@ func (state *streamState) markResponseCommit(contextValue context.Context, statu
 	return nil
 }
 
-func (state *streamState) reportResponseCommit(contextValue context.Context, headersSent bool, bodyStarted bool) {
+func (state *streamState) reportResponseCommit(contextValue context.Context, headersSent, bodyStarted bool) {
 	if committer, ok := state.engine.(responseCommitter); ok {
 		if err := committer.SetResponseCommit(contextValue, headersSent, bodyStarted); err != nil {
 			state.recordRequestError(err)
@@ -1155,7 +1155,7 @@ func (writer *responseWriter) commit(status int) {
 	writer.markResponseCommit(status, true, false)
 }
 
-func (writer *responseWriter) markResponseCommit(status int, headersSent bool, bodyStarted bool) error {
+func (writer *responseWriter) markResponseCommit(status int, headersSent, bodyStarted bool) error {
 	err := writer.state.markResponseCommit(writer.requestContext(), status, headersSent, bodyStarted)
 	if err != nil {
 		writer.markResponseIncomplete()

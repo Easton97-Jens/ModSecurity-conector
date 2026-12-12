@@ -738,7 +738,7 @@ func validRedirect(value string) bool {
 func (s *responseState) sendLateOutcome(status int) error {
 	return s.sendOutcome(decisionLogOnly, true, false, status)
 }
-func (s *responseState) sendOutcome(decisionKind byte, late bool, connectionAborted bool, status int) error {
+func (s *responseState) sendOutcome(decisionKind byte, late, connectionAborted bool, status int) error {
 	payload := encodeOutcome(decisionKind, late, connectionAborted, status)
 	result, err := s.session.exchange(s.request.Context(), opOutcome, payload)
 	if err != nil {
@@ -750,7 +750,7 @@ func (s *responseState) sendOutcome(decisionKind byte, late bool, connectionAbor
 	return nil
 }
 
-func encodeOutcome(decisionKind byte, late bool, connectionAborted bool, status int) []byte {
+func encodeOutcome(decisionKind byte, late, connectionAborted bool, status int) []byte {
 	flags := byte(0)
 	if connectionAborted {
 		flags = 1
