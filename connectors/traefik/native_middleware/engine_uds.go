@@ -178,7 +178,7 @@ func (transaction *unixSocketTransaction) ProcessBody(ctx context.Context, direc
 	return result.decision(), nil
 }
 
-func (transaction *unixSocketTransaction) SetResponseCommit(ctx context.Context, headersSent bool, bodyStarted bool) error {
+func (transaction *unixSocketTransaction) SetResponseCommit(ctx context.Context, headersSent, bodyStarted bool) error {
 	transaction.mu.Lock()
 	defer transaction.mu.Unlock()
 	if transaction.closed || !transaction.begun {
