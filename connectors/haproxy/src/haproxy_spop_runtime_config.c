@@ -7,7 +7,9 @@
  * else: it uses the definitions of the parts before it.
  */
 
-static void config_init(agent_config *config) {
+#include "haproxy_spop_runtime_internal.h"
+
+void config_init(agent_config *config) {
     memset(config, 0, sizeof(*config));
     copy_spop_string(config->host, sizeof(config->host),
         (const unsigned char *)"127.0.0.1", sizeof("127.0.0.1") - 1U);
@@ -32,7 +34,7 @@ static void config_init(agent_config *config) {
     config->max_transactions = 4096U;
 }
 
-static int parse_bounded_uint_range(const char *value, unsigned long minimum,
+int parse_bounded_uint_range(const char *value, unsigned long minimum,
         unsigned long maximum, unsigned int *out) {
     char *end = 0;
     unsigned long parsed;
@@ -57,12 +59,12 @@ static int parse_bounded_uint(const char *value, unsigned long maximum,
     return parse_bounded_uint_range(value, 1UL, maximum, out);
 }
 
-static int valid_fail_mode(const char *value) {
+int valid_fail_mode(const char *value) {
     return value != 0 && (strcmp(value, "closed") == 0 ||
         strcmp(value, "open") == 0);
 }
 
-static int valid_loopback_host(const char *value) {
+int valid_loopback_host(const char *value) {
     return value != 0 && strcmp(value, "127.0.0.1") == 0;
 }
 
@@ -218,7 +220,7 @@ static int config_set_endpoint(agent_config *config, const char *key, const char
     return 1;
 }
 
-static int config_set(agent_config *config, const char *key, const char *value) {
+int config_set(agent_config *config, const char *key, const char *value) {
     if (config == 0 || key == 0 || value == 0) {
         return -1;
     }
@@ -300,7 +302,7 @@ static int read_config_line(FILE *file, char *line, size_t line_capacity) {
     }
 }
 
-static int load_config_file(agent_config *config, const char *path) {
+int load_config_file(agent_config *config, const char *path) {
     char line[8192];
     FILE *file;
     int line_result;
@@ -341,6 +343,6 @@ static int load_config_file(agent_config *config, const char *path) {
     return 0;
 }
 
-static int mode_enforces(const agent_config *config) {
+int mode_enforces(const agent_config *config) {
     return strcmp(config->mode, "detect-only") != 0;
 }
