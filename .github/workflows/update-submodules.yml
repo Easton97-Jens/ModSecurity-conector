@@ -339,6 +339,19 @@ jobs:
             --expected-candidate-mrts-sha "$candidate_mrts_sha" \
             --expected-parent-framework-sha "$CURRENT_GITLINK_SHA"
 
+      - name: Render generated files against the candidate
+        run: |
+          set -euo pipefail
+          # Framework changes can move the rendered configuration reference.
+          # Parent CI binds those files to the reviewed gitlink, so the update
+          # must carry them along: render them with the candidate before the
+          # candidate is validated, and stage the same bytes in the update PR.
+          env FRAMEWORK_REVISION="$CANDIDATE_SHA" \
+            FRAMEWORK_ROOT="$GITHUB_WORKSPACE/$SUBMODULE_PATH" \
+            TEST_ROOT="$GITHUB_WORKSPACE/$SUBMODULE_PATH" \
+            PYTHONPATH="$GITHUB_WORKSPACE/$SUBMODULE_PATH:$GITHUB_WORKSPACE/$SUBMODULE_PATH/connector_suite" \
+            python3 -P ci/tools/generate-connector-config-reference.py
+
       - name: Create private read-only candidate guard
         id: create-readonly-candidate-sandbox-guard
         run: |
@@ -631,6 +644,9 @@ jobs:
                 -e connectors/lighttpd/lighttpd-version.contract \
                 -e connectors/lighttpd/SOURCE_MAP.json \
                 -e connectors/haproxy/htx-overlay/version-contract.json \
+                -e examples/apache/configuration-reference.md \
+                -e examples/apache/configuration-reference.de.md \
+                -e reports/connector-configuration-inventory.json \
                 -e scripts/generate_compiler_guides.py \
                 -e ci/tooling/project-versions.lock.json \
                 -e .github/workflows/ci-findings-regressions.yml \
@@ -702,6 +718,9 @@ jobs:
                 $6 == "connectors/lighttpd/lighttpd-version.contract" ||
                 $6 == "connectors/lighttpd/SOURCE_MAP.json" ||
                 $6 == "connectors/haproxy/htx-overlay/version-contract.json" ||
+                $6 == "examples/apache/configuration-reference.md" ||
+                $6 == "examples/apache/configuration-reference.de.md" ||
+                $6 == "reports/connector-configuration-inventory.json" ||
                 $6 == "scripts/generate_compiler_guides.py" ||
                 $6 == "ci/tooling/project-versions.lock.json" ||
                 $6 == ".github/workflows/ci-findings-regressions.yml" ||
@@ -1124,11 +1143,27 @@ jobs:
             --framework-common "$framework_common" \
             --framework-sha "$CANDIDATE_SHA" \
             --mrts-sha "$candidate_mrts_sha"
+          # Framework changes can move the rendered configuration reference.
+          # Parent CI binds those files to the reviewed gitlink, so the update
+          # PR must carry the candidate-rendered bytes; the validator already
+          # rendered the same files and passed the namespace quick check with
+          # them. Render here from the exact candidate object, never from a
+          # mutable working tree.
+          framework_tree="$(mktemp -d "$RUNNER_TEMP/framework-render.XXXXXX")"
+          git -C "$SUBMODULE_PATH" archive "$CANDIDATE_SHA" | tar -x -C "$framework_tree"
+          env FRAMEWORK_REVISION="$CANDIDATE_SHA" \
+            FRAMEWORK_ROOT="$framework_tree" \
+            TEST_ROOT="$framework_tree" \
+            PYTHONPATH="$framework_tree:$framework_tree/connector_suite" \
+            python3 -P ci/tools/generate-connector-config-reference.py
           git -c core.hooksPath=/dev/null add -- \
             connectors/envoy/config/envoy-ext-proc-versions.env \
             connectors/lighttpd/lighttpd-version.contract \
             connectors/lighttpd/SOURCE_MAP.json \
             connectors/haproxy/htx-overlay/version-contract.json \
+            examples/apache/configuration-reference.md \
+            examples/apache/configuration-reference.de.md \
+            reports/connector-configuration-inventory.json \
             scripts/generate_compiler_guides.py \
             ci/tooling/project-versions.lock.json \
             .github/workflows/ci-findings-regressions.yml \
