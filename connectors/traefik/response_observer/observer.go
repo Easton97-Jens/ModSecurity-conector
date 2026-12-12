@@ -23,9 +23,10 @@ import (
 )
 
 const (
-	// MRC1 magic family, protocol version 2.  No v1 fallback is allowed
-	// because v1 cannot represent typed terminal causes safely.
-	protocolVersion          = byte(2)
+	// MRC1 v3 preserves native response-limit classification. Older peers
+	// fail closed; this observer also rejects typed RESULT flags until it
+	// supports a native Reject host action instead of a log-only downgrade.
+	protocolVersion          = byte(3)
 	frameHeaderSize          = 12
 	maxPayload               = 65536
 	maxBodyChunk             = 32768

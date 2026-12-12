@@ -2,9 +2,8 @@
 /*
  * Production NOTIFY processing and owner task admission.
  *
- * Private part of haproxy_spop_diagnostic_runtime.c, which includes its
- * parts in a fixed order as one translation unit. Include it nowhere
- * else: it uses the definitions of the parts before it.
+ * SPOP runtime module compiled separately with the private declarations in
+ * haproxy_spop_runtime_internal.h.
  */
 
 #include "haproxy_spop_runtime_internal.h"
@@ -415,7 +414,10 @@ static void process_production_request_notify(
             *decision_text = decision->action;
         }
     }
-    if (!decision_log_write(state, request, decision, *modsec_processed, *decision_text)) {
+    if (!(modsec_rc == 0 && !decision->disruptive && decision->phase == 2 ?
+            decision_log_write_request_complete(state, request, decision,
+                *decision_text, transaction) :
+            decision_log_write(state, request, decision, *modsec_processed, *decision_text))) {
         if (transaction != NULL) {
             haproxy_modsecurity_transaction_abort(transaction);
         }
