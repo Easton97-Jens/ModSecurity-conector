@@ -20,7 +20,7 @@ Ein Strict-P4-Abbruch darf erst nach tatsächlichem Schließen der H1-Verbindung
 
 ## Implementierungsentscheidung und Begründung
 
-Die Native-Middleware hijackt und schließt die echte H1-Verbindung, bevor sie einen CONNECTION_ABORT-Outcome über die bestehende UDS-Transaktion sendet. Ein eigener begrenzter Kontext erlaubt die Bestätigung nach Abbruch des Request-Kontexts. Der C-Service verlangt wirksames Strict, H1, eine gestartete Antwort, eine ausstehende disruptive P4-Entscheidung und unveränderten sichtbaren Status. Er leitet Identitäten aus dem Servicezustand ab und löscht Pending zum Schutz vor Duplikaten. Der Go-Client validiert die exakte Bestätigung vor FINISH und DESTROY bei ResponseIncomplete und ResponseEOS=false. Die gemeinsame P4-Wirephase ist 5.
+Die Native-Middleware hijackt und schließt die echte H1-Verbindung, bevor sie einen CONNECTION_ABORT-Outcome über die bestehende UDS-Transaktion sendet. Ein eigener begrenzter Kontext erlaubt die Bestätigung nach Abbruch des Request-Kontexts. Der C-Service verlangt wirksames Strict, H1, eine gestartete Antwort, eine ausstehende disruptive P4-Entscheidung und unveränderten sichtbaren Status. Er leitet Identitäten aus dem Servicezustand ab und löscht Pending zum Schutz vor Duplikaten. Der Go-Client validiert die exakte Bestätigung vor FINISH und DESTROY bei ResponseIncomplete und ResponseEOS=false. Die gemeinsame P4-Wirephase ist 5. Der Go-Verhaltenstest gehört zum Framework-Overlay und wird dort als gebundene Testquelle geführt.
 
 Beide Buildskripte rufen einen eng begrenzten Helfer auf, der vertrauenswürdige Compile-/Linkrollen, Inputs, Outputs, Producerpfad und Befehlsherkunft rekonstruiert. Belege binden Run und Revisionen, halten Hashes fest und kennzeichnen geladene Runtime-Identität und implizite Linkerinputs ausdrücklich als unbelegt. Ein Build wird dadurch nicht zum Hostbeleg hochgestuft.
 
@@ -28,7 +28,6 @@ Beide Buildskripte rufen einen eng begrenzten Helfer auf, der vertrauenswürdige
 
 - connectors/traefik/native_middleware/engine_uds.go
 - connectors/traefik/native_middleware/middleware.go
-- connectors/traefik/native_middleware/strict_h1_test.go
 - connectors/traefik/src/traefik_engine_protocol.h
 - connectors/traefik/src/traefik_engine_service.c
 - connectors/traefik/tests/traefik_engine_protocol_test.c
@@ -40,7 +39,7 @@ Beide Buildskripte rufen einen eng begrenzten Helfer auf, der vertrauenswürdige
 
 ## Ausgeführte Befehle
 
-Manuelle SSH-Sonar-Secrets-Scans der geänderten Dateien und gelesenen Logs endeten mit Exit 0. Go-Modultests und Race-Tests mit gepinntem Go 1.27.4 bestanden mit 23 ausgeführten Verhaltensunterfällen und ohne Skips; go vet endete mit 0. Der direkte C17-Protokolltest mit Warnungen als Fehlern bestand nach Korrektur eines anfänglichen P4-Fixturefehlers 77/77 Fälle. Vierzehn adversariale Buildprovenienztests bestanden. Reale Native-Engine- und MRC1-forwardAuth-Builds endeten mit Exit 0 bei 63 beziehungsweise 67 Compile-/Linkbefehlen. Parent make test-engine-service endete mit Exit 0, einschließlich echtem UDS-Service und negativen Cleanup-/Deadline-Fällen. Zwei Go-Overlaypaketläufe gegen echte C-Services, Reject und ProcessPartial, endeten jeweils für Go und Service mit Exit 0, 101 PASS-Zeilen, keinem SKIP/FAIL und entfernten privaten Sockets. Das sind lokale Ergebnisse aus geänderten Arbeitsbäumen im Aufgabenlauf t07-resume-20261211; Retakes auf sauberen endgültigen Revisionen stehen aus.
+Manuelle SSH-Sonar-Secrets-Scans der geänderten Dateien und gelesenen Logs endeten mit Exit 0. Go-Modultests und Race-Tests mit gepinntem Go 1.27.4 bestanden mit 23 ausgeführten Verhaltensunterfällen und ohne Skips; go vet endete mit 0. Der direkte C17-Protokolltest mit Warnungen als Fehlern bestand nach Korrektur eines anfänglichen P4-Fixturefehlers 77/77 Fälle. Vierzehn adversariale Buildprovenienztests bestanden. Reale Native-Engine- und MRC1-forwardAuth-Builds endeten mit Exit 0 bei 63 beziehungsweise 67 Compile-/Linkbefehlen. Parent make test-engine-service endete mit Exit 0, einschließlich echtem UDS-Service und negativen Cleanup-/Deadline-Fällen. Zwei Go-Overlaypaketläufe gegen echte C-Services, Reject und ProcessPartial, endeten jeweils für Go und Service mit Exit 0, 101 PASS-Zeilen, keinem SKIP/FAIL und entfernten privaten Sockets. Das sind lokale Ergebnisse aus geänderten Arbeitsbäumen im Aufgabenlauf t07-resume-20261211; der frühe Parent-Go-Test wurde anschließend in das Framework-Overlay verlegt. Retakes auf sauberen endgültigen Revisionen stehen aus.
 
 ## Security-Auswirkung
 

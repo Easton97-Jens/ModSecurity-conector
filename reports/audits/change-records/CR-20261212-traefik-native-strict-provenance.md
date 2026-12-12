@@ -20,7 +20,7 @@ A Strict P4 abort must be acknowledged only after the actual H1 connection is cl
 
 ## Implementation decision and rationale
 
-The Native middleware hijacks and closes the real H1 connection before sending a CONNECTION_ABORT outcome on the existing UDS transaction. A bounded independent context permits acknowledgement after request cancellation. The C service requires effective Strict mode, H1, a started response, a pending disruptive P4 decision and unchanged visible status; it derives identity from service state and clears pending state to reject duplicates. The Go client validates the exact acknowledgement before FINISH and DESTROY while preserving ResponseIncomplete and ResponseEOS=false. The shared P4 wire phase is 5.
+The Native middleware hijacks and closes the real H1 connection before sending a CONNECTION_ABORT outcome on the existing UDS transaction. A bounded independent context permits acknowledgement after request cancellation. The C service requires effective Strict mode, H1, a started response, a pending disruptive P4 decision and unchanged visible status; it derives identity from service state and clears pending state to reject duplicates. The Go client validates the exact acknowledgement before FINISH and DESTROY while preserving ResponseIncomplete and ResponseEOS=false. The shared P4 wire phase is 5. The Go behavioral test belongs to the Framework overlay and is bound there as a test source.
 
 Both build scripts invoke a focused helper that reconstructs trusted compile and link roles, inputs, outputs, producer path and command provenance. Receipts bind run and revisions, retain hashes and explicitly mark loaded runtime identity and implicit linker inputs as unattested. They do not promote a build to host proof.
 
@@ -28,7 +28,6 @@ Both build scripts invoke a focused helper that reconstructs trusted compile and
 
 - connectors/traefik/native_middleware/engine_uds.go
 - connectors/traefik/native_middleware/middleware.go
-- connectors/traefik/native_middleware/strict_h1_test.go
 - connectors/traefik/src/traefik_engine_protocol.h
 - connectors/traefik/src/traefik_engine_service.c
 - connectors/traefik/tests/traefik_engine_protocol_test.c
@@ -40,7 +39,7 @@ Both build scripts invoke a focused helper that reconstructs trusted compile and
 
 ## Commands executed
 
-Manual SSH Sonar Secrets scans of changed files and examined logs returned exit 0. Pinned Go 1.27.4 module tests and race tests passed with 23 executed behavioral subcases and no skips; go vet exited 0. The direct C17 warnings-as-errors protocol binary passed 77/77 cases after correcting an initial P4 fixture error. Fourteen adversarial build-provenance tests passed. Real Native Engine and MRC1 forwardAuth builds exited 0 with 63 and 67 compile/link commands, respectively. Parent make test-engine-service exited 0, including the actual UDS service and negative cleanup/deadline cases. Two Go overlay package runs against real C services, Reject and ProcessPartial, each exited 0 for Go and service with 101 PASS lines, no SKIP or FAIL, and removed private sockets. These are local dirty-worktree results from task run t07-resume-20261211; final clean-revision retakes remain required.
+Manual SSH Sonar Secrets scans of changed files and examined logs returned exit 0. Pinned Go 1.27.4 module tests and race tests passed with 23 executed behavioral subcases and no skips; go vet exited 0. The direct C17 warnings-as-errors protocol binary passed 77/77 cases after correcting an initial P4 fixture error. Fourteen adversarial build-provenance tests passed. Real Native Engine and MRC1 forwardAuth builds exited 0 with 63 and 67 compile/link commands, respectively. Parent make test-engine-service exited 0, including the actual UDS service and negative cleanup/deadline cases. Two Go overlay package runs against real C services, Reject and ProcessPartial, each exited 0 for Go and service with 101 PASS lines, no SKIP or FAIL, and removed private sockets. These are local dirty-worktree results from task run t07-resume-20261211; the early Parent Go test was subsequently moved into the Framework overlay. Final clean-revision retakes remain required.
 
 ## Security impact
 
