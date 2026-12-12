@@ -22,13 +22,13 @@ static const char *envoy_response_companion_socket(void)
 }
 
 static int envoy_handoff_response_companion(
-    const msconnector_runtime *runtime,
-    msconnector_runtime_transaction *transaction,
-    void *userdata,
-    char response_handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE],
-    msconnector_error *error)
+    const msconnector_runtime_response_companion_handoff *handoff)
 {
-    msconnector_envoy_ext_authz_response_companion *companion = userdata;
+    const msconnector_runtime *runtime = handoff->runtime;
+    msconnector_runtime_transaction *transaction = handoff->transaction;
+    char *response_handle = handoff->response_handle;
+    msconnector_error *error = handoff->error;
+    msconnector_envoy_ext_authz_response_companion *companion = handoff->userdata;
     const size_t configured_timeout =
         msconnector_runtime_late_intervention_timeout_ms(runtime);
 
