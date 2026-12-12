@@ -194,13 +194,8 @@ static int run_case(const parser_case *test) {
     return ok;
 }
 
-static int hostile_complete(void *userdata, const msconnector_request *request,
-    int status, const char *response_handle, msconnector_error *error) {
-    (void)userdata;
-    (void)request;
-    (void)status;
-    (void)response_handle;
-    msconnector_error_set(error, MSCONNECTOR_ERROR_INTERNAL,
+static int hostile_complete(const msconnector_http_authorization_completion *completion) {
+    msconnector_error_set(completion->error, MSCONNECTOR_ERROR_INTERNAL,
         "untrusted callback message", "attacker\r\nforged=entry");
     return 0;
 }

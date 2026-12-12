@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "framework_sha": "74c6c3f419d4b0587ea6e2322a423250fed4a302",
+  "framework_sha": "b24dbe7981f9e067e9f1445f165ff5819668b7da",
   "mrts_sha": "488e75388d917615feecab91650c3278b9c78b1e",
   "python_version": "3.15.2",
   "go_version": "1.27.4"
