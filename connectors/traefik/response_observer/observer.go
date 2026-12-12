@@ -23,9 +23,10 @@ import (
 )
 
 const (
-	// MRC1 magic family, protocol version 2.  No v1 fallback is allowed
-	// because v1 cannot represent typed terminal causes safely.
-	protocolVersion          = byte(2)
+	// MRC1 v3 preserves native response-limit classification. Older peers
+	// fail closed; this observer also rejects typed RESULT flags until it
+	// supports a native Reject host action instead of a log-only downgrade.
+	protocolVersion          = byte(3)
 	frameHeaderSize          = 12
 	maxPayload               = 65536
 	maxBodyChunk             = 32768
@@ -738,7 +739,7 @@ func validRedirect(value string) bool {
 func (s *responseState) sendLateOutcome(status int) error {
 	return s.sendOutcome(decisionLogOnly, true, false, status)
 }
-func (s *responseState) sendOutcome(decisionKind byte, late bool, connectionAborted bool, status int) error {
+func (s *responseState) sendOutcome(decisionKind byte, late, connectionAborted bool, status int) error {
 	payload := encodeOutcome(decisionKind, late, connectionAborted, status)
 	result, err := s.session.exchange(s.request.Context(), opOutcome, payload)
 	if err != nil {
@@ -750,7 +751,7 @@ func (s *responseState) sendOutcome(decisionKind byte, late bool, connectionAbor
 	return nil
 }
 
-func encodeOutcome(decisionKind byte, late bool, connectionAborted bool, status int) []byte {
+func encodeOutcome(decisionKind byte, late, connectionAborted bool, status int) []byte {
 	flags := byte(0)
 	if connectionAborted {
 		flags = 1

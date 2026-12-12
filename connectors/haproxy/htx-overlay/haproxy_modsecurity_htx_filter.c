@@ -680,6 +680,25 @@ static void haproxy_modsecurity_htx_record_event_failure(
     (void)haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0);
 }
 
+static int haproxy_modsecurity_htx_prepare_request_body_event(
+    struct haproxy_modsecurity_htx_filter_context *ctx,
+    msconnector_event *event)
+{
+    struct haproxy_modsecurity_htx_filter_config *config = ctx->config;
+
+    if (!haproxy_modsecurity_transaction_request_body_event(ctx->transaction,
+            event, &config->events_error) ||
+            event->meta.transaction_id == NULL ||
+            strcmp(event->meta.transaction_id, ctx->lifecycle.transaction_id) != 0) {
+        if (config->events_error.code == MSCONNECTOR_ERROR_NONE) {
+            msconnector_error_set(&config->events_error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+                "native P2 event correlation mismatch", "haproxy-htx");
+        }
+        return 0;
+    }
+    return 1;
+}
+
 static int haproxy_modsecurity_htx_write_event(
     struct haproxy_modsecurity_htx_filter_context *ctx,
     const haproxy_modsecurity_decision *decision)
@@ -696,7 +715,8 @@ static int haproxy_modsecurity_htx_write_event(
     if (haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0)) { return 0; }
     if (decision == NULL) { return 0; }
     if (!decision->disruptive &&
-            decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) { return 1; }
+            decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
+            decision->phase != 2) { return 1; }
     if (pthread_mutex_lock(&config->events_lock) != 0) {
         ctx->lifecycle.fail_closed = 1;
         if (ctx->lifecycle.error.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
@@ -712,7 +732,16 @@ static int haproxy_modsecurity_htx_write_event(
         (void)haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0);
         return 0;
     }
-    haproxy_modsecurity_htx_prepare_event(ctx, decision, &event, rule_id, sizeof(rule_id));
+    if (!decision->disruptive &&
+            decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
+        if (!haproxy_modsecurity_htx_prepare_request_body_event(ctx, &event)) {
+            (void)pthread_mutex_unlock(&config->events_lock);
+            haproxy_modsecurity_htx_record_event_failure(ctx, decision);
+            return 0;
+        }
+    } else {
+        haproxy_modsecurity_htx_prepare_event(ctx, decision, &event, rule_id, sizeof(rule_id));
+    }
     ok = msconnector_event_write_jsonl_stream(&event, config->events_file,
         line, sizeof(line), &config->events_error);
     (void)pthread_mutex_unlock(&config->events_lock);
@@ -1701,6 +1730,25 @@ static int haproxy_modsecurity_htx_append_response_payload(
         &((struct haproxy_modsecurity_htx_filter_context *)filter->ctx)->response.payload_bytes_seen);
 }
 
+static void haproxy_modsecurity_htx_report_companion_intervention(
+    const struct haproxy_modsecurity_htx_filter_context *ctx,
+    const msconnector_response_companion_result *result,
+    msconnector_decision_action actual_action)
+{
+    if (result->body_limit) {
+        ha_warning("modsecurity-htx: response-companion phase-4 native body-limit intervention; transaction_id=%s requested=%s host_action=%s body_limit=1\n",
+            ctx->lifecycle.transaction_id[0] ? ctx->lifecycle.transaction_id : "unavailable",
+            msconnector_decision_kind_name(result->decision),
+            msconnector_decision_action_name(actual_action));
+    } else {
+        ha_warning("modsecurity-htx: response-companion phase-4 intervention; transaction_id=%s rule_id=%s requested=%s host_action=%s\n",
+            ctx->lifecycle.transaction_id[0] ? ctx->lifecycle.transaction_id : "unavailable",
+            result->rule_id != NULL ? result->rule_id : "unavailable",
+            msconnector_decision_kind_name(result->decision),
+            msconnector_decision_action_name(actual_action));
+    }
+}
+
 static int haproxy_modsecurity_htx_finish_companion_response(
     struct stream *s, struct filter *filter, struct http_msg *msg,
     struct haproxy_modsecurity_htx_filter_context *ctx)
@@ -1752,9 +1800,18 @@ static int haproxy_modsecurity_htx_finish_companion_response(
             MSCONNECTOR_DECISION_ACTION_ALLOW;
     } else if (result.decision == MSCONNECTOR_DECISION_KIND_ERROR ||
         result.decision == MSCONNECTOR_DECISION_KIND_UNSUPPORTED) {
-        actual_action = MSCONNECTOR_DECISION_ACTION_ERROR;
+        haproxy_modsecurity_htx_companion_result_reset(&result);
+        haproxy_modsecurity_htx_fail_closed_postcommit(s, ctx,
+            "response-companion terminal failure");
+        unregister_data_filter(s, msg->chn, filter);
+        return -1;
+    } else if (result.body_limit) {
+        /* Native Reject remains enforcement in every optional P4 mode.  The
+         * authenticated MRC1 classification is never inferred from status or
+         * a missing rule identifier. */
+        actual_action = MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION;
         connection_aborted = 1;
-        record_host_action = 1;
+
     } else if (config != NULL && config->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF) {
         actual_action = MSCONNECTOR_DECISION_ACTION_ALLOW;
         connection_aborted = 0;
@@ -1771,28 +1828,44 @@ static int haproxy_modsecurity_htx_finish_companion_response(
         connection_aborted = actual_action ==
             MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION;
         record_host_action = 1;
-        ha_warning("modsecurity-htx: response-companion phase-4 intervention; transaction_id=%s rule_id=%s requested=%s host_action=%s\n",
-            ctx->lifecycle.transaction_id[0] ? ctx->lifecycle.transaction_id : "unavailable",
-            result.rule_id != NULL ? result.rule_id : "unavailable",
-            msconnector_decision_kind_name(result.decision),
-            msconnector_decision_action_name(actual_action));
+
     }
-    haproxy_modsecurity_htx_companion_result_reset(&result);
     /* A shutdown request is not a transport observation.  Stop the affected
      * stream without reporting connection_aborted through OUTCOME. */
     if (connection_aborted) {
-        haproxy_modsecurity_htx_fail_closed_postcommit(s, ctx,
-            "response-companion terminal failure or strict intervention");
+        /* Clean enforcement requires successful EOS RELEASE and close.
+         * abort_context() alone discards that result, so check it before
+         * reporting a successful policy intervention.  No OUTCOME is sent:
+         * the shutdown request still is not a transport observation. */
+        if (!haproxy_modsecurity_htx_companion_cancel_and_close(ctx, NULL)) {
+            haproxy_modsecurity_htx_companion_result_reset(&result);
+            haproxy_modsecurity_htx_fail_closed_postcommit(s, ctx,
+                "response-companion terminal cleanup");
+            unregister_data_filter(s, msg->chn, filter);
+            return -1;
+        }
+        haproxy_modsecurity_htx_report_companion_intervention(ctx, &result,
+            actual_action);
+        haproxy_modsecurity_htx_companion_result_reset(&result);
+        haproxy_modsecurity_htx_abort_context(ctx);
+        ctx->lifecycle.fail_closed = 1;
+        haproxy_modsecurity_htx_abort_response_stream(s);
         unregister_data_filter(s, msg->chn, filter);
         return -1;
     }
     if (!haproxy_modsecurity_htx_companion_record_terminal_outcome(ctx,
             actual_action, visible_status, 0, record_host_action)) {
+        haproxy_modsecurity_htx_companion_result_reset(&result);
         haproxy_modsecurity_htx_fail_closed_postcommit(s, ctx,
             "response-companion terminal cleanup");
         unregister_data_filter(s, msg->chn, filter);
         return -1;
     }
+    if (record_host_action) {
+        haproxy_modsecurity_htx_report_companion_intervention(ctx, &result,
+            actual_action);
+    }
+    haproxy_modsecurity_htx_companion_result_reset(&result);
     unregister_data_filter(s, msg->chn, filter);
     return 1;
 }
