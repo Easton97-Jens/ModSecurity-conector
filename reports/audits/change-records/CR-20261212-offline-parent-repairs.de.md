@@ -1,6 +1,6 @@
 # Parent-Offline-Review und Publisher-Abdeckung wiederherstellen
 
-**Sprache:** Deutsch | [English](CR-20261212-offline-parent-repairs.md)
+**Sprache:** [English](CR-20261212-offline-parent-repairs.md) | Deutsch
 
 ## Identität
 
@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261212-offline-parent-repairs |
 | Datum (UTC) | 2026-12-12 |
-| Basisrevision | `ef831c055074de9d2806ad9cafc8eeecd1b54777` |
+| Basis-Revision | `ef831c055074de9d2806ad9cafc8eeecd1b54777` |
 
 ## Motivation und Problemstellung
 
@@ -48,14 +48,14 @@ Regression bestand. Der offizielle Dispatcher beendete neun/neun Selektoren
 und neun/neun Fälle ohne unerfasste ID. Das sind diagnostische Ergebnisse auf
 einem geänderten Parent-Arbeitsbaum, keine Prüfung der sauberen PR-Revision.
 
-## Sicherheitsauswirkung
+## Security-Auswirkung
 
 Apache-Review hasht weiterhin jeden Validator vor dem Import und prüft die
 tatsächlich geladenen Pfade. Der Publisher-Schreibbereich bleibt
 dateispezifisch; die zwei ergänzten Pfade gehören zu vorhandenen gepinnten
 Workflows. Prozess-Guard, Authentisierung und Host-Belegpflicht bleiben stark.
 
-## Runtime-Evidenz
+## Runtime-Evidence
 
 Laufbezogene Dispatcher- und Unit-Logs bleiben außerhalb von Git. Diese
 Prüfungen betreffen Offline-Review und Publisher-Verträge, keine echte Apache-
@@ -73,7 +73,7 @@ Die Integration muss die getrennte Framework-Quellbindung erhalten und die
 CI- und SonarCloud-Gates des aktuellen Heads bestehen. Aus diesen
 Offline-Ergebnissen folgt keine unabhängige Host-Attestierung.
 
-## Nicht ausgeführte Prüfungen und Begründung
+## Nicht ausgeführte Prüfungen mit Begründung
 
 Die gesamte 987-Selektor-Partition und Hostmatrix brauchen das finale Paar;
 während der Diagnose waren Parent- und Framework-Arbeitsbaum geändert.
