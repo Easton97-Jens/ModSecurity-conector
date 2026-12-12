@@ -120,16 +120,42 @@ HTX-EOS abzuschließen. Fehlende, abgelaufene, fehlerhafte oder nicht
 übernommene Korrelation muss fail-closed behandelt und bereinigt werden; sie
 darf nicht stillschweigend zu einem reinen Request-Ergebnis werden.
 
-Der repository-native kombinierte Harness baut den aktuellen MRC1-v2-SPOP-
-Agenten und das HTX-Overlay und hat geordnete P1/P2-Bestätigung, P3-Claim,
-P4-DATA/EOS, Cancel, TTL, fehlende Korrelation und Cleanup lokal beobachtet.
-Dies ist qualifizierte lokale Runtime-Evidenz, keine Behauptung allgemeiner
-Produktionsreife oder breiter Deployment-Eignung. Die Produktivaktivierung
+Der repository-native kombinierte Harness baut den aktuellen MRC1-v3-SPOP-
+Agenten und das HTX-Overlay. Frühere lokale Evidenz für geordnete P1/P2-
+Bestätigung, P3-Claim, P4-DATA/EOS, Cancel, TTL, fehlende Korrelation und
+Cleanup bleibt an ihr aufgezeichnetes Quellen-/Protokollpaar gebunden. Sie
+qualifiziert weder die neuen v3-Terminalpfade noch ein breites Deployment. Die Produktivaktivierung
 bleibt ausdrücklich: privater Companion-Socket, passende UID/GID und ein
 begrenztes Response-Body-Limit größer null sind verpflichtend. Der Standardpfad
 `response-companion=none` weist Response-Body-Aktivierung weiterhin zurück,
 weil er kein Response-EOS transportieren kann. Der oben ausgewählte native
 HTX-Pfad bleibt davon unabhängig verfügbar.
+
+Der native P2-Snapshot zeichnet `status`, `eos_seen`, `body_bytes_seen`,
+`body_bytes_inspected` und `body_truncated` aus dem Transaktionsbesitzer auf.
+`body_bytes_inspected` stammt aus der nach erfolgreichem P2 gemessenen nativen
+Request-Body-Länge. Bei `ProcessPartial` bleibt die Entscheidung Allow; der
+kürzere inspizierte Präfix und `body_truncated=true` bewahren die Teilinspektion.
+Der SPOP-Agent schreibt diese Beobachtungen in seine Decision-Log-Zeile, bevor er
+das Response-Handle an den Companion übergibt. Eine gesunde Anfrage hat damit
+auch ohne Regelintervention ausdrückliche native P2-Evidenz. Diese Zähler
+beschreiben die Engine-Verarbeitung; sie belegen weder die Reihenfolge der
+Upstream-Weiterleitung noch die Host-Pufferung. Zur Qualifizierung des
+ausgewählten Falls bleiben ein frischer quellengebundener Hostlauf und die
+kanonische Zulassung erforderlich.
+
+Der Companion verlangt MRC1 v3 auf beiden Seiten mit exakter Versionsgleichheit
+und ohne v2-Fallback. Der typisierte Reject-Marker wird nur aus einer
+validierten nativen Phase-4-Deny-Entscheidung mit Status 403 und
+`BODY_LIMIT`-Ursache übernommen; widersprüchliche Metadaten bleiben Fail-Closed.
+Typisiertes natives Response-Body-Reject stoppt die Ausgabe auch bei Safe oder Off. Eine gesunde Strict-Regelintervention fordert den nativen
+Stream-Abbruch ohne erfundenen Connectorfehler an. Beide sauberen Pfade setzen
+ein erfolgreiches terminales RELEASE/Close voraus; Fehler, Timeout oder
+Verbindungsabbruch bei der Freigabe bleiben technische Fehler. Das Aktionslog
+belegt die angeforderte native Aktion; tatsächlich unvollständiges Response-
+Framing, Clientabbruch und eine gesunde Folgeanfrage brauchen einen frischen
+quellengebundenen Hostlauf. Frühere Harness-Ergebnisse qualifizieren die neuen
+v3-Strict-/Reject-Pfade nicht.
 
 ### Byte-Grenze für die SPOP-Request-ID
 

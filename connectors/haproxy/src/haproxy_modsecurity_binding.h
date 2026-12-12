@@ -132,6 +132,14 @@ int haproxy_modsecurity_transaction_append_request_body_chunk(
 int haproxy_modsecurity_transaction_finish_request_body(
     haproxy_modsecurity_transaction *transaction,
     haproxy_modsecurity_decision *decision);
+/* Borrowed metadata for a successfully completed native P2, before response
+ * processing or companion handoff. No body bytes or host-supplied EOS/counters
+ * are accepted. Inspected bytes come from the native retained P2 buffer;
+ * native ProcessPartial remains Allow with a shorter count/body_truncated.
+ * Returns 1 only for this live transaction's healthy Allow. */
+int haproxy_modsecurity_transaction_request_body_event(
+    const haproxy_modsecurity_transaction *transaction, msconnector_event *event,
+    msconnector_error *error);
 /* SPOE/SPOP owns the native ModSecurity transaction.  Its P3/P4 bridge must
  * explicitly move the Common contract into the response-companion state and
  * then claim it in that same owner process.  Direct HAProxy HTX transactions
