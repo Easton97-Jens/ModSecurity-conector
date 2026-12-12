@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@c2c142e1bebf742e643c366353887a6b90c9e9f1
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@b24dbe7981f9e067e9f1445f165ff5819668b7da
         with:
-          framework-revision: c2c142e1bebf742e643c366353887a6b90c9e9f1
+          framework-revision: b24dbe7981f9e067e9f1445f165ff5819668b7da
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@c2c142e1bebf742e643c366353887a6b90c9e9f1
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@b24dbe7981f9e067e9f1445f165ff5819668b7da
         with:
-          framework-revision: c2c142e1bebf742e643c366353887a6b90c9e9f1
+          framework-revision: b24dbe7981f9e067e9f1445f165ff5819668b7da
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@c2c142e1bebf742e643c366353887a6b90c9e9f1
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@b24dbe7981f9e067e9f1445f165ff5819668b7da
         with:
-          framework-revision: c2c142e1bebf742e643c366353887a6b90c9e9f1
+          framework-revision: b24dbe7981f9e067e9f1445f165ff5819668b7da
