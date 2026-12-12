@@ -13,6 +13,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <inttypes.h>
 #include <limits.h>
 #include <pthread.h>
 #include <signal.h>
@@ -2198,6 +2199,71 @@ static int traefik_engine_valid_run_id(const char *value)
     return 0;
 }
 
+/* Only operator-selected scalar values cross this diagnostic boundary. The
+ * original successful Runtime object supplies them; no config file is reread.
+ * Full provider configuration and native rule/Include loading remain separate
+ * proofs. A valid run token cannot inject JSON or a second diagnostic line. */
+static int traefik_engine_format_runtime_config_receipt(
+    const traefik_engine_service *service, char *buffer, size_t buffer_size)
+{
+    msconnector_runtime_config_snapshot snapshot;
+    int written;
+
+    if (buffer == NULL || buffer_size == 0U) {
+        return 0;
+    }
+    buffer[0] = '\0';
+    if (service == NULL || !traefik_engine_valid_run_id(service->run_id) ||
+        !msconnector_runtime_config_snapshot_get(service->runtime, &snapshot)) {
+        return 0;
+    }
+    written = snprintf(buffer, buffer_size,
+        "traefik_engine_runtime_config={\"schema_version\":1,"
+        "\"run_id\":\"%s\",\"pid\":%ld,"
+        "\"runtime_values_observed\":true,"
+        "\"full_effective_config_attested\":false,"
+        "\"rules_loaded_attested\":false,\"include_closure_attested\":false,"
+        "\"values\":{\"enabled\":%d,\"use_error_log\":%d,"
+        "\"request_body_mode\":%d,\"response_body_mode\":%d,\"phase4_mode\":%d,"
+        "\"default_block_status\":%d,\"default_error_status\":%d,"
+        "\"late_intervention_timeout_ms\":%zu,\"max_header_count\":%zu,"
+        "\"max_header_name_size\":%zu,\"max_header_value_size\":%zu,"
+        "\"max_total_header_bytes\":%zu,\"max_event_json_bytes\":%zu,"
+        "\"response_companion_pending_limit\":%zu,"
+        "\"response_companion_total_limit\":%zu,"
+        "\"response_companion_ttl_ms\":%" PRIu64 "}}\n",
+        service->run_id, (long)getpid(), snapshot.enabled, snapshot.use_error_log,
+        (int)snapshot.request_body_mode, (int)snapshot.response_body_mode,
+        (int)snapshot.phase4_mode, snapshot.default_block_status,
+        snapshot.default_error_status, snapshot.late_intervention_timeout_ms,
+        snapshot.max_header_count, snapshot.max_header_name_size,
+        snapshot.max_header_value_size, snapshot.max_total_header_bytes,
+        snapshot.max_event_json_bytes, snapshot.response_companion_pending_limit,
+        snapshot.response_companion_total_limit, snapshot.response_companion_ttl_ms);
+    if (written <= 0 || (size_t)written >= buffer_size) {
+        buffer[0] = '\0';
+        return 0;
+    }
+    return written;
+}
+
+static int traefik_engine_write_runtime_config_receipt(
+    const traefik_engine_service *service, FILE *stream)
+{
+    char buffer[2048];
+    int size;
+
+    if (service == NULL || stream == NULL) {
+        return 0;
+    }
+    if (service->run_id[0] == '\0') {
+        return 1;
+    }
+    size = traefik_engine_format_runtime_config_receipt(service, buffer, sizeof(buffer));
+    return size > 0 && fwrite(buffer, 1U, (size_t)size, stream) == (size_t)size &&
+        fflush(stream) == 0;
+}
+
 static int traefik_engine_serve(const char *config_path, const char *socket_path,
     size_t max_connections, size_t max_workers, const char *run_id)
 {
@@ -2226,6 +2292,10 @@ static int traefik_engine_serve(const char *config_path, const char *socket_path
             sizeof(error), &failure_stage)) {
         return traefik_engine_complete_service(service, listener, socket_path,
             &listener_identity, status, failure_stage);
+    }
+    if (!traefik_engine_write_runtime_config_receipt(service, stdout)) {
+        return traefik_engine_complete_service(service, listener, socket_path,
+            &listener_identity, status, "runtime_config_receipt");
     }
     if (!traefik_engine_install_stop_handlers()) {
         failure_stage = "signal_setup";

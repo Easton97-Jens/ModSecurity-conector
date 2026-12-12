@@ -26,6 +26,9 @@ Beide Buildskripte exportieren ihre gewählte private Buildwurzel und rufen eine
 
 ## Geänderte Dateien
 
+- common/runtime/msconnector_runtime.c
+- common/runtime/msconnector_runtime.h
+- common/tests/runtime_companion_capacity_test.c
 - connectors/traefik/native_middleware/engine_uds.go
 - connectors/traefik/native_middleware/middleware.go
 - connectors/traefik/src/traefik_engine_protocol.h
@@ -40,6 +43,14 @@ Beide Buildskripte exportieren ihre gewählte private Buildwurzel und rufen eine
 ## Ausgeführte Befehle
 
 Manuelle SSH-Sonar-Secrets-Scans der geänderten Dateien und gelesenen Logs endeten mit Exit 0. Go-Modultests und Race-Tests mit gepinntem Go 1.27.4 bestanden mit 23 ausgeführten Verhaltensunterfällen und ohne Skips; go vet endete mit 0. Der direkte C17-Protokolltest mit Warnungen als Fehlern bestand nach Korrektur eines anfänglichen P4-Fixturefehlers 77/77 Fälle. Zwanzig adversariale Buildprovenienztests bestanden, darunter ein echter Linkeraufruf nur mit Versionsausgabe, der Exit 0 liefert, aber keine neue Binärdatei erzeugt; der gehärtete Helfer lehnt diesen Pfad ab. Reale Native-Engine- und MRC1-forwardAuth-Builds endeten mit Exit 0 bei 63 beziehungsweise 67 Compile-/Linkbefehlen. Parent make test-engine-service endete mit Exit 0, einschließlich echtem UDS-Service und negativen Cleanup-/Deadline-Fällen. Zwei Go-Overlaypaketläufe gegen echte C-Services, Reject und ProcessPartial, endeten jeweils für Go und Service mit Exit 0, 101 PASS-Zeilen, keinem SKIP/FAIL und entfernten privaten Sockets. Das sind lokale Ergebnisse aus geänderten Arbeitsbäumen im Aufgabenlauf t07-resume-20261211; der frühe Parent-Go-Test wurde anschließend in das Framework-Overlay verlegt. Die anschließende Korrektur der Komponentenvalidierung bestand 25/25 Provenienztests ohne Skips, Ruff und McCabe mit Grenzwert 15 sowie reale Native-Engine- und MRC1-forwardAuth-Builds mit Exit 0. Diese nachfolgenden Builds verwendeten einen geänderten Arbeitsbaum. Retakes auf sauberen endgültigen Revisionen stehen aus.
+
+## Ausstehende lokale Runtime-Wertbelege
+
+Die lokale Parent-Ergänzung kopiert geparste und mit Standardwerten ergänzte Skalare aus der erfolgreich erzeugten C-Runtime, ohne deren Quelldatei erneut zu lesen. Die Engine schreibt einen begrenzten stdout-Beleg mit Run- und PID-Bindung; vollständige Konfiguration, Regelladung und Include-Abschluss bleiben ausdrücklich unbelegt. Der optionale Pluginkonstruktor-Beleg bindet die tatsächlich normalisierte Konfiguration über Auswahldigest, Run und PID in einer frischen privaten Datei mit O_EXCL und Modus 0600. Textuelle Konfigurationswerte erscheinen ausschließlich als Hashes; Providerkonfiguration, Hostprotokoll und Engine-Regelladung bleiben unbelegt.
+
+Auf isolierter Parent-Basis a401f3b6 mit lokalem Patch bestand der Common-C-Unitrunner in MODE=all alle vier Binärdateien sowohl normal als auch mit ASan/UBSan: acht erfolgreiche Ausführungen, einschließlich Traefik 78/78, HTTP-Authorization 31/31, HAProxy 77/77 und Runtime-Snapshot-/Capacity-Assertions. Die Konstruktor-Go-Tests bestanden normal und mit Race Detector, jeweils mit zehn Tests plus 20 Unterfällen ohne Skips; go vet endete mit Exit 0. Logs liegen im Aufgabenlauf t07-resume-20261211 unter parent-runtime-config-snapshot/unit-all.log und plugin-constructor-receipt-file-v3/{normal,race,vet}.log.
+
+Diese Ergebnisse gelten für die isolierte Basis mit lokalen Änderungen. Eine saubere endgültige Parent-Revision, Build-, Traefik-/Yaegi-Hostlauf und Cloudanalyse sind für diese Ergänzung noch nicht abgenommen. Keiner der beiden Belege erfüllt allein die vollständigen Chat-07-Pflichten für Host, wirksame Konfiguration oder Regelladung.
 
 ## Security-Auswirkung
 

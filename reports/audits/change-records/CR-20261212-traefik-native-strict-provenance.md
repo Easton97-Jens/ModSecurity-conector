@@ -26,6 +26,9 @@ Both build scripts export their selected private build root and invoke a focused
 
 ## Changed files
 
+- common/runtime/msconnector_runtime.c
+- common/runtime/msconnector_runtime.h
+- common/tests/runtime_companion_capacity_test.c
 - connectors/traefik/native_middleware/engine_uds.go
 - connectors/traefik/native_middleware/middleware.go
 - connectors/traefik/src/traefik_engine_protocol.h
@@ -40,6 +43,14 @@ Both build scripts export their selected private build root and invoke a focused
 ## Commands executed
 
 Manual SSH Sonar Secrets scans of changed files and examined logs returned exit 0. Pinned Go 1.27.4 module tests and race tests passed with 23 executed behavioral subcases and no skips; go vet exited 0. The direct C17 warnings-as-errors protocol binary passed 77/77 cases after correcting an initial P4 fixture error. Twenty adversarial build-provenance tests passed, including a real version-only linker invocation that exits 0 without producing a new binary; the hardened helper rejects that path. Real Native Engine and MRC1 forwardAuth builds exited 0 with 63 and 67 compile/link commands, respectively. Parent make test-engine-service exited 0, including the actual UDS service and negative cleanup/deadline cases. Two Go overlay package runs against real C services, Reject and ProcessPartial, each exited 0 for Go and service with 101 PASS lines, no SKIP or FAIL, and removed private sockets. These are local dirty-worktree results from task run t07-resume-20261211; the early Parent Go test was subsequently moved into the Framework overlay. The subsequent component-validation follow-up passed 25/25 provenance tests without skips, Ruff and McCabe with a limit of 15, and real Native Engine and MRC1 forwardAuth builds with exit 0. Those follow-up builds used a dirty worktree. Final clean-revision retakes remain required.
+
+## Pending local runtime-value receipts
+
+The local Parent follow-up copies parsed and defaulted scalar values from the successfully created C Runtime without rereading its source configuration. The Engine emits a bounded stdout receipt bound to its run and PID; full configuration, rule loading and Include closure remain explicitly unattested. The optional Plugin constructor receipt binds the actual normalized configuration to its selection digest, run and PID in a fresh private file created with O_EXCL and mode 0600. Text configuration values appear only as hashes; provider configuration, host protocol and Engine rule loading remain unattested.
+
+On isolated Parent basis a401f3b6 with the local patch, the Common C unit runner in MODE=all passed all four binaries both normally and with ASan/UBSan: eight successful executions, including Traefik 78/78, HTTP authorization 31/31, HAProxy 77/77 and the Runtime snapshot/capacity assertions. The constructor Go tests passed normally and with the race detector, each with 10 tests plus 20 subcases and zero skips; go vet exited 0. Logs are retained under task t07-resume-20261211 in parent-runtime-config-snapshot/unit-all.log and plugin-constructor-receipt-file-v3/{normal,race,vet}.log.
+
+These results apply to the isolated basis plus local modifications. Final clean Parent revision, build, Traefik/Yaegi host execution and Cloud analysis remain unverified for this follow-up. Neither receipt satisfies the complete Chat 07 host, effective-configuration or rule-loading proof by itself.
 
 ## Security impact
 

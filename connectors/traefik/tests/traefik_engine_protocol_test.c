@@ -799,6 +799,92 @@ static size_t run_late_outcome_guards(size_t *total) {
     return failed;
 }
 
+/* The receipt uses actual Runtime values and only the validated operator run
+ * token. A malformed identity, truncation or output failure cannot emit a
+ * successful config receipt. The unit runner supplies a private work root. */
+static int run_runtime_config_receipt_cases(const char *directory) {
+    traefik_engine_service service;
+    char path[4096];
+    char output_path[4096];
+    char buffer[2048];
+    char captured[2048];
+    char error[256];
+    char expected_pid[64];
+    FILE *stream;
+    int length;
+    int ok = 1;
+    size_t read_size;
+
+    if (directory == NULL || directory[0] != '/') {
+        return 0;
+    }
+    length = snprintf(path, sizeof(path), "%s/runtime-receipt.conf", directory);
+    if (length <= 0 || (size_t)length >= sizeof(path)) {
+        return 0;
+    }
+    stream = fopen(path, "w");
+    if (stream == NULL) {
+        return 0;
+    }
+    ok = fputs("enabled=off\nphase4_mode=safe\nmax_header_count=17\n", stream) >= 0;
+    if (fclose(stream) != 0 || !ok) {
+        return 0;
+    }
+    memset(&service, 0, sizeof(service));
+    memcpy(service.run_id, "receipt-unit-run", sizeof("receipt-unit-run"));
+    if (!msconnector_runtime_create("traefik", path, &service.runtime, error,
+            sizeof(error))) {
+        return 0;
+    }
+    length = traefik_engine_format_runtime_config_receipt(&service, buffer, sizeof(buffer));
+    (void)snprintf(expected_pid, sizeof(expected_pid), "\"pid\":%ld", (long)getpid());
+    ok = length > 0 && (size_t)length < sizeof(buffer) &&
+        strstr(buffer, "\"run_id\":\"receipt-unit-run\"") != NULL &&
+        strstr(buffer, expected_pid) != NULL &&
+        strstr(buffer, "\"enabled\":0") != NULL &&
+        strstr(buffer, "\"max_header_count\":17") != NULL &&
+        strstr(buffer, "\"rules_loaded_attested\":false") != NULL &&
+        strstr(buffer, "\"full_effective_config_attested\":false") != NULL &&
+        strstr(buffer, "\"include_closure_attested\":false") != NULL &&
+        strstr(buffer, path) == NULL;
+    length = snprintf(output_path, sizeof(output_path), "%s/runtime-receipt.out", directory);
+    if (length <= 0 || (size_t)length >= sizeof(output_path)) {
+        msconnector_runtime_destroy(&service.runtime);
+        return 0;
+    }
+    length = traefik_engine_format_runtime_config_receipt(&service, buffer, sizeof(buffer));
+    stream = fopen(output_path, "w+");
+    if (stream == NULL) {
+        msconnector_runtime_destroy(&service.runtime);
+        return 0;
+    }
+    ok = traefik_engine_write_runtime_config_receipt(&service, stream) && ok;
+    rewind(stream);
+    read_size = fread(captured, 1U, sizeof(captured) - 1U, stream);
+    captured[read_size] = '\0';
+    ok = length > 0 && read_size == (size_t)length && strcmp(captured, buffer) == 0 && ok;
+    ok = fclose(stream) == 0 && ok;
+    buffer[0] = 'x';
+    ok = !traefik_engine_format_runtime_config_receipt(&service, buffer, 1U) &&
+        buffer[0] == '\0' && ok;
+    memcpy(service.run_id, "bad\nrun", sizeof("bad\nrun"));
+    ok = !traefik_engine_format_runtime_config_receipt(&service, buffer, sizeof(buffer)) && ok;
+    memcpy(service.run_id, "receipt-unit-run", sizeof("receipt-unit-run"));
+    stream = fopen(path, "r");
+    if (stream == NULL) {
+        msconnector_runtime_destroy(&service.runtime);
+        return 0;
+    }
+    ok = !traefik_engine_write_runtime_config_receipt(&service, stream) && ok;
+    ok = fclose(stream) == 0 && ok;
+    msconnector_runtime_destroy(&service.runtime);
+    ok = !traefik_engine_format_runtime_config_receipt(&service, buffer, sizeof(buffer)) && ok;
+    ok = !traefik_engine_write_runtime_config_receipt(NULL, stdout) && ok;
+    ok = unlink(path) == 0 && ok;
+    ok = unlink(output_path) == 0 && ok;
+    return ok;
+}
+
 int main(int argc, char **argv) {
     const size_t begin_count = sizeof(begin_cases) / sizeof(begin_cases[0]);
     const size_t response_count = sizeof(response_cases) / sizeof(response_cases[0]);
@@ -807,8 +893,6 @@ int main(int argc, char **argv) {
     size_t total = begin_count + response_count + outcome_count + frame_count + 2U;
     size_t failed = 0U;
 
-    (void)argc;
-    (void)argv;
     for (size_t index = 0U; index < TEST_MANY_HEADERS; ++index) {
         many_headers[index].name = (text)TEXT("X-A");
         many_headers[index].value = (text)TEXT("1");
@@ -825,6 +909,8 @@ int main(int argc, char **argv) {
     for (size_t index = 0U; index < frame_count; ++index) {
         failed += run_frame_case(&frame_cases[index]) ? 0U : 1U;
     }
+    ++total;
+    failed += run_runtime_config_receipt_cases(argc == 2 ? argv[1] : NULL) ? 0U : 1U;
     failed += run_late_outcome_guards(&total);
     failed += run_payload_guard_cases() ? 0U : 1U;
     failed += run_truncated_frame_cases() ? 0U : 1U;
