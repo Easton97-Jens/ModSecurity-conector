@@ -25,7 +25,7 @@ MAX_FILE_SIZE = 4 * 1024 * 1024
 MAX_MANIFEST_SIZE = 16384
 SHA1 = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
-RUN_ID = re.compile(r"[1-9][0-9]*-[1-9][0-9]*\Z")
+RUN_ID = re.compile(r"[1-9]\d*-[1-9]\d*\Z", re.ASCII)
 DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
 
@@ -121,15 +121,20 @@ def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
-def json_data(data: bytes) -> object:
-    return json.loads(data.decode("utf-8"), object_pairs_hook=unique_object,
-                      parse_constant=lambda value: (_ for _ in ()).throw(ValueError("non-finite JSON value")))
+def reject_json_constant(value: str) -> object:
+    raise ValueError("non-finite JSON value")
+
+
+def json_data(data: bytes | str) -> object:
+    text = data.decode("utf-8") if isinstance(data, bytes) else data
+    return json.loads(text, object_pairs_hook=unique_object,
+                      parse_constant=reject_json_constant)
 
 
 def validate_document(relative: str, data: bytes) -> None:
-    data.decode("utf-8")
+    text = data.decode("utf-8")
     if relative == PATHS[2]:
-        payload = json_data(data)
+        payload = json_data(text)
         require(isinstance(payload, dict) and type(payload.get("schema_version")) is int
                 and payload["schema_version"] == 1 and isinstance(payload.get("options"), list), "invalid inventory JSON schema")
 
@@ -216,7 +221,8 @@ def admitted_documents(artifact_root: Path, parent_sha: str, candidate_sha: str,
     try:
         validate_tree(source, artifact=True)
         manifest = json_data(read_file(source, MANIFEST, MAX_MANIFEST_SIZE))
-        require(isinstance(manifest, dict) and set(manifest) == {*expected, "files"}, "invalid manifest fields")
+        if not isinstance(manifest, dict) or set(manifest) != {*expected, "files"}:
+            raise ValueError("invalid manifest fields")
         require(type(manifest["schema_version"]) is int and all(manifest[key] == value for key, value in expected.items()), "manifest workflow identity mismatch")
         entries = manifest["files"]
         require(isinstance(entries, list) and len(entries) == len(PATHS), "invalid manifest document count")
@@ -291,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
             seal(args.projection_root, args.artifact_root, args.parent_sha, args.candidate_sha, args.run_id)
         else:
             apply(args.artifact_root, args.repo_root, args.parent_sha, args.candidate_sha, args.run_id)
-    except (OSError, ValueError, UnicodeError) as error:
+    except (OSError, ValueError) as error:
         print(f"submodule document projection: FAIL: {error}", file=sys.stderr)
         return 1
     print(f"submodule document projection: {args.command} PASS")

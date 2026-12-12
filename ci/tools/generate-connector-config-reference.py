@@ -16,18 +16,19 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 CONNECTORS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
+INVENTORY_PATH = "reports/connector-configuration-inventory.json"
 GENERATED_PATHS = frozenset({
     *(f"examples/{connector}/configuration-reference{language}.md"
       for connector in CONNECTORS for language in ("", ".de")),
     *(f"examples/common/{name}{language}.md"
       for name in ("README", "common-connector-configuration", "modsecurity-directives", "rule-examples")
       for language in ("", ".de")),
-    "reports/connector-configuration-inventory.json",
+    INVENTORY_PATH,
 })
 PROJECTION_PATHS = frozenset({
     "examples/apache/configuration-reference.md",
     "examples/apache/configuration-reference.de.md",
-    "reports/connector-configuration-inventory.json",
+    INVENTORY_PATH,
 })
 MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 
@@ -57,20 +58,26 @@ def _reject_json_constant(value: str) -> object:
     raise ValueError(f"non-finite inventory JSON value: {value}")
 
 
+def _renderer_relative_path(root: Path, path: Path) -> str:
+    """Require a canonical registered output within the Parent source."""
+    if not isinstance(path, Path) or not path.is_absolute():
+        raise ValueError("renderer output path is not a canonical absolute path")
+    try:
+        relative = path.relative_to(root).as_posix()
+    except ValueError as error:
+        raise ValueError("renderer output escapes the Parent source") from error
+    if relative not in GENERATED_PATHS or path != root / relative or ".." in path.parts:
+        raise ValueError("unregistered renderer output path")
+    return relative
+
+
 def validated_outputs(root: Path, outputs: dict[Path, str]) -> dict[str, bytes]:
     """Validate candidate renderer output independently of its path registry."""
     if not isinstance(outputs, dict):
         raise ValueError("renderer output must be a mapping")
     result: dict[str, bytes] = {}
     for path, content in outputs.items():
-        if not isinstance(path, Path) or not path.is_absolute():
-            raise ValueError("renderer output path is not a canonical absolute path")
-        try:
-            relative = path.relative_to(root).as_posix()
-        except ValueError as error:
-            raise ValueError("renderer output escapes the Parent source") from error
-        if relative not in GENERATED_PATHS or path != root / relative or ".." in path.parts:
-            raise ValueError("unregistered renderer output path")
+        relative = _renderer_relative_path(root, path)
         if relative in result or not isinstance(content, str):
             raise ValueError("duplicate renderer output or non-text content")
         encoded = content.encode("utf-8")
@@ -79,7 +86,7 @@ def validated_outputs(root: Path, outputs: dict[Path, str]) -> dict[str, bytes]:
         result[relative] = encoded
     if result.keys() != GENERATED_PATHS:
         raise ValueError("renderer output set is incomplete")
-    inventory = json.loads(result["reports/connector-configuration-inventory.json"], object_pairs_hook=_json_object, parse_constant=_reject_json_constant)
+    inventory = json.loads(result[INVENTORY_PATH], object_pairs_hook=_json_object, parse_constant=_reject_json_constant)
     if (not isinstance(inventory, dict) or type(inventory.get("schema_version")) is not int
             or inventory["schema_version"] != 1 or not isinstance(inventory.get("options"), list)):
         raise ValueError("renderer inventory JSON schema is invalid")
