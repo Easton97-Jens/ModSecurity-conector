@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@74c6c3f419d4b0587ea6e2322a423250fed4a302
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@c2c142e1bebf742e643c366353887a6b90c9e9f1
         with:
-          framework-revision: 74c6c3f419d4b0587ea6e2322a423250fed4a302
+          framework-revision: c2c142e1bebf742e643c366353887a6b90c9e9f1
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@74c6c3f419d4b0587ea6e2322a423250fed4a302
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@c2c142e1bebf742e643c366353887a6b90c9e9f1
         with:
-          framework-revision: 74c6c3f419d4b0587ea6e2322a423250fed4a302
+          framework-revision: c2c142e1bebf742e643c366353887a6b90c9e9f1
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@74c6c3f419d4b0587ea6e2322a423250fed4a302
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@c2c142e1bebf742e643c366353887a6b90c9e9f1
         with:
-          framework-revision: 74c6c3f419d4b0587ea6e2322a423250fed4a302
+          framework-revision: c2c142e1bebf742e643c366353887a6b90c9e9f1
