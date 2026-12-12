@@ -445,6 +445,9 @@ ngx_http_modsecurity_process_redirect_intervention(ngx_http_request_t *r,
     }
     ngx_str_set(&location->key, "Location");
     location->value = location_value;
+#if defined(nginx_version) && nginx_version >= 1023000
+    location->next = NULL;
+#endif
     r->headers_out.location = location;
     r->headers_out.location->hash = 1;
     ctx->intervention_redirect_location_installed = 1;
@@ -1613,6 +1616,15 @@ ngx_http_modsecurity_init(ngx_conf_t *cf)
     }
     *h_access = ngx_http_modsecurity_access_handler;
 
+#if defined(nginx_version) && nginx_version >= 1013004
+    /* Another access module can complete satisfy-any before our handler runs. */
+    ngx_http_handler_pt *h_precontent =
+        ngx_array_push(&cmcf->phases[NGX_HTTP_PRECONTENT_PHASE].handlers);
+    if (h_precontent == NULL) {
+        return NGX_ERROR;
+    }
+    *h_precontent = ngx_http_modsecurity_precontent_handler;
+#endif
 
     /* Process the final native NGINX log phase for this transaction. */
     h_log = ngx_array_push(&cmcf->phases[NGX_HTTP_LOG_PHASE].handlers);
