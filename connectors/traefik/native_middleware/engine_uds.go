@@ -14,37 +14,39 @@ import (
 )
 
 const (
-	udsProtocolVersion      = byte(1)
-	udsFrameHeaderSize      = 12
-	udsMaxPayload           = 64 << 10
-	udsMaxChunk             = 32 << 10
-	udsMaxHeaders           = 128
-	udsMaxMethod            = 32
-	udsMaxURI               = 4096
-	udsMaxHTTPVersion       = 32
-	udsMaxHostname          = 255
-	udsMaxAddress           = 255
-	udsMaxHostRequestID     = 256
-	udsMaxHeaderName        = 256
-	udsMaxHeaderValue       = 8192
-	udsDefaultTimeout       = 5 * time.Second
-	udsOpcodeBegin          = byte(1)
-	udsOpcodeRequestChunk   = byte(2)
-	udsOpcodeRequestEOS     = byte(3)
-	udsOpcodeResponseHead   = byte(4)
-	udsOpcodeResponseBody   = byte(5)
-	udsOpcodeResponseEOS    = byte(6)
-	udsOpcodeResponseCommit = byte(7)
-	udsOpcodeFinish         = byte(8)
-	udsOpcodeDestroy        = byte(9)
-	udsOpcodeOutcome        = byte(10)
-	udsOpcodeResult         = byte(128)
-	udsResultOK             = byte(0)
-	udsActionAllow          = byte(0)
-	udsActionLogOnly        = byte(1)
-	udsActionDeny           = byte(2)
-	udsActionRedirect       = byte(3)
-	udsOutcomeApplied       = byte(1)
+	udsProtocolVersion       = byte(1)
+	udsFrameHeaderSize       = 12
+	udsMaxPayload            = 64 << 10
+	udsMaxChunk              = 32 << 10
+	udsMaxHeaders            = 128
+	udsMaxMethod             = 32
+	udsMaxURI                = 4096
+	udsMaxHTTPVersion        = 32
+	udsMaxHostname           = 255
+	udsMaxAddress            = 255
+	udsMaxHostRequestID      = 256
+	udsMaxHeaderName         = 256
+	udsMaxHeaderValue        = 8192
+	udsDefaultTimeout        = 5 * time.Second
+	udsOpcodeBegin           = byte(1)
+	udsOpcodeRequestChunk    = byte(2)
+	udsOpcodeRequestEOS      = byte(3)
+	udsOpcodeResponseHead    = byte(4)
+	udsOpcodeResponseBody    = byte(5)
+	udsOpcodeResponseEOS     = byte(6)
+	udsOpcodeResponseCommit  = byte(7)
+	udsOpcodeFinish          = byte(8)
+	udsOpcodeDestroy         = byte(9)
+	udsOpcodeOutcome         = byte(10)
+	udsOpcodeResult          = byte(128)
+	udsResultOK              = byte(0)
+	udsActionAllow           = byte(0)
+	udsActionLogOnly         = byte(1)
+	udsActionDeny            = byte(2)
+	udsActionRedirect        = byte(3)
+	udsActionConnectionAbort = byte(5)
+	udsPhaseResponseBody     = byte(5)
+	udsOutcomeApplied        = byte(1)
 )
 
 var (
@@ -81,18 +83,23 @@ func (engine *unixSocketEngine) Open(ctx context.Context, metadata Metadata) (Tr
 }
 
 type unixSocketTransaction struct {
-	mu         sync.Mutex
-	connection net.Conn
-	metadata   Metadata
-	timeout    time.Duration
-	begun      bool
-	closed     bool
+	mu                      sync.Mutex
+	connection              net.Conn
+	metadata                Metadata
+	timeout                 time.Duration
+	begun                   bool
+	closed                  bool
+	strictAbortAcknowledged bool
+	pendingLate             udsResult
 }
 
 type udsResult struct {
-	action   byte
-	status   int
-	redirect string
+	action        byte
+	status        int
+	redirect      string
+	phase         byte
+	transactionID string
+	ruleID        string
 }
 
 func (transaction *unixSocketTransaction) ProcessHeaders(ctx context.Context, direction Direction, headers []Header, end bool) (Decision, error) {
@@ -164,6 +171,9 @@ func (transaction *unixSocketTransaction) ProcessBody(ctx context.Context, direc
 	if err != nil {
 		return allowDecision(), err
 	}
+	if direction == DirectionResponse && result.decision().disruptive() {
+		transaction.pendingLate = result
+	}
 	return result.decision(), nil
 }
 
@@ -213,6 +223,35 @@ func (transaction *unixSocketTransaction) AcknowledgeLateLogOnly(ctx context.Con
 	return err
 }
 
+// AcknowledgeStrictAbort is called only after the native HTTP/1 transport has
+// been successfully closed. Bind its acknowledgement to the server's pending
+// P4 transaction and rule rather than accepting an unrelated abort result.
+func (transaction *unixSocketTransaction) AcknowledgeStrictAbort(ctx context.Context, visibleStatus int) error {
+	transaction.mu.Lock()
+	defer transaction.mu.Unlock()
+	pending := transaction.pendingLate
+	if transaction.closed || !transaction.begun || transaction.strictAbortAcknowledged ||
+		(transaction.metadata.HTTPVersion != "HTTP/1.0" && transaction.metadata.HTTPVersion != "HTTP/1.1") ||
+		visibleStatus < 100 || visibleStatus > 999 || pending.phase != udsPhaseResponseBody ||
+		!pending.decision().disruptive() || pending.transactionID == "" || pending.ruleID == "" {
+		return errUDSEngineProtocol
+	}
+	payload := []byte{udsActionConnectionAbort, udsOutcomeApplied, 0, 0}
+	binary.BigEndian.PutUint16(payload[2:], uint16(visibleStatus))
+	result, err := transaction.exchangeLocked(ctx, udsOpcodeOutcome, payload)
+	if err != nil {
+		return err
+	}
+	if result.action != udsActionConnectionAbort || result.status != visibleStatus ||
+		result.phase != udsPhaseResponseBody || result.transactionID != pending.transactionID ||
+		result.ruleID != pending.ruleID {
+		transaction.discardConnectionLocked(transaction.connection, ctx, errUDSEngineProtocol)
+		return errUDSEngineProtocol
+	}
+	transaction.strictAbortAcknowledged = true
+	return nil
+}
+
 func (transaction *unixSocketTransaction) Close(ctx context.Context, summary Summary) {
 	_ = transaction.CloseChecked(ctx, summary)
 }
@@ -231,7 +270,12 @@ func (transaction *unixSocketTransaction) CloseChecked(ctx context.Context, summ
 	}
 	connection := transaction.connection
 	var closeErr error
-	if transaction.begun && !summary.ResponseIncomplete {
+	if transaction.begun && (!summary.ResponseIncomplete || transaction.strictAbortAcknowledged) {
+		if transaction.strictAbortAcknowledged {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(context.Background(), transaction.timeout)
+			defer cancel()
+		}
 		_, closeErr = transaction.exchangeLocked(ctx, udsOpcodeFinish, nil)
 		if closeErr == nil {
 			_, closeErr = transaction.exchangeLocked(ctx, udsOpcodeDestroy, nil)
@@ -296,6 +340,11 @@ func (transaction *unixSocketTransaction) exchangeLocked(ctx context.Context, op
 	result, err := parseUDSResult(response, opcode)
 	if err != nil {
 		return transaction.discardConnectionLocked(connection, ctx, err)
+	}
+	if result.action == udsActionConnectionAbort &&
+		(opcode != udsOpcodeOutcome || len(payload) != 4 ||
+			payload[0] != udsActionConnectionAbort || payload[1] != udsOutcomeApplied) {
+		return transaction.discardConnectionLocked(connection, ctx, errUDSEngineProtocol)
 	}
 	return result, nil
 }
@@ -399,16 +448,19 @@ func parseUDSResult(payload []byte, command byte) (udsResult, error) {
 	if payload[1] != udsResultOK {
 		return udsResult{}, errUDSEngineRejected
 	}
-	if payload[2] > udsActionRedirect {
+	if payload[2] > udsActionRedirect && !(command == udsOpcodeOutcome && payload[2] == udsActionConnectionAbort) {
 		// The native middleware has no verified mapping for drop, abort, error,
 		// or unsupported engine decisions. Do not relabel one as an HTTP deny.
 		return udsResult{}, errUDSEngineRejected
 	}
 	redirectOffset := 14 + transactionIDSize + ruleIDSize
 	return udsResult{
-		action:   payload[2],
-		status:   int(binary.BigEndian.Uint16(payload[4:6])),
-		redirect: string(payload[redirectOffset : redirectOffset+redirectSize]),
+		action:        payload[2],
+		status:        int(binary.BigEndian.Uint16(payload[4:6])),
+		redirect:      string(payload[redirectOffset : redirectOffset+redirectSize]),
+		phase:         payload[3],
+		transactionID: string(payload[14 : 14+transactionIDSize]),
+		ruleID:        string(payload[14+transactionIDSize : redirectOffset]),
 	}, nil
 }
 

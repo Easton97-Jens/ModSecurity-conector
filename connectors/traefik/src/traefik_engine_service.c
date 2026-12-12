@@ -118,6 +118,7 @@ typedef struct traefik_engine_session {
         uint16_t pending_status;
     } pending_result;
     int response_status;
+    int request_is_http1;
     msconnector_decision pending_decision;
     char pending_rule_id[TRAEFIK_ENGINE_PROTOCOL_MAX_RULE_ID + 1U];
     char pending_redirect[TRAEFIK_ENGINE_PROTOCOL_MAX_REDIRECT + 1U];
@@ -899,7 +900,7 @@ static void traefik_engine_record_decision(traefik_engine_session *session,
 
 static int traefik_engine_record_host_outcome(traefik_engine_session *session,
     msconnector_decision_action actual_action, int visible_http_status,
-    const char *transport_result, msconnector_error *error)
+    const char *transport_result, int connection_aborted, msconnector_error *error)
 {
     int success;
     if (session == NULL || session->transaction == NULL ||
@@ -911,7 +912,7 @@ static int traefik_engine_record_host_outcome(traefik_engine_session *session,
     }
     success = msconnector_runtime_transaction_record_host_action(
         session->transaction, &session->pending_decision, actual_action,
-        visible_http_status, transport_result, 0, error);
+        visible_http_status, transport_result, connection_aborted, error);
     return success;
 }
 
@@ -955,6 +956,8 @@ static int traefik_engine_handle_begin(traefik_engine_session *session,
             &input.request, input.host_request_id, &session->transaction, decision,
             &error);
     }
+    session->request_is_http1 = strcmp(input.http_version, "HTTP/1.0") == 0 ||
+        strcmp(input.http_version, "HTTP/1.1") == 0;
     traefik_engine_request_input_free(&input);
     if (success != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
@@ -1223,6 +1226,64 @@ static int traefik_engine_parse_outcome(const traefik_engine_frame *frame,
         (*flags & ~TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED) == 0U;
 }
 
+/* A late outcome must belong to this session's still-pending P4 decision.
+ * Only Strict on an explicitly decoded HTTP/1 request can acknowledge an
+ * executed connection abort. The peer sends no transaction/rule/run override. */
+static int traefik_engine_valid_late_outcome(
+    const traefik_engine_session *session, enum msconnector_phase4_mode mode,
+    uint8_t action, uint8_t flags, uint16_t visible_status)
+{
+    if (session == NULL || !session->begun || session->finished ||
+        session->destroyed || !session->pending_result.pending_disruptive ||
+        session->pending_result.pending_phase != MSCONNECTOR_PHASE_RESPONSE_BODY ||
+        !(session->response_headers_sent || session->response_body_started) ||
+        session->response_status <= 0 ||
+        visible_status != (uint16_t)session->response_status) {
+        return 0;
+    }
+    if (action == MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT) {
+        return mode == MSCONNECTOR_PHASE4_MODE_STRICT && session->request_is_http1 &&
+            flags == TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED;
+    }
+    return (mode == MSCONNECTOR_PHASE4_MODE_OFF || mode == MSCONNECTOR_PHASE4_MODE_SAFE) &&
+        action == MSCONNECTOR_DECISION_KIND_LOG_ONLY && flags == 0U;
+}
+
+static int traefik_engine_handle_late_outcome(traefik_engine_session *session,
+    uint8_t action, uint8_t flags, uint16_t visible_status,
+    msconnector_decision *decision, uint8_t *result_code)
+{
+    msconnector_error error;
+    int aborted = action == MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT;
+    if (session->service == NULL ||
+        !traefik_engine_valid_late_outcome(session,
+            msconnector_runtime_phase4_mode(session->service->runtime),
+            action, flags, visible_status)) {
+        return 0;
+    }
+    session->pending_decision.late_intervention = 1;
+    msconnector_error_init(&error);
+    if (traefik_engine_record_host_outcome(session,
+            aborted ? MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION :
+                MSCONNECTOR_DECISION_ACTION_LOG_ONLY,
+            (int)visible_status, aborted ? "connection_aborted" : "log_only",
+            aborted, &error) != 1) {
+        *result_code = traefik_engine_result_for_runtime_error(&error);
+        return -1;
+    }
+    if (aborted) {
+        *decision = session->pending_decision;
+        decision->kind = MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT;
+        decision->http_status = (int)visible_status;
+    } else {
+        traefik_engine_set_allow_phase(decision, MSCONNECTOR_PHASE_RESPONSE_BODY);
+        decision->kind = MSCONNECTOR_DECISION_KIND_LOG_ONLY;
+    }
+    decision->late_intervention = 1;
+    session->pending_result.pending_disruptive = 0;
+    return 1;
+}
+
 static int traefik_engine_handle_outcome(traefik_engine_session *session,
     const traefik_engine_frame *frame, msconnector_decision *decision,
     uint8_t *result_code)
@@ -1238,31 +1299,10 @@ static int traefik_engine_handle_outcome(traefik_engine_session *session,
             &action, &flags, &visible_status)) {
         return 0;
     }
-    /* A committed response has no verified abort path; only log-only is real. */
     if (session->pending_result.pending_phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
         (session->response_headers_sent || session->response_body_started)) {
-        if (action != MSCONNECTOR_DECISION_KIND_LOG_ONLY || flags != 0U ||
-            session->response_status <= 0 ||
-            visible_status != (uint16_t)session->response_status) {
-            return 0;
-        }
-        /* The host has already committed this response; preserve that fact in
-         * the host-confirmed Common event rather than relabelling it as an
-         * ordinary pre-commit deny. */
-        session->pending_decision.late_intervention = 1;
-        msconnector_error_init(&error);
-        if (traefik_engine_record_host_outcome(session,
-                MSCONNECTOR_DECISION_ACTION_LOG_ONLY, (int)visible_status,
-                "log_only", &error) != 1) {
-            *result_code = traefik_engine_result_for_runtime_error(&error);
-            return -1;
-        }
-        traefik_engine_set_allow_phase(decision,
-            MSCONNECTOR_PHASE_RESPONSE_BODY);
-        decision->kind = MSCONNECTOR_DECISION_KIND_LOG_ONLY;
-        decision->late_intervention = 1;
-        session->pending_result.pending_disruptive = 0;
-        return 1;
+        return traefik_engine_handle_late_outcome(session, action, flags,
+            visible_status, decision, result_code);
     }
     if (action != session->pending_result.pending_action ||
         flags != TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED ||
@@ -1272,7 +1312,7 @@ static int traefik_engine_handle_outcome(traefik_engine_session *session,
     msconnector_error_init(&error);
     if (traefik_engine_record_host_outcome(session,
             traefik_engine_host_action(action), (int)visible_status,
-            "http_status", &error) != 1) {
+            "http_status", 0, &error) != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
         return -1;
     }

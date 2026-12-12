@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 set -eu
+umask 077
 
 SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 REPO_ROOT=$(CDPATH='' cd "$SCRIPT_DIR/../../.." && pwd)
@@ -11,6 +12,8 @@ ENGINE_BIN="${TRAEFIK_ENGINE_SERVICE_BIN:-$OUT_DIR/traefik-engine-service}"
 CC_BIN="${CC:-cc}"
 CXX_BIN="${CXX:-c++}"
 MODE="${1:-build}"
+PROVENANCE_PYTHON="${PYTHON:-python3}"
+PROVENANCE_HELPER="$SCRIPT_DIR/build-provenance.py"
 
 case "$OUT_DIR" in
     /*) ;;
@@ -123,6 +126,12 @@ fi
 
 rm -rf "$OBJECT_DIR"
 mkdir -p "$OBJECT_DIR" "$(dirname "$ENGINE_BIN")"
+# Receipts bind actual compiler commands and dependencies, never runtime claims.
+chmod 700 "$OUT_DIR"
+PROVENANCE_RECEIPT="$ENGINE_BIN.build-provenance.json"
+"$PROVENANCE_PYTHON" "$PROVENANCE_HELPER" begin \
+    --receipt "$PROVENANCE_RECEIPT" --root "$REPO_ROOT" \
+    --binary "$ENGINE_BIN" --library "$modsecurity_library" --target traefik-native-engine
 
 objects=""
 compile_source() {
@@ -132,7 +141,8 @@ compile_source() {
     object="$OBJECT_DIR/$object_name.o"
     # TRAEFIK_ENGINE_SERVICE_CFLAGS is intentionally split into compiler args.
     # shellcheck disable=SC2086
-    "$CC_BIN" \
+    "$PROVENANCE_PYTHON" "$PROVENANCE_HELPER" command \
+        --receipt "$PROVENANCE_RECEIPT" --role compile -- "$CC_BIN" \
         -std=c17 -Wall -Wextra -Werror -pthread \
         ${TRAEFIK_ENGINE_SERVICE_CFLAGS:-} \
         -I "$REPO_ROOT" \
@@ -159,13 +169,17 @@ done
 # C sources are compiled in C17 mode. The final link uses the C++ driver because
 # libmodsecurity is a C++ library even though this service consumes its C API.
 # shellcheck disable=SC2086
-"$CXX_BIN" $objects \
+"$PROVENANCE_PYTHON" "$PROVENANCE_HELPER" command \
+    --receipt "$PROVENANCE_RECEIPT" --role link -- "$CXX_BIN" $objects \
     -L "$MODSECURITY_LIB_DIR" \
     -Wl,-rpath,"$MODSECURITY_LIB_DIR" \
     -lmodsecurity \
     -pthread \
     ${TRAEFIK_ENGINE_SERVICE_LDFLAGS:-} \
     -o "$ENGINE_BIN"
+
+"$PROVENANCE_PYTHON" "$PROVENANCE_HELPER" finish --receipt "$PROVENANCE_RECEIPT" \
+    --root "$REPO_ROOT" --binary "$ENGINE_BIN" --target traefik-native-engine
 
 printf 'traefik_engine_service_build=pass\n'
 printf 'artifact=%s\n' "$ENGINE_BIN"

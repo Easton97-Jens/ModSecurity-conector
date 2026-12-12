@@ -256,7 +256,7 @@ type Metadata struct {
 
 // Action is a prospective engine result. Only a decision discovered before
 // response commitment can change the HTTP response. A late disruptive result
-// is recorded in Summary as log-only and never claimed as an abort.
+// is log-only in Off/Safe; Strict separately confirms an executed host abort.
 type Action string
 
 const (
@@ -332,6 +332,12 @@ type responseCommitter interface {
 // outcomeAcknowledger is deliberately a coordination seam only. It is called
 // after a concrete host decision is written, or when a committed Phase-4
 // decision is downgraded to log-only. It is not an evidence claim by itself.
+// strictAbortAcknowledger receives confirmation only after this adapter has
+// successfully closed its own late-Strict HTTP/1 connection.
+type strictAbortAcknowledger interface {
+	AcknowledgeStrictAbort(context.Context, int) error
+}
+
 type outcomeAcknowledger interface {
 	AcknowledgeApplied(context.Context, Decision) error
 	AcknowledgeLateLogOnly(context.Context, int) error
@@ -442,6 +448,7 @@ func (middleware *Middleware) ServeHTTP(writer http.ResponseWriter, request *htt
 	}
 
 	response := newResponseWriter(request, writer, state)
+	defer response.confirmStrictH1Abort()
 	originalBody := request.Body
 	if originalBody != nil {
 		inspectingBody := &inspectingRequestBody{request: request, source: originalBody, state: state}
@@ -1270,6 +1277,47 @@ func (writer *responseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 		writer.hijacked = true
 	}
 	return connection, buffer, err
+}
+
+// confirmStrictH1Abort runs before transaction cleanup, including while an
+// ErrAbortHandler panic unwinds. Only the exact late-Strict decision may take
+// ownership of an HTTP/1 connection. The ACK follows a successful real Close;
+// neither a requested panic nor an arbitrary client disconnect is an ACK.
+func (writer *responseWriter) confirmStrictH1Abort() {
+	state := writer.state
+	state.mu.Lock()
+	eligible := state.config.Phase4Mode == "strict" &&
+		state.lateAction == "strict_abort_requested" && state.responseCommitted &&
+		state.responseIncomplete && !writer.hijacked &&
+		(state.metadata.HTTPVersion == "HTTP/1.1" || state.metadata.HTTPVersion == "HTTP/1.0")
+	visibleStatus := state.responseStatus
+	state.mu.Unlock()
+	if !eligible {
+		return
+	}
+	reporter, ok := state.engine.(strictAbortAcknowledger)
+	if !ok {
+		return
+	}
+	connection, _, err := writer.Hijack()
+	if err != nil || connection == nil {
+		return
+	}
+	if err := connection.Close(); err != nil {
+		state.recordRequestError(err)
+		return
+	}
+	// Hijack/Close may cancel request.Context. This bounded control exchange
+	// uses the existing private engine transaction and never invents HTTP EOS.
+	ackContext, cancel := context.WithTimeout(context.Background(), udsDefaultTimeout)
+	defer cancel()
+	if err := reporter.AcknowledgeStrictAbort(ackContext, visibleStatus); err != nil {
+		state.recordRequestError(err)
+		return
+	}
+	state.mu.Lock()
+	state.lateAction = "strict_abort_acknowledged"
+	state.mu.Unlock()
 }
 
 // Push preserves http.Pusher without changing push semantics.

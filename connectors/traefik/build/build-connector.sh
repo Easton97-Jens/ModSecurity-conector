@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 set -eu
+umask 077
 
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 REPO_ROOT=$(CDPATH= cd "$SCRIPT_DIR/../../.." && pwd)
@@ -11,6 +12,8 @@ CONNECTOR_BIN="${TRAEFIK_CONNECTOR_BIN:-$OUT_DIR/traefik-forwardauth}"
 CC_BIN="${CC:-cc}"
 CXX_BIN="${CXX:-c++}"
 MODE="${1:-build}"
+PROVENANCE_PYTHON="${PYTHON:-python3}"
+PROVENANCE_HELPER="$SCRIPT_DIR/build-provenance.py"
 
 case "$OUT_DIR" in
     /*) ;;
@@ -123,6 +126,12 @@ fi
 
 rm -rf "$OBJECT_DIR"
 mkdir -p "$OBJECT_DIR" "$(dirname "$CONNECTOR_BIN")"
+# Receipts bind actual compiler commands and dependencies, never runtime claims.
+chmod 700 "$OUT_DIR"
+PROVENANCE_RECEIPT="$CONNECTOR_BIN.build-provenance.json"
+"$PROVENANCE_PYTHON" "$PROVENANCE_HELPER" begin \
+    --receipt "$PROVENANCE_RECEIPT" --root "$REPO_ROOT" \
+    --binary "$CONNECTOR_BIN" --library "$modsecurity_library" --target traefik-mrc1-forwardauth
 
 objects=""
 compile_source() {
@@ -132,7 +141,8 @@ compile_source() {
     object="$OBJECT_DIR/$object_name.o"
     # TRAEFIK_CONNECTOR_CFLAGS is intentionally split into compiler arguments.
     # shellcheck disable=SC2086
-    "$CC_BIN" \
+    "$PROVENANCE_PYTHON" "$PROVENANCE_HELPER" command \
+        --receipt "$PROVENANCE_RECEIPT" --role compile -- "$CC_BIN" \
         -std=c17 -Wall -Wextra -Werror -pthread \
         ${TRAEFIK_CONNECTOR_CFLAGS:-} \
         -I "$REPO_ROOT" \
@@ -163,13 +173,17 @@ done
 # C sources are compiled in C17 mode. The final link uses the C++ driver because
 # libmodsecurity is a C++ library even though the connector consumes its C API.
 # shellcheck disable=SC2086
-"$CXX_BIN" $objects \
+"$PROVENANCE_PYTHON" "$PROVENANCE_HELPER" command \
+    --receipt "$PROVENANCE_RECEIPT" --role link -- "$CXX_BIN" $objects \
     -L "$MODSECURITY_LIB_DIR" \
     -Wl,-rpath,"$MODSECURITY_LIB_DIR" \
     -lmodsecurity \
     -pthread \
     ${TRAEFIK_CONNECTOR_LDFLAGS:-} \
     -o "$CONNECTOR_BIN"
+
+"$PROVENANCE_PYTHON" "$PROVENANCE_HELPER" finish --receipt "$PROVENANCE_RECEIPT" \
+    --root "$REPO_ROOT" --binary "$CONNECTOR_BIN" --target traefik-mrc1-forwardauth
 
 printf 'traefik_connector_build=pass\n'
 printf 'artifact=%s\n' "$CONNECTOR_BIN"

@@ -740,6 +740,60 @@ static int run_truncated_frame_cases(void) {
     return ok;
 }
 
+/* Actual transport Close is performed by the adapter. These guards prevent a
+ * wrong protocol/mode/lifecycle/status from promoting its OUTCOME to an ACK. */
+static size_t run_late_outcome_guards(size_t *total) {
+    const struct {
+        const char *name;
+        enum msconnector_phase4_mode mode;
+        int http1, begun, pending;
+        enum msconnector_phase phase;
+        int committed, finished, destroyed;
+        uint8_t action, flags;
+        uint16_t status;
+        int accepted;
+    } cases[] = {
+        {"strict-h1-abort", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,1},
+        {"off-cannot-abort", MSCONNECTOR_PHASE4_MODE_OFF, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"safe-cannot-abort", MSCONNECTOR_PHASE4_MODE_SAFE, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"h2-cannot-connection-abort", MSCONNECTOR_PHASE4_MODE_STRICT, 0,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"missing-begin", MSCONNECTOR_PHASE4_MODE_STRICT, 1,0,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"missing-or-duplicate-decision", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,0,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"wrong-phase", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_HEADERS,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"uncommitted", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,0,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"finished", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,1,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"destroyed", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,1, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"missing-applied", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,0U,200,0},
+        {"unknown-flags", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED | 2U,200,0},
+        {"wrong-status", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,403,0},
+        {"wrong-action", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_DENY,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"strict-cannot-log-only", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_LOG_ONLY,0U,200,0},
+        {"off-log-only", MSCONNECTOR_PHASE4_MODE_OFF, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_LOG_ONLY,0U,200,1},
+        {"safe-log-only", MSCONNECTOR_PHASE4_MODE_SAFE, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_LOG_ONLY,0U,200,1},
+    };
+    size_t failed = 0U;
+    *total += sizeof(cases) / sizeof(cases[0]);
+    for (size_t index = 0U; index < sizeof(cases) / sizeof(cases[0]); ++index) {
+        traefik_engine_session session;
+        memset(&session, 0, sizeof(session));
+        session.request_is_http1 = cases[index].http1;
+        session.begun = cases[index].begun;
+        session.pending_result.pending_disruptive = cases[index].pending;
+        session.pending_result.pending_phase = (uint8_t)cases[index].phase;
+        session.response_headers_sent = cases[index].committed;
+        session.finished = cases[index].finished;
+        session.destroyed = cases[index].destroyed;
+        session.response_status = 200;
+        if (traefik_engine_valid_late_outcome(&session, cases[index].mode,
+                cases[index].action, cases[index].flags, cases[index].status) !=
+            cases[index].accepted) {
+            (void)fprintf(stderr, "late outcome guard %s failed\n", cases[index].name);
+            ++failed;
+        }
+    }
+    return failed;
+}
+
 int main(int argc, char **argv) {
     const size_t begin_count = sizeof(begin_cases) / sizeof(begin_cases[0]);
     const size_t response_count = sizeof(response_cases) / sizeof(response_cases[0]);
@@ -766,6 +820,7 @@ int main(int argc, char **argv) {
     for (size_t index = 0U; index < frame_count; ++index) {
         failed += run_frame_case(&frame_cases[index]) ? 0U : 1U;
     }
+    failed += run_late_outcome_guards(&total);
     failed += run_payload_guard_cases() ? 0U : 1U;
     failed += run_truncated_frame_cases() ? 0U : 1U;
     (void)printf("traefik engine protocol decoders: %zu cases, %zu failed\n", total, failed);
