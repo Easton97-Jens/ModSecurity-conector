@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@0ff3e5009a37325411abf36de3a971588c437e60
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@07e233d3a5ca555845e28dca8ef43596d1c8412a
         with:
-          framework-revision: 0ff3e5009a37325411abf36de3a971588c437e60
+          framework-revision: 07e233d3a5ca555845e28dca8ef43596d1c8412a
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@0ff3e5009a37325411abf36de3a971588c437e60
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@07e233d3a5ca555845e28dca8ef43596d1c8412a
         with:
-          framework-revision: 0ff3e5009a37325411abf36de3a971588c437e60
+          framework-revision: 07e233d3a5ca555845e28dca8ef43596d1c8412a
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@0ff3e5009a37325411abf36de3a971588c437e60
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@07e233d3a5ca555845e28dca8ef43596d1c8412a
         with:
-          framework-revision: 0ff3e5009a37325411abf36de3a971588c437e60
+          framework-revision: 07e233d3a5ca555845e28dca8ef43596d1c8412a
