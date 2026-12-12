@@ -7,6 +7,6 @@ package response_observer
 
 import "net"
 
-func verifyResponseCompanionPeer(_ net.Conn, _ int, _ int) error {
+func verifyResponseCompanionPeer(_ net.Conn, _, _ int) error {
 	return errUnsupportedResponseCompanionPeer
 }
