@@ -370,8 +370,8 @@ static int receive_result(const msconnector_response_companion_client *client,
     rule_size = get_u16(payload + 10U);
     if (payload[0] != request_opcode ||
         !msconnector_response_companion_result_flags_valid(payload[3],
-            request_opcode == MRC1_RESPONSE_EOS || request_opcode == MRC1_OUTCOME,
-            code == MRC1_RESULT_OK, (msconnector_decision_kind)kind, status,
+            (request_opcode == MRC1_RESPONSE_EOS || request_opcode == MRC1_OUTCOME) &&
+                code == MRC1_RESULT_OK, (msconnector_decision_kind)kind, status,
             error_code, redirect_size, rule_size) || code > MRC1_RESULT_ERROR ||
         kind > MSCONNECTOR_DECISION_KIND_UNSUPPORTED ||
         error_code > MSCONNECTOR_ERROR_INTERNAL ||

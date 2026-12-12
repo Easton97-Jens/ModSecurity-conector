@@ -532,9 +532,9 @@ static int response_companion_send_result(
         (!msconnector_decision_is_body_limit(decision) ||
          decision->phase != MSCONNECTOR_PHASE_RESPONSE_BODY ||
          !msconnector_response_companion_result_flags_valid(flags,
-            request_opcode == RESPONSE_COMPANION_RESPONSE_EOS ||
-                request_opcode == RESPONSE_COMPANION_OUTCOME,
-            success, kind, (unsigned)status, (unsigned)error_code,
+            (request_opcode == RESPONSE_COMPANION_RESPONSE_EOS ||
+                request_opcode == RESPONSE_COMPANION_OUTCOME) && success,
+            kind, (unsigned)status, (unsigned)error_code,
             redirect_size, rule_size))) {
         return 0;
     }

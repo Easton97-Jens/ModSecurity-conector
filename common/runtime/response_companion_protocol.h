@@ -11,7 +11,7 @@
 #define MSCONNECTOR_RESPONSE_COMPANION_RESULT_RESPONSE_BODY_LIMIT 1U
 
 static inline int msconnector_response_companion_result_flags_valid(
-    unsigned flags, int native_limit_allowed, int success,
+    unsigned flags, int successful_native_limit_allowed,
     msconnector_decision_kind kind, unsigned status, unsigned error_code,
     size_t redirect_size, size_t rule_size)
 {
@@ -19,7 +19,7 @@ static inline int msconnector_response_companion_result_flags_valid(
         return 1;
     }
     return flags == MSCONNECTOR_RESPONSE_COMPANION_RESULT_RESPONSE_BODY_LIMIT &&
-        native_limit_allowed && success && error_code == 0U &&
+        successful_native_limit_allowed && error_code == 0U &&
         kind == MSCONNECTOR_DECISION_KIND_DENY && status == 403U &&
         redirect_size == 0U && rule_size == 0U;
 }

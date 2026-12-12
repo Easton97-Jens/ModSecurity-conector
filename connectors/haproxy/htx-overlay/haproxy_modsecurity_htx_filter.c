@@ -680,6 +680,25 @@ static void haproxy_modsecurity_htx_record_event_failure(
     (void)haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0);
 }
 
+static int haproxy_modsecurity_htx_prepare_request_body_event(
+    struct haproxy_modsecurity_htx_filter_context *ctx,
+    msconnector_event *event)
+{
+    struct haproxy_modsecurity_htx_filter_config *config = ctx->config;
+
+    if (!haproxy_modsecurity_transaction_request_body_event(ctx->transaction,
+            event, &config->events_error) ||
+            event->meta.transaction_id == NULL ||
+            strcmp(event->meta.transaction_id, ctx->lifecycle.transaction_id) != 0) {
+        if (config->events_error.code == MSCONNECTOR_ERROR_NONE) {
+            msconnector_error_set(&config->events_error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+                "native P2 event correlation mismatch", "haproxy-htx");
+        }
+        return 0;
+    }
+    return 1;
+}
+
 static int haproxy_modsecurity_htx_write_event(
     struct haproxy_modsecurity_htx_filter_context *ctx,
     const haproxy_modsecurity_decision *decision)
@@ -715,14 +734,7 @@ static int haproxy_modsecurity_htx_write_event(
     }
     if (!decision->disruptive &&
             decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
-        if (!haproxy_modsecurity_transaction_request_body_event(ctx->transaction,
-                &event, &config->events_error) ||
-                event.meta.transaction_id == NULL ||
-                strcmp(event.meta.transaction_id, ctx->lifecycle.transaction_id) != 0) {
-            if (config->events_error.code == MSCONNECTOR_ERROR_NONE) {
-                msconnector_error_set(&config->events_error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
-                    "native P2 event correlation mismatch", "haproxy-htx");
-            }
+        if (!haproxy_modsecurity_htx_prepare_request_body_event(ctx, &event)) {
             (void)pthread_mutex_unlock(&config->events_lock);
             haproxy_modsecurity_htx_record_event_failure(ctx, decision);
             return 0;

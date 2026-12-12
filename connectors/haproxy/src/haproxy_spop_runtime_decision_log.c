@@ -210,6 +210,15 @@ const char *safe_decision_reason_code(
     return "modsecurity_allow";
 }
 
+static int decision_log_phase4_disruptive(
+        const notify_request *request,
+        const haproxy_modsecurity_decision *decision,
+        int modsecurity_processed) {
+    return modsecurity_processed && request->http_metadata.is_response_body &&
+        decision->phase == 4 && decision->disruptive != 0 &&
+        decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;
+}
+
 static void decision_log_render_metadata(
         FILE *file,
         const agent_state *state,
@@ -217,13 +226,14 @@ static void decision_log_render_metadata(
         const haproxy_modsecurity_decision *decision,
         int modsecurity_processed,
         const char *decision_text,
-        int phase4_disruptive,
         const msconnector_event *request_body_event) {
     /* Canonical evidence never includes payloads or native intervention text. */
     const char *decision_name;
     const char *reason_code;
     const char *requested_action = NULL;
     const char *actual_action = NULL;
+    const int phase4_disruptive = decision_log_phase4_disruptive(
+        request, decision, modsecurity_processed);
     int original_status;
     time_t now;
     decision_name = safe_decision_name(decision_text, decision);
@@ -406,11 +416,10 @@ static int decision_log_write_observation(
             "SPOP decision serialization allocation failed", "haproxy-spoe-spop");
         goto unlock;
     }
-    phase4_disruptive = modsecurity_processed && request->http_metadata.is_response_body &&
-        decision->phase == 4 && decision->disruptive != 0 &&
-        decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;
+    phase4_disruptive = decision_log_phase4_disruptive(
+        request, decision, modsecurity_processed);
     decision_log_render_metadata(file, state, request, decision,
-        modsecurity_processed, decision_text, phase4_disruptive, request_body_event);
+        modsecurity_processed, decision_text, request_body_event);
     if (phase4_disruptive) {
         event_serialized = phase4_common_event_write(file, request, decision,
             phase4_requested_action(decision, decision_text), "",
