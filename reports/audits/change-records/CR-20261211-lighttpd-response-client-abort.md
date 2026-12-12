@@ -73,6 +73,14 @@ reviewable.
   The revised C17 build passed; explicit class selection ran 77/77 methods in
   69.100 seconds without skips, followed by service-UID method 1/1. Its
   root-owned `/run` fixture was removed.
+- SonarCloud on rebased PR head `da013144` found another possible null
+  dereference in client poll setup. Poll setup and cancellation now explicitly
+  handle a missing optional monitor, as does the final wait condition. The
+  strict C17 rebuild and both targeted reset/half-close methods passed (2/2).
+  The repeated private-root module passed 77/77 in 66.643 seconds without
+  skips; the separate service-UID method passed 1/1 in 6.361 seconds. The
+  short-lived `/run` fixture was removed and port 8080 was free afterward.
+  This source update still requires a fresh SonarCloud analysis on its new head.
 
 ## Security impact
 

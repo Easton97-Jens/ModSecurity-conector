@@ -179,7 +179,7 @@ static nfds_t sidecar_prepare_client_poll(struct pollfd descriptors[2], int fd,
     memset(descriptors, 0, sizeof(struct pollfd) * 2U);
     descriptors[0].fd = fd;
     descriptors[0].events = events;
-    if (!watch_client) return 1U;
+    if (!watch_client || monitor == NULL) return 1U;
     if (monitor->hangup_seen) {
         /* Recheck SO_ERROR without spinning on persistent, benign HUP. */
         if (*wait_ms > 50) *wait_ms = 50;
@@ -194,7 +194,7 @@ static nfds_t sidecar_prepare_client_poll(struct pollfd descriptors[2], int fd,
 static int sidecar_client_poll_cancelled(sidecar_client_monitor *monitor,
                                          int watch_client, nfds_t count,
                                          short client_revents) {
-    if (!watch_client) return 0;
+    if (!watch_client || monitor == NULL) return 0;
     if (sidecar_client_socket_error(monitor)) return 1;
     if (count != 2U) return 0;
     if ((client_revents & (POLLERR | POLLNVAL)) != 0) {
@@ -225,7 +225,7 @@ static int sidecar_wait_once(int fd, short events, const sidecar_deadline *deadl
                                      descriptors[1].revents)) return 0;
     if ((descriptors[0].revents & (events | POLLERR | POLLHUP)) != 0) return 1;
     if ((descriptors[0].revents & POLLNVAL) != 0 || sidecar_remaining(deadline) == 0) return 0;
-    if (result == 0 && !(watch_client && monitor->hangup_seen)) return 0;
+    if (result == 0 && !(watch_client && monitor != NULL && monitor->hangup_seen)) return 0;
     return -1;
 }
 

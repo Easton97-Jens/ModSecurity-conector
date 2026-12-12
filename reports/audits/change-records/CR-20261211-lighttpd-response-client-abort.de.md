@@ -80,6 +80,15 @@ Frist- und Vorranglogik überprüfbar bleiben.
   die ausdrückliche Klassenauswahl führte 77/77 Methoden in 69,100 Sekunden
   ohne Skip aus, danach bestand die Service-UID-Methode 1/1. Ihr root-eigenes
   `/run`-Fixture wurde entfernt.
+- SonarCloud fand am mit Master abgeglichenen PR-Head `da013144` einen weiteren
+  möglichen Nullzugriff in der Client-Poll-Vorbereitung. Poll-Vorbereitung und
+  Abbruchprüfung behandeln einen fehlenden optionalen Monitor nun ausdrücklich;
+  die letzte Wartebedingung prüft ihn ebenfalls. Der strenge C17-Neubau und
+  die beiden gezielten Reset-/Halbschlusstests bestanden (2/2). Das private
+  Stock-Modul bestand erneut 77/77 in 66,643 Sekunden ohne Skip; die getrennte
+  Service-UID-Methode bestand 1/1 in 6,361 Sekunden. Das kurzlebige `/run`-
+  Fixture wurde entfernt, Port 8080 war danach frei. Für diese Quelländerung
+  ist eine neue SonarCloud-Analyse am neuen Head erforderlich.
 
 ## Security-Auswirkung
 
