@@ -67,6 +67,12 @@ reviewable.
   flags. The targeted reset/half-close methods passed 2/2, the broad module
   passed 77/77 in 69.281 seconds without skips, and the separate service-UID
   method passed 1/1. Its short-lived runtime fixture was removed.
+- SonarCloud on pre-correction PR head `4d7df3d6` reported a possible null
+  dereference and a missing pointer-to-const qualifier. The socket-error helper
+  now handles a null monitor, and read-only poll setup takes a const monitor.
+  The revised C17 build passed; explicit class selection ran 77/77 methods in
+  69.100 seconds without skips, followed by service-UID method 1/1. Its
+  root-owned `/run` fixture was removed.
 
 ## Security impact
 

@@ -73,6 +73,13 @@ Frist- und Vorranglogik überprüfbar bleiben.
   bestanden 2/2, der breite Modullauf 77/77 in 69,281 Sekunden ohne Skips und
   die getrennte Service-UID-Methode 1/1. Ihr kurzlebiges Runtime-Fixture wurde
   entfernt.
+- SonarCloud meldete am PR-Head `4d7df3d6` vor der Korrektur einen möglichen
+  Nullzugriff und einen fehlenden Pointer-to-const-Qualifikator. Die Socket-
+  Fehlerfunktion behandelt jetzt einen Null-Monitor, und die nur lesende Poll-
+  Vorbereitung erhält einen konstanten Monitor. Der erneute C17-Build bestand;
+  die ausdrückliche Klassenauswahl führte 77/77 Methoden in 69,100 Sekunden
+  ohne Skip aus, danach bestand die Service-UID-Methode 1/1. Ihr root-eigenes
+  `/run`-Fixture wurde entfernt.
 
 ## Security-Auswirkung
 

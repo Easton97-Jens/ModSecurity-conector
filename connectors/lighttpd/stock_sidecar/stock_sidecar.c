@@ -165,6 +165,7 @@ static int sidecar_remaining(const sidecar_deadline *deadline) {
 static int sidecar_client_socket_error(sidecar_client_monitor *monitor) {
     int socket_error = 0;
     socklen_t error_size = sizeof(socket_error);
+    if (monitor == NULL) return 0;
     if (getsockopt(monitor->fd, SOL_SOCKET, SO_ERROR,
                    &socket_error, &error_size) == 0 && socket_error != 0) {
         monitor->cancelled = 1;
@@ -173,7 +174,7 @@ static int sidecar_client_socket_error(sidecar_client_monitor *monitor) {
 }
 
 static nfds_t sidecar_prepare_client_poll(struct pollfd descriptors[2], int fd,
-                                         short events, sidecar_client_monitor *monitor,
+                                         short events, const sidecar_client_monitor *monitor,
                                          int watch_client, int *wait_ms) {
     memset(descriptors, 0, sizeof(struct pollfd) * 2U);
     descriptors[0].fd = fd;
