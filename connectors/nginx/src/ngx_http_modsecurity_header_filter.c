@@ -752,6 +752,39 @@ ngx_http_modsecurity_response_header_metrics(ngx_http_request_t *r,
         : &r->headers_out.headers, count, bytes);
 }
 
+/* A small local body may arrive complete in the first output chain. Decide
+ * before sending headers only in that case; streaming release is immediate
+ * on the first nonterminal body call. */
+static ngx_int_t
+ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    const ngx_http_modsecurity_conf_t *mcf = ctx->lifetime.conf;
+
+    if (r == r->main && r->upstream == NULL &&
+        r->method != NGX_HTTP_HEAD && !r->header_only &&
+        !r->header_sent && !r->error_page &&
+        r->headers_out.status == NGX_HTTP_OK &&
+        r->headers_out.content_length_n > 0 &&
+        r->headers_out.content_length_n <= 65536 && mcf != NULL &&
+        mcf->phase4_mode != MSCONNECTOR_PHASE4_MODE_OFF) {
+        ctx->response_headers_pending = 1;
+        return NGX_OK;
+    }
+    return ngx_http_next_header_filter(r);
+}
+
+ngx_int_t
+ngx_http_modsecurity_release_response_headers(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    if (ctx == NULL || !ctx->response_headers_pending) {
+        return NGX_OK;
+    }
+    ctx->response_headers_pending = 0;
+    return ngx_http_next_header_filter(r);
+}
+
 static ngx_int_t
 ngx_http_modsecurity_handle_response_header_intervention(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx, ngx_uint_t status, int ret)
@@ -773,7 +806,7 @@ ngx_http_modsecurity_handle_response_header_intervention(ngx_http_request_t *r,
         return ngx_http_next_header_filter(r);
     }
     if (disposition == MSCONNECTOR_NGINX_INTERVENTION_ALLOW) {
-        return ngx_http_next_header_filter(r);
+        return ngx_http_modsecurity_allow_response_headers(r, ctx);
     }
 
     mcf = ngx_http_get_module_loc_conf(r, ngx_http_modsecurity_module);
@@ -843,6 +876,7 @@ ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
     }
 
     if (ctx->intervention_triggered) {
+        ctx->response_headers_pending = 0;
         return ngx_http_next_header_filter(r);
     }
 
@@ -856,7 +890,8 @@ ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
     if (ctx && ctx->processed)
     {
         dd("Already processed... going to the next header...");
-        return ngx_http_next_header_filter(r);
+        return ctx->response_headers_pending ? NGX_OK
+            : ngx_http_next_header_filter(r);
     }
 
     /* Keep the response body in memory for the native response inspection

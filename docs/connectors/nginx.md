@@ -118,10 +118,20 @@ with a result other than <code>1</code> remains fail-closed. Append/from-file
 <code>ProcessPartial</code> handling remains intentionally nonfatal for accepted
 engine chunks.
 
-The capability <code>phase4_pre_commit_deny</code> is
-<code>not_implemented</code>. The native P4 decision runs in the body filter
-after the response-header path. A visible P4 HTTP 403 requires a demonstrated
-response-body decision before header commitment.
+For a local 200 response in Safe or Strict mode, the connector can defer
+header output until the first body chain. A known positive Content-Length
+of at most 64 KiB, a matching complete chain and main-request EOS allow
+the connector to evaluate P4 before sending headers or body. A deny uses
+the native NGINX error response. An incomplete first chain releases the
+headers and resumes streaming. Proxied, header-only and larger responses
+take their existing output paths. The selected run's capability manifest
+records the scope of any canonically validated promotion.
+
+For a new main-request body read, decoded ingress bytes reach ModSecurity
+as NGINX receives them. The connector evaluates P2 when the complete body
+is available. A request-body disconnect or read timeout can close the
+transaction with `client_cancel`. The native event records the affected
+phase and the host cause. Client response evidence comes from the wire.
 
 At source level, a pre-commit redirect preserves its `Location` header,
 discards obsolete entity metadata, and causes the body filter to drain the
