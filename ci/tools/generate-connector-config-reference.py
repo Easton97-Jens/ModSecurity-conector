@@ -31,6 +31,7 @@ PROJECTION_PATHS = frozenset({
     INVENTORY_PATH,
 })
 MAX_OUTPUT_BYTES = 4 * 1024 * 1024
+PROJECTION_ROOT = Path("/external/submodule-docs")
 
 
 def projection_context_allowed(root: Path, projection_root: Path, check: bool) -> bool:
@@ -38,7 +39,7 @@ def projection_context_allowed(root: Path, projection_root: Path, check: bool) -
     return (
         check and os.geteuid() != 0
         and root == Path("/source") and Path.cwd() == root
-        and projection_root == Path("/external/submodule-docs")
+        and projection_root == PROJECTION_ROOT
         and os.environ.get("GITHUB_WORKSPACE") == "/source"
         and os.environ.get("VALIDATOR_EXTERNAL_ROOT") == "/external"
     )
@@ -178,8 +179,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         projection_root = args.projection_root
         if (projection_root is None and args.repo_root == root
-                and projection_context_allowed(root, Path("/external/submodule-docs"), args.check)):
-            projection_root = Path("/external/submodule-docs")
+                and projection_context_allowed(root, PROJECTION_ROOT, args.check)):
+            projection_root = PROJECTION_ROOT
         if projection_root is not None:
             if args.repo_root != root:
                 raise ValueError("projection source root must be canonical")
