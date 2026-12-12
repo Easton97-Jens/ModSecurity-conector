@@ -22,11 +22,11 @@ Evaluate Phase 4 before releasing a terminal brigade when the response is uncomm
 
 After preparing and normalizing the current brigade, `output_filter` returns `APR_SUCCESS` for a genuinely empty brigade. A nonterminal brigade is released immediately. If EOS is present and `apache_phase4_response_committed` is false, the filter calls `apache_output_filter_finish_response` on the entire current brigade before forwarding data. The committed terminal path retains its existing split, release and finalization sequence. This decision uses the brigade already available in the current call; it does not retain response data across output-filter calls.
 
-The Apache English/German README pair describes this terminal-brigade behavior. The configuration reference pair and configuration inventory were regenerated through their source generator. The dependent Framework change supplies the named precommit producer route and preserves the progressive producer controls and the existing ErrorDocument assertions.
+The Apache English/German README pair describes this terminal-brigade behavior. The Apache capability descriptions distinguish the current precommit EOS brigade from the terminal fragment after commitment without changing capability states or evidence requirements. The configuration reference pair and configuration inventory were regenerated through their source generator. The dependent Framework change supplies the named precommit producer route and preserves the progressive producer controls and the existing ErrorDocument assertions.
 
 ## Changed files
 
-`connectors/apache/src/msc_filters.c`, `examples/apache/README.md`, `examples/apache/README.de.md`, `examples/apache/configuration-reference.md`, `examples/apache/configuration-reference.de.md`, `reports/connector-configuration-inventory.json`, and this English/German Change Record pair. Framework delivery and the dedicated Parent submodule-update PR retain their own repository and delivery boundaries.
+`connectors/apache/src/msc_filters.c`, `connectors/apache/capabilities.json`, `examples/apache/README.md`, `examples/apache/README.de.md`, `examples/apache/configuration-reference.md`, `examples/apache/configuration-reference.de.md`, `reports/connector-configuration-inventory.json`, and this English/German Change Record pair. Framework delivery and the dedicated Parent submodule-update PR retain their own repository and delivery boundaries.
 
 ## Commands executed
 

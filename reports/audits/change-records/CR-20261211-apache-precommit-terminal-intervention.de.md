@@ -22,11 +22,11 @@ Phase 4 vor der Freigabe einer terminalen Brigade auswerten, wenn die Antwort no
 
 Nach Vorbereitung und Normalisierung der aktuellen Brigade gibt `output_filter` für eine tatsächlich leere Brigade `APR_SUCCESS` zurück. Eine nichtterminale Brigade wird sofort freigegeben. Ist EOS vorhanden und `apache_phase4_response_committed` falsch, ruft der Filter `apache_output_filter_finish_response` für die gesamte aktuelle Brigade auf, bevor Daten weitergegeben werden. Der bereits festgeschriebene terminale Pfad behält seine bestehende Folge aus Aufteilung, Freigabe und Finalisierung. Die Entscheidung verwendet die im aktuellen Aufruf bereits vorhandene Brigade; Antwortdaten werden nicht über mehrere Ausgabefilteraufrufe hinweg zurückgehalten.
 
-Das englische/deutsche Apache-README-Paar beschreibt dieses Verhalten terminaler Brigaden. Das Konfigurationsreferenzpaar und das Konfigurationsinventar wurden über ihren Quellgenerator neu erzeugt. Die abhängige Framework-Änderung liefert den benannten Produzentenpfad vor dem Commit und erhält die Kontrollen für progressive Produzenten sowie die bestehenden ErrorDocument-Prüfungen.
+Das englische/deutsche Apache-README-Paar beschreibt dieses Verhalten terminaler Brigaden. Die Apache-Capability-Beschreibungen unterscheiden die aktuelle EOS-Brigade vor dem Commit vom terminalen Fragment nach dem Commit, ohne Capability-Status oder Evidenzanforderungen zu ändern. Das Konfigurationsreferenzpaar und das Konfigurationsinventar wurden über ihren Quellgenerator neu erzeugt. Die abhängige Framework-Änderung liefert den benannten Produzentenpfad vor dem Commit und erhält die Kontrollen für progressive Produzenten sowie die bestehenden ErrorDocument-Prüfungen.
 
 ## Geänderte Dateien
 
-`connectors/apache/src/msc_filters.c`, `examples/apache/README.md`, `examples/apache/README.de.md`, `examples/apache/configuration-reference.md`, `examples/apache/configuration-reference.de.md`, `reports/connector-configuration-inventory.json` und dieses englische/deutsche Change-Record-Paar. Die Framework-Auslieferung und der gesonderte Parent-PR zur Submodulaktualisierung behalten ihre eigenen Repository- und Auslieferungsgrenzen.
+`connectors/apache/src/msc_filters.c`, `connectors/apache/capabilities.json`, `examples/apache/README.md`, `examples/apache/README.de.md`, `examples/apache/configuration-reference.md`, `examples/apache/configuration-reference.de.md`, `reports/connector-configuration-inventory.json` und dieses englische/deutsche Change-Record-Paar. Die Framework-Auslieferung und der gesonderte Parent-PR zur Submodulaktualisierung behalten ihre eigenen Repository- und Auslieferungsgrenzen.
 
 ## Ausgeführte Befehle
 
