@@ -56,23 +56,26 @@ Die Vollständigkeit nativer Beobachtungen lässt sich nicht aus fehlenden optio
 Die SPOP-EOS-Seam führt echten Owner-Task, Binding-Beobachtungsgetter, Writer und Common-JSONL-Serialisierung aus; native EOS-, RELEASE- und Abort-Operationen sind kontrollierte Seams. Der Sinkfehler verwendet eine echte Pipe mit geschlossenem Leser und EPIPE. Diese C-Seams belegen Komponentenverhalten.
 
 Die vorbereiteten HTX-/SPOP-Builds bestanden bei Parent
-`a1d16ab72ebab6e206ba3755e459eb86593bb81d` und Framework
-`71b734d128b5a0246d21c906a07c4a718bfd42dd`. `h2-htx-dec11-05` und
-`h2-spop-dec11-03` bestanden jeweils zwölf native Profilfälle und die separate
+`d8b629e135d8090ce4130b61bbf05a7a8f6e3162` und Framework
+`15dfb99ed7bb8294e4bf2872b7e7da8b288de61a`. `h2-htx-dec12-06` und
+`h2-spop-dec11-04` bestanden jeweils zwölf native Profilfälle und die separate
 erneute Bundle-Prüfung mit `complete_profile=true`, `evaluated=12` und ohne
 fallbezogenes `NOT_EXECUTED`. Portable Task-Referenzen sind
-`chat05-continuation-20261211/h2-htx-runtime-05/report.json`,
-`chat05-continuation-20261211/h2-spop-runtime-03/report.json` sowie die zugehörigen
-`h2-htx-dec11-05.bundle-validate.stdout.log` und
-`h2-spop-dec11-03.bundle-validate.stdout.log` unter derselben Task-Wurzel.
+`chat05-continuation-20261211/h2-htx-runtime-06/report.json`,
+`chat05-continuation-20261211/h2-spop-runtime-04/report.json` sowie die zugehörigen
+`h2-htx-runtime-06.bundle-validate.stdout.log` und
+`h2-spop-runtime-04.bundle-validate.stdout.log` unter derselben Task-Wurzel.
 
-- HTX-Receipt: `921352328aaddcd6a0fc46c5a07cc89fe5c2b49b0708bd0b7a085bafa02e852b`
-- SPOP-Receipt: `571ca640878e40f1333cf2bfaf3134438e0efc6521cb44d49b28971801439905`
+- HTX-Receipt: `02f62d7984cc63735648ea976a31860e550cc8489a8e93c967700c5ae88feb52`
+- SPOP-Receipt: `86a45865ce5c96e7a682d3cdbb15712c5c6486ec8c80ed18dd6bb63b2af65ef4`
 
-Diese Receipts qualifizieren das aufgezeichnete Quellpaar. `catalog_promotion`
+Die Framework-Regressionsprüfung nach dem Merge bestand 71/71 H1-Tests und
+65/65 H2-Tests.
+
+Diese Receipts qualifizieren ausschließlich das aufgezeichnete geprüfte Quellpaar, Framework `15dfb99ed7bb8294e4bf2872b7e7da8b288de61a` und Parent `d8b629e135d8090ce4130b61bbf05a7a8f6e3162`. Jeder spätere PR-Stand benötigt eine eigene Hostqualifikation und eigene Liefergates. `catalog_promotion`
 bleibt `not_performed`; der SPOP-Bericht enthält
 `full_acceptance_campaign=NOT_RUN`. Die historischen 51 Fälle und die
-vollständige aktive Matrix bleiben offen.
+vollständige aktive Matrix bleiben offen. Das separate Parent-Framework-Gitlink-/Pin-Update und die Gates des abhängigen Parent-PRs stehen noch aus.
 
 ## Bekannte Einschränkungen
 

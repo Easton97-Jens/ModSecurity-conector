@@ -55,22 +55,24 @@ Native observation completeness cannot be inferred from missing optional API dat
 
 The SPOP EOS seam executes the actual owner task, binding observation getters, writer and Common JSONL serialization, while native EOS, RELEASE and abort operations are controlled seams. Its sink failure uses a real closed-reader pipe and EPIPE. These C seams establish component behavior.
 
-The prepared HTX/SPOP builds passed at Parent `a1d16ab72ebab6e206ba3755e459eb86593bb81d`
-and Framework `71b734d128b5a0246d21c906a07c4a718bfd42dd`.
-`h2-htx-dec11-05` and `h2-spop-dec11-03` each passed twelve native profile cases
+The prepared HTX/SPOP builds passed at Parent `d8b629e135d8090ce4130b61bbf05a7a8f6e3162`
+and Framework `15dfb99ed7bb8294e4bf2872b7e7da8b288de61a`.
+`h2-htx-dec12-06` and `h2-spop-dec11-04` each passed twelve native profile cases
 and separate bundle revalidation with `complete_profile=true`, `evaluated=12`
 and no case-level `NOT_EXECUTED`. Portable task references are
-`chat05-continuation-20261211/h2-htx-runtime-05/report.json`,
-`chat05-continuation-20261211/h2-spop-runtime-03/report.json` and the matching
-`h2-htx-dec11-05.bundle-validate.stdout.log` and
-`h2-spop-dec11-03.bundle-validate.stdout.log` under the same task root.
+`chat05-continuation-20261211/h2-htx-runtime-06/report.json`,
+`chat05-continuation-20261211/h2-spop-runtime-04/report.json` and the matching
+`h2-htx-runtime-06.bundle-validate.stdout.log` and
+`h2-spop-runtime-04.bundle-validate.stdout.log` under the same task root.
 
-- HTX receipt: `921352328aaddcd6a0fc46c5a07cc89fe5c2b49b0708bd0b7a085bafa02e852b`
-- SPOP receipt: `571ca640878e40f1333cf2bfaf3134438e0efc6521cb44d49b28971801439905`
+- HTX receipt: `02f62d7984cc63735648ea976a31860e550cc8489a8e93c967700c5ae88feb52`
+- SPOP receipt: `86a45865ce5c96e7a682d3cdbb15712c5c6486ec8c80ed18dd6bb63b2af65ef4`
 
-These receipts qualify the recorded source pair. `catalog_promotion` remains
+Post-merge Framework regression validation passed 71/71 H1 tests and 65/65 H2 tests.
+
+These receipts qualify only the recorded tested source pair, Framework `15dfb99ed7bb8294e4bf2872b7e7da8b288de61a` and Parent `d8b629e135d8090ce4130b61bbf05a7a8f6e3162`. Every later PR head requires its own host qualification and delivery gates. `catalog_promotion` remains
 `not_performed`; the SPOP report records `full_acceptance_campaign=NOT_RUN`.
-The historical 51 cases and full active matrix remain open.
+The historical 51 cases and full active matrix remain open. The dedicated Parent Framework gitlink/pin update and the dependent Parent PR gates remain pending.
 
 ## Known limitations
 
