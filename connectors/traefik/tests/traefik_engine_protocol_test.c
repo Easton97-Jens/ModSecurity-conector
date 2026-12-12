@@ -740,6 +740,151 @@ static int run_truncated_frame_cases(void) {
     return ok;
 }
 
+/* Actual transport Close is performed by the adapter. These guards prevent a
+ * wrong protocol/mode/lifecycle/status from promoting its OUTCOME to an ACK. */
+static size_t run_late_outcome_guards(size_t *total) {
+    const struct {
+        const char *name;
+        enum msconnector_phase4_mode mode;
+        int http1;
+        int begun;
+        int pending;
+        enum msconnector_phase phase;
+        int committed;
+        int finished;
+        int destroyed;
+        uint8_t action;
+        uint8_t flags;
+        uint16_t status;
+        int accepted;
+    } cases[] = {
+        {"strict-h1-abort", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,1},
+        {"off-cannot-abort", MSCONNECTOR_PHASE4_MODE_OFF, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"safe-cannot-abort", MSCONNECTOR_PHASE4_MODE_SAFE, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"h2-cannot-connection-abort", MSCONNECTOR_PHASE4_MODE_STRICT, 0,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"missing-begin", MSCONNECTOR_PHASE4_MODE_STRICT, 1,0,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"missing-or-duplicate-decision", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,0,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"wrong-phase", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_HEADERS,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"uncommitted", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,0,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"finished", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,1,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"destroyed", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,1, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"missing-applied", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,0U,200,0},
+        {"unknown-flags", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED | 2U,200,0},
+        {"wrong-status", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,403,0},
+        {"wrong-action", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_DENY,TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED,200,0},
+        {"strict-cannot-log-only", MSCONNECTOR_PHASE4_MODE_STRICT, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_LOG_ONLY,0U,200,0},
+        {"off-log-only", MSCONNECTOR_PHASE4_MODE_OFF, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_LOG_ONLY,0U,200,1},
+        {"safe-log-only", MSCONNECTOR_PHASE4_MODE_SAFE, 1,1,1,MSCONNECTOR_PHASE_RESPONSE_BODY,1,0,0, MSCONNECTOR_DECISION_KIND_LOG_ONLY,0U,200,1},
+    };
+    size_t failed = 0U;
+    *total += sizeof(cases) / sizeof(cases[0]);
+    for (size_t index = 0U; index < sizeof(cases) / sizeof(cases[0]); ++index) {
+        traefik_engine_session session;
+        memset(&session, 0, sizeof(session));
+        session.request_is_http1 = cases[index].http1;
+        session.begun = cases[index].begun;
+        session.pending_result.pending_disruptive = cases[index].pending;
+        session.pending_result.pending_phase = (uint8_t)cases[index].phase;
+        session.response_headers_sent = cases[index].committed;
+        session.finished = cases[index].finished;
+        session.destroyed = cases[index].destroyed;
+        session.response_status = 200;
+        if (traefik_engine_valid_late_outcome(&session, cases[index].mode,
+                cases[index].action, cases[index].flags, cases[index].status) !=
+            cases[index].accepted) {
+            (void)fprintf(stderr, "late outcome guard %s failed\n", cases[index].name);
+            ++failed;
+        }
+    }
+    return failed;
+}
+
+/* The receipt uses actual Runtime values and only the validated operator run
+ * token. A malformed identity, truncation or output failure cannot emit a
+ * successful config receipt. The unit runner supplies a private work root. */
+static int run_runtime_config_receipt_cases(const char *directory) {
+    traefik_engine_service service;
+    char path[4096];
+    char output_path[4096];
+    char buffer[2048];
+    char captured[2048];
+    char error[256];
+    char expected_pid[64];
+    FILE *stream;
+    int length;
+    int ok = 1;
+    size_t read_size;
+
+    if (directory == NULL || directory[0] != '/') {
+        return 0;
+    }
+    length = snprintf(path, sizeof(path), "%s/runtime-receipt.conf", directory);
+    if (length <= 0 || (size_t)length >= sizeof(path)) {
+        return 0;
+    }
+    stream = fopen(path, "w");
+    if (stream == NULL) {
+        return 0;
+    }
+    ok = fputs("enabled=off\nphase4_mode=safe\nmax_header_count=17\n", stream) >= 0;
+    if (fclose(stream) != 0 || !ok) {
+        return 0;
+    }
+    memset(&service, 0, sizeof(service));
+    memcpy(service.run_id, "receipt-unit-run", sizeof("receipt-unit-run"));
+    if (!msconnector_runtime_create("traefik", path, &service.runtime, error,
+            sizeof(error))) {
+        return 0;
+    }
+    length = traefik_engine_format_runtime_config_receipt(&service, buffer, sizeof(buffer));
+    (void)snprintf(expected_pid, sizeof(expected_pid), "\"pid\":%ld", (long)getpid());
+    ok = length > 0 && (size_t)length < sizeof(buffer) &&
+        strstr(buffer, "\"run_id\":\"receipt-unit-run\"") != NULL &&
+        strstr(buffer, expected_pid) != NULL &&
+        strstr(buffer, "\"enabled\":0") != NULL &&
+        strstr(buffer, "\"max_header_count\":17") != NULL &&
+        strstr(buffer, "\"rules_loaded_attested\":false") != NULL &&
+        strstr(buffer, "\"full_effective_config_attested\":false") != NULL &&
+        strstr(buffer, "\"include_closure_attested\":false") != NULL &&
+        strstr(buffer, path) == NULL;
+    length = snprintf(output_path, sizeof(output_path), "%s/runtime-receipt.out", directory);
+    if (length <= 0 || (size_t)length >= sizeof(output_path)) {
+        msconnector_runtime_destroy(&service.runtime);
+        return 0;
+    }
+    length = traefik_engine_format_runtime_config_receipt(&service, buffer, sizeof(buffer));
+    stream = fopen(output_path, "w+");
+    if (stream == NULL) {
+        msconnector_runtime_destroy(&service.runtime);
+        return 0;
+    }
+    ok = traefik_engine_write_runtime_config_receipt(&service, stream) && ok;
+    rewind(stream);
+    read_size = fread(captured, 1U, sizeof(captured) - 1U, stream);
+    captured[read_size] = '\0';
+    ok = length > 0 && read_size == (size_t)length && strcmp(captured, buffer) == 0 && ok;
+    ok = fclose(stream) == 0 && ok;
+    buffer[0] = 'x';
+    ok = !traefik_engine_format_runtime_config_receipt(&service, buffer, 1U) &&
+        buffer[0] == '\0' && ok;
+    memcpy(service.run_id, "bad\nrun", sizeof("bad\nrun"));
+    ok = !traefik_engine_format_runtime_config_receipt(&service, buffer, sizeof(buffer)) && ok;
+    memcpy(service.run_id, "receipt-unit-run", sizeof("receipt-unit-run"));
+    stream = fopen(path, "r");
+    if (stream == NULL) {
+        msconnector_runtime_destroy(&service.runtime);
+        return 0;
+    }
+    ok = !traefik_engine_write_runtime_config_receipt(&service, stream) && ok;
+    ok = fclose(stream) == 0 && ok;
+    msconnector_runtime_destroy(&service.runtime);
+    ok = !traefik_engine_format_runtime_config_receipt(&service, buffer, sizeof(buffer)) && ok;
+    ok = !traefik_engine_write_runtime_config_receipt(NULL, stdout) && ok;
+    ok = unlink(path) == 0 && ok;
+    ok = unlink(output_path) == 0 && ok;
+    return ok;
+}
+
 int main(int argc, char **argv) {
     const size_t begin_count = sizeof(begin_cases) / sizeof(begin_cases[0]);
     const size_t response_count = sizeof(response_cases) / sizeof(response_cases[0]);
@@ -748,8 +893,6 @@ int main(int argc, char **argv) {
     size_t total = begin_count + response_count + outcome_count + frame_count + 2U;
     size_t failed = 0U;
 
-    (void)argc;
-    (void)argv;
     for (size_t index = 0U; index < TEST_MANY_HEADERS; ++index) {
         many_headers[index].name = (text)TEXT("X-A");
         many_headers[index].value = (text)TEXT("1");
@@ -766,6 +909,10 @@ int main(int argc, char **argv) {
     for (size_t index = 0U; index < frame_count; ++index) {
         failed += run_frame_case(&frame_cases[index]) ? 0U : 1U;
     }
+    ++total;
+    const char *runtime_config_path = argc == 2 ? argv[1] : NULL;
+    failed += run_runtime_config_receipt_cases(runtime_config_path) ? 0U : 1U;
+    failed += run_late_outcome_guards(&total);
     failed += run_payload_guard_cases() ? 0U : 1U;
     failed += run_truncated_frame_cases() ? 0U : 1U;
     (void)printf("traefik engine protocol decoders: %zu cases, %zu failed\n", total, failed);

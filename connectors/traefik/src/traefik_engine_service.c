@@ -13,6 +13,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <inttypes.h>
 #include <limits.h>
 #include <pthread.h>
 #include <signal.h>
@@ -118,6 +119,7 @@ typedef struct traefik_engine_session {
         uint16_t pending_status;
     } pending_result;
     int response_status;
+    int request_is_http1;
     msconnector_decision pending_decision;
     char pending_rule_id[TRAEFIK_ENGINE_PROTOCOL_MAX_RULE_ID + 1U];
     char pending_redirect[TRAEFIK_ENGINE_PROTOCOL_MAX_REDIRECT + 1U];
@@ -899,7 +901,7 @@ static void traefik_engine_record_decision(traefik_engine_session *session,
 
 static int traefik_engine_record_host_outcome(traefik_engine_session *session,
     msconnector_decision_action actual_action, int visible_http_status,
-    const char *transport_result, msconnector_error *error)
+    const char *transport_result, int connection_aborted, msconnector_error *error)
 {
     int success;
     if (session == NULL || session->transaction == NULL ||
@@ -911,7 +913,7 @@ static int traefik_engine_record_host_outcome(traefik_engine_session *session,
     }
     success = msconnector_runtime_transaction_record_host_action(
         session->transaction, &session->pending_decision, actual_action,
-        visible_http_status, transport_result, 0, error);
+        visible_http_status, transport_result, connection_aborted, error);
     return success;
 }
 
@@ -955,6 +957,8 @@ static int traefik_engine_handle_begin(traefik_engine_session *session,
             &input.request, input.host_request_id, &session->transaction, decision,
             &error);
     }
+    session->request_is_http1 = strcmp(input.http_version, "HTTP/1.0") == 0 ||
+        strcmp(input.http_version, "HTTP/1.1") == 0;
     traefik_engine_request_input_free(&input);
     if (success != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
@@ -1223,6 +1227,64 @@ static int traefik_engine_parse_outcome(const traefik_engine_frame *frame,
         (*flags & ~TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED) == 0U;
 }
 
+/* A late outcome must belong to this session's still-pending P4 decision.
+ * Only Strict on an explicitly decoded HTTP/1 request can acknowledge an
+ * executed connection abort. The peer sends no transaction/rule/run override. */
+static int traefik_engine_valid_late_outcome(
+    const traefik_engine_session *session, enum msconnector_phase4_mode mode,
+    uint8_t action, uint8_t flags, uint16_t visible_status)
+{
+    if (session == NULL || !session->begun || session->finished ||
+        session->destroyed || !session->pending_result.pending_disruptive ||
+        session->pending_result.pending_phase != MSCONNECTOR_PHASE_RESPONSE_BODY ||
+        !(session->response_headers_sent || session->response_body_started) ||
+        session->response_status <= 0 ||
+        visible_status != (uint16_t)session->response_status) {
+        return 0;
+    }
+    if (action == MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT) {
+        return mode == MSCONNECTOR_PHASE4_MODE_STRICT && session->request_is_http1 &&
+            flags == TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED;
+    }
+    return (mode == MSCONNECTOR_PHASE4_MODE_OFF || mode == MSCONNECTOR_PHASE4_MODE_SAFE) &&
+        action == MSCONNECTOR_DECISION_KIND_LOG_ONLY && flags == 0U;
+}
+
+static int traefik_engine_handle_late_outcome(traefik_engine_session *session,
+    uint8_t action, uint8_t flags, uint16_t visible_status,
+    msconnector_decision *decision, uint8_t *result_code)
+{
+    msconnector_error error;
+    int aborted = action == MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT;
+    if (session->service == NULL ||
+        !traefik_engine_valid_late_outcome(session,
+            msconnector_runtime_phase4_mode(session->service->runtime),
+            action, flags, visible_status)) {
+        return 0;
+    }
+    session->pending_decision.late_intervention = 1;
+    msconnector_error_init(&error);
+    if (traefik_engine_record_host_outcome(session,
+            aborted ? MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION :
+                MSCONNECTOR_DECISION_ACTION_LOG_ONLY,
+            (int)visible_status, aborted ? "connection_aborted" : "log_only",
+            aborted, &error) != 1) {
+        *result_code = traefik_engine_result_for_runtime_error(&error);
+        return -1;
+    }
+    if (aborted) {
+        *decision = session->pending_decision;
+        decision->kind = MSCONNECTOR_DECISION_KIND_CONNECTION_ABORT;
+        decision->http_status = (int)visible_status;
+    } else {
+        traefik_engine_set_allow_phase(decision, MSCONNECTOR_PHASE_RESPONSE_BODY);
+        decision->kind = MSCONNECTOR_DECISION_KIND_LOG_ONLY;
+    }
+    decision->late_intervention = 1;
+    session->pending_result.pending_disruptive = 0;
+    return 1;
+}
+
 static int traefik_engine_handle_outcome(traefik_engine_session *session,
     const traefik_engine_frame *frame, msconnector_decision *decision,
     uint8_t *result_code)
@@ -1238,31 +1300,10 @@ static int traefik_engine_handle_outcome(traefik_engine_session *session,
             &action, &flags, &visible_status)) {
         return 0;
     }
-    /* A committed response has no verified abort path; only log-only is real. */
     if (session->pending_result.pending_phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
         (session->response_headers_sent || session->response_body_started)) {
-        if (action != MSCONNECTOR_DECISION_KIND_LOG_ONLY || flags != 0U ||
-            session->response_status <= 0 ||
-            visible_status != (uint16_t)session->response_status) {
-            return 0;
-        }
-        /* The host has already committed this response; preserve that fact in
-         * the host-confirmed Common event rather than relabelling it as an
-         * ordinary pre-commit deny. */
-        session->pending_decision.late_intervention = 1;
-        msconnector_error_init(&error);
-        if (traefik_engine_record_host_outcome(session,
-                MSCONNECTOR_DECISION_ACTION_LOG_ONLY, (int)visible_status,
-                "log_only", &error) != 1) {
-            *result_code = traefik_engine_result_for_runtime_error(&error);
-            return -1;
-        }
-        traefik_engine_set_allow_phase(decision,
-            MSCONNECTOR_PHASE_RESPONSE_BODY);
-        decision->kind = MSCONNECTOR_DECISION_KIND_LOG_ONLY;
-        decision->late_intervention = 1;
-        session->pending_result.pending_disruptive = 0;
-        return 1;
+        return traefik_engine_handle_late_outcome(session, action, flags,
+            visible_status, decision, result_code);
     }
     if (action != session->pending_result.pending_action ||
         flags != TRAEFIK_ENGINE_PROTOCOL_OUTCOME_HOST_ACTION_APPLIED ||
@@ -1272,7 +1313,7 @@ static int traefik_engine_handle_outcome(traefik_engine_session *session,
     msconnector_error_init(&error);
     if (traefik_engine_record_host_outcome(session,
             traefik_engine_host_action(action), (int)visible_status,
-            "http_status", &error) != 1) {
+            "http_status", 0, &error) != 1) {
         *result_code = traefik_engine_result_for_runtime_error(&error);
         return -1;
     }
@@ -2158,6 +2199,71 @@ static int traefik_engine_valid_run_id(const char *value)
     return 0;
 }
 
+/* Only operator-selected scalar values cross this diagnostic boundary. The
+ * original successful Runtime object supplies them; no config file is reread.
+ * Full provider configuration and native rule/Include loading remain separate
+ * proofs. A valid run token cannot inject JSON or a second diagnostic line. */
+static int traefik_engine_format_runtime_config_receipt(
+    const traefik_engine_service *service, char *buffer, size_t buffer_size)
+{
+    msconnector_runtime_config_snapshot snapshot;
+    int written;
+
+    if (buffer == NULL || buffer_size == 0U) {
+        return 0;
+    }
+    buffer[0] = '\0';
+    if (service == NULL || !traefik_engine_valid_run_id(service->run_id) ||
+        !msconnector_runtime_config_snapshot_get(service->runtime, &snapshot)) {
+        return 0;
+    }
+    written = snprintf(buffer, buffer_size,
+        "traefik_engine_runtime_config={\"schema_version\":1,"
+        "\"run_id\":\"%s\",\"pid\":%ld,"
+        "\"runtime_values_observed\":true,"
+        "\"full_effective_config_attested\":false,"
+        "\"rules_loaded_attested\":false,\"include_closure_attested\":false,"
+        "\"values\":{\"enabled\":%d,\"use_error_log\":%d,"
+        "\"request_body_mode\":%d,\"response_body_mode\":%d,\"phase4_mode\":%d,"
+        "\"default_block_status\":%d,\"default_error_status\":%d,"
+        "\"late_intervention_timeout_ms\":%zu,\"max_header_count\":%zu,"
+        "\"max_header_name_size\":%zu,\"max_header_value_size\":%zu,"
+        "\"max_total_header_bytes\":%zu,\"max_event_json_bytes\":%zu,"
+        "\"response_companion_pending_limit\":%zu,"
+        "\"response_companion_total_limit\":%zu,"
+        "\"response_companion_ttl_ms\":%" PRIu64 "}}\n",
+        service->run_id, (long)getpid(), snapshot.enabled, snapshot.use_error_log,
+        (int)snapshot.request_body_mode, (int)snapshot.response_body_mode,
+        (int)snapshot.phase4_mode, snapshot.default_block_status,
+        snapshot.default_error_status, snapshot.late_intervention_timeout_ms,
+        snapshot.max_header_count, snapshot.max_header_name_size,
+        snapshot.max_header_value_size, snapshot.max_total_header_bytes,
+        snapshot.max_event_json_bytes, snapshot.response_companion_pending_limit,
+        snapshot.response_companion_total_limit, snapshot.response_companion_ttl_ms);
+    if (written <= 0 || (size_t)written >= buffer_size) {
+        buffer[0] = '\0';
+        return 0;
+    }
+    return written;
+}
+
+static int traefik_engine_write_runtime_config_receipt(
+    const traefik_engine_service *service, FILE *stream)
+{
+    char buffer[2048];
+    int size;
+
+    if (service == NULL || stream == NULL) {
+        return 0;
+    }
+    if (service->run_id[0] == '\0') {
+        return 1;
+    }
+    size = traefik_engine_format_runtime_config_receipt(service, buffer, sizeof(buffer));
+    return size > 0 && fwrite(buffer, 1U, (size_t)size, stream) == (size_t)size &&
+        fflush(stream) == 0;
+}
+
 static int traefik_engine_serve(const char *config_path, const char *socket_path,
     size_t max_connections, size_t max_workers, const char *run_id)
 {
@@ -2186,6 +2292,10 @@ static int traefik_engine_serve(const char *config_path, const char *socket_path
             sizeof(error), &failure_stage)) {
         return traefik_engine_complete_service(service, listener, socket_path,
             &listener_identity, status, failure_stage);
+    }
+    if (!traefik_engine_write_runtime_config_receipt(service, stdout)) {
+        return traefik_engine_complete_service(service, listener, socket_path,
+            &listener_identity, status, "runtime_config_receipt");
     }
     if (!traefik_engine_install_stop_handlers()) {
         failure_stage = "signal_setup";
