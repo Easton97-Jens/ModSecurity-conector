@@ -131,6 +131,13 @@ def json_data(data: bytes | str) -> object:
                       parse_constant=reject_json_constant)
 
 
+def manifest_data(data: bytes) -> dict[str, object]:
+    payload = json_data(data)
+    if not isinstance(payload, dict):
+        raise ValueError("invalid manifest fields")
+    return payload
+
+
 def validate_document(relative: str, data: bytes) -> None:
     text = data.decode("utf-8")
     if relative == PATHS[2]:
@@ -220,8 +227,8 @@ def admitted_documents(artifact_root: Path, parent_sha: str, candidate_sha: str,
     source = open_directory(artifact_root)
     try:
         validate_tree(source, artifact=True)
-        manifest = json_data(read_file(source, MANIFEST, MAX_MANIFEST_SIZE))
-        if not isinstance(manifest, dict) or set(manifest) != {*expected, "files"}:
+        manifest = manifest_data(read_file(source, MANIFEST, MAX_MANIFEST_SIZE))
+        if set(manifest) != {*expected, "files"}:
             raise ValueError("invalid manifest fields")
         require(type(manifest["schema_version"]) is int and all(manifest[key] == value for key, value in expected.items()), "manifest workflow identity mismatch")
         entries = manifest["files"]
