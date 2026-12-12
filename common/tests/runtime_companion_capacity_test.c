@@ -374,6 +374,54 @@ static void expect_runtime_rejected(const char *directory, const char *extra,
     }
 }
 
+/* A snapshot describes the already created Runtime, even after the source
+ * file is replaced. Neither caller edits nor failed creation yield stale
+ * values from an earlier successful snapshot. */
+static void check_runtime_config_snapshot(const char *directory) {
+    msconnector_runtime *runtime = create_runtime(directory, "");
+    msconnector_runtime_config_snapshot observed;
+    msconnector_runtime_config_snapshot again;
+    msconnector_runtime_config_snapshot zero;
+    char config_path[PATH_SIZE];
+    char error[512];
+
+    memset(&zero, 0, sizeof(zero));
+    REQUIRE(msconnector_runtime_config_snapshot_get(runtime, &observed));
+    REQUIRE(observed.schema_version == 1U);
+    REQUIRE(observed.enabled == 1);
+    REQUIRE(observed.use_error_log == msconnector_runtime_error_log_enabled(runtime));
+    REQUIRE(observed.phase4_mode == MSCONNECTOR_PHASE4_MODE_SAFE);
+    REQUIRE(observed.request_body_mode == MSCONNECTOR_BODY_MODE_NONE);
+    REQUIRE(observed.response_body_mode == MSCONNECTOR_BODY_MODE_NONE);
+    REQUIRE(observed.default_block_status == 403);
+    REQUIRE(observed.default_error_status == 500);
+    REQUIRE(observed.max_header_count == 32U);
+    REQUIRE(observed.max_header_name_size == 128U);
+    REQUIRE(observed.max_header_value_size == 512U);
+    REQUIRE(observed.max_total_header_bytes == 4096U);
+    REQUIRE(observed.max_event_json_bytes == 16384U);
+    REQUIRE(observed.response_companion_pending_limit == 64U);
+    REQUIRE(observed.response_companion_total_limit == 128U);
+    REQUIRE(observed.response_companion_ttl_ms == UINT64_C(30000));
+    REQUIRE_FORMAT(config_path, "%s/runtime.conf", directory);
+    write_file(config_path, "this is no longer a valid runtime configuration\n");
+    REQUIRE(msconnector_runtime_config_snapshot_get(runtime, &again));
+    REQUIRE(memcmp(&observed, &again, sizeof(observed)) == 0);
+    observed.max_header_count = 1U;
+    REQUIRE(msconnector_runtime_config_snapshot_get(runtime, &again));
+    REQUIRE(again.max_header_count == 32U);
+    REQUIRE(!msconnector_runtime_config_snapshot_get(runtime, NULL));
+    msconnector_runtime_destroy(&runtime);
+    REQUIRE(!msconnector_runtime_config_snapshot_get(runtime, &again));
+    REQUIRE(memcmp(&again, &zero, sizeof(again)) == 0);
+    REQUIRE(!try_create_runtime(directory, "unknown_snapshot_key=on\n", &runtime,
+        error, sizeof(error)));
+    REQUIRE(runtime == NULL);
+    memset(&again, 0x7f, sizeof(again));
+    REQUIRE(!msconnector_runtime_config_snapshot_get(runtime, &again));
+    REQUIRE(memcmp(&again, &zero, sizeof(again)) == 0);
+}
+
 /* The runtime keys select the limits and TTL within their bounds; the
  * defaults apply without them. */
 static void check_runtime_keys(const char *directory) {
@@ -469,6 +517,7 @@ int main(int argc, char **argv) {
 
     check_configure_rules(runtime, &registry);
     msconnector_runtime_destroy(&runtime);
+    check_runtime_config_snapshot(argv[1]);
     check_runtime_keys(argv[1]);
     (void)printf("runtime companion capacity: PASS (default pending=%u total=%u; "
         "configured 3/5 and %zu/%zu; runtime keys)\n",

@@ -1788,6 +1788,65 @@ int haproxy_modsecurity_transaction_record_response_companion_outcome(
     return 0;
 }
 
+int haproxy_modsecurity_transaction_request_body_event(
+        const haproxy_modsecurity_transaction *transaction, msconnector_event *event,
+        msconnector_error *error) {
+    const char *integration_mode;
+    uint64_t native_body_length;
+    if (event != NULL) { msconnector_event_init(event); }
+    if (transaction == NULL || event == NULL || transaction->transaction == NULL ||
+            !transaction->contract_initialized || !transaction->request_body.processed ||
+            transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE ||
+            transaction->contract.last_completed_phase != MSCONNECTOR_PHASE_REQUEST_BODY ||
+            transaction->contract.active_phase >= 0 ||
+            transaction->contract.completed_phase_mask !=
+                (MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P2) ||
+            transaction->contract.status != MSCONNECTOR_TRANSACTION_STATUS_WAITING_FOR_NEXT_PHASE ||
+            transaction->contract.engine_decision != MSCONNECTOR_TRANSACTION_DECISION_ALLOW ||
+            transaction->contract.cleanup_started || transaction->contract.cleanup_complete ||
+            transaction->response_companion.response_companion_handed_off) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+            "request event requires its healthy completed native P2 before handoff", "haproxy");
+        return 0;
+    }
+    /* ProcessPartial can accept an append call while retaining only a
+     * prefix. The native P2 buffer length, read after successful processing,
+     * is the inspection observation; supplied host bytes are not proof that
+     * the Engine retained or inspected all of them. A failed native stream
+     * position is returned as an out-of-range size and is rejected here. */
+    native_body_length = (uint64_t)msc_get_request_body_length(transaction->transaction);
+    if (native_body_length > transaction->request_body.bytes_seen ||
+            native_body_length > transaction->request_body.bytes_inspected) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_INTERNAL,
+            "native request body length exceeds observed input", "haproxy");
+        return 0;
+    }
+    switch (transaction->contract.profile_id) {
+    case MSCONNECTOR_PROFILE_HAPROXY_HTX: integration_mode = "native-htx"; break;
+    case MSCONNECTOR_PROFILE_HAPROXY_SPOE_SPOP: integration_mode = "spoe-spop-agent"; break;
+    default:
+        msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+            "request event requires a native HAProxy owner", "haproxy");
+        return 0;
+    }
+    event->meta.connector = "haproxy";
+    event->meta.integration_mode = integration_mode;
+    event->meta.transaction_id = transaction->request_id;
+    event->meta.message_id = "MSCONN_EVENT_TRANSACTION_PHASE";
+    event->meta.event = "phase_complete";
+    event->decision.phase = MSCONNECTOR_PHASE_REQUEST_BODY;
+    event->decision.status = MSCONNECTOR_STATUS_OK;
+    event->decision.action = "allow";
+    event->decision.requested_action = "allow";
+    event->decision.reason = native_body_length < transaction->request_body.bytes_seen ?
+        "native_request_body_partial" : "native_request_body_complete";
+    event->flags.eos_seen = 1;
+    event->flags.body_truncated = native_body_length < transaction->request_body.bytes_seen;
+    event->body.bytes_seen = transaction->request_body.bytes_seen;
+    event->body.bytes_inspected = native_body_length;
+    return 1;
+}
+
 int haproxy_modsecurity_transaction_response_event(
         const haproxy_modsecurity_transaction *transaction,
         const msconnector_decision *requested, msconnector_event *event,

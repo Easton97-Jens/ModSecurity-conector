@@ -20,6 +20,7 @@ package native_middleware
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +29,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -256,7 +259,7 @@ type Metadata struct {
 
 // Action is a prospective engine result. Only a decision discovered before
 // response commitment can change the HTTP response. A late disruptive result
-// is recorded in Summary as log-only and never claimed as an abort.
+// is log-only in Off/Safe; Strict separately confirms an executed host abort.
 type Action string
 
 const (
@@ -332,6 +335,12 @@ type responseCommitter interface {
 // outcomeAcknowledger is deliberately a coordination seam only. It is called
 // after a concrete host decision is written, or when a committed Phase-4
 // decision is downgraded to log-only. It is not an evidence claim by itself.
+// strictAbortAcknowledger receives confirmation only after this adapter has
+// successfully closed its own late-Strict HTTP/1 connection.
+type strictAbortAcknowledger interface {
+	AcknowledgeStrictAbort(context.Context, int) error
+}
+
 type outcomeAcknowledger interface {
 	AcknowledgeApplied(context.Context, Decision) error
 	AcknowledgeLateLogOnly(context.Context, int) error
@@ -358,8 +367,162 @@ func New(_ context.Context, next http.Handler, config *Config, name string) (htt
 	if err != nil {
 		return nil, err
 	}
-	return newMiddleware(next, normalized, name,
+	middleware, err := newMiddleware(next, normalized, name,
 		newUnixSocketEngine(normalized.EngineSocketPath))
+	if err != nil {
+		return nil, err
+	}
+	if err := writeConstructorReceipt(
+		os.Getenv("MSCONNECTOR_NATIVE_CONSTRUCTOR_RECEIPT_PATH"),
+		os.Getenv("MSCONNECTOR_NATIVE_CONSTRUCTOR_RUN_ID"),
+		os.Getenv("MSCONNECTOR_NATIVE_CONSTRUCTOR_SELECTION_SHA256"),
+		middleware.config, name, os.Getpid()); err != nil {
+		return nil, err
+	}
+	return middleware, nil
+}
+
+const constructorReceiptSchema = "msconnector-native-constructor-v1"
+
+// constructorReceipt attests only values received by this successful plugin
+// constructor. Provider routing, protocol and Engine rule loading require
+// independent observations and are deliberately not attested here.
+type constructorReceipt struct {
+	SchemaVersion                 int    `json:"schema_version"`
+	Kind                          string `json:"kind"`
+	RunID                         string `json:"run_id"`
+	ProcessID                     int    `json:"process_id"`
+	SelectionSHA256               string `json:"selection_sha256"`
+	ConfigSHA256                  string `json:"config_sha256"`
+	MiddlewareNameSHA256          string `json:"middleware_name_sha256"`
+	TransactionIDHeaderSHA256     string `json:"transaction_id_header_sha256"`
+	EngineSocketPathSHA256        string `json:"engine_socket_path_sha256"`
+	MaxHeaderCount                int    `json:"max_header_count"`
+	MaxHeaderBytes                int    `json:"max_header_bytes"`
+	MaxRequestChunkBytes          int    `json:"max_request_chunk_bytes"`
+	MaxResponseChunkBytes         int    `json:"max_response_chunk_bytes"`
+	RequestBodyIdleTimeoutMillis  int    `json:"request_body_idle_timeout_millis"`
+	EngineMode                    string `json:"engine_mode"`
+	Phase4Mode                    string `json:"phase4_mode"`
+	PluginValuesAttested          bool   `json:"plugin_values_attested"`
+	ProviderConfigurationAttested bool   `json:"provider_configuration_attested"`
+	HostProtocolAttested          bool   `json:"host_protocol_attested"`
+	EngineRulesLoadedAttested     bool   `json:"engine_rules_loaded_attested"`
+}
+
+func validConstructorRunID(value string) bool {
+	if len(value) == 0 || len(value) > 96 {
+		return false
+	}
+	for _, character := range value {
+		if (character < 'a' || character > 'z') &&
+			(character < 'A' || character > 'Z') &&
+			(character < '0' || character > '9') &&
+			character != '-' && character != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+func constructorSHA256(value []byte) string {
+	return fmt.Sprintf("%x", sha256.Sum256(value))
+}
+
+// writeConstructorReceipt is enabled only by a complete, matching launch
+// selection. The selection digest is SHA256(schema + NUL + runID + NUL +
+// middlewareName + NUL + json.Marshal(the normalized Config)). Text-valued
+// configuration fields are represented only by digests in the output.
+func writeConstructorReceipt(receiptPath, runID, expectedSelection string, config Config, name string, processID int) error {
+	if receiptPath == "" && runID == "" && expectedSelection == "" {
+		return nil
+	}
+	if !validConstructorRunID(runID) || len(expectedSelection) != 64 ||
+		len(name) > 256 || strings.ContainsRune(name, '\x00') ||
+		len(config.TransactionIDHeader) > 256 || len(config.EngineSocketPath) > 4096 ||
+		processID <= 0 || config.Phase4Mode != "safe" {
+		return errors.New("modsecurity native middleware: invalid constructor receipt selection")
+	}
+	configBytes, err := json.Marshal(config)
+	if err != nil {
+		return errors.New("modsecurity native middleware: constructor receipt encoding failed")
+	}
+	selection := constructorReceiptSchema + "\x00" + runID + "\x00" + name + "\x00" + string(configBytes)
+	selectionDigest := constructorSHA256([]byte(selection))
+	if expectedSelection != selectionDigest {
+		return errors.New("modsecurity native middleware: constructor receipt selection mismatch")
+	}
+	receipt := constructorReceipt{
+		SchemaVersion: 1, Kind: constructorReceiptSchema, RunID: runID, ProcessID: processID,
+		SelectionSHA256: selectionDigest, ConfigSHA256: constructorSHA256(configBytes),
+		MiddlewareNameSHA256:      constructorSHA256([]byte(name)),
+		TransactionIDHeaderSHA256: constructorSHA256([]byte(config.TransactionIDHeader)),
+		EngineSocketPathSHA256:    constructorSHA256([]byte(config.EngineSocketPath)),
+		MaxHeaderCount:            config.MaxHeaderCount, MaxHeaderBytes: config.MaxHeaderBytes,
+		MaxRequestChunkBytes:         config.MaxRequestChunkBytes,
+		MaxResponseChunkBytes:        config.MaxResponseChunkBytes,
+		RequestBodyIdleTimeoutMillis: config.RequestBodyIdleTimeoutMillis,
+		EngineMode:                   config.EngineMode, Phase4Mode: config.Phase4Mode, PluginValuesAttested: true,
+	}
+	encoded, err := json.Marshal(receipt)
+	if err != nil || len(encoded) > 2048 {
+		return errors.New("modsecurity native middleware: constructor receipt encoding failed")
+	}
+	return createConstructorReceipt(receiptPath, append(encoded, '\n'))
+}
+
+// The launcher verifies ownership and keeps this parent private throughout
+// the run. The ancestry check rejects observed symlinks; it is not an atomic
+// defense against another process with the same UID replacing an ancestor.
+func validateConstructorReceiptPath(path string) error {
+	if len(path) == 0 || len(path) > 4096 || !filepath.IsAbs(path) ||
+		filepath.Clean(path) != path || strings.ContainsRune(path, '\x00') {
+		return errors.New("modsecurity native middleware: invalid constructor receipt path")
+	}
+	parent := filepath.Dir(path)
+	for current := parent; ; current = filepath.Dir(current) {
+		observed, err := os.Lstat(current)
+		if err != nil || !observed.IsDir() {
+			return errors.New("modsecurity native middleware: invalid constructor receipt parent")
+		}
+		if current == parent && observed.Mode().Perm() != 0700 {
+			return errors.New("modsecurity native middleware: constructor receipt parent is not private")
+		}
+		if current == filepath.Dir(current) {
+			break
+		}
+	}
+	return nil
+}
+
+type constructorReceiptFile interface {
+	Write([]byte) (int, error)
+	Sync() error
+	Close() error
+}
+
+func commitConstructorReceipt(file constructorReceiptFile, encoded []byte) error {
+	written, writeErr := file.Write(encoded)
+	var syncErr error
+	if writeErr == nil && written == len(encoded) {
+		syncErr = file.Sync()
+	}
+	closeErr := file.Close()
+	if writeErr != nil || written != len(encoded) || syncErr != nil || closeErr != nil {
+		return errors.New("modsecurity native middleware: constructor receipt write failed")
+	}
+	return nil
+}
+
+func createConstructorReceipt(path string, encoded []byte) error {
+	if err := validateConstructorReceiptPath(path); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return errors.New("modsecurity native middleware: constructor receipt create failed")
+	}
+	return commitConstructorReceipt(file, encoded)
 }
 
 // newWithEngine is a package-private test seam. It is deliberately not a
@@ -442,6 +605,7 @@ func (middleware *Middleware) ServeHTTP(writer http.ResponseWriter, request *htt
 	}
 
 	response := newResponseWriter(request, writer, state)
+	defer response.confirmStrictH1Abort()
 	originalBody := request.Body
 	if originalBody != nil {
 		inspectingBody := &inspectingRequestBody{request: request, source: originalBody, state: state}
@@ -1270,6 +1434,47 @@ func (writer *responseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 		writer.hijacked = true
 	}
 	return connection, buffer, err
+}
+
+// confirmStrictH1Abort runs before transaction cleanup, including while an
+// ErrAbortHandler panic unwinds. Only the exact late-Strict decision may take
+// ownership of an HTTP/1 connection. The ACK follows a successful real Close;
+// neither a requested panic nor an arbitrary client disconnect is an ACK.
+func (writer *responseWriter) confirmStrictH1Abort() {
+	state := writer.state
+	state.mu.Lock()
+	eligible := state.config.Phase4Mode == "strict" &&
+		state.lateAction == "strict_abort_requested" && state.responseCommitted &&
+		state.responseIncomplete && !writer.hijacked &&
+		(state.metadata.HTTPVersion == "HTTP/1.1" || state.metadata.HTTPVersion == "HTTP/1.0")
+	visibleStatus := state.responseStatus
+	state.mu.Unlock()
+	if !eligible {
+		return
+	}
+	reporter, ok := state.engine.(strictAbortAcknowledger)
+	if !ok {
+		return
+	}
+	connection, _, err := writer.Hijack()
+	if err != nil || connection == nil {
+		return
+	}
+	if err := connection.Close(); err != nil {
+		state.recordRequestError(err)
+		return
+	}
+	// Hijack/Close may cancel request.Context. This bounded control exchange
+	// uses the existing private engine transaction and never invents HTTP EOS.
+	ackContext, cancel := context.WithTimeout(context.Background(), udsDefaultTimeout)
+	defer cancel()
+	if err := reporter.AcknowledgeStrictAbort(ackContext, visibleStatus); err != nil {
+		state.recordRequestError(err)
+		return
+	}
+	state.mu.Lock()
+	state.lateAction = "strict_abort_acknowledged"
+	state.mu.Unlock()
 }
 
 // Push preserves http.Pusher without changing push semantics.

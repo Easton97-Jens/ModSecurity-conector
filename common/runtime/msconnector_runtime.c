@@ -1657,6 +1657,36 @@ int msconnector_runtime_create(
     return 1;
 }
 
+int msconnector_runtime_config_snapshot_get(
+    const msconnector_runtime *runtime,
+    msconnector_runtime_config_snapshot *snapshot) {
+    if (snapshot == NULL) {
+        return 0;
+    }
+    memset(snapshot, 0, sizeof(*snapshot));
+    if (runtime == NULL) {
+        return 0;
+    }
+    snapshot->schema_version = 1U;
+    snapshot->enabled = runtime->config.enable == MSCONNECTOR_BOOL_ON;
+    snapshot->use_error_log = runtime->config.use_error_log == MSCONNECTOR_BOOL_ON;
+    snapshot->request_body_mode = runtime->body_policy.request_body_mode;
+    snapshot->response_body_mode = runtime->body_policy.response_body_mode;
+    snapshot->phase4_mode = runtime->config.phase4_mode;
+    snapshot->default_block_status = runtime->config.default_block_status;
+    snapshot->default_error_status = runtime->config.default_error_status;
+    snapshot->late_intervention_timeout_ms = runtime->config.late_intervention_timeout_ms;
+    snapshot->max_header_count = runtime->limits.max_header_count;
+    snapshot->max_header_name_size = runtime->limits.max_header_name_size;
+    snapshot->max_header_value_size = runtime->limits.max_header_value_size;
+    snapshot->max_total_header_bytes = runtime->limits.max_total_header_bytes;
+    snapshot->max_event_json_bytes = runtime->limits.max_event_json_bytes;
+    snapshot->response_companion_pending_limit = runtime->response_companion.pending_limit;
+    snapshot->response_companion_total_limit = runtime->response_companion.total_limit;
+    snapshot->response_companion_ttl_ms = runtime->response_companion.ttl_ms;
+    return 1;
+}
+
 int msconnector_runtime_set_event_integration_mode(
     msconnector_runtime *runtime,
     const char *integration_mode) {
