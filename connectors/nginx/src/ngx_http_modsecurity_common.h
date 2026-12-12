@@ -284,6 +284,8 @@ typedef struct {
      * response chain.  This is deliberately separate from Phase-4 state. */
     unsigned response_replaced:1;
     unsigned request_body_processed:1;
+    /* Resume an asynchronously read body in the phase that started it. */
+    unsigned access_fallback:1;
     /* Request failures retain their first host result and one event attempt.
      * These are separate from successful P2 and the native audit-log state. */
     unsigned request_error_event_attempted:1;
@@ -770,6 +772,9 @@ ngx_int_t ngx_http_modsecurity_log_request_contexts(ngx_http_request_t *r);
 
 /* ngx_http_modsecurity_access.c */
 ngx_int_t ngx_http_modsecurity_access_handler(ngx_http_request_t *r);
+#if defined(nginx_version) && nginx_version >= 1013004
+ngx_int_t ngx_http_modsecurity_precontent_handler(ngx_http_request_t *r);
+#endif
 ngx_int_t ngx_http_modsecurity_request_body_filter_init(void);
 
 #endif /* _NGX_HTTP_MODSECURITY_COMMON_H_INCLUDED_ */
