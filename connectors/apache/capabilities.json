@@ -14,7 +14,7 @@
     "ci/runtime/lifecycle/run-apache-phase4-response-regression.sh"
   ],
   "host_model_constraints": [
-    "Apache incrementally appends each response-data bucket, preserves pre-EOS FLUSH and metadata, and immediately passes the normalized pre-EOS prefix to the next filter. Only the terminal EOS fragment remains until msc_process_response_body and late-action resolution complete; no full response brigade is retained across filter calls.",
+    "Apache incrementally appends each response-data bucket, preserves pre-EOS FLUSH and metadata, and immediately forwards normalized nonterminal brigades to the next filter. Before commitment, it completes P4 on the current EOS-containing brigade before forwarding its data; after commitment, it splits at EOS and completes P4 on the terminal fragment. No response brigade is retained across filter calls.",
     "ModSecurity owns response MIME inspection through SecResponseBodyMimeType and SecResponseBodyAccess. The connector-owned modsecurity_phase4_content_types_file option has been removed; Apache offers every response through the bounded P4 input path. Complete chunks are passed with checked counters and no connector inspection-size policy.",
     "Normal r->prev and pre-output ErrorDocument redirects fail closed because the connector cannot safely rebind a source transaction to a target URI/ruleset. During terminal output EMITTING, exactly one Apache-core-marked local ErrorDocument hop is allowed with no_local_copy plus matching immediate predecessor status and REDIRECT_STATUS.",
     "The connector JSONL writer also emits request-phase decision metadata; source wiring alone does not prove canonical event coverage for every phase.",
@@ -43,11 +43,11 @@
     },
     "response_body_buffered": {
       "state": "not_implemented",
-      "reason": "The output filter has no active cross-callback full-response brigade; it uses bounded current buckets plus a terminal EOS fragment."
+      "reason": "The output filter uses the current brigade without retaining a full response across callbacks; an uncommitted EOS-containing brigade is inspected before forwarding."
     },
     "response_body_streaming": {
       "state": "implemented_not_asserted",
-      "reason": "Each pre-EOS response-data bucket is appended once and its normalized prefix is passed to the next filter immediately; a real-host progressive-output result is pending."
+      "reason": "Each response-data bucket is appended once. Nonterminal brigades are forwarded immediately; an uncommitted EOS-containing brigade is held until the P4 decision. A real-host progressive-output result is pending."
     },
     "phase1": {
       "state": "implemented_not_asserted",
@@ -63,7 +63,7 @@
     },
     "phase4": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter incrementally ingests body buckets, forwards the pre-EOS prefix, and invokes response-body processing exactly once on the terminal EOS fragment; canonical real-host evidence is pending."
+      "reason": "The output filter incrementally ingests body buckets and invokes response-body processing exactly once at EOS. Before commitment, it completes processing on the current EOS-containing brigade before forwarding its data; after commitment, it completes processing on the terminal EOS fragment. Canonical real-host evidence is pending."
     },
     "phase4_rule_evaluation": {
       "state": "implemented_not_asserted",
@@ -143,7 +143,7 @@
     },
     "phase4_end_of_stream_evaluation": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter invokes response-body processing exactly once on the terminal EOS fragment after all pre-EOS prefixes have been forwarded; canonical Phase-4 evidence is pending."
+      "reason": "The output filter invokes response-body processing exactly once at EOS, using the current EOS-containing brigade before commitment or the terminal EOS fragment after commitment. An uncommitted brigade is processed before its data is forwarded; canonical Phase-4 evidence is pending."
     },
     "content_type_scope": {
       "state": "implemented_not_asserted",
@@ -163,7 +163,7 @@
     },
     "no_full_response_buffering": {
       "state": "implemented_not_asserted",
-      "reason": "The progressive path does not retain a full response brigade across filter calls; only the terminal EOS fragment is held for finalization."
+      "reason": "The output filter retains no response brigade across filter calls; it completes P4 using the current EOS-containing brigade before commitment or the terminal EOS fragment after commitment."
     },
     "first_byte_before_response_end": {
       "state": "implemented_not_asserted",
