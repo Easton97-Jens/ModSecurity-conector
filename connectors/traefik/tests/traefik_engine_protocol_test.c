@@ -910,7 +910,8 @@ int main(int argc, char **argv) {
         failed += run_frame_case(&frame_cases[index]) ? 0U : 1U;
     }
     ++total;
-    failed += run_runtime_config_receipt_cases(argc == 2 ? argv[1] : NULL) ? 0U : 1U;
+    const char *runtime_config_path = argc == 2 ? argv[1] : NULL;
+    failed += run_runtime_config_receipt_cases(runtime_config_path) ? 0U : 1U;
     failed += run_late_outcome_guards(&total);
     failed += run_payload_guard_cases() ? 0U : 1U;
     failed += run_truncated_frame_cases() ? 0U : 1U;

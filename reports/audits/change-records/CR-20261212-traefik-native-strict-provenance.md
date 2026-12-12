@@ -68,6 +68,10 @@ The listed interim results span earlier modified Parent and Framework worktrees.
 
 A host-level Strict H1 close/ACK mismatch or incomplete process/config provenance may appear in the final matrix. These must remain failures until observed and corrected. Framework and Parent master move independently, so final receipts must bind exact integrated revisions.
 
+**Current PR-head follow-up (2026-12-12 UTC)**
+
+On clean Parent PR #534 head `156ca5bb`, the Common C unit suite passed all four binaries in normal and ASan/UBSan modes (eight executions), Parent provenance tests passed 25/25, and the real Native Engine product build finished with 63 compile/link commands, Exit 0, and a receipt binding the clean checkout at start and end. All 59 executed GitHub checks on that head succeeded; five conditional jobs were skipped. All six required Parent SonarCloud Quality Gates reported OK and the five Native targets each had zero new OPEN/CONFIRMED issues. The main project still had one open C S3358 issue in the protocol test, so this head did not meet the required zero finding condition. The local C test expression is now simplified; its final tests and fresh Cloud result are pending. The `156ca5bb` Engine's live library mapping uses the pinned `libmodsecurity.so.3` with bytes equal to the selected `libmodsecurity.so` link input but a distinct inode. The Framework observer correction and a new canonical Native H1 Safe host run are required before a host claim. No complete Chat 07 bundle or merge is claimed.
+
 ## Checks not run and rationale
 
 Final clean-head Go/C/build/selftest/overlay retakes, Native H1 Safe/Strict and other required host profiles, complete closure bundle with NOT_EXECUTED=0, new PR CI and all six current Parent SonarCloud analyses are pending. They are required before merge; intermediate passing checks do not replace them.

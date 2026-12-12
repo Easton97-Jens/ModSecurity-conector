@@ -68,6 +68,10 @@ Die aufgeführten Zwischenergebnisse stammen aus früheren geänderten Parent- u
 
 Ein Hostfehler bei Strict-H1-Close/ACK oder unvollständige Prozess-/Konfigurationsprovenienz kann in der Endmatrix sichtbar werden. Bis zu Beobachtung und Korrektur bleiben solche Ergebnisse Fehler. Framework- und Parent-master ändern sich unabhängig; finale Belege müssen exakte integrierte Revisionen binden.
 
+**Nacharbeit auf aktuellem PR-Head (12.12.2026 UTC)**
+
+Auf dem sauberen Parent-PR-#534-Head `156ca5bb` bestanden die Common-C-Unittests für alle vier Binaries normal und mit ASan/UBSan (acht Ausführungen), die Parent-Provenienztests 25/25 sowie der echte Native-Engine-Produktbuild mit 63 Compile-/Linkbefehlen, Exit 0 und einem Receipt für den sauberen Checkout zu Beginn und Ende. Alle 59 ausgeführten GitHub-Checks dieses Heads waren erfolgreich; fünf bedingte Jobs wurden übersprungen. Alle sechs geforderten Parent-SonarCloud-Quality-Gates meldeten OK und die fünf Native-Ziele jeweils null neue OPEN/CONFIRMED-Issues. Im Hauptprojekt war noch ein C-S3358-Issue im Protokolltest offen, daher erfüllte dieser Head die geforderte Nullbedingung nicht. Der lokale C-Testausdruck ist nun vereinfacht; seine finalen Tests und eine neue Cloudanalyse stehen aus. Das Live-Bibliotheksmapping der Engine von `156ca5bb` nutzt die gepinnte `libmodsecurity.so.3` mit gleichen Bytes wie der gewählte Linkinput `libmodsecurity.so`, aber anderem Inode. Vor einem Hostclaim sind die Framework-Observerkorrektur und ein neuer kanonischer Native-H1-Safe-Hostlauf erforderlich. Weder vollständiger Chat-07-Bund noch Merge werden behauptet.
+
 ## Nicht ausgeführte Prüfungen mit Begründung
 
 Retakes auf sauberen endgültigen Heads für Go/C/Build/Selftest/Overlay, Native H1 Safe/Strict und weitere Pflichtprofile, vollständiges Closure-Bundle mit NOT_EXECUTED=0, neue PR-CI und alle sechs aktuellen Parent-SonarCloudanalysen stehen aus. Sie sind vor dem Merge erforderlich; bestandene Zwischenprüfungen ersetzen sie nicht.
