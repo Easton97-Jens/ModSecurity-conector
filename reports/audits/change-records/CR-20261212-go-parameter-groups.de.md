@@ -8,14 +8,49 @@
 | --- | --- |
 | Change-ID | CR-20261212-go-parameter-groups |
 | Datum (UTC) | 2026-12-12 |
-| Parent-Basis | `dae4edfa28b4be2e722bfc56b7a016df58c4ef53` |
+| Basis-Revision | `dae4edfa28b4be2e722bfc56b7a016df58c4ef53` |
 
-## Motivation und Entscheidung
+## Motivation und Problemstellung
 
-SonarCloud meldete neun `go:S8209`-Befunde in Envoy und Traefik. Aufeinanderfolgende Parameter desselben Typs verwenden die übliche gruppierte Go-Deklaration. Namen behalten ihre Typen und Reihenfolge. Die Ergebnistypen bleiben gleich. Die Änderung umfasst fünf Go-Dateien einschließlich der Peer-Credential-Adapter für andere Systeme als Linux.
+SonarCloud meldete neun `go:S8209`-Befunde in Envoy- und Traefik-Signaturen.
 
-## Abnahme und Evidenz
+## Implementierungsentscheidung und Begründung
 
-`gofmt` und `git diff --check` bestanden. Offline kompilierten Envoy ext_proc, die native Traefik-Middleware und der Traefik-Response-Observer mit `go test -mod=readonly ./...`. Beide Peer-Credential-Fallback-Pakete kompilierten außerdem für `darwin/amd64` mit `CGO_ENABLED=0`. Die ausgewählten Pakete enthalten keine lokalen Go-Testdateien. Sonar auf dem exakten Head und die nativen Ziel-Gates laufen in der CI.
+Aufeinanderfolgende Parameter desselben Typs verwenden die übliche gruppierte Go-Deklaration. Namen, Reihenfolge, Typen und Ergebnistypen bleiben erhalten.
 
-Die gruppierten Deklarationen erhalten die Aufrufer, Transaktionsverarbeitung, Transportpfade und Build-Tags.
+## Akzeptanzkriterien
+
+- Die drei betroffenen Go-Module und beide Peer-Credential-Fallbacks für andere Systeme als Linux kompilieren.
+- Formatierung, Diff und anwendbare CI auf dem aktuellen Head prüfen.
+
+## Geänderte Dateien
+
+Fünf Go-Dateien in Envoy ext_proc, der nativen Traefik-Middleware und dem Traefik-Response-Observer.
+
+## Ausgeführte Befehle
+
+`gofmt` und `git diff --check` bestanden. Offline kompilierten alle drei Module unter Linux sowie beide Fallback-Pakete für `darwin/amd64` mit `CGO_ENABLED=0` und `go test -mod=readonly ./...`.
+
+## Security-Auswirkung
+
+Parameterverarbeitung, Peer-Credential-Prüfung und Build-Tags bleiben erhalten.
+
+## Runtime-Evidence
+
+Die ausgewählten Pakete enthalten keine lokalen Go-Testdateien. Die Prüfungen deckten die Kompilierung und Modulauflösung ab.
+
+## Bekannte Einschränkungen
+
+Die Deklarationsänderung bearbeitet die neun genannten Befunde. Workflow-Literale und C-Shadowing stehen separat im Abnahmebericht.
+
+## Verbleibende Risiken
+
+Für Sonar und die nativen Ziel-Gates stehen CI-Nachweise auf dem exakten Head aus.
+
+## Nicht ausgeführte Prüfungen mit Begründung
+
+Die nativen Host-Nachweise stammen aus den kontrollierten Abnahmeläufen außerhalb der lokalen Go-Kompilierungsprüfung.
+
+## Finaler Diff- und Review-Status
+
+Die fünf Signaturänderungen wurden gegen die Basis verglichen. Namen, Typen, Reihenfolge und Ergebnisse stimmen mit den vorherigen Deklarationen überein.
