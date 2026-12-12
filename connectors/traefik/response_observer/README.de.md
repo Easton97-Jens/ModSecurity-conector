@@ -79,7 +79,7 @@ Vertrags-Cleanup. Dieser Datensatz belegt Runtime-Cleanup, weder Clientzustellun
 noch natives EOS durch TCP-EOF. Das bestehende `maxResponseBodySize=32768`
 bleibt ausschließlich Kapazität der Autorisierungsantwort und muss konfiguriert bleiben.
 
-Das begrenzte `MRC1`-Protokoll verwendet Version 2, 12-Byte-Header und
+Das begrenzte `MRC1`-Protokoll verwendet Version 3, 12-Byte-Header und
 maximal 32 KiB je Response-Chunk. Alle Nicht-P3-Frames bleiben auf 64 KiB
 begrenzt. Ein P3-`RESPONSE_HEADERS`-Frame darf zwischen MRC1-Peers einen Payload
 von bis zu 66.630 Bytes verwenden; dieser HTTP/1.1-Observer emittiert höchstens
@@ -87,12 +87,15 @@ von bis zu 66.630 Bytes verwenden; dieser HTTP/1.1-Observer emittiert höchstens
 begrenzt bleibt. Sein ein Byte großer `CANCEL`-Payload transportiert die
 kanonische terminale Ursache (Client-Cancel, Upstream-Disconnect, Connector-
 oder Protokollfehler, Engine-Timeout/Unavailable oder ungültige Engineantwort).
-Es gibt keinen Version-1-Fallback: ein nicht passender Listener schlägt
+Es gibt keinen Version-1- oder Version-2-Fallback: ein nicht passender Listener schlägt
 fail-closed fehl. Das Plugin überträgt
 im Standardmodus weder Transaktions- noch Host-IDs, öffnet P1/P2 nicht und besitzt keinen
 zweiten Automaten. Fehlende, ungültige, wiederverwendete oder nicht erreichbare
 Handles werden vor dem Commit fail-closed behandelt. Nach dem Commit wird eine
-disruptive Entscheidung nur als Log-only gemeldet. Der Wrapper bietet weder
+validierte Regelentscheidung nur als Log-only gemeldet. Typisierte native
+Response-Body-Reject-Ergebnisse sind in diesem Go-Observer derzeit unsupported
+und schlagen als Protokollfehler fail-closed fehl; sie werden nie zu Safe/log-only.
+Eine saubere native Reject-Hostwirkung bleibt hier unqualifiziert. Der Wrapper bietet weder
 `Unwrap` noch `Hijacker`.
 
 Vor dem ersten `CLAIM`-Frame authentisiert der Observer den verbundenen
