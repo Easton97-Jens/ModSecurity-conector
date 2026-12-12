@@ -297,8 +297,53 @@ finish:
     return success;
 }
 
-/* The native decision stays in its owner. Only an accepted OUTCOME supplies
- * an actual host translation; write before RELEASE consumes that native owner. */
+/* Native P4 observations belong to the successful EOS owner callback.
+ * Normal Allow uses EOS -> RELEASE and has no actual host OUTCOME. */
+static int spop_bridge_p4_match_events_write(spop_bridge_task_context *context)
+{
+    agent_state *state = context->state;
+    int success;
+    if (state == NULL || !state->decision_log_lock_initialized ||
+            pthread_mutex_lock(&state->decision_log_lock) != 0) {
+        msconnector_error_set(&context->error, MSCONNECTOR_ERROR_IO,
+            "SPOP P4 observation sink is unavailable", "haproxy-spoe-spop");
+        return 0;
+    }
+    success = state->decision_log_error.code == MSCONNECTOR_ERROR_NONE;
+    int begin = success ? haproxy_modsecurity_transaction_begin_p4_match_events(
+        context->transaction, &state->decision_log_error) : 0;
+    if (begin == 0) { success = 0; }
+    for (size_t index = 0U; success && begin == 1; ++index) {
+        msconnector_event event;
+        char line[8192];
+        char rule_id[32];
+        haproxy_modsecurity_p4_event_result result = haproxy_modsecurity_transaction_p4_match_event(
+            context->transaction, index, &event, rule_id, sizeof(rule_id), &state->decision_log_error);
+        if (result == HAPROXY_MODSECURITY_P4_EVENT_ERROR) { success = 0; break; }
+        if (event.meta.transaction_id == NULL ||
+                strcmp(event.meta.transaction_id, context->transaction_id) != 0 ||
+                event.meta.integration_mode == NULL ||
+                strcmp(event.meta.integration_mode, "spop-htx-response-companion") != 0) {
+            msconnector_error_set(&state->decision_log_error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+                "native P4 match owner mismatch", "haproxy-spoe-spop");
+            success = 0; break;
+        }
+        if (state->decision_log != NULL || state->config.decision_log[0] != '\0') {
+            success = msconnector_event_write_jsonl_stream(&event, state->decision_log,
+                line, sizeof(line), &state->decision_log_error);
+        }
+        if (result == HAPROXY_MODSECURITY_P4_EVENT_COMPLETE ||
+                result == HAPROXY_MODSECURITY_P4_EVENT_INCOMPLETE) { break; }
+    }
+    if (!success && context->error.code == MSCONNECTOR_ERROR_NONE) {
+        context->error = state->decision_log_error;
+    }
+    (void)pthread_mutex_unlock(&state->decision_log_lock);
+    return success;
+}
+
+/* An accepted OUTCOME describes host translation separately from the native
+ * P4 match stream; write it before RELEASE consumes that native owner. */
 static int spop_bridge_outcome_event_write(spop_bridge_task_context *context)
 {
     agent_state *state = context->state;
@@ -314,10 +359,9 @@ static int spop_bridge_outcome_event_write(spop_bridge_task_context *context)
             "SPOP response event sink is unavailable", "haproxy-spoe-spop");
         return 0;
     }
-    if (event_result == 2 ||
-            (state->decision_log == NULL && state->config.decision_log[0] == '\0')) {
-        success = state->decision_log_error.code == MSCONNECTOR_ERROR_NONE;
-    } else {
+    success = state->decision_log_error.code == MSCONNECTOR_ERROR_NONE;
+    if (success && event_result != 2 &&
+            !(state->decision_log == NULL && state->config.decision_log[0] == '\0')) {
         success = msconnector_event_write_jsonl_stream(&event, state->decision_log,
             line, sizeof(line), &state->decision_log_error);
     }
@@ -372,6 +416,10 @@ static void run_spop_bridge_native_operation(spop_bridge_task_context *context,
     case HAPROXY_SPOP_RESPONSE_COMPANION_RESPONSE_EOS:
         context->success = haproxy_modsecurity_transaction_finish_response_body(
             context->transaction, native_decision) == 0;
+        if (context->success && native_decision->disruptive == 0 &&
+                native_decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
+            context->success = spop_bridge_p4_match_events_write(context);
+        }
         break;
     case HAPROXY_SPOP_RESPONSE_COMPANION_COMMIT:
         context->success = haproxy_modsecurity_transaction_set_response_commit_state(

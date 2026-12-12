@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Build and run the Common unit tests and the connector decoder unit tests
-# (review items B5 and B10).
+# Build and run the Common unit tests and Parent connector regressions
+# (decoder and native P4 observation controls).
 #
 # Required: MODSECURITY_INCLUDE_DIR and MODSECURITY_LIB_DIR of the pinned
 # libModSecurity build, and an absolute OUTPUT_ROOT (default: RUNNER_TEMP)
@@ -30,6 +30,12 @@
 # connectors/haproxy/tests/haproxy_spop_payload_test
 #                                   HAProxy SPOP decoders: varint, HELLO,
 #                                   NOTIFY arguments
+# connectors/haproxy/tests/haproxy_p4_match_event_test
+#                                   native P4 snapshot/event API, optional
+#                                   logged-rule-ID API enabled and disabled
+# connectors/haproxy/tests/haproxy_spop_p4_eos_test
+#                                   real SPOP EOS task, event writer and
+#                                   sticky sink-error cleanup in both APIs
 set -eu
 
 script_dir=$(CDPATH='' cd "$(dirname "$0")" && pwd)
@@ -59,7 +65,9 @@ done
 tests="common/tests/runtime_companion_capacity_test
 common/tests/http_authorization_request_test
 connectors/traefik/tests/traefik_engine_protocol_test
-connectors/haproxy/tests/haproxy_spop_payload_test"
+connectors/haproxy/tests/haproxy_spop_payload_test
+connectors/haproxy/tests/haproxy_p4_match_event_test
+connectors/haproxy/tests/haproxy_spop_p4_eos_test"
 
 # Connector sources each test links besides the Common sources. The Traefik
 # test includes the connector translation unit it exercises; the HAProxy test
@@ -91,6 +99,11 @@ build() {
     shift 2
     build_dir="$run_root/build-$label"
     extra_sources=$(test_sources "$test_name")
+    case "$test_name" in
+        haproxy_p4_match_event_test|haproxy_spop_p4_eos_test)
+            set -- "$@" -ffunction-sections -fdata-sections -Wl,--gc-sections
+            ;;
+    esac
     mkdir -p "$build_dir"
     # shellcheck disable=SC2086
     $cc_bin -std=c17 -Wall -Wextra -Werror -Wconversion -pthread "$@" \
@@ -119,11 +132,26 @@ run_test() {
 }
 
 run_mode() {
-    label=$1
+    mode_label=$1
     shift
     for test_path in $tests; do
-        binary=$(build "$label" "$test_path" "$@")
-        run_test "$label" "${test_path##*/}" "$binary"
+        case "${test_path##*/}" in
+            haproxy_p4_match_event_test|haproxy_spop_p4_eos_test)
+                for api in without-rule-ids with-rule-ids; do
+                    if [ "$api" = with-rule-ids ]; then
+                        binary=$(build "$mode_label-$api" "$test_path" "$@" \
+                            -DHAPROXY_HAVE_MSC_GET_RULES_MESSAGES_RULE_IDS=1)
+                    else
+                        binary=$(build "$mode_label-$api" "$test_path" "$@")
+                    fi
+                    run_test "$mode_label-$api" "${test_path##*/}" "$binary"
+                done
+                ;;
+            *)
+                binary=$(build "$mode_label" "$test_path" "$@")
+                run_test "$mode_label" "${test_path##*/}" "$binary"
+                ;;
+        esac
     done
 }
 

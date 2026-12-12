@@ -43,6 +43,7 @@
 
 #define HAPROXY_MODSECURITY_EXPECTED_STATUS 403
 #define HAPROXY_PATH_LIMIT 4096U
+#define HAPROXY_P4_MATCH_CAPACITY 256U
 
 static int bounded_cstring_length(const char *value, size_t max_len, size_t *out_len) {
     if (value == 0 || out_len == 0 || max_len == 0) {
@@ -143,6 +144,19 @@ struct haproxy_modsecurity_transaction {
     haproxy_modsecurity_body_state request_body;
     int response_headers_processed;
     haproxy_modsecurity_body_state response_body;
+    struct {
+        int started;
+        int valid;
+        int completed;
+        int emission_started;
+        int emission_finished;
+        size_t next_index;
+        size_t before_count;
+        size_t after_count;
+        uint64_t body_length;
+        int64_t before[HAPROXY_P4_MATCH_CAPACITY];
+        int64_t after[HAPROXY_P4_MATCH_CAPACITY];
+    } response_matches;
     haproxy_modsecurity_decision pending_request_intervention;
     int request_intervention_pending;
     haproxy_modsecurity_decision pending_response_intervention;
@@ -697,6 +711,52 @@ static int validate_body_preconditions(
     return 0;
 }
 
+/* Native message getters are transaction-local and run only while its
+ * existing owner executes the P4 call. Never accept a truncated native list. */
+static int read_native_rule_messages(const Transaction *native, int64_t *ids,
+        size_t *count) {
+#ifdef HAPROXY_HAVE_MSC_GET_RULES_MESSAGES_RULE_IDS
+    size_t size = msc_get_rules_messages_size(native);
+    if (size > HAPROXY_P4_MATCH_CAPACITY ||
+            msc_get_rules_messages_rule_ids(native, ids, HAPROXY_P4_MATCH_CAPACITY) != size ||
+            msc_get_rules_messages_size(native) != size) {
+        return 0;
+    }
+    for (size_t index = 0U; index < size; ++index) {
+        if (ids[index] <= 0) { return 0; }
+    }
+    *count = size;
+    return 1;
+#else
+    (void)native;
+    (void)ids;
+    (void)count;
+    return 0;
+#endif
+}
+
+static void begin_native_p4_matches(haproxy_modsecurity_transaction *transaction) {
+    if (transaction->response_matches.started) { return; }
+    transaction->response_matches.started = 1;
+    transaction->response_matches.valid = read_native_rule_messages(transaction->transaction,
+        transaction->response_matches.before, &transaction->response_matches.before_count);
+}
+
+static void complete_native_p4_matches(haproxy_modsecurity_transaction *transaction) {
+    transaction->response_matches.completed = 1;
+    transaction->response_matches.body_length =
+        (uint64_t)msc_get_response_body_length(transaction->transaction);
+    if (transaction->response_matches.body_length > transaction->response_body.bytes_seen ||
+            !transaction->response_matches.valid ||
+            !read_native_rule_messages(transaction->transaction,
+                transaction->response_matches.after, &transaction->response_matches.after_count) ||
+            transaction->response_matches.after_count < transaction->response_matches.before_count ||
+            memcmp(transaction->response_matches.before, transaction->response_matches.after,
+                transaction->response_matches.before_count * sizeof(int64_t)) != 0) {
+        transaction->response_matches.valid = 0;
+    }
+}
+
 static int append_body_chunk(
         haproxy_modsecurity_transaction *transaction,
         const unsigned char *body,
@@ -754,6 +814,7 @@ static int append_body_chunk(
     }
     *phase->body_bytes_seen = msconnector_transaction_counter_add(
         *phase->body_bytes_seen, (size_t)body_len);
+    if (phase->phase == 4) { begin_native_p4_matches(transaction); }
     if (body_len > 0U && !msconnector_native_body_append_can_continue(
             phase->append_body(transaction->transaction, body, (size_t)body_len))) {
         native_error_decision(decision, phase->append_failed_message);
@@ -792,6 +853,7 @@ static int finish_body(
             "Common body phase is not active before EOS");
         return 1;
     }
+    if (phase->phase == 4) { begin_native_p4_matches(transaction); }
     if (!msconnector_native_phase_succeeded(phase->finish_body(transaction->transaction))) {
         native_error_decision(decision, phase->finish_failed_message);
         (void)msconnector_transaction_contract_fail(&transaction->contract,
@@ -821,6 +883,7 @@ static int finish_body(
     }
     if (phase->phase == 4) {
         transaction->response_companion.native_response_status = decision->status;
+        complete_native_p4_matches(transaction);
     }
     return 0;
 }
@@ -1847,6 +1910,152 @@ int haproxy_modsecurity_transaction_request_body_event(
     return 1;
 }
 
+int haproxy_modsecurity_transaction_begin_p4_match_events(
+        haproxy_modsecurity_transaction *transaction, msconnector_error *error) {
+    if (transaction == NULL || !transaction->contract_initialized ||
+            !transaction->response_body.processed ||
+            transaction->contract.last_completed_phase != MSCONNECTOR_PHASE_RESPONSE_BODY ||
+            transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE ||
+            transaction->contract.engine_decision != MSCONNECTOR_TRANSACTION_DECISION_ALLOW ||
+            transaction->contract.cleanup_started || transaction->contract.cleanup_complete) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+            "P4 match emission requires its completed native Allow", "haproxy");
+        return 0;
+    }
+    if (transaction->response_matches.emission_started) { return 2; }
+    transaction->response_matches.emission_started = 1;
+    return 1;
+}
+
+/* Match observations describe a completed native Allow. The acknowledged
+ * host action is independent: an abort must never be rendered as healthy
+ * Allow merely because a benign native rule matched. */
+static void prepare_native_p4_observation(
+        const haproxy_modsecurity_transaction *transaction,
+        const char *mode, msconnector_event *event) {
+    event->meta.connector = "haproxy";
+    event->meta.integration_mode = mode;
+    event->meta.transaction_id = transaction->request_id;
+    event->decision.phase = MSCONNECTOR_PHASE_RESPONSE_BODY;
+    event->decision.status = MSCONNECTOR_STATUS_OK;
+    event->decision.action = "allow";
+    event->decision.requested_action = "allow";
+    event->http.original_http_status = transaction->contract.response_status;
+    event->http.transport_result = "not_observable";
+    event->flags.response_committed = transaction->contract.response_committed;
+    event->flags.headers_sent = transaction->contract.response_committed;
+    event->flags.response_started = transaction->contract.response_committed;
+    event->flags.body_started = transaction->response_body.started;
+    event->flags.eos_seen = 1;
+    event->body.bytes_seen = transaction->response_body.bytes_seen;
+    event->body.content_type = transaction->contract.response_content_type;
+    if (transaction->contract.profile_id == MSCONNECTOR_PROFILE_HAPROXY_SPOE_SPOP &&
+            transaction->response_companion.outcome_recorded) {
+        msconnector_decision_action actual =
+            transaction->response_companion.response_companion_action;
+        event->decision.actual_action = msconnector_decision_action_name(actual);
+        event->decision.action = event->decision.actual_action;
+        event->decision.status = msconnector_decision_action_is_disruptive(actual) ||
+            transaction->response_companion.response_companion_connection_aborted ?
+            MSCONNECTOR_STATUS_BLOCKED : MSCONNECTOR_STATUS_OK;
+        event->http.visible_http_status =
+            transaction->response_companion.response_companion_visible_status;
+        event->http.transport_result =
+            transaction->response_companion.response_companion_transport_result;
+        event->flags.connection_aborted =
+            transaction->response_companion.response_companion_connection_aborted;
+        /* MRC1 derives these tokens from the acknowledged host action.
+         * Preserve an incompatible or unknown observation, but never label
+         * it as a healthy Allow or invent an abort to explain it. */
+        const char *expected_transport = event->flags.connection_aborted ?
+            "connection_aborted" : actual == MSCONNECTOR_DECISION_ACTION_LOG_ONLY ?
+            "log_only" : "http_status";
+        if (strcmp(event->http.transport_result, expected_transport) != 0 ||
+                (actual == MSCONNECTOR_DECISION_ACTION_ALLOW &&
+                 event->http.visible_http_status != event->http.original_http_status)) {
+            event->decision.status = MSCONNECTOR_STATUS_UNSUPPORTED;
+        }
+    }
+}
+
+haproxy_modsecurity_p4_event_result haproxy_modsecurity_transaction_p4_match_event(
+        haproxy_modsecurity_transaction *transaction, size_t index,
+        msconnector_event *event, char *rule_id, size_t rule_id_size,
+        msconnector_error *error) {
+    const char *mode;
+    int rendered;
+    size_t count;
+    if (event != NULL) { msconnector_event_init(event); }
+    if (transaction == NULL || event == NULL || rule_id == NULL || rule_id_size == 0U ||
+            transaction->transaction == NULL || !transaction->contract_initialized ||
+            transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE ||
+            transaction->contract.engine_decision != MSCONNECTOR_TRANSACTION_DECISION_ALLOW ||
+            transaction->contract.last_completed_phase != MSCONNECTOR_PHASE_RESPONSE_BODY ||
+            transaction->contract.active_phase >= 0 || !transaction->response_body.processed ||
+            transaction->contract.completed_phase_mask != MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL ||
+            transaction->contract.cleanup_started || transaction->contract.cleanup_complete ||
+            !transaction->response_matches.emission_started ||
+            transaction->response_matches.emission_finished ||
+            index != transaction->response_matches.next_index) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+            "P4 match requires its completed native owner and ordered one-shot emission", "haproxy");
+        return HAPROXY_MODSECURITY_P4_EVENT_ERROR;
+    }
+    if (transaction->contract.profile_id == MSCONNECTOR_PROFILE_HAPROXY_HTX) {
+        mode = "native-htx";
+    } else if (transaction->contract.profile_id == MSCONNECTOR_PROFILE_HAPROXY_SPOE_SPOP &&
+            transaction->response_companion.response_companion_claimed) {
+        mode = "spop-htx-response-companion";
+    } else {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+            "P4 match requires the native HTX or claimed companion owner", "haproxy");
+        return HAPROXY_MODSECURITY_P4_EVENT_ERROR;
+    }
+    prepare_native_p4_observation(transaction, mode, event);
+    rule_id[0] = '\0';
+    /* Missing/unsupported getters, overflow and changed native prefixes
+     * invalidate this observation. They do not change the engine or host
+     * decision and never poison the mandatory event sink. */
+    if (!transaction->response_matches.started || !transaction->response_matches.completed ||
+            !transaction->response_matches.valid) {
+        event->meta.message_id = "MSCONN_EVENT_TRANSACTION_PHASE";
+        event->meta.event = "observation_incomplete";
+        event->decision.status = MSCONNECTOR_STATUS_UNSUPPORTED;
+        event->decision.reason = "native_phase4_matches_incomplete";
+        transaction->response_matches.emission_finished = 1;
+        return HAPROXY_MODSECURITY_P4_EVENT_INCOMPLETE;
+    }
+    event->flags.body_truncated = transaction->response_matches.body_length <
+        transaction->response_body.bytes_seen;
+    event->body.bytes_inspected = transaction->response_matches.body_length;
+    count = transaction->response_matches.after_count - transaction->response_matches.before_count;
+    if (index == count) {
+        event->meta.message_id = "MSCONN_EVENT_TRANSACTION_PHASE";
+        event->meta.event = "phase_complete";
+        event->decision.reason = "native_phase4_matches_complete";
+        transaction->response_matches.emission_finished = 1;
+        return HAPROXY_MODSECURITY_P4_EVENT_COMPLETE;
+    }
+    if (index > count) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+            "native P4 match index exceeds complete snapshot", "haproxy");
+        return HAPROXY_MODSECURITY_P4_EVENT_ERROR;
+    }
+    rendered = snprintf(rule_id, rule_id_size, "%lld", (long long)
+        transaction->response_matches.after[transaction->response_matches.before_count + index]);
+    if (rendered <= 0 || (size_t)rendered >= rule_id_size) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_EVENT_TOO_LARGE,
+            "native P4 rule ID does not fit event metadata", "haproxy");
+        return HAPROXY_MODSECURITY_P4_EVENT_ERROR;
+    }
+    event->meta.message_id = "MSCONN_EVENT_RULE_MATCHED";
+    event->meta.event = "rule_match";
+    event->decision.rule_id = rule_id;
+    event->decision.reason = "native_phase4_rule_match";
+    ++transaction->response_matches.next_index;
+    return HAPROXY_MODSECURITY_P4_EVENT_MATCH;
+}
+
 int haproxy_modsecurity_transaction_response_event(
         const haproxy_modsecurity_transaction *transaction,
         const msconnector_decision *requested, msconnector_event *event,
@@ -1877,7 +2086,22 @@ int haproxy_modsecurity_transaction_response_event(
     }
     if (!msconnector_decision_is_disruptive(requested)) {
         msconnector_event_init(event);
-        return 2; /* Valid native Allow: no Common decision event. */
+        if (requested->phase != MSCONNECTOR_PHASE_RESPONSE_BODY) {
+            return 2; /* Native P3 Allow has no Common decision event. */
+        }
+        /* Native matches were observed at EOS before the normal RELEASE.
+         * A separately supplied OUTCOME annotates host behavior only; it
+         * must not replay those matches or imply a new native decision. */
+        prepare_native_p4_observation(transaction, "spop-htx-response-companion", event);
+        event->meta.message_id = "MSCONN_EVENT_TRANSACTION_PHASE";
+        event->meta.event = "host_outcome";
+        event->decision.reason = "native_phase4_host_outcome";
+        if (transaction->response_matches.valid && transaction->response_matches.completed) {
+            event->body.bytes_inspected = transaction->response_matches.body_length;
+            event->flags.body_truncated = transaction->response_matches.body_length <
+                transaction->response_body.bytes_seen;
+        }
+        return 1;
     }
     msconnector_decision_init(&canonical);
     canonical.phase = (enum msconnector_phase)transaction->contract.last_completed_phase;

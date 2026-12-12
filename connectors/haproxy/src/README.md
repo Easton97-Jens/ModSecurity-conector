@@ -20,6 +20,19 @@ validated metadata from the actual intervention record. Missing or ambiguous
 metadata cannot turn a block into Allow; required baseline API checks remain
 unchanged.
 
+A bounded snapshot before and after P4 observes new native logged rule IDs.
+Complete observations end with `phase_complete`, including zero matches;
+missing or inconsistent optional API data yields `observation_incomplete`.
+The SPOP owner writes these observations at successful Allow-EOS before RELEASE.
+Without OUTCOME, host action and client transport remain unobserved; a later
+validated OUTCOME has its own `host_outcome` row.
+
+Parent P4 snapshot and EOS regression seams in `connectors/haproxy/tests` run
+through `make test-common-unit` with explicit native dependency paths and an
+external `OUTPUT_ROOT`. Both optional API variants and the runner's plain and
+sanitizer modes are covered. Controlled native EOS/RELEASE seams establish
+component behavior, not full host execution or H2 stream isolation.
+
 Embedded starter, binding and SPOP regression definitions now belong to the
 pinned Framework under `connector_native_tests/connectors/haproxy/src/`.
 The standalone binding driver lives at

@@ -22,6 +22,20 @@ validierte Metadaten des tatsächlichen Interventionsdatensatzes. Fehlende oder
 mehrdeutige Metadaten dürfen einen Block nicht in Allow umwandeln; erforderliche
 Baseline-API-Prüfungen bleiben unverändert.
 
+Ein begrenzter Snapshot vor und nach P4 beobachtet neue nativ geloggte Regel-IDs.
+Vollständige Beobachtungen enden mit `phase_complete`, auch bei null Matches;
+fehlende oder inkonsistente optionale API-Daten ergeben `observation_incomplete`.
+Der SPOP-Owner schreibt diese Beobachtungen bei erfolgreichem Allow-EOS vor
+RELEASE. Ohne OUTCOME bleiben Hostaktion und Clienttransport unbeobachtet; ein
+später validiertes OUTCOME erhält eine eigene `host_outcome`-Zeile.
+
+Parent-P4-Snapshot- und EOS-Regressionsseams unter `connectors/haproxy/tests`
+laufen über `make test-common-unit` mit expliziten nativen Abhängigkeitspfaden
+und externem `OUTPUT_ROOT`. Beide optionalen API-Varianten und die Plain- und
+Sanitizer-Modi des Runners werden abgedeckt. Kontrollierte native EOS-/RELEASE-
+Seams belegen Komponentenverhalten, keine vollständige Hostausführung oder
+H2-Streamisolation.
+
 Eingebettete Starter-, Binding- und SPOP-Regressionsdefinitionen gehören nun zum
 gepinnten Framework unter `connector_native_tests/connectors/haproxy/src/`.
 Der eigenständige Binding-Treiber liegt unter
