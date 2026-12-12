@@ -33,15 +33,20 @@ PROJECTION_PATHS = frozenset({
 MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 
 
+def projection_context_allowed(root: Path, projection_root: Path, check: bool) -> bool:
+    """Recognize the tokenless validator jail without relaxing explicit admission."""
+    return (
+        check and os.geteuid() != 0
+        and root == Path("/source") and Path.cwd() == root
+        and projection_root == Path("/external/submodule-docs")
+        and os.environ.get("GITHUB_WORKSPACE") == "/source"
+        and os.environ.get("VALIDATOR_EXTERNAL_ROOT") == "/external"
+    )
+
+
 def require_projection_context(root: Path, projection_root: Path, check: bool) -> None:
     """Admit the special output contract only in the tokenless validator jail."""
-    if (
-        not check or os.geteuid() == 0
-        or root != Path("/source") or Path.cwd() != root
-        or projection_root != Path("/external/submodule-docs")
-        or os.environ.get("GITHUB_WORKSPACE") != "/source"
-        or os.environ.get("VALIDATOR_EXTERNAL_ROOT") != "/external"
-    ):
+    if not projection_context_allowed(root, projection_root, check):
         raise ValueError("document projection requires the official non-root validator namespace and --check")
 
 
@@ -171,15 +176,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = args.repo_root.resolve()
     try:
-        if args.projection_root is not None:
+        projection_root = args.projection_root
+        if (projection_root is None and args.repo_root == root
+                and projection_context_allowed(root, Path("/external/submodule-docs"), args.check)):
+            projection_root = Path("/external/submodule-docs")
+        if projection_root is not None:
             if args.repo_root != root:
                 raise ValueError("projection source root must be canonical")
-            require_projection_context(root, args.projection_root, args.check)
+            require_projection_context(root, projection_root, args.check)
         from modsecurity_test_framework.connector_context import load_tool
         renderer = load_tool("ci/checks/documentation/connector_config_reference.py")
         outputs = renderer.rendered_files(root)
-        if args.projection_root is not None:
-            count = project_outputs(root, args.projection_root, outputs)
+        if projection_root is not None:
+            count = project_outputs(root, projection_root, outputs)
             print(f"connector configuration generation: PASS ({count} registered outputs projected; retained source outputs current)")
             return 0
     except (OSError, ValueError) as error:
