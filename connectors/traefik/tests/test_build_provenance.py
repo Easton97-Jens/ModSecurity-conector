@@ -190,6 +190,61 @@ class BuildProvenanceTest(unittest.TestCase):
                 self.assertEqual(self.source.read_bytes(), b"bounded-build-input")
                 self.object.unlink()
 
+    def test_receipt_component_validation_rejects_traversal_and_separators(self):
+        for name in ("", ".", "..", "../outside", "parent/child", "bad\x00name", "x" * 256):
+            with self.subTest(name=repr(name)), self.assertRaises(PROVENANCE.ProvenanceError):
+                PROVENANCE.path_component(name)
+        self.assertEqual(PROVENANCE.path_component("engine.build-provenance.json.pending"),
+                         "engine.build-provenance.json.pending")
+
+    def test_receipt_paths_reject_relative_and_double_root_anchors(self):
+        for path in (Path("relative/receipt.json"), Path("//foreign/receipt.json"),
+                     self.output / ".." / "outside.json"):
+            with self.subTest(path=path), self.assertRaises(PROVENANCE.ProvenanceError):
+                PROVENANCE.receipt_location(path)
+
+    def test_symlink_ancestor_cannot_redirect_receipt_read_write_or_remove(self):
+        value = self.build()
+        alias = self.base / "output-alias"
+        alias.symlink_to(self.output, target_is_directory=True)
+        redirected = alias / self.receipt.name
+        original = self.receipt.read_bytes()
+        for operation in (lambda: PROVENANCE.read_json(redirected),
+                          lambda: PROVENANCE.write_json(redirected, value),
+                          lambda: PROVENANCE.remove_receipt(redirected)):
+            with self.subTest(operation=operation), self.assertRaises(OSError):
+                operation()
+            self.assertEqual(self.receipt.read_bytes(), original)
+
+    def test_component_open_failure_closes_original_directory_descriptors(self):
+        original_open = os.open
+        descriptors = []
+
+        def fail_final(name, flags, *args, **kwargs):
+            if name == "output":
+                raise PermissionError("injected component open failure")
+            descriptor = original_open(name, flags, *args, **kwargs)
+            descriptors.append(descriptor)
+            return descriptor
+
+        with (mock.patch.object(PROVENANCE.os, "open", side_effect=fail_final),
+              self.assertRaises(PermissionError)):
+            PROVENANCE.private_directory(self.output)
+        self.assertTrue(descriptors)
+        for descriptor in descriptors:
+            with self.assertRaises(OSError):
+                os.fstat(descriptor)
+
+    def test_private_directory_checks_opened_descriptor_owner_and_mode(self):
+        details = self.output.stat()
+        for uid, mode in ((os.geteuid() + 1, details.st_mode),
+                          (os.geteuid(), 0o40755)):
+            with self.subTest(uid=uid, mode=mode):
+                replacement = mock.Mock(st_uid=uid, st_mode=mode)
+                with (mock.patch.object(PROVENANCE.os, "fstat", return_value=replacement),
+                      self.assertRaises(PROVENANCE.ProvenanceError)):
+                    PROVENANCE.private_directory(self.output)
+
     def test_completed_commands_bind_source_tool_library_and_binary(self):
         value = self.build()
         self.verify(value)

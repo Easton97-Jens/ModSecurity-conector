@@ -48,28 +48,60 @@ def same_inputs(values: list[dict]) -> None:
             raise ProvenanceError("build input changed after observation")
 
 
-def private_parent(path: Path) -> None:
-    if not path.is_absolute() or ".." in path.parts or path.name in ("", ".", ".."):
-        raise ProvenanceError("receipt must use an absolute canonical path")
-    for parent in (*reversed(path.parent.parents), path.parent):
-        details = parent.lstat()
-        if not stat.S_ISDIR(details.st_mode):
-            raise ProvenanceError("receipt ancestry must contain real directories")
-    details = path.parent.stat()
-    if details.st_uid != os.geteuid() or stat.S_IMODE(details.st_mode) != 0o700:
-        raise ProvenanceError("receipt parent must be owned and private")
+def path_component(value: str) -> str:
+    """Accept one bounded POSIX name, never a path or traversal component."""
+    match = re.fullmatch(r"[^/\x00]{1,255}", value)
+    if match is None or value in (".", ".."):
+        raise ProvenanceError("build path component is invalid")
+    return match.group(0)
+
+
+def canonical_absolute_path(path: Path) -> Path:
+    if path.anchor != "/" or ".." in path.parts:
+        raise ProvenanceError("build path must be canonical and absolute")
+    for component in path.parts[1:]:
+        path_component(component)
+    return path
+
+
+def open_directory_components(path: Path) -> int:
+    """Walk from the root using only validated names and original directory FDs."""
+    canonical_absolute_path(path)
+    descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for component in path.parts[1:]:
+            child = os.open(path_component(component),
+                            os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                            dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        return descriptor
+    except BaseException:
+        os.close(descriptor)
+        raise
 
 
 def private_directory(path: Path) -> int:
-    """Anchor operations to one verified private directory, not CLI path text."""
-    private_parent(path / ".directory-check")
-    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    observed = os.fstat(descriptor)
-    current = path.lstat()
-    if (observed.st_dev, observed.st_ino) != (current.st_dev, current.st_ino):
+    """Return a descriptor for the original owned private output directory."""
+    descriptor = open_directory_components(path)
+    details = os.fstat(descriptor)
+    if details.st_uid != os.geteuid() or stat.S_IMODE(details.st_mode) != 0o700:
         os.close(descriptor)
-        raise ProvenanceError("private directory changed during open")
+        raise ProvenanceError("receipt parent must be owned and private")
     return descriptor
+
+
+def private_parent(path: Path) -> None:
+    canonical_absolute_path(path)
+    path_component(path.name)
+    descriptor = private_directory(path.parent)
+    os.close(descriptor)
+
+
+def receipt_location(path: Path) -> tuple[int, str]:
+    canonical_absolute_path(path)
+    name = path_component(path.name)
+    return private_directory(path.parent), name
 
 
 def receipt_details(directory: int, name: str) -> os.stat_result:
@@ -80,10 +112,10 @@ def receipt_details(directory: int, name: str) -> os.stat_result:
 
 
 def read_json(path: Path) -> dict:
-    directory = private_directory(path.parent)
+    directory, name = receipt_location(path)
     try:
-        details = receipt_details(directory, path.name)
-        descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        details = receipt_details(directory, name)
+        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
         with os.fdopen(descriptor, "rb") as stream:
             opened = os.fstat(stream.fileno())
             if (opened.st_dev, opened.st_ino) != (details.st_dev, details.st_ino):
@@ -103,12 +135,12 @@ def write_json(path: Path, value: dict) -> None:
     data = (json.dumps(value, sort_keys=True, indent=2) + "\n").encode()
     if len(data) > MAX_BYTES:
         raise ProvenanceError("receipt exceeds its size bound")
-    directory = private_directory(path.parent)
+    directory, name = receipt_location(path)
     temporary = ".provenance-" + uuid.uuid4().hex
     created = False
     try:
         try:
-            receipt_details(directory, path.name)
+            receipt_details(directory, name)
         except FileNotFoundError:
             pass
         descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
@@ -116,7 +148,7 @@ def write_json(path: Path, value: dict) -> None:
         created = True
         with os.fdopen(descriptor, "wb") as stream:
             stream.write(data)
-        os.replace(temporary, path.name, src_dir_fd=directory, dst_dir_fd=directory)
+        os.replace(temporary, name, src_dir_fd=directory, dst_dir_fd=directory)
         created = False
     finally:
         if created:
@@ -125,10 +157,10 @@ def write_json(path: Path, value: dict) -> None:
 
 
 def remove_receipt(path: Path) -> None:
-    directory = private_directory(path.parent)
+    directory, name = receipt_location(path)
     try:
-        receipt_details(directory, path.name)
-        os.unlink(path.name, dir_fd=directory)
+        receipt_details(directory, name)
+        os.unlink(name, dir_fd=directory)
     finally:
         os.close(directory)
 
@@ -329,6 +361,17 @@ def shell_words(value: str, cwd: Path) -> list[str]:
     return result
 
 
+def selected_output_root(prefix: str, target: str) -> Path:
+    output_text = os.environ.get(prefix + "_BUILD_DIR")
+    if not output_text:
+        build_root_text = os.environ.get("BUILD_ROOT")
+        if not build_root_text:
+            raise ProvenanceError("independent build requires an explicit external output root")
+        suffix = "traefik-engine-service" if target == "traefik-native-engine" else "traefik-connector"
+        output_text = str(Path(build_root_text) / suffix)
+    return canonical_absolute_path(Path(output_text))
+
+
 def expected_commands(root: Path, binary: Path, target: str, cwd: Path) -> tuple[list[dict], dict]:
     prefix, _driver, tails = target_contract(target)
     include = Path(os.environ["MODSECURITY_INCLUDE_DIR"])
@@ -341,16 +384,7 @@ def expected_commands(root: Path, binary: Path, target: str, cwd: Path) -> tuple
     if library is None:
         raise ProvenanceError("independently selected library is unavailable")
     cc, cxx = os.environ.get("CC") or "cc", os.environ.get("CXX") or "c++"
-    output_text = os.environ.get(prefix + "_BUILD_DIR")
-    if not output_text:
-        build_root_text = os.environ.get("BUILD_ROOT")
-        if not build_root_text:
-            raise ProvenanceError("independent build requires an explicit external output root")
-        suffix = "traefik-engine-service" if target == "traefik-native-engine" else "traefik-connector"
-        output_text = str(Path(build_root_text) / suffix)
-    output = Path(output_text)
-    if not output.is_absolute() or ".." in output.parts:
-        raise ProvenanceError("independent build output must be canonical and absolute")
+    output = selected_output_root(prefix, target)
     objects = output / "objects"
     sources = [*sorted((root / "common/src").glob("*.c")),
                *sorted((root / "common/runtime").glob("*.c")), *(root / tail for tail in tails)]
