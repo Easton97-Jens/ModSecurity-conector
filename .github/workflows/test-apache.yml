@@ -21,9 +21,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-apache/apache-autotools-bootstrap@b24dbe7981f9e067e9f1445f165ff5819668b7da
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-apache/apache-autotools-bootstrap@0ff3e5009a37325411abf36de3a971588c437e60
         with:
-          framework-revision: b24dbe7981f9e067e9f1445f165ff5819668b7da
+          framework-revision: 0ff3e5009a37325411abf36de3a971588c437e60
   apache-structure:
     permissions:
       contents: read
@@ -37,6 +37,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-apache/apache-structure@b24dbe7981f9e067e9f1445f165ff5819668b7da
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-apache/apache-structure@0ff3e5009a37325411abf36de3a971588c437e60
         with:
-          framework-revision: b24dbe7981f9e067e9f1445f165ff5819668b7da
+          framework-revision: 0ff3e5009a37325411abf36de3a971588c437e60
