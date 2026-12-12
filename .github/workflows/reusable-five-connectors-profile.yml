@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@cdb7c6bfc321d4f7cd2ae2cb350c696f10e2e6d2
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@74c6c3f419d4b0587ea6e2322a423250fed4a302
         with:
-          framework-revision: cdb7c6bfc321d4f7cd2ae2cb350c696f10e2e6d2
+          framework-revision: 74c6c3f419d4b0587ea6e2322a423250fed4a302
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@cdb7c6bfc321d4f7cd2ae2cb350c696f10e2e6d2
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@74c6c3f419d4b0587ea6e2322a423250fed4a302
         with:
-          framework-revision: cdb7c6bfc321d4f7cd2ae2cb350c696f10e2e6d2
+          framework-revision: 74c6c3f419d4b0587ea6e2322a423250fed4a302
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@cdb7c6bfc321d4f7cd2ae2cb350c696f10e2e6d2
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@74c6c3f419d4b0587ea6e2322a423250fed4a302
         with:
-          framework-revision: cdb7c6bfc321d4f7cd2ae2cb350c696f10e2e6d2
+          framework-revision: 74c6c3f419d4b0587ea6e2322a423250fed4a302
