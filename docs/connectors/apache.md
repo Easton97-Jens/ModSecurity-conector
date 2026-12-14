@@ -38,6 +38,18 @@ metadata, and payload-safe event primitives; it does not own Apache objects.
 | P4 | Append each bounded data bucket once and immediately pass the normalized pre-EOS prefix to the next filter | Only the terminal EOS fragment waits for one Phase-4 finish; next-filter forwarding is the source commitment boundary |
 | Logging | Emit metadata-only events and release transaction state | Event payloads do not contain response bodies |
 
+### Request body before the Phase 2 verdict
+
+In the selected streaming mode the input filter forwards every inspected
+bucket to its reader immediately and finalizes P2 at end of stream. A
+consuming handler such as <code>mod_proxy</code> can therefore receive body
+bytes before the P2 verdict: a P2 block aborts the request, but buckets
+already forwarded are not recalled. The opt-in pre-forward verdict gate
+that would hold the body until the P2 result exists as
+[design only](apache-phase-gate-plan.md) and is not executed. Blocking
+profiles do not keep the request body from the handler until that gate is
+implemented and verified on a host run.
+
 Each successfully created native <code>Transaction</code> is owned by the
 primary Apache request that created it. The adapter publishes it only after
 creation succeeds, registers normal cleanup on that request's

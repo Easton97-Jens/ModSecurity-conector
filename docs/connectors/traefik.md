@@ -39,6 +39,16 @@ objects or commit semantics.
 | P4 | Process bounded response ranges with a conservative post-commit outcome | Selected safe outcome is <code>log_only</code> |
 | Service cleanup | Finish/destroy exactly one transaction per selected request | Focused source tests are not a host traffic claim |
 
+### Request body before the Phase 2 verdict
+
+In the default streaming mode every inspected chunk is forwarded to the
+reverse proxy before the P2 verdict, which falls when the request reaches
+EOF; with chunked bodies, or an EOF separated from the last chunk, the
+upstream can therefore receive the complete body first. The experimental
+[opt-in pre-upstream Phase 2 hold](../../connectors/traefik/native_middleware/README.md)
+spools inspected bytes and replays them only after a P2 allow; it does
+not support protocol upgrades or CONNECT.
+
 Nonterminal informational responses (100--199 except 101) are forwarded without
 consuming request EOS/P2, final P3, or the final headers-sent/commit state.
 The final response's actual status and headers are evaluated once by P3 before

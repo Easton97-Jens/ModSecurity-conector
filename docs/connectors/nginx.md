@@ -31,6 +31,15 @@ NGINX filter.
 | P4 | Bounded body-filter ingestion and one-time EOS finalization | Preserve actual action and visible status after commitment |
 | Logging | Payload-free event/result metadata | JSON/event truncation is distinct from body truncation |
 
+### Request body before the Phase 2 verdict
+
+The access phase reads the complete request body before the request can
+reach an upstream: the connector evaluates P2 only when the complete body
+is available, so a P2 block prevents the backend from seeing that body.
+Bodyless requests are decided at P1. This statement covers the selected
+HTTP/1.1 route; HTTP/2 multiplexing and request streaming are not
+implemented and are outside it.
+
 ## Selective upstream intake
 
 The Parent-owned connector remains based on ModSecurity-nginx

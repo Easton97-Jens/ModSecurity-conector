@@ -41,6 +41,16 @@ Events; es besitzt weder Traefik-Objekte noch Commit-Semantik.
 | P4 | Begrenzte Response-Ranges mit konservativem Post-Commit-Ergebnis verarbeiten | Ausgewähltes Safe-Ergebnis ist <code>log_only</code> |
 | Service-Cleanup | Genau eine Transaktion pro ausgewähltem Request finish/destroy | Fokussierte Sourcetests sind kein Hostverkehrsclaim |
 
+### Request-Body vor dem Phase-2-Urteil
+
+Im Standard-Streaming-Modus wird jeder inspizierte Chunk an den Reverse-Proxy
+weitergeleitet, bevor das P2-Urteil fällt, das beim Erreichen von EOF trifft;
+mit Chunked-Bodies, oder mit einem vom letzten Chunk getrennten EOF, kann der
+Upstream also den vollständigen Body zuerst erhalten. Der experimentelle
+[opt-in pre-upstream Phase 2 hold](../../connectors/traefik/native_middleware/README.de.md)
+spoolt die inspizierten Bytes und spielt sie erst nach einem P2-Allow zurück;
+Protokoll-Upgrades und CONNECT werden nicht unterstützt.
+
 Nichtterminale Informationsantworten (100--199 außer 101) werden weitergeleitet,
 ohne Request-EOS/P2, finales P3 oder den finalen Headers-sent-/Commit-Zustand zu
 verbrauchen. P3 prüft vor dem Commit genau einmal den tatsächlichen Status und

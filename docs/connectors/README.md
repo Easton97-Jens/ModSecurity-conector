@@ -49,7 +49,8 @@ Capabilities declared for a compatibility profile do not describe the
 selected direct profile. Before claiming that a Phase 2 denial prevents
 delivery, verify backend receipt for that route and configuration. A denied
 client response by itself does not establish that the upstream received no
-body bytes.
+body bytes. Each connector guide states when its selected route exposes
+request-body bytes to the upstream relative to the Phase 2 verdict.
 
 ## Logical profile inventory
 

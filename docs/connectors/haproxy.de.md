@@ -28,6 +28,16 @@ Prozesszustand.
 | P4 | Begrenzte Response-Chunks leihen und bei HTX-EOS abschließen | Safe-Ergebnis ist ausdrücklich <code>log_only</code> |
 | Events | Payload-freie Metadaten schreiben | Metadaten nicht in einen Transportclaim verwandeln |
 
+### Request-Body vor dem Phase-2-Urteil
+
+Die ausgewählte native HTX-Route ist forward-first: Jede Request-Body-
+Scheibe wird mit ihrer empfangenen Länge an den Upstream freigegeben, während
+P2 am Nachrichtenende abschließt; ein P2-Block kann den Austausch also erst
+danach abbrechen. Der Modus
+[Optionale Blockierung mit begrenztem Anfragepuffer](#optionale-blockierung-mit-begrenztem-anfragepuffer)
+hält den Request zurück, bis P1/P2 abgeschlossen sind; er setzt voraus, dass
+der Request in den Host-Puffer passt, und ist kein Disk-Spooling-Modus.
+
 ## Build
 
 Der [HAProxy-Compiler-Guide](../build/compilers/haproxy.de.md) beschreibt das

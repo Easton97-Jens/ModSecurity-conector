@@ -37,6 +37,19 @@ limits, decision/event data, and engine-facing helpers.
 | P4 | Process selected response-body stream messages and finish at EOS | Safe post-commit behavior remains conservative |
 | Events | Write payload-free service/runtime metadata | A service record is not a client transport assertion |
 
+### Request body before the Phase 2 verdict
+
+With the selected <code>STREAMED</code> body mode the ext_proc service
+answers every request-body message except the last with
+<code>CONTINUE</code>, so the upstream receives everything except the
+final chunk before the P2 verdict. The opt-in buffered inspection mode
+renders the built-in template with
+<code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code> and writes
+<code>envoy-ext-proc.request-buffered.yaml</code>; Envoy then buffers the
+complete request body before the service sees it. Envoy may reject an
+oversized buffered body, and the buffered mode is evidence-scoped, not a
+default. See the [Envoy source guide](../../connectors/envoy/README.md).
+
 ## Build
 
 Use [the Envoy compiler guide](../build/compilers/envoy.md) for service build,

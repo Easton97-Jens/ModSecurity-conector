@@ -51,6 +51,8 @@ Deklarierte Capabilities des Kompatibilitätsprofils beschreiben nicht das
 direkte Profil. Ob ein Phase-2-Deny die Weitergabe verhindert, muss für die
 jeweilige Route und Konfiguration am Backend geprüft werden. Die Ablehnung
 beim Client allein belegt nicht, dass keine Body-Daten beim Backend ankamen.
+Jeder Connector-Leitfaden führt an, wann seine ausgewählte Route
+Request-Body-Bytes gegenüber dem Phase-2-Urteil an den Upstream freigibt.
 
 ## Inventar der logischen Profile
 
