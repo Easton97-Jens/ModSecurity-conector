@@ -216,3 +216,24 @@ the matching selected host artifacts.
 - [Configuration](../configuration.md)
 - [Operations and security](../operations-and-security.md)
 - [HAProxy configuration reference](../../examples/haproxy/configuration-reference.md)
+
+### Optional bounded request blocking
+
+For a direct native HTX filter, set `option http-buffer-request` in the
+section configuring the filter and add `request-body-mode buffered` to
+the `filter modsecurity-htx rules-file …` line. The default `streamed`
+mode and the SPOP/response-companion route are unchanged.
+
+The optional mode evaluates P1 and P2 before releasing the request. HAProxy
+may stop waiting when its HTX buffer fills; the filter therefore requires
+an actual end-of-message and fails closed on incomplete input rather than
+releasing it. Requests must fit the host buffer including HTX overhead.
+This is not a disk-spooling mode for large uploads. P3 still evaluates
+before response commit, and P4 still inspects the streamed response.
+
+The gate rejects a native retained byte count shorter than the received body
+(including `ProcessPartial`). Retention does not prove that the configured
+rules actually inspect or enforce the body. Use only a verified blocking
+ruleset with `SecRuleEngine On`, `SecRequestBodyAccess On`, and
+`SecRequestBodyLimitAction Reject`; rules must not switch off inspection
+or enforcement at runtime. Off and DetectionOnly are not blocking profiles.
