@@ -33,8 +33,14 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
 - [x] `ORIGIN.md` hinzugefügt
 - [x] `SOURCE_MAP.json` hinzugefügt
 - [x] `metadata.*` hinzugefügt
-- [ ] Upstream-Traefik-Quellcode dokumentiert
-- [ ] Lizenz für eine Upstream-Traefik-Integration dokumentiert
+- [x] Upstream-Traefik-Quellcode dokumentiert
+      (14.12.2026: Es wird kein Upstream-Traefik-Quellcode importiert; die
+      native Middleware ist ein repo-eigenes Yaegi-kompatibles Go-Modul und
+      der Engine-Service ist repo-eigenes C — dokumentiert in `ORIGIN.md`.)
+- [x] Lizenz für eine Upstream-Traefik-Integration dokumentiert
+      (14.12.2026: Da kein Upstream-Quellcode importiert wird, greift keine
+      Upstream-Lizenz; die repo-eigenen Quellen tragen die Apache-2.0-Lizenz
+      des Repositorys gemäß `ORIGIN.md`.)
 
 ## Phase 2: Build / lokaler Starter
 

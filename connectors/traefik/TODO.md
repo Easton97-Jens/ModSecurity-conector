@@ -32,8 +32,14 @@ Global gate definitions are consolidated in
 - [x] `ORIGIN.md` added
 - [x] `SOURCE_MAP.json` added
 - [x] `metadata.*` added
-- [ ] upstream Traefik source documented
-- [ ] license documented for an upstream Traefik integration
+- [x] upstream Traefik source documented
+      (2026-12-14: no upstream Traefik source is imported; the native
+      middleware is a repo-owned Yaegi-compatible Go module and the engine
+      service is repo-owned C — documented in `ORIGIN.md`.)
+- [x] license documented for an upstream Traefik integration
+      (2026-12-14: no upstream source is imported, so no upstream license
+      applies; the repo-owned sources carry the repository Apache-2.0
+      license per `ORIGIN.md`.)
 
 ## Phase 2: Build / Local Starter
 

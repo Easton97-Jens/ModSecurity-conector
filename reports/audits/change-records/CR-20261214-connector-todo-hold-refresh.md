@@ -47,6 +47,8 @@ None. The annotations describe merged source state and required future evidence;
 
 The TODO header status lines (`supported_not_verified` / `NOT EXECUTED`) remain unchanged because no canonical run exists; the open Volllauf decision governs them.
 
+Follow-up commit: the Traefik Phase-1 documentation items (upstream Traefik source, license for an upstream integration) are checked off with their justification — no upstream Traefik source is imported and the repo-owned sources carry the repository Apache-2.0 license, per `ORIGIN.md`.
+
 ## Remaining risks
 
 The annotations must be revisited when the Apache gate lands or the buffered host evidence is recorded; at that point the referenced TODO items can be discharged with real evidence.
