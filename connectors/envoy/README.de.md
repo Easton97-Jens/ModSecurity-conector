@@ -145,6 +145,25 @@ Envoy-Host erst mit einem passenden Runtime-Lauf.
 Die ältere `envoy_bridge`-CLI bleibt ein lokaler Entscheidungs-Selbsttest. Sie
 wird nicht vom `ext_authz`-Dienst verwendet und ist kein Laufzeitnachweis.
 
+## Optionaler Request-Haltemodus für ext_proc
+
+Beim Rendern der eingebauten Vorlage mit
+`config/prepare_envoy_ext_proc_config.sh` kann
+`EXT_PROC_REQUEST_BODY_MODE=BUFFERED` gesetzt werden. Standard bleibt
+`STREAMED`. Ohne eigenes `OUTPUT_CONFIG` erzeugt die Option eine separate
+`envoy-ext-proc.request-buffered.yaml`. Envoy puffert den vollständigen
+Request-Body, nicht nur einen Teil. Header- und Trailer-Callbacks bleiben
+aktiv, der Router bleibt hinter ext_proc, und Fehler des Prozessors öffnen
+die Route nicht. Antwort-Header warten weiterhin auf P3. Der Antwort-Body
+bleibt `STREAMED` und wartet nicht bis zum Stream-Ende auf P4.
+
+Eine blockierende Engine verwenden und Envoy-Puffer, gRPC-/Body-Kapazität
+des Prozessors und Engine-Limits aufeinander abstimmen. Envoy kann einen zu
+großen gepufferten Request bereits vor der Engine ablehnen. Die ext_authz-Route
+bleibt unverändert. Die gerenderte Konfiguration ist keine Produktivfreigabe:
+Im Host-Test sowohl den Eingang am Backend als auch den Zeitpunkt des ersten
+Antwortbytes erfassen.
+
 ## Erstellen, konfigurieren und Trennung starten
 
 Stellen Sie lokale libmodsecurity-Pfade direkt oder über das vom Framework verwaltete bereit
