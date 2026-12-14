@@ -159,3 +159,28 @@ Response-EOS aus; auf dieser getesteten Streaming-Proxy-Route ist daher
 kein echter P4-Body-Deny vor Commit erreichbar. Ein synthetischer Writer-Test
 prüft nur diesen Zweig. Ein P4-Precommit-Hostclaim braucht einen eigenen
 Hostpfad mit verzögertem Commit und passende Host-/Wire-Belege.
+
+## Optionales Zurückhalten bis Phase 2 (experimentell)
+
+`requestHoldDirectory` auf ein absolutes, ausschließlich dafür vorgesehenes
+privates Verzeichnis (0700) mit Speicherquote setzen. Ohne Einstellung bleibt
+das bisherige Request-Streaming aktiv. Mit Einstellung wird der Body bis zum
+Ende geprüft, bevor der Anwendungshandler aufgerufen wird. Freigegebene Bytes
+werden aus einer temporären Datei erneut gelesen. Pro Middleware-Instanz sind
+bis zu acht parallele Body-Anfragen möglich; bei Erschöpfung, Speicher- oder
+Prüffehler wird abgebrochen, nicht ungeprüft weitergeleitet. Nur in einer
+isolierten Testumgebung verwenden, keine echten Body-Daten in Diagnoselogs
+aufnehmen und das dedizierte Volume gegen Platzmangel und Altdateien absichern.
+
+Vorausgesetzt wird eine blockierende Engine mit `SecRuleEngine On`,
+`SecRequestBodyAccess On` und `SecRequestBodyLimitAction Reject`.
+Teilprüfung, DetectionOnly oder Regeln, die diese Einstellungen überschreiben,
+sind dafür ungeeignet. Das UDS-Protokoll bestätigt weder die effektiven Regeln
+noch unterscheidet es eine Freigabe nach Teilprüfung. Der Modus wartet auf das
+erhaltene Urteil, er belegt nicht unabhängig den tatsächlichen Prüfumfang.
+
+P3 bleibt vor der finalen Weitergabe der Antwort. P4 bleibt inkrementell;
+ein später Treffer kann bereits gesendete Bytes nicht zurückholen.
+Ein Host-Nachweis für diesen experimentellen Modus steht aus.
+
+Protokoll-Upgrades und CONNECT sind im Haltemodus nicht verfügbar.

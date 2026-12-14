@@ -145,3 +145,28 @@ P4 body inspection. Its libmodsecurity P4 rule is evaluated at response EOS;
 therefore the tested streaming proxy route has no real P4 body deny before
 commit. A synthetic writer test covers that branch only. A P4 precommit host
 claim requires a separate delayed-commit route and host/Wire evidence.
+
+## Opt-in pre-upstream Phase 2 hold (experimental)
+
+Set `requestHoldDirectory` to an absolute, private (0700), dedicated and
+quota-managed directory accessible to Traefik. With this unset, request
+streaming is unchanged. With it set, the native middleware inspects the body
+to completion before calling the application handler and replays the accepted
+bytes from a temporary file. Up to eight body-bearing requests may hold a
+slot per middleware instance; exhaustion and storage or inspection errors
+stop the request instead of falling back to streaming. Use a disposable
+test environment. Keep real request data out of diagnostic logs and use a
+quota and crash-cleanup policy for the dedicated volume.
+
+Use a blocking engine with `SecRuleEngine On`, `SecRequestBodyAccess On`
+and `SecRequestBodyLimitAction Reject`; do not use partial inspection,
+DetectionOnly, or rules that override these constraints. The UDS protocol
+does not attest effective runtime rules or distinguish an allow after partial
+inspection. This option gates on the received verdict, not on independent
+proof of what the engine inspected.
+
+P3 still precedes final application response commitment. P4 keeps the
+existing incremental path; a late decision cannot retract sent bytes.
+Host-level validation of this experimental mode remains outstanding.
+
+Protocol upgrades and CONNECT are not supported with request holding.

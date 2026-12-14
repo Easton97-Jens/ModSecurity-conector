@@ -71,9 +71,12 @@ var (
 // accepted value is "uds" so an operator-provided configuration cannot turn a
 // loaded security middleware into an always-allow side path.
 type Config struct {
-	MaxHeaderCount       int `json:"maxHeaderCount,omitempty"`
-	MaxHeaderBytes       int `json:"maxHeaderBytes,omitempty"`
-	MaxRequestChunkBytes int `json:"maxRequestChunkBytes,omitempty"`
+	// RequestHoldDirectory opts into disk-backed pre-upstream Phase 2 gating.
+	// Use a private, quota-managed directory owned by the Traefik process.
+	RequestHoldDirectory string `json:"requestHoldDirectory,omitempty"`
+	MaxHeaderCount       int    `json:"maxHeaderCount,omitempty"`
+	MaxHeaderBytes       int    `json:"maxHeaderBytes,omitempty"`
+	MaxRequestChunkBytes int    `json:"maxRequestChunkBytes,omitempty"`
 	// Decoder tombstone: every supplied legacy value is rejected; never a limit.
 	MaxResponseBodyBytes         *int64 `json:"maxResponseBodyBytes,omitempty"`
 	MaxRequestBodyBytes          *int64 `json:"maxRequestBodyBytes,omitempty"`
@@ -176,6 +179,9 @@ func applyConfigDefaults(value *Config) {
 }
 
 func validateConfigLimits(value Config) error {
+	if value.RequestHoldDirectory != "" && !filepath.IsAbs(value.RequestHoldDirectory) {
+		return errors.New("modsecurity native middleware: requestHoldDirectory must be absolute")
+	}
 	if value.MaxHeaderCount <= 0 || value.MaxHeaderBytes <= 0 ||
 		value.MaxRequestChunkBytes <= 0 ||
 		value.MaxResponseChunkBytes <= 0 {
@@ -350,10 +356,11 @@ type outcomeAcknowledger interface {
 // New always creates the configured UDS bridge. Package tests use
 // newWithEngine to supply a recording engine.
 type Middleware struct {
-	next   http.Handler
-	config Config
-	engine TransactionOpener
-	name   string
+	holdSlots chan struct{}
+	next      http.Handler
+	config    Config
+	engine    TransactionOpener
+	name      string
 }
 
 // New is Traefik's Go plugin entry point. Its http.Handler return signature is
@@ -543,14 +550,20 @@ func newMiddleware(next http.Handler, config Config, name string, engine Transac
 	if engine == nil {
 		return nil, errors.New("modsecurity native middleware: engine is required")
 	}
-	return &Middleware{next: next, config: config, engine: engine, name: name}, nil
+	middleware := &Middleware{next: next, config: config, engine: engine, name: name}
+	if config.RequestHoldDirectory != "" {
+		middleware.holdSlots = make(chan struct{}, 8)
+	}
+	return middleware, nil
 }
 
-// ServeHTTP evaluates headers and body chunks incrementally. It never collects
-// a complete request or response body: request reads are capped, response
-// writes are sliced for callbacks, and ReadFrom uses at most one bounded first
-// chunk before delegating the remaining stream.
+// ServeHTTP evaluates bounded chunks. Opt-in request holding spools inspected
+// bytes to private disk before forwarding; responses remain incremental.
 func (middleware *Middleware) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	if middleware.holdSlots != nil && (request.Method == http.MethodConnect || request.Header.Get("Upgrade") != "") {
+		http.Error(writer, "modsecurity request hold does not support protocol upgrades", http.StatusNotImplemented)
+		return
+	}
 	requestContext := request.Context()
 	requestHeaders, err := boundedRequestHeaders(request.Header, request.Host, middleware.config)
 	if err != nil {
@@ -610,12 +623,70 @@ func (middleware *Middleware) ServeHTTP(writer http.ResponseWriter, request *htt
 	if originalBody != nil {
 		inspectingBody := &inspectingRequestBody{request: request, source: originalBody, state: state}
 		state.requestBody = inspectingBody
-		request.Body = inspectingBody
-		defer func() { request.Body = originalBody }()
+		if middleware.holdSlots != nil && !requestEnd {
+			select {
+			case middleware.holdSlots <- struct{}{}:
+				defer func() { <-middleware.holdSlots }()
+			default:
+				http.Error(writer, "modsecurity request hold capacity exhausted", http.StatusServiceUnavailable)
+				return
+			}
+			held, cleanup, err := holdInspectedRequest(middleware.config.RequestHoldDirectory, inspectingBody)
+			if err != nil {
+				decision, _ := state.pendingRequestResult()
+				if decision.disruptive() {
+					state.writeDecision(requestContext, writer, decision)
+				} else {
+					http.Error(writer, "modsecurity request hold failed", http.StatusInternalServerError)
+				}
+				return
+			}
+			defer cleanup()
+			request = request.Clone(requestContext)
+			request.Body = held
+			request.GetBody = nil
+		} else {
+			request.Body = inspectingBody
+			defer func() { request.Body = originalBody }()
+		}
 	}
 
 	middleware.serveNext(response, request)
 	response.finish()
+}
+
+// holdInspectedRequest copies only bytes accepted by the inspecting reader.
+// A Phase 2 denial, cancellation or storage error never reaches next.
+func holdInspectedRequest(directory string, source *inspectingRequestBody) (*os.File, func(), error) {
+	defer source.Close()
+	info, err := os.Stat(directory)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+		return nil, nil, errors.New("modsecurity request hold directory must be private")
+	}
+	file, err := os.CreateTemp(directory, "modsecurity-request-*")
+	if err != nil {
+		return nil, nil, err
+	}
+	cleanup := func() {
+		_ = file.Close()
+		_ = os.Remove(file.Name())
+	}
+	if _, err := io.Copy(file, source); err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	if err := source.request.Context().Err(); err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	return file, cleanup, nil
 }
 
 // serveNext contains only a downstream abort after our complete pre-commit
@@ -1132,6 +1203,11 @@ func (writer *responseWriter) WriteHeader(status int) {
 		return
 	}
 	if status >= 100 && status < 200 && status != http.StatusSwitchingProtocols {
+		if writer.state.config.RequestHoldDirectory != "" {
+			// net/http emits transport-level 100 Continue for the held body read.
+			// Do not forward application informational headers ahead of Phase 3.
+			return
+		}
 		// Informational headers do not finalize the HTTP response. In
 		// particular, 100 Continue must reach the client before any P2 drain.
 		// Keep the final P3 and Common commit state untouched; 101 retains
@@ -1425,6 +1501,9 @@ func (writer *responseWriter) Flush() {
 // HTTP response stream after takeover, so finish intentionally does not invent
 // an end-of-stream event or a transport outcome.
 func (writer *responseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	if writer.state.config.RequestHoldDirectory != "" {
+		return nil, nil, http.ErrNotSupported
+	}
 	hijacker, ok := writer.target.(http.Hijacker)
 	if !ok {
 		return nil, nil, http.ErrNotSupported
