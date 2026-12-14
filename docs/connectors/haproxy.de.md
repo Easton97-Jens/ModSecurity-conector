@@ -34,7 +34,7 @@ Die ausgewählte native HTX-Route ist forward-first: Jede Request-Body-
 Scheibe wird mit ihrer empfangenen Länge an den Upstream freigegeben, während
 P2 am Nachrichtenende abschließt; ein P2-Block kann den Austausch also erst
 danach abbrechen. Der Modus
-[optional bounded request blocking](#optional-bounded-request-blocking)
+[Optionale Blockierung mit begrenztem Anfragepuffer](#optionale-blockierung-mit-begrenztem-anfragepuffer)
 hält den Request zurück, bis P1/P2 abgeschlossen sind; er setzt voraus, dass
 der Request in den Host-Puffer passt, und ist kein Disk-Spooling-Modus.
 
