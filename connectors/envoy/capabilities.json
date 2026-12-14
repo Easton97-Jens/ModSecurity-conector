@@ -2,7 +2,7 @@
   "schema_version": 1,
   "connector": "envoy",
   "host_name": "envoy",
-  "integration_mode": "http-ext-authz-service",
+  "integration_mode": "ext_proc",
   "transaction_contract_profiles": [
     "envoy-ext-authz",
     "envoy-ext-proc"
@@ -76,7 +76,7 @@
     },
     "request_body_streaming": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected ext_authz integration deliberately uses the with_request_body buffered authorization request, not a streaming body protocol."
+      "reason": "The ext_authz compatibility route deliberately uses the with_request_body buffered authorization request, not a streaming body protocol."
     },
     "response_headers": {
       "state": "unsupported_by_host_model",
@@ -108,7 +108,7 @@
     },
     "phase4_rule_evaluation": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected Envoy ext_authz integration executes before the upstream response and does not expose upstream response-body data for Phase-4 rule evaluation."
+      "reason": "The Envoy ext_authz compatibility route executes before the upstream response and does not expose upstream response-body data for Phase-4 rule evaluation."
     },
     "phase4_pre_commit_deny": {
       "state": "unsupported_by_host_model",
@@ -120,15 +120,15 @@
     },
     "late_intervention_log_only": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected pre-upstream ext_authz host model has no committed upstream response on which to apply a late log-only intervention."
+      "reason": "The pre-upstream ext_authz compatibility host model has no committed upstream response on which to apply a late log-only intervention."
     },
     "late_intervention_abort": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected pre-upstream ext_authz host model has no upstream response-phase point from which the authorization service can perform a late connection abort."
+      "reason": "The pre-upstream ext_authz compatibility host model has no upstream response-phase point from which the authorization service can perform a late connection abort."
     },
     "late_intervention_status_metadata": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected ext_authz integration does not observe an upstream response, so it cannot produce Phase-4 metadata that distinguishes original and visible upstream-response status or late actions."
+      "reason": "The ext_authz compatibility route does not observe an upstream response, so it cannot produce Phase-4 metadata that distinguishes original and visible upstream-response status or late actions."
     },
     "deny": {
       "state": "implemented_not_asserted",
@@ -176,7 +176,7 @@
     },
     "request_body_incremental_ingest": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected ext_authz integration uses a bounded buffered authorization body, not incremental request-body ingestion."
+      "reason": "The ext_authz compatibility route uses a bounded buffered authorization body, not incremental request-body ingestion."
     },
     "response_body_incremental_ingest": {
       "state": "unsupported_by_host_model",
@@ -188,7 +188,7 @@
     },
     "content_type_scope": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected ext_authz path does not receive an upstream response Content-Type or response body to scope."
+      "reason": "The ext_authz compatibility path does not receive an upstream response Content-Type or response body to scope."
     },
     "header_limits": {
       "state": "not_implemented",
