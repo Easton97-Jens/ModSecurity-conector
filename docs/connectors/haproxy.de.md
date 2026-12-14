@@ -233,3 +233,17 @@ CRS- oder Produktionsclaims ohne die passenden ausgewählten Hostartefakte.
 - [Konfiguration](../configuration.de.md)
 - [Betrieb und Sicherheit](../operations-and-security.de.md)
 - [HAProxy-Konfigurationsreferenz](../../examples/haproxy/configuration-reference.de.md)
+
+### Optionale Blockierung mit begrenztem Anfragepuffer
+
+Bei einem direkten nativen HTX-Filter `option http-buffer-request` im
+Abschnitt des Filters setzen und `request-body-mode buffered` zur Zeile
+`filter modsecurity-htx rules-file …` hinzufügen. Der Standardmodus
+`streamed` und die SPOP-/Response-Companion-Route bleiben unverändert.
+
+Der optionale Modus wertet P1 und P2 vor der Weitergabe aus. HAProxy kann
+bei vollem HTX-Puffer mit dem Warten aufhören. Der Filter verlangt deshalb
+ein tatsächliches Nachrichtenende und gibt unvollständige Anfragen nicht
+weiter. Anfragen müssen einschließlich HTX-Overhead in den Host-Puffer
+passen. Große Uploads werden nicht auf die Festplatte ausgelagert. P3
+entscheidet weiter vor der Antwortfreigabe, P4 prüft beim Streamen.

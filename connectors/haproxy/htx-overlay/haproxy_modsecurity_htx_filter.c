@@ -6,7 +6,7 @@
  * companion build-overlay.sh copies it into a version-pinned worktree
  * and links it with the repository-owned ModSecurity binding.
  *
- * The filter is forward-first and does not own a request or response buffer:
+ * The default route is forward-first. Neither mode owns a separate buffer:
  *
  *   - http_payload walks only the current HTX DATA slices and passes borrowed
  *     pointers directly to the matching request or response binding call;
@@ -14,7 +14,10 @@
  *   - request Phase 2 and response Phase 4 are finalized exactly once at the
  *     respective HTX http_end callbacks;
  *   - body chunks always return their original length, so this filter never
- *     waits for a complete body before HAProxy can continue forwarding it.
+ *     waits for a complete body in the default mode.
+ *
+ * Opt-in buffered request mode checks host-buffered EOM and evaluates P2
+ * at the request-header boundary before that boundary is released.
  *
  * A Phase-4 intervention discovered after response commitment is resolved
  * through the Common late-intervention policy. Strict discards queued HTX
@@ -82,6 +85,7 @@ struct haproxy_modsecurity_htx_filter_config {
     FILE *events_file;
     pthread_mutex_t events_lock;
     int events_lock_initialized;
+    int require_complete_request;
     msconnector_error events_error;
     char *response_companion_socket;
     uint64_t response_companion_timeout_ms;
@@ -1890,9 +1894,14 @@ static int haproxy_modsecurity_htx_filter_init(struct proxy *px, struct flt_conf
     haproxy_modsecurity_engine_config engine_config;
     haproxy_modsecurity_decision decision;
 
-    (void)px;
     if (!config) {
         ha_alert("modsecurity-htx: filter configuration is required\n");
+        return -1;
+    }
+    if (config->require_complete_request &&
+        (!(px->options & PR_O_WREQ_BODY) ||
+         haproxy_modsecurity_htx_companion_enabled(config))) {
+        ha_alert("modsecurity-htx: request-body-mode buffered requires option http-buffer-request and the direct rules-file route\n");
         return -1;
     }
     if (config->events_path != NULL) {
@@ -2037,6 +2046,34 @@ static int haproxy_modsecurity_htx_handle_response_headers(
     return 1;
 }
 
+static int haproxy_modsecurity_htx_finish_request(
+    struct stream *s, struct filter *filter, struct http_msg *msg,
+    struct haproxy_modsecurity_htx_filter_context *ctx);
+
+static void haproxy_modsecurity_htx_evaluate_buffered_request(
+    struct stream *s, struct filter *filter, struct http_msg *msg)
+{
+    struct haproxy_modsecurity_htx_filter_context *ctx = filter->ctx;
+    struct htx *htx = htxbuf(&msg->chn->buf);
+
+    /* A full channel may release HAProxy's wait analyser before EOS.
+     * EOM, not the wait analyser's result, is the admission condition. */
+    if (htx_expect_more(htx) ||
+        (htx->flags & (HTX_FL_PARSING_ERROR | HTX_FL_PROCESSING_ERROR))) {
+        haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+            "buffered request did not reach EOM");
+        return;
+    }
+    if (htx->data != 0U &&
+        haproxy_modsecurity_htx_append_request_payload(filter, msg, 0U,
+            htx->data) != 0) {
+        haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+            "buffered request body");
+        return;
+    }
+    (void)haproxy_modsecurity_htx_finish_request(s, filter, msg, ctx);
+}
+
 static int haproxy_modsecurity_htx_handle_request_headers(
     struct stream *s, struct filter *filter, struct http_msg *msg)
 {
@@ -2072,7 +2109,11 @@ static int haproxy_modsecurity_htx_handle_request_headers(
         haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
             "request headers");
     } else if (!ctx->lifecycle.disabled) {
-        register_data_filter(s, msg->chn, filter);
+        if (ctx->config->require_complete_request) {
+            haproxy_modsecurity_htx_evaluate_buffered_request(s, filter, msg);
+        } else {
+            register_data_filter(s, msg->chn, filter);
+        }
     }
     return 1;
 }
@@ -2333,6 +2374,9 @@ static int haproxy_modsecurity_htx_filter_http_end(
         return -1;
     }
     if (!(msg->chn->flags & CF_ISRESP)) {
+        if (ctx->config->require_complete_request && ctx->request.finished) {
+            return 1;
+        }
         return haproxy_modsecurity_htx_finish_request(s, filter, msg, ctx);
     }
     return haproxy_modsecurity_htx_finish_response(s, filter, msg, ctx);
@@ -2568,6 +2612,7 @@ static int haproxy_modsecurity_htx_filter_parse(
     struct haproxy_modsecurity_htx_filter_config *config;
     int pos;
     int timeout_set = 0;
+    int request_body_mode_set = 0;
 
     (void)px;
     (void)private;
@@ -2580,7 +2625,23 @@ static int haproxy_modsecurity_htx_filter_parse(
     msconnector_config_apply_defaults(&config->common_config);
     pos = *cur_arg + 1;
     while (args[pos] != NULL && args[pos][0] != '\0') {
-        int handled = parse_events_option(config, args, pos, err);
+        int handled;
+
+        if (strcmp(args[pos], "request-body-mode") == 0) {
+            if (request_body_mode_set || args[pos + 1] == NULL ||
+                (strcmp(args[pos + 1], "buffered") != 0 &&
+                 strcmp(args[pos + 1], "streamed") != 0)) {
+                memprintf(err, "%s: request-body-mode requires a single buffered or streamed value",
+                    args[*cur_arg]);
+                haproxy_modsecurity_htx_filter_config_destroy(config);
+                return -1;
+            }
+            request_body_mode_set = 1;
+            config->require_complete_request = strcmp(args[pos + 1], "buffered") == 0;
+            pos += 2;
+            continue;
+        }
+        handled = parse_events_option(config, args, pos, err);
         if (handled == HAPROXY_MODSECURITY_HTX_PARSE_UNHANDLED) {
             handled = parse_owned_path_option(config, args, pos, err, *cur_arg, 0);
         }
