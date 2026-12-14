@@ -52,8 +52,9 @@ case "$output_root" in /*) ;; *) fail "OUTPUT_ROOT (or RUNNER_TEMP) must be an a
 case "$output_root/" in "$repo_root"/*) fail "OUTPUT_ROOT must be outside the checkout" ;; *) : ;; esac
 
 run_root=$(mktemp -d "$output_root/common-unit.XXXXXX")
-sources="$repo_root/common/runtime/msconnector_runtime.c"
-for source in "$repo_root"/common/src/*.c; do
+# The Common runtime is its main file and its modules.
+sources=""
+for source in "$repo_root"/common/runtime/msconnector_runtime*.c "$repo_root"/common/src/*.c; do
     sources="$sources $source"
 done
 tests="common/tests/runtime_companion_capacity_test
