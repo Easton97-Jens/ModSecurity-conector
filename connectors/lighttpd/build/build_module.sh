@@ -146,8 +146,11 @@ for source_file in "$REPO_ROOT"/common/src/*.c; do
     compile_common "$source_file" "$object_file"
 done
 
-RUNTIME_OBJECT=$OBJ_DIR/msconnector_runtime.o
-compile_common "$REPO_ROOT/common/runtime/msconnector_runtime.c" "$RUNTIME_OBJECT"
+# The Common runtime is its main file and its modules.
+for source_file in "$REPO_ROOT"/common/runtime/msconnector_runtime*.c; do
+    object_file=$OBJ_DIR/runtime_$(basename "$source_file" .c).o
+    compile_common "$source_file" "$object_file"
+done
 PROFILE_REGISTRY_OBJECT=$OBJ_DIR/profile_registry.o
 compile_common "$REPO_ROOT/connectors/profile_registry.c" "$PROFILE_REGISTRY_OBJECT"
 
@@ -192,7 +195,7 @@ compile_common "$REPO_ROOT/connectors/profile_registry.c" "$PROFILE_REGISTRY_OBJ
     -Werror \
     -shared \
     "$OBJ_DIR"/common_*.o \
-    "$RUNTIME_OBJECT" \
+    "$OBJ_DIR"/runtime_*.o \
     "$PROFILE_REGISTRY_OBJECT" \
     "$OBJ_DIR/lighttpd_modsecurity_mapper.o" \
     "$OBJ_DIR/mod_msconnector.o" \
