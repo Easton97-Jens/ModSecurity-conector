@@ -2,6 +2,8 @@ name: protocol-contract
 
 on:
   push:
+    branches:
+      - master
   pull_request:
   schedule:
     - cron: '17 3 * * 1'

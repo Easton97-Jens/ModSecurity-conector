@@ -2,6 +2,8 @@ name: test-lighttpd
 
 on:
   push:
+    branches:
+      - master
   pull_request:
 
 permissions: {}
