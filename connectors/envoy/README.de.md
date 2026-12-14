@@ -157,8 +157,14 @@ aktiv, der Router bleibt hinter ext_proc, und Fehler des Prozessors öffnen
 die Route nicht. Antwort-Header warten weiterhin auf P3. Der Antwort-Body
 bleibt `STREAMED` und wartet nicht bis zum Stream-Ende auf P4.
 
-Eine blockierende Engine verwenden und Envoy-Puffer, gRPC-/Body-Kapazität
-des Prozessors und Engine-Limits aufeinander abstimmen. Envoy kann einen zu
+Für ein Blocking-Profil mit vollständiger Prüfung `SecRuleEngine On`,
+`SecRequestBodyAccess On` und `SecRequestBodyLimitAction Reject` setzen.
+Keine Transaktionsausnahmen zulassen, die die Prüfung abschalten oder nur
+Teile des Bodys prüfen. Der Renderer prüft und erzwingt die Engine-Regeln
+nicht: `ProcessPartial`, abgeschaltete Body-Prüfung oder DetectionOnly
+liefern diese Garantie nicht allein durch Envoys Pufferung.
+Envoy-Puffer, gRPC-/Body-Kapazität des Prozessors und Engine-Limits
+aufeinander abstimmen. Envoy kann einen zu
 großen gepufferten Request bereits vor der Engine ablehnen. Die ext_authz-Route
 bleibt unverändert. Die gerenderte Konfiguration ist keine Produktivfreigabe:
 Im Host-Test sowohl den Eingang am Backend als auch den Zeitpunkt des ersten
