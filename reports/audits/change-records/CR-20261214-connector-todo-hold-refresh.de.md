@@ -47,6 +47,8 @@ Keine. Die Annotationen beschreiben den gemergten Quellzustand und die künftige
 
 Die TODO-Kopfstatuszeilen (`supported_not_verified` / `NOT EXECUTED`) bleiben unverändert, weil kein kanonischer Lauf existiert; der offene Volllauf-Entscheid bestimmt sie.
 
+Folgender Commit: Die Traefik-Phase-1-Dokumentationspunkte (Upstream-Traefik-Quellcode, Lizenz für eine Upstream-Integration) sind mit Begründung abgehakt — es wird kein Upstream-Traefik-Quellcode importiert, und die repo-eigenen Quellen tragen die Apache-2.0-Lizenz des Repositorys, gemäß `ORIGIN.md`.
+
 ## Verbleibende Risiken
 
 Die Annotationen sind nachzuziehen, wenn das Apache-Gate landet oder die gepufferte Host-Evidence aufgezeichnet wird; erst dann können die referenzierten TODO-Punkte mit echter Evidence abgehakt werden.
