@@ -38,6 +38,19 @@ Mappingverträge, Limits, Decision-/Eventdaten und Engine-nahe Helfer.
 | P4 | Ausgewählte Response-Body-Stream-Nachrichten verarbeiten und bei EOS abschließen | Safe-Post-Commit-Verhalten bleibt konservativ |
 | Events | Payload-freie Service-/Runtime-Metadaten schreiben | Ein Service-Record ist keine Client-Transportbehauptung |
 
+### Request-Body vor dem Phase-2-Urteil
+
+Im ausgewählten <code>STREAMED</code>-Body-Modus beantwortet der ext_proc-Service
+jede Request-Body-Nachricht außer der letzten mit <code>CONTINUE</code>; der
+Upstream erhält also alles außer dem letzten Chunk vor dem P2-Urteil. Der
+Opt-in-Modus der gepufferten Inspektion rendert die eingebaute Vorlage mit
+<code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code> und schreibt
+<code>envoy-ext-proc.request-buffered.yaml</code>; Envoy puffert dann den
+vollständigen Request-Body, bevor der Service ihn sieht. Envoy kann einen
+übermäßig großen gepufferten Body ablehnen, und der gepufferte Modus ist
+evidence-scoped, kein Standard. Siehe den
+[Envoy-Source-Guide](../../connectors/envoy/README.de.md).
+
 ## Build
 
 Der [Envoy-Compiler-Guide](../build/compilers/envoy.de.md) beschreibt

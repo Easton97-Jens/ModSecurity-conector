@@ -37,6 +37,14 @@ until request reset.
 | P4 | Receive identity entity ranges before HTTP/1 transfer framing and finish once at EOS | No socket-queue callback or connector-owned body queue |
 | Cleanup | Release mapper storage and transaction at request reset | Static lifetime checks are not long-running resilience evidence |
 
+### Request body before the Phase 2 verdict
+
+Both selected routes keep the request body from the upstream until the P2
+verdict: the Stock sidecar buffers the body privately and replays it only
+after a P2 allow, and the patched route retains the host request queue
+until native P2 completes. A P2 block therefore prevents the backend from
+seeing the body.
+
 ## Build
 
 Use [the lighttpd compiler guide](../build/compilers/lighttpd.md) for the

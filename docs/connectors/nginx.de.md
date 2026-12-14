@@ -31,6 +31,15 @@ Parser-, Mapping-, Limit-, Event- und Metadatenverträge, ohne
 | P4 | Begrenzte Body-Filter-Aufnahme und einmaliger EOS-Abschluss | Tatsächliche Aktion und sichtbaren Status nach Commit erhalten |
 | Logging | Payload-freie Event-/Result-Metadaten | JSON-/Event-Trunkierung ist von Body-Trunkierung getrennt |
 
+### Request-Body vor dem Phase-2-Urteil
+
+Die Access-Phase liest den vollständigen Request-Body, bevor der Request
+einen Upstream erreichen kann: der Connector wertet P2 erst aus, wenn der
+vollständige Body vorliegt, ein P2-Block verhindert also, dass das Backend
+diesen Body sieht. Bodylose Requests werden bei P1 entschieden. Diese
+Aussage deckt die ausgewählte HTTP/1.1-Route ab; HTTP/2-Multiplexing und
+Request-Streaming sind nicht implementiert und liegen außerhalb.
+
 ## Selektive Upstream-Aufnahme
 
 Der Parent-eigene Connector bleibt auf ModSecurity-nginx

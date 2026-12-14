@@ -26,6 +26,15 @@ redaction helpers. It does not own HAProxy frame handling or process state.
 | P4 | Borrow bounded response chunks and finish at HTX EOS | Safe result is explicitly <code>log_only</code> |
 | Events | Write payload-free metadata | Do not turn metadata into a transport claim |
 
+### Request body before the Phase 2 verdict
+
+The selected native HTX route is forward-first: each request-body slice is
+released to the upstream at its received length while P2 completes at
+message end, so a P2 block can only abort the exchange afterwards. The
+[optional bounded request blocking](#optional-bounded-request-blocking)
+mode holds the request until P1/P2 complete; it requires the request to
+fit the host buffer and is not a disk-spooling mode.
+
 ## Build
 
 Use [the HAProxy compiler guide](../build/compilers/haproxy.md) for the
