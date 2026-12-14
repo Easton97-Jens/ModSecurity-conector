@@ -144,8 +144,14 @@ enabled, the router stays after ext_proc, and processor failures are not
 allowed through. Response headers still wait for P3; response body mode
 remains `STREAMED` and does not wait for P4 at end of stream.
 
-Use a blocking engine and size the Envoy buffer, processor gRPC/body message
-capacity, and engine limits together. Envoy may reject an oversized buffered
+For a full-inspection blocking profile, configure `SecRuleEngine On`,
+`SecRequestBodyAccess On`, and `SecRequestBodyLimitAction Reject`. Do not allow
+per-transaction overrides that disable inspection or switch to partial
+processing. The renderer does not inspect or enforce ruleset policy:
+`ProcessPartial`, disabled body inspection, or detection-only operation do
+not provide this guarantee merely because Envoy held the request.
+Size the Envoy buffer, processor gRPC/body message capacity, and engine
+limits together. Envoy may reject an oversized buffered
 request before it reaches the engine. This mode does not change the ext_authz
 route or assert production readiness. Verify the exact rendered config and
 record both backend receipt and downstream first-byte timing in a host test.
