@@ -31,7 +31,7 @@ redaction helpers. It does not own HAProxy frame handling or process state.
 The selected native HTX route is forward-first: each request-body slice is
 released to the upstream at its received length while P2 completes at
 message end, so a P2 block can only abort the exchange afterwards. The
-[optional bounded request blocking](#optional-bounded-request-blocking)
+[bounded request blocking](#bounded-request-blocking)
 mode holds the request until P1/P2 complete; it requires the request to
 fit the host buffer and is not a disk-spooling mode.
 
@@ -226,14 +226,17 @@ the matching selected host artifacts.
 - [Operations and security](../operations-and-security.md)
 - [HAProxy configuration reference](../../examples/haproxy/configuration-reference.md)
 
-### Optional bounded request blocking
+### Bounded request blocking
 
 For a direct native HTX filter, set `option http-buffer-request` in the
 section configuring the filter and add `request-body-mode buffered` to
-the `filter modsecurity-htx rules-file …` line. The default `streamed`
-mode and the SPOP/response-companion route are unchanged.
+the `filter modsecurity-htx rules-file …` line. Per the
+[request-body hold policy](request-body-hold-policy.md), the blocking
+example bundles (`safe`, `strict`, `all`) select this mode by default; the
+SPOP/response-companion route and the non-blocking `off`/DetectionOnly
+deployments keep the streamed mode.
 
-The optional mode evaluates P1 and P2 before releasing the request. HAProxy
+The mode evaluates P1 and P2 before releasing the request. HAProxy
 may stop waiting when its HTX buffer fills; the filter therefore requires
 an actual end-of-message and fails closed on incomplete input rather than
 releasing it. Requests must fit the host buffer including HTX overhead.

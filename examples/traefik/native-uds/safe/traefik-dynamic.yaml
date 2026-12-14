@@ -18,6 +18,7 @@ http:
           phase4Mode: safe
           engineMode: uds
           engineSocketPath: /run/traefik-msconnector/engine.sock
+          requestHoldDirectory: /run/traefik-msconnector/request-hold
   services:
     app:
       loadBalancer:

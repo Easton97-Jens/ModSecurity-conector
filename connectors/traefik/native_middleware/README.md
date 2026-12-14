@@ -146,11 +146,15 @@ therefore the tested streaming proxy route has no real P4 body deny before
 commit. A synthetic writer test covers that branch only. A P4 precommit host
 claim requires a separate delayed-commit route and host/Wire evidence.
 
-## Opt-in pre-upstream Phase 2 hold (experimental)
+## Pre-upstream Phase 2 hold (experimental)
 
-Set `requestHoldDirectory` to an absolute, private (0700), dedicated and
-quota-managed directory accessible to Traefik. With this unset, request
-streaming is unchanged. With it set, the native middleware inspects the body
+Per the
+[request-body hold policy](../../../docs/connectors/request-body-hold-policy.md),
+the blocking example bundles select the hold by setting `requestHoldDirectory`
+to an absolute, private (0700), dedicated and quota-managed directory
+accessible to Traefik. With this unset, request streaming is unchanged and
+the deployment must be non-blocking (off or DetectionOnly). With it set, the
+native middleware inspects the body
 to completion before calling the application handler and replays the accepted
 bytes from a temporary file. Up to eight body-bearing requests may hold a
 slot per middleware instance; exhaustion and storage or inspection errors

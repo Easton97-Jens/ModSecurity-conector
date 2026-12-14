@@ -160,11 +160,15 @@ kein echter P4-Body-Deny vor Commit erreichbar. Ein synthetischer Writer-Test
 prüft nur diesen Zweig. Ein P4-Precommit-Hostclaim braucht einen eigenen
 Hostpfad mit verzögertem Commit und passende Host-/Wire-Belege.
 
-## Optionales Zurückhalten bis Phase 2 (experimentell)
+## Zurückhalten bis Phase 2 (experimentell)
 
-`requestHoldDirectory` auf ein absolutes, ausschließlich dafür vorgesehenes
-privates Verzeichnis (0700) mit Speicherquote setzen. Ohne Einstellung bleibt
-das bisherige Request-Streaming aktiv. Mit Einstellung wird der Body bis zum
+Gemäß der
+[Request-Body-Hold-Richtlinie](../../../docs/connectors/request-body-hold-policy.de.md)
+wählen die Blocking-Beispielbündel den Hold, indem sie `requestHoldDirectory`
+auf ein absolutes, ausschließlich dafür vorgesehenes privates Verzeichnis
+(0700) mit Speicherquote setzen. Ohne Einstellung bleibt das bisherige
+Request-Streaming aktiv, und der Einsatz muss nicht-blockierend sein (off
+oder DetectionOnly). Mit Einstellung wird der Body bis zum
 Ende geprüft, bevor der Anwendungshandler aufgerufen wird. Freigegebene Bytes
 werden aus einer temporären Datei erneut gelesen. Pro Middleware-Instanz sind
 bis zu acht parallele Body-Anfragen möglich; bei Erschöpfung, Speicher- oder

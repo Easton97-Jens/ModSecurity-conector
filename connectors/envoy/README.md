@@ -133,13 +133,16 @@ behavior without a matching Envoy runtime run.
 The older `envoy_bridge` CLI remains a local decision self-test. It is not used
 by the `ext_authz` service and is not runtime evidence.
 
-## Optional request hold for ext_proc
+## Request-body hold for ext_proc
 
-Set `EXT_PROC_REQUEST_BODY_MODE=BUFFERED` when rendering the built-in
-template with `config/prepare_envoy_ext_proc_config.sh`. The default remains
-`STREAMED`; the opt-in writes a separate `envoy-ext-proc.request-buffered.yaml`
-unless `OUTPUT_CONFIG` is set. This selects Envoy's complete request-body
-buffering, not partial buffering. Header and trailer callbacks remain
+Per the
+[request-body hold policy](../../docs/connectors/request-body-hold-policy.md),
+blocking profiles hold the complete request body until the Phase 2 verdict:
+the built-in template defaults to `EXT_PROC_REQUEST_BODY_MODE=BUFFERED` and
+writes a separate `envoy-ext-proc.request-buffered.yaml` unless
+`OUTPUT_CONFIG` is set. Set `EXT_PROC_REQUEST_BODY_MODE=STREAMED` for the
+non-blocking streamed run. The buffered mode selects Envoy's complete
+request-body buffering, not partial buffering. Header and trailer callbacks remain
 enabled, the router stays after ext_proc, and processor failures are not
 allowed through. Response headers still wait for P3; response body mode
 remains `STREAMED` and does not wait for P4 at end of stream.

@@ -63,7 +63,18 @@ umask 077
     printf '%s\n' 'enabled=on'
     printf 'rules_file=%s\n' "$RULES_FILE"
     printf '%s\n' 'transaction_id_header=x-request-id'
-    printf '%s\n' 'request_body_mode=streaming'
+    # Request-body mode of the selected run: streaming keeps the established
+    # incremental ext_proc bridge; buffered tells the Common runtime that
+    # Envoy delivers the complete buffered body as one message (the
+    # request-body hold policy's blocking mode).
+    REQUEST_BODY_MODE=${ENVOY_EXT_PROC_REQUEST_BODY_MODE:-streaming}
+    case "$REQUEST_BODY_MODE" in
+        streaming|buffered) printf 'request_body_mode=%s\n' "$REQUEST_BODY_MODE" ;;
+        *)
+            echo "envoy_ext_proc_runtime_config: unsupported request body mode: $REQUEST_BODY_MODE" >&2
+            exit 2
+            ;;
+    esac
     printf '%s\n' 'response_body_mode=streaming'
     printf 'phase4_mode=%s\n' "$PHASE4_MODE"
     printf '%s\n' 'default_block_status=403'
