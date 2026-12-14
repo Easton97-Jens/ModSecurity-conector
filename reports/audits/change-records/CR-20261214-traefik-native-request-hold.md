@@ -22,17 +22,18 @@ With synthetic input, a P2 deny prevents handler entry; P3 deny suppresses appli
 
 `requestHoldDirectory` opts into a private file spool and replays only after the inspecting reader reaches EOF. Eight concurrent hold slots are available per middleware instance.
 
+The request-hold regression lives in the pinned Framework’s Traefik Go overlay. The unbound duplicate in the Parent was removed; the three selected cases remain enabled.
+
 ## Changed files
 
 - `connectors/traefik/native_middleware/README.md`
 - `connectors/traefik/native_middleware/README.de.md`
 - `connectors/traefik/native_middleware/middleware.go`
-- `connectors/traefik/native_middleware/request_hold_test.go`
 - this EN/DE Change Record pair
 
 ## Commands executed
 
-`go test -race -v ./...` passed the three new subtests under Go 1.26.9. `git diff --check` passed for implementation and operator documentation.
+The Framework-owned request-hold specialist runs the three cases under Go 1.26.9 with race detection. The canonical inventory and archive check passed with the duplicate removed.
 
 ## Security impact
 
@@ -52,7 +53,7 @@ Review effective native service rules, Yaegi loading and an H1 upstream/client o
 
 ## Checks not run and rationale
 
-No actual host, Framework runtime matrix, or Sonar run; this is a targeted draft.
+This correction did not run the live hosts, the full Framework matrix, or Sonar locally.
 
 ## Final diff and review status
 

@@ -22,17 +22,18 @@ Mit Testdaten verhindert P2-Deny den Handler-Aufruf; P3-Deny hält Anwendungs-He
 
 `requestHoldDirectory` aktiviert eine private Spool-Datei. Weitergabe erst nach EOF des prüfenden Readers. Acht parallele Slots pro Middleware-Instanz.
 
+Der Request-Hold-Regressionstest liegt im Traefik-Go-Overlay des eingebundenen Frameworks. Die nicht im Inventar gebundene Kopie im Parent wurde entfernt; alle drei ausgewählten Fälle bleiben aktiv.
+
 ## Geänderte Dateien
 
 - `connectors/traefik/native_middleware/README.md`
 - `connectors/traefik/native_middleware/README.de.md`
 - `connectors/traefik/native_middleware/middleware.go`
-- `connectors/traefik/native_middleware/request_hold_test.go`
 - dieses Change-Record-Paar EN/DE
 
 ## Ausgeführte Befehle
 
-`go test -race -v ./...` bestand mit Go 1.26.9 die drei neuen Teiltests. `git diff --check` bestand für Implementierung und Betreiberdoku.
+Die drei Fälle laufen im Framework-Spezialtest mit Go 1.26.9 und Race-Erkennung. Inventar und Archiv wurden nach Entfernung der doppelten Datei erfolgreich geprüft.
 
 ## Security-Auswirkung
 
@@ -52,7 +53,7 @@ Vor Produktiventscheidung effektive native Dienstregeln, Yaegi-Laden und lokale 
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Kein Hostlauf, keine Framework-Laufzeitmatrix und kein Sonar-Lauf; der Entwurf ist fokussiert.
+Für diese Korrektur wurden lokal kein echter Host, keine vollständige Framework-Matrix und kein Sonar-Lauf gestartet.
 
 ## Finaler Diff- und Review-Status
 
