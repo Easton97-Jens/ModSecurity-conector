@@ -34,6 +34,24 @@ Sie die Namen nicht aus und setzen Sie sie nicht manuell, um einen
 request-only Service, Companion oder eine Kompatibilitätsübersetzung
 umzuklassifizieren.
 
+## Readiness und routenspezifische Nachweise
+
+Für den ausgewählten HTTP/1.1-Kern gilt der
+[aktuelle Readiness-Bericht](../../reports/current/readiness.de.md).
+Historische Abdeckung ist kein Ergebnis für den aktuellen Commit. PASS und
+Capability-Zahlen nicht zwischen Routen übertragen:
+
+| Host | Ausgewähltes direktes Profil | Separates Kompatibilitätsprofil |
+| --- | --- | --- |
+| HAProxy | `haproxy-htx` (nativer HTX-Filter) | `haproxy-spoe-spop` |
+| Envoy | `envoy-ext-proc` | `envoy-ext-authz` |
+| Traefik | `traefik-native-uds` | `traefik-forwardauth` |
+
+Deklarierte Capabilities des Kompatibilitätsprofils beschreiben nicht das
+direkte Profil. Ob ein Phase-2-Deny die Weitergabe verhindert, muss für die
+jeweilige Route und Konfiguration am Backend geprüft werden. Die Ablehnung
+beim Client allein belegt nicht, dass keine Body-Daten beim Backend ankamen.
+
 ## Inventar der logischen Profile
 
 | Logische Connectorlösung | Profil-ID | Vertragsroute und Evidence-Grenze |
