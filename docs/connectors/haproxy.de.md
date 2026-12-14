@@ -34,7 +34,7 @@ Die ausgewählte native HTX-Route ist forward-first: Jede Request-Body-
 Scheibe wird mit ihrer empfangenen Länge an den Upstream freigegeben, während
 P2 am Nachrichtenende abschließt; ein P2-Block kann den Austausch also erst
 danach abbrechen. Der Modus
-[Optionale Blockierung mit begrenztem Anfragepuffer](#optionale-blockierung-mit-begrenztem-anfragepuffer)
+[Blockierung mit begrenztem Anfragepuffer](#blockierung-mit-begrenztem-anfragepuffer)
 hält den Request zurück, bis P1/P2 abgeschlossen sind; er setzt voraus, dass
 der Request in den Host-Puffer passt, und ist kein Disk-Spooling-Modus.
 
@@ -244,12 +244,15 @@ CRS- oder Produktionsclaims ohne die passenden ausgewählten Hostartefakte.
 - [Betrieb und Sicherheit](../operations-and-security.de.md)
 - [HAProxy-Konfigurationsreferenz](../../examples/haproxy/configuration-reference.de.md)
 
-### Optionale Blockierung mit begrenztem Anfragepuffer
+### Blockierung mit begrenztem Anfragepuffer
 
 Bei einem direkten nativen HTX-Filter `option http-buffer-request` im
 Abschnitt des Filters setzen und `request-body-mode buffered` zur Zeile
-`filter modsecurity-htx rules-file …` hinzufügen. Der Standardmodus
-`streamed` und die SPOP-/Response-Companion-Route bleiben unverändert.
+`filter modsecurity-htx rules-file …` hinzufügen. Gemäß der
+[Request-Body-Hold-Richtlinie](request-body-hold-policy.de.md) wählen die
+Blocking-Beispielbündel (`safe`, `strict`, `all`) diesen Modus als Default;
+die SPOP-/Response-Companion-Route und die nicht-blockierenden
+`off`-/DetectionOnly-Betriebsformen bleiben beim Streaming-Modus.
 
 Der optionale Modus wertet P1 und P2 vor der Weitergabe aus. HAProxy kann
 bei vollem HTX-Puffer mit dem Warten aufhören. Der Filter verlangt deshalb

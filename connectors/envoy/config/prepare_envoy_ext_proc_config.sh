@@ -16,7 +16,10 @@ ADMIN_PORT=${ADMIN_PORT:-19001}
 TLS_CERTIFICATE=${TLS_CERTIFICATE:-}
 TLS_PRIVATE_KEY=${TLS_PRIVATE_KEY:-}
 DOWNSTREAM_PROTOCOL=${EXT_PROC_DOWNSTREAM_PROTOCOL:-http1}
-REQUEST_BODY_MODE=${EXT_PROC_REQUEST_BODY_MODE:-STREAMED}
+# Request-body hold policy: blocking profiles hold the complete request body
+# until the Phase 2 verdict, so the built-in template defaults to BUFFERED.
+# Set EXT_PROC_REQUEST_BODY_MODE=STREAMED for the non-blocking streamed run.
+REQUEST_BODY_MODE=${EXT_PROC_REQUEST_BODY_MODE:-BUFFERED}
 case "$REQUEST_BODY_MODE" in
     STREAMED) config_variant=streaming ;;
     BUFFERED) config_variant=request-buffered ;;

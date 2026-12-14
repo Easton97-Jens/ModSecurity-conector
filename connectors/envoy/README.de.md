@@ -145,14 +145,17 @@ Envoy-Host erst mit einem passenden Runtime-Lauf.
 Die ältere `envoy_bridge`-CLI bleibt ein lokaler Entscheidungs-Selbsttest. Sie
 wird nicht vom `ext_authz`-Dienst verwendet und ist kein Laufzeitnachweis.
 
-## Optionaler Request-Haltemodus für ext_proc
+## Request-Body-Hold für ext_proc
 
-Beim Rendern der eingebauten Vorlage mit
-`config/prepare_envoy_ext_proc_config.sh` kann
-`EXT_PROC_REQUEST_BODY_MODE=BUFFERED` gesetzt werden. Standard bleibt
-`STREAMED`. Ohne eigenes `OUTPUT_CONFIG` erzeugt die Option eine separate
-`envoy-ext-proc.request-buffered.yaml`. Envoy puffert den vollständigen
-Request-Body, nicht nur einen Teil. Header- und Trailer-Callbacks bleiben
+Gemäß der
+[Request-Body-Hold-Richtlinie](../../docs/connectors/request-body-hold-policy.de.md)
+halten Blocking-Profile den vollständigen Request-Body bis zum
+Phase-2-Urteil: Die eingebaute Vorlage defaultet auf
+`EXT_PROC_REQUEST_BODY_MODE=BUFFERED` und erzeugt ohne eigenes
+`OUTPUT_CONFIG` eine separate `envoy-ext-proc.request-buffered.yaml`. Für
+den nicht-blockierenden Streaming-Lauf wird
+`EXT_PROC_REQUEST_BODY_MODE=STREAMED` gesetzt. Der gepufferte Modus wählt
+Envoys vollständige Request-Body-Pufferung, nicht nur einen Teil. Header- und Trailer-Callbacks bleiben
 aktiv, der Router bleibt hinter ext_proc, und Fehler des Prozessors öffnen
 die Route nicht. Antwort-Header warten weiterhin auf P3. Der Antwort-Body
 bleibt `STREAMED` und wartet nicht bis zum Stream-Ende auf P4.
