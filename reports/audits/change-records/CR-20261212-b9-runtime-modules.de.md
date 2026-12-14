@@ -1,116 +1,61 @@
-# Die Common-Runtime als einzelne Module kompilieren
+# Change Record: CR-20261212-b9-runtime-modules
 
-**Sprache** | [English](CR-20261212-b9-runtime-modules.md)
+**Sprache:** [English](CR-20261212-b9-runtime-modules.md) | Deutsch
 
 ## Identität
 
 | Feld | Wert |
 | --- | --- |
 | Change-ID | CR-20261212-b9-runtime-modules |
-| UTC-Datum | 2026-12-12 |
-| Parent-Basisrevision | (bei PR-Erstellung gesetzt) |
+| Datum (UTC) | 2026-12-12 |
+| Basisrevision | `5de01ac998aed9419a5693b574d1495b8d518723` |
 
 ## Motivation und Problemstellung
 
-Review-Punkt B9, zweiter Teil: `common/runtime/msconnector_runtime.c` war auf 5.218 Zeilen gewachsen und wurde als eine Übersetzungseinheit kompiliert. Die Änderung teilt sie in eine Hauptdatei (die private Verzeichnisprüfung und die 21 Helfer, die die Module gemeinsam nutzen) und acht einzeln kompilierte Module — `msconnector_runtime_config.c`, `_engine`, `_events`, `_transaction`, `_response`, `_host_action`, `_companion`, `_completion` — mit gemeinsamem privatem Header `msconnector_runtime_internal.h`. Jeder Funktionsrumpf behält Text und Quellreihenfolge; der erweiterte Text der Aufteilung ist bis auf eine Ausnahme byteidentisch zur bisherigen Einzeldatei: 37 Funktionen verlieren `static` und erhalten Prototypen mit versteckter Sichtbarkeit (`MSCONNECTOR_RUNTIME_INTERNAL`), damit sie aus den dynamischen Symboltabellen der Connectoren herausbleiben.
+Review-Punkt B9, zweiter Teil: `common/runtime/msconnector_runtime.c` war auf 5.218 Zeilen gewachsen und wurde als eine Übersetzungseinheit kompiliert. Die Änderung teilt sie in eine Hauptdatei (die private Verzeichnisprüfung und die 21 Helfer, die die Module gemeinsam nutzen) und acht einzeln kompilierte Module — `msconnector_runtime_config.c`, `_engine`, `_events`, `_transaction`, `_response`, `_host_action`, `_companion`, `_completion` — mit gemeinsamem privatem Header `msconnector_runtime_internal.h`. Jeder Funktionskörper behält Text und Quellreihenfolge; der erweiterte Text der Aufteilung ist bis auf eine Ausnahme byteidentisch zur bisherigen Einzeldatei: 37 Funktionen verlieren `static` und erhalten Prototypen mit versteckter Sichtbarkeit (`MSCONNECTOR_RUNTIME_INTERNAL`), damit sie aus den dynamischen Symboltabellen der Connectoren herausbleiben. Framework #279/#291/#296 lehrt beide Layouts zuerst; der Submodul-Pin dieses Zweigs ist aktuell auf master.
 
-Framework #279 lehrt das Layout zuerst; diese Änderung ist der Parent-Flip. Der Submodul-Pin wandert auf den Framework-Commit, der beide Layouts liest.
-
-## Betroffene Komponenten und Sicherheitsgrenzen
-
-Die Common-Runtime bedient alle Connectoren: native Entscheidungen, Ereignisintegrität, Capability-Lebensdauer der Response-Companions, Body-Limit-Zurückweisung, vertraute Provenienz und den Transaktionsvertrag. Die Aufteilung ändert kein Verhalten — dieselben Funktionen in derselben Reihenfolge —, macht aber eine Grenze explizit: Die gemeinsamen Funktionen bleiben intern zwischen den Runtime-Modulen, und die öffentliche Oberfläche (`msconnector_runtime.h`) bleibt unverändert. Ein defektes Splitting (Modul genannt, aber fehlend; vorhanden, aber ungenannt; privater Header fehlt; leere Datei) scheitert abweisend im Framework-Leser und in den Parent-Builds.
+Die Änderung betrifft die gemeinsame Runtime aller Connectoren: native Entscheidungen, Ereignisintegrität, Capability-Lebensdauer der Response-Companions, Body-Limit-Zurückweisung, vertraute Provenienz und den Transaktionsvertrag. Die öffentliche Oberfläche (`msconnector_runtime.h`) bleibt unverändert; die gemeinsamen Funktionen bleiben zwischen den Runtime-Modulen intern, und ein defektes Splitting (Modul genannt, aber fehlend; vorhanden, aber ungenannt; privater Header fehlt; leere Datei) scheitert abweisend im Framework-Leser und in den Parent-Builds.
 
 ## Akzeptanzkriterien
 
-- Alle 231 ehemaligen Funktionskörper sind byteidentisch zu `master` (normalisierter zeilenweiser Diff, 4.725 Zeilen; nur `static` bei gemeinsamen Definitionen entfernt).
-- Die Kompilierung je Datei bleibt sauber unter gcc und clang mit `-Wall -Wextra -Werror -Wconversion -Wmissing-prototypes -Wshadow`.
-- `readelf` über die kompilierten Objekte zeigt dieselbe Menge default-sichtbarer Symbole wie das Ein-Datei-Objekt; die 37 gemeinsamen Namen sind versteckt, und `nm -D` eines gebauten Connector-Moduls zeigt keinen davon.
-- Jeder Consumer-Build kompiliert jede Einheit: Common-Unit-Tests (plain und ASan), Runtime-Concurrency und TSan, der HAProxy-SPOA-Agent, das gepatchte Lighttpd-Modul und der Stock-Sidecar, beide Envoy-Binaries und beide Traefik-Binaries.
-- Framework #279 liefert gegen Parent-`master` und dieses Layout byteidentische Testergebnisse.
+Alle 231 ehemaligen Funktionskörper sind byteidentisch zur Datei vor der Aufteilung (normalisierter zeilenweiser Diff, 4.725 Zeilen; nur `static` bei gemeinsamen Definitionen entfernt). Die Kompilierung je Datei bleibt sauber unter gcc und clang mit `-Wall -Wextra -Werror -Wconversion -Wmissing-prototypes -Wshadow`. Die Menge default-sichtbarer Symbole der kompilierten Objekte ist identisch zum Ein-Datei-Objekt; `nm -D` eines gebauten Connector-Moduls exportiert keinen der 37 gemeinsamen Namen. Jeder Consumer-Build kompiliert jede Einheit, und die Framework-Tests liefern gegen den Ein-Datei-Parent und dieses Layout byteidentische Ergebnisse.
 
-## Untersuchte Alternativen
+## Implementierungsentscheidung und Begründung
 
-- Die einzelne Übersetzungseinheit beibehalten: löst B9 nicht.
-- Ein Unity-Build im Parent (eine Datei inkludiert die Module): würde die Modulschnittstelle vor Compiler und SonarQube Cloud verbergen und keine einzeln kompilierten Objekte erzeugen.
-- Gemeinsame Helfer als `static inline` in den privaten Header: würde Code in jedem Modul duplizieren und den Header aufblähen.
+Die Hauptdatei behält die private Verzeichnisprüfung und die 21 gemeinsamen Helfer; die Module tragen den Konfigurationsparser, Engine-Callbacks und Lebenszyklus, Ereignis-Ausgabe, Transaktionsbeginn/Vertrag/Request-Body, Response-Beobachtung, Host-Aktionen, die Response-Companion-Registry und die Fertigstellung. `msconnector_runtime_internal.h` hält Feature-Makros, Includes, Größenmakros, interne Typen, das Sichtbarkeitsmakro und die 37 gemeinsamen Prototypen je definierendem Modul gruppiert. Consumer-Builds kompilieren jede Einheit: die Common-Unit-Test- und Concurrency-Skripte nutzen den Glob `msconnector_runtime*.c`, das HAProxy-Makefile nennt die neun Einheiten in `RESPONSE_COMPANION_SRCS`, und der Lighttpd-Modul-Build erzeugt ein Objekt je Einheit, während der Stock-Sidecar den privaten Header in seinen Quellnachweis aufnimmt. Quellkarten und Repository-Konzept nennen die Runtime-Einheiten; die Beispiele der Konfigurationsreferenz behalten ihre Runtime-Quellmarken. Versteckte Sichtbarkeit hält die gemeinsamen Funktionen aus den dynamischen Symboltabellen der Connectoren und verengt damit die aufrufbare Oberfläche ausgelieferter Artefakte; die Alternativen (eine Einheit, Unity-Build, `static inline` im Header) lösten B9 nicht oder würden Code duplizieren.
 
-## Implementierungsentscheidung
+## Geänderte Dateien
 
-- `common/runtime/`: die schlanke Hauptdatei, acht Module und
-  `msconnector_runtime_internal.h` (Feature-Makros, Includes,
-  Größenmakros, interne Typen, das Sichtbarkeitsmakro und die 37
-  gemeinsamen Prototypen, je definierendem Modul gruppiert).
-- `common/tests/run-unit-tests.sh` und `run-runtime-concurrency.sh`:
-  übersetzen die Runtime über den Glob `msconnector_runtime*.c`.
-- `connectors/haproxy/Makefile`: `RESPONSE_COMPANION_SRCS` nennt die
-  neun Übersetzungseinheiten.
-- `connectors/lighttpd/build/build_module.sh`: ein Objekt je
-  Runtime-Einheit; `build_stock_sidecar.sh`: der Glob plus der private
-  Header im Quellnachweis.
-- `connectors/{envoy,traefik}/SOURCE_MAP.json` und
-  `docs/repository-concept.*.md`: nennen die Runtime-Einheiten.
-- Die Konfigurationsreferenz-Beispiele behalten ihre
-  Quellmarken `common/runtime/msconnector_runtime.c`: Die Marke benennt
-  die Parseroberfläche der Runtime, die der Framework-Leser in beiden
-  Layouts aus demselben Präfix erweitert.
+- `common/runtime/msconnector_runtime.c` (verschlankt) und die acht neuen Module sowie `msconnector_runtime_internal.h`.
+- `common/tests/run-unit-tests.sh` und `common/tests/run-runtime-concurrency.sh`.
+- `connectors/haproxy/Makefile`, `connectors/lighttpd/build/build_module.sh`, `connectors/lighttpd/build/build_stock_sidecar.sh`.
+- `connectors/envoy/SOURCE_MAP.json`, `connectors/lighttpd/SOURCE_MAP.json`, `connectors/traefik/SOURCE_MAP.json`, `docs/repository-concept.md`, `docs/repository-concept.de.md`.
+- `reports/audits/change-records/CR-20261212-b9-runtime-modules.md` und `.de.md`.
 
-## Geänderte Dateien und Tests
+## Ausgeführte Befehle
 
-- `common/runtime/msconnector_runtime.c` (verschlankt) und acht neue
-  Module sowie `msconnector_runtime_internal.h`
-- `common/tests/run-unit-tests.sh`, `common/tests/run-runtime-concurrency.sh`
-- `connectors/haproxy/Makefile`, `connectors/lighttpd/build/build_module.sh`,
-  `connectors/lighttpd/build/build_stock_sidecar.sh`
-- `connectors/{envoy,lighttpd,traefik}/SOURCE_MAP.json`,
-  `docs/repository-concept.md`, `docs/repository-concept.de.md`
-- `reports/audits/change-records/CR-20261212-b9-runtime-modules(.de).md`
-- Regenerierte generierte Dateien (Inventar-Bindings, Testarchiv,
-  Testauswahl) nach dem Submodul-Pin-Wechsel.
+Die gcc/clang-Kompilierung je Datei über alle neun Einheiten mit `-Wmissing-prototypes -Wshadow` erzeugte 18 warnfreie Objekte. `readelf` über das Original und die Modulobjekte zeigt identische default-sichtbare Symbole mit 37 versteckten gemeinsamen Namen. `MODE=all common/tests/run-unit-tests.sh` besteht plain und ASan (SPOP 77 Fälle, Traefik 60 Fälle); `run-runtime-concurrency.sh` besteht inkl. TSan ohne Data Race. HAProxy-SPOA, das Lighttpd-Modul und der Stock-Sidecar, beide Envoy-Binaries und beide Traefik-Binaries bauen ohne Warnungen, und `nm -D` des gebauten Lighttpd-Moduls zeigt keinen gemeinsamen Namensexport. Die Framework-Suite liefert gegen beide Parent-Layouts byteidentische Ergebnisse (44/87 Dateien mit denselben Umgebungsfehlern). Nachweise unter `/var/tmp/codex/ModSecurity-conector/runs/b9rt` (Run-ID `b9rt`).
 
-## Befehle und Ergebnisse
+## Sicherheitswirkung
 
-| Befehl | Exit-Code | Kompaktes Ergebnis | Run-ID |
-| --- | --- | --- | --- |
-| gcc/clang je Datei über alle neun Einheiten mit `-Wmissing-prototypes -Wshadow` | 0 | 18 Objekte, keine Warnungen | `b9rt` (`obj/`) |
-| `readelf -sW` Originalobjekt gegen Modulobjekte | 0 | default-sichtbare Symbole identisch; 37 versteckt | `b9rt` (`sym-*.txt`) |
-| `MODE=all common/tests/run-unit-tests.sh` | 0 | plain und ASan bestanden; SPOP 77 Fälle, Traefik 60 Fälle | `b9rt` (`unit.log`) |
-| `common/tests/run-runtime-concurrency.sh` | 0 | PASS inkl. TSan, keine Data Race | `b9rt` (`conc.log`) |
-| Builds HAProxy-SPOA, Lighttpd-Modul/Sidecar, Envoy ext_proc + ext_authz, Traefik Connector + Engine-Service | 0 | alle ohne Warnungen gebaut | `b9rt` (`build-*.log`) |
-| `nm -D` des gebauten Lighttpd-Moduls | 0 | keiner der 37 gemeinsamen Namen exportiert | `b9rt` |
-| Framework: 87 Testdateien gegen dieses Layout | 1 | identisch zu Parent-`master` (44 OK / dieselben 43 Umgebungsfehler) | `b9rt` (`fwtest/verify-new`) |
+Keine zur Laufzeit: dieselben Funktionen in derselben Reihenfolge. Versteckte Sichtbarkeit entfernt die gemeinsamen Funktionen aus den dynamischen Symboltabellen der Connectoren und verengt damit die aufrufbare Oberfläche ausgelieferter Artefakte. Ein defektes Splitting scheitert abweisend im Framework-Leser und in den Parent-Builds.
 
-## Sicherheitsauswirkung
+## Runtime-Evidenz
 
-Keine zur Laufzeit: dieselben Funktionen in derselben Reihenfolge. Versteckte
-Sichtbarkeit entfernt die gemeinsamen Funktionen aus den dynamischen
-Symboltabellen der Connectoren und verengt damit die aufrufbare Oberfläche
-ausgelieferter Artefakte. Ein defektes Splitting scheitert abweisend im
-Framework-Leser und in den Parent-Builds.
+Die Common-Unit-, Concurrency- und TSan-Läufe und die sechs oben genannten Connector-Builds sind die Runtime-Evidenz dieser Änderung. Ein Host-Laufzeitlauf fand nicht statt; Builds und Suiten decken das kompilierte Verhalten ab. Rohprotokolle unter `/var/tmp/codex/ModSecurity-conector/runs/b9rt` (unit, conc, build-*, sym-*, obj/).
 
-## Dokumentation und Runtime-Evidenz
+## Bekannte Einschränkungen
 
-`docs/repository-concept.*.md` und die Connector-Quellkarten nennen die
-Runtime-Einheiten. Ein Host-Laufzeitlauf fand nicht statt; die Builds und
-die Common-Unit-/Concurrency-Suiten decken das kompilierte Verhalten ab.
+Der versiegelte Traefik-i12-Capture-Vertrag und der Envoy-i12-Inventar-Pin pinnen Inhalts-Digests der aktuellen Runtime-Datei; beide brauchen nach dieser Änderung einen Regenerierungslauf über ihre Capture-Pipelines. clang mit `-std=c2y` lehnt das glibc-Makro `O_WRONLY` bei der Kompilierung je Datei weiter ab, wie auf `master` (bereits bestehend, niedrig).
 
-## Nicht ausgeführte Prüfungen
+## Verbleibende Risiken
 
-- Die SonarQube-Cloud-Native-Erfassung läuft in der CI dieses PRs mit dem
-  Modul-Layout.
-- Host-Laufzeitläufe mit lighttpd oder HAProxy.
+Die Modulliste in der Hauptdatei ist die einzige Quelle der Build-Reihenfolge; der Framework-Leser scheitert bei jeder Abweichung, sodass ein künftiges Modul, das die Liste überspringt, in der CI auffällt. Die oben genannten Capture- und Inventar-Pins bleiben bis zu ihrem Regenerierungslauf driftend.
 
-## Einschränkungen und Restrisiko
+## Nicht ausgeführte Prüfungen und Begründung
 
-- Der versiegelte Traefik-i12-Capture-Vertrag und der Envoy-i12-Inventar-Pin
-  pinnen Inhalts-Digests der aktuellen Runtime-Datei; beide werden in einem
-  Folgeauftrag über ihre Capture-Pipelines neu generiert (dokumentiert im
-  Framework-Change-Record).
-- clang mit `-std=c2y` lehnt das glibc-Makro `O_WRONLY` bei der
-  Kompilierung je Datei weiter ab, wie auf `master` (bereits bestehend, niedrig).
+Die SonarQube-Cloud-Native-Erfassung läuft in der CI dieses PRs mit dem Modul-Layout und wird lokal nicht doppelt ausgeführt. Host-Laufzeitläufe mit lighttpd oder HAProxy wurden nicht ausgeführt; die Builds und die Common-Suiten decken das kompilierte Verhalten ab.
 
 ## Finaler Diff- und Review-Status
 
-Der Diff ist die mechanische Aufteilung plus die Aktualisierung der
-Consumer-Builds. Framework #279 verifiziert beide Layouts byteidentisch;
-der Submodul-Pin dieses PRs zeigt auf den Framework-Commit, der beide
-akzeptiert.
+Der Diff ist die mechanische Aufteilung plus die Aktualisierung der Consumer-Builds; der Submodul-Pin dieses Zweigs ist aktuell auf master (#561/#562). Framework #279/#291/#296 verifiziert beide Layouts byteidentisch.
