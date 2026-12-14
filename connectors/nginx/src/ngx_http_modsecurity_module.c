@@ -1099,6 +1099,7 @@ ngx_http_modsecurity_same_policy(const ngx_http_modsecurity_conf_t *left,
         left->use_error_log == right->use_error_log &&
         left->transaction_id == right->transaction_id &&
         left->phase4_mode == right->phase4_mode &&
+        left->phase4_streaming_only == right->phase4_streaming_only &&
         left->phase4_log_file == right->phase4_log_file &&
         left->engine_call_budget_ms == right->engine_call_budget_ms
 #if defined(MODSECURITY_SANITY_CHECKS) && (MODSECURITY_SANITY_CHECKS)
@@ -1529,6 +1530,14 @@ static ngx_command_t ngx_http_modsecurity_commands[] =  {
     NULL
   },
   {
+    ngx_string("modsecurity_phase4_streaming_only"),
+    NGX_HTTP_LOC_CONF|NGX_HTTP_SRV_CONF|NGX_HTTP_MAIN_CONF|NGX_CONF_FLAG,
+    ngx_conf_set_flag_slot,
+    NGX_HTTP_LOC_CONF_OFFSET,
+    offsetof(ngx_http_modsecurity_conf_t, phase4_streaming_only),
+    NULL
+  },
+  {
     ngx_string(MSCONNECTOR_DIRECTIVE_PHASE4_LOG),
     NGX_HTTP_LOC_CONF|NGX_HTTP_SRV_CONF|NGX_HTTP_MAIN_CONF|NGX_CONF_TAKE1,
     ngx_conf_set_phase4_log,
@@ -1747,6 +1756,7 @@ ngx_http_modsecurity_create_conf(ngx_conf_t *cf)
     conf->transaction_id = NGX_CONF_UNSET_PTR;
     conf->use_error_log = NGX_CONF_UNSET;
     conf->phase4_mode = NGX_CONF_UNSET_UINT;
+    conf->phase4_streaming_only = NGX_CONF_UNSET;
     conf->engine_call_budget_ms = NGX_CONF_UNSET_UINT;
     /* These values are inherited with ngx_conf_merge_ptr_value().  They must
      * use NGINX's unset sentinel here: NULL is a valid merged value for the
@@ -1806,6 +1816,7 @@ ngx_http_modsecurity_merge_conf(ngx_conf_t *cf, void *parent, void *child)
     ngx_conf_merge_ptr_value(c->transaction_id, p->transaction_id, NULL);
     ngx_conf_merge_value(c->use_error_log, p->use_error_log, c->common_config.use_error_log);
     ngx_conf_merge_uint_value(c->phase4_mode, p->phase4_mode, (ngx_uint_t) c->common_config.phase4_mode);
+    ngx_conf_merge_value(c->phase4_streaming_only, p->phase4_streaming_only, 0);
     ngx_conf_merge_uint_value(c->engine_call_budget_ms, p->engine_call_budget_ms, 0U);
     if (c->phase4_log_file == NGX_CONF_UNSET_PTR) {
         if (p->phase4_log_file == NGX_CONF_UNSET_PTR) {

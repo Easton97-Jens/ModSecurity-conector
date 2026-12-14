@@ -118,7 +118,13 @@ with a result other than <code>1</code> remains fail-closed. Append/from-file
 <code>ProcessPartial</code> handling remains intentionally nonfatal for accepted
 engine chunks.
 
-For a local 200 response in Safe or Strict mode, the connector can defer
+Set `modsecurity_phase4_streaming_only on;` in `http`, `server` or
+`location` to release approved response headers at P3 without delaying
+them for P4, even for small local responses. This inherited flag defaults
+to `off` for compatibility; an explicit child `off` restores the behavior
+below. The setting does not change request inspection or the P4 mode.
+
+For a local 200 response in Safe or Strict mode with the flag off, the connector can defer
 header output until the first body chain. A known positive Content-Length
 of at most 64 KiB, a matching complete chain and main-request EOS allow
 the connector to evaluate P4 before sending headers or body. A deny uses
