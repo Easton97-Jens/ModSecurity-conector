@@ -617,6 +617,10 @@ func (middleware *Middleware) ServeHTTP(writer http.ResponseWriter, request *htt
 		state.markRequestEOS()
 	}
 
+	middleware.serveApplication(writer, request, state, requestEnd)
+}
+
+func (middleware *Middleware) serveApplication(writer http.ResponseWriter, request *http.Request, state *streamState, requestEnd bool) {
 	response := newResponseWriter(request, writer, state)
 	defer response.confirmStrictH1Abort()
 	originalBody := request.Body
@@ -624,35 +628,53 @@ func (middleware *Middleware) ServeHTTP(writer http.ResponseWriter, request *htt
 		inspectingBody := &inspectingRequestBody{request: request, source: originalBody, state: state}
 		state.requestBody = inspectingBody
 		if middleware.holdSlots != nil && !requestEnd {
-			select {
-			case middleware.holdSlots <- struct{}{}:
-				defer func() { <-middleware.holdSlots }()
-			default:
-				http.Error(writer, "modsecurity request hold capacity exhausted", http.StatusServiceUnavailable)
-				return
-			}
-			held, cleanup, err := holdInspectedRequest(middleware.config.RequestHoldDirectory, inspectingBody)
-			if err != nil {
-				decision, _ := state.pendingRequestResult()
-				if decision.disruptive() {
-					state.writeDecision(requestContext, writer, decision)
-				} else {
-					http.Error(writer, "modsecurity request hold failed", http.StatusInternalServerError)
-				}
+			held, cleanup := middleware.prepareHeldRequest(writer, request, inspectingBody)
+			if held == nil {
 				return
 			}
 			defer cleanup()
-			request = request.Clone(requestContext)
-			request.Body = held
-			request.GetBody = nil
+			request = held
 		} else {
 			request.Body = inspectingBody
 			defer func() { request.Body = originalBody }()
 		}
 	}
-
 	middleware.serveNext(response, request)
 	response.finish()
+}
+
+func (middleware *Middleware) prepareHeldRequest(writer http.ResponseWriter, request *http.Request, source *inspectingRequestBody) (*http.Request, func()) {
+	select {
+	case middleware.holdSlots <- struct{}{}:
+	default:
+		http.Error(writer, "modsecurity request hold capacity exhausted", http.StatusServiceUnavailable)
+		return nil, nil
+	}
+	release := func() { <-middleware.holdSlots }
+	transferred := false
+	defer func() {
+		if !transferred {
+			release()
+		}
+	}()
+	held, cleanup, err := holdInspectedRequest(middleware.config.RequestHoldDirectory, source)
+	if err != nil {
+		decision, _ := source.state.pendingRequestResult()
+		if decision.disruptive() {
+			source.state.writeDecision(request.Context(), writer, decision)
+		} else {
+			http.Error(writer, "modsecurity request hold failed", http.StatusInternalServerError)
+		}
+		return nil, nil
+	}
+	clone := request.Clone(request.Context())
+	clone.Body = held
+	clone.GetBody = nil
+	transferred = true
+	return clone, func() {
+		defer release()
+		cleanup()
+	}
 }
 
 // holdInspectedRequest copies only bytes accepted by the inspecting reader.

@@ -62,23 +62,7 @@ func TestRequestHoldGatesP2AndP3WithoutWaitingForP4(t *testing.T) {
 			}
 			config.MaxRequestChunkBytes = 2
 			calls := 0
-			next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls++
-				if !tx.requestEOS {
-					t.Error("handler ran before P2 EOS")
-				}
-				data, err := io.ReadAll(r.Body)
-				if err != nil || string(data) != "benign fixture" {
-					t.Errorf("replayed body %q, err=%v", data, err)
-				}
-				w.Header().Set("X-From-App", "test")
-				w.WriteHeader(200)
-				_, _ = w.Write([]byte("first-"))
-				if !test.p3 && (recorder.Body.String() != "first-" || tx.responseEOS) {
-					t.Error("first response bytes did not arrive before response EOS")
-				}
-				_, _ = w.Write([]byte("second"))
-			})
+			next := requestHoldTestHandler(t, tx, recorder, &calls)
 			middleware, err := newWithEngine(next, config, "test", holdTestEngine{tx})
 			if err != nil {
 				t.Fatal(err)
@@ -96,4 +80,25 @@ func TestRequestHoldGatesP2AndP3WithoutWaitingForP4(t *testing.T) {
 			}
 		})
 	}
+}
+
+func requestHoldTestHandler(t *testing.T, tx *holdTestTransaction, recorder *httptest.ResponseRecorder, calls *int) http.Handler {
+	t.Helper()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		*calls = *calls + 1
+		if !tx.requestEOS {
+			t.Error("handler ran before P2 EOS")
+		}
+		data, err := io.ReadAll(r.Body)
+		if err != nil || string(data) != "benign fixture" {
+			t.Errorf("replayed body %q, err=%v", data, err)
+		}
+		w.Header().Set("X-From-App", "test")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte("first-"))
+		if !tx.denyResponse && (recorder.Body.String() != "first-" || tx.responseEOS) {
+			t.Error("first response bytes did not arrive before response EOS")
+		}
+		_, _ = w.Write([]byte("second"))
+	})
 }
