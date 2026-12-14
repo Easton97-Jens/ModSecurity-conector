@@ -125,7 +125,14 @@ ModSecurity-Regelsatz konfiguriert. Finales
 <code>ProcessPartial</code>-Verhalten bleibt für akzeptierte Engine-Chunks
 absichtlich nicht fatal.
 
-Für lokale HTTP-200-Antworten im Safe- oder Strict-Modus kann der Connector
+Mit `modsecurity_phase4_streaming_only on;` in `http`, `server` oder
+`location` gehen freigegebene Antwort-Header nach P3 weiter, ohne auf P4 zu
+warten. Das gilt auch für kleine lokale Antworten. Die geerbte Einstellung
+ist standardmäßig `off`; ein ausdrückliches `off` im Kind stellt das
+bisherige Verhalten wieder her. Anfrageprüfung und P4-Modus bleiben gleich.
+
+Für lokale HTTP-200-Antworten im Safe- oder Strict-Modus kann der Connector bei
+deaktivierter Einstellung
 die Header bis zur ersten Body-Chain zurückhalten. Ein bekannter positiver
 Content-Length bis 64 KiB, eine vollständige Chain mit passender Länge und
 EOS der Hauptanfrage erlauben die P4-Entscheidung vor der Ausgabe. Bei Deny

@@ -810,6 +810,7 @@ ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
         r->headers_out.status == NGX_HTTP_OK &&
         r->headers_out.content_length_n > 0 &&
         r->headers_out.content_length_n <= 65536 && mcf != NULL &&
+        !mcf->phase4_streaming_only &&
         mcf->phase4_mode != MSCONNECTOR_PHASE4_MODE_OFF) {
         ctx->response_headers_pending = 1;
         return NGX_OK;
