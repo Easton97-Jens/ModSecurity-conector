@@ -117,7 +117,11 @@ stream. `response_body_buffered`, `phase4`, and
 SPOE/SPOP path until it wires a native HTX/filter response-chunk adapter. The
 checked-in HTX route has isolated real-host P1–P4 transport evidence, including
 canonical P1/P3 precommit replies, and is selected by the separate
-full-lifecycle profile. The one-block P2 probe returns a client 403 and records
+full-lifecycle profile. (2026-12-14 update: the `safe`/`strict`/`all` HTX
+bundles now pair `option http-buffer-request` with
+`request-body-mode buffered` per the request-body hold policy;
+backend-receipt evidence for a Phase 2 deny with fixed-length and chunked
+bodies is the open gate.) The one-block P2 probe returns a client 403 and records
 zero or one observed upstream requests without proving their ordering; it does
 not establish incremental forwarding. P4 Safe records `log_only`; Strict remains
 `NOT EXECUTED`. None of these results promote the SPOP capabilities.

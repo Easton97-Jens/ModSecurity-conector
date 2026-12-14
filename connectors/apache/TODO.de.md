@@ -5,6 +5,16 @@
 Status: natives Apache-Modul; kanonisches Capability-Manifest vorhanden
 Kanonischer No-CRS-Status: `supported_not_verified` / `NOT EXECUTED`
 
+
+## Request-Body-Hold-Richtlinienstatus (14.12.2026)
+
+Die Request-Body-Hold-Richtlinie verlangt das Pre-Forward-Verdict-Gate, bevor
+Apache-Blocking-Profile sie erfüllen. Das Gate existiert nur als Design in
+`docs/connectors/apache-phase-gate-plan.de.md`; seine Implementierung und
+Host-Verifikation ist die offene Connector-Lücke. Bis dahin erreichen
+inspizierte Request-Buckets den konsumierenden Handler vor dem
+Phase-2-Urteil.
+
 Der Framework-Katalog und die Integrationsanleitung befinden sich in
 `modules/ModSecurity-test-Framework/docs/catalog-and-cases.md` und
 `modules/ModSecurity-test-Framework/docs/connector-integration.md`.

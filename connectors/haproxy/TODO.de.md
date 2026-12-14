@@ -131,7 +131,11 @@ Latenz ist. `response_body_buffered`, `phase4` und
 `not_implemented`, bis er einen nativen HTX-/Filter-Response-Chunk-Adapter
 verdrahtet. Die eingecheckte HTX-Route besitzt isolierte Echt-Host-P1-bis-P4-
 Transport-Evidence einschließlich kanonischer P1-/P3-Precommit-Replies und ist
-über das separate Full-Lifecycle-Profil ausgewählt. Der Ein-Block-P2-Probe
+über das separate Full-Lifecycle-Profil ausgewählt. (Update 14.12.2026: Die
+HTX-Bündel `safe`/`strict`/`all` koppeln jetzt `option http-buffer-request`
+an `request-body-mode buffered` gemäß der Request-Body-Hold-Richtlinie;
+Backend-Receipt-Evidence für ein Phase-2-Deny mit Fixed-Length- und
+Chunked-Body ist das offene Tor.) Der Ein-Block-P2-Probe
 liefert dem Client eine 403 und zeichnet null oder einen beobachteten
 Upstream-Request auf, ohne dessen Reihenfolge zu beweisen; er belegt kein
 inkrementelles Forwarding. P4 Safe zeichnet `log_only` auf; Strict bleibt

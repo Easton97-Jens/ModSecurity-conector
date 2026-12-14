@@ -81,6 +81,10 @@ Global gate definitions are consolidated in
       buffered path.
 - [ ] Fresh real-host P2 allow/deny and over-limit evidence promotes the
       configured P2 capability.
+      (2026-12-14: the blocking `native-uds` bundles select the experimental
+      pre-upstream Phase 2 hold via an absolute private
+      `requestHoldDirectory`; the fresh host evidence must cover the hold
+      path and record backend receipt.)
 - [x] Upstream response headers and bodies are recorded as
       `unsupported_by_host_model` for `forwardAuth`.
 - [ ] `make no-crs-baseline-traefik` produces current canonical evidence.

@@ -50,6 +50,11 @@ Global gate definitions are consolidated in
       cancellation cleanup.
 - [x] Non-`BUFFERED` `STREAMED` request/response Envoy template and external
       materializer added.
+      (2026-12-14 update: per the request-body hold policy the built-in
+      template and the `safe`/`strict`/`all` bundles default to
+      `EXT_PROC_REQUEST_BODY_MODE=BUFFERED` with `request_body_mode=buffered`
+      in the runtime config; `STREAMED` remains the explicit non-blocking
+      opt-out. See `docs/connectors/request-body-hold-policy.md`.)
 - [x] Source/unit and tagged CGo tests cover chunks, EOS, cancellation,
       pre-response decisions, response commit ordering, and the conservative
       late-action result.
@@ -92,6 +97,10 @@ Global gate definitions are consolidated in
 - [ ] PASS/FAIL/BLOCKED counts documented
 - [ ] Request-body delivery is exercised before Phase 2 is promoted beyond
       `configured_not_exercised`.
+      (2026-12-14: the pinned Framework harness accepts
+      `ENVOY_EXT_PROC_REQUEST_BODY_MODE=BUFFERED` and runs a Phase 2 deny
+      receipt probe whose upstream marker must stay absent; a buffered host
+      run with that probe is the required evidence.)
 - [ ] `make no-crs-baseline-envoy` produces current canonical evidence.
 - [ ] `make evidence-check-envoy` validates the result without treating the
       unsupported upstream response phases as failures or PASS.

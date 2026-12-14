@@ -87,6 +87,10 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
       gepufferten Pfad nicht beschreiben.
 - [ ] Frische echte Host-Evidence für P2-Allow/Denial und Übergrößen promotet
       die konfigurierte P2-Fähigkeit.
+      (14.12.2026: Die Blocking-Bündel `native-uds` wählen den
+      experimentellen Pre-Upstream-Phase-2-Hold über ein absolutes privates
+      `requestHoldDirectory`; die frische Host-Evidence muss den Hold-Pfad
+      abdecken und den Backend-Eingang aufzeichnen.)
 - [x] Upstream-Response-Headers und -Bodies für `forwardAuth` als
       `unsupported_by_host_model` aufgezeichnet.
 - [ ] `make no-crs-baseline-traefik` erzeugt aktuelle kanonische Evidence.

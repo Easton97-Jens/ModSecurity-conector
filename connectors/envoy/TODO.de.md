@@ -55,6 +55,12 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
       Cancellation-Cleanup hinzugefügt.
 - [x] Nicht-`BUFFERED`-`STREAMED`-Request-/Response-Envoy-Template und
       externer Materializer hinzugefügt.
+      (Update 14.12.2026: Gemäß der Request-Body-Hold-Richtlinie defaulten
+      die eingebaute Vorlage und die Bündel `safe`/`strict`/`all` auf
+      `EXT_PROC_REQUEST_BODY_MODE=BUFFERED` mit `request_body_mode=buffered`
+      in der Runtime-Config; `STREAMED` bleibt der ausdrückliche
+      nicht-blockierende Ausstieg. Siehe
+      `docs/connectors/request-body-hold-policy.de.md`.)
 - [x] Source-/Unit- und getaggte CGo-Tests decken Chunks, EOS, Cancellation,
       Entscheidungen vor der Response, Response-Commit-Reihenfolge und das
       konservative Late-Action-Ergebnis ab.
@@ -103,6 +109,11 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
 - [ ] PASS/FAIL/BLOCKED-Zählungen dokumentiert
 - [ ] Request-Body-Delivery wird ausgeübt, bevor Phase 2 über
       `configured_not_exercised` hinaus hochgestuft wird.
+      (14.12.2026: Die gepinnte Framework-Harness akzeptiert
+      `ENVOY_EXT_PROC_REQUEST_BODY_MODE=BUFFERED` und führt eine
+      Phase-2-Deny-Receipt-Probe aus, deren Upstream-Marker abwesend bleiben
+      muss; ein gepufferter Host-Lauf mit dieser Probe ist die geforderte
+      Evidence.)
 - [ ] `make no-crs-baseline-envoy` erzeugt aktuelle kanonische Evidence.
 - [ ] `make evidence-check-envoy` validiert das Ergebnis, ohne die nicht
       unterstützten Upstream-Response-Phasen als FAIL oder PASS zu behandeln.

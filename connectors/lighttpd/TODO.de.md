@@ -50,6 +50,9 @@ Transfer-Framing bereitstellt.
 - [ ] Request-Body-Truncation-Metadata bewahren und testen.
 - [ ] Ausgewählte Phase-2-Request-Body-Artefakte für den gepatchten Pfad
       ausführen und aufbewahren.
+      (14.12.2026: Beide ausgewählten Routen halten den Body bereits bis zum
+      Phase-2-Urteil gemäß der Request-Body-Hold-Richtlinie; das offene Tor
+      ist die Backend-Receipt-Evidence für ein Phase-2-Deny.)
 - [x] Framework-synchronisierter Source-Patch definiert einen begrenzten HTTP/1.1-
       Identity-Entity-Body-/EOS-Hook vor dem Transfer-Framing. Er liefert
       geliehene Ranges, monotone Offsets und genau ein EOS; Socket-Short-

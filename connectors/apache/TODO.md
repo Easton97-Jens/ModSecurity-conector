@@ -5,6 +5,15 @@
 Status: native Apache module; canonical capability manifest present
 Canonical No-CRS status: `supported_not_verified` / `NOT EXECUTED`
 
+
+## Request-body hold policy status (2026-12-14)
+
+The request-body hold policy requires the pre-forward verdict gate before
+Apache blocking profiles satisfy it. The gate exists as design only in
+`docs/connectors/apache-phase-gate-plan.md`; implementing and host-verifying
+it is the open connector gap. Until then, inspected request buckets reach
+the consuming handler before the Phase 2 verdict.
+
 Framework catalog and integration guidance is in
 `modules/ModSecurity-test-Framework/docs/catalog-and-cases.md` and
 `modules/ModSecurity-test-Framework/docs/connector-integration.md`.

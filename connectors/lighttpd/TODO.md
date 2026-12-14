@@ -45,6 +45,9 @@ entity-response ranges before transfer framing.
       it remains non-promoted and does not establish body or Phase-4 evidence.
 - [ ] Preserve and test request-body truncation metadata.
 - [ ] Run and retain selected Phase-2 request-body artifacts for the patched path.
+      (2026-12-14: both selected routes already hold the body until the
+      Phase 2 verdict per the request-body hold policy; the open gate is the
+      backend-receipt evidence for a Phase 2 deny.)
 - [x] Framework-synchronized source patch defines a bounded HTTP/1.1 identity
       entity-body/EOS hook before transfer framing. It supplies borrowed ranges,
       monotonic offsets, and one EOS; socket short-write/EAGAIN retries occur
