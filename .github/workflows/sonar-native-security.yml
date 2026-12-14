@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected_framework=07e233d3a5ca555845e28dca8ef43596d1c8412a
+          expected_framework=148f300c359b4de2200983257bbd879a965b1703
           declared_framework=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
           actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
           test "$declared_framework" = "$expected_framework"
@@ -66,9 +66,9 @@ jobs:
           EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
         run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
       - name: Validate the pinned Framework and explicit connector context
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@07e233d3a5ca555845e28dca8ef43596d1c8412a
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@148f300c359b4de2200983257bbd879a965b1703
         with:
-          framework-revision: 07e233d3a5ca555845e28dca8ef43596d1c8412a
+          framework-revision: 148f300c359b4de2200983257bbd879a965b1703
       - name: Install canonical SDK build prerequisites
         run: |
           set -euo pipefail
@@ -148,7 +148,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected_framework=07e233d3a5ca555845e28dca8ef43596d1c8412a
+          expected_framework=148f300c359b4de2200983257bbd879a965b1703
           declared_framework=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
           actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
           test "$declared_framework" = "$expected_framework"
@@ -165,9 +165,9 @@ jobs:
           EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
         run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
       - name: Validate the pinned Framework and explicit connector context
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@07e233d3a5ca555845e28dca8ef43596d1c8412a
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@148f300c359b4de2200983257bbd879a965b1703
         with:
-          framework-revision: 07e233d3a5ca555845e28dca8ef43596d1c8412a
+          framework-revision: 148f300c359b4de2200983257bbd879a965b1703
       - name: Set up canonical Go for native CGo producers
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
