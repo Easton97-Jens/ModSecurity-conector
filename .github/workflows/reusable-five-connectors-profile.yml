@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@66fc0fc7c804dac8652a70917509a55c1fbbf1dd
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@6573c7da720034481d66607ab3f301cd2b52d678
         with:
-          framework-revision: 66fc0fc7c804dac8652a70917509a55c1fbbf1dd
+          framework-revision: 6573c7da720034481d66607ab3f301cd2b52d678
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@66fc0fc7c804dac8652a70917509a55c1fbbf1dd
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@6573c7da720034481d66607ab3f301cd2b52d678
         with:
-          framework-revision: 66fc0fc7c804dac8652a70917509a55c1fbbf1dd
+          framework-revision: 6573c7da720034481d66607ab3f301cd2b52d678
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@66fc0fc7c804dac8652a70917509a55c1fbbf1dd
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@6573c7da720034481d66607ab3f301cd2b52d678
         with:
-          framework-revision: 66fc0fc7c804dac8652a70917509a55c1fbbf1dd
+          framework-revision: 6573c7da720034481d66607ab3f301cd2b52d678
