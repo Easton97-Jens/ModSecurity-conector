@@ -28,12 +28,10 @@ static void ordered_release(void) {
 static void rejected_verdicts(void) {
     const enum msconnector_phase phases[] = {P1, P2, P3};
     msconnector_phase_release gate;
-    unsigned int reject;
-    unsigned int phase;
 
-    for (reject = 0U; reject < 3U; ++reject) {
+    for (unsigned int reject = 0U; reject < 3U; ++reject) {
         msconnector_phase_release_init(&gate);
-        for (phase = 0U; phase < reject; ++phase) {
+        for (unsigned int phase = 0U; phase < reject; ++phase) {
             assert(msconnector_phase_release_record(&gate, phases[phase], 1));
         }
         assert(!msconnector_phase_release_record(&gate, phases[reject], 0));
