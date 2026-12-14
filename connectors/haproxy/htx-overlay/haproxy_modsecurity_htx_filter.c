@@ -2048,7 +2048,81 @@ static int haproxy_modsecurity_htx_handle_response_headers(
 
 static int haproxy_modsecurity_htx_finish_request(
     struct stream *s, struct filter *filter, struct http_msg *msg,
-    struct haproxy_modsecurity_htx_filter_context *ctx);
+    struct haproxy_modsecurity_htx_filter_context *ctx)
+{
+    haproxy_modsecurity_decision decision;
+
+    unregister_data_filter(s, msg->chn, filter);
+    if (ctx->request.finished) {
+        if (!ctx->lifecycle.disabled) {
+            haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+                "duplicate request body eos");
+        }
+        return 1;
+    }
+    ctx->request.finished = 1;
+    if (ctx->companion.mode) {
+        /* The SPOP owner has already evaluated and handed off P1/P2.  This
+         * local EOS only establishes the HTX-side ordering precondition for
+         * CLAIM/P3; it must not synthesize a second engine phase. */
+        if (!ctx->request.headers_seen) {
+            haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+                "response-companion request body eos without request phase");
+        }
+        return 1;
+    }
+    if (ctx->lifecycle.disabled) {
+        return 1;
+    }
+    if (!ctx->request.headers_seen || !ctx->transaction) {
+        haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+            "request body eos without request phase");
+        return 1;
+    }
+    if (haproxy_modsecurity_transaction_finish_request_body(
+            ctx->transaction, &decision) != 0) {
+        ctx->lifecycle.error = decision;
+        haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+            "request body eos");
+        return 1;
+    }
+    if (ctx->config->require_complete_request && !decision.disruptive) {
+        msconnector_event event;
+        msconnector_error error = {0};
+
+        if (!haproxy_modsecurity_transaction_request_body_event(
+                ctx->transaction, &event, &error) ||
+            event.flags.body_truncated ||
+            event.body.bytes_inspected != ctx->request.payload_bytes_seen ||
+            event.body.bytes_seen != ctx->request.payload_bytes_seen) {
+            haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+                "buffered request was not fully retained by the engine");
+            return 1;
+        }
+    }
+    haproxy_modsecurity_htx_report_decision("request-body", ctx, &decision);
+    if (ctx->lifecycle.fail_closed) {
+        haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx, "request event sink");
+        return 1;
+    }
+    if (decision.disruptive) {
+        /* P2 can be reached after HAProxy has borrowed a current DATA slice,
+         * but before P3 it still has a valid local reply path.  Scheduler
+         * timing yields zero-or-one dispatch observations; it is not
+         * incremental-request-forwarding evidence.  Once P3 has started, a
+         * body decision cannot be converted into a fabricated HTTP reply and
+         * must instead terminate the stream. */
+        if (!ctx->response.headers_seen) {
+            (void)haproxy_modsecurity_htx_apply_precommit_decision_or_fail_closed(s, ctx,
+                &decision, "request-body disruptive decision");
+        } else {
+            haproxy_modsecurity_htx_fail_closed_postcommit(s, ctx,
+                "request-body disruptive decision after response phase");
+        }
+        return 1;
+    }
+    return 1;
+}
 
 static void haproxy_modsecurity_htx_evaluate_buffered_request(
     struct stream *s, struct filter *filter, struct http_msg *msg)
@@ -2215,84 +2289,6 @@ static int haproxy_modsecurity_htx_filter_http_payload(
     }
     return haproxy_modsecurity_htx_filter_response_payload(
         s, filter, msg, offset, len);
-}
-
-static int haproxy_modsecurity_htx_finish_request(
-    struct stream *s, struct filter *filter, struct http_msg *msg,
-    struct haproxy_modsecurity_htx_filter_context *ctx)
-{
-    haproxy_modsecurity_decision decision;
-
-    unregister_data_filter(s, msg->chn, filter);
-    if (ctx->request.finished) {
-        if (!ctx->lifecycle.disabled) {
-            haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
-                "duplicate request body eos");
-        }
-        return 1;
-    }
-    ctx->request.finished = 1;
-    if (ctx->companion.mode) {
-        /* The SPOP owner has already evaluated and handed off P1/P2.  This
-         * local EOS only establishes the HTX-side ordering precondition for
-         * CLAIM/P3; it must not synthesize a second engine phase. */
-        if (!ctx->request.headers_seen) {
-            haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
-                "response-companion request body eos without request phase");
-        }
-        return 1;
-    }
-    if (ctx->lifecycle.disabled) {
-        return 1;
-    }
-    if (!ctx->request.headers_seen || !ctx->transaction) {
-        haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
-            "request body eos without request phase");
-        return 1;
-    }
-    if (haproxy_modsecurity_transaction_finish_request_body(
-            ctx->transaction, &decision) != 0) {
-        ctx->lifecycle.error = decision;
-        haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
-            "request body eos");
-        return 1;
-    }
-    if (ctx->config->require_complete_request && !decision.disruptive) {
-        msconnector_event event;
-        msconnector_error error = {0};
-
-        if (!haproxy_modsecurity_transaction_request_body_event(
-                ctx->transaction, &event, &error) ||
-            event.flags.body_truncated ||
-            event.body.bytes_inspected != ctx->request.payload_bytes_seen ||
-            event.body.bytes_seen != ctx->request.payload_bytes_seen) {
-            haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
-                "buffered request was not fully retained by the engine");
-            return 1;
-        }
-    }
-    haproxy_modsecurity_htx_report_decision("request-body", ctx, &decision);
-    if (ctx->lifecycle.fail_closed) {
-        haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx, "request event sink");
-        return 1;
-    }
-    if (decision.disruptive) {
-        /* P2 can be reached after HAProxy has borrowed a current DATA slice,
-         * but before P3 it still has a valid local reply path.  Scheduler
-         * timing yields zero-or-one dispatch observations; it is not
-         * incremental-request-forwarding evidence.  Once P3 has started, a
-         * body decision cannot be converted into a fabricated HTTP reply and
-         * must instead terminate the stream. */
-        if (!ctx->response.headers_seen) {
-            (void)haproxy_modsecurity_htx_apply_precommit_decision_or_fail_closed(s, ctx,
-                &decision, "request-body disruptive decision");
-        } else {
-            haproxy_modsecurity_htx_fail_closed_postcommit(s, ctx,
-                "request-body disruptive decision after response phase");
-        }
-        return 1;
-    }
-    return 1;
 }
 
 static int haproxy_modsecurity_htx_finish_response(
