@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261212-b9-runtime-modules |
 | Datum (UTC) | 2026-12-12 |
-| Basisrevision | `5de01ac998aed9419a5693b574d1495b8d518723` |
+| Basis-Revision | `5de01ac998aed9419a5693b574d1495b8d518723` |
 
 ## Motivation und Problemstellung
 
@@ -36,11 +36,11 @@ Die Hauptdatei behält die private Verzeichnisprüfung und die 21 gemeinsamen He
 
 Die gcc/clang-Kompilierung je Datei über alle neun Einheiten mit `-Wmissing-prototypes -Wshadow` erzeugte 18 warnfreie Objekte. `readelf` über das Original und die Modulobjekte zeigt identische default-sichtbare Symbole mit 37 versteckten gemeinsamen Namen. `MODE=all common/tests/run-unit-tests.sh` besteht plain und ASan (SPOP 77 Fälle, Traefik 60 Fälle); `run-runtime-concurrency.sh` besteht inkl. TSan ohne Data Race. HAProxy-SPOA, das Lighttpd-Modul und der Stock-Sidecar, beide Envoy-Binaries und beide Traefik-Binaries bauen ohne Warnungen, und `nm -D` des gebauten Lighttpd-Moduls zeigt keinen gemeinsamen Namensexport. Die Framework-Suite liefert gegen beide Parent-Layouts byteidentische Ergebnisse (44/87 Dateien mit denselben Umgebungsfehlern). Nachweise unter `/var/tmp/codex/ModSecurity-conector/runs/b9rt` (Run-ID `b9rt`).
 
-## Sicherheitswirkung
+## Security-Auswirkung
 
 Keine zur Laufzeit: dieselben Funktionen in derselben Reihenfolge. Versteckte Sichtbarkeit entfernt die gemeinsamen Funktionen aus den dynamischen Symboltabellen der Connectoren und verengt damit die aufrufbare Oberfläche ausgelieferter Artefakte. Ein defektes Splitting scheitert abweisend im Framework-Leser und in den Parent-Builds.
 
-## Runtime-Evidenz
+## Runtime-Evidence
 
 Die Common-Unit-, Concurrency- und TSan-Läufe und die sechs oben genannten Connector-Builds sind die Runtime-Evidenz dieser Änderung. Ein Host-Laufzeitlauf fand nicht statt; Builds und Suiten decken das kompilierte Verhalten ab. Rohprotokolle unter `/var/tmp/codex/ModSecurity-conector/runs/b9rt` (unit, conc, build-*, sym-*, obj/).
 
@@ -52,7 +52,7 @@ Der versiegelte Traefik-i12-Capture-Vertrag und der Envoy-i12-Inventar-Pin pinne
 
 Die Modulliste in der Hauptdatei ist die einzige Quelle der Build-Reihenfolge; der Framework-Leser scheitert bei jeder Abweichung, sodass ein künftiges Modul, das die Liste überspringt, in der CI auffällt. Die oben genannten Capture- und Inventar-Pins bleiben bis zu ihrem Regenerierungslauf driftend.
 
-## Nicht ausgeführte Prüfungen und Begründung
+## Nicht ausgeführte Prüfungen mit Begründung
 
 Die SonarQube-Cloud-Native-Erfassung läuft in der CI dieses PRs mit dem Modul-Layout und wird lokal nicht doppelt ausgeführt. Host-Laufzeitläufe mit lighttpd oder HAProxy wurden nicht ausgeführt; die Builds und die Common-Suiten decken das kompilierte Verhalten ab.
 
