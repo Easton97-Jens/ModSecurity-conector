@@ -230,3 +230,10 @@ an actual end-of-message and fails closed on incomplete input rather than
 releasing it. Requests must fit the host buffer including HTX overhead.
 This is not a disk-spooling mode for large uploads. P3 still evaluates
 before response commit, and P4 still inspects the streamed response.
+
+The gate rejects a native retained byte count shorter than the received body
+(including `ProcessPartial`). Retention does not prove that the configured
+rules actually inspect or enforce the body. Use only a verified blocking
+ruleset with `SecRuleEngine On`, `SecRequestBodyAccess On`, and
+`SecRequestBodyLimitAction Reject`; rules must not switch off inspection
+or enforcement at runtime. Off and DetectionOnly are not blocking profiles.

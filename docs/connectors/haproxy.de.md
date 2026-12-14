@@ -247,3 +247,11 @@ ein tatsächliches Nachrichtenende und gibt unvollständige Anfragen nicht
 weiter. Anfragen müssen einschließlich HTX-Overhead in den Host-Puffer
 passen. Große Uploads werden nicht auf die Festplatte ausgelagert. P3
 entscheidet weiter vor der Antwortfreigabe, P4 prüft beim Streamen.
+
+Der Filter lehnt ab, wenn die Engine kürzer puffert als der Host empfängt
+(auch bei `ProcessPartial`). Die Bytezahl belegt nicht, dass die Regeln
+den Body tatsächlich prüfen oder blockieren. Nur einen geprüften Blocking-
+Regelsatz mit `SecRuleEngine On`, `SecRequestBodyAccess On` und
+`SecRequestBodyLimitAction Reject` verwenden. Regeln dürfen Prüfung oder
+Blocking nicht zur Laufzeit deaktivieren. Off und DetectionOnly sind keine
+Blocking-Profile.

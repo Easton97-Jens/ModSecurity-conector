@@ -2257,6 +2257,20 @@ static int haproxy_modsecurity_htx_finish_request(
             "request body eos");
         return 1;
     }
+    if (ctx->config->require_complete_request && !decision.disruptive) {
+        msconnector_event event;
+        msconnector_error error = {0};
+
+        if (!haproxy_modsecurity_transaction_request_body_event(
+                ctx->transaction, &event, &error) ||
+            event.flags.body_truncated ||
+            event.body.bytes_inspected != ctx->request.payload_bytes_seen ||
+            event.body.bytes_seen != ctx->request.payload_bytes_seen) {
+            haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+                "buffered request was not fully retained by the engine");
+            return 1;
+        }
+    }
     haproxy_modsecurity_htx_report_decision("request-body", ctx, &decision);
     if (ctx->lifecycle.fail_closed) {
         haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx, "request event sink");
