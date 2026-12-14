@@ -2128,7 +2128,7 @@ static void haproxy_modsecurity_htx_evaluate_buffered_request(
     struct stream *s, struct filter *filter, struct http_msg *msg)
 {
     struct haproxy_modsecurity_htx_filter_context *ctx = filter->ctx;
-    struct htx *htx = htxbuf(&msg->chn->buf);
+    const struct htx *htx = htxbuf(&msg->chn->buf);
 
     /* A full channel may release HAProxy's wait analyser before EOS.
      * EOM, not the wait analyser's result, is the admission condition. */
@@ -2615,6 +2615,25 @@ static int parse_phase4_option(
     return HAPROXY_MODSECURITY_HTX_PARSE_HANDLED;
 }
 
+static int parse_request_body_mode_option(
+    struct haproxy_modsecurity_htx_filter_config *config,
+    char **args, int pos, char **err, int base, int *seen)
+{
+    if (strcmp(args[pos], "request-body-mode") != 0) {
+        return HAPROXY_MODSECURITY_HTX_PARSE_UNHANDLED;
+    }
+    if (*seen || args[pos + 1] == NULL ||
+        (strcmp(args[pos + 1], "buffered") != 0 &&
+         strcmp(args[pos + 1], "streamed") != 0)) {
+        memprintf(err, "%s: request-body-mode requires a single buffered or streamed value",
+            args[base]);
+        return HAPROXY_MODSECURITY_HTX_PARSE_ERROR;
+    }
+    *seen = 1;
+    config->require_complete_request = strcmp(args[pos + 1], "buffered") == 0;
+    return HAPROXY_MODSECURITY_HTX_PARSE_HANDLED;
+}
+
 static int haproxy_modsecurity_htx_filter_parse(
     char **args, int *cur_arg, struct proxy *px, struct flt_conf *fconf,
     char **err, void *private)
@@ -2635,23 +2654,12 @@ static int haproxy_modsecurity_htx_filter_parse(
     msconnector_config_apply_defaults(&config->common_config);
     pos = *cur_arg + 1;
     while (args[pos] != NULL && args[pos][0] != '\0') {
-        int handled;
+        int handled = parse_request_body_mode_option(config, args, pos, err,
+            *cur_arg, &request_body_mode_set);
 
-        if (strcmp(args[pos], "request-body-mode") == 0) {
-            if (request_body_mode_set || args[pos + 1] == NULL ||
-                (strcmp(args[pos + 1], "buffered") != 0 &&
-                 strcmp(args[pos + 1], "streamed") != 0)) {
-                memprintf(err, "%s: request-body-mode requires a single buffered or streamed value",
-                    args[*cur_arg]);
-                haproxy_modsecurity_htx_filter_config_destroy(config);
-                return -1;
-            }
-            request_body_mode_set = 1;
-            config->require_complete_request = strcmp(args[pos + 1], "buffered") == 0;
-            pos += 2;
-            continue;
+        if (handled == HAPROXY_MODSECURITY_HTX_PARSE_UNHANDLED) {
+            handled = parse_events_option(config, args, pos, err);
         }
-        handled = parse_events_option(config, args, pos, err);
         if (handled == HAPROXY_MODSECURITY_HTX_PARSE_UNHANDLED) {
             handled = parse_owned_path_option(config, args, pos, err, *cur_arg, 0);
         }
