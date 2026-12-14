@@ -43,13 +43,18 @@ Events; es besitzt weder Traefik-Objekte noch Commit-Semantik.
 
 ### Request-Body vor dem Phase-2-Urteil
 
-Im Standard-Streaming-Modus wird jeder inspizierte Chunk an den Reverse-Proxy
-weitergeleitet, bevor das P2-Urteil fällt, das beim Erreichen von EOF trifft;
-mit Chunked-Bodies, oder mit einem vom letzten Chunk getrennten EOF, kann der
-Upstream also den vollständigen Body zuerst erhalten. Der experimentelle
-[opt-in pre-upstream Phase 2 hold](../../connectors/traefik/native_middleware/README.de.md)
-spoolt die inspizierten Bytes und spielt sie erst nach einem P2-Allow zurück;
-Protokoll-Upgrades und CONNECT werden nicht unterstützt.
+Gemäß der [Request-Body-Hold-Richtlinie](request-body-hold-policy.de.md)
+wählen die Blocking-Bündel den experimentellen
+[Pre-Upstream-Phase-2-Hold](../../connectors/traefik/native_middleware/README.de.md)
+als Default: Die Middleware spoolt die inspizierten Bytes
+(<code>requestHoldDirectory</code>) und spielt sie erst nach einem
+P2-Allow zurück, ein P2-Deny lässt das Backend also mit null Body-Bytes
+zurück. Protokoll-Upgrades und CONNECT werden nicht unterstützt. Ohne
+die Hold-Einstellung — die <code>off</code>- und DetectionOnly-Betriebsformen —
+wird jeder inspizierte Chunk an den Reverse-Proxy weitergeleitet, bevor das
+P2-Urteil fällt, das beim Erreichen von EOF trifft; mit Chunked-Bodies, oder
+mit einem vom letzten Chunk getrennten EOF, kann der Upstream also den
+vollständigen Body zuerst erhalten.
 
 Nichtterminale Informationsantworten (100--199 außer 101) werden weitergeleitet,
 ohne Request-EOS/P2, finales P3 oder den finalen Headers-sent-/Commit-Zustand zu

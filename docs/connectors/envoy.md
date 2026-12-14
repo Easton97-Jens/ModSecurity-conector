@@ -39,16 +39,20 @@ limits, decision/event data, and engine-facing helpers.
 
 ### Request body before the Phase 2 verdict
 
-With the selected <code>STREAMED</code> body mode the ext_proc service
-answers every request-body message except the last with
-<code>CONTINUE</code>, so the upstream receives everything except the
-final chunk before the P2 verdict. The opt-in buffered inspection mode
-renders the built-in template with
-<code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code> and writes
-<code>envoy-ext-proc.request-buffered.yaml</code>; Envoy then buffers the
-complete request body before the service sees it. Envoy may reject an
-oversized buffered body, and the buffered mode is evidence-scoped, not a
-default. See the [Envoy source guide](../../connectors/envoy/README.md).
+Per the [request-body hold policy](request-body-hold-policy.md), blocking
+profiles hold the complete request body until the P2 verdict: the built-in
+template and the <code>safe</code>/<code>strict</code>/<code>all</code>
+bundles select Envoy's buffered request-body mode
+(<code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code>, rendered as
+<code>envoy-ext-proc.request-buffered.yaml</code>), so Envoy buffers the
+complete request body before the service sees it and the upstream receives
+zero body bytes on a P2 deny. Envoy may reject an oversized buffered body.
+Set <code>EXT_PROC_REQUEST_BODY_MODE=STREAMED</code> only for non-blocking
+deployments (<code>off</code>, DetectionOnly): with the <code>STREAMED</code>
+body mode the ext_proc service answers every request-body message except
+the last with <code>CONTINUE</code>, so the upstream receives everything
+except the final chunk before the P2 verdict.
+See the [Envoy source guide](../../connectors/envoy/README.md).
 
 ## Build
 

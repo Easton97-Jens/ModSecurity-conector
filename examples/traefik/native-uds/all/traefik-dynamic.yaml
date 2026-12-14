@@ -20,6 +20,7 @@ http:
           phase4Mode: strict
           engineMode: uds
           engineSocketPath: /run/traefik-msconnector/engine.sock
+          requestHoldDirectory: /run/traefik-msconnector/request-hold
   services:
     app:
       loadBalancer:

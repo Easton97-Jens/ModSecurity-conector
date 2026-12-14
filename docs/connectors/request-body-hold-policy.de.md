@@ -34,9 +34,9 @@ Acceptance-Evidenz, die eine Route dorthin befördert.
 | NGINX nativ | Access-Phase liest den vollständigen Body vor dem Upstream-Dispatch | Hält bereits | Keine für HTTP/1.1; HTTP/2-Streaming ist nicht implementiert und bleibt außerhalb des Claims |
 | lighttpd Stock-Sidecar | Sidecar spoolt den Body privat, Replay nach P2-Allow | Hält bereits | Dokumentierte RST-Zustell-Lücke bleibt offen |
 | lighttpd gepatcht | Host hält die Request-Queue bis natives P2 abgeschlossen ist | Hält bereits | Keine über die bestehenden Evidence-Grenzen hinaus |
-| HAProxy HTX | <code>option http-buffer-request</code> plus <code>request-body-mode buffered</code> | Opt-in; Default ist Streaming | Blocking-Profile müssen den gepufferten Modus wählen; Beispiele, Checks und Acceptance-Evidenz folgen |
-| Envoy ext_proc | Rendern mit <code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code> | Opt-in; Default ist <code>STREAMED</code> | Blocking-Profile müssen den gepufferten Modus wählen; Default-Umstellung und Host-Evidenz folgen |
-| Traefik nativ UDS | Request-Hold mit privatem Spool | Experimentelles Opt-in; Default ist Streaming | Blocking-Profile müssen auf den Hold als Default umstellen; Upgrades/CONNECT bleiben im Hold-Modus nicht unterstützt |
+| HAProxy HTX | <code>option http-buffer-request</code> plus <code>request-body-mode buffered</code> | Von den Blocking-Beispielbündeln (`safe`, `strict`, `all`) gewählt; Streaming bleibt für `off`/DetectionOnly und die SPOP-Route | Backend-Receipt- und Chunked-Body-Acceptance-Evidenz folgt |
+| Envoy ext_proc | Rendern mit <code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code> | Eingebaute Vorlage und Blocking-Bündel defaulten auf gepuffert; Streaming bleibt für `off`/DetectionOnly | Gepufferter Host-Lauf mit Receipt-Probe; Chunked-Body-Fall folgt |
+| Traefik nativ UDS | Request-Hold mit privatem Spool (<code>requestHoldDirectory</code>) | Von den Blocking-Beispielbündeln gewählt; Streaming bleibt für `off`/DetectionOnly | Backend-Receipt- und Chunked-Body-Acceptance-Evidenz folgt; Host-Validierung des Hold steht aus |
 | Apache nativ | Pre-Forward-Verdict-Gate | Nur Design, nicht ausgeführt | Gate-Implementierung und Host-Acceptance erforderlich; bis dahin erfüllt Apache diese Richtlinie nicht |
 
 ## Acceptance-Evidenz je Route

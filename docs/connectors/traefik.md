@@ -41,13 +41,18 @@ objects or commit semantics.
 
 ### Request body before the Phase 2 verdict
 
-In the default streaming mode every inspected chunk is forwarded to the
-reverse proxy before the P2 verdict, which falls when the request reaches
-EOF; with chunked bodies, or an EOF separated from the last chunk, the
-upstream can therefore receive the complete body first. The experimental
-[opt-in pre-upstream Phase 2 hold](../../connectors/traefik/native_middleware/README.md)
-spools inspected bytes and replays them only after a P2 allow; it does
-not support protocol upgrades or CONNECT.
+Per the [request-body hold policy](request-body-hold-policy.md), the
+blocking bundles select the experimental
+[pre-upstream Phase 2 hold](../../connectors/traefik/native_middleware/README.md)
+by default: the middleware spools inspected bytes
+(<code>requestHoldDirectory</code>) and replays them only after a P2
+allow, so a P2 deny leaves the upstream with zero body bytes. It does
+not support protocol upgrades or CONNECT. Without the hold setting —
+the <code>off</code> and DetectionOnly deployments — every inspected
+chunk is forwarded to the reverse proxy before the P2 verdict, which
+falls when the request reaches EOF; with chunked bodies, or an EOF
+separated from the last chunk, the upstream can therefore receive the
+complete body first.
 
 Nonterminal informational responses (100--199 except 101) are forwarded without
 consuming request EOS/P2, final P3, or the final headers-sent/commit state.

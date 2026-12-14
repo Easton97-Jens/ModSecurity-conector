@@ -40,15 +40,21 @@ Mappingverträge, Limits, Decision-/Eventdaten und Engine-nahe Helfer.
 
 ### Request-Body vor dem Phase-2-Urteil
 
-Im ausgewählten <code>STREAMED</code>-Body-Modus beantwortet der ext_proc-Service
-jede Request-Body-Nachricht außer der letzten mit <code>CONTINUE</code>; der
-Upstream erhält also alles außer dem letzten Chunk vor dem P2-Urteil. Der
-Opt-in-Modus der gepufferten Inspektion rendert die eingebaute Vorlage mit
-<code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code> und schreibt
-<code>envoy-ext-proc.request-buffered.yaml</code>; Envoy puffert dann den
-vollständigen Request-Body, bevor der Service ihn sieht. Envoy kann einen
-übermäßig großen gepufferten Body ablehnen, und der gepufferte Modus ist
-evidence-scoped, kein Standard. Siehe den
+Gemäß der [Request-Body-Hold-Richtlinie](request-body-hold-policy.de.md)
+halten Blocking-Profile den vollständigen Request-Body bis zum
+P2-Urteil: Die eingebaute Vorlage und die
+<code>safe</code>/<code>strict</code>/<code>all</code>-Bündel wählen den
+gepufferten Request-Body-Modus von Envoy
+(<code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code>, gerendert als
+<code>envoy-ext-proc.request-buffered.yaml</code>); Envoy puffert damit den
+vollständigen Request-Body, bevor der Service ihn sieht, und ein P2-Deny
+lässt das Backend mit null Body-Bytes zurück. Envoy kann einen übermäßig
+großen gepufferten Body ablehnen. <code>EXT_PROC_REQUEST_BODY_MODE=STREAMED</code>
+gibt es nur für nicht-blockierende Betriebsformen (<code>off</code>,
+DetectionOnly): Im <code>STREAMED</code>-Body-Modus beantwortet der
+ext_proc-Service jede Request-Body-Nachricht außer der letzten mit
+<code>CONTINUE</code>, der Upstream erhält also alles außer dem letzten
+Chunk vor dem P2-Urteil. Siehe den
 [Envoy-Source-Guide](../../connectors/envoy/README.de.md).
 
 ## Build
