@@ -502,6 +502,7 @@ struct ngx_http_modsecurity_conf_s {
      * synchronized into common_config for connector-neutral semantics. */
     ngx_http_complex_value_t  *transaction_id;
     ngx_uint_t                 phase4_mode;
+    ngx_flag_t                 phase4_streaming_only;
     /* NGX-specific post-return budget, in milliseconds; zero disables it. */
     ngx_uint_t                 engine_call_budget_ms;
     ngx_open_file_t           *phase4_log_file;
