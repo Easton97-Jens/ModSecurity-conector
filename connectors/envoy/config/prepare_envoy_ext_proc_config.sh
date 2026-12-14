@@ -9,7 +9,6 @@ REPO_ROOT=$(CDPATH= cd "$CONNECTOR_DIR/../.." && pwd)
 BUILD_ROOT=${BUILD_ROOT:-${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}/ModSecurity-conector-build}
 TEMPLATE=${TEMPLATE:-$SCRIPT_DIR/envoy-ext-proc-streaming.yaml.in}
 VERSION_LOCK=${VERSION_LOCK:-$SCRIPT_DIR/envoy-ext-proc-versions.env}
-OUTPUT_CONFIG=${OUTPUT_CONFIG:-$BUILD_ROOT/envoy-ext-proc/config/envoy-ext-proc.streaming.yaml}
 LISTEN_PORT=${LISTEN_PORT:-18080}
 UPSTREAM_PORT=${UPSTREAM_PORT:-18081}
 EXT_PROC_PORT=${EXT_PROC_PORT:-18083}
@@ -17,6 +16,16 @@ ADMIN_PORT=${ADMIN_PORT:-19001}
 TLS_CERTIFICATE=${TLS_CERTIFICATE:-}
 TLS_PRIVATE_KEY=${TLS_PRIVATE_KEY:-}
 DOWNSTREAM_PROTOCOL=${EXT_PROC_DOWNSTREAM_PROTOCOL:-http1}
+REQUEST_BODY_MODE=${EXT_PROC_REQUEST_BODY_MODE:-STREAMED}
+case "$REQUEST_BODY_MODE" in
+    STREAMED) config_variant=streaming ;;
+    BUFFERED) config_variant=request-buffered ;;
+    *)
+        echo "envoy_ext_proc_config: unsupported request body mode: $REQUEST_BODY_MODE" >&2
+        exit 2
+        ;;
+esac
+OUTPUT_CONFIG=${OUTPUT_CONFIG:-$BUILD_ROOT/envoy-ext-proc/config/envoy-ext-proc.$config_variant.yaml}
 
 absolute_existing_file() {
     input=$1
@@ -40,6 +49,11 @@ TEMPLATE=$(absolute_existing_file "$TEMPLATE") || {
     echo "envoy_ext_proc_config: template is not a file: $TEMPLATE" >&2
     exit 2
 }
+if [ "$REQUEST_BODY_MODE" = BUFFERED ] &&
+   [ "$TEMPLATE" != "$SCRIPT_DIR/envoy-ext-proc-streaming.yaml.in" ]; then
+    echo "envoy_ext_proc_config: BUFFERED requires the built-in fail-closed template" >&2
+    exit 2
+fi
 VERSION_LOCK=$(absolute_existing_file "$VERSION_LOCK") || {
     echo "envoy_ext_proc_config: version lock is not a file: $VERSION_LOCK" >&2
     exit 2
@@ -112,6 +126,7 @@ envoy_release=$(sed -n 's/^ENVOY_RELEASE=//p' "$VERSION_LOCK")
 mkdir -p "$(dirname "$OUTPUT_CONFIG")"
 sed \
     -e "s|@ENVOY_RELEASE@|$envoy_release|g" \
+    -e "s|@REQUEST_BODY_MODE@|$REQUEST_BODY_MODE|g" \
     -e "s|@DOWNSTREAM_PROTOCOL@|$DOWNSTREAM_PROTOCOL|g" \
     -e "s|@DOWNSTREAM_ALPN_PROTOCOL@|$DOWNSTREAM_ALPN_PROTOCOL|g" \
     -e "s|@DOWNSTREAM_CODEC_TYPE@|$DOWNSTREAM_CODEC_TYPE|g" \
