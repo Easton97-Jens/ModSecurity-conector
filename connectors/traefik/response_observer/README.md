@@ -71,7 +71,7 @@ That event proves runtime cleanup, not client delivery or native EOS from TCP
 EOF. The existing `maxResponseBodySize=32768` remains solely authorization
 response capacity and must remain configured.
 
-The wire protocol is bounded `MRC1` version 2 with 12-byte headers and 32 KiB
+The wire protocol is bounded `MRC1` version 3 with 12-byte headers and 32 KiB
 response chunks. All non-P3 frames remain limited to 64 KiB. A P3
 `RESPONSE_HEADERS` frame may use a payload of up to 66,630 bytes across MRC1 peers;
 this HTTP/1.1 observer emits at most 66,574 payload bytes, while the logical header
@@ -79,12 +79,14 @@ name/value aggregate remains capped at 64 KiB. Its one-byte `CANCEL` payload
 carries the canonical terminal cause (client cancel, upstream disconnect,
 connector or protocol failure, engine timeout/unavailable, or invalid engine
 response).
-There is no version-1 fallback: a mismatched listener fails closed. The plugin
+There is no version-1 or version-2 fallback: a mismatched listener fails closed. The plugin
 in default mode does not carry transaction or host identifiers, does not open P1/P2, and does
 not implement a second state machine. Invalid, missing, replayed, or
 unavailable handles fail closed before upstream response commitment. A
-disruptive result after commitment is reported as log-only and cannot rewrite
-the response. The wrapper intentionally exposes neither `Unwrap` nor
+validated rule result after commitment is reported as log-only and cannot rewrite
+the response. Typed native response-body Reject results are currently unsupported
+by this Go observer and fail closed as protocol errors; they never become Safe
+log-only results. A clean native Reject host outcome remains unqualified here. The wrapper intentionally exposes neither `Unwrap` nor
 `Hijacker`.
 
 Before its first `CLAIM` frame, the observer authenticates the connected

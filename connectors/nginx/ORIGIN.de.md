@@ -321,6 +321,21 @@ bereits abgedeckt. Upstream-Dokumentation, CI-Workflows, `.oss-scanner`-Dateien
 und Test::Nginx-Dateien werden nicht importiert. Die connectorübergreifende
 Prüfung, die Befehle und die Vorher/Nachher-Laufzeitergebnisse stehen in
 [CR-20261128-nginx-upstream-access-and-response-headers](../../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.de.md).
+## Upstream-Abgleich am 11. Dezember 2026
+
+Der Abgleich verwendet Upstream-`master` bei `e661e1231f110450a1df45e6fa258f2d2114b397`.
+
+| Upstream-Änderung | Anpassung im Parent |
+| --- | --- |
+| [#442](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/442) | Prüft Hauptanfragen in Precontent, wenn `satisfy any` beendet ist und der Access-Handler keine Transaktion begonnen hat. Nach asynchronem Lesen des Requestbodys läuft dieselbe Transaktion weiter. |
+| [#414](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/414) und [#417](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/417) | Spiegelt die abschließenden NGINX-Filter für Inhaltsheader bei HTTP 204 und synthetische Verbindungsheader bei HTTP/0.9. |
+| [#416](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/416) | Meldet bei `server_tokens build` den konfigurierten NGINX-Buildstring. Die Header-Deduplizierung braucht eine eigene Änderung, damit sie mit der Parent-Zählung der Antwortheader übereinstimmt. |
+| [#428](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/428) | Initialisiert bei NGINX-Versionen mit verketteten Headern den Verweis in einem neu gesetzten `Location`-Feld. |
+
+Der Parent prüft native Request-Ergebnisse bereits und besitzt den einmaligen
+Logging-Versuch. Der Precontent-Fallback nutzt die vorhandene Request- und
+Cleanup-Logik des Parents.
+
 
 ## Scope-Abgrenzung
 

@@ -28,6 +28,16 @@ Prozesszustand.
 | P4 | Begrenzte Response-Chunks leihen und bei HTX-EOS abschließen | Safe-Ergebnis ist ausdrücklich <code>log_only</code> |
 | Events | Payload-freie Metadaten schreiben | Metadaten nicht in einen Transportclaim verwandeln |
 
+### Request-Body vor dem Phase-2-Urteil
+
+Die ausgewählte native HTX-Route ist forward-first: Jede Request-Body-
+Scheibe wird mit ihrer empfangenen Länge an den Upstream freigegeben, während
+P2 am Nachrichtenende abschließt; ein P2-Block kann den Austausch also erst
+danach abbrechen. Der Modus
+[Optionale Blockierung mit begrenztem Anfragepuffer](#optionale-blockierung-mit-begrenztem-anfragepuffer)
+hält den Request zurück, bis P1/P2 abgeschlossen sind; er setzt voraus, dass
+der Request in den Host-Puffer passt, und ist kein Disk-Spooling-Modus.
+
 ## Build
 
 Der [HAProxy-Compiler-Guide](../build/compilers/haproxy.de.md) beschreibt das
@@ -120,16 +130,42 @@ HTX-EOS abzuschließen. Fehlende, abgelaufene, fehlerhafte oder nicht
 übernommene Korrelation muss fail-closed behandelt und bereinigt werden; sie
 darf nicht stillschweigend zu einem reinen Request-Ergebnis werden.
 
-Der repository-native kombinierte Harness baut den aktuellen MRC1-v2-SPOP-
-Agenten und das HTX-Overlay und hat geordnete P1/P2-Bestätigung, P3-Claim,
-P4-DATA/EOS, Cancel, TTL, fehlende Korrelation und Cleanup lokal beobachtet.
-Dies ist qualifizierte lokale Runtime-Evidenz, keine Behauptung allgemeiner
-Produktionsreife oder breiter Deployment-Eignung. Die Produktivaktivierung
+Der repository-native kombinierte Harness baut den aktuellen MRC1-v3-SPOP-
+Agenten und das HTX-Overlay. Frühere lokale Evidenz für geordnete P1/P2-
+Bestätigung, P3-Claim, P4-DATA/EOS, Cancel, TTL, fehlende Korrelation und
+Cleanup bleibt an ihr aufgezeichnetes Quellen-/Protokollpaar gebunden. Sie
+qualifiziert weder die neuen v3-Terminalpfade noch ein breites Deployment. Die Produktivaktivierung
 bleibt ausdrücklich: privater Companion-Socket, passende UID/GID und ein
 begrenztes Response-Body-Limit größer null sind verpflichtend. Der Standardpfad
 `response-companion=none` weist Response-Body-Aktivierung weiterhin zurück,
 weil er kein Response-EOS transportieren kann. Der oben ausgewählte native
 HTX-Pfad bleibt davon unabhängig verfügbar.
+
+Der native P2-Snapshot zeichnet `status`, `eos_seen`, `body_bytes_seen`,
+`body_bytes_inspected` und `body_truncated` aus dem Transaktionsbesitzer auf.
+`body_bytes_inspected` stammt aus der nach erfolgreichem P2 gemessenen nativen
+Request-Body-Länge. Bei `ProcessPartial` bleibt die Entscheidung Allow; der
+kürzere inspizierte Präfix und `body_truncated=true` bewahren die Teilinspektion.
+Der SPOP-Agent schreibt diese Beobachtungen in seine Decision-Log-Zeile, bevor er
+das Response-Handle an den Companion übergibt. Eine gesunde Anfrage hat damit
+auch ohne Regelintervention ausdrückliche native P2-Evidenz. Diese Zähler
+beschreiben die Engine-Verarbeitung; sie belegen weder die Reihenfolge der
+Upstream-Weiterleitung noch die Host-Pufferung. Zur Qualifizierung des
+ausgewählten Falls bleiben ein frischer quellengebundener Hostlauf und die
+kanonische Zulassung erforderlich.
+
+Der Companion verlangt MRC1 v3 auf beiden Seiten mit exakter Versionsgleichheit
+und ohne v2-Fallback. Der typisierte Reject-Marker wird nur aus einer
+validierten nativen Phase-4-Deny-Entscheidung mit Status 403 und
+`BODY_LIMIT`-Ursache übernommen; widersprüchliche Metadaten bleiben Fail-Closed.
+Typisiertes natives Response-Body-Reject stoppt die Ausgabe auch bei Safe oder Off. Eine gesunde Strict-Regelintervention fordert den nativen
+Stream-Abbruch ohne erfundenen Connectorfehler an. Beide sauberen Pfade setzen
+ein erfolgreiches terminales RELEASE/Close voraus; Fehler, Timeout oder
+Verbindungsabbruch bei der Freigabe bleiben technische Fehler. Das Aktionslog
+belegt die angeforderte native Aktion; tatsächlich unvollständiges Response-
+Framing, Clientabbruch und eine gesunde Folgeanfrage brauchen einen frischen
+quellengebundenen Hostlauf. Frühere Harness-Ergebnisse qualifizieren die neuen
+v3-Strict-/Reject-Pfade nicht.
 
 ### Byte-Grenze für die SPOP-Request-ID
 
@@ -207,3 +243,25 @@ CRS- oder Produktionsclaims ohne die passenden ausgewählten Hostartefakte.
 - [Konfiguration](../configuration.de.md)
 - [Betrieb und Sicherheit](../operations-and-security.de.md)
 - [HAProxy-Konfigurationsreferenz](../../examples/haproxy/configuration-reference.de.md)
+
+### Optionale Blockierung mit begrenztem Anfragepuffer
+
+Bei einem direkten nativen HTX-Filter `option http-buffer-request` im
+Abschnitt des Filters setzen und `request-body-mode buffered` zur Zeile
+`filter modsecurity-htx rules-file …` hinzufügen. Der Standardmodus
+`streamed` und die SPOP-/Response-Companion-Route bleiben unverändert.
+
+Der optionale Modus wertet P1 und P2 vor der Weitergabe aus. HAProxy kann
+bei vollem HTX-Puffer mit dem Warten aufhören. Der Filter verlangt deshalb
+ein tatsächliches Nachrichtenende und gibt unvollständige Anfragen nicht
+weiter. Anfragen müssen einschließlich HTX-Overhead in den Host-Puffer
+passen. Große Uploads werden nicht auf die Festplatte ausgelagert. P3
+entscheidet weiter vor der Antwortfreigabe, P4 prüft beim Streamen.
+
+Der Filter lehnt ab, wenn die Engine kürzer puffert als der Host empfängt
+(auch bei `ProcessPartial`). Die Bytezahl belegt nicht, dass die Regeln
+den Body tatsächlich prüfen oder blockieren. Nur einen geprüften Blocking-
+Regelsatz mit `SecRuleEngine On`, `SecRequestBodyAccess On` und
+`SecRequestBodyLimitAction Reject` verwenden. Regeln dürfen Prüfung oder
+Blocking nicht zur Laufzeit deaktivieren. Off und DetectionOnly sind keine
+Blocking-Profile.

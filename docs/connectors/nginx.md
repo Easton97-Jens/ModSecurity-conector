@@ -31,6 +31,15 @@ NGINX filter.
 | P4 | Bounded body-filter ingestion and one-time EOS finalization | Preserve actual action and visible status after commitment |
 | Logging | Payload-free event/result metadata | JSON/event truncation is distinct from body truncation |
 
+### Request body before the Phase 2 verdict
+
+The access phase reads the complete request body before the request can
+reach an upstream: the connector evaluates P2 only when the complete body
+is available, so a P2 block prevents the backend from seeing that body.
+Bodyless requests are decided at P1. This statement covers the selected
+HTTP/1.1 route; HTTP/2 multiplexing and request streaming are not
+implemented and are outside it.
+
 ## Selective upstream intake
 
 The Parent-owned connector remains based on ModSecurity-nginx
@@ -118,7 +127,13 @@ with a result other than <code>1</code> remains fail-closed. Append/from-file
 <code>ProcessPartial</code> handling remains intentionally nonfatal for accepted
 engine chunks.
 
-For a local 200 response in Safe or Strict mode, the connector can defer
+Set `modsecurity_phase4_streaming_only on;` in `http`, `server` or
+`location` to release approved response headers at P3 without delaying
+them for P4, even for small local responses. This inherited flag defaults
+to `off` for compatibility; an explicit child `off` restores the behavior
+below. The setting does not change request inspection or the P4 mode.
+
+For a local 200 response in Safe or Strict mode with the flag off, the connector can defer
 header output until the first body chain. A known positive Content-Length
 of at most 64 KiB, a matching complete chain and main-request EOS allow
 the connector to evaluate P4 before sending headers or body. A deny uses

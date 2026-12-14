@@ -49,6 +49,31 @@
       "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/423",
       "commit": "44522ef29ac7489f8074f9c46f01e70cbc5376ef",
       "reason": "Open upstream PR head: give the rules the absolute Location that the terminal HTTP/1, HTTP/2 and HTTP/3 header filters send when absolute_redirect is on; NGINX's own header is unchanged. Not merged upstream at intake time."
+    },
+    "pr414": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/414",
+      "commit": "191660de41efad950348dd8d44153158d42e8ff2",
+      "reason": "Suppress synthetic entity headers for native 204 responses when the terminal NGINX filter strips them."
+    },
+    "pr416": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/416",
+      "commit": "7fc5c71c30580592822ec91ff1f1b9ef7bb10e5a",
+      "reason": "Select the NGINX build string for the server_tokens build setting."
+    },
+    "pr417": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/417",
+      "commit": "ec54e4d71508cd0c116397067a44387ecfda0246",
+      "reason": "Suppress synthetic Connection and Keep-Alive for HTTP/0.9."
+    },
+    "pr428": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/428",
+      "commit": "a1316e2cb77a8d8bad3eddcdf5e56ddef27e1581",
+      "reason": "Initialize the chain pointer when installing a connector-owned Location header on NGINX versions with linked headers."
+    },
+    "pr442": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/442",
+      "commit": "e661e1231f110450a1df45e6fa258f2d2114b397",
+      "reason": "Inspect an unhandled main request in precontent after satisfy-any access completion and retain the transaction across asynchronous body reads."
     }
   },
   "upstream_intake": {
@@ -77,6 +102,17 @@
       "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/387",
       "commit": "4c1f0362ca0f25ef216ce59cad5fa6c9703c1438",
       "selection": "Selective test-design input implemented as a Parent-owned opt-in bounded native soak (make soak-nginx) and H1 Memcheck diagnostic (make memcheck-nginx) through the existing harness, outside default smoke/test/CI with bounded payload-free summaries. The source-controlled soak selector permits from one to eight unique IDs from its explicit canonical catalog and rejects empty, duplicate, or noncatalog selections before case discovery. No upstream Dockerfile, workflow, Valgrind/Helgrind configuration, or soak tool is imported here. The retained direct H1 post-suppression artifact is pre-hardening and noncanonical historical evidence, not final proof; the separate retained remediation receipt below is direct H1 harness/evidence-boundary evidence only and uses a pre-current-C artifact. No canonical Memcheck, Helgrind, or soak result is asserted."
+    },
+    "upstream_sync_20261211": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/tree/e661e1231f110450a1df45e6fa258f2d2114b397",
+      "selection": "Selective port of merged upstream changes #414, #416, #417, #428 and #442.",
+      "affected_files": [
+        "src/ngx_http_modsecurity_access.c",
+        "src/ngx_http_modsecurity_common.h",
+        "src/ngx_http_modsecurity_header_filter.c",
+        "src/ngx_http_modsecurity_module.c"
+      ],
+      "validation_limit": "The Change Record separates compilation and fixture checks from native host evidence."
     }
   },
   "parent_remediations": {
@@ -241,7 +277,8 @@
         "pr384",
         "pr386",
         "pr410",
-        "pr411"
+        "pr411",
+        "pr442"
       ],
       "reason": "Migrated upstream access-phase integration with selected fail-closed final-processing/intervention handling, ProcessPartial-compatible append/from-file behavior, and empty-address/header-registration hardening. PR #410 finalizes access-phase interventions under \"satisfy any\"; PR #411 adds the defensive request-body post-handler context check."
     },
@@ -261,7 +298,8 @@
       "license": "Apache-2.0",
       "patches": [
         "pr377",
-        "pr385"
+        "pr385",
+        "pr442"
       ],
       "reason": "Migrated shared NGINX declarations with PR #377 phase-4 fields and the PR #385 response-replacement state, plus Parent connector-owned Location provenance state."
     },
@@ -273,7 +311,10 @@
         "pr385",
         "pr386",
         "pr421",
-        "pr423"
+        "pr423",
+        "pr414",
+        "pr416",
+        "pr417"
       ],
       "reason": "Migrated upstream header-filter integration with selected intervention, response-header/protocol, redirect-replacement, and header-registration hardening. Parent hardening requires connector-owned Location provenance before replacement and finalizes a status-only intervention with an upstream Location; task-local HTTP/3 hop-by-hop suppression is recorded in the paired origin documentation. PRs #421 and #423 make the synthetic Transfer-Encoding/Connection/Content-Length values and the inspected Location match what NGINX sends."
     },
@@ -300,7 +341,9 @@
       "patches": [
         "pr377",
         "pr384",
-        "pr385"
+        "pr385",
+        "pr428",
+        "pr442"
       ],
       "reason": "Migrated module/config entrypoint with PR #377 phase-4 directives plus selected transaction-lifecycle and redirect-response hardening from PRs #384--#385, with Parent CR/LF redirect URL rejection before allocation or Location installation."
     }

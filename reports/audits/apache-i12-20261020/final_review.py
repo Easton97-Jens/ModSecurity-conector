@@ -17,18 +17,20 @@ from pathlib import Path
 import re
 import sys
 
+from modsecurity_test_framework.connector_context import source_path
+
 
 ROOT = Path(__file__).resolve().parents[3]
 RESPONSE_RAW = 'response.raw'
 PROCEDURE_SOURCE_PATHS = (
     Path(__file__).resolve(strict=True),
-    ROOT / 'ci/runtime/lifecycle/apache-i12/acceptance/review_batch.py',
-    ROOT / 'ci/runtime/lifecycle/apache-i12/review.py',
-    ROOT / 'ci/runtime/lifecycle/apache-i12/acceptance/review_controls.py',
-    ROOT / 'ci/runtime/lifecycle/apache-i12/ledger.py',
-    ROOT / 'ci/runtime/lifecycle/apache-i12/paths.py',
-    ROOT / 'ci/evidence/reports/generate-pr382-i12-lifecycle-ledger.py',
-    ROOT / 'ci/evidence/reports/generate-pr382-i12-oracle-reconciliation.py',
+    source_path('ci/runtime/lifecycle/apache-i12/acceptance/review_batch.py', root=ROOT),
+    source_path('ci/runtime/lifecycle/apache-i12/review.py', root=ROOT),
+    source_path('ci/runtime/lifecycle/apache-i12/acceptance/review_controls.py', root=ROOT),
+    source_path('ci/runtime/lifecycle/apache-i12/ledger.py', root=ROOT),
+    source_path('ci/runtime/lifecycle/apache-i12/paths.py', root=ROOT),
+    source_path('ci/evidence/reports/generate-pr382-i12-lifecycle-ledger.py', root=ROOT),
+    source_path('ci/evidence/reports/generate-pr382-i12-oracle-reconciliation.py', root=ROOT),
 )
 
 
@@ -45,7 +47,7 @@ FROZEN_REVIEW_PROCEDURE = tuple(source_reference(path)
 
 
 def load(name, relative):
-    spec = importlib.util.spec_from_file_location(name, ROOT / relative)
+    spec = importlib.util.spec_from_file_location(name, source_path(relative, root=ROOT))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

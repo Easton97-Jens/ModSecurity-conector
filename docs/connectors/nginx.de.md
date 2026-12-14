@@ -31,6 +31,15 @@ Parser-, Mapping-, Limit-, Event- und Metadatenverträge, ohne
 | P4 | Begrenzte Body-Filter-Aufnahme und einmaliger EOS-Abschluss | Tatsächliche Aktion und sichtbaren Status nach Commit erhalten |
 | Logging | Payload-freie Event-/Result-Metadaten | JSON-/Event-Trunkierung ist von Body-Trunkierung getrennt |
 
+### Request-Body vor dem Phase-2-Urteil
+
+Die Access-Phase liest den vollständigen Request-Body, bevor der Request
+einen Upstream erreichen kann: der Connector wertet P2 erst aus, wenn der
+vollständige Body vorliegt, ein P2-Block verhindert also, dass das Backend
+diesen Body sieht. Bodylose Requests werden bei P1 entschieden. Diese
+Aussage deckt die ausgewählte HTTP/1.1-Route ab; HTTP/2-Multiplexing und
+Request-Streaming sind nicht implementiert und liegen außerhalb.
+
 ## Selektive Upstream-Aufnahme
 
 Der Parent-eigene Connector bleibt auf ModSecurity-nginx
@@ -125,7 +134,14 @@ ModSecurity-Regelsatz konfiguriert. Finales
 <code>ProcessPartial</code>-Verhalten bleibt für akzeptierte Engine-Chunks
 absichtlich nicht fatal.
 
-Für lokale HTTP-200-Antworten im Safe- oder Strict-Modus kann der Connector
+Mit `modsecurity_phase4_streaming_only on;` in `http`, `server` oder
+`location` gehen freigegebene Antwort-Header nach P3 weiter, ohne auf P4 zu
+warten. Das gilt auch für kleine lokale Antworten. Die geerbte Einstellung
+ist standardmäßig `off`; ein ausdrückliches `off` im Kind stellt das
+bisherige Verhalten wieder her. Anfrageprüfung und P4-Modus bleiben gleich.
+
+Für lokale HTTP-200-Antworten im Safe- oder Strict-Modus kann der Connector bei
+deaktivierter Einstellung
 die Header bis zur ersten Body-Chain zurückhalten. Ein bekannter positiver
 Content-Length bis 64 KiB, eine vollständige Chain mit passender Länge und
 EOS der Hauptanfrage erlauben die P4-Entscheidung vor der Ausgabe. Bei Deny

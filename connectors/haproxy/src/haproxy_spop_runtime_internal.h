@@ -179,6 +179,12 @@ int decision_log_write(
         const haproxy_modsecurity_decision *decision,
         int modsecurity_processed,
         const char *decision_text);
+int decision_log_write_request_complete(
+        agent_state *state,
+        const notify_request *request,
+        const haproxy_modsecurity_decision *decision,
+        const char *decision_text,
+        const haproxy_modsecurity_transaction *transaction);
 int decision_log_failed(agent_state *state);
 
 /* haproxy_spop_runtime_transactions.c */

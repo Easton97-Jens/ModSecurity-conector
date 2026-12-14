@@ -2,9 +2,16 @@ name: test-lighttpd
 
 on:
   push:
+    branches:
+      - master
   pull_request:
 
 permissions: {}
+
+concurrency:
+  group: >-
+    connector-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lighttpd-contract:
@@ -21,6 +28,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-lighttpd/lighttpd-contract@74c6c3f419d4b0587ea6e2322a423250fed4a302
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-lighttpd/lighttpd-contract@6573c7da720034481d66607ab3f301cd2b52d678
         with:
-          framework-revision: 74c6c3f419d4b0587ea6e2322a423250fed4a302
+          framework-revision: 6573c7da720034481d66607ab3f301cd2b52d678

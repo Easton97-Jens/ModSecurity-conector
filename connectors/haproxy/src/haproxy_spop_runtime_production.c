@@ -2,9 +2,8 @@
 /*
  * Production NOTIFY processing and owner task admission.
  *
- * Private part of haproxy_spop_diagnostic_runtime.c, which includes its
- * parts in a fixed order as one translation unit. Include it nowhere
- * else: it uses the definitions of the parts before it.
+ * SPOP runtime module compiled separately with the private declarations in
+ * haproxy_spop_runtime_internal.h.
  */
 
 #include "haproxy_spop_runtime_internal.h"
@@ -366,6 +365,48 @@ static int notify_request_has_complete_body_sample(const notify_request *request
 
 }
 
+static void handoff_request_response_companion(
+        agent_state *state,
+        const notify_request *request,
+        haproxy_modsecurity_transaction **transaction,
+        haproxy_modsecurity_decision *decision,
+        spop_ack_decision_origin *decision_origin,
+        const char **decision_text,
+        char response_handle[HAPROXY_SPOP_RESPONSE_COMPANION_HANDLE_STORAGE]) {
+    struct timespec now;
+    uint64_t now_ms;
+    msconnector_error companion_error;
+    msconnector_error_init(&companion_error);
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0 ||
+            (uint64_t)now.tv_sec > UINT64_MAX / UINT64_C(1000)) {
+        haproxy_modsecurity_transaction_abort(*transaction);
+        *transaction = 0;
+        *decision_origin = SPOP_ACK_FAILURE_DECISION;
+        *decision_text = set_processing_failure(state, decision, 2,
+            "response companion clock unavailable");
+        (void)decision_log_write(state, request, decision, 0, *decision_text);
+    } else {
+        now_ms = (uint64_t)now.tv_sec * UINT64_C(1000) +
+            (uint64_t)now.tv_nsec / UINT64_C(1000000);
+        if (msconnector_response_companion_transport_ensure_running(
+                &state->response_transport, &companion_error) != 1 ||
+                haproxy_modsecurity_transaction_handoff_response_companion(*transaction) != 0 ||
+                !haproxy_spop_response_companion_handoff(
+                    &state->response_backend, *transaction, now_ms,
+                    response_handle, &companion_error)) {
+            haproxy_modsecurity_transaction_abort(*transaction);
+            *transaction = 0;
+            response_handle[0] = '\0';
+            *decision_origin = SPOP_ACK_FAILURE_DECISION;
+            *decision_text = set_processing_failure(state, decision, 2,
+                "response companion handoff failed closed");
+            (void)decision_log_write(state, request, decision, 0, *decision_text);
+        } else {
+            *transaction = 0;
+        }
+    }
+}
+
 static void process_production_request_notify(
         agent_state *state,
         const notify_request *request,
@@ -415,7 +456,10 @@ static void process_production_request_notify(
             *decision_text = decision->action;
         }
     }
-    if (!decision_log_write(state, request, decision, *modsec_processed, *decision_text)) {
+    if (!(modsec_rc == 0 && !decision->disruptive && decision->phase == 2 ?
+            decision_log_write_request_complete(state, request, decision,
+                *decision_text, transaction) :
+            decision_log_write(state, request, decision, *modsec_processed, *decision_text))) {
         if (transaction != NULL) {
             haproxy_modsecurity_transaction_abort(transaction);
         }
@@ -423,38 +467,8 @@ static void process_production_request_notify(
     }
     if (modsec_rc == 0 && decision->disruptive == 0 &&
             strcmp(state->config.response_companion, "native-htx") == 0) {
-        struct timespec now;
-        uint64_t now_ms;
-        msconnector_error companion_error;
-        msconnector_error_init(&companion_error);
-        if (clock_gettime(CLOCK_MONOTONIC, &now) != 0 ||
-                (uint64_t)now.tv_sec > UINT64_MAX / UINT64_C(1000)) {
-            haproxy_modsecurity_transaction_abort(transaction);
-            transaction = 0;
-            *decision_origin = SPOP_ACK_FAILURE_DECISION;
-            *decision_text = set_processing_failure(state, decision, 2,
-                "response companion clock unavailable");
-            (void)decision_log_write(state, request, decision, 0, *decision_text);
-        } else {
-            now_ms = (uint64_t)now.tv_sec * UINT64_C(1000) +
-                (uint64_t)now.tv_nsec / UINT64_C(1000000);
-            if (msconnector_response_companion_transport_ensure_running(
-                    &state->response_transport, &companion_error) != 1 ||
-                    haproxy_modsecurity_transaction_handoff_response_companion(transaction) != 0 ||
-                    !haproxy_spop_response_companion_handoff(
-                        &state->response_backend, transaction, now_ms,
-                        response_handle, &companion_error)) {
-                haproxy_modsecurity_transaction_abort(transaction);
-                transaction = 0;
-                response_handle[0] = '\0';
-                *decision_origin = SPOP_ACK_FAILURE_DECISION;
-                *decision_text = set_processing_failure(state, decision, 2,
-                    "response companion handoff failed closed");
-                (void)decision_log_write(state, request, decision, 0, *decision_text);
-            } else {
-                transaction = 0;
-            }
-        }
+        handoff_request_response_companion(state, request, &transaction, decision,
+            decision_origin, decision_text, response_handle);
     }
     finish_or_store_request_transaction(state, request, transaction, decision,
         decision_origin, decision_text);

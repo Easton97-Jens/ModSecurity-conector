@@ -39,6 +39,14 @@ eigene Transaktion und Mapper-Storage.
 | P4 | Identity-Entity-Ranges vor HTTP/1-Transfer-Framing empfangen und einmal bei EOS abschließen | Kein Socket-Queue-Callback und keine connector-eigene Body-Queue |
 | Cleanup | Mapper-Storage und Transaktion bei Request-Reset freigeben | Statische Lifetime-Checks sind kein Nachweis für Langzeitresilienz |
 
+### Request-Body vor dem Phase-2-Urteil
+
+Beide ausgewählten Routen halten den Request-Body vom Upstream fern, bis das
+P2-Urteil fällt: Der Stock-Sidecar puffert den Body privat und spielt ihn erst
+nach einem P2-Allow zurück, und der gepatchte Pfad hält die Host-Request-Queue
+zurück, bis natives P2 abgeschlossen ist. Ein P2-Block verhindert also, dass
+das Backend den Body sieht.
+
 ## Build
 
 Der [lighttpd-Compiler-Guide](../build/compilers/lighttpd.de.md) beschreibt
