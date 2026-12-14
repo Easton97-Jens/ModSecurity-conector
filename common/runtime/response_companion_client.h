@@ -19,6 +19,7 @@ extern "C" {
  * borrows all response and body input; it never retains or logs payloads. */
 typedef struct msconnector_response_companion_result {
     int success;
+    int body_limit; /* Authenticated native response-body Reject, never a rule guess. */
     msconnector_decision_kind decision;
     uint16_t status;
     msconnector_error_code error_code;

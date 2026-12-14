@@ -61,8 +61,9 @@ common/tests/http_authorization_request_test
 connectors/traefik/tests/traefik_engine_protocol_test
 connectors/haproxy/tests/haproxy_spop_payload_test"
 
-# Connector sources each test links besides the Common sources; the test
-# itself includes the connector translation unit it exercises.
+# Connector sources each test links besides the Common sources. The Traefik
+# test includes the connector translation unit it exercises; the HAProxy test
+# links the SPOP runtime modules (every module, not the main file).
 test_sources() {
     case "$1" in
         traefik_engine_protocol_test)
@@ -70,6 +71,7 @@ test_sources() {
             ;;
         haproxy_spop_payload_test)
             printf '%s\n' \
+                "$repo_root"/connectors/haproxy/src/haproxy_spop_runtime_*.c \
                 "$repo_root/connectors/haproxy/src/haproxy_modsecurity_binding.c" \
                 "$repo_root/connectors/haproxy/src/haproxy_modsecurity_mapper.c" \
                 "$repo_root/connectors/haproxy/src/haproxy_spop_response_companion_backend.c" \

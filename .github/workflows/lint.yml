@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected_framework=1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3
+          expected_framework=07e233d3a5ca555845e28dca8ef43596d1c8412a
           declared_framework=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
           actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
           test "$declared_framework" = "$expected_framework"

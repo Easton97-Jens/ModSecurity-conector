@@ -303,6 +303,21 @@ Test::Nginx files are not imported. The cross-connector review, the commands
 and the before/after runtime results are recorded in
 [CR-20261128-nginx-upstream-access-and-response-headers](../../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.md).
 
+## Upstream sync on 2026-12-11
+
+The review used upstream master at `e661e1231f110450a1df45e6fa258f2d2114b397`.
+
+| Upstream change | Parent adaptation |
+| --- | --- |
+| [#442](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/442) | Run request inspection in precontent for main requests when `satisfy any` has completed and the normal access handler did not start a transaction. Resume the same transaction after an asynchronous request-body read. |
+| [#414](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/414) and [#417](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/417) | Mirror the terminal NGINX filters for entity headers on HTTP 204 and synthetic connection headers on HTTP/0.9. |
+| [#416](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/416) | Report the configured NGINX build string for `server_tokens build`. Header deduplication remains a separate change because it must match the Parent response-header accounting. |
+| [#428](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/428) | Initialize the link in a newly installed `Location` field on NGINX versions with linked headers. |
+
+The Parent already checks native request results and owns the once-only logging
+attempt. The precontent fallback uses the existing Parent request and cleanup
+paths.
+
 ## Scope Separation
 
 - [#388](https://github.com/owasp-modsecurity/ModSecurity-nginx/issues/388) is

@@ -479,6 +479,32 @@ jobs:
           test "$SANDBOX_PREPARE_RESULT" = success
           test "$CANDIDATE_RESULT" = success
 
+      - name: Seal verified submodule document projection
+        id: seal-submodule-documents
+        env:
+          VALIDATION_WRITE_ROOT: ${{ steps.create-readonly-candidate-sandbox-guard.outputs.write_root }}
+        run: |
+          set -euo pipefail
+          artifact_root="$RUNNER_TEMP/submodule-documents-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          sudo -n python3 -I ci/tools/submodule-document-projection.py seal \
+            --projection-root "$VALIDATION_WRITE_ROOT/external/submodule-docs" \
+            --artifact-root "$artifact_root" \
+            --parent-sha "$EXPECTED_PARENT_HEAD" \
+            --candidate-sha "$CANDIDATE_SHA" \
+            --run-id "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # The validated candidate has exited. This tree contains only the
+          # helper's three fixed data files and manifest, with no links.
+          sudo -n chown -R "$(id -u):$(id -g)" "$artifact_root"
+          printf 'artifact_root=%s\n' "$artifact_root" >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified submodule document data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: submodule-documents-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.seal-submodule-documents.outputs.artifact_root }}
+          retention-days: 1
+          if-no-files-found: error
+
       - name: Clean up private read-only candidate guard
         if: ${{ always() && steps.create-readonly-candidate-sandbox-guard.outputs.write_root != '' }}
         env:
@@ -571,6 +597,12 @@ jobs:
             --connector-root "$connector_root" \
             --connector-revision "$connector_revision" \
             --framework-revision "$EXPECTED_FRAMEWORK_REVISION"
+
+      - name: Download verified documents from this workflow run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: submodule-documents-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/submodule-documents-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Prepare reviewed publisher parser dependency before credentials
         run: |
@@ -672,7 +704,10 @@ jobs:
                 -e docs/build/compilers/traefik.md \
                 -e docs/build/compilers/traefik.de.md \
                 -e docs/build/compilers/lighttpd.md \
-                -e docs/build/compilers/lighttpd.de.md
+                -e docs/build/compilers/lighttpd.de.md \
+                -e examples/apache/configuration-reference.md \
+                -e examples/apache/configuration-reference.de.md \
+                -e reports/connector-configuration-inventory.json
               then
                   echo "Maintenance branch changes an unregistered path: $changed_path" >&2
                   exit 1
@@ -697,6 +732,16 @@ jobs:
                   next
                 }
 
+
+                $6 == "examples/apache/configuration-reference.md" ||
+                $6 == "examples/apache/configuration-reference.de.md" ||
+                $6 == "reports/connector-configuration-inventory.json" {
+                  records += 1
+                  if ($1 != ":100644" || $2 != "100644" || $5 != "M") {
+                    invalid = 1
+                  }
+                  next
+                }
 
                 $6 == "connectors/envoy/config/envoy-ext-proc-versions.env" ||
                 $6 == "connectors/lighttpd/lighttpd-version.contract" ||
@@ -1124,6 +1169,14 @@ jobs:
             --framework-common "$framework_common" \
             --framework-sha "$CANDIDATE_SHA" \
             --mrts-sha "$candidate_mrts_sha"
+          # Copy only the three data blobs sealed by the successful tokenless
+          # validator. This trusted Parent helper imports no Framework code.
+          python3 -I ci/tools/submodule-document-projection.py apply \
+            --artifact-root "$RUNNER_TEMP/submodule-documents-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --parent-sha "$MASTER_HEAD" \
+            --candidate-sha "$CANDIDATE_SHA" \
+            --run-id "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           git -c core.hooksPath=/dev/null add -- \
             connectors/envoy/config/envoy-ext-proc-versions.env \
             connectors/lighttpd/lighttpd-version.contract \
@@ -1170,7 +1223,10 @@ jobs:
             docs/build/compilers/traefik.md \
             docs/build/compilers/traefik.de.md \
             docs/build/compilers/lighttpd.md \
-            docs/build/compilers/lighttpd.de.md
+            docs/build/compilers/lighttpd.de.md \
+            examples/apache/configuration-reference.md \
+            examples/apache/configuration-reference.de.md \
+            reports/connector-configuration-inventory.json
 
           python3 ci/tools/sync-framework-component-versions.py \
             --verify-primary \
@@ -1280,7 +1336,7 @@ jobs:
           - Validation: the isolated read-only quick check passed.
           - Component pins: synchronized from the candidate's statically parsed ci/lib/common.sh and rechecked before staging.
           - MRTS: nested pin projected from the exact Framework commit; no independent Parent MRTS ancestry or release check.
-          - Changed paths: Framework gitlink and registered Parent product component-pin contracts; test/provisioning/broker sources remain Framework-owned.
+          - Changed paths: Framework gitlink, registered Parent product component-pin contracts, and the three source-backed generated Apache/inventory files sealed by the isolated validator.
           - Merge: no automatic merge.
           EOF
 

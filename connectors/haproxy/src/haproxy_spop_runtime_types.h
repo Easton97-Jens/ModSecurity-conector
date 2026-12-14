@@ -6,6 +6,8 @@
  * parts in a fixed order as one translation unit. Include it nowhere
  * else: it uses the definitions of the parts before it.
  */
+#ifndef HAPROXY_SPOP_RUNTIME_TYPES_H
+#define HAPROXY_SPOP_RUNTIME_TYPES_H
 
 #define SPOP_FRAME_MAX 65536U
 #define SPOP_MIN_FRAME_SIZE 256U
@@ -236,3 +238,5 @@ typedef struct agent_state {
     int response_transport_started;
     int response_backend_initialized;
 } agent_state;
+
+#endif /* HAPROXY_SPOP_RUNTIME_TYPES_H */

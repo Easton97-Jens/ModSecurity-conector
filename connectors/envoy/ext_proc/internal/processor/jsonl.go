@@ -27,19 +27,20 @@ type JSONLObserver struct {
 }
 
 type jsonlCompletionRecord struct {
-	Event               string            `json:"event"`
-	IntegrationMode     string            `json:"integration_mode"`
-	EvaluationMode      string            `json:"evaluation_mode"`
-	RuleEvaluation      string            `json:"rule_evaluation"`
-	TransactionID       string            `json:"transaction_id,omitempty"`
-	RequestHeaderCount  uint64            `json:"request_header_count"`
-	ResponseHeaderCount uint64            `json:"response_header_count"`
-	RequestBodyChunks   uint64            `json:"request_body_chunks"`
-	ResponseBodyChunks  uint64            `json:"response_body_chunks"`
-	RequestBodyBytes    int64             `json:"request_body_bytes"`
-	ResponseBodyBytes   int64             `json:"response_body_bytes"`
-	LateAction          LateActionOutcome `json:"late_action"`
-	CloseReason         CloseReason       `json:"close_reason"`
+	Event                     string            `json:"event"`
+	IntegrationMode           string            `json:"integration_mode"`
+	EvaluationMode            string            `json:"evaluation_mode"`
+	RuleEvaluation            string            `json:"rule_evaluation"`
+	TransactionID             string            `json:"transaction_id,omitempty"`
+	RequestHeaderCount        uint64            `json:"request_header_count"`
+	ResponseHeaderCount       uint64            `json:"response_header_count"`
+	RequestBodyChunks         uint64            `json:"request_body_chunks"`
+	RequestBodyNonemptyChunks uint64            `json:"request_body_nonempty_chunks"`
+	ResponseBodyChunks        uint64            `json:"response_body_chunks"`
+	RequestBodyBytes          int64             `json:"request_body_bytes"`
+	ResponseBodyBytes         int64             `json:"response_body_bytes"`
+	LateAction                LateActionOutcome `json:"late_action"`
+	CloseReason               CloseReason       `json:"close_reason"`
 }
 
 // NewJSONLObserver opens an absolute, owner-readable event path. The caller
@@ -202,19 +203,20 @@ func (observer *JSONLObserver) Record(summary Summary) error {
 		return observer.lastErr
 	}
 	record := jsonlCompletionRecord{
-		Event:               "ext_proc_stream_complete",
-		IntegrationMode:     "ext_proc",
-		EvaluationMode:      observer.evaluationMode,
-		RuleEvaluation:      observer.ruleEvaluation,
-		TransactionID:       summary.TransactionID,
-		RequestHeaderCount:  summary.RequestHeaderCount,
-		ResponseHeaderCount: summary.ResponseHeaderCount,
-		RequestBodyChunks:   summary.RequestBodyChunks,
-		ResponseBodyChunks:  summary.ResponseBodyChunks,
-		RequestBodyBytes:    summary.RequestBodyBytes,
-		ResponseBodyBytes:   summary.ResponseBodyBytes,
-		LateAction:          summary.LateAction,
-		CloseReason:         summary.CloseReason,
+		Event:                     "ext_proc_stream_complete",
+		IntegrationMode:           "ext_proc",
+		EvaluationMode:            observer.evaluationMode,
+		RuleEvaluation:            observer.ruleEvaluation,
+		TransactionID:             summary.TransactionID,
+		RequestHeaderCount:        summary.RequestHeaderCount,
+		ResponseHeaderCount:       summary.ResponseHeaderCount,
+		RequestBodyChunks:         summary.RequestBodyChunks,
+		RequestBodyNonemptyChunks: summary.RequestBodyNonemptyChunks,
+		ResponseBodyChunks:        summary.ResponseBodyChunks,
+		RequestBodyBytes:          summary.RequestBodyBytes,
+		ResponseBodyBytes:         summary.ResponseBodyBytes,
+		LateAction:                summary.LateAction,
+		CloseReason:               summary.CloseReason,
 	}
 	encoded, err := json.Marshal(record)
 	if err != nil {

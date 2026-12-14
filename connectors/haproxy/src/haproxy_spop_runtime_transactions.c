@@ -7,7 +7,9 @@
  * else: it uses the definitions of the parts before it.
  */
 
-static int production_config_has_safe_peer_limits(const agent_config *config) {
+#include "haproxy_spop_runtime_internal.h"
+
+int production_config_has_safe_peer_limits(const agent_config *config) {
     if (config == 0 || config->worker_count < SPOP_MIN_WORKER_COUNT ||
             config->worker_count > SPOP_MAX_WORKER_COUNT ||
             config->max_transactions == 0U ||
@@ -19,7 +21,7 @@ static int production_config_has_safe_peer_limits(const agent_config *config) {
     return 1;
 }
 
-static int transaction_cache_init(agent_state *state) {
+int transaction_cache_init(agent_state *state) {
     size_t capacity;
 
     if (state == 0 || !production_config_has_safe_peer_limits(&state->config)) {
@@ -104,7 +106,7 @@ static void transaction_cache_expire(agent_state *state) {
     }
 }
 
-static int transaction_cache_store(
+int transaction_cache_store(
         agent_state *state,
         const char *request_id,
         haproxy_modsecurity_transaction *transaction) {
@@ -131,7 +133,7 @@ static int transaction_cache_store(
     return 0;
 }
 
-static haproxy_modsecurity_transaction *transaction_cache_take(
+haproxy_modsecurity_transaction *transaction_cache_take(
         agent_state *state,
         const char *request_id) {
     transaction_slot *slot;
@@ -147,7 +149,7 @@ static haproxy_modsecurity_transaction *transaction_cache_take(
     return transaction;
 }
 
-static void transaction_cache_destroy(agent_state *state) {
+void transaction_cache_destroy(agent_state *state) {
     if (state == 0 || state->transactions == 0) {
         return;
     }
@@ -176,7 +178,7 @@ static void runtime_init_decision(
     copy_cstring(decision->log_message, sizeof(decision->log_message), safe_message);
 }
 
-static int send_empty_ack(int fd, const spop_frame *frame, unsigned int timeout_ms) {
+int send_empty_ack(int fd, const spop_frame *frame, unsigned int timeout_ms) {
     spop_buffer ack_payload = {0};
 
     ack_payload.len = 0;
@@ -184,7 +186,7 @@ static int send_empty_ack(int fd, const spop_frame *frame, unsigned int timeout_
         frame->frame_id, &ack_payload, timeout_ms);
 }
 
-static void ensure_notify_request_id(notify_request *request, const spop_frame *frame) {
+void ensure_notify_request_id(notify_request *request, const spop_frame *frame) {
     if (request->has_request_id && request->request_id[0] != '\0') {
         return;
     }
@@ -194,7 +196,7 @@ static void ensure_notify_request_id(notify_request *request, const spop_frame *
     request->has_request_id = 1;
 }
 
-static const char *set_processing_failure(
+const char *set_processing_failure(
         const agent_state *state,
         haproxy_modsecurity_decision *decision,
         int phase,
@@ -214,7 +216,7 @@ static const char *set_processing_failure(
     return "fail-closed";
 }
 
-static const char *set_admission_failure(
+const char *set_admission_failure(
         haproxy_modsecurity_decision *decision,
         int phase,
         const char *reason) {
@@ -229,7 +231,7 @@ static const char *set_admission_failure(
  * failure, not an engine failure that may inherit fail-open policy: allowing
  * the response would silently skip P3/P4.  Keep this deterministic and
  * terminal, and let the normal decision/event/ACK path expose the error. */
-static const char *set_response_correlation_failure(
+const char *set_response_correlation_failure(
         haproxy_modsecurity_decision *decision,
         int phase) {
     runtime_init_decision(decision, phase, "error", 502,
@@ -239,7 +241,7 @@ static const char *set_response_correlation_failure(
     return "correlation-failure";
 }
 
-static const char *set_response_phase_disabled_failure(
+const char *set_response_phase_disabled_failure(
         haproxy_modsecurity_decision *decision,
         int phase) {
     runtime_init_decision(decision, phase, "deny", 503,
@@ -252,13 +254,13 @@ static const char *set_response_phase_disabled_failure(
 /* Engine decisions intentionally follow the selected detect-only policy.
  * These named outcomes instead describe malformed or impossible connector
  * protocol state, so their ACK must remain fail-closed in every engine mode. */
-static int protocol_failure_requires_enforcement(const char *decision_text) {
+int protocol_failure_requires_enforcement(const char *decision_text) {
     return decision_text != 0 &&
         (strcmp(decision_text, "response-phase-disabled") == 0 ||
          strcmp(decision_text, "correlation-failure") == 0);
 }
 
-static int send_malformed_notify_outcome(
+int send_malformed_notify_outcome(
         int fd,
         const spop_frame *frame,
         agent_state *state,
@@ -299,11 +301,11 @@ static int send_malformed_notify_outcome(
         &ack_payload);
 }
 
-static const char *notify_request_method(const notify_request *request) {
+const char *notify_request_method(const notify_request *request) {
     return request->has_method ? request->method : "GET";
 }
 
-static const char *notify_request_uri(const notify_request *request) {
+const char *notify_request_uri(const notify_request *request) {
     if (request->has_uri) {
         return request->uri;
     }
@@ -313,11 +315,11 @@ static const char *notify_request_uri(const notify_request *request) {
     return "/";
 }
 
-static const char *notify_request_path(const notify_request *request) {
+const char *notify_request_path(const notify_request *request) {
     return request->has_path ? request->path : "/";
 }
 
-static const char *notify_request_host(const notify_request *request) {
+const char *notify_request_host(const notify_request *request) {
     return request != 0 && request->has_host && request->host[0] != '\0' ?
         request->host : 0;
 }
@@ -325,17 +327,17 @@ static const char *notify_request_host(const notify_request *request) {
 /* Client/server endpoints are required request-admission metadata.  They are
  * not an engine-availability error: accepting an absent endpoint under an
  * otherwise fail-open deployment would skip ModSecurity entirely. */
-static int notify_request_has_required_endpoints(const notify_request *request) {
+int notify_request_has_required_endpoints(const notify_request *request) {
     return request != 0 && request->has_client_ip &&
         request->client_ip[0] != '\0' && request->has_server_ip &&
         request->server_ip[0] != '\0';
 }
 
-static const char *notify_test_header(const notify_request *request) {
+const char *notify_test_header(const notify_request *request) {
     return request->has_test_header ? request->test_header : "";
 }
 
-static void build_response_from_notify(
+void build_response_from_notify(
         const notify_request *request,
         haproxy_modsecurity_response *response) {
     memset(response, 0, sizeof(*response));

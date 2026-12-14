@@ -1,55 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #define _POSIX_C_SOURCE 200809L
 
-#include <arpa/inet.h>
-#include <errno.h>
-#include <fcntl.h>
-#include <limits.h>
-#include <netinet/in.h>
-#include <poll.h>
-#include <signal.h>
-#include <stdatomic.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <strings.h>
-#include <sys/socket.h>
-#include <sys/stat.h>
-#include <sys/time.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <time.h>
-#include <unistd.h>
-#include <pthread.h>
-
-#include "haproxy_modsecurity_binding.h"
-#include "haproxy_spop_response_companion_backend.h"
-#include "msconnector/event.h"
-#include "msconnector/event_jsonl.h"
-#include "msconnector/late_intervention.h"
-#include "msconnector/limits.h"
-#include "msconnector/memory.h"
-#include "msconnector/transaction_contract.h"
-
-/*
- * The SPOP agent is one translation unit split into private parts by
- * responsibility. Each part may use the definitions of the parts before
- * it, so keep this order.
- */
-#include "haproxy_spop_runtime_types.h"
-#include "haproxy_spop_runtime_support.h"
-#include "haproxy_spop_runtime_wire.h"
-#include "haproxy_spop_runtime_notify.h"
-#include "haproxy_spop_runtime_frames.h"
-#include "haproxy_spop_runtime_config.h"
-#include "haproxy_spop_runtime_decision_log.h"
-#include "haproxy_spop_runtime_transactions.h"
-#include "haproxy_spop_runtime_production.h"
-#include "haproxy_spop_runtime_owner_queue.h"
-#include "haproxy_spop_runtime_native_bridge.h"
-#include "haproxy_spop_runtime_connections.h"
-#include "haproxy_spop_runtime_agent.h"
+#include "haproxy_spop_runtime_internal.h"
 
 static void print_usage(const char *program) {
     fprintf(stderr, "usage: %s --describe|--serve --host 127.0.0.1 --port PORT --ready-file PATH --pid-file PATH --port-file PATH --log-file PATH [--rules-file PATH] [--crs-preamble-file PATH]|--listen HOST:PORT [--config PATH] [--rules-file PATH] [--rules-dir PATH] [--modsecurity-conf PATH] [--crs-root PATH] [--decision-log PATH] [--log-file -|PATH] [--mode block|detect-only] [--fail-mode open|closed]\n", program);

@@ -7,7 +7,9 @@
  * else: it uses the definitions of the parts before it.
  */
 
-static int append_byte(spop_buffer *buf, unsigned int value) {
+#include "haproxy_spop_runtime_internal.h"
+
+int append_byte(spop_buffer *buf, unsigned int value) {
     if (buf->len >= sizeof(buf->data)) {
         return -1;
     }
@@ -15,7 +17,7 @@ static int append_byte(spop_buffer *buf, unsigned int value) {
     return 0;
 }
 
-static int append_bytes(spop_buffer *buf, const void *data, size_t data_len, size_t len) {
+int append_bytes(spop_buffer *buf, const void *data, size_t data_len, size_t len) {
     if (buf == 0) {
         return -1;
     }
@@ -33,7 +35,7 @@ static int append_bytes(spop_buffer *buf, const void *data, size_t data_len, siz
     return 0;
 }
 
-static int append_uint32(spop_buffer *buf, uint32_t value) {
+int append_uint32(spop_buffer *buf, uint32_t value) {
     uint32_t net = htonl(value);
     return append_bytes(buf, &net, sizeof(net), sizeof(net));
 }
@@ -52,7 +54,7 @@ static size_t varint_encoded_length(uint64_t value) {
     return encoded_len;
 }
 
-static int append_varint(spop_buffer *buf, uint64_t value) {
+int append_varint(spop_buffer *buf, uint64_t value) {
     if (value < 240U) {
         return append_byte(buf, (unsigned int)value);
     }
@@ -69,7 +71,7 @@ static int append_varint(spop_buffer *buf, uint64_t value) {
     return append_byte(buf, (unsigned int)value);
 }
 
-static int read_byte(const unsigned char *data, size_t len, size_t *pos,
+int read_byte(const unsigned char *data, size_t len, size_t *pos,
         unsigned char *value) {
     size_t cursor;
 
@@ -86,7 +88,7 @@ static int read_byte(const unsigned char *data, size_t len, size_t *pos,
     return 0;
 }
 
-static int read_varint(const unsigned char *data, size_t len, size_t *pos, uint64_t *value) {
+int read_varint(const unsigned char *data, size_t len, size_t *pos, uint64_t *value) {
     size_t cursor;
     uint64_t decoded;
     unsigned int shift;
@@ -133,7 +135,7 @@ static int read_varint(const unsigned char *data, size_t len, size_t *pos, uint6
     return -1;
 }
 
-static int append_string(spop_buffer *buf, const char *value) {
+int append_string(spop_buffer *buf, const char *value) {
     size_t len;
     size_t encoded_len;
     size_t remaining;
@@ -158,7 +160,7 @@ static int append_string(spop_buffer *buf, const char *value) {
     return 0;
 }
 
-static int append_typed_string(spop_buffer *buf, const char *value) {
+int append_typed_string(spop_buffer *buf, const char *value) {
     if (append_byte(buf, SPOP_DATA_STR) != 0) {
         return -1;
     }
@@ -172,30 +174,30 @@ static int append_typed_empty_string(spop_buffer *buf) {
     return append_varint(buf, 0U);
 }
 
-static int append_typed_uint32(spop_buffer *buf, unsigned int value) {
+int append_typed_uint32(spop_buffer *buf, unsigned int value) {
     if (append_byte(buf, SPOP_DATA_UINT32) != 0) {
         return -1;
     }
     return append_varint(buf, value);
 }
 
-static int append_typed_bool(spop_buffer *buf, int value) {
+int append_typed_bool(spop_buffer *buf, int value) {
     return append_byte(buf, SPOP_DATA_BOOL | (value ? SPOP_BOOL_TRUE : 0U));
 }
 
-static int append_kv_string(spop_buffer *buf, const char *key, const char *value) {
+int append_kv_string(spop_buffer *buf, const char *key, const char *value) {
     return append_string(buf, key) == 0 && append_typed_string(buf, value) == 0 ? 0 : -1;
 }
 
-static int append_kv_empty_string(spop_buffer *buf, const char *key) {
+int append_kv_empty_string(spop_buffer *buf, const char *key) {
     return append_string(buf, key) == 0 && append_typed_empty_string(buf) == 0 ? 0 : -1;
 }
 
-static int append_kv_uint32(spop_buffer *buf, const char *key, unsigned int value) {
+int append_kv_uint32(spop_buffer *buf, const char *key, unsigned int value) {
     return append_string(buf, key) == 0 && append_typed_uint32(buf, value) == 0 ? 0 : -1;
 }
 
-static int read_string_ref(const unsigned char *data, size_t len, size_t *pos, const unsigned char **str, size_t *str_len) {
+int read_string_ref(const unsigned char *data, size_t len, size_t *pos, const unsigned char **str, size_t *str_len) {
     uint64_t value_len;
 
     if (read_varint(data, len, pos, &value_len) != 0 || value_len > len - *pos) {
@@ -207,7 +209,7 @@ static int read_string_ref(const unsigned char *data, size_t len, size_t *pos, c
     return 0;
 }
 
-static int key_equals_literal(const unsigned char *key, size_t key_len, const unsigned char *expected, size_t expected_len) {
+int key_equals_literal(const unsigned char *key, size_t key_len, const unsigned char *expected, size_t expected_len) {
     if ((key == 0 && key_len > 0U) || (expected == 0 && expected_len > 0U)) {
         return 0;
     }
@@ -217,10 +219,7 @@ static int key_equals_literal(const unsigned char *key, size_t key_len, const un
     return expected_len == 0 || memcmp(key, expected, expected_len) == 0;
 }
 
-#define KEY_EQUALS_LITERAL(key, key_len, expected) \
-    key_equals_literal((key), (key_len), (const unsigned char *)(expected), sizeof(expected) - 1U)
-
-static int contains_bytes(const unsigned char *value, size_t value_len, const char *needle) {
+int contains_bytes(const unsigned char *value, size_t value_len, const char *needle) {
     size_t needle_len;
 
     if (bounded_cstring_length(needle, RUNTIME_TEXT_LIMIT, &needle_len) != 0) {
@@ -237,7 +236,7 @@ static int contains_bytes(const unsigned char *value, size_t value_len, const ch
     return 0;
 }
 
-static int skip_typed_data(const unsigned char *data, size_t len, size_t *pos) {
+int skip_typed_data(const unsigned char *data, size_t len, size_t *pos) {
     unsigned int type;
     uint64_t n;
 
@@ -279,7 +278,7 @@ static int skip_typed_data(const unsigned char *data, size_t len, size_t *pos) {
     }
 }
 
-static void copy_spop_string(char *out, size_t out_len, const unsigned char *value, size_t value_len) {
+void copy_spop_string(char *out, size_t out_len, const unsigned char *value, size_t value_len) {
     size_t copy_len;
 
     if (out == 0 || out_len == 0) {
@@ -301,7 +300,7 @@ static void copy_spop_string(char *out, size_t out_len, const unsigned char *val
     out[copy_len] = '\0';
 }
 
-static void copy_cstring(char *out, size_t out_len, const char *value) {
+void copy_cstring(char *out, size_t out_len, const char *value) {
     size_t len = 0;
 
     if (out == 0 || out_len == 0) {
@@ -314,7 +313,7 @@ static void copy_cstring(char *out, size_t out_len, const char *value) {
     copy_spop_string(out, out_len, (const unsigned char *)value, len);
 }
 
-static char *dup_bytes_as_cstring(const unsigned char *value, size_t value_len) {
+char *dup_bytes_as_cstring(const unsigned char *value, size_t value_len) {
     char *out;
 
     if (value_len == SIZE_MAX || (value == 0 && value_len > 0U)) {
@@ -331,7 +330,7 @@ static char *dup_bytes_as_cstring(const unsigned char *value, size_t value_len) 
     return out;
 }
 
-static char *dup_header_name(const unsigned char *value, size_t value_len) {
+char *dup_header_name(const unsigned char *value, size_t value_len) {
     char *out = dup_bytes_as_cstring(value, value_len);
     int word_start = 1;
 
@@ -354,7 +353,7 @@ static char *dup_header_name(const unsigned char *value, size_t value_len) {
     return out;
 }
 
-static int copy_bytes(unsigned char **out, size_t *out_len, const unsigned char *value, size_t value_len) {
+int copy_bytes(unsigned char **out, size_t *out_len, const unsigned char *value, size_t value_len) {
     unsigned char *copy;
 
     if (out == 0 || out_len == 0 || (value == 0 && value_len > 0U)) {

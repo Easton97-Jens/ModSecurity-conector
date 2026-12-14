@@ -33,10 +33,10 @@ extern "C" {
 #define MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_MAX_BODY_CHUNK 32768U
 #define MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_DEFAULT_TIMEOUT_MS 5000U
 /* The MRC1 magic identifies the private response-companion protocol family.
- * Version 2 adds typed terminal causes.  There is deliberately no v1
- * fallback: a mismatched observer/listener must fail closed instead of
- * silently collapsing an engine or protocol error into a disconnect. */
-#define MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION 2U
+ * Version 3 preserves native response-body Reject classification in RESULT.
+ * There is deliberately no older-version fallback: a mismatched observer or
+ * listener must fail closed before losing native policy metadata. */
+#define MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION 3U
 
 /* Stable one-byte CANCEL payload values.  Values 0 and 1 preserve the prior
  * client-cancel/upstream-disconnect meanings; values 2--6 make a local

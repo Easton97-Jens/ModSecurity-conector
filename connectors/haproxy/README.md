@@ -259,10 +259,10 @@ data filter after P1, binds the SPOP-published opaque handle to
 from HAProxy's `http_payload`/`http_end` hooks. A missing, malformed, expired,
 or duplicate handle remains fail-closed; the default `response-companion=none`
 path still rejects response-body activation because it has no response EOS
-transport. The repository-native current-source MRC1-v2 harness exercises the
-combined P1/P2-to-P3/P4 route locally; an external v1 artifact is not a
-substitute and this qualified local result is not a general production-readiness
-claim. Internal connector, protocol, timeout, unavailable, and invalid
+transport. The repository-native harness builds the current MRC1-v3 peers for the
+combined P1/P2-to-P3/P4 route. Earlier local harness evidence belongs to its
+recorded source/protocol pair; it does not qualify the new v3 terminal paths.
+External v1/v2 artifacts cannot replace the current peers. Internal connector, protocol, timeout, unavailable, and invalid
 engine-response cleanup must use the corresponding typed MRC1 terminal cause,
 not a guessed client or upstream disconnect.
 
@@ -271,6 +271,30 @@ separate from a client-visible 403; the semantic pre-commit, late-action, and
 status-metadata cases remain `NOT_EXECUTED` until their missing host behavior
 is implemented. Response-body payloads must never be written to events or
 reports.
+
+The native P2 snapshot records `status`, `eos_seen`, `body_bytes_seen`,
+`body_bytes_inspected`, and `body_truncated` from the transaction owner.
+`body_bytes_inspected` comes from the native request-body length measured after
+successful P2. With `ProcessPartial`, the decision remains Allow; the shorter
+inspected prefix and `body_truncated=true` preserve the partial inspection.
+The SPOP agent writes these observations into its decision-log row before handing the
+response handle to the companion. A healthy request therefore has explicit
+native P2 evidence even when no rule intervenes. These counters describe
+engine processing; they do not prove upstream forwarding order or host
+buffering. A fresh source-bound host run and canonical admission are still
+required to qualify the selected case.
+
+The companion requires MRC1 v3 on both peers, with exact version matching and
+no v2 fallback. The typed Reject marker is accepted only from a validated
+native Phase-4 deny decision with status 403 and a `BODY_LIMIT` cause;
+contradictory metadata remains fail-closed. Typed native response-body Reject
+stops output even in Safe or Off. A healthy Strict rule intervention requests the native stream abort
+without inventing a connector error. Both clean paths require successful
+terminal RELEASE/close; release failure, timeout or disconnect remains a
+technical failure. The action log records the requested native action, while
+actual incomplete response framing, client termination and a healthy subsequent
+request require a fresh source-bound host run. Earlier harness results do not
+qualify the new v3 Strict/Reject paths.
 
 ## Native HTX precommit overlay for the full-lifecycle profile
 

@@ -7,6 +7,8 @@
  * else: it uses the definitions of the parts before it.
  */
 
+#include "haproxy_spop_runtime_internal.h"
+
 static int append_set_var_bool(spop_buffer *payload, const char *name, int value) {
     if (append_byte(payload, SPOP_ACT_SET_VAR) != 0 ||
             append_byte(payload, 3U) != 0 ||
@@ -40,12 +42,12 @@ static int append_set_var_string(spop_buffer *payload, const char *name, const c
     return 0;
 }
 
-static int build_set_var_blocked_payload(spop_buffer *payload) {
+int build_set_var_blocked_payload(spop_buffer *payload) {
     payload->len = 0;
     return append_set_var_bool(payload, "blocked", 1);
 }
 
-static int build_decision_ack_payload(
+int build_decision_ack_payload(
         spop_buffer *payload,
         const haproxy_modsecurity_decision *decision,
         const char *error_text,
@@ -164,7 +166,7 @@ static int parse_hello_attribute(
     return skip_typed_data(data, len, pos);
 }
 
-static int parse_hello_payload(const unsigned char *data, size_t len, hello_info *hello) {
+int parse_hello_payload(const unsigned char *data, size_t len, hello_info *hello) {
     size_t pos = 0;
 
     memset(hello, 0, sizeof(*hello));
@@ -225,13 +227,13 @@ static int send_frame_with_flags(int fd, unsigned int type, uint32_t flags,
         write_full_until(fd, frame.data, frame.len, deadline) == 0 ? 0 : -1;
 }
 
-static int send_frame(int fd, unsigned int type, uint64_t stream_id,
+int send_frame(int fd, unsigned int type, uint64_t stream_id,
         uint64_t frame_id, const spop_buffer *payload) {
     return send_frame_with_flags(fd, type, SPOP_FIN_FLAG, stream_id, frame_id,
         payload);
 }
 
-static int send_frame_timeout(int fd, unsigned int type, uint64_t stream_id,
+int send_frame_timeout(int fd, unsigned int type, uint64_t stream_id,
         uint64_t frame_id, const spop_buffer *payload, unsigned int timeout_ms) {
     spop_buffer frame;
     uint32_t net_len;
@@ -255,7 +257,7 @@ static int send_frame_timeout(int fd, unsigned int type, uint64_t stream_id,
         write_full_until(fd, frame.data, frame.len, deadline) == 0 ? 0 : -1;
 }
 
-static int recv_frame(int fd, spop_frame *frame, unsigned int timeout_ms) {
+int recv_frame(int fd, spop_frame *frame, unsigned int timeout_ms) {
     uint32_t net_len;
     uint32_t len;
     unsigned char data[SPOP_FRAME_MAX];
@@ -304,7 +306,7 @@ static int recv_frame(int fd, spop_frame *frame, unsigned int timeout_ms) {
     return 0;
 }
 
-static int send_agent_hello(int fd, unsigned int max_frame_size,
+int send_agent_hello(int fd, unsigned int max_frame_size,
         unsigned int timeout_ms) {
     spop_buffer payload;
 
@@ -318,7 +320,7 @@ static int send_agent_hello(int fd, unsigned int max_frame_size,
         timeout_ms);
 }
 
-static int send_agent_disconnect(int fd, unsigned int code, const char *message,
+int send_agent_disconnect(int fd, unsigned int code, const char *message,
         unsigned int timeout_ms) {
     spop_buffer payload;
 

@@ -11,8 +11,11 @@
 #include "common/runtime/msconnector_runtime.h"
 #include "connectors/profile_registry.h"
 
+#define MSC_ENVOY_NATIVE_RUN_ID_MAX 80U
+
 struct msc_envoy_ext_proc_runtime {
     msconnector_runtime *runtime;
+    char native_run_id[MSC_ENVOY_NATIVE_RUN_ID_MAX + 1U];
 };
 
 struct msc_envoy_ext_proc_transaction {
@@ -290,6 +293,8 @@ int msc_envoy_ext_proc_runtime_create(
     size_t error_len)
 {
     msc_envoy_ext_proc_runtime *runtime;
+    const char *run_id = getenv("MSCONNECTOR_ENVOY_NATIVE_RUN_ID");
+    size_t run_id_length = run_id == NULL ? 0U : strlen(run_id);
 
     if (out != NULL) {
         *out = NULL;
@@ -299,11 +304,22 @@ int msc_envoy_ext_proc_runtime_create(
             "Common runtime configuration path is required");
         return 0;
     }
+    if (run_id_length > MSC_ENVOY_NATIVE_RUN_ID_MAX ||
+        (run_id_length != 0U && strspn(run_id,
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-") != run_id_length)) {
+        msc_envoy_ext_proc_set_error(error, error_len,
+            "invalid MSConnector Envoy native run identifier");
+        return 0;
+    }
     runtime = calloc(1U, sizeof(*runtime));
     if (runtime == NULL) {
         msc_envoy_ext_proc_set_error(error, error_len,
             "Common runtime allocation failed");
         return 0;
+    }
+    /* The optional provenance belongs to the service launch, never to a request. */
+    if (run_id_length != 0U) {
+        memcpy(runtime->native_run_id, run_id, run_id_length);
     }
     /* Common event identity must remain the canonical connector name. The
      * ext_proc label belongs in integration_mode, never in connector. */
@@ -422,9 +438,15 @@ int msc_envoy_ext_proc_transaction_begin(
             "Common transaction allocation failed");
         return 0;
     }
-    result = msconnector_runtime_transaction_begin_request_stream(runtime->runtime,
-        &native_request, request->transaction_id, &transaction->transaction,
-        &native_decision, &runtime_error);
+    if (runtime->native_run_id[0] != '\0') {
+        result = msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id(
+            runtime->runtime, &native_request, request->transaction_id, runtime->native_run_id,
+            &transaction->transaction, &native_decision, &runtime_error);
+    } else {
+        result = msconnector_runtime_transaction_begin_request_stream(runtime->runtime,
+            &native_request, request->transaction_id, &transaction->transaction,
+            &native_decision, &runtime_error);
+    }
     free(headers);
     if (result != 1 || transaction->transaction == NULL) {
         msc_envoy_ext_proc_set_runtime_error(error, error_len, &runtime_error,

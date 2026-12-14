@@ -2,12 +2,12 @@
 /*
  * Bridge from owner tasks to the native ModSecurity decision.
  *
- * Private part of haproxy_spop_diagnostic_runtime.c, which includes its
- * parts in a fixed order as one translation unit. Include it nowhere
- * else: it uses the definitions of the parts before it.
+ * SPOP runtime module compiled separately with the private declarations in
+ * haproxy_spop_runtime_internal.h.
  */
 
-#define SPOP_BRIDGE_MAX_HEADERS 128U
+#include "haproxy_spop_runtime_internal.h"
+
 #define SPOP_BRIDGE_HEADER_NAME_MAX (MSCONNECTOR_MAX_HEADER_NAME_LENGTH + 1U)
 #define SPOP_BRIDGE_HEADER_VALUE_MAX (MSCONNECTOR_MAX_HEADER_VALUE_LENGTH + 1U)
 
@@ -192,6 +192,20 @@ static int set_bridge_native_decision(spop_bridge_task_context *context,
     if (context == NULL || native_decision == NULL) {
         return 0;
     }
+    /* Reject is the only native body-limit result. Keep malformed producer
+     * state out of the owner queue instead of dropping its type as Allow. */
+    if (native_decision->body_limit != 0 &&
+            (native_decision->body_limit != 1 || native_decision->phase != 4 ||
+             native_decision->disruptive == 0 || native_decision->status != 403 ||
+             native_decision->error_class != MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT ||
+             strcmp(native_decision->action, "deny") != 0 ||
+             native_decision->redirect_url[0] != '\0' ||
+             native_decision->rule_id != 0)) {
+        msconnector_error_set(&context->error, MSCONNECTOR_ERROR_INTERNAL,
+            "SPOP native response body-limit result is inconsistent",
+            "haproxy-spoe-spop");
+        return 0;
+    }
     if (native_decision->disruptive == 0) {
         msconnector_decision_set_allow(&context->decision);
         context->decision.phase = bridge_phase_from_native_decision(native_decision->phase);
@@ -214,6 +228,7 @@ static int set_bridge_native_decision(spop_bridge_task_context *context,
             native_decision->status, NULL, storage->log_message);
     }
     context->decision.phase = bridge_phase_from_native_decision(native_decision->phase);
+    context->decision.body_limit = native_decision->body_limit;
     return 1;
 }
 
@@ -608,7 +623,7 @@ static int prepare_spop_bridge_context(
     return 0;
 }
 
-static int spop_response_companion_owner_dispatch(
+int spop_response_companion_owner_dispatch(
         void *opaque, haproxy_modsecurity_transaction *transaction,
         const haproxy_spop_response_companion_owner_command *command,
         msconnector_decision *decision, msconnector_error *error,

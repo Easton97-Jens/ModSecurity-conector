@@ -36,10 +36,13 @@ const (
 
 const (
 	resultOpcode    byte = 128
-	protocolVersion byte = 2
+	protocolVersion byte = 3
 )
 
-// Cancellation causes are part of MRC1 protocol version 2. A non-zero value
+// MRC1 v3 is required to preserve native response-limit classification.
+// This observer rejects nonzero RESULT flags until it supports a typed host
+// action for native Reject; it must not translate that result to log-only.
+// Cancellation causes were introduced in version 2. A non-zero value
 // is not a synonym for upstream disconnect.
 const (
 	terminationClientCancel byte = iota

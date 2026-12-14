@@ -40,6 +40,8 @@ gesonderte Entscheidung zur Beweiswürdigung.
 - Unit- und CGo-Lebenszyklustests für P1/P2/P3/P4, inkrementelles EOS,
   Stornierung, Commit-Reihenfolge und parallele Transaktionen.
 
+Das Abschlussprotokoll enthält `request_body_nonempty_chunks` mit der Anzahl nichtleerer Request-Body-Abschnitte, die der Stream verarbeitet hat.
+
 ## Sicherheit von Listener und Stream-Zulassung
 
 Der nicht authentifizierte ext_proc-gRPC-Endpunkt akzeptiert nur numerische
@@ -216,6 +218,13 @@ Socket-Verzeichnis des Companion und seine vollständige Ancestor-Chain
 müssen gegen Austausch durch andere UIDs geschützt sein. Gleiche Unix-IDs
 bilden eine gemeinsame Vertrauensdomäne: `SO_PEERCRED` belegt weder
 Binärintegrität noch Security-Labels oder die Zuordnung von User-Namespaces.
+
+Der Response-Observer-Peer verlangt MRC1 v3 mit exakter Versionsgleichheit und
+ohne v1/v2-Fallback. Sein Go-Ergebnisdecoder verwirft typisierte native
+Response-Body-Reject-Flags derzeit als Protokollfehler. Diese Ergebnisse
+schlagen fail-closed fehl und werden nicht zu Safe/log-only-Regelwirkungen.
+Die Kompatibilitätsänderung qualifiziert keine saubere native Reject-Behandlung
+der Response-Observer-Route; eine solche Aussage verlangt frische Host-/Wire-Belege.
 
 ## Verbleibende Promotion-Grenze
 

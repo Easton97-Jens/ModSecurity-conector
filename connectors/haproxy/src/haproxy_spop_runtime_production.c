@@ -2,10 +2,11 @@
 /*
  * Production NOTIFY processing and owner task admission.
  *
- * Private part of haproxy_spop_diagnostic_runtime.c, which includes its
- * parts in a fixed order as one translation unit. Include it nowhere
- * else: it uses the definitions of the parts before it.
+ * SPOP runtime module compiled separately with the private declarations in
+ * haproxy_spop_runtime_internal.h.
  */
+
+#include "haproxy_spop_runtime_internal.h"
 
 typedef enum spop_ack_decision_origin {
     SPOP_ACK_FAILURE_DECISION = 0,
@@ -39,13 +40,7 @@ typedef struct spop_production_result {
 static void run_spop_production_task(void *opaque);
 static void destroy_spop_production_task_context(void *opaque);
 static void copy_spop_production_task_result(const void *opaque, void *result);
-static unsigned int spop_owner_timeout_ms(unsigned int timeout_ms,
-        unsigned int fallback_ms);
-static void spop_owner_task_request_cancel(spop_owner_task *task);
-static int spop_owner_deadline(struct timespec *deadline, unsigned int timeout_ms);
-static void spop_owner_task_release(spop_owner_task *task);
-static void spop_owner_queue_request_restart(spop_owner_queue *queue);
-static int spop_owner_cond_init(pthread_cond_t *condition)
+int spop_owner_cond_init(pthread_cond_t *condition)
 {
     pthread_condattr_t attributes;
     int rc;
@@ -61,7 +56,7 @@ static int spop_owner_cond_init(pthread_cond_t *condition)
     return rc == 0 ? 0 : -1;
 }
 
-static int spop_owner_task_initialize(
+int spop_owner_task_initialize(
         spop_owner_task *task,
         void (*run)(void *context),
         void *context,
@@ -86,7 +81,7 @@ static int spop_owner_task_initialize(
     return 0;
 }
 
-static int spop_owner_queue_admit(
+int spop_owner_queue_admit(
         spop_owner_queue *queue,
         spop_owner_task *task,
         const struct timespec *deadline)
@@ -120,7 +115,7 @@ static int spop_owner_queue_admit(
     return 0;
 }
 
-static int spop_owner_task_wait(spop_owner_queue *queue,
+int spop_owner_task_wait(spop_owner_queue *queue,
         spop_owner_task *task, unsigned int timeout_ms)
 {
     struct timespec deadline;
@@ -160,15 +155,6 @@ static int spop_owner_task_wait(spop_owner_queue *queue,
     }
     return completed ? 0 : -1;
 }
-
-static int spop_owner_queue_submit(
-        agent_state *state,
-        void (*run)(void *context),
-        void *context,
-        void (*destroy_context)(void *context),
-        void (*copy_result)(const void *context, void *result),
-        void *result,
-        unsigned int timeout_ms);
 
 static void finish_production_response_transaction(
         agent_state *state,
@@ -271,7 +257,7 @@ static void process_production_response_notify(
     }
 }
 
-static void build_modsecurity_request_from_notify(
+void build_modsecurity_request_from_notify(
         const notify_request *request,
         const char *rules_file,
         haproxy_modsecurity_request *modsec_request) {
@@ -379,6 +365,48 @@ static int notify_request_has_complete_body_sample(const notify_request *request
 
 }
 
+static void handoff_request_response_companion(
+        agent_state *state,
+        const notify_request *request,
+        haproxy_modsecurity_transaction **transaction,
+        haproxy_modsecurity_decision *decision,
+        spop_ack_decision_origin *decision_origin,
+        const char **decision_text,
+        char response_handle[HAPROXY_SPOP_RESPONSE_COMPANION_HANDLE_STORAGE]) {
+    struct timespec now;
+    uint64_t now_ms;
+    msconnector_error companion_error;
+    msconnector_error_init(&companion_error);
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0 ||
+            (uint64_t)now.tv_sec > UINT64_MAX / UINT64_C(1000)) {
+        haproxy_modsecurity_transaction_abort(*transaction);
+        *transaction = 0;
+        *decision_origin = SPOP_ACK_FAILURE_DECISION;
+        *decision_text = set_processing_failure(state, decision, 2,
+            "response companion clock unavailable");
+        (void)decision_log_write(state, request, decision, 0, *decision_text);
+    } else {
+        now_ms = (uint64_t)now.tv_sec * UINT64_C(1000) +
+            (uint64_t)now.tv_nsec / UINT64_C(1000000);
+        if (msconnector_response_companion_transport_ensure_running(
+                &state->response_transport, &companion_error) != 1 ||
+                haproxy_modsecurity_transaction_handoff_response_companion(*transaction) != 0 ||
+                !haproxy_spop_response_companion_handoff(
+                    &state->response_backend, *transaction, now_ms,
+                    response_handle, &companion_error)) {
+            haproxy_modsecurity_transaction_abort(*transaction);
+            *transaction = 0;
+            response_handle[0] = '\0';
+            *decision_origin = SPOP_ACK_FAILURE_DECISION;
+            *decision_text = set_processing_failure(state, decision, 2,
+                "response companion handoff failed closed");
+            (void)decision_log_write(state, request, decision, 0, *decision_text);
+        } else {
+            *transaction = 0;
+        }
+    }
+}
+
 static void process_production_request_notify(
         agent_state *state,
         const notify_request *request,
@@ -428,7 +456,10 @@ static void process_production_request_notify(
             *decision_text = decision->action;
         }
     }
-    if (!decision_log_write(state, request, decision, *modsec_processed, *decision_text)) {
+    if (!(modsec_rc == 0 && !decision->disruptive && decision->phase == 2 ?
+            decision_log_write_request_complete(state, request, decision,
+                *decision_text, transaction) :
+            decision_log_write(state, request, decision, *modsec_processed, *decision_text))) {
         if (transaction != NULL) {
             haproxy_modsecurity_transaction_abort(transaction);
         }
@@ -436,38 +467,8 @@ static void process_production_request_notify(
     }
     if (modsec_rc == 0 && decision->disruptive == 0 &&
             strcmp(state->config.response_companion, "native-htx") == 0) {
-        struct timespec now;
-        uint64_t now_ms;
-        msconnector_error companion_error;
-        msconnector_error_init(&companion_error);
-        if (clock_gettime(CLOCK_MONOTONIC, &now) != 0 ||
-                (uint64_t)now.tv_sec > UINT64_MAX / UINT64_C(1000)) {
-            haproxy_modsecurity_transaction_abort(transaction);
-            transaction = 0;
-            *decision_origin = SPOP_ACK_FAILURE_DECISION;
-            *decision_text = set_processing_failure(state, decision, 2,
-                "response companion clock unavailable");
-            (void)decision_log_write(state, request, decision, 0, *decision_text);
-        } else {
-            now_ms = (uint64_t)now.tv_sec * UINT64_C(1000) +
-                (uint64_t)now.tv_nsec / UINT64_C(1000000);
-            if (msconnector_response_companion_transport_ensure_running(
-                    &state->response_transport, &companion_error) != 1 ||
-                    haproxy_modsecurity_transaction_handoff_response_companion(transaction) != 0 ||
-                    !haproxy_spop_response_companion_handoff(
-                        &state->response_backend, transaction, now_ms,
-                        response_handle, &companion_error)) {
-                haproxy_modsecurity_transaction_abort(transaction);
-                transaction = 0;
-                response_handle[0] = '\0';
-                *decision_origin = SPOP_ACK_FAILURE_DECISION;
-                *decision_text = set_processing_failure(state, decision, 2,
-                    "response companion handoff failed closed");
-                (void)decision_log_write(state, request, decision, 0, *decision_text);
-            } else {
-                transaction = 0;
-            }
-        }
+        handoff_request_response_companion(state, request, &transaction, decision,
+            decision_origin, decision_text, response_handle);
     }
     finish_or_store_request_transaction(state, request, transaction, decision,
         decision_origin, decision_text);
@@ -506,7 +507,7 @@ static void submit_production_notify_task(
     }
 }
 
-static int process_production_notify(
+int process_production_notify(
         int fd,
         const spop_frame *frame,
         agent_state *state,

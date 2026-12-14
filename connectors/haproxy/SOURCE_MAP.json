@@ -39,55 +39,59 @@
     },
     {
       "path": "connectors/haproxy/src/haproxy_spop_runtime_types.h",
-      "purpose": "private part of the SPOP runtime translation unit: SPOP wire constants, runtime limits and shared state types"
+      "purpose": "private header of the SPOP runtime modules: SPOP wire constants, runtime limits and shared state types"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_support.h",
-      "purpose": "private part of the SPOP runtime translation unit: signals, serialized log lines, private files and deadline socket I/O"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_internal.h",
+      "purpose": "private interface of the SPOP runtime modules: shared macros, types, functions and state"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_wire.h",
-      "purpose": "private part of the SPOP runtime translation unit: SPOP varint and typed-data encoding and decoding primitives"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_support.c",
+      "purpose": "SPOP runtime module: signals, serialized log lines, private files and deadline socket I/O"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_notify.h",
-      "purpose": "private part of the SPOP runtime translation unit: NOTIFY request model and message argument parsers"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_wire.c",
+      "purpose": "SPOP runtime module: SPOP varint and typed-data encoding and decoding primitives"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_frames.h",
-      "purpose": "private part of the SPOP runtime translation unit: ACK set-var payloads, HELLO negotiation and frame send/receive"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_notify.c",
+      "purpose": "SPOP runtime module: NOTIFY request model and message argument parsers"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_config.h",
-      "purpose": "private part of the SPOP runtime translation unit: agent configuration defaults, keys and file loading"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_frames.c",
+      "purpose": "SPOP runtime module: ACK set-var payloads, HELLO negotiation and frame send/receive"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_decision_log.h",
-      "purpose": "private part of the SPOP runtime translation unit: JSON decision log and Phase 4 Common event records"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_config.c",
+      "purpose": "SPOP runtime module: agent configuration defaults, keys and file loading"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_transactions.h",
-      "purpose": "private part of the SPOP runtime translation unit: peer limits, transaction cache and NOTIFY failure outcomes"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_decision_log.c",
+      "purpose": "SPOP runtime module: JSON decision log and Phase 4 Common event records"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_production.h",
-      "purpose": "private part of the SPOP runtime translation unit: production NOTIFY processing and owner task admission"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_transactions.c",
+      "purpose": "SPOP runtime module: peer limits, transaction cache and NOTIFY failure outcomes"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_owner_queue.h",
-      "purpose": "private part of the SPOP runtime translation unit: native owner thread and its bounded task queue"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_production.c",
+      "purpose": "SPOP runtime module: production NOTIFY processing and owner task admission"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_native_bridge.h",
-      "purpose": "private part of the SPOP runtime translation unit: bridge from owner tasks to the native ModSecurity decision"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_owner_queue.c",
+      "purpose": "SPOP runtime module: native owner thread and its bounded task queue"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_connections.h",
-      "purpose": "private part of the SPOP runtime translation unit: legacy evaluation, NOTIFY dispatch, connection workers and accept loop"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_native_bridge.c",
+      "purpose": "SPOP runtime module: bridge from owner tasks to the native ModSecurity decision"
     },
     {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_agent.h",
-      "purpose": "private part of the SPOP runtime translation unit: agent logs, engine start-up and bounded runtime teardown"
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_connections.c",
+      "purpose": "SPOP runtime module: legacy evaluation, NOTIFY dispatch, connection workers and accept loop"
+    },
+    {
+      "path": "connectors/haproxy/src/haproxy_spop_runtime_agent.c",
+      "purpose": "SPOP runtime module: agent logs, engine start-up and bounded runtime teardown"
     },
     {
       "path": "connectors/haproxy/src/haproxy_modsecurity_binding.c",

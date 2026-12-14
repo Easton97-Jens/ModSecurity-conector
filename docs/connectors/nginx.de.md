@@ -125,10 +125,21 @@ ModSecurity-Regelsatz konfiguriert. Finales
 <code>ProcessPartial</code>-Verhalten bleibt für akzeptierte Engine-Chunks
 absichtlich nicht fatal.
 
-Die Fähigkeit <code>phase4_pre_commit_deny</code> ist
-<code>not_implemented</code>. Die native P4-Entscheidung erfolgt im Body-Filter
-nach dem Response-Header-Pfad. Ein sichtbares P4-HTTP-403 erfordert eine
-nachgewiesene Response-Body-Entscheidung vor dem Header-Commit.
+Für lokale HTTP-200-Antworten im Safe- oder Strict-Modus kann der Connector
+die Header bis zur ersten Body-Chain zurückhalten. Ein bekannter positiver
+Content-Length bis 64 KiB, eine vollständige Chain mit passender Länge und
+EOS der Hauptanfrage erlauben die P4-Entscheidung vor der Ausgabe. Bei Deny
+sendet NGINX seine native Fehlerantwort. Ist die erste Chain unvollständig,
+gibt der Connector die Header frei und setzt das Streaming fort. Proxied,
+Header-only und größere Antworten verwenden ihre bestehenden Ausgabepfade.
+Das Laufmanifest hält den Umfang einer kanonischen Freigabe fest.
+
+Bei einem neuen Body-Lesevorgang der Hauptanfrage erreichen dekodierte
+Eingabebytes ModSecurity, sobald NGINX sie empfängt. Die P2-Auswertung folgt
+nach vollständigem Body. Ein Verbindungsabbruch oder Lesetimeout beim
+Requestbody kann die Transaktion mit `client_cancel` abschließen. Das native
+Ereignis dokumentiert die betroffene Phase und den Hostgrund. Der
+Clientbeleg stammt aus den tatsächlich empfangenen Bytes.
 
 Auf Source-Ebene erhält ein Pre-Commit-Redirect seinen `Location`-Header,
 verwirft obsolet gewordene Entity-Metadaten und veranlasst den Body-Filter, den

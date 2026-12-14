@@ -7,7 +7,9 @@
  * else: it uses the definitions of the parts before it.
  */
 
-static void free_notify_request(notify_request *request) {
+#include "haproxy_spop_runtime_internal.h"
+
+void free_notify_request(notify_request *request) {
     if (request == 0) {
         return;
     }
@@ -521,7 +523,7 @@ static int read_typed_uint32_loose(
     }
 }
 
-static void parse_disconnect_payload(
+void parse_disconnect_payload(
         const unsigned char *data,
         size_t len,
         unsigned int *status_code,
@@ -940,7 +942,7 @@ static int parse_notify_arguments(const unsigned char *data, size_t len,
     return 0;
 }
 
-static int parse_notify_payload(const unsigned char *data, size_t len, notify_request *request) {
+int parse_notify_payload(const unsigned char *data, size_t len, notify_request *request) {
     size_t pos = 0U;
     unsigned int nb_args;
 

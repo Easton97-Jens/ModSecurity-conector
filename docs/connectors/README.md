@@ -33,6 +33,24 @@ effective capability information. Do not interchange the names or set them
 manually to reclassify a request-only service, companion, or compatibility
 translation.
 
+## Readiness and route-specific evidence
+
+Use the [current readiness report](../../reports/current/readiness.md) for
+the selected HTTP/1.1 core. Historical coverage is not a result for the
+current revision. Do not transfer a PASS or a capability count between routes:
+
+| Host | Selected direct profile | Separate compatibility profile |
+| --- | --- | --- |
+| HAProxy | `haproxy-htx` (native HTX filter) | `haproxy-spoe-spop` |
+| Envoy | `envoy-ext-proc` | `envoy-ext-authz` |
+| Traefik | `traefik-native-uds` | `traefik-forwardauth` |
+
+Capabilities declared for a compatibility profile do not describe the
+selected direct profile. Before claiming that a Phase 2 denial prevents
+delivery, verify backend receipt for that route and configuration. A denied
+client response by itself does not establish that the upstream received no
+body bytes.
+
 ## Logical profile inventory
 
 | Logical connector solution | Profile ID | Contract route and evidence boundary |

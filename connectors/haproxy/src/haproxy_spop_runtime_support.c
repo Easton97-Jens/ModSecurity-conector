@@ -7,14 +7,16 @@
  * else: it uses the definitions of the parts before it.
  */
 
-static volatile sig_atomic_t stop_requested = 0;
-static const unsigned char empty_value[1] = {0};
+#include "haproxy_spop_runtime_internal.h"
+
+volatile sig_atomic_t stop_requested = 0;
+const unsigned char empty_value[1] = {0};
 /* Multiple peer workers can produce runtime evidence concurrently. Keep every
  * timestamp/message/newline/flush sequence one complete operator-visible line.
  * The legacy evaluator uses its own lock because its compatibility binding has
  * no documented concurrent-engine ownership contract. */
-static pthread_mutex_t runtime_log_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_mutex_t legacy_evaluation_lock = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t runtime_log_lock = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t legacy_evaluation_lock = PTHREAD_MUTEX_INITIALIZER;
 static uint64_t last_peer_failure_log_ms = 0U;
 
 static void on_signal(int signum) {
@@ -22,7 +24,7 @@ static void on_signal(int signum) {
     stop_requested = 1;
 }
 
-static int install_signal_handlers(void) {
+int install_signal_handlers(void) {
     struct sigaction action;
 
     memset(&action, 0, sizeof(action));
@@ -38,7 +40,7 @@ static int install_signal_handlers(void) {
     return 0;
 }
 
-static int begin_log_line(FILE *log) {
+int begin_log_line(FILE *log) {
     time_t now = time(0);
 
     if (log == 0) {
@@ -48,24 +50,12 @@ static int begin_log_line(FILE *log) {
     return 1;
 }
 
-static void end_log_line(FILE *log) {
+void end_log_line(FILE *log) {
     fputc('\n', log);
     fflush(log);
 }
 
-#define log_line(log, ...) \
-    do { \
-        if ((log) != 0) { \
-            (void)pthread_mutex_lock(&runtime_log_lock); \
-            if (begin_log_line(log)) { \
-                (void)fprintf((log), __VA_ARGS__); \
-                end_log_line(log); \
-            } \
-            (void)pthread_mutex_unlock(&runtime_log_lock); \
-        } \
-    } while (0)
-
-static int bounded_cstring_length(const char *value, size_t max_len, size_t *out_len) {
+int bounded_cstring_length(const char *value, size_t max_len, size_t *out_len) {
     if (value == 0 || out_len == 0 || max_len == 0) {
         return -1;
     }
@@ -78,7 +68,7 @@ static int bounded_cstring_length(const char *value, size_t max_len, size_t *out
     return -1;
 }
 
-static size_t safe_cstring_length(const char *value, size_t max_len) {
+size_t safe_cstring_length(const char *value, size_t max_len) {
     size_t len = 0;
 
     if (bounded_cstring_length(value, max_len, &len) != 0) {
@@ -87,7 +77,7 @@ static size_t safe_cstring_length(const char *value, size_t max_len) {
     return len;
 }
 
-static int close_owned_stream(FILE **stream, int owns_stream) {
+int close_owned_stream(FILE **stream, int owns_stream) {
     int rc = 0;
 
     if (stream == 0 || *stream == 0) {
@@ -100,7 +90,7 @@ static int close_owned_stream(FILE **stream, int owns_stream) {
     return rc;
 }
 
-static FILE *open_private_file(const char *path, int append) {
+FILE *open_private_file(const char *path, int append) {
     int flags = O_WRONLY | O_CREAT | (append ? O_APPEND : O_TRUNC);
     int fd;
     FILE *file;
@@ -120,7 +110,7 @@ static FILE *open_private_file(const char *path, int append) {
     return file;
 }
 
-static int mkdir_p(const char *path) {
+int mkdir_p(const char *path) {
     char tmp[4096];
     size_t len;
 
@@ -152,7 +142,7 @@ static int mkdir_p(const char *path) {
     return 0;
 }
 
-static int dirname_to_buffer(const char *path, char *out, size_t out_len) {
+int dirname_to_buffer(const char *path, char *out, size_t out_len) {
     const char *slash;
     size_t len;
 
@@ -177,7 +167,7 @@ static int dirname_to_buffer(const char *path, char *out, size_t out_len) {
     return 0;
 }
 
-static int write_text_contents(const char *path, const char *contents) {
+int write_text_contents(const char *path, const char *contents) {
     char dir[4096];
     FILE *file;
     int close_rc;
@@ -201,7 +191,7 @@ static int write_text_contents(const char *path, const char *contents) {
     return 0;
 }
 
-static int write_unsigned_text_file(const char *path, unsigned int value) {
+int write_unsigned_text_file(const char *path, unsigned int value) {
     char contents[32];
 
     if (snprintf(contents, sizeof(contents), "%u\n", value) < 0) {
@@ -210,7 +200,7 @@ static int write_unsigned_text_file(const char *path, unsigned int value) {
     return write_text_contents(path, contents);
 }
 
-static int write_process_id_file(const char *path, pid_t process_id) {
+int write_process_id_file(const char *path, pid_t process_id) {
     char contents[32];
 
     if (snprintf(contents, sizeof(contents), "%ld\n", (long)process_id) < 0) {
@@ -219,7 +209,7 @@ static int write_process_id_file(const char *path, pid_t process_id) {
     return write_text_contents(path, contents);
 }
 
-static uint64_t monotonic_milliseconds(void) {
+uint64_t monotonic_milliseconds(void) {
     struct timespec value;
 
     if (clock_gettime(CLOCK_MONOTONIC, &value) != 0) {
@@ -231,7 +221,7 @@ static uint64_t monotonic_milliseconds(void) {
 
 /* A peer-local protocol or write failure must be observable, but a hostile
  * peer must not turn the runtime log into an unbounded resource consumer. */
-static void log_peer_failure_rate_limited(FILE *log) {
+void log_peer_failure_rate_limited(FILE *log) {
     uint64_t now;
 
     if (log == 0) {
@@ -252,7 +242,7 @@ static void log_peer_failure_rate_limited(FILE *log) {
     (void)pthread_mutex_unlock(&runtime_log_lock);
 }
 
-static int read_full_until(int fd, void *buf, size_t len, uint64_t deadline) {
+int read_full_until(int fd, void *buf, size_t len, uint64_t deadline) {
     unsigned char *p = (unsigned char *)buf;
     while (len > 0) {
         ssize_t rc;
@@ -291,7 +281,7 @@ static int read_full_until(int fd, void *buf, size_t len, uint64_t deadline) {
     return 0;
 }
 
-static int write_full_until(int fd, const void *buf, size_t len, uint64_t deadline) {
+int write_full_until(int fd, const void *buf, size_t len, uint64_t deadline) {
     const unsigned char *p = (const unsigned char *)buf;
     while (len > 0) {
         ssize_t rc;

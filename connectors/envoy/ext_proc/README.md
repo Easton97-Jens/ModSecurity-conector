@@ -40,6 +40,8 @@ separate evidence-review decision.
 - unit and CGo lifecycle tests covering P1/P2/P3/P4, incremental EOS,
   cancellation, commit ordering, and parallel transactions.
 
+The completion log includes `request_body_nonempty_chunks`, the count of nonempty request-body chunks processed by a stream.
+
 ## Listener and stream admission safety
 
 The unauthenticated ext_proc gRPC endpoint accepts only numeric loopback
@@ -201,6 +203,13 @@ platforms have no credential fallback. Keep the companion socket in a
 private directory whose full ancestor chain resists cross-UID replacement.
 Matching Unix IDs are one trust domain: `SO_PEERCRED` does not attest binary
 integrity, security labels, or user-namespace mapping.
+
+The response-observer peer requires MRC1 v3 with exact version matching and
+no v1/v2 fallback. Its Go result decoder currently rejects typed native
+response-body Reject flags as protocol errors. Those results fail closed and
+cannot become Safe/log-only rule outcomes. This compatibility update does not
+qualify clean native Reject handling for the response-observer route; fresh
+host/wire evidence is required for any such claim.
 
 ## Remaining promotion boundary
 

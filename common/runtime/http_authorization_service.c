@@ -1195,11 +1195,22 @@ static int authorization_callback_lock(authorization_service *service,
 static int authorization_complete_binding(authorization_service *service,
     const msconnector_request *request, int status, const char *response_handle,
     msconnector_error *error) {
+    msconnector_error callback_error;
+    const msconnector_http_authorization_completion completion = {
+        .userdata = service->trusted_binding.userdata,
+        .request = request,
+        .reply_status = status,
+        .response_handle = response_handle,
+        .error = &callback_error,
+    };
     int result;
     if (!authorization_callback_lock(service, error)) return 0;
-    result = service->trusted_binding.complete(service->trusted_binding.userdata,
-        request, status, response_handle, error);
+    msconnector_error_init(&callback_error);
+    result = service->trusted_binding.complete(&completion);
     (void)pthread_mutex_unlock(&service->callback_lock);
+    if (!result && error != NULL) {
+        *error = callback_error;
+    }
     return result;
 }
 
@@ -1268,8 +1279,15 @@ static int authorization_handoff_response_transaction(
     msconnector_runtime_transaction *transaction,
     const msconnector_decision *decision,
     char *response_handle,
-    msconnector_error *error,
     authorization_response_state *response) {
+    msconnector_error callback_error;
+    const msconnector_runtime_response_companion_handoff handoff = {
+        .runtime = service->runtime,
+        .transaction = transaction,
+        .userdata = service->profile->response_companion_userdata,
+        .response_handle = response_handle,
+        .error = &callback_error,
+    };
     const msconnector_decision_action action =
         msconnector_decision_action_from_decision(decision);
     int handed_off;
@@ -1278,18 +1296,17 @@ static int authorization_handoff_response_transaction(
          action != MSCONNECTOR_DECISION_ACTION_LOG_ONLY)) {
         return 0;
     }
-    if (!authorization_callback_lock(service, error)) {
-        authorization_response_set_runtime_error(service, error, response);
+    msconnector_error_init(&callback_error);
+    if (!authorization_callback_lock(service, &callback_error)) {
+        authorization_response_set_runtime_error(service, &callback_error, response);
         return 0;
     }
     /* Lazy companion initialization and ownership transfer share one gate.
      * Native P1/P2 processing and body reads have already completed. */
-    handed_off = service->profile->handoff_response_companion(service->runtime,
-        transaction, service->profile->response_companion_userdata,
-        response_handle, error);
+    handed_off = service->profile->handoff_response_companion(&handoff);
     (void)pthread_mutex_unlock(&service->callback_lock);
     if (handed_off != 1) {
-        authorization_response_set_runtime_error(service, error, response);
+        authorization_response_set_runtime_error(service, &callback_error, response);
         return 0;
     }
     /* The companion owns this live Common/native transaction until P3/P4 EOS
@@ -1364,7 +1381,7 @@ static void authorization_process_runtime_request(
             authorization_response_set_decision(service, &decision, response);
         }
         response_companion_owns_transaction = authorization_handoff_response_transaction(
-            service, transaction, &decision, response_handle, &common_error, response);
+            service, transaction, &decision, response_handle, response);
     }
     if (!response_companion_owns_transaction) {
         authorization_finish_request_transaction(service, &transaction, response);

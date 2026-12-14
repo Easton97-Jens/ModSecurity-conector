@@ -2451,19 +2451,31 @@ apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)
 
     /* Response body. The C API does not expose libModSecurity's effective
      * SecResponseBodyMimeType selection, so every response remains in the
-     * bounded Common inspection path. The adapter keeps only the current
-     * Apache brigade: it appends its borrowed data buckets once, forwards the
-     * pre-EOS prefix immediately, and retains only the terminal EOS fragment
-     * long enough to run the one-shot final P4 decision. */
+     * bounded Common inspection path. Forward nonterminal brigades at once.
+     * If the current brigade already contains EOS and no response has been
+     * committed, decide P4 before forwarding any of its data. No body data
+     * is retained across output-filter calls. */
     rc = apache_output_filter_prepare_response_brigade(msr, conf, f, &bb_in,
         &eos_bucket);
     if (rc != APR_SUCCESS)
     {
         return rc;
     }
+    if (APR_BRIGADE_EMPTY(bb_in))
+    {
+        /* A producer may invoke the filter with no buckets to establish P3.
+         * Passing that empty callback downstream would create an untracked
+         * response boundary before the terminal P4 decision. */
+        return APR_SUCCESS;
+    }
     if (eos_bucket == NULL)
     {
         return apache_phase4_release_response_brigade(msr, f, bb_in, 0);
+    }
+    if (!apache_phase4_response_committed(msr, r))
+    {
+        return apache_output_filter_finish_response(msr, conf, f,
+            bb_in, bb_in);
     }
     terminal_brigade = apr_brigade_split_ex(bb_in, eos_bucket, NULL);
     if (terminal_brigade == NULL)

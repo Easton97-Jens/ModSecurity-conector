@@ -31,12 +31,16 @@ typedef int (*msconnector_runtime_response_mapper)(
  * must finish/destroy the transaction at P4 EOS, cancellation, or TTL expiry.
  * It must be configured together with shutdown_response_companion.
  */
+typedef struct msconnector_runtime_response_companion_handoff {
+    const msconnector_runtime *runtime;
+    msconnector_runtime_transaction *transaction;
+    void *userdata;
+    char *response_handle;
+    msconnector_error *error;
+} msconnector_runtime_response_companion_handoff;
+
 typedef int (*msconnector_runtime_response_companion_handoff_callback)(
-    const msconnector_runtime *runtime,
-    msconnector_runtime_transaction *transaction,
-    void *userdata,
-    char response_handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE],
-    msconnector_error *error);
+    const msconnector_runtime_response_companion_handoff *handoff);
 
 /* Called only after request workers and the external response observer have
  * quiesced. It drains retained live transactions before the Common runtime
@@ -101,6 +105,14 @@ typedef struct msconnector_http_authorization_provenance_storage {
     char connection_id[MSCONNECTOR_RUNTIME_PROVENANCE_TEXT_SIZE];
     int connection_reused;
 } msconnector_http_authorization_provenance_storage;
+typedef struct msconnector_http_authorization_completion {
+    void *userdata;
+    const msconnector_request *request;
+    int reply_status;
+    const char *response_handle;
+    msconnector_error *error;
+} msconnector_http_authorization_completion;
+
 typedef struct msconnector_http_authorization_trusted_binding {
     int (*claim)(void *userdata, const msconnector_request *request,
         msconnector_http_authorization_provenance_storage *storage,
@@ -110,8 +122,7 @@ typedef struct msconnector_http_authorization_trusted_binding {
     /* Optional one-time private reply attestation, after all request/native
      * finish decisions and before the HTTP authorization reply is written.
      * This describes the service reply, never physical client delivery. */
-    int (*complete)(void *userdata, const msconnector_request *request,
-        int reply_status, const char *response_handle, msconnector_error *error);
+    int (*complete)(const msconnector_http_authorization_completion *completion);
 } msconnector_http_authorization_trusted_binding;
 int msconnector_http_authorization_service_main_with_trusted_binding(
     int argc, char **argv, const msconnector_http_authorization_profile *profile,

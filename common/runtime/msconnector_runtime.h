@@ -167,6 +167,36 @@ int msconnector_runtime_create(
     char *error,
     size_t error_len);
 
+/* A bounded, payload-free copy of actual parsed/defaulted runtime values.
+ * It is available only from a successfully created runtime. It contains no
+ * borrowed pointers, paths, rule text, request metadata or native-loader
+ * claim. It does not attest the engine's internal rules or Include closure. */
+typedef struct msconnector_runtime_config_snapshot {
+    unsigned int schema_version;
+    int enabled;
+    int use_error_log;
+    msconnector_body_mode request_body_mode;
+    msconnector_body_mode response_body_mode;
+    enum msconnector_phase4_mode phase4_mode;
+    int default_block_status;
+    int default_error_status;
+    size_t late_intervention_timeout_ms;
+    size_t max_header_count;
+    size_t max_header_name_size;
+    size_t max_header_value_size;
+    size_t max_total_header_bytes;
+    size_t max_event_json_bytes;
+    size_t response_companion_pending_limit;
+    size_t response_companion_total_limit;
+    uint64_t response_companion_ttl_ms;
+} msconnector_runtime_config_snapshot;
+
+/* Returns zero for a missing runtime/output and clears a supplied output on
+ * failure. Call after adapter setup; the copy owns all its scalar values. */
+int msconnector_runtime_config_snapshot_get(
+    const msconnector_runtime *runtime,
+    msconnector_runtime_config_snapshot *snapshot);
+
 /*
  * Sets the bounded, connector-specific integration mode copied into every
  * Common decision event produced by this runtime. Call this during adapter
