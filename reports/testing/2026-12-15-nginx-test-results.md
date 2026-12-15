@@ -15,7 +15,7 @@
 | Check executed | Result | Scope |
 | --- | --- | --- |
 | Pinned generic H1 basic host run `nginx-basic-fresh-r11` | **2/2 cases PASS**, 0 failed/blocked/unexecuted, exit 0 | Parent `506f8e06`, Framework `0bf377f8`; `allow_without_marker` (200), `deny_header_marker_403` (403); finalizer PASS, `full_matrix_ready=false` |
-| Separate native HTTP/2 host run | 7/7 cases PASS | H2 negotiation, no HTTP/1 fallback, Phase 1–3 deny 403, Phase 4 Safe 200 |
+| Separate native HTTP/2 host run | 7/7 cases PASS | Receipts record Parent `d3297c2ebd282de189b5aba68e8c2627f3089b95`, Framework `0bf377f8`; H2 negotiation, no HTTP/1 fallback, Phase 1–3 deny 403, Phase 4 Safe 200 |
 | Header iterator behavior | 6/6 methods with GCC and the same 6/6 with Clang PASS | Compiled production helper; six unique scenarios, two compilers |
 | First and second core attempts | 0 native host cases; both BLOCKED before host startup | First `NGINX_PREFIX` was missing, then five fault libraries |
 | Focused run on the exact Parent Framework pin | 3/3 native first-byte cases PASS; no finalized core result | Full profile and private docroot projection were supplied; main stage blocked on `connector_manifest_missing_for_external_artifacts` |

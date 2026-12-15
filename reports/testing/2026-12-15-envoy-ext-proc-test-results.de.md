@@ -19,7 +19,7 @@
 | Nativer Hostteil im zweiten Kandidatenversuch | 16/16 Quellfälle PASS | Die zusätzlichen Protokollfälle scheiterten zunächst vor Hoststart am lokalen Testkontext |
 | Direkte Protokollnachläufe | Erst 11 PASS/18 FAIL; dann 29/29 Ergebniszeilen PASS | Korrigierte Speicherwurzel und exakte Revisionsvariablen; mehrere Zeilen stammen aus gemeinsamen Szenarien |
 | Korrigierter H1-Basis-Hostnachlauf auf gepinntem Framework | 2/2 echte Hostfälle PASS; Finalizer PASS, Exit 0 | Parent `506f8e06`, gepinntes Framework `0bf377f8`; Lauf `envoy-basic-short-20261215T1700Z` |
-| Getrennter HTTP/2-Safe-Hostlauf | 7/7 Fälle PASS | Tatsächliche H2-Verhandlung und ausgewählte Phasenproben |
+| Getrennter HTTP/2-Safe-Hostlauf | 7/7 Fälle PASS | Manifest nennt Parent `d3297c2ebd282de189b5aba68e8c2627f3089b95`, gepinntes Framework `0bf377f8` und einen als geändert markierten Parent-Quellbaum; echte H2-Verhandlung und ausgewählte Phasenproben |
 | Getrennte Parent-CRS-CI-Zelle | Ausgewählter Fall ohne funktionales PASS fehlgeschlagen | Envoy-Runtime-Orchestrierung mit Exit 2; Parent-PR #564 behält Produktrevision `506f8e06` |
 | Isolierter Produktfix, echter CRS/no-MRTS-Hostlauf | **1 ausgewählter Fall PASS**, Runtime PASS, Exit 0 | `envoy-crs-buffered-88fa917-r5`; exaktes Produkt `88fa917a24c4a27bdb930a91575586174e68a4f3`, gepinntes Framework `0bf377f8`; HTTP 403, Regel 942270; Validator `CONTRACT_VALIDATED`, 0 Fehler/Abweichungen |
 

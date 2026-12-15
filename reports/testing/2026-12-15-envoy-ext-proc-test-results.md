@@ -19,7 +19,7 @@
 | Native host portion of second candidate attempt | 16/16 source cases PASS | Additional protocol cases initially failed before host startup because of the local test context |
 | Direct protocol reruns | First 11 PASS/18 FAIL; then 29/29 result rows PASS | Corrected storage root and exact revision variables; several rows derive from shared scenarios |
 | Corrected pinned-Framework H1 basic host rerun | 2/2 actual host cases PASS; finalizer PASS, exit 0 | Parent `506f8e06`, pinned Framework `0bf377f8`; run `envoy-basic-short-20261215T1700Z` |
-| Separate HTTP/2 Safe host run | 7/7 cases PASS | Actual H2 negotiation and selected phase probes |
+| Separate HTTP/2 Safe host run | 7/7 cases PASS | Manifest records Parent `d3297c2ebd282de189b5aba68e8c2627f3089b95`, pinned Framework `0bf377f8`, and a dirty Parent source worktree; actual H2 negotiation and selected phase probes |
 | Separate Parent CRS CI cell | Selected case failed before a functional PASS | Envoy runtime orchestration exited 2; Parent PR #564 retains product revision `506f8e06` |
 | Isolated product fix, real CRS/no-MRTS host run | **1 selected case PASS**, runtime PASS, exit 0 | `envoy-crs-buffered-88fa917-r5`; exact product `88fa917a24c4a27bdb930a91575586174e68a4f3`, pinned Framework `0bf377f8`; HTTP 403, rule 942270; validator `CONTRACT_VALIDATED`, 0 failures/mismatches |
 

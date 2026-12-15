@@ -15,7 +15,7 @@
 | Ausgeführte Prüfung | Ergebnis | Geltung |
 | --- | --- | --- |
 | Generischer H1-Basishostlauf `nginx-basic-fresh-r11` auf dem Pin | **2/2 Fälle PASS**, 0 Fehler/Blockaden/unausgeführt, Exit 0 | Parent `506f8e06`, Framework `0bf377f8`; `allow_without_marker` (200), `deny_header_marker_403` (403); Finalizer PASS, `full_matrix_ready=false` |
-| Getrennter nativer HTTP/2-Hostlauf | 7/7 Fälle PASS | H2-Negotiation, kein HTTP/1-Fallback, Phase 1–3 Deny 403, Phase 4 Safe 200 |
+| Getrennter nativer HTTP/2-Hostlauf | 7/7 Fälle PASS | Receipts binden Parent `d3297c2ebd282de189b5aba68e8c2627f3089b95`, Framework `0bf377f8`; H2-Negotiation, kein HTTP/1-Fallback, Phase 1–3 Deny 403, Phase 4 Safe 200 |
 | Headeriterator-Verhalten | 6/6 Methoden mit GCC und dieselben 6/6 mit Clang PASS | Kompilierter produktiver Helfer; sechs eindeutige Szenarien, zwei Compiler |
 | Erster und zweiter Kernversuch | 0 native Hostfälle; beide vor Hoststart BLOCKED | Zuerst fehlte `NGINX_PREFIX`, danach fünf Fault-Bibliotheken |
 | Fokuslauf auf dem exakten Parent-Framework-Pin | 3/3 native First-Byte-Fälle PASS; kein finalisierter Kernbericht | Vollständiges Profil und private Docroot-Projektion waren gesetzt; Hauptstufe blockierte auf `connector_manifest_missing_for_external_artifacts` |
