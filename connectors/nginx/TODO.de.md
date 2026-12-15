@@ -28,7 +28,7 @@ beobachteten begrenzten 16-Byte-Präfixes erwartete. Die Zielanfrage erhielt
 HTTP 403 und erreichte das Backend nicht. Ein isolierter echter Host-Nachlauf
 und sein unabhängiger Validator bestanden nach Korrektur dieser Erwartung in
 Framework-PR #305; der gepinnte Gesamtkatalog-Finalizer schlug weiter fehl.
-Siehe den [ausführlichen NGINX-Testbericht](../../reports/testing/2026-12-15-six-connector-test-results.de.md#nginx).
+Siehe den [ausführlichen NGINX-Testbericht](../../reports/testing/2026-12-15-nginx-test-results.de.md).
 
 Status: natives NGINX-Modul; kanonisches Capability-Manifest vorhanden
 Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).

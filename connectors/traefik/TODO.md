@@ -21,7 +21,7 @@ case. A focused H1 native run produced 7/7 passing host probe rows, but its
 upstream source validator rejected the new streaming-rejection receipt shape;
 no canonical result passed. Chunked Phase-2 deny with zero backend receipt
 and decompression followed by response inspection remain open. See the
-[detailed Traefik report](../../reports/testing/2026-12-15-six-connector-test-results.md#traefik-native).
+[detailed Traefik report](../../reports/testing/2026-12-15-traefik-native-test-results.md).
 
 Status: minimal_runtime_smoke (forwardAuth request path only)
 Runtime status: connector-gap outside the targeted request-header proof

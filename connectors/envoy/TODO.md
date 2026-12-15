@@ -21,7 +21,7 @@ HTTP/2 host run passed 7/7 cases. These counts describe separate runs.
 The CRS CI cell failed; its concrete cause remains unknown. The six-route
 core, chunked Phase-2 deny with zero backend receipt, and decompression
 followed by response inspection remain open. See the
-[detailed Envoy report](../../reports/testing/2026-12-15-six-connector-test-results.md#envoy-ext_proc).
+[detailed Envoy report](../../reports/testing/2026-12-15-envoy-ext-proc-test-results.md).
 
 Status: targeted `minimal_runtime_smoke` for the real HTTP `ext_authz` request path
 Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).

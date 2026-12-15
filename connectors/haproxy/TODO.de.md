@@ -21,7 +21,7 @@ Ausgeführte Tests (15.12.2026): Auf Parent `506f8e06` mit Framework-Kandidat
 Kern bestand daher nicht. Die CRS-CI-Zelle auf PR-Head `ec7d5722` bestand
 ihren einen ausgewählten Fall. Echter Chunked-Phase-2-Deny mit null
 Backendempfang und die Inspektion dekomprimierter Antworten bleiben offen.
-Siehe den [ausführlichen HAProxy-HTX-Testbericht](../../reports/testing/2026-12-15-six-connector-test-results.de.md#haproxy-htx).
+Siehe den [ausführlichen HAProxy-HTX-Testbericht](../../reports/testing/2026-12-15-haproxy-htx-test-results.de.md).
 
 Status: HAProxy/SPOA/SPOP-Hostpfad (partial); kanonisches Capability-Manifest
 vorhanden

@@ -27,7 +27,7 @@ bytes instead of the observed bounded 16-byte prefix. The target received
 HTTP 403 and did not reach the backend. An isolated real-host rerun and its
 independent validator passed after that expectation was corrected in Framework
 PR #305; the pinned full-catalog finalizer still failed. See the [detailed
-NGINX test report](../../reports/testing/2026-12-15-six-connector-test-results.md#nginx).
+NGINX test report](../../reports/testing/2026-12-15-nginx-test-results.md).
 
 Status: native NGINX module; canonical capability manifest present
 Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).

@@ -1,0 +1,24 @@
+# Envoy ext_proc: executed tests and results, 2026-12-15
+
+**Language:** English | [Deutsch](2026-12-15-envoy-ext-proc-test-results.de.md)
+
+**Assessment base:** Parent `506f8e06bd5cf3ac401d14ae4617a8fa68d168a3`; pinned Framework `0bf377f873acc405d290f980dbb99421777a33d5`. Candidate runs name their different Framework revision explicitly. The active inventory has 77 selectors and 100 cases; the offline inventory has 1,156 selectors and 2,644 expanded cases. These are repository-wide selections, not per-connector executed counts.
+
+**Selected route:** `ext_proc`.
+
+**Core run IDs:** `core-20261215T1053Z-506f8e06` (pinned Framework) and `core-20261215T1225Z-506f8e06-f24b1` (candidate Framework). Both aggregates exited 2; positive individual results retain their separate scope.
+
+## Executed checks and result boundaries
+
+**Traffic light: YELLOW.** The individual product build, native baseline probes, and direct H1/H2 protocol rerun passed. The original candidate report and separate CRS CI cell remain failed.
+
+| Check executed | Result | Scope |
+| --- | --- | --- |
+| First canonical attempt | 66 catalog rows PASS, 1 FAIL | BUFFERED validator required multiple body callbacks despite a correct complete callback |
+| Repaired mode-specific lifecycle check | 12/12 tests PASS | Framework candidate `24b1af6e` |
+| Native host portion of second candidate attempt | 16/16 source cases PASS | Additional protocol cases initially failed before host startup because of the local test context |
+| Direct protocol reruns | First 11 PASS/18 FAIL; then 29/29 result rows PASS | Corrected storage root and exact revision variables; several rows derive from shared scenarios |
+| Separate HTTP/2 Safe host run | 7/7 cases PASS | Actual H2 negotiation and selected phase probes |
+| Separate CRS CI cell | Selected case failed before a functional PASS | Envoy runtime orchestration exited 2 on Parent PR head `ec7d5722` |
+
+The 29 successful rerun rows do not retroactively finalize the earlier failed core report. The Envoy cell of the CRS workflow also failed with exit 2 on Parent PR head `ec7d5722`; its failure receipt provides no concrete cause. The successful No-CRS rerun does not resolve that CRS failure. Phase 2 used two wire parts with `Content-Length`, rather than evidenced `Transfer-Encoding: chunked` with sealed proof of zero backend receipt in Hold mode. Decompression of compressed responses is unproven.

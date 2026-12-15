@@ -34,92 +34,15 @@ This section makes the material parts of the local, unversioned assessment and `
 
 CI readback for Parent PR head `ec7d5722` on 2026-12-15: 20 workflows succeeded and "Connector runtime with CRS and no MRTS" failed. Within that matrix, Apache, HAProxy, Traefik, and lighttpd each passed the one selected `crs_sqli_anomaly_block` case; the Envoy cell exited 2 in pinned runtime orchestration, causing the five-cell aggregate to fail. Its uploaded failure receipt says only "runtime did not complete successfully", so the concrete cause is not yet established. The native Sonar workflow was still running, with its `lighttpd-stock-sidecar` job already failed. Neither failure is counted as a pass.
 
-## Detailed reports for each connector, 2026-12-15
+## Individual connector test reports, 2026-12-15
 
-The counts below refer to the named run. Repeated cases are not added into a fabricated total of unique tests. A product build is not a runtime test; catalog rows containing aliases or derived results are not additional network executions. All candidates use Parent product revision `506f8e06`; the Parent still pins Framework `0bf377f8`.
+The six reports below list actual executions, counts, failures, and coverage limits. Repeated cases and derived catalog rows are not added into a fictitious unique-test total.
 
-### Apache
-
-**Traffic light: YELLOW.** The individual product build and the component build required for HTTP/2 passed. The selected HTTP/1 core is evidenced on the repaired Framework candidate; this does not approve the current Parent pin or the six-route aggregate.
-
-| Check executed | Result | Scope |
-| --- | --- | --- |
-| First core attempt `core-20261215T1053Z-506f8e06` | 3 catalog cases PASS, then host startup failed | Supervisor PID was unavailable within the fixed 1 s window |
-| Supervisor startup repair | 2/2 behavior tests PASS | Framework PR #305, bounded monotonic deadline |
-| Second selected core `core-20261215T1225Z-506f8e06-f24b1` | 21/21 selected cases PASS, 0 FAIL, 0 BLOCKED | Parent `506f8e06`, Framework `24b1af6e`; aggregate itself exited 2 |
-| Separate native HTTP/2 host run | 9/9 TLS wire cases PASS, `tls_alpn=h2` | Framework snapshot `0c863037`; phase, stream, reset, and limit probes |
-| Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `ec7d5722`; separate from the No-CRS core |
-
-The 21 selected core checks and nine H2 wire cases belong to separate runs; adding them would not produce a count of unique tests. The H2 Phase-2 case requiring source-built libcurl was not completed. For Phase-2 deny with real HTTP/1.1 chunked transfer and zero backend receipt, only a mock-socket append barrier exists so far; the pre-forward gate has been designed but has no real-host evidence. Decompression followed by inspection of compressed response bodies is also unproven. The bounded security review produced no new confirmed exploit finding.
-
-### NGINX
-
-**Traffic light: YELLOW.** The individual product build and an additional NGINX 1.31.11 build with `http2_enabled=true` passed. The merged CI lane uses `h1-h2`; native core acceptance remains open.
-
-| Check executed | Result | Scope |
-| --- | --- | --- |
-| Separate native HTTP/2 host run | 7/7 cases PASS | H2 negotiation, no HTTP/1 fallback, Phase 1–3 deny 403, Phase 4 Safe 200 |
-| Header iterator behavior | 6/6 methods with GCC and the same 6/6 with Clang PASS | Compiled production helper; six unique scenarios, two compilers |
-| First and second core attempts | 0 native host cases; both BLOCKED before host startup | First `NGINX_PREFIX` was missing, then five fault libraries |
-| Focused run on the exact Parent Framework pin | 3/3 native first-byte cases PASS; no finalized core result | Full profile and private docroot projection were supplied; main stage blocked on `connector_manifest_missing_for_external_artifacts` |
-| Managed pinned `full_catalog` host run | 44 native operation receipts; 43 without driver error, 1 failed | `phase2_over_limit` rejected 17 bytes at limit 16 with HTTP 403, 16 retained engine bytes, no target backend delivery; pinned Framework expected zero, so final collection failed |
-| Isolated candidate Phase-2 host rerun | 1/1 real host case and retained-source validation PASS | Candidate Framework driver and validator corrected the bounded-prefix expectation; control alone reached backend, cleanup verified |
-
-The five fault fixtures for Input, Begin, Finish, Write, and Engine Budget were built with C17 and `-Wall -Wextra -Werror`. This build does not establish a passing fault test. The pinned run supplied the profile and projection, and its synchronized first-byte proof passed; that earlier focused main stage needed a complete component manifest for the externally built binary. The later managed pinned full-catalog run reached 44 native operations, but its final collection failed on the Phase-2 retained-prefix expectation; the isolated candidate correction passed on the real host. Phase-2 deny still lacks a combined proof of real chunked framing and backend non-delivery. For encoded responses, NGINX skips the body before the engine; decompression followed by inspection is not claimed.
-
-### HAProxy HTX
-
-**Traffic light: YELLOW.** The individual product build, including the HTX overlay, passed. The native host run succeeded; the complete catalog selected as `full_catalog` was not fully executed.
-
-| Check executed | Result | Scope |
-| --- | --- | --- |
-| First core attempt | Failed before core completion | First-byte window began before daemon startup |
-| Synchronized upstream security and timing boundary | 11/11 behavior tests PASS | Framework repair in PR #305 |
-| Native candidate host run | 12/12 source cases PASS, host script exit 0 | Parent `506f8e06`, Framework `24b1af6e` |
-| Normalized complete catalog | 34 PASS rows, 132 cases without execution, 4 not applicable | The 34 rows contain aliases/derivations, not 34 unique host requests |
-| Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `ec7d5722`; separate from the No-CRS core |
-
-The retained evidence contains eight selected core cases with PASS, bound rule and transaction events, alternative status 429, Phase-4 Safe/EOS observations, and a real first-byte observation. Three transactions were started, finished, and destroyed; unexpected engine errors were zero. This is a manual review of the artifacts, not a passing execution of the complete aggregate or core checker. The Phase-2 host probe uses a fixed-length body; its existing contract permits zero or one upstream request. A real chunked deny guaranteeing zero backend contact and inspection of decompressed responses remain open. The separate CRS CI cell passed its one selected case on PR head `ec7d5722`.
-
-### Envoy ext_proc
-
-**Traffic light: YELLOW.** The individual product build, native baseline probes, and direct H1/H2 protocol rerun passed. The original candidate report and separate CRS CI cell remain failed.
-
-| Check executed | Result | Scope |
-| --- | --- | --- |
-| First canonical attempt | 66 catalog rows PASS, 1 FAIL | BUFFERED validator required multiple body callbacks despite a correct complete callback |
-| Repaired mode-specific lifecycle check | 12/12 tests PASS | Framework candidate `24b1af6e` |
-| Native host portion of second candidate attempt | 16/16 source cases PASS | Additional protocol cases initially failed before host startup because of the local test context |
-| Direct protocol reruns | First 11 PASS/18 FAIL; then 29/29 result rows PASS | Corrected storage root and exact revision variables; several rows derive from shared scenarios |
-| Separate HTTP/2 Safe host run | 7/7 cases PASS | Actual H2 negotiation and selected phase probes |
-| Separate CRS CI cell | Selected case failed before a functional PASS | Envoy runtime orchestration exited 2 on Parent PR head `ec7d5722` |
-
-The 29 successful rerun rows do not retroactively finalize the earlier failed core report. The Envoy cell of the CRS workflow also failed with exit 2 on Parent PR head `ec7d5722`; its failure receipt provides no concrete cause. The successful No-CRS rerun does not resolve that CRS failure. Phase 2 used two wire parts with `Content-Length`, rather than evidenced `Transfer-Encoding: chunked` with sealed proof of zero backend receipt in Hold mode. Decompression of compressed responses is unproven.
-
-### Traefik native
-
-**Traffic light: YELLOW.** The individual product build and staging of the Traefik 3.7.22 runtime binary passed. Neither six-route core attempt reached a Traefik host request. A later focused H1 producer ran real host probes but did not pass final validation.
-
-| Check executed | Result | Scope |
-| --- | --- | --- |
-| First core attempt | 0 host cases, BLOCKED | Run directory mode was 0755 instead of 0700 |
-| Second candidate attempt | 0 host cases, BLOCKED with exit 77 | Explicit private `TRAEFIK_ENGINE_SOCKET_PARENT` was missing |
-| Focused H1 run on exact Parent Framework pin | 7/7 host probe rows PASS; canonical finalizer FAIL | Private socket parent supplied; upstream receipt schema included streaming-rejection fields/events that the pinned validator rejected |
-| Separate HTTP/2 Safe host run | 8/8 cases PASS | Real HTTP/2 native route in the selected Safe mode |
-| Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `ec7d5722`; different evidence layer |
-
-The focused H1 run supplied the required owner-controlled mode-0700 socket parent and obtained real host results. Its finalizer rejected the streaming-rejection receipt shape; that validator contract needs a narrowly checked repair before a canonical claim. Existing backend-receipt probes use fixed-length bodies, and one byte may reach the backend in the streaming case. A separate Hold test with real chunked wire and guaranteed zero backend receipt is missing. HTTP/2 success does not prove decompression and inspection of encoded responses.
-
-### Patched lighttpd
-
-**Traffic light: YELLOW.** The individual build of the patched host and module and the targeted chunked/receipt test passed. The complete protected core runtime remained inaccessible on this host.
-
-| Check executed | Result | Scope |
-| --- | --- | --- |
-| First core attempt | 0 host cases, BLOCKED | Protected starter requires real non-root UID/GID |
-| Separate non-root attempt | 0 host cases, BLOCKED | Host denies `/proc/self/uid_map` with `Operation not permitted` |
-| Second candidate attempt | 0 host cases; no finalized result | `ALLOW_RUNTIME_DOWNLOADS=1` and `ALLOW_RUNTIME_BUILDS=1` were missing during provisioning |
-| Real Phase-2 chunked/backend-receipt run | 6/6 cases PASS | Deny before/after EOS without backend delivery; Allow with exactly one delivery |
-| Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `ec7d5722`; separate from the protected No-CRS core |
-
-The six targeted cases establish the requested chunked/receipt property for this route, but do not cover every lifecycle, protocol, or active inventory case. The next core run requires the authorized build/download variables and a host that permits the protected namespace preparation. Protection requirements remain intact. This assessment claims neither HTTP/2 evidence for lighttpd nor decompression of compressed responses.
+| Connector | Report |
+| --- | --- |
+| Apache | [Apache](2026-12-15-apache-test-results.md) |
+| NGINX | [NGINX](2026-12-15-nginx-test-results.md) |
+| HAProxy HTX | [HAProxy HTX](2026-12-15-haproxy-htx-test-results.md) |
+| Envoy ext_proc | [Envoy ext_proc](2026-12-15-envoy-ext-proc-test-results.md) |
+| Traefik native | [Traefik native](2026-12-15-traefik-native-test-results.md) |
+| Patched lighttpd | [Patched lighttpd](2026-12-15-lighttpd-patched-test-results.md) |

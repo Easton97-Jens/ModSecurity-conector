@@ -1,0 +1,23 @@
+# lighttpd gepatcht: ausgeführte Tests und Ergebnisse, 15.12.2026
+
+**Sprache:** [English](2026-12-15-lighttpd-patched-test-results.md) | Deutsch
+
+**Prüfungsbasis:** Parent `506f8e06bd5cf3ac401d14ae4617a8fa68d168a3`; gepinntes Framework `0bf377f873acc405d290f980dbb99421777a33d5`. Kandidatenläufe nennen ihre abweichende Framework-Revision ausdrücklich. Das aktive Inventar umfasst 77 Selektoren und 100 Fälle; das Offline-Inventar 1.156 Selektoren und 2.644 expandierte Fälle. Diese Auswahlzahlen gelten repoübergreifend und sind keine je Connector ausgeführten Testzahlen.
+
+**Ausgewählte Route:** `patched-native-lighttpd`.
+
+**Kernlauf-IDs:** `core-20261215T1053Z-506f8e06` (gepinntes Framework) und `core-20261215T1225Z-506f8e06-f24b1` (Framework-Kandidat). Beide Aggregatläufe endeten mit Exit-Code 2; positive Einzelresultate behalten ihre eigene Geltung.
+
+## Ausgeführte Prüfungen und Ergebnisgrenzen
+
+**Ampel: GELB.** Der einzelne Bau von gepatchtem Host und Modul und der gezielte Chunked-/Receipt-Test bestanden. Die vollständige geschützte Kernlaufzeit blieb auf diesem Host unerreichbar.
+
+| Ausgeführte Prüfung | Ergebnis | Geltung |
+| --- | --- | --- |
+| Erster Kernversuch | 0 Hostfälle, BLOCKED | Geschützter Starter verlangt echte Nicht-Root-UID/GID |
+| Getrennter Nicht-Root-Versuch | 0 Hostfälle, BLOCKED | Host verweigert `/proc/self/uid_map` mit `Operation not permitted` |
+| Zweiter Kandidatenversuch | 0 Hostfälle; kein finalisiertes Resultat | `ALLOW_RUNTIME_DOWNLOADS=1` und `ALLOW_RUNTIME_BUILDS=1` fehlten bei der Provisionierung |
+| Echter Phase-2-Chunked-/Backend-Receipt-Lauf | 6/6 Fälle PASS | Deny vor/nach EOS ohne Backendzustellung; Allow mit genau einer Zustellung |
+| Getrennte CRS-CI-Zelle | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `ec7d5722`; getrennt vom geschützten No-CRS-Kern |
+
+Die sechs gezielten Fälle belegen die angeforderte Chunked-/Receipt-Eigenschaft für diese Route, aber nicht alle Lifecycle-, Protokoll- oder aktiven Inventarfälle. Für den nächsten Kernlauf müssen die erlaubten Build-/Downloadvariablen gesetzt sein und der Host die geschützte Namespace-Vorbereitung erlauben. Die Schutzanforderungen werden nicht abgesenkt. Ein HTTP/2-Beleg für lighttpd oder eine Dekompression komprimierter Antworten wird in dieser Bestandsaufnahme nicht behauptet.

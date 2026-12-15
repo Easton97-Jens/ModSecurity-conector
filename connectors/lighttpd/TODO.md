@@ -21,7 +21,7 @@ one selected `crs_sqli_anomaly_block` case. The protected full core remains
 blocked by the host's user-namespace restriction; these focused results
 establish no HTTP/2 acceptance. Decompression followed by response
 inspection remains unproven. See the
-[detailed lighttpd report](../../reports/testing/2026-12-15-six-connector-test-results.md#patched-lighttpd).
+[detailed lighttpd report](../../reports/testing/2026-12-15-lighttpd-patched-test-results.md).
 
 Status: native `minimal_runtime_smoke` for Phase-1 headers
 Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).
