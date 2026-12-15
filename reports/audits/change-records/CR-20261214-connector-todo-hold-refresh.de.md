@@ -46,7 +46,7 @@ Zu den ursprünglichen Annotationen gehörte kein Host-Nachweis. Die getrennte B
 
 ## Testbestand und Einzelresultate vom 15.12.2026
 
-Bezugsstand: Parent `506f8e06bd5cf3ac401d14ae4617a8fa68d168a3`, unveränderter Framework-Pin `0bf377f873acc405d290f980dbb99421777a33d5`, MRTS-Pin `488e75388d917615feecab91650c3278b9c78b1e`. Die getrennten Framework-Reparaturen stehen in [Framework-Draft-PR #305](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/305). Selektoren, expandierte Fälle, archivierte Definitionen und tatsächlich ausgeführte Methoden sind verschiedene Zähleinheiten; Wiederholungen erhöhen die Zahl eindeutiger Tests nicht.
+Bezugsstand: Parent `506f8e06bd5cf3ac401d14ae4617a8fa68d168a3`, unveränderter Framework-Pin `0bf377f873acc405d290f980dbb99421777a33d5`, MRTS-Pin `488e75388d917615feecab91650c3278b9c78b1e`. Die getrennten Framework-Reparaturen stehen in [Framework-PR #305](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/305). Selektoren, expandierte Fälle, archivierte Definitionen und tatsächlich ausgeführte Methoden sind verschiedene Zähleinheiten; Wiederholungen erhöhen die Zahl eindeutiger Tests nicht.
 
 | Bestand im Framework-Aufgabenbranch | Selektoren | Fälle/Definitionen | Einordnung |
 | --- | ---: | ---: | --- |

@@ -46,7 +46,7 @@ The initial annotations had no host evidence. The separate 2026-12-15 assessment
 
 ## Test inventory and individual results, 2026-12-15
 
-Reference state: Parent `506f8e06bd5cf3ac401d14ae4617a8fa68d168a3`, unchanged Framework pin `0bf377f873acc405d290f980dbb99421777a33d5`, MRTS pin `488e75388d917615feecab91650c3278b9c78b1e`. Separate Framework repairs are in [Framework Draft PR #305](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/305). Selectors, expanded cases, archived definitions, and executed test methods are different units; reruns do not increase the unique-test count.
+Reference state: Parent `506f8e06bd5cf3ac401d14ae4617a8fa68d168a3`, unchanged Framework pin `0bf377f873acc405d290f980dbb99421777a33d5`, MRTS pin `488e75388d917615feecab91650c3278b9c78b1e`. Separate Framework repairs are in [Framework PR #305](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/305). Selectors, expanded cases, archived definitions, and executed test methods are different units; reruns do not increase the unique-test count.
 
 | Inventory in Framework task branch | Selectors | Cases/definitions | Meaning |
 | --- | ---: | ---: | --- |
