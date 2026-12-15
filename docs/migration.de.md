@@ -117,7 +117,7 @@ Profilnachweise.
 Archivierte Prüfsuiten sind keine automatischen Standards. Spezialausführung
 benötigt einen gesonderten aktuellen Auftrag und die dokumentierte explizite
 Auswahl `ON_DEMAND_TESTS=1`. Weder dieser Guide noch das Flag autorisiert neue
-I12-Aufzeichnungen. [Tests und Nachweise](testing-and-evidence.de.md),
+Host-Abnahmeaufzeichnungen. [Tests und Nachweise](testing-and-evidence.de.md),
 [Test-Einstiegspunkte](../modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_tests/README.de.md) und die dokumentierten Abschlüsse
 unterscheiden aktuelle Auswahl und historische Abdeckung.
 

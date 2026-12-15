@@ -2,9 +2,41 @@
 
 **Sprache:** [English](TODO.md) | Deutsch
 
+## Aktuelle Prüfung (15.12.2026)
+
+Ausgewählte Kernroute: `native-traefik-middleware`. Die Prüfungsbasis ist Parent `506f8e06`
+mit Framework `0bf377f8`. Der zentrale
+[Readiness-Bericht](../../reports/current/readiness.de.md) ist die einzige
+Quelle für das zuletzt validierte Kernergebnis. Ältere Smoke- und
+Kompatibilitätsnotizen unten sind historische Teilnachweise.
+
+Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
+`h1-h2`-CI-Verdrahtung. Das Inventar umfasst 77 aktive Selektoren mit
+100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
+Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
+
+Teststand (15.12.2026): Der echte H1-Basishostlauf `traefik-basic-short-r2`
+auf gepinntem Framework `0bf377f8` bestand 2/2 Fälle (Allow HTTP 200,
+Deny HTTP 403). Ein getrennter gepinnter H1-Spezialistenlauf bestand 4/4
+Fälle; der H1-Lauf auf dem Framework-Kandidaten bestand 11/11 finalisierte
+Ergebniszeilen. Diese Läufe überschneiden sich; ihre Zahlen dürfen nicht
+addiert werden. Der fokussierte HTTP/2-Safe-Hostlauf bestand erneut 8/8
+Fälle auf sauberen Parent-`506f8e06`-/Framework-Pin-`0bf377f8`-Quellen
+mit nativem HTTP/2.0 und bestandenem Prozess-/Socket-Cleanup. Der frühere
+H2-Lauf mit geändertem Quellbaum bleibt historisch; die Wiederholung
+ergänzt keine neuen Fall-IDs. Die getrennte CRS-CI-Zelle bestand ihren
+einen ausgewählten Fall
+`crs_sqli_anomaly_block`. Ein früherer fokussierter nativer H1-Lauf lieferte
+7/7 bestandene Host-Probe-Zeilen, aber der Upstream-Quellenvalidator wies
+die neue Streaming-Rejection-Receipt-Form ab; dieser frühere Lauf hatte kein
+bestandenes kanonisches Resultat. Der vollständige Kern,
+Chunked-Phase-2-Deny mit backendseitig null Empfang sowie Dekompression
+mit anschließender Response-Inspektion bleiben offen. Siehe den
+[ausführlichen Traefik-Bericht](../../reports/testing/2026-12-15-traefik-native-test-results.de.md).
+
 Status: minimal_runtime_smoke (nur forwardAuth-Request-Pfad)
 Runtime-Status: connector-gap außerhalb des gezielten Request-Header-Nachweises
-Kanonischer No-CRS-Status: `supported_not_verified` / `NOT EXECUTED`
+Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).
 Metadata-Evidence-Zustände: `link_verified`, `minimal_runtime_smoke` und
 `connector-gap`.
 
@@ -33,8 +65,14 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
 - [x] `ORIGIN.md` hinzugefügt
 - [x] `SOURCE_MAP.json` hinzugefügt
 - [x] `metadata.*` hinzugefügt
-- [ ] Upstream-Traefik-Quellcode dokumentiert
-- [ ] Lizenz für eine Upstream-Traefik-Integration dokumentiert
+- [x] Upstream-Traefik-Quellcode dokumentiert
+      (14.12.2026: Es wird kein Upstream-Traefik-Quellcode importiert; die
+      native Middleware ist ein repo-eigenes Yaegi-kompatibles Go-Modul und
+      der Engine-Service ist repo-eigenes C — dokumentiert in `ORIGIN.md`.)
+- [x] Lizenz für eine Upstream-Traefik-Integration dokumentiert
+      (14.12.2026: Da kein Upstream-Quellcode importiert wird, greift keine
+      Upstream-Lizenz; die repo-eigenen Quellen tragen die Apache-2.0-Lizenz
+      des Repositorys gemäß `ORIGIN.md`.)
 
 ## Phase 2: Build / lokaler Starter
 
@@ -87,6 +125,10 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
       gepufferten Pfad nicht beschreiben.
 - [ ] Frische echte Host-Evidence für P2-Allow/Denial und Übergrößen promotet
       die konfigurierte P2-Fähigkeit.
+      (Update 15.12.2026: Framework #298 gemergt - die with-CRS/no-MRTS-
+      Traefik-Zelle stellt das private Hold-Verzeichnis bereit und übt den
+      Hold aus; der wiederkehrende CI-Pfad deckt den Hold-Pfad ab. Frische
+      eigenständige Host-Evidence mit Backend-Receipt bleibt das offene Tor.)
 - [x] Upstream-Response-Headers und -Bodies für `forwardAuth` als
       `unsupported_by_host_model` aufgezeichnet.
 - [ ] `make no-crs-baseline-traefik` erzeugt aktuelle kanonische Evidence.

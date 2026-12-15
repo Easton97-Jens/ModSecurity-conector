@@ -2,8 +2,29 @@
 
 **Language:** English | [Deutsch](TODO.de.md)
 
+## Current assessment (2026-12-15)
+
+Selected core route: `patched-native-lighttpd`. The assessment base is Parent `506f8e06`
+and Framework `0bf377f8`. The central
+[readiness report](../../reports/current/readiness.md) is the sole location
+of the latest validated core result. Older smoke and compatibility notes
+below are historical partial evidence.
+
+The pinned Framework includes NGINX PR #299 (merge `adafdf0c`) with
+`h1-h2` CI wiring. The inventory contains 77 active selectors with 100 cases
+and 1,156 additional offline selectors with 2,644 cases. These catalogue
+counts establish no execution or PASS.
+
+Test update (2026-12-15): the matched patched host/module passed 6/6 real
+chunked Phase-2/backend-receipt cases. The separate CRS CI cell passed its
+one selected `crs_sqli_anomaly_block` case. The protected full core remains
+blocked by the host's user-namespace restriction; these focused results
+establish no HTTP/2 acceptance. Decompression followed by response
+inspection remains unproven. See the
+[detailed lighttpd report](../../reports/testing/2026-12-15-lighttpd-patched-test-results.md).
+
 Status: native `minimal_runtime_smoke` for Phase-1 headers
-Canonical No-CRS status: `supported_not_verified` / `NOT EXECUTED`
+Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).
 Metadata evidence states: `link_verified`, `minimal_runtime_smoke`, and `partial_runtime_path`.
 
 Canonical capability source: `connectors/lighttpd/capabilities.json`.
@@ -45,6 +66,9 @@ entity-response ranges before transfer framing.
       it remains non-promoted and does not establish body or Phase-4 evidence.
 - [ ] Preserve and test request-body truncation metadata.
 - [ ] Run and retain selected Phase-2 request-body artifacts for the patched path.
+      (2026-12-14: both selected routes already hold the body until the
+      Phase 2 verdict per the request-body hold policy; the open gate is the
+      backend-receipt evidence for a Phase 2 deny.)
 - [x] Framework-synchronized source patch defines a bounded HTTP/1.1 identity
       entity-body/EOS hook before transfer framing. It supplies borrowed ranges,
       monotonic offsets, and one EOS; socket short-write/EAGAIN retries occur

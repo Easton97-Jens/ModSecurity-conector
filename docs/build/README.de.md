@@ -426,8 +426,9 @@ auf dem exakten Head `c7bbc70bcf729d148a7d87f45ca352ae7247416b` beobachtet:
 Validator-`make quick-check`, Postverification und Enforcement waren
 erfolgreich. Der Publisher wurde übersprungen und erzeugte keinen Output-Pull-
 Request, Commit oder Branch. Dies belegt kein SonarQube-Ergebnis, keinen
-PR-Merge und keinen Abschluss von `FND-PARENT-0122`; dieses wurde durch
-separat aufgezeichnete Exact-Head- und Protected-Master-Evidence geschlossen.
+PR-Merge und keinen Abschluss des historischen Validator-Isolationsbefunds;
+dieser wurde durch separat aufgezeichnete Exact-Head- und Protected-Master-
+Evidence geschlossen.
 Dies ist keine Evidence für diese neuere Source-Preservation-Korrektur.
 
 Der manuelle `workflow_dispatch`-Input `validate_only: true` ist ein nicht
@@ -502,7 +503,7 @@ Hosted-`validate_only`-Run `31776302498` auf dem exakten Head schloss
 Validator-Quick-Check, Postverification und Enforcement erfolgreich ab, bleibt
 aber auf diesen Run und Head begrenzt. Er ist kein SonarQube-Ergebnis,
 PR-Merge, Delivery oder Beweis vollständiger Host-Isolation.
-`FND-PARENT-0122` ist ein geschlossenes historisches Finding; diese
+Der historische Validator-Isolationsbefund ist geschlossen; diese
 Dokumentation behauptet kein neues Hosted-Ergebnis für die
 Source-Preservation-Korrektur.
 

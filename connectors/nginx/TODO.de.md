@@ -2,8 +2,46 @@
 
 **Sprache:** [English](TODO.md) | Deutsch
 
+## Aktuelle Prüfung (15.12.2026)
+
+Ausgewählte Kernroute: `native-nginx-http-module`. Die Prüfungsbasis ist Parent `506f8e06`
+mit Framework `0bf377f8`. Der zentrale
+[Readiness-Bericht](../../reports/current/readiness.de.md) ist die einzige
+Quelle für das zuletzt validierte Kernergebnis. Ältere Smoke- und
+Kompatibilitätsnotizen unten sind historische Teilnachweise.
+
+Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
+`h1-h2`-CI-Verdrahtung. Das Inventar umfasst 77 aktive Selektoren mit
+100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
+Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
+
+Ausgeführte Tests (15.12.2026): Der echte H1-Basishostlauf
+`nginx-basic-fresh-r11` auf Parent `506f8e06` / Framework `0bf377f8` bestand
+2/2 Fälle (Allow HTTP 200, Deny HTTP 403) mit Exit 0. Sein Aufbau verwendete
+den vorhandenen Phase-4-Log-Sink `location_if_missing` und die erforderliche
+Docroot-Projektion. Der native HTTP/2-Hostnachlauf bestand 7/7 Fälle auf
+sauberen Parent-`506f8e06`-/Framework-Pin-`0bf377f8`-Quellen mit passendem
+`h1-h2`-Binär-/Modulbau und hashgebundenen Fall-Receipts. Der frühere
+H2-Lauf auf Parent `d3297c2e` bleibt historisch; die Wiederholung ergänzt
+keine neuen Fall-IDs. Die Verhaltenstests des Header-Helfers bestanden 6/6
+Methoden mit GCC und
+dieselben 6/6 mit Clang. Ein Fokuslauf auf dem Parent-Framework-Pin bestand
+3/3 native First-Byte-Fälle; seine Hauptstufe war wegen eines fehlenden
+Komponentenmanifests zum externen Binary blockiert. Ein späterer verwalteter
+gepinnter Gesamtkatalog-Hostlauf erzeugte 44 native Operationsbelege. Ein
+abgewiesener Phase-2-Limitfall mit 17 Bytes scheiterte nur daran, dass das
+gepinnte Framework null gespeicherte Bytes statt des beobachteten begrenzten
+16-Byte-Präfixes erwartete. Die Zielanfrage erhielt HTTP 403 und erreichte das
+Backend nicht. Ein isolierter echter Host-Nachlauf und sein unabhängiger
+Validator bestanden nach Korrektur dieser Erwartung in Framework-PR #305;
+der gepinnte Gesamtkatalog-Finalizer schlug weiter fehl. Diese getrennten,
+teilweise überlappenden Ergebnisse schließen weder den vollständigen Kern
+noch CRS, echte Chunked-Phase-2-Nichtzustellung ans Backend oder die
+Inspektion komprimierter Antworten ab. Siehe den
+[ausführlichen NGINX-Testbericht](../../reports/testing/2026-12-15-nginx-test-results.de.md).
+
 Status: natives NGINX-Modul; kanonisches Capability-Manifest vorhanden
-Kanonischer No-CRS-Status: `supported_not_verified` / `NOT EXECUTED`
+Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).
 
 Der Framework-Katalog und die Integrationsanleitung befinden sich in
 `modules/ModSecurity-test-Framework/docs/catalog-and-cases.md` und
@@ -42,12 +80,16 @@ Ergebnis unter `$EVIDENCE_ROOT/nginx/<run-id>/` vorliegt.
 - [ ] Phase-1-Runtime-Evidence für mehr als den aktuellen Smoke-Case
       dokumentiert.
 - [ ] Phase-2-Request-Body-Runtime-Evidence dokumentiert.
+      (Update 15.12.2026: Framework #299 gemergt (`adafdf0c`) - die kanonische
+      NGINX-Lane baut das h1-h2-Profil, der HTTP/2-Anwendbarkeits-Record ist
+      damit verfügbar; offene Tore bleiben die Backend-Receipt-Evidence für
+      ein Phase-2-Deny und die HTTP/2-Transport-Laufzeitfälle.)
 - [ ] Phase-3-Response-Header-Runtime-Evidence dokumentiert.
 - [ ] Phase-4-Response-Body-Runtime-Evidence dokumentiert.
-- [x] Den aktuellen gepinnten Host auf einen anwendbaren HTTP/2-Pfad geprüft:
-      Seine `nginx -V`-Konfiguration besitzt kein `--with-http_v2_module`,
-      daher wird für diesen Host-Build kein HTTP/2-Lifecycle-Case ausgeführt
-      oder beansprucht.
+- [x] Die gepinnte CI-Lane wählt das Profil `nginx-h1-h2` und die
+      aktive No-CRS-NGINX-Ausführung setzt `NGINX_PROTOCOL_PROFILE=h1-h2`.
+      Der kanonische Sechser-Kernlauf bleibt HTTP/1.1; ein aktueller
+      HTTP/2-Host-Laufzeitnachweis wird gesondert geprüft.
 - [ ] RESPONSE_BODY-Blockierung verifiziert.
 - [ ] Audit-/Log-Evidence dokumentiert.
 - [ ] Negativer Pass-through-Case dokumentiert.

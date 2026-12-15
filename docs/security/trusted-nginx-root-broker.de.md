@@ -428,7 +428,7 @@ und Cleanup-Verifikation. [PR #274](https://github.com/Easton97-Jens/ModSecurity
 mergte den vorherigen Caller-Repin bei `4749c02c6dd5e285c4309b4e69b0bb28ae459e48`
 und wählte Broker `7a9240d35e50475cc1a381fa103b0bb5cca2bee3`. [PR #275](https://github.com/Easton97-Jens/ModSecurity-conector/pull/275)
 mergte anschließend Broker-Commit `49c40779a7b6de9f699391bcd524ea069787df42`
-und machte die FND-PARENT-0120/FND-PARENT-0121-Reparatur verfügbar. Dieser
+und machte die Broker-Reparatur verfügbar. Dieser
 getrennte Caller-Repin-Patch wählt das Tupel
 `49c40779a7b6de9f699391bcd524ea069787df42`/
 `03880bf66b3905940466ff10b3a431a27ecc6b26`. Weder diese Merges noch diese
@@ -441,7 +441,7 @@ Evidence-Readback und Cleanup beobachtet wurde. Ein späterer Dispatch darf den
 finalen PR-240-Head nur als deklarative Evidence binden; er führt niemals
 PR-240-Code an der Root-Grenze aus.
 
-Für die Parent-only-Reparatur FND-PARENT-0120/FND-PARENT-0121 auf Basis von
+Für die Parent-only-Broker-Reparatur auf Basis von
 `4749c02c6dd5e285c4309b4e69b0bb28ae459e48` bleibt Failure-Run `31421851336`
 nur Failure-Evidence. Die In-Memory-Compile-Prüfung bestand und die fokussierte
 Suite `tests.test_nginx_root_broker tests.test_nginx_root_broker_crs_profile`

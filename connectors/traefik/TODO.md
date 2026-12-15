@@ -2,9 +2,38 @@
 
 **Language:** English | [Deutsch](TODO.de.md)
 
+## Current assessment (2026-12-15)
+
+Selected core route: `native-traefik-middleware`. The assessment base is Parent `506f8e06`
+and Framework `0bf377f8`. The central
+[readiness report](../../reports/current/readiness.md) is the sole location
+of the latest validated core result. Older smoke and compatibility notes
+below are historical partial evidence.
+
+The pinned Framework includes NGINX PR #299 (merge `adafdf0c`) with
+`h1-h2` CI wiring. The inventory contains 77 active selectors with 100 cases
+and 1,156 additional offline selectors with 2,644 cases. These catalogue
+counts establish no execution or PASS.
+
+Test update (2026-12-15): the pinned Framework `0bf377f8` H1 basic real-host
+run `traefik-basic-short-r2` passed 2/2 cases (allow HTTP 200, deny HTTP 403).
+A separate pinned H1 specialist run passed 4/4 cases; the Framework candidate
+H1 run passed 11/11 finalized result rows. These runs overlap and their counts
+must not be added. The focused HTTP/2 Safe host run passed 8/8 cases again
+on clean Parent `506f8e06` and pinned Framework `0bf377f8` sources, with
+native HTTP/2.0 and successful process/socket cleanup. The earlier dirty-
+source H2 run remains historical; the repeat adds no new case IDs. The
+separate CRS CI cell passed its one selected `crs_sqli_anomaly_block` case.
+An earlier focused H1 native run produced 7/7 passing host probe rows, but
+its upstream source validator rejected the new streaming-rejection receipt
+shape; that earlier run had no passing canonical result. The full core,
+chunked Phase-2 deny with zero backend receipt, and decompression followed
+by response inspection remain open. See the
+[detailed Traefik report](../../reports/testing/2026-12-15-traefik-native-test-results.md).
+
 Status: minimal_runtime_smoke (forwardAuth request path only)
 Runtime status: connector-gap outside the targeted request-header proof
-Canonical No-CRS status: `supported_not_verified` / `NOT EXECUTED`
+Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).
 Metadata evidence states: `link_verified`, `minimal_runtime_smoke`, and `connector-gap`.
 
 The standard compatibility path remains `forwardAuth`. The separate
@@ -32,8 +61,14 @@ Global gate definitions are consolidated in
 - [x] `ORIGIN.md` added
 - [x] `SOURCE_MAP.json` added
 - [x] `metadata.*` added
-- [ ] upstream Traefik source documented
-- [ ] license documented for an upstream Traefik integration
+- [x] upstream Traefik source documented
+      (2026-12-14: no upstream Traefik source is imported; the native
+      middleware is a repo-owned Yaegi-compatible Go module and the engine
+      service is repo-owned C — documented in `ORIGIN.md`.)
+- [x] license documented for an upstream Traefik integration
+      (2026-12-14: no upstream source is imported, so no upstream license
+      applies; the repo-owned sources carry the repository Apache-2.0
+      license per `ORIGIN.md`.)
 
 ## Phase 2: Build / Local Starter
 
@@ -81,6 +116,10 @@ Global gate definitions are consolidated in
       buffered path.
 - [ ] Fresh real-host P2 allow/deny and over-limit evidence promotes the
       configured P2 capability.
+      (Update 2026-12-15: Framework #298 merged - the with-CRS/no-MRTS
+      Traefik cell provisions the private hold directory and exercises the
+      hold, so the recurring CI path covers the hold path; fresh standalone
+      host evidence with backend receipt remains the open gate.)
 - [x] Upstream response headers and bodies are recorded as
       `unsupported_by_host_model` for `forwardAuth`.
 - [ ] `make no-crs-baseline-traefik` produces current canonical evidence.

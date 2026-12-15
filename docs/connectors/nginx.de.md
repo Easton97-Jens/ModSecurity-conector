@@ -2,6 +2,16 @@
 
 **Sprache:** [English](nginx.md) | Deutsch
 
+## Aktueller Stand — 15.12.2026
+
+🟡 **Gelb:** Der gepinnte HTTP/1.1-Basishostlauf vom 15.12.2026
+bestand 2/2 ausgewählte Fälle. Ein getrennter echter HTTP/2-Hostlauf bestand 7/7 Fälle. Der zentrale
+[Readiness-Bericht](../../reports/current/readiness.de.md) bleibt offen, weil
+kein Sechs-Connector-Kernlauf bestand. Der [ausführliche Testbericht](../../reports/testing/2026-12-15-nginx-test-results.de.md)
+nennt ausgeführte Zahlen und Grenzen. Vollständige Chunked-Phase-2-
+Backendbelege für alle Routen und die Inspektion komprimierter Antworten
+bleiben offen.
+
 Kontextbesitz bei internen Redirects, genau einmal versuchte native Audits,
 gezielte WAF-Fehlerseiten, optionale späte Safe-Events und sättigende
 Response-Beobachtungen beschreibt der [Verhaltensvertrag des Connectors](../../connectors/nginx/README.de.md#verhalten-bei-redirects-audit-abschluss-und-response-ereignissen).
@@ -177,8 +187,8 @@ bestand. Die ausgewählten Parent-Safe-/Strict-Ergebnisse wurden als Safe
 <code>abort_connection</code> nach Commit beobachtet. Der vollständige
 historische Runner endete nichtnull, weil seine Framework-Fixtures den Modus
 als Safe-Reason und einen stabilen <code>403</code>/eine obsolete Strict-Action
-trotz Connection-Abort erwarteten. Der Befund wurde als
-`FND-FRAMEWORK-0058` (`blocked`, `out_of_scope`) erfasst. Diese Beobachtungen
+trotz Connection-Abort erwarteten. Die Abweichung der Fixture wurde als
+blockiert und außerhalb des ausgewählten Umfangs erfasst. Diese Beobachtungen
 behalten ihre aufgezeichnete Revisionsbindung. Der kanonische Ergebnisdatensatz
 und das Manifest des ausgewählten Laufs bestimmen dessen aktuellen
 Lifecycle-Status.
@@ -199,7 +209,7 @@ Protocol-Applicability-Artefakte der ausgewählten Run-ID sind zu prüfen. Das
 gemeinsame Modell steht unter [Tests und Nachweise](../testing-and-evidence.de.md).
 
 Die kanonische Lifecycle-Containment- und die schmale Worker-sichtbare
-Docroot-Projektion befinden sich unter `FND-PARENT-0078` weiterhin in Arbeit.
+Docroot-Projektion befinden sich weiterhin in Arbeit.
 Daher berichtet dieser Guide keinen Erfolg für <code>runtime-smoke-nginx</code>,
 Soak, kanonischen Memcheck, H2/H3, Remote-CI, SonarQube, Pull Request oder
 Delivery.
@@ -246,7 +256,7 @@ Außerhalb des Memcheck-Modus behalten normale Harness-Aufrufe das bestehende
 vom Aufrufer gewählte `NGINX_BINARY`-Override-Verhalten bei.
 
 Dies ist nicht kanonische Diagnose-Evidenz: Sie umgeht weder den
-`FND-PARENT-0078`-Provisioning-/Lifecycle-Block noch belegt sie ein
+offenen Provisioning-/Lifecycle-Block noch belegt sie ein
 Runtime-Smoke-, H2/H3-, Remote-Rule-, Remote-CI-, SonarQube-, Pull-Request-
 oder Delivery-Ergebnis.
 
@@ -266,10 +276,10 @@ Body, Strict Late Action, First Byte, No-Full-Buffer und Protocol-Eigenschaften
 bleiben einzeln evidence-gesteuert. Der opt-in bounded native soak und die H1-
 Memcheck-Diagnose sind bei Ausführung Source-verkabelte Lifecycle-Probes, kein
 Leak-Freedom- oder Transport-Claim; native Ausführung bleibt getrennt nötig.
-`FND-PARENT-0080` bleibt im kanonischen Parent-Tracking `validated`, weil
-aktuelles `master` weiterhin das frühere In-Scope-Ingestion-Verhalten enthält;
-die Korrektur im Task-Worktree benötigt noch finalen Current-Head-Nachweis.
-`FND-PARENT-0078` bleibt in Arbeit.
+Das Ingestion-Problem bleibt bestätigt, weil aktuelles `master` weiterhin das
+frühere In-Scope-Ingestion-Verhalten enthält; die Korrektur im Task-Worktree
+benötigt noch den finalen Current-Head-Nachweis. Das Lifecycle-Containment
+bleibt in Arbeit.
 
 ## Verwandte Referenzen
 

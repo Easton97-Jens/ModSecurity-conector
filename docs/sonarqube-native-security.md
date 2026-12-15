@@ -108,14 +108,14 @@ The published run above proved actual CTU/taint and indexing for all twelve targ
 
 ## Remaining depth and evidence limits
 
-Header-only C++ wrappers without a captured real consumer and the three I12
+Header-only C++ wrappers without a captured real consumer and the three host-validation
 instrumentation C++ sources remain in the broad AutoConfig source scope;
 this workflow does not establish taint analysis for them. External SDK/upstream
 implementation, Go/C cross-language flows, unsupported file formats and actual
 host behavior are not qualified by these target captures.
 
-Historical I12 host, matrix and Oracle campaigns stay closed. Connector E2E
-selection remains `26`; no `I12_COMPLETE` or runtime promotion is produced.
+Historical host-validation, matrix and Oracle campaigns stay closed. Connector E2E
+selection remains `26`; no campaign-completion claim or runtime promotion is produced.
 Framework CLI/updater work is separate in
 [Framework PR #138](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/138).
 Framework revision `03da9353561bf632a1f7bfc71b0a2671ec7aa257` passed all twelve CI workflows and Sonar and is Ready; no Framework merge was performed. Parent Framework gitlink `99a7985c1be92a2297b1b59208f64df6768f2cbf` and MRTS remain unchanged. Broker #422 is already authorized and merged at `8ae707d72f1a8acb25d239e55e28a73cbc7522b1`; no further master merge is authorized.

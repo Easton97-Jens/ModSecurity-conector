@@ -2,6 +2,15 @@
 
 **Language:** English | [Deutsch](haproxy.de.md)
 
+## Current status — 2026-12-15
+
+🟡 **Yellow:** The pinned 2026-12-15 HTTP/1.1 basic host run passed 2/2
+selected cases. This assessment makes no HTTP/2 runtime claim for the selected HTX route. The central
+[readiness report](../../reports/current/readiness.md) remains open because
+neither six-connector core run passed. The [detailed test report](../../reports/testing/2026-12-15-haproxy-htx-test-results.md)
+lists executed counts and their limits. Complete chunked Phase-2 backend
+receipts across all routes and compressed-response inspection remain open.
+
 ## Overview
 
 HAProxy uses the selected <code>native-htx-filter</code> route with the

@@ -107,7 +107,7 @@ remain subsets, not full-profile evidence.
 
 Archived assessment suites are not automatic defaults. Specialist execution
 requires a separate current request and the documented `ON_DEMAND_TESTS=1`
-opt-in. Neither this guide nor that flag authorizes new I12 captures. Use
+opt-in. Neither this guide nor that flag authorizes new host-acceptance captures. Use
 [Testing and evidence](testing-and-evidence.md), [Test entry points](../modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_tests/README.md),
 and the recorded closeout documents to distinguish current selection from
 historical coverage.

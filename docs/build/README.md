@@ -394,9 +394,9 @@ GitHub-hosted `workflow_dispatch` `validate_only` proof was observed in run
 at exact head `c7bbc70bcf729d148a7d87f45ca352ae7247416b`: the validator
 `make quick-check`, postverification, and enforcement succeeded. The publisher
 was skipped and created no output pull request, commit, or branch. This does
-not establish a SonarQube result, PR merge, or closure of `FND-PARENT-0122`,
-which was closed by separately recorded exact-head and protected-master
-evidence. It is not evidence for this newer source-preservation correction.
+not establish a SonarQube result, PR merge, or resolution of the historical
+validator-isolation finding, which was closed by separately recorded exact-head
+and protected-master evidence. It is not evidence for this newer source-preservation correction.
 
 The manual `workflow_dispatch` input `validate_only: true` is a
 non-publishing exact-ref proof/revalidation path with exactly two trusted
@@ -461,7 +461,7 @@ with `checks/common.pem` in hosted run `31496603345`. The exact-head hosted
 `validate_only` run `31776302498` completed the validator quick-check,
 postverification, and enforcement successfully, but remains limited to that
 run and head. It is not a SonarQube result, PR merge, delivery, or proof of
-full host isolation. `FND-PARENT-0122` is a closed historical finding and this
+full host isolation. The historical validator-isolation finding is closed, and this
 documentation does not claim a new hosted result for the source-preservation
 correction.
 

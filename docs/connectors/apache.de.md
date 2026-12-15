@@ -2,6 +2,16 @@
 
 **Sprache:** [English](apache.md) | Deutsch
 
+## Aktueller Stand — 15.12.2026
+
+🟡 **Gelb:** Der gepinnte HTTP/1.1-Basishostlauf vom 15.12.2026
+bestand 2/2 ausgewählte Fälle. Ein getrennter Framework-Kandidat bestand 9/9 native HTTP/2-Wire-Fälle; dieser Adapter ist im Parent noch nicht gepinnt. Der zentrale
+[Readiness-Bericht](../../reports/current/readiness.de.md) bleibt offen, weil
+kein Sechs-Connector-Kernlauf bestand. Der [ausführliche Testbericht](../../reports/testing/2026-12-15-apache-test-results.de.md)
+nennt ausgeführte Zahlen und Grenzen. Vollständige Chunked-Phase-2-
+Backendbelege für alle Routen und die Inspektion komprimierter Antworten
+bleiben offen.
+
 ## Hier beginnen
 
 Apache verwendet ein direktes logisches Profil: `apache`, umgesetzt als

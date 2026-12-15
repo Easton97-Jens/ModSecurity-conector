@@ -2,6 +2,16 @@
 
 **Sprache:** [English](lighttpd.md) | Deutsch
 
+## Aktueller Stand — 15.12.2026
+
+🟡 **Gelb:** Der gepinnte HTTP/1.1-Basishostlauf vom 15.12.2026
+bestand 2/2 ausgewählte Fälle. Ein getrenntes Chunked-/Receipt-Harness mit passender gepatchter Host-/Modulpaarung bestand 6/6 Prüfungen, darunter drei erwartete Ablehnungen nicht unterstützter Modi. Der zentrale
+[Readiness-Bericht](../../reports/current/readiness.de.md) bleibt offen, weil
+kein Sechs-Connector-Kernlauf bestand. Der [ausführliche Testbericht](../../reports/testing/2026-12-15-lighttpd-patched-test-results.de.md)
+nennt ausgeführte Zahlen und Grenzen. Vollständige Chunked-Phase-2-
+Backendbelege für alle Routen und die Inspektion komprimierter Antworten
+bleiben offen.
+
 ## Überblick
 
 Die kanonische Stock-Lösung verwendet das ausgewählte traffic-owning

@@ -20,9 +20,9 @@ aggregate nor a successful sibling profile supplies an unobserved host result.
 
 ## Active cases, admission and archived specialists
 
-All automatic functional paths share **100 expanded standard cases / 80 executions** in the schema-4 [inventory](../modules/ModSecurity-test-Framework/connector_suite/config/testing/active-cases.json). This includes harness/validator controls and the existing eight offline I12 cases. Connector E2E remains 26. No historical I12 host/matrix/oracle campaign or new qualification is opened.
+All automatic functional paths share **100 expanded standard cases / 77 execution selectors** in the schema-5 [inventory](../modules/ModSecurity-test-Framework/connector_suite/config/testing/active-cases.json). This includes harness/validator controls and the existing two offline acceptance-control cases. Connector E2E remains 26. No historical host-acceptance/matrix/oracle campaign or new qualification is opened.
 
-The preserved baseline contains **1893 on-demand cases / 839 executions**; new migration regressions remain separately on demand. All on-demand entries are excluded before default group/module/case/execution filtering and Python discovery. They are not an automatic budget exception. Explicit `--on-demand` plus a group/case/execution selector is required for these runner entries. Module-wide specialist interfaces retain `ON_DEMAND_TESTS=1` for a separately requested assessment. Useful sources and original evidence remain preserved; omission from standards is not a PASS or proof of retained automatic coverage.
+The current inventory catalogues **2,644 expanded offline cases / 1,156 execution selectors** for explicit on-demand selection. These counts describe available entries, not observed executions or passing results. All on-demand entries are excluded before default group/module/case/execution filtering and Python discovery. They are not an automatic budget exception. Explicit `--on-demand` plus a group/case/execution selector is required for these runner entries. Module-wide specialist interfaces retain `ON_DEMAND_TESTS=1` for a separately requested assessment. Useful sources and original evidence remain preserved; omission from standards is not a PASS or proof of retained automatic coverage.
 
 Full source-digest, schema, duplicate/reference, exact-selector and expanded-case validation remains before execution. The shared source pool, 2 MiB inventory limit and Python process/network guard remain. A standard inventory above 100 is rejected rather than truncated. The generated [archive](../modules/ModSecurity-test-Framework/connector_suite/reports/testing/test-selection-archive.generated.json) now classifies only the standard section as automatically selected. Its definition counts are not expanded case counts.
 
@@ -67,7 +67,7 @@ generators. Parent owns productive code/configuration, build and delivery,
 and small pinned Make/CI entrypoints. Test rules belong to Framework;
 productive rule inputs remain explicit product inputs.
 [The test interface](test-ownership-migration.md) separates `TEST_ROOT`,
-`CONNECTOR_ROOT`, exact revision, profile and external output. Schema 4 pins
+`CONNECTOR_ROOT`, exact revision, profile and external output. Schema 5 pins
 Framework test sources and snapshots selected product sources separately.
 Repository-owned No-CRS rules and IDs remain separate from OWASP CRS.
 Preparation or source code does not establish CRS, HTTP/2 or HTTP/3 behavior.

@@ -75,8 +75,9 @@ descriptor-relativ veröffentlicht; der private Scratch-Baum wird unter einem
 zufällig gewählten root-eigenen Container angelegt und Cleanup bleibt auf
 diesen Container begrenzt. Runtime-Evidence ist an `tested_pr_head` und
 `tested_pr_base` gebunden. Dies sind repository-eigene Source-Contracts und
-lokale Negativkontrollen, keine Hosted-Attestierung. FND-PARENT-1038 bleibt in
-Bearbeitung, bis die vollständige Race-Evidence unabhängig verifiziert ist.
+lokale Negativkontrollen, keine Hosted-Attestierung. Die Prüfung von Cleanup
+und Publikation bleibt in Bearbeitung, bis die vollständige Race-Evidence
+unabhängig verifiziert ist.
 
 Dieser Checkout kann weder eine geschützte GitHub-
 Environment noch einen dedizierten gelabelten Runner für diese Steuerung
