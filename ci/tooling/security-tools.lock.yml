@@ -8,16 +8,16 @@ pinned_actions:
     commit_sha: 3d3c42e5aac5ba805825da76410c181273ba90b1
     upstream: https://github.com/actions/checkout
   actions/create-github-app-token:
-    version: v3.3.0
-    commit_sha: 64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+    version: v3.4.0
+    commit_sha: f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
     upstream: https://github.com/actions/create-github-app-token
   actions/setup-python:
     version: v7.1.0
     commit_sha: 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
     upstream: https://github.com/actions/setup-python
   actions/setup-go:
-    version: v7.0.0
-    commit_sha: b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+    version: v7.1.0
+    commit_sha: d8cbb8045d7f43706b9177cceb36c1f91a6644d5
     upstream: https://github.com/actions/setup-go
   actions/github-script:
     version: v9.0.0
@@ -32,16 +32,16 @@ pinned_actions:
     commit_sha: 9000827ccba6bdab643e8b6fd33ac0654aef8333
     upstream: https://github.com/actions/download-artifact
   github/codeql-action:
-    version: v4.39.3
-    commit_sha: 33d7b85da1a04171e211befe2c739303b9a4c066
+    version: v4.39.7
+    commit_sha: 536ab0cf61cdc964bbc218ac93b5274e7c297b2c
     upstream: https://github.com/github/codeql-action
   google/osv-scanner-action:
-    version: v2.7.0
-    commit_sha: b1d267aea5211fa648d9d442fa64b90dbdcbdd36
+    version: v2.7.1
+    commit_sha: 32d3cd482bdadfb38b186c0ad1b031902d55d932
     upstream: https://github.com/google/osv-scanner-action
   ossf/scorecard-action:
-    version: v2.5.0
-    commit_sha: fa7117db83c52d787ae5a89f350999701505d78e
+    version: v2.6.0
+    commit_sha: 23f22cd43608bae7a1f1fa2603d7314dee9538a5
     upstream: https://github.com/ossf/scorecard-action
   SonarSource/sonarqube-scan-action:
     version: v8.4.1
@@ -61,11 +61,11 @@ tools:
     purpose: GitHub Actions syntax, expression, and ShellCheck integration.
     permissions: contents:read
   zizmor:
-    version: v1.32.0
-    release_commit: 21bd300700d43d9ba04b0c1fce72a89391ac80b4
+    version: v1.33.1
+    release_commit: 0af0be985a4cae71ecfaa64ef574a94b35dc722a
     asset: zizmor-x86_64-unknown-linux-gnu.tar.gz
-    url: https://github.com/zizmorcore/zizmor/releases/download/v1.32.0/zizmor-x86_64-unknown-linux-gnu.tar.gz
-    sha256: bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
+    url: https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz
+    sha256: 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
     executable: zizmor
     upstream: https://github.com/zizmorcore/zizmor
     license: MIT

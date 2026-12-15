@@ -1203,6 +1203,16 @@ def candidate_changes_record(
 
 def action_candidate(name: str, record: dict[str, Any]) -> dict[str, str] | None:
     identity = release_identity(record, name, require_name_match=True)
+    if name == PRIVATE_SONAR_UPSTREAM_NAME:
+        # The private diagnostic wrapper admits an exact upstream tuple, not
+        # the latest release. Keep it in the lock and workflow inventory, but
+        # never propose an automatic update that the validator must reject.
+        if (
+            identity.current_tag != PRIVATE_SONAR_UPSTREAM_VERSION
+            or record.get("immutable_commit") != PRIVATE_SONAR_UPSTREAM_SHA
+        ):
+            raise UpdateError("frozen Sonar upstream requires a separate reviewed contract change")
+        return None
     release = selected_action_release(identity, name, record)
     tag = selected_action_release_tag(
         identity, name, record, release, f"action {name!r} selected release"
@@ -1614,6 +1624,8 @@ def validate_changed_record(
     if changes["upstream_release"] != expected_release:
         raise UpdateError(f"candidate {group} {name!r} has an untrusted release URL")
     if group == "actions":
+        if name == PRIVATE_SONAR_UPSTREAM_NAME:
+            raise UpdateError("frozen Sonar upstream requires a separate reviewed contract change")
         validate_action_release_tag(identity, name, baseline, version)
         return
     asset = changes["asset"]

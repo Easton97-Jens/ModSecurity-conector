@@ -68,12 +68,18 @@ references to the exact SHA and tag in the central lock, so an older hardcoded
 release cannot reject a valid maintenance candidate.
 
 Workflow maintenance has one owner: Dependabot does not manage
-`github-actions` here. The updater resolves each lock record as a unit,
+`github-actions` here. The updater resolves each automatically updatable lock record as a unit,
 updates every matching Action suffix (including all `github/codeql-action`
 components) and the central lock in one candidate, validates the complete
 proposed tree, and creates at most one matching Parent Draft pull request. All
 checkout steps use `submodules: false`; Framework/MRTS sources and gitlinks are
 outside this workflow's scope.
+
+The central Sonar Action remains at the exact reviewed tag and commit because
+of the frozen private diagnostic contract. The resolver excludes it from
+automatic candidates; a changed lock identity or an explicit Sonar update
+candidate is rejected. Other updates remain eligible. Updating Sonar requires
+a separate reviewed contract change.
 
 The checked-in `ci/tooling/security-tools.lock.yml` remains the only lockfile
 and source of truth. Its on-disk `pinned_actions` records use `commit_sha` and
@@ -85,15 +91,15 @@ not need a parallel lock schema.
 | --- | --- | --- |
 | `SonarSource/sonarqube-scan-action` | `v8.4.1` | `e805d875275f728fac1885b413934be6d7c63f65` |
 | `actions/checkout` | `v7.0.1` | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
-| `actions/create-github-app-token` | `v3.3.0` | `64ab729a6294000f5aa4a4bc0b73d1f32bc45510` |
+| `actions/create-github-app-token` | `v3.4.0` | `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc` |
 | `actions/download-artifact` | `v8.0.2` | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
 | `actions/github-script` | `v9.0.0` | `3a2844b7e9c422d3c10d287c895573f7108da1b3` |
-| `actions/setup-go` | `v7.0.0` | `b7ad1dad31e06c5925ef5d2fc7ad053ef454303e` |
+| `actions/setup-go` | `v7.1.0` | `d8cbb8045d7f43706b9177cceb36c1f91a6644d5` |
 | `actions/setup-python` | `v7.1.0` | `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` |
 | `actions/upload-artifact` | `v7.0.2` | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
-| `github/codeql-action` | `v4.39.3` | `33d7b85da1a04171e211befe2c739303b9a4c066` |
-| `google/osv-scanner-action` | `v2.7.0` | `b1d267aea5211fa648d9d442fa64b90dbdcbdd36` |
-| `ossf/scorecard-action` | `v2.5.0` | `fa7117db83c52d787ae5a89f350999701505d78e` |
+| `github/codeql-action` | `v4.39.7` | `536ab0cf61cdc964bbc218ac93b5274e7c297b2c` |
+| `google/osv-scanner-action` | `v2.7.1` | `32d3cd482bdadfb38b186c0ad1b031902d55d932` |
+| `ossf/scorecard-action` | `v2.6.0` | `23f22cd43608bae7a1f1fa2603d7314dee9538a5` |
 
 For hosted execution, configure the repository variable
 `WORKFLOW_UPDATER_APP_CLIENT_ID` and the repository secret
