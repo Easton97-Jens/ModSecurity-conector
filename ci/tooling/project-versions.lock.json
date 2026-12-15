@@ -3,5 +3,5 @@
   "framework_sha": "f6db24d6ff9a0dfcc0206f6f6682a733b0fb48d6",
   "mrts_sha": "488e75388d917615feecab91650c3278b9c78b1e",
   "python_version": "3.15.2",
-  "go_version": "1.27.4"
+  "go_version": "1.27.5"
 }
