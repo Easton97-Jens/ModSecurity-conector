@@ -9,6 +9,7 @@
 /*
  * ModSecurity connector for nginx, http://www.modsecurity.org/
  * Copyright (c) 2015 Trustwave Holdings, Inc. (http://www.trustwave.com/)
+ * Copyright (c) 2026 OWASP Foundation (http://www.owasp.org/)
  *
  * You may not use this file except in compliance with
  * the License.  You may obtain a copy of the License at
@@ -227,6 +228,35 @@ ngx_http_modsecurity_header_metrics(ngx_list_t *headers,
 }
 
 
+/* On a parsed internal redirect the original request line still contains
+ * the client's method, while nginx may have rewritten method_name to GET. */
+static ngx_inline ngx_str_t
+ngx_http_modsecurity_original_method(ngx_http_request_t *r)
+{
+    ngx_str_t method = r->method_name;
+    if (r->internal && r->request_line.data != NULL &&
+        r->request_line.len > 0U &&
+        (r->request_start == NULL || r->http_protocol.len > 0U)) {
+        u_char *end = ngx_strlchr(r->request_line.data,
+            r->request_line.data + r->request_line.len, ' ');
+        if (end != NULL && end > r->request_line.data) {
+            method.data = r->request_line.data;
+            method.len = (size_t)(end - method.data);
+        }
+    }
+    return method;
+}
+
+/* nginx >= 1.29 has a separate Early Hints output chain. freenginx does
+ * not currently expose that chain despite sharing version numbering. */
+#if defined(nginx_version) && nginx_version >= 1029000 && !defined(freenginx)
+#define NGX_HTTP_MODSECURITY_EARLY_HINTS 1
+#else
+#define NGX_HTTP_MODSECURITY_EARLY_HINTS 0
+#endif
+#define NGX_HTTP_MODSECURITY_EARLY_HINTS_DROP 0
+#define NGX_HTTP_MODSECURITY_EARLY_HINTS_PASS 1
+
 typedef struct ngx_http_modsecurity_conf_s ngx_http_modsecurity_conf_t;
 
 typedef struct {
@@ -264,6 +294,7 @@ typedef struct {
 #endif
 
     unsigned waiting_more_body:1;
+    unsigned request_body_read_failed:1;
     unsigned body_requested:1;
     /* Native core body-filter buffers are borrowed only during each callback.
      * When this owner starts the read, feed each core-decoded buffer once. */
@@ -296,6 +327,10 @@ typedef struct {
      * passes through on reinvocation. */
     unsigned response_headers_processing_failed:1;
     unsigned response_headers_seen:1;
+    unsigned response_headers_forwarded:1;
+    unsigned no_response_body:1;
+    unsigned response_body_encoded:1;
+    unsigned replacement_page_pending:1;
     /* Delay only the first bounded body decision. No response bytes or
      * chains are retained between native output-filter calls. */
     unsigned response_headers_pending:1;
@@ -492,6 +527,7 @@ struct ngx_http_modsecurity_conf_s {
 
     ngx_flag_t                 enable;
     ngx_flag_t                 use_error_log;
+    ngx_uint_t                 early_hints;
 #if defined(MODSECURITY_SANITY_CHECKS) && (MODSECURITY_SANITY_CHECKS)
     ngx_flag_t                 sanity_checks_enabled;
 #endif

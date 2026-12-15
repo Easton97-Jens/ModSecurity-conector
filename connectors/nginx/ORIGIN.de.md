@@ -380,3 +380,30 @@ des Frameworks dokumentiert die anwendbare Quell-/Kataloggrenze.
 NGINX-Quellreduktionen sollten `connectors/nginx/SOURCE_MAP.json`,
 `licenses/nginx/` und diese Ursprungsübersicht aktualisieren und dann
 nachweisen, dass `smoke-nginx` und `smoke-all` weiterhin bestehen.
+
+## v1.0.5-Advisory-Übernahme (2026-12-15)
+
+Quelle: [PR #452](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/452),
+Merge `8fc992d721b82261831f986d76187aa57d84ec95`. Die ursprüngliche Importbasis
+bleibt unverändert. `SOURCE_MAP.json` und der Change Record dokumentieren
+die geänderten Dateien und Einschränkungen.
+
+| Advisory | Parent-Disposition (Quellprüfung, keine Laufzeitverifikation) |
+| --- | --- |
+| GHSA-7748-q8qp-wp28 | Body-Read-Referenz beim Start freigeben. |
+| GHSA-h468-rphv-32xj | Veraltetes Read-Wait auflösen; beobachteten Präfix abschließen und bei unvollständigem Allow fail-closed abbrechen. |
+| GHSA-x7j5-xv47-cxxw | Liest bereits validierten Host-Deskriptor; kein erneutes Öffnen per Namen. |
+| GHSA-r356-2ww2-r69w | Bestehender null-sicherer Retained-Body-Pfad; abgelehntes Framing und unvollständige Retained-Reads zurückweisen. |
+| GHSA-278m-3w2f-cc2q | Bestehende Error-Page-Disposition unterdrückt Regeln nicht; Backend-Fallthrough technischer Fehler verhindern und Originalmethode erhalten. |
+| GHSA-3456-jqw9-4gr4 | Bestehende Policy-Identität und unabhängiges Cleanup/Audit bei geänderter Location. |
+| GHSA-7hhv-x783-78j8 | Nicht vollständig gesendete Ersatzseite und unsichere Content-Handler absichern. |
+| GHSA-jqxg-36p5-9cm3 | Unvollständige Antwort nur für Audit prüfen, ohne Host-EOS-Behauptung oder späte Hostaktion. |
+| GHSA-4p43-6vgc-x9j9 | Subrequest-Ausgaben materialisieren und Terminalgrenze der Hauptantwort erhalten. |
+| GHSA-qhmw-95pf-vvf2 | Unvollständige Request-Metadaten vor nativem URI ablehnen; keine Null-Methode erreicht nativen Aufruf. |
+| GHSA-92w2-mw7w-rqh4 | Lokale Range/If-Range-Pointer nach P1 entfernen und Accept-Ranges unterdrücken. |
+| GHSA-mqhv-6cqv-jxp6 | Kodierte Bytes explizit auslassen; keine geprüften Bytes behaupten. |
+
+Zusätzlich ausgewählt: [#439](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/439)
+Early-Hints-Standard Drop und [#398](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/398)
+Ownership von Konfigurationsfehlern. Keine Upstream-Windows-CI, vollständige
+Suite oder Release-Versionsanhebung übernommen.
