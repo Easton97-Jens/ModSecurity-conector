@@ -10,14 +10,22 @@
 
 ## Executed checks and result boundaries
 
-**Traffic light: YELLOW.** The individual product build and staging of the Traefik 3.7.22 runtime binary passed. Neither six-route core attempt reached a Traefik host request. A later focused H1 producer ran real host probes but did not pass final validation.
+**Traffic light: YELLOW.** The individual product build and staging of the Traefik 3.7.22 runtime binary passed. Neither six-route core attempt reached a Traefik host request. A later focused H1 run on the committed Framework candidate finalized successfully; the Parent still pins the older Framework and the six-route core remains open.
 
 | Check executed | Result | Scope |
 | --- | --- | --- |
 | First core attempt | 0 host cases, BLOCKED | Run directory mode was 0755 instead of 0700 |
 | Second candidate attempt | 0 host cases, BLOCKED with exit 77 | Explicit private `TRAEFIK_ENGINE_SOCKET_PARENT` was missing |
 | Focused H1 run on exact Parent Framework pin | 7/7 host probe rows PASS; canonical finalizer FAIL | Private socket parent supplied; upstream receipt schema included streaming-rejection fields/events that the pinned validator rejected |
+| Clean candidate H1 repeat `traefik-native-h1-20261215T1547Z-cfccc7` | Host producer and source-result checks PASS; cleanup finalizer FAIL | Framework `cfccc7f5`: the owner-only socket mode `0700` was rejected by an exact-`0600` validator |
+| Committed-candidate H1 repeat `traefik-native-h1-20261215T1618Z-ca8026` | **11/11 finalized result rows PASS**, 0 failed, 0 blocked, exit 0 | Parent `506f8e06`, Framework `ca8026c6`; real source, cleanup and final evidence validation passed; `full_matrix_ready=false` |
 | Separate HTTP/2 Safe host run | 8/8 cases PASS | Real HTTP/2 native route in the selected Safe mode |
 | Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `ec7d5722`; different evidence layer |
 
-The focused H1 run supplied the required owner-controlled mode-0700 socket parent and obtained real host results. Its finalizer rejected the streaming-rejection receipt shape; that validator contract needs a narrowly checked repair before a canonical claim. Existing backend-receipt probes use fixed-length bodies, and one byte may reach the backend in the streaming case. A separate Hold test with real chunked wire and guaranteed zero backend receipt is missing. HTTP/2 success does not prove decompression and inspection of encoded responses.
+The focused H1 run supplied the required owner-controlled mode-0700 socket parent and obtained real host results. Framework `cfccc7f5` repaired the streaming-rejection receipt schema; its clean host rerun passed that stage but exposed the later cleanup socket-mode mismatch. Framework `ca8026c6` accepts only private socket modes `0600` or `0700`: two real-socket test variants and a negative other-access variant passed, the complete closure module passed 82/82, and direct replay of the retained real cleanup source passed. The clean real-host rerun on that commit then finalized 11/11 selected result rows with status PASS and exit 0. This qualifies the focused Traefik H1 candidate route, while `full_matrix_ready`, `production_ready`, and the six-route Parent acceptance remain false. Existing backend-receipt probes use fixed-length bodies, and one byte may reach the backend in the streaming case. A separate Hold test with real chunked wire and guaranteed zero backend receipt is missing. HTTP/2 success does not prove decompression and inspection of encoded responses.
+
+## Case coverage and retained evidence
+
+The eight HTTP/2 Safe probes are `wire-allow`, `p1`, `p2`, `p3`, `p4_allow`, `p4_safe`, `client_cancel`, and `upstream_reset`; local artifacts are under `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/h2/traefik-safe-retry3/`. The pinned H1 producer run `traefik-native-h1-20261215T1410Z` has seven passing host probes, while its finalizer failed. The clean candidate's real cleanup source is retained under the local `runs/traefik/traefik-native-h1-20261215T1547Z-cfccc7/traefik-source/` tree. The accepted focused candidate result is under `evidence/no-crs-evidence/traefik/traefik-native-h1-20261215T1618Z-ca8026/result.json` in the same external task root. Seven pinned producer probes, eleven finalized candidate result rows, eight H2 cases, and one CRS case are separate, potentially overlapping counts.
+
+**Remaining acceptance:** integration of the Framework repair into the Parent and a passing six-route core, a real chunked Hold test with zero backend delivery, and compressed-response inspection evidence.
