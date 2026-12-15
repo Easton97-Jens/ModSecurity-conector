@@ -44,6 +44,7 @@ if __package__:
         read_framework_mrts_gitlink,
     )
     from ..lib import maintenance_changes as product_changes
+    from ..lib.reviewed_nginx_transition import project_full_smoke
 else:
     # Standalone product CLI keeps fixed source ownership without placing the
     # entire subject checkout on Python's global import path.
@@ -53,6 +54,7 @@ else:
     parse_framework_revision_pins = _pins["parse_framework_revision_pins"]
     read_framework_mrts_gitlink = _pins["read_framework_mrts_gitlink"]
     product_changes = SimpleNamespace(**runpy.run_path(str(SCRIPT_REPOSITORY_ROOT / "ci/lib/maintenance_changes.py")))
+    project_full_smoke = runpy.run_path(str(SCRIPT_REPOSITORY_ROOT / "ci/lib/reviewed_nginx_transition.py"))["project_full_smoke"]
 
 
 MAX_COMMON_BYTES = 256 * 1024
@@ -1276,7 +1278,9 @@ def _render_framework_workflow(spec: FrameworkShaProjectionSpec, text: str,
     Fixed file/count registries prevent discovery from expanding publication
     authority. Every reference must agree with the trusted lock, including on
     a no-op, so a stale, symbolic or independently changed pin fails closed.
-    Historical proof identities and upstream NGINX/tool pins are not matched.
+    Historical proof identities and upstream NGINX/tool pins are not matched
+    by the generic renderer. Only the separately reviewed exact NGINX
+    handoff may change the manual full-smoke caller's literal tuple.
     """
     text, frozen_sonar_block = _private_sonar_projection_source(
         spec.relative_path, text, trusted_base=trusted_base)
@@ -1305,7 +1309,9 @@ def _render_framework_workflow(spec: FrameworkShaProjectionSpec, text: str,
         text = pattern.sub(lambda match: match["prefix"] + new_sha + match["suffix"], text)
     if frozen_sonar_block:
         text = text.replace("__fixed_private_sonar_step__\n", frozen_sonar_block, 1)
-    return text
+    # The reviewed one-time handoff also participates in trusted-base byte
+    # reconstruction; it never learns an NGINX release from candidate data.
+    return project_full_smoke(spec.relative_path, text, old_sha, new_sha)
 
 
 def _render_targets(

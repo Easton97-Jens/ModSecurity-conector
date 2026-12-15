@@ -230,7 +230,7 @@ when `intervention_redirect_location_installed` records that the connector
 redirect helper installed its own `Location`. A pre-existing upstream
 `Location` on a status-only intervention is not sufficient and instead uses
 NGINX finalization. A redirect URL containing CR or LF fails closed with
-`NGX_HTTP_BAD_REQUEST` before buffer allocation or `Location` installation.
+`NGX_HTTP_INTERNAL_SERVER_ERROR` before buffer allocation or `Location` installation; configured backend error pages are not used for this technical failure.
 
 The direct harness requires root execution and fails closed unless root resolves
 and verifies `NGINX_WORKER_USER` as a distinct local account and resolves its
@@ -736,3 +736,46 @@ See [the cross-connector response-limit ownership contract](../../docs/phase4-mo
 for the exact scope, compatibility boundary and validation limitations.
 
 Request temp files are read from the validated host descriptor with one reusable 32768-byte scratch buffer. Each complete chunk reaches the engine; the scratch size does not limit total request size. Empty terminal and other special NGINX control buffers carry no body bytes and are skipped; the subsequent `msc_process_request_body` call is the native end-of-stream signal. Non-special memory buffers with an invalid range remain a technical error before the native body API. Append-time native Reject is retained through EOS, and append zero continues for native ProcessPartial.
+
+## Selective v1.0.5 security intake
+
+The [upstream v1.0.5 security changes](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/452)
+(merge `8fc992d721b82261831f986d76187aa57d84ec95`) are selectively adapted
+to the Parent transaction contract rather than replacing the connector.
+
+- Asynchronous body reads release their core request reference at read
+  initiation. A failed read re-entering through an internal redirect finishes
+  the already inspected ingress prefix and cannot forward an incomplete body
+  on an allow. Retained bodies continue to use validated descriptors.
+- Original parsed method and URI remain the inspection input after an internal
+  redirect. Missing required request metadata or refused body framing is
+  rejected without routing a technical failure to a backend `error_page`.
+  This intentionally differs from upstream empty-string inspection.
+- NGINX local range handling is disabled while inspection is active; the
+  original Range header remains visible to P1. A reverse proxy can still
+  forward Range to its own upstream (configure `proxy_set_header Range "";`
+  and `proxy_set_header If-Range "";` if a complete upstream entity is required).
+- Recognized compressed `Content-Encoding` responses receive header
+  inspection, but their compressed body is not supplied as inspected bytes.
+  Native P4 finalization can still run on an empty body; no normal
+  `phase4_completion` event claims body inspection. Configure the upstream
+  to return an uncompressed body when Phase-4 content inspection is required
+  (for example `proxy_set_header Accept-Encoding "";`). This is not decompression
+  and response body limits do not protect the omitted encoded bytes.
+- Subrequest output is kept in memory when the main request owns a
+  transaction; subrequest chain boundaries do not finalize main-response P4.
+  A partially delivered response with no terminal buffer is inspected for
+  audit only, with no attempt to change the already committed response.
+- Error-page finalization cannot continue an unsafe upstream content handler
+  after its context was cleared. Redirect installation failures are technical
+  HTTP 500 responses; successful redirects retain their audit status.
+- On NGINX >= 1.29.0 the separate 103 Early Hints filter defaults to
+  `modsecurity_early_hints drop`; `modsecurity_early_hints pass` explicitly
+  allows uninspected interim headers. The setting is inherited, applies even
+  to DetectionOnly when a transaction exists, and has no filter effect on
+  versions without the hook.
+
+The focused opt-in C fixture is
+`python3 ci/tools/test-nginx-upstream-v105.py`. It compiles actual selected
+functions with stubbed host state. Full native host build, H1/H2/H3 behavior
+and CI are separate evidence and not established by this intake.

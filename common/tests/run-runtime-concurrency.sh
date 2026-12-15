@@ -48,8 +48,9 @@ SecRule ARGS "@rx (?i)select.+from" "id:1003,phase:2,deny,status:403,nolog"
 SecRule RESPONSE_BODY "@contains never-present-marker" "id:1004,phase:4,pass,nolog"
 RULES
 
-sources="$repo_root/common/runtime/msconnector_runtime.c"
-for source in "$repo_root"/common/src/*.c; do
+# The Common runtime is its main file and its modules.
+sources=""
+for source in "$repo_root"/common/runtime/msconnector_runtime*.c "$repo_root"/common/src/*.c; do
     sources="$sources $source"
 done
 

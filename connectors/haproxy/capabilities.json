@@ -6,7 +6,7 @@
     "haproxy-htx",
     "haproxy-spoe-spop"
   ],
-  "integration_mode": "spoe-spop-agent",
+  "integration_mode": "native-htx-filter",
   "metadata_source": "connectors/haproxy/metadata.c",
   "source_contract": [
     "connectors/haproxy/metadata.c",
@@ -21,7 +21,7 @@
   "host_model_constraints": [
     "HAProxy and the repository-owned SPOP agent are separate processes; host and agent liveness and logs are distinct evidence.",
     "Response phases run only when the HAProxy configuration sends the corresponding response notification to the agent.",
-    "The selected SPOE/SPOP configuration sends response headers only; the prior wait-for-body response sample is deliberately disabled because it is not a low-latency response stream.",
+    "The checked-in SPOE/SPOP configuration sends response headers only; the prior wait-for-body response sample is deliberately disabled because it is not a low-latency response stream.",
     "Starter and binding self-tests are not HAProxy host-runtime evidence.",
     "The full-lifecycle profile separately selects native-htx-filter through full-lifecycle-haproxy-htx: a patched Framework-synchronized HAProxy non-promoted path with real P1/P2/P3 response outcomes and P4 safe log_only evidence. Its one-block P2 probe returns 403 and records zero or one observed upstream requests without proving their ordering; that does not prove incremental request forwarding or a general host-buffering property. P4 Strict has no client-visible abort evidence and remains NOT EXECUTED."
   ],
@@ -48,11 +48,11 @@
     },
     "response_body_buffered": {
       "state": "not_implemented",
-      "reason": "The selected SPOE/SPOP host configuration deliberately does not send response bodies; the former wait-for-body sample was disabled because it violates the low-latency contract."
+      "reason": "The checked-in SPOE/SPOP host configuration deliberately does not send response bodies; the former wait-for-body sample was disabled because it violates the low-latency contract."
     },
     "response_body_streaming": {
       "state": "not_implemented",
-      "reason": "The selected SPOE/SPOP configuration has no wired native response-chunk callback or streaming transaction protocol. A separate HTX observer is selected only by the non-promoted full-lifecycle profile and does not change this SPOP capability state."
+      "reason": "The checked-in SPOE/SPOP configuration has no wired native response-chunk callback or streaming transaction protocol. A separate HTX observer is selected only by the non-promoted full-lifecycle profile and does not change this SPOP capability state."
     },
     "phase1": {
       "state": "implemented_not_asserted",
@@ -68,7 +68,7 @@
     },
     "phase4": {
       "state": "not_implemented",
-      "reason": "No native HAProxy response-body callback is wired into the selected SPOE/SPOP host configuration. The separate HTX observer is selected only by the non-promoted full-lifecycle profile and does not promote this SPOP capability."
+      "reason": "No native HAProxy response-body callback is wired into the checked-in SPOE/SPOP host configuration. The separate HTX observer is selected only by the non-promoted full-lifecycle profile and does not promote this SPOP capability."
     },
     "phase4_rule_evaluation": {
       "state": "not_implemented",
@@ -144,11 +144,11 @@
     },
     "response_body_incremental_ingest": {
       "state": "not_implemented",
-      "reason": "No native HAProxy response-chunk callback is wired into the selected SPOP path. The separate full-lifecycle HTX observer handles borrowed body chunks/EOS in observer mode, but does not change this SPOP capability state."
+      "reason": "No native HAProxy response-chunk callback is wired into the checked-in SPOP path. The separate full-lifecycle HTX observer handles borrowed body chunks/EOS in observer mode, but does not change this SPOP capability state."
     },
     "phase4_end_of_stream_evaluation": {
       "state": "not_implemented",
-      "reason": "The selected host configuration has no response-body stream or end-of-stream signal for Phase-4 completion."
+      "reason": "The checked-in host configuration has no response-body stream or end-of-stream signal for Phase-4 completion."
     },
     "content_type_scope": {
       "state": "not_implemented",
@@ -264,7 +264,7 @@
     },
     "response_body_decompression": {
       "state": "not_implemented",
-      "reason": "The selected SPOE/SPOP configuration has no response-body decompression contract."
+      "reason": "The checked-in SPOE/SPOP configuration has no response-body decompression contract."
     }
   },
   "evidence_stages": {

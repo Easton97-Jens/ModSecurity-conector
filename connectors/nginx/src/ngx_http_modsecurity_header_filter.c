@@ -37,6 +37,9 @@
 #include "msconnector/event_jsonl.h"
 
 static ngx_http_output_header_filter_pt ngx_http_next_header_filter;
+#if (NGX_HTTP_MODSECURITY_EARLY_HINTS)
+static ngx_http_output_header_filter_pt ngx_http_next_early_hints_filter;
+#endif
 
 static ngx_int_t ngx_http_modsecurity_resolv_header_server(ngx_http_request_t *r, ngx_str_t name, off_t offset);
 static ngx_int_t ngx_http_modsecurity_resolv_header_date(ngx_http_request_t *r, ngx_str_t name, off_t offset);
@@ -751,6 +754,14 @@ ngx_http_modsecurity_add_response_headers(ngx_http_request_t *r,
     while ((header = ngx_http_modsecurity_next_header(&part, &data,
             &i)) != NULL) {
 
+        /* Deleted headers are not sent; dedicated resolvers already supplied
+         * these specific list entries, not all entries of the same name. */
+        if (header->hash == 0 || header == r->headers_out.server ||
+            header == r->headers_out.date ||
+            (header == r->headers_out.last_modified &&
+             r->headers_out.last_modified_time != -1)) {
+            continue;
+        }
         key = header->key;
         value = header->value;
 
@@ -795,6 +806,127 @@ ngx_http_modsecurity_response_header_metrics(ngx_http_request_t *r,
         : &r->headers_out.headers, count, bytes);
 }
 
+/* Record the terminal filters' framing decision on the owning transaction;
+ * a later post_action may change r->header_only or the output status. */
+static ngx_int_t
+ngx_http_modsecurity_forward_headers(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    ngx_int_t rc = ngx_http_next_header_filter(r);
+    if (r->header_sent && rc != NGX_ERROR && !ctx->response_headers_forwarded) {
+        ctx->response_headers_forwarded = 1;
+        ctx->no_response_body = r->header_only ||
+            r->headers_out.status == NGX_HTTP_SWITCHING_PROTOCOLS;
+    }
+    return rc;
+}
+
+/* Compare only complete tokens. NGINX's case-insensitive comparison takes
+ * mutable pointers even though it does not write them. */
+static ngx_uint_t
+ngx_http_modsecurity_is_compression_coding(u_char *start, size_t len)
+{
+    static const ngx_str_t codings[] = {
+        ngx_string("gzip"), ngx_string("x-gzip"), ngx_string("deflate"),
+        ngx_string("br"), ngx_string("zstd"), ngx_string("dcb"),
+        ngx_string("dcz"), ngx_string("pack200-gzip"), ngx_string("compress"),
+        ngx_string("x-compress"), ngx_null_string
+    };
+    for (const ngx_str_t *c = codings; c->len; ++c) {
+        if (len == c->len && ngx_strncasecmp(start, c->data, c->len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static ngx_uint_t
+ngx_http_modsecurity_contains_compression_coding(ngx_str_t value)
+{
+    u_char *pos = value.data;
+    const u_char *last = pos + value.len;
+    while (pos < last) {
+        while (pos < last && (*pos == ' ' || *pos == '\t' || *pos == ',')) {
+            ++pos;
+        }
+        u_char *start = pos;
+        while (pos < last && *pos != ' ' && *pos != '\t' && *pos != ',') {
+            ++pos;
+        }
+        if (ngx_http_modsecurity_is_compression_coding(start,
+                (size_t)(pos - start))) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Return a known compression coding from any active Content-Encoding
+ * header, including comma-separated and repeated fields. */
+static const ngx_table_elt_t *
+ngx_http_modsecurity_response_encoding(const ngx_http_request_t *r)
+{
+    static u_char header_name[] = "Content-Encoding";
+    const ngx_list_part_t *part = &r->headers_out.headers.part;
+    ngx_table_elt_t *data = part->elts;
+    ngx_uint_t i = 0;
+    const ngx_table_elt_t *h;
+
+    while ((h = ngx_http_modsecurity_next_header(&part, &data, &i)) != NULL) {
+        if (h->hash == 0 || h->key.data == NULL || h->value.data == NULL ||
+            h->key.len != sizeof(header_name) - 1U ||
+            ngx_strncasecmp(h->key.data, header_name,
+                sizeof(header_name) - 1U) != 0) {
+            continue;
+        }
+        if (ngx_http_modsecurity_contains_compression_coding(h->value)) {
+            return h;
+        }
+    }
+    return NULL;
+}
+
+static void
+ngx_http_modsecurity_prepare_response_encoding(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    if (ngx_http_modsecurity_response_encoding(r) == NULL) {
+        r->filter_need_in_memory = 1;
+        return;
+    }
+    ctx->response_body_encoded = 1;
+    if (!r->header_only && r->method != NGX_HTTP_HEAD &&
+        r->headers_out.status != NGX_HTTP_NO_CONTENT &&
+        r->headers_out.status != NGX_HTTP_NOT_MODIFIED) {
+        ngx_log_error(NGX_LOG_INFO, r->connection->log, 0,
+            "ModSecurity: response body not inspected due to Content-Encoding");
+    }
+}
+
+/* A cached response is safe to continue after filter finalization only for
+ * the current upstream, not an earlier cached X-Accel-Redirect. */
+static ngx_uint_t
+ngx_http_modsecurity_cache_hit(const ngx_http_request_t *r)
+{
+#if (NGX_HTTP_CACHE)
+    if (r->upstream == NULL || !r->cached || r->cache == NULL) {
+        return 0;
+    }
+    switch (r->upstream->cache_status) {
+    case NGX_HTTP_CACHE_HIT:
+    case NGX_HTTP_CACHE_STALE:
+    case NGX_HTTP_CACHE_UPDATING:
+    case NGX_HTTP_CACHE_REVALIDATED:
+        return 1;
+    default:
+        return 0;
+    }
+#else
+    (void)r;
+    return 0;
+#endif
+}
+
 /* A small local body may arrive complete in the first output chain. Decide
  * before sending headers only in that case; streaming release is immediate
  * on the first nonterminal body call. */
@@ -804,7 +936,7 @@ ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
 {
     const ngx_http_modsecurity_conf_t *mcf = ctx->lifetime.conf;
 
-    if (r == r->main && r->upstream == NULL &&
+    if (!ctx->response_body_encoded && r == r->main && r->upstream == NULL &&
         r->method != NGX_HTTP_HEAD && !r->header_only &&
         !r->header_sent && !r->error_page &&
         r->headers_out.status == NGX_HTTP_OK &&
@@ -815,7 +947,7 @@ ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
         ctx->response_headers_pending = 1;
         return NGX_OK;
     }
-    return ngx_http_next_header_filter(r);
+    return ngx_http_modsecurity_forward_headers(r, ctx);
 }
 
 ngx_int_t
@@ -826,7 +958,27 @@ ngx_http_modsecurity_release_response_headers(ngx_http_request_t *r,
         return NGX_OK;
     }
     ctx->response_headers_pending = 0;
-    return ngx_http_next_header_filter(r);
+    return ngx_http_modsecurity_forward_headers(r, ctx);
+}
+
+static ngx_int_t
+ngx_http_modsecurity_finalize_response_block(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_int_t status)
+{
+    ngx_int_t rc = ngx_http_filter_finalize_request(r,
+        &ngx_http_modsecurity_module, status);
+    if (rc == NGX_AGAIN) {
+        /* The error page is queued but another module's context may have
+         * been cleared by finalization. Stop unsafe content handlers. */
+        if (r->content_handler != NULL &&
+            !ngx_http_modsecurity_cache_hit(r)) {
+            return NGX_ERROR;
+        }
+        r->header_only = 1;
+        ctx->response_replaced = 1;
+        ctx->replacement_page_pending = 1;
+    }
+    return rc;
 }
 
 static ngx_int_t
@@ -854,6 +1006,15 @@ ngx_http_modsecurity_handle_response_header_intervention(ngx_http_request_t *r,
     }
 
     mcf = ngx_http_get_module_loc_conf(r, ngx_http_modsecurity_module);
+    if (ctx->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE) {
+        ctx->intervention_triggered = 1;
+        r->error_page = 1;
+        (void)ngx_http_modsecurity_log_technical_failure(r, ctx,
+            MSCONNECTOR_PHASE_RESPONSE_HEADERS, ctx->contract.error_class,
+            NGX_HTTP_INTERNAL_SERVER_ERROR);
+        return ngx_http_modsecurity_finalize_response_block(r, ctx,
+            NGX_HTTP_INTERNAL_SERVER_ERROR);
+    }
     wanted = ctx->last_intervention_status >= 300 &&
         ctx->last_intervention_status < 400 ? "redirect" : "deny";
     if (ngx_http_modsecurity_phase3_log_event(r, mcf, (int) status,
@@ -874,19 +1035,48 @@ ngx_http_modsecurity_handle_response_header_intervention(ngx_http_request_t *r,
         r->header_only = 1;
         return ngx_http_next_header_filter(r);
     }
-    return ngx_http_filter_finalize_request(r, &ngx_http_modsecurity_module,
-        ret);
+    return ngx_http_modsecurity_finalize_response_block(r, ctx, ret);
 }
+
+#if (NGX_HTTP_MODSECURITY_EARLY_HINTS)
+/* A 103 is not a final response inspectable by libModSecurity. Only an
+ * explicit pass setting permits uninspected interim headers. */
+static ngx_int_t
+ngx_http_modsecurity_early_hints_filter(ngx_http_request_t *r)
+{
+    const ngx_http_modsecurity_conf_t *mcf =
+        ngx_http_get_module_loc_conf(r, ngx_http_modsecurity_module);
+    if (r != r->main || mcf == NULL || mcf->enable != 1 ||
+        ngx_http_modsecurity_get_module_ctx(r) == NULL ||
+        mcf->early_hints == NGX_HTTP_MODSECURITY_EARLY_HINTS_PASS) {
+        return ngx_http_next_early_hints_filter(r);
+    }
+    return NGX_OK;
+}
+#endif
 
 ngx_int_t
 ngx_http_modsecurity_header_filter_init(void)
 {
     ngx_http_next_header_filter = ngx_http_top_header_filter;
     ngx_http_top_header_filter = ngx_http_modsecurity_header_filter;
+#if (NGX_HTTP_MODSECURITY_EARLY_HINTS)
+    ngx_http_next_early_hints_filter = ngx_http_top_early_hints_filter;
+    ngx_http_top_early_hints_filter = ngx_http_modsecurity_early_hints_filter;
+#endif
 
     return NGX_OK;
 }
 
+
+static ngx_int_t
+ngx_http_modsecurity_forward_subrequest_headers(ngx_http_request_t *r)
+{
+    if (ngx_http_modsecurity_get_module_ctx(r->main) != NULL) {
+        r->filter_need_in_memory = 1;
+    }
+    return ngx_http_next_header_filter(r);
+}
 
 ngx_int_t
 ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
@@ -905,6 +1095,11 @@ ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
 
 /* XXX: if NOT_MODIFIED, do we need to process it at all?  see xslt_header_filter() */
 
+    /* SSI/slice output belongs to the main response, whose filter must
+     * receive subrequest file data as well as ordinary memory buffers. */
+    if (r != r->main) {
+        return ngx_http_modsecurity_forward_subrequest_headers(r);
+    }
     ctx = ngx_http_modsecurity_get_module_ctx(r);
 
     dd("header filter, recovering ctx: %p", ctx);
@@ -941,7 +1136,10 @@ ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
     /* Keep the response body in memory for the native response inspection
      * path. This remains enabled independently of SecResponseBody so the
      * filter lifecycle is consistent for every processed request. */
-    r->filter_need_in_memory = 1;
+    ngx_http_modsecurity_prepare_response_encoding(r, ctx);
+    /* The range filter must not replace the inspected entity with a partial
+     * representation. This also suppresses the Accept-Ranges advertisement. */
+    ngx_http_clear_accept_ranges(r);
 
     ctx->processed = 1;
     /*
