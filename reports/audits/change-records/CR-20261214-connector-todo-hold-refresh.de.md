@@ -26,7 +26,7 @@ Datierte Annotationen halten die weiterhin offenen Hold-Tore sichtbar. Die urspr
 
 - `connectors/{apache,envoy,haproxy,lighttpd,nginx,traefik}/TODO.md` samt `.de.md`-Gegenstücken
 - die sechs Guide-Paare unter `docs/connectors/` sowie zweisprachige Leserdokumente für Tests, Build, Migration, Security und Referenzverträge
-- dieses EN/DE-Change-Record-Paar und der getrennte EN/DE-Testbericht unter `reports/testing/`
+- dieses EN/DE-Change-Record-Paar, der EN/DE-Testindex und sechs getrennte EN/DE-Connector-Berichte unter `reports/testing/`
 
 ## Ausgeführte Befehle
 
@@ -46,7 +46,7 @@ Zu den ursprünglichen Annotationen gehörte kein Host-Nachweis. Die getrennte B
 
 ## Testbestand und Einzelresultate vom 15.12.2026
 
-Die gezählten Inventar- und Laufresultate, sechs ausführlichen Connector-Berichte und ihre Nachweisgrenzen stehen im [Testbericht](../../testing/2026-12-15-six-connector-test-results.de.md). Die zentrale Readiness wartet weiterhin auf akzeptierte Evidence über alle sechs Routen.
+Die gezählten Inventar- und Laufresultate stehen im [Testindex](../../testing/2026-12-15-six-connector-test-results.de.md); er verlinkt die sechs ausführlichen Connector-Berichte und ihre Nachweisgrenzen. Die zentrale Readiness wartet weiterhin auf akzeptierte Evidence über alle sechs Routen.
 
 ## Bekannte Einschränkungen
 

@@ -21,3 +21,9 @@
 | Getrennte CRS-CI-Zelle | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `ec7d5722`; getrennt vom No-CRS-Kern |
 
 Die 21 ausgewählten Kernfallprüfungen und neun H2-Wire-Fälle sind getrennte Läufe; ihre Summierung wäre keine Zahl eindeutiger Tests. Der H2-Phase-2-Fall mit quellgebautem libcurl wurde nicht absolviert. Für Phase-2-Deny mit echtem HTTP/1.1-Chunked-Transfer und backendseitig null Empfang existiert bislang nur eine Mock-Socket-Append-Barriere; das Pre-Forward-Gate ist entworfen, aber nicht auf einem echten Host belegt. Eine Dekompression mit Inspektion komprimierter Response-Bodies ist ebenfalls nicht nachgewiesen. Die begrenzte Sicherheitsprüfung ergab keinen neuen bestätigten Exploitbefund.
+
+## Fallabdeckung und gespeicherte Belege
+
+Die neun HTTP/2-Fälle heißen `phase1`, `phase4_off`, `phase4_safe`, `phase4_strict`, `upstream_reset`, `limit_reject`, `limit_partial`, `limit_at` und `limit_under`. Ihre lokalen Artefakte liegen unter `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/h2/apache-candidate/`. Alle neun nutzten echte TLS-Verhandlung mit `tls_alpn=h2` auf Framework-Snapshot `0c863037`. Die 21/21 ausgewählten Kernfälle gehören zum Lauf `core-20261215T1225Z-506f8e06-f24b1`; die ersten drei bestandenen Fälle können sich mit diesen 21 überschneiden. Build, zwei Supervisor-Tests, 21 Kernfälle, neun H2-Fälle und ein CRS-Fall bleiben getrennte Zahlen.
+
+**Offene Abnahme:** ein finalisierter Sechs-Routen-Kern auf der vorgesehenen Framework-Revision, ein echter Chunked-Phase-2-Deny mit null Backendzustellung, der fehlende H2-Phase-2-Abhängigkeitstest und die Inspektion komprimierter Antworten.

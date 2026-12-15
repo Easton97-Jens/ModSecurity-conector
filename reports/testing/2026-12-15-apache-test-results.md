@@ -21,3 +21,9 @@
 | Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `ec7d5722`; separate from the No-CRS core |
 
 The 21 selected core checks and nine H2 wire cases belong to separate runs; adding them would not produce a count of unique tests. The H2 Phase-2 case requiring source-built libcurl was not completed. For Phase-2 deny with real HTTP/1.1 chunked transfer and zero backend receipt, only a mock-socket append barrier exists so far; the pre-forward gate has been designed but has no real-host evidence. Decompression followed by inspection of compressed response bodies is also unproven. The bounded security review produced no new confirmed exploit finding.
+
+## Case coverage and retained evidence
+
+The nine HTTP/2 cases are `phase1`, `phase4_off`, `phase4_safe`, `phase4_strict`, `upstream_reset`, `limit_reject`, `limit_partial`, `limit_at`, and `limit_under`. Their local artifacts are under `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/h2/apache-candidate/`. All nine used real TLS negotiation with `tls_alpn=h2` on Framework snapshot `0c863037`. The selected 21/21 core cases belong to `core-20261215T1225Z-506f8e06-f24b1`; the first three passing cases may overlap those 21. Build success, two supervisor tests, 21 core cases, nine H2 cases, and one CRS case are separate counts.
+
+**Remaining acceptance:** a finalized six-route core on the intended Framework revision, a real chunked Phase-2 deny with zero backend delivery, the missing H2 Phase-2 dependency/probe, and inspection of compressed responses.

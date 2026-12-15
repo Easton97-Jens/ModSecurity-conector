@@ -26,7 +26,7 @@ Dated annotations keep the remaining hold gates visible. The original 2026-12-14
 
 - `connectors/{apache,envoy,haproxy,lighttpd,nginx,traefik}/TODO.md` and their `.de.md` mirrors
 - the six `docs/connectors/` guide pairs and paired reader documentation for testing, builds, migration, security, and reference contracts
-- this EN/DE Change Record pair and the separate EN/DE test report under `reports/testing/`
+- this EN/DE Change Record pair, the EN/DE test index, and six separate EN/DE connector reports under `reports/testing/`
 
 ## Commands executed
 
@@ -46,7 +46,7 @@ The initial annotations had no host evidence. The separate 2026-12-15 assessment
 
 ## Test inventory and individual results, 2026-12-15
 
-The counted inventory and run results, six detailed connector reports, and their evidence boundaries are in the [test report](../../testing/2026-12-15-six-connector-test-results.md). Central readiness still needs accepted evidence across all six routes.
+The counted inventory and run results are in the [test index](../../testing/2026-12-15-six-connector-test-results.md), which links the six detailed connector reports and their evidence boundaries. Central readiness still needs accepted evidence across all six routes.
 
 ## Known limitations
 

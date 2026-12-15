@@ -18,6 +18,14 @@
 | Getrennter Nicht-Root-Versuch | 0 Hostfälle, BLOCKED | Host verweigert `/proc/self/uid_map` mit `Operation not permitted` |
 | Zweiter Kandidatenversuch | 0 Hostfälle; kein finalisiertes Resultat | `ALLOW_RUNTIME_DOWNLOADS=1` und `ALLOW_RUNTIME_BUILDS=1` fehlten bei der Provisionierung |
 | Echter Phase-2-Chunked-/Backend-Receipt-Lauf | 6/6 Fälle PASS | Deny vor/nach EOS ohne Backendzustellung; Allow mit genau einer Zustellung |
+| Stock-Sidecar-Buildparität | Bytegleiche 331.256-Byte-Binaries aus 67 Quelldateien | Bauschicht, getrennt von gepatchter Hostlaufzeit |
+| Stock-Sidecar-Loopback-Vertragsnachlauf | 40 Methoden: 39 PASS, 1 FAIL mit vier fehlgeschlagenen Unterfällen | Strenge Sticky-Pfadeigentumsprüfung unter `/var/tmp/codex` wies die Dienst-UID ab |
 | Getrennte CRS-CI-Zelle | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `ec7d5722`; getrennt vom geschützten No-CRS-Kern |
 
 Die sechs gezielten Fälle belegen die angeforderte Chunked-/Receipt-Eigenschaft für diese Route, aber nicht alle Lifecycle-, Protokoll- oder aktiven Inventarfälle. Für den nächsten Kernlauf müssen die erlaubten Build-/Downloadvariablen gesetzt sein und der Host die geschützte Namespace-Vorbereitung erlauben. Die Schutzanforderungen werden nicht abgesenkt. Ein HTTP/2-Beleg für lighttpd oder eine Dekompression komprimierter Antworten wird in dieser Bestandsaufnahme nicht behauptet.
+
+## Fallabdeckung und gespeicherte Belege
+
+Die sechs zusammengehörigen Fälle auf dem gepatchten Host belegen Deny vor und nach EOS ohne Backendzustellung sowie Allow mit genau einer Zustellung. Sie sind Laufzeitbelege der gewählten Route und vom Stock-Sidecar-Vertrag getrennt. Der Bytevergleich der Stock-Binaries folgte einer Korrektur der Link-Reihenfolge des Splitbuilders und beweist nur Buildparität. Der Stock-Sidecar-Nachlauf führte 40 Methoden aus: 39 bestanden; `test_supplied_argv_profiles_start_as_unprivileged_service_uid` scheiterte in allen vier Unterfällen `all`/`off`/`safe`/`strict`. Der Launcher lehnte ein Root-eigenes Kind des Sticky-Verzeichnisses `/var/tmp` für die nicht privilegierte Dienst-UID korrekt ab. Das gespeicherte Log liegt unter `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/logs/lighttpd-stock-sidecar-prefix-rerun.log`. Die vier Unterfälle gehören zu einer fehlgeschlagenen Methode; die Methodenzahl ist 39/40.
+
+**Offene Abnahme:** ein Host mit geschützter Namespace-Vorbereitung, sichere externe Laufzeitpfade im Eigentum der Dienst-UID und ein finalisierter Kern der gewählten Route. Weder Binärvergleich noch Stock-Sidecar-Fehler ersetzen diesen Laufzeitnachweis.

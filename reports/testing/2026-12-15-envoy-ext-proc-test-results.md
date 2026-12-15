@@ -22,3 +22,9 @@
 | Separate CRS CI cell | Selected case failed before a functional PASS | Envoy runtime orchestration exited 2 on Parent PR head `ec7d5722` |
 
 The 29 successful rerun rows do not retroactively finalize the earlier failed core report. The Envoy cell of the CRS workflow also failed with exit 2 on Parent PR head `ec7d5722`; its failure receipt provides no concrete cause. The successful No-CRS rerun does not resolve that CRS failure. Phase 2 used two wire parts with `Content-Length`, rather than evidenced `Transfer-Encoding: chunked` with sealed proof of zero backend receipt in Hold mode. Decompression of compressed responses is unproven.
+
+## Case coverage and retained evidence
+
+The seven native HTTP/2 Safe probes are `wire-allow`, `phase1`, `phase2`, `phase3`, `phase4_safe`, `client_cancel`, and `upstream_reset`; local artifacts are under `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/h2/envoy-safe/`. They cover actual H2 negotiation, selected phases, cancellation, and reset. The second core attempt supplied 16/16 native source cases on Parent `506f8e06` and Framework `24b1af6e`; the corrected direct protocol repeat supplied 29/29 passing result rows. The earlier direct repeat's 11 PASS and 18 FAIL rows remain retained. Twelve BUFFERED lifecycle tests verify that a complete request body may arrive in one callback. The first core's 66 PASS rows, 16 source cases, 29 protocol rows, and seven H2 probes have different and potentially overlapping denominators.
+
+**Remaining acceptance:** a fresh finalized core, a diagnosed and passing CRS Envoy cell, a real chunked Hold test with sealed zero-backend receipt, and compressed-response inspection evidence.

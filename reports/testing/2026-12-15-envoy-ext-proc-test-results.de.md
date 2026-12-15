@@ -22,3 +22,9 @@
 | Getrennte CRS-CI-Zelle | Ausgewählter Fall ohne funktionales PASS fehlgeschlagen | Envoy-Runtime-Orchestrierung mit Exit 2 auf Parent-PR-Head `ec7d5722` |
 
 Die 29 positiven Nachlaufzeilen finalisieren den zuvor fehlgeschlagenen Kernbericht nicht rückwirkend. Auf dem Parent-PR-Head `ec7d5722` scheiterte außerdem die Envoy-Zelle des CRS-Workflows mit Exit 2; das Failure-Receipt nennt keine konkrete Ursache. Die erfolgreiche No-CRS-Nachprüfung klärt diesen CRS-Fehler nicht. Phase 2 verwendete zwei Wire-Teile mit `Content-Length`, keinen nachgewiesenen `Transfer-Encoding: chunked` mit versiegeltem Backend-Null-Empfang im Hold-Modus. Eine Dekompression komprimierter Antworten ist nicht belegt.
+
+## Fallabdeckung und gespeicherte Belege
+
+Die sieben nativen HTTP/2-Safe-Proben heißen `wire-allow`, `phase1`, `phase2`, `phase3`, `phase4_safe`, `client_cancel` und `upstream_reset`; lokale Artefakte liegen unter `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/h2/envoy-safe/`. Sie decken echte H2-Verhandlung, ausgewählte Phasen, Clientabbruch und Upstream-Reset ab. Der zweite Kernversuch lieferte 16/16 native Quellfälle auf Parent `506f8e06` und Framework `24b1af6e`; der korrigierte direkte Protokollnachlauf lieferte 29/29 bestandene Ergebniszeilen. Die 11 PASS- und 18 FAIL-Zeilen des ersten direkten Nachlaufs bleiben gespeichert. Zwölf BUFFERED-Lifecycle-Tests prüfen, dass ein vollständiger Request-Body in einem Callback eintreffen darf. Die 66 PASS-Zeilen des ersten Kerns, 16 Quellfälle, 29 Protokollzeilen und sieben H2-Proben haben unterschiedliche und möglicherweise überlappende Nenner.
+
+**Offene Abnahme:** ein neuer finalisierter Kern, eine geklärte und bestandene CRS-Envoy-Zelle, ein echter Chunked-Hold-Test mit versiegeltem Null-Backendbeleg und ein Nachweis zur Inspektion komprimierter Antworten.
