@@ -71,13 +71,19 @@ den exakten SHA und Tag im zentralen Lock, sodass ein älteres fest kodiertes
 Release keinen gültigen Wartungskandidaten abweisen kann.
 
 Die Workflow-Wartung hat genau einen Besitzer: Dependabot verwaltet hier keine
-`github-actions`. Der Updater löst jeden Lock-Eintrag als Einheit auf,
+`github-actions`. Der Updater löst jeden automatisch aktualisierbaren Lock-Eintrag als Einheit auf,
 aktualisiert jeden passenden Action-Suffix (einschließlich aller
 `github/codeql-action`-Komponenten) und die zentrale Lockdatei in einem
 Kandidaten, validiert den vollständigen Proposed Tree und erstellt höchstens
 einen passenden Parent-Draft-Pull-Request. Alle Checkout-Schritte verwenden
 `submodules: false`; Framework-/MRTS-Quellen und Gitlinks liegen außerhalb des
 Scopes dieses Workflows.
+
+Die zentrale Sonar-Action bleibt wegen des eingefrorenen privaten Diagnosevertrags
+auf dem exakt geprüften Tag und Commit. Der Resolver nimmt sie nicht in einen
+automatischen Kandidaten auf; eine abweichende Lock-Identität oder ein expliziter
+Sonar-Änderungskandidat wird abgewiesen. Andere Updates bleiben zulässig. Eine
+Sonar-Aktualisierung erfordert eine getrennte geprüfte Vertragsänderung.
 
 Die eingecheckte `ci/tooling/security-tools.lock.yml` bleibt die einzige
 Lockdatei und Source of Truth. Ihre On-Disk-`pinned_actions`-Einträge verwenden

@@ -68,12 +68,18 @@ references to the exact SHA and tag in the central lock, so an older hardcoded
 release cannot reject a valid maintenance candidate.
 
 Workflow maintenance has one owner: Dependabot does not manage
-`github-actions` here. The updater resolves each lock record as a unit,
+`github-actions` here. The updater resolves each automatically updatable lock record as a unit,
 updates every matching Action suffix (including all `github/codeql-action`
 components) and the central lock in one candidate, validates the complete
 proposed tree, and creates at most one matching Parent Draft pull request. All
 checkout steps use `submodules: false`; Framework/MRTS sources and gitlinks are
 outside this workflow's scope.
+
+The central Sonar Action remains at the exact reviewed tag and commit because
+of the frozen private diagnostic contract. The resolver excludes it from
+automatic candidates; a changed lock identity or an explicit Sonar update
+candidate is rejected. Other updates remain eligible. Updating Sonar requires
+a separate reviewed contract change.
 
 The checked-in `ci/tooling/security-tools.lock.yml` remains the only lockfile
 and source of truth. Its on-disk `pinned_actions` records use `commit_sha` and
