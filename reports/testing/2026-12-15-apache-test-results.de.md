@@ -17,6 +17,7 @@
 | Erster Kernversuch `core-20261215T1053Z-506f8e06` | 3 Katalogfälle PASS, danach Hoststart fehlgeschlagen | Supervisor-PID fehlte innerhalb der festen 1 s |
 | Reparatur des Supervisor-Starts | 2/2 Verhaltenstests PASS | Framework-PR #305, begrenzte monotone Wartefrist |
 | Zweiter ausgewählter Kern `core-20261215T1225Z-506f8e06-f24b1` | 21/21 ausgewählte Fälle PASS, 0 FAIL, 0 BLOCKED | Parent `506f8e06`, Framework `24b1af6e`; Aggregat selbst Exit 2 |
+| Korrigierte aktive Basisauswahl `2026-12-15T15-59-56Z-506f8e06` | 2/2 echte Hostfälle PASS; finale Evidence-Prüfung PASS | Parent `506f8e06`, gepinntes Framework `0bf377f8`; Basisauswahl, keine vollständige Kernabnahme |
 | Getrennter nativer HTTP/2-Hostlauf | 9/9 TLS-Wire-Fälle PASS, `tls_alpn=h2` | Framework-Snapshot `0c863037`; Phasen-, Stream-, Reset- und Limitproben |
 | Getrennte CRS-CI-Zelle | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `ec7d5722`; getrennt vom No-CRS-Kern |
 
@@ -25,5 +26,9 @@ Die 21 ausgewählten Kernfallprüfungen und neun H2-Wire-Fälle sind getrennte L
 ## Fallabdeckung und gespeicherte Belege
 
 Die neun HTTP/2-Fälle heißen `phase1`, `phase4_off`, `phase4_safe`, `phase4_strict`, `upstream_reset`, `limit_reject`, `limit_partial`, `limit_at` und `limit_under`. Ihre lokalen Artefakte liegen unter `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/h2/apache-candidate/`. Alle neun nutzten echte TLS-Verhandlung mit `tls_alpn=h2` auf Framework-Snapshot `0c863037`. Die 21/21 ausgewählten Kernfälle gehören zum Lauf `core-20261215T1225Z-506f8e06-f24b1`; die ersten drei bestandenen Fälle können sich mit diesen 21 überschneiden. Build, zwei Supervisor-Tests, 21 Kernfälle, neun H2-Fälle und ein CRS-Fall bleiben getrennte Zahlen.
+
+Die 21 ausgewählten Kandidaten-Kernfälle (jeweils PASS) sind: `apache_phase4_off_sentinel`, `apache_phase4_off_deny`, `allow_without_marker`, `deny_header_marker_403`, `deny_with_alternative_status`, `transaction_id_present`, `transaction_id_generated_or_fallback`, `deny_request_body_marker_403`, `deny_response_header_marker_403`, `multiple_headers`, `duplicate_header_names`, `empty_header_value`, `case_insensitive_header_name`, `log_only`, `redirect_if_supported`, `phase3_deny_before_commit`, `phase3_redirect_before_commit`, `phase4_deny_after_commit_log_only_safe`, `phase4_deny_after_commit_abort_strict`, `phase4_no_full_response_buffering`, `phase4_first_byte_before_response_end`.
+
+Die später auf dem gepinnten Framework finalisierte aktive Basisauswahl führte `allow_without_marker` und `deny_header_marker_403` aus (2/2 PASS). Ihr Ergebnis liegt unter `evidence/no-crs-evidence/apache/2026-12-15T15-59-56Z-506f8e06/result.json` derselben externen Aufgabenwurzel. Beide Fälle sind bereits unter den 21 Kandidatenfällen enthalten; die zwei Läufe ergeben keine 23 eindeutigen Fälle.
 
 **Offene Abnahme:** ein finalisierter Sechs-Routen-Kern auf der vorgesehenen Framework-Revision, ein echter Chunked-Phase-2-Deny mit null Backendzustellung, der fehlende H2-Phase-2-Abhängigkeitstest und die Inspektion komprimierter Antworten.
