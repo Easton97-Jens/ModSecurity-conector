@@ -67,7 +67,7 @@ Framework, MRTS, Gitlink, Workflows oder Common.
 | Bereich | Ergebnis und Grenze |
 | --- | --- |
 | `SECURITY_TOOLS_AUTO=0 rtk make check-nginx-c-standards` | bestanden (C17, C23, c2y mit `-Wall -Wextra -Werror`) |
-| NGINX-Builds über `prepare-nginx-build.sh` | h1 und h1-h2 (h1-h2 ist die kanonische Lane seit Framework-PR #299); Pins erneuert am 14.12.2026: NGINX 1.31.11, libModSecurity v3.0.18, PCRE2 aus dem Codex-Cache |
+| NGINX-1.31.8-Builds über `prepare-nginx-build.sh` | h1 und h1-h2, Fix und `origin/master`-Baseline; gepinnte libModSecurity v3.0.17 und PCRE2 aus dem Codex-Cache |
 | run-private H1-Prüfungen (39) | Fix 35/39, Baseline 20/39; die vier Abweichungen sind die Common-Regeln zu 407 und `Host` |
 | run-private H2/TLS-Prüfungen (8) | Fix 8/8, Baseline 4/8 |
 | `rtk make check-nginx-common-adoption` | mit dem alten Pin `b4d6191` fehlgeschlagen (Sammlungsvertrag vor #423); besteht mit Framework `3ee3ac86`, das #465 jetzt auf `master` pinnt |
