@@ -4,7 +4,7 @@
 
 ## Aktuelle Prüfung (15.12.2026)
 
-Ausgewählte Kernroute: `patched-native-lighttpd`. Die Prüfungsbasis ist Parent `d3297c2e`
+Ausgewählte Kernroute: `patched-native-lighttpd`. Die Prüfungsbasis ist Parent `506f8e06`
 mit Framework `0bf377f8`. Der zentrale
 [Readiness-Bericht](../../reports/current/readiness.de.md) ist die einzige
 Quelle für das zuletzt validierte Kernergebnis. Ältere Smoke- und
@@ -14,6 +14,15 @@ Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
 `h1-h2`-CI-Verdrahtung. Das Inventar umfasst 77 aktive Selektoren mit
 100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
 Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
+
+Teststand (15.12.2026): Die passende gepatchte Host-/Modulpaarung bestand
+6/6 echte Chunked-Phase-2-/Backend-Receipt-Fälle. Die getrennte CRS-CI-Zelle
+bestand ihren einen ausgewählten Fall `crs_sqli_anomaly_block`. Der
+geschützte vollständige Kern bleibt durch die User-Namespace-Beschränkung
+des Hosts blockiert; diese gezielten Ergebnisse belegen keine HTTP/2-Abnahme.
+Dekompression mit anschließender Response-Inspektion bleibt unbelegt.
+Siehe den
+[ausführlichen lighttpd-Bericht](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.de.md#lighttpd-gepatcht).
 
 Status: nativer `minimal_runtime_smoke` für Phase-1-Headers
 Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).

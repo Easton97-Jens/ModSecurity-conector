@@ -4,7 +4,7 @@
 
 ## Current assessment (2026-12-15)
 
-Selected core route: `native-httpd-module`. The assessment base is Parent `d3297c2e`
+Selected core route: `native-httpd-module`. The assessment base is Parent `506f8e06`
 and Framework `0bf377f8`. The central
 [readiness report](../../reports/current/readiness.md) is the sole location
 of the latest validated core result. Older smoke and compatibility notes
@@ -14,6 +14,13 @@ The pinned Framework includes NGINX PR #299 (merge `adafdf0c`) with
 `h1-h2` CI wiring. The inventory contains 77 active selectors with 100 cases
 and 1,156 additional offline selectors with 2,644 cases. These catalogue
 counts establish no execution or PASS.
+
+Executed test status (2026-12-15): on Parent `506f8e06`, the selected HTTP/1
+core passed 21/21 cases with Framework candidate `24b1af6e`; a separate
+HTTP/2 host run passed 9/9 cases. The CRS CI cell on PR head `ec7d5722`
+passed its one selected case. Six-route readiness, real chunked Phase-2
+backend non-delivery, and inspection of decompressed responses remain open.
+See the [detailed Apache test report](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.md#apache).
 
 Status: native Apache module; canonical capability manifest present
 Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).

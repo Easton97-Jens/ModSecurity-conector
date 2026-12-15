@@ -4,7 +4,7 @@
 
 ## Aktuelle Prüfung (15.12.2026)
 
-Ausgewählte Kernroute: `native-traefik-middleware`. Die Prüfungsbasis ist Parent `d3297c2e`
+Ausgewählte Kernroute: `native-traefik-middleware`. Die Prüfungsbasis ist Parent `506f8e06`
 mit Framework `0bf377f8`. Der zentrale
 [Readiness-Bericht](../../reports/current/readiness.de.md) ist die einzige
 Quelle für das zuletzt validierte Kernergebnis. Ältere Smoke- und
@@ -14,6 +14,15 @@ Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
 `h1-h2`-CI-Verdrahtung. Das Inventar umfasst 77 aktive Selektoren mit
 100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
 Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
+
+Teststand (15.12.2026): Der fokussierte HTTP/2-Hostlauf bestand 8/8 Fälle,
+die getrennte CRS-CI-Zelle ihren einen ausgewählten Fall
+`crs_sqli_anomaly_block`. Ein fokussierter nativer H1-Lauf lieferte 7/7
+bestandene Host-Probe-Zeilen, aber der Upstream-Quellenvalidator wies die
+neue Streaming-Rejection-Receipt-Form ab; kein kanonisches Resultat bestand.
+Chunked-Phase-2-Deny mit backendseitig null Empfang sowie Dekompression
+mit anschließender Response-Inspektion bleiben offen. Siehe den
+[ausführlichen Traefik-Bericht](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.de.md#traefik-native).
 
 Status: minimal_runtime_smoke (nur forwardAuth-Request-Pfad)
 Runtime-Status: connector-gap außerhalb des gezielten Request-Header-Nachweises

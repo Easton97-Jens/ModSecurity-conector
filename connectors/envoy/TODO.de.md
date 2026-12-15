@@ -4,7 +4,7 @@
 
 ## Aktuelle Prüfung (15.12.2026)
 
-Ausgewählte Kernroute: `ext_proc`. Die Prüfungsbasis ist Parent `d3297c2e`
+Ausgewählte Kernroute: `ext_proc`. Die Prüfungsbasis ist Parent `506f8e06`
 mit Framework `0bf377f8`. Der zentrale
 [Readiness-Bericht](../../reports/current/readiness.de.md) ist die einzige
 Quelle für das zuletzt validierte Kernergebnis. Ältere Smoke- und
@@ -14,6 +14,15 @@ Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
 `h1-h2`-CI-Verdrahtung. Das Inventar umfasst 77 aktive Selektoren mit
 100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
 Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
+
+Teststand (15.12.2026): Der Framework-Kandidat bestand 16/16 native
+Hostfälle; ein getrennter Protokollnachlauf bestand 29/29 Ergebniszeilen,
+der fokussierte HTTP/2-Hostlauf 7/7 Fälle. Diese Zahlen gehören zu
+getrennten Läufen. Die CRS-CI-Zelle scheiterte; die konkrete Ursache ist
+noch unbekannt. Der Sechs-Routen-Kern, Chunked-Phase-2-Deny mit
+backendseitig null Empfang sowie Dekompression mit anschließender
+Response-Inspektion bleiben offen. Siehe den
+[ausführlichen Envoy-Bericht](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.de.md#envoy-ext_proc).
 
 Status: gezielter `minimal_runtime_smoke` für den realen HTTP-`ext_authz`-
 Request-Pfad

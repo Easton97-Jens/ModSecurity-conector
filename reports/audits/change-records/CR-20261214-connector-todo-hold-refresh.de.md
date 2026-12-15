@@ -65,7 +65,7 @@ Der breite Versuch auf dem gepinnten Framework erfasste 477 Python-Module und 6.
 | NGINX | BLOCKED vor Host-Start: vorbereiteter Prefix im Aggregat nicht übergeben | H2-Hostlauf 7/7 PASS; fokussierter First-Byte-Lauf auf dem Parent-Pin 3/3 PASS, Hauptstufe wegen fehlendem Komponentenmanifest blockiert |
 | HAProxy HTX | FAIL vor Abschluss des Host-Kerns: First-Byte-Fenster startete vor Daemon | Nativer Kandidaten-Hostlauf 12/12 PASS; `full_catalog` mit 132 Fällen ohne Ausführung, daher kein Gesamt-PASS |
 | Envoy | FAIL mit 66 PASS, 1 FAIL im Rohkatalog: BUFFERED-Validator verlangte mehrere Callbacks | Nativer Kandidaten-Hostteil 16/16 PASS, zusätzlicher Protokollteil wegen lokalem Setup FAIL; getrennter direkter Nachlauf 29/29 PASS; H2 Safe 7/7 PASS |
-| Traefik | BLOCKED vor Hostanfragen: Katalogverzeichnis Modus 0755 statt 0700 | Kandidat erneut BLOCKED ohne privates Socket-Elternverzeichnis; getrennter HTTP/2-Safe-Hostlauf 8/8 PASS |
+| Traefik | BLOCKED vor Hostanfragen: Katalogverzeichnis Modus 0755 statt 0700 | Kandidat erneut BLOCKED ohne privates Socket-Elternverzeichnis; fokussierter gepinnter H1-Produzent später mit 7/7 Hostproben PASS, finale Quellenprüfung aber fehlgeschlagen; H2-Safe-Hostlauf 8/8 PASS |
 | lighttpd gepatcht | BLOCKED vor Hostanfragen: geschützter Starter benötigt echte Nicht-Root-UID/GID, Host verweigert `/proc/self/uid_map` | Kandidat ohne freigegebene Build-Variablen vor Hoststart fehlgeschlagen; gezielter Chunked-/Receipt-Lauf 6/6 PASS |
 
 Erster Kern-Run-ID `core-20261215T1053Z-506f8e06`: Exit 2, daher kein Readiness-PASS. Zweiter Run-ID `core-20261215T1225Z-506f8e06-f24b1`: ebenfalls Exit 2. Apache 21/21 PASS; NGINX vor Hoststart BLOCKED, HAProxy-Gesamtkatalog unvollständig, Envoy-Protokollteil FAIL, Traefik vor Hoststart BLOCKED und lighttpd vor Hoststart fehlgeschlagen. Der zweite Lauf nutzt Parent-Produktstand `506f8e06` mit Framework-Kandidat `24b1af6e`, nicht den Parent-Pin. H2-Proben sind echte Host-Wire-Nachweise, aber kein Ersatz für den kanonischen Kern.
@@ -138,16 +138,17 @@ Die 29 positiven Nachlaufzeilen finalisieren den zuvor fehlgeschlagenen Kernberi
 
 ### Traefik native
 
-**Ampel: GELB.** Der einzelne Produkt-Build und die Bereitstellung des Traefik-3.7.22-Runtime-Binary bestanden. Der kanonische native Kern erreichte in beiden Versuchen noch keine Hostanfrage.
+**Ampel: GELB.** Der einzelne Produkt-Build und die Bereitstellung des Traefik-3.7.22-Runtime-Binary bestanden. Beide Sechs-Routen-Kernversuche erreichten noch keine Traefik-Hostanfrage. Ein späterer fokussierter H1-Produzent lief mit echten Hostproben, bestand aber die finale Validierung nicht.
 
 | Ausgeführte Prüfung | Ergebnis | Geltung |
 | --- | --- | --- |
 | Erster Kernversuch | 0 Hostfälle, BLOCKED | Run-Verzeichnis Modus 0755 statt 0700 |
 | Zweiter Kandidatenversuch | 0 Hostfälle, BLOCKED mit Exit 77 | Explizites privates `TRAEFIK_ENGINE_SOCKET_PARENT` fehlte |
+| Fokussierter H1-Lauf auf exaktem Parent-Framework-Pin | 7/7 Host-Probe-Zeilen PASS; kanonischer Finalizer FAIL | Privates Socket-Elternverzeichnis gesetzt; Upstream-Receipt-Schema enthielt Streaming-Rejection-Felder/-Ereignisse, die der gepinnte Validator ablehnte |
 | Getrennter HTTP/2-Safe-Hostlauf | 8/8 Fälle PASS | Echte HTTP/2-Native-Route im gewählten Safe-Modus |
 | Getrennte CRS-CI-Zelle | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `ec7d5722`; andere Evidence-Schicht |
 
-Der nächste native Kernlauf benötigt ein vorhandenes, eigentümerkontrolliertes Socket-Elternverzeichnis mit Modus 0700; diese Schutzprüfung bleibt erhalten. Die bestehenden Backend-Receipt-Proben nutzen Bodies mit fester Länge, und im Streaming-Fall kann ein Byte das Backend erreichen. Ein gesonderter Hold-Test mit echtem Chunked-Wire und garantiert null Backendempfang fehlt. HTTP/2-Erfolg beweist keine Dekompression und Inspektion kodierter Antworten.
+Der fokussierte H1-Lauf verwendete das nötige eigentümerkontrollierte Socket-Elternverzeichnis mit Modus 0700 und lieferte echte Hostergebnisse. Sein Finalizer lehnte die Streaming-Rejection-Receipt-Form ab; dieser Validatorvertrag muss eng geprüft repariert werden, bevor ein kanonischer Nachweis vorliegt. Die bestehenden Backend-Receipt-Proben nutzen Bodies mit fester Länge, und im Streaming-Fall kann ein Byte das Backend erreichen. Ein gesonderter Hold-Test mit echtem Chunked-Wire und garantiert null Backendempfang fehlt. HTTP/2-Erfolg beweist keine Dekompression und Inspektion kodierter Antworten.
 
 ### lighttpd gepatcht
 

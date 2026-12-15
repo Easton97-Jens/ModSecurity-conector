@@ -4,7 +4,7 @@
 
 ## Aktuelle Prüfung (15.12.2026)
 
-Ausgewählte Kernroute: `native-nginx-http-module`. Die Prüfungsbasis ist Parent `d3297c2e`
+Ausgewählte Kernroute: `native-nginx-http-module`. Die Prüfungsbasis ist Parent `506f8e06`
 mit Framework `0bf377f8`. Der zentrale
 [Readiness-Bericht](../../reports/current/readiness.de.md) ist die einzige
 Quelle für das zuletzt validierte Kernergebnis. Ältere Smoke- und
@@ -14,6 +14,14 @@ Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
 `h1-h2`-CI-Verdrahtung. Das Inventar umfasst 77 aktive Selektoren mit
 100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
 Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
+
+Ausgeführte Tests (15.12.2026): Der getrennte HTTP/2-Hostlauf bestand 7/7
+Fälle. Die Verhaltenstests des Header-Helfers bestanden 6/6 Methoden mit GCC
+und dieselben 6/6 mit Clang. Ein Fokuslauf auf dem Parent-Framework-Pin
+bestand 3/3 native First-Byte-Fälle; seine Hauptstufe war wegen eines
+fehlenden Komponentenmanifests zum externen Binary blockiert. Der vollständige
+Kern und echte Chunked-Phase-2-Nichtzustellung ans Backend bleiben offen.
+Siehe den [ausführlichen NGINX-Testbericht](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.de.md#nginx).
 
 Status: natives NGINX-Modul; kanonisches Capability-Manifest vorhanden
 Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).

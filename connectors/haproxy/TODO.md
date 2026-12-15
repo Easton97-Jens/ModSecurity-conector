@@ -4,7 +4,7 @@
 
 ## Current assessment (2026-12-15)
 
-Selected core route: `native-htx-filter`. The assessment base is Parent `d3297c2e`
+Selected core route: `native-htx-filter`. The assessment base is Parent `506f8e06`
 and Framework `0bf377f8`. The central
 [readiness report](../../reports/current/readiness.md) is the sole location
 of the latest validated core result. Older smoke and compatibility notes
@@ -14,6 +14,14 @@ The pinned Framework includes NGINX PR #299 (merge `adafdf0c`) with
 `h1-h2` CI wiring. The inventory contains 77 active selectors with 100 cases
 and 1,156 additional offline selectors with 2,644 cases. These catalogue
 counts establish no execution or PASS.
+
+Executed test status (2026-12-15): on Parent `506f8e06` with Framework
+candidate `24b1af6e`, the native HTX host run passed 12/12 source cases.
+The selected `full_catalog` still contained 132 cases without execution,
+so the complete core did not pass. The CRS CI cell on PR head `ec7d5722`
+passed its one selected case. Real chunked Phase-2 deny with zero backend
+receipt and inspection of decompressed responses remain open. See the
+[detailed HAProxy HTX test report](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.md#haproxy-htx).
 
 Status: HAProxy/SPOA/SPOP host path (partial); canonical capability manifest present
 Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).

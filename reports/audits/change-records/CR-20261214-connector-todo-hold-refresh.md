@@ -65,7 +65,7 @@ The broad pinned-Framework attempt covered 477 Python modules and 6,398 result r
 | NGINX | BLOCKED before host start: prepared prefix was not passed to aggregate | H2 host run 7/7 PASS; focused pinned first-byte run 3/3 PASS, but main stage blocked on missing component manifest |
 | HAProxy HTX | FAIL before host core completed: first-byte window started before daemon | Native candidate host run 12/12 PASS; `full_catalog` has 132 cases without execution, so no complete PASS |
 | Envoy | FAIL with 66 PASS and 1 FAIL in raw catalog: BUFFERED validator required multiple callbacks | Native candidate host portion 16/16 PASS, additional protocol portion FAIL from local setup; separate direct rerun 29/29 PASS; H2 Safe 7/7 PASS |
-| Traefik | BLOCKED before host requests: catalog directory mode was 0755, not 0700 | Candidate again BLOCKED without a private socket parent; separate HTTP/2 Safe host run 8/8 PASS |
+| Traefik | BLOCKED before host requests: catalog directory mode was 0755, not 0700 | Candidate again BLOCKED without a private socket parent; focused pinned H1 producer later passed 7/7 host probes, but final source validation failed; H2 Safe host run 8/8 PASS |
 | Patched lighttpd | BLOCKED before host requests: protected starter requires real non-root UID/GID, host denies `/proc/self/uid_map` | Candidate failed before host startup without permitted build variables; focused chunked/receipt run 6/6 PASS |
 
 First core run ID `core-20261215T1053Z-506f8e06`: exit 2, so no readiness PASS. Second run ID `core-20261215T1225Z-506f8e06-f24b1`: exit 2 again. Apache 21/21 PASS; NGINX BLOCKED before host startup, HAProxy complete catalog unfinished, Envoy protocol portion FAIL, Traefik BLOCKED before host startup, and lighttpd failed before host startup. The second run uses Parent product revision `506f8e06` with Framework candidate `24b1af6e`, not the Parent pin. H2 probes are real host-wire evidence but do not replace the canonical core.
@@ -138,16 +138,17 @@ The 29 successful rerun rows do not retroactively finalize the earlier failed co
 
 ### Traefik native
 
-**Traffic light: YELLOW.** The individual product build and staging of the Traefik 3.7.22 runtime binary passed. Neither canonical native core attempt reached a host request.
+**Traffic light: YELLOW.** The individual product build and staging of the Traefik 3.7.22 runtime binary passed. Neither six-route core attempt reached a Traefik host request. A later focused H1 producer ran real host probes but did not pass final validation.
 
 | Check executed | Result | Scope |
 | --- | --- | --- |
 | First core attempt | 0 host cases, BLOCKED | Run directory mode was 0755 instead of 0700 |
 | Second candidate attempt | 0 host cases, BLOCKED with exit 77 | Explicit private `TRAEFIK_ENGINE_SOCKET_PARENT` was missing |
+| Focused H1 run on exact Parent Framework pin | 7/7 host probe rows PASS; canonical finalizer FAIL | Private socket parent supplied; upstream receipt schema included streaming-rejection fields/events that the pinned validator rejected |
 | Separate HTTP/2 Safe host run | 8/8 cases PASS | Real HTTP/2 native route in the selected Safe mode |
 | Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `ec7d5722`; different evidence layer |
 
-The next native core run requires an existing socket parent directory controlled by its owner and set to mode 0700; this protection remains required. Existing backend-receipt probes use fixed-length bodies, and one byte may reach the backend in the streaming case. A separate Hold test with real chunked wire and guaranteed zero backend receipt is missing. HTTP/2 success does not prove decompression and inspection of encoded responses.
+The focused H1 run supplied the required owner-controlled mode-0700 socket parent and obtained real host results. Its finalizer rejected the streaming-rejection receipt shape; that validator contract needs a narrowly checked repair before a canonical claim. Existing backend-receipt probes use fixed-length bodies, and one byte may reach the backend in the streaming case. A separate Hold test with real chunked wire and guaranteed zero backend receipt is missing. HTTP/2 success does not prove decompression and inspection of encoded responses.
 
 ### Patched lighttpd
 

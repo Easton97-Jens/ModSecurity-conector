@@ -4,7 +4,7 @@
 
 ## Aktuelle Prüfung (15.12.2026)
 
-Ausgewählte Kernroute: `native-htx-filter`. Die Prüfungsbasis ist Parent `d3297c2e`
+Ausgewählte Kernroute: `native-htx-filter`. Die Prüfungsbasis ist Parent `506f8e06`
 mit Framework `0bf377f8`. Der zentrale
 [Readiness-Bericht](../../reports/current/readiness.de.md) ist die einzige
 Quelle für das zuletzt validierte Kernergebnis. Ältere Smoke- und
@@ -14,6 +14,14 @@ Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
 `h1-h2`-CI-Verdrahtung. Das Inventar umfasst 77 aktive Selektoren mit
 100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
 Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
+
+Ausgeführte Tests (15.12.2026): Auf Parent `506f8e06` mit Framework-Kandidat
+`24b1af6e` bestand der native HTX-Hostlauf 12/12 Quellfälle. Der ausgewählte
+`full_catalog` enthielt weiterhin 132 Fälle ohne Ausführung; der vollständige
+Kern bestand daher nicht. Die CRS-CI-Zelle auf PR-Head `ec7d5722` bestand
+ihren einen ausgewählten Fall. Echter Chunked-Phase-2-Deny mit null
+Backendempfang und die Inspektion dekomprimierter Antworten bleiben offen.
+Siehe den [ausführlichen HAProxy-HTX-Testbericht](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.de.md#haproxy-htx).
 
 Status: HAProxy/SPOA/SPOP-Hostpfad (partial); kanonisches Capability-Manifest
 vorhanden

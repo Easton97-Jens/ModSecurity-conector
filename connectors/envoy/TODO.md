@@ -4,7 +4,7 @@
 
 ## Current assessment (2026-12-15)
 
-Selected core route: `ext_proc`. The assessment base is Parent `d3297c2e`
+Selected core route: `ext_proc`. The assessment base is Parent `506f8e06`
 and Framework `0bf377f8`. The central
 [readiness report](../../reports/current/readiness.md) is the sole location
 of the latest validated core result. Older smoke and compatibility notes
@@ -14,6 +14,14 @@ The pinned Framework includes NGINX PR #299 (merge `adafdf0c`) with
 `h1-h2` CI wiring. The inventory contains 77 active selectors with 100 cases
 and 1,156 additional offline selectors with 2,644 cases. These catalogue
 counts establish no execution or PASS.
+
+Test update (2026-12-15): the Framework candidate passed 16/16 native host
+cases; a separate protocol rerun passed 29/29 result rows, and the focused
+HTTP/2 host run passed 7/7 cases. These counts describe separate runs.
+The CRS CI cell failed; its concrete cause remains unknown. The six-route
+core, chunked Phase-2 deny with zero backend receipt, and decompression
+followed by response inspection remain open. See the
+[detailed Envoy report](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.md#envoy-ext_proc).
 
 Status: targeted `minimal_runtime_smoke` for the real HTTP `ext_authz` request path
 Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).

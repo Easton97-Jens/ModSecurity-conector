@@ -4,7 +4,7 @@
 
 ## Aktuelle Prüfung (15.12.2026)
 
-Ausgewählte Kernroute: `native-httpd-module`. Die Prüfungsbasis ist Parent `d3297c2e`
+Ausgewählte Kernroute: `native-httpd-module`. Die Prüfungsbasis ist Parent `506f8e06`
 mit Framework `0bf377f8`. Der zentrale
 [Readiness-Bericht](../../reports/current/readiness.de.md) ist die einzige
 Quelle für das zuletzt validierte Kernergebnis. Ältere Smoke- und
@@ -14,6 +14,13 @@ Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
 `h1-h2`-CI-Verdrahtung. Das Inventar umfasst 77 aktive Selektoren mit
 100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
 Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
+
+Ausgeführte Tests (15.12.2026): Auf Parent `506f8e06` bestand der ausgewählte
+HTTP/1-Kern 21/21 Fälle mit Framework-Kandidat `24b1af6e`; ein getrennter
+HTTP/2-Hostlauf bestand 9/9 Fälle. Die CRS-CI-Zelle auf PR-Head `ec7d5722`
+bestand ihren einen ausgewählten Fall. Sechs-Routen-Readiness, echte
+Chunked-Phase-2-Nichtzustellung ans Backend und die Inspektion dekomprimierter
+Antworten bleiben offen. Siehe den [ausführlichen Apache-Testbericht](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.de.md#apache).
 
 Status: natives Apache-Modul; kanonisches Capability-Manifest vorhanden
 Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).
