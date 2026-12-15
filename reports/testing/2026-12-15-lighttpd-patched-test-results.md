@@ -18,6 +18,7 @@
 | Separate non-root attempt | 0 host cases, BLOCKED | Host denies `/proc/self/uid_map` with `Operation not permitted` |
 | Second candidate attempt | 0 host cases; no finalized result | `ALLOW_RUNTIME_DOWNLOADS=1` and `ALLOW_RUNTIME_BUILDS=1` were missing during provisioning |
 | Real Phase-2 chunked/backend-receipt run | 6/6 harness assertions PASS | Two expected 403 denies, one 200 allow, and three expected 501 unsupported-mode rejections; backend receipts checked |
+| Corrected pinned generic minimal runtime smoke | 2/2 basic H1 host cases PASS; final result PASS, exit 0 | Parent `506f8e06`, Framework `0bf377f8`; run `2026-12-15T17-04-01Z-506f8e06`; `full_matrix_ready=false` |
 | Stock sidecar build parity | Byte-identical 331,256-byte binaries from 67 source files | Build-layer check; separate from patched-host runtime |
 | Stock sidecar loopback contract repeat | 40 methods: 39 PASS, 1 FAIL with four failed subtests | Strict sticky-directory ownership under `/var/tmp/codex` rejected the service UID |
 | Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `ec7d5722`; separate from the protected No-CRS core |
@@ -25,6 +26,8 @@
 The targeted deny/allow cases establish the requested chunked/receipt property for this route. The 6/6 count includes three expected HTTP 501 checks for unsupported modes; these do not establish support for those modes. The harness does not cover every lifecycle, protocol, or active inventory case. The next core run requires the authorized build/download variables and a host that permits the protected namespace preparation. Protection requirements remain intact. This assessment claims neither HTTP/2 evidence for lighttpd nor decompression of compressed responses.
 
 ## Case coverage and retained evidence
+
+The corrected active selection finalized `allow_without_marker` and `deny_header_marker_403` with 2/2 PASS and no failed, blocked, or unexecuted cases in that two-case selection. Its result is `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/evidence/no-crs-evidence/lighttpd/2026-12-15T17-04-01Z-506f8e06/result.json`. This generic minimal runtime smoke uses the pinned Framework and proves those basic H1 host cases; the protected namespace run and the complete canonical core remain open (`full_matrix_ready=false`).
 
 The patched-host harness passed six expected assertions, recorded in `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/chunked/lighttpd-p2-patched/summary.json` (`result=passed`):
 

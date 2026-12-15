@@ -18,6 +18,7 @@
 | Repaired mode-specific lifecycle check | 12/12 tests PASS | Framework candidate `24b1af6e` |
 | Native host portion of second candidate attempt | 16/16 source cases PASS | Additional protocol cases initially failed before host startup because of the local test context |
 | Direct protocol reruns | First 11 PASS/18 FAIL; then 29/29 result rows PASS | Corrected storage root and exact revision variables; several rows derive from shared scenarios |
+| Corrected pinned-Framework H1 basic host rerun | 2/2 actual host cases PASS; finalizer PASS, exit 0 | Parent `506f8e06`, pinned Framework `0bf377f8`; run `envoy-basic-short-20261215T1700Z` |
 | Separate HTTP/2 Safe host run | 7/7 cases PASS | Actual H2 negotiation and selected phase probes |
 | Separate CRS CI cell | Selected case failed before a functional PASS | Envoy runtime orchestration exited 2 on Parent PR head `ec7d5722` |
 
@@ -26,5 +27,7 @@ The 29 successful rerun rows do not retroactively finalize the earlier failed co
 ## Case coverage and retained evidence
 
 The seven native HTTP/2 Safe probes are `wire-allow`, `phase1`, `phase2`, `phase3`, `phase4_safe`, `client_cancel`, and `upstream_reset`; local artifacts are under `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/h2/envoy-safe/`. They cover actual H2 negotiation, selected phases, cancellation, and reset. The second core attempt supplied 16/16 native source cases on Parent `506f8e06` and Framework `24b1af6e`; the corrected direct protocol repeat supplied 29/29 passing result rows. The earlier direct repeat's 11 PASS and 18 FAIL rows remain retained. Twelve BUFFERED lifecycle tests verify that a complete request body may arrive in one callback. The first core's 66 PASS rows, 16 source cases, 29 protocol rows, and seven H2 probes have different and potentially overlapping denominators.
+
+The corrected active selection initially failed before host startup because the private Unix socket path exceeded the operating-system limit; neither of its two basic cases executed. The separate rerun `envoy-basic-short-20261215T1700Z` used a short owner-private socket parent and retained the safety checks. It finalized `allow_without_marker` and `deny_header_marker_403` as 2/2 PASS, with zero failed, blocked, or unexecuted cases, `source_statuses=["PASS"]`, and exit 0. Its result is `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/evidence/no-crs-evidence/envoy/envoy-basic-short-20261215T1700Z/result.json`. These two pinned-Framework H1 basic cases have their own scope and may overlap the candidate native and protocol rows; the result retains `full_matrix_ready=false`. It neither finalizes the six-route core nor resolves the separate Envoy CRS CI failure.
 
 **Remaining acceptance:** a fresh finalized core, a diagnosed and passing CRS Envoy cell, a real chunked Hold test with sealed zero-backend receipt, and compressed-response inspection evidence.

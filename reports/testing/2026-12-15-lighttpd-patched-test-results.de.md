@@ -18,6 +18,7 @@
 | Getrennter Nicht-Root-Versuch | 0 Hostfälle, BLOCKED | Host verweigert `/proc/self/uid_map` mit `Operation not permitted` |
 | Zweiter Kandidatenversuch | 0 Hostfälle; kein finalisiertes Resultat | `ALLOW_RUNTIME_DOWNLOADS=1` und `ALLOW_RUNTIME_BUILDS=1` fehlten bei der Provisionierung |
 | Echter Phase-2-Chunked-/Backend-Receipt-Lauf | 6/6 Harness-Prüfungen PASS | Zwei erwartete 403-Denys, ein 200-Allow und drei erwartete 501-Ablehnungen nicht unterstützter Modi; Backend-Receipts geprüft |
+| Korrigierter gepinnter generischer minimaler Laufzeittest | 2/2 H1-Basishostfälle PASS; finales Ergebnis PASS, Exit 0 | Parent `506f8e06`, Framework `0bf377f8`; Lauf `2026-12-15T17-04-01Z-506f8e06`; `full_matrix_ready=false` |
 | Stock-Sidecar-Buildparität | Bytegleiche 331.256-Byte-Binaries aus 67 Quelldateien | Bauschicht, getrennt von gepatchter Hostlaufzeit |
 | Stock-Sidecar-Loopback-Vertragsnachlauf | 40 Methoden: 39 PASS, 1 FAIL mit vier fehlgeschlagenen Unterfällen | Strenge Sticky-Pfadeigentumsprüfung unter `/var/tmp/codex` wies die Dienst-UID ab |
 | Getrennte CRS-CI-Zelle | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `ec7d5722`; getrennt vom geschützten No-CRS-Kern |
@@ -25,6 +26,8 @@
 Die gezielten Deny-/Allow-Fälle belegen die angeforderte Chunked-/Receipt-Eigenschaft für diese Route. Die Zahl 6/6 enthält drei erwartete HTTP-501-Prüfungen für nicht unterstützte Modi; sie belegen keine Unterstützung dieser Modi. Das Harness deckt nicht alle Lifecycle-, Protokoll- oder aktiven Inventarfälle ab. Für den nächsten Kernlauf müssen die erlaubten Build-/Downloadvariablen gesetzt sein und der Host die geschützte Namespace-Vorbereitung erlauben. Die Schutzanforderungen werden nicht abgesenkt. Ein HTTP/2-Beleg für lighttpd oder eine Dekompression komprimierter Antworten wird in dieser Bestandsaufnahme nicht behauptet.
 
 ## Fallabdeckung und gespeicherte Belege
+
+Die korrigierte aktive Auswahl finalisierte `allow_without_marker` und `deny_header_marker_403` mit 2/2 PASS und ohne fehlgeschlagene, blockierte oder nicht ausgeführte Fälle in dieser Auswahl mit zwei Fällen. Das Ergebnis liegt unter `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/evidence/no-crs-evidence/lighttpd/2026-12-15T17-04-01Z-506f8e06/result.json`. Dieser generische minimale Laufzeittest verwendet das gepinnte Framework und belegt diese H1-Basishostfälle; der geschützte Namespace-Lauf und der vollständige kanonische Kern bleiben offen (`full_matrix_ready=false`).
 
 Das Harness auf dem gepatchten Host bestand sechs erwartete Prüfungen, gespeichert in `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/chunked/lighttpd-p2-patched/summary.json` (`result=passed`):
 
