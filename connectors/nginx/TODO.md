@@ -20,7 +20,14 @@ cases. The header-helper behavior tests passed 6/6 methods with GCC and the
 same 6/6 with Clang. A focused run on the Parent Framework pin passed 3/3
 native first-byte cases; its main stage was blocked by a missing component
 manifest for the external binary. The complete core and real chunked
-Phase-2 backend non-delivery remain open. See the [detailed NGINX test report](../../reports/testing/2026-12-15-six-connector-test-results.md#nginx).
+Phase-2 backend non-delivery remain open. A later managed pinned full-catalog
+host run produced 44 native operation receipts; one rejected 17-byte Phase-2
+limit case failed only because the pinned Framework expected zero retained
+bytes instead of the observed bounded 16-byte prefix. The target received
+HTTP 403 and did not reach the backend. An isolated real-host rerun and its
+independent validator passed after that expectation was corrected in Framework
+PR #305; the pinned full-catalog finalizer still failed. See the [detailed
+NGINX test report](../../reports/testing/2026-12-15-six-connector-test-results.md#nginx).
 
 Status: native NGINX module; canonical capability manifest present
 Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).

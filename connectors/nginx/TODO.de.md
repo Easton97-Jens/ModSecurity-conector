@@ -21,6 +21,13 @@ und dieselben 6/6 mit Clang. Ein Fokuslauf auf dem Parent-Framework-Pin
 bestand 3/3 native First-Byte-Fälle; seine Hauptstufe war wegen eines
 fehlenden Komponentenmanifests zum externen Binary blockiert. Der vollständige
 Kern und echte Chunked-Phase-2-Nichtzustellung ans Backend bleiben offen.
+Ein späterer verwalteter gepinnter Gesamtkatalog-Hostlauf erzeugte 44 native
+Operationsbelege. Ein abgewiesener Phase-2-Limitfall mit 17 Bytes scheiterte
+nur daran, dass das gepinnte Framework null gespeicherte Bytes statt des
+beobachteten begrenzten 16-Byte-Präfixes erwartete. Die Zielanfrage erhielt
+HTTP 403 und erreichte das Backend nicht. Ein isolierter echter Host-Nachlauf
+und sein unabhängiger Validator bestanden nach Korrektur dieser Erwartung in
+Framework-PR #305; der gepinnte Gesamtkatalog-Finalizer schlug weiter fehl.
 Siehe den [ausführlichen NGINX-Testbericht](../../reports/testing/2026-12-15-six-connector-test-results.de.md#nginx).
 
 Status: natives NGINX-Modul; kanonisches Capability-Manifest vorhanden
