@@ -20,7 +20,7 @@ cases. The header-helper behavior tests passed 6/6 methods with GCC and the
 same 6/6 with Clang. A focused run on the Parent Framework pin passed 3/3
 native first-byte cases; its main stage was blocked by a missing component
 manifest for the external binary. The complete core and real chunked
-Phase-2 backend non-delivery remain open. See the [detailed NGINX test report](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.md#nginx).
+Phase-2 backend non-delivery remain open. See the [detailed NGINX test report](../../reports/testing/2026-12-15-six-connector-test-results.md#nginx).
 
 Status: native NGINX module; canonical capability manifest present
 Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).

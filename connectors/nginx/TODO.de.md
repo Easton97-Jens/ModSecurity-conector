@@ -21,7 +21,7 @@ und dieselben 6/6 mit Clang. Ein Fokuslauf auf dem Parent-Framework-Pin
 bestand 3/3 native First-Byte-Fälle; seine Hauptstufe war wegen eines
 fehlenden Komponentenmanifests zum externen Binary blockiert. Der vollständige
 Kern und echte Chunked-Phase-2-Nichtzustellung ans Backend bleiben offen.
-Siehe den [ausführlichen NGINX-Testbericht](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.de.md#nginx).
+Siehe den [ausführlichen NGINX-Testbericht](../../reports/testing/2026-12-15-six-connector-test-results.de.md#nginx).
 
 Status: natives NGINX-Modul; kanonisches Capability-Manifest vorhanden
 Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).

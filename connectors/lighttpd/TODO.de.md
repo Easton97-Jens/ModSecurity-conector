@@ -22,7 +22,7 @@ geschützte vollständige Kern bleibt durch die User-Namespace-Beschränkung
 des Hosts blockiert; diese gezielten Ergebnisse belegen keine HTTP/2-Abnahme.
 Dekompression mit anschließender Response-Inspektion bleibt unbelegt.
 Siehe den
-[ausführlichen lighttpd-Bericht](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.de.md#lighttpd-gepatcht).
+[ausführlichen lighttpd-Bericht](../../reports/testing/2026-12-15-six-connector-test-results.de.md#lighttpd-gepatcht).
 
 Status: nativer `minimal_runtime_smoke` für Phase-1-Headers
 Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).

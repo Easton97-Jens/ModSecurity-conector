@@ -22,7 +22,7 @@ bestandene Host-Probe-Zeilen, aber der Upstream-Quellenvalidator wies die
 neue Streaming-Rejection-Receipt-Form ab; kein kanonisches Resultat bestand.
 Chunked-Phase-2-Deny mit backendseitig null Empfang sowie Dekompression
 mit anschließender Response-Inspektion bleiben offen. Siehe den
-[ausführlichen Traefik-Bericht](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.de.md#traefik-native).
+[ausführlichen Traefik-Bericht](../../reports/testing/2026-12-15-six-connector-test-results.de.md#traefik-native).
 
 Status: minimal_runtime_smoke (nur forwardAuth-Request-Pfad)
 Runtime-Status: connector-gap außerhalb des gezielten Request-Header-Nachweises

@@ -22,7 +22,7 @@ getrennten Läufen. Die CRS-CI-Zelle scheiterte; die konkrete Ursache ist
 noch unbekannt. Der Sechs-Routen-Kern, Chunked-Phase-2-Deny mit
 backendseitig null Empfang sowie Dekompression mit anschließender
 Response-Inspektion bleiben offen. Siehe den
-[ausführlichen Envoy-Bericht](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.de.md#envoy-ext_proc).
+[ausführlichen Envoy-Bericht](../../reports/testing/2026-12-15-six-connector-test-results.de.md#envoy-ext_proc).
 
 Status: gezielter `minimal_runtime_smoke` für den realen HTTP-`ext_authz`-
 Request-Pfad

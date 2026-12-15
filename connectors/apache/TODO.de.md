@@ -20,7 +20,7 @@ HTTP/1-Kern 21/21 Fälle mit Framework-Kandidat `24b1af6e`; ein getrennter
 HTTP/2-Hostlauf bestand 9/9 Fälle. Die CRS-CI-Zelle auf PR-Head `ec7d5722`
 bestand ihren einen ausgewählten Fall. Sechs-Routen-Readiness, echte
 Chunked-Phase-2-Nichtzustellung ans Backend und die Inspektion dekomprimierter
-Antworten bleiben offen. Siehe den [ausführlichen Apache-Testbericht](../../reports/audits/change-records/CR-20261214-connector-todo-hold-refresh.de.md#apache).
+Antworten bleiben offen. Siehe den [ausführlichen Apache-Testbericht](../../reports/testing/2026-12-15-six-connector-test-results.de.md#apache).
 
 Status: natives Apache-Modul; kanonisches Capability-Manifest vorhanden
 Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).
