@@ -49,10 +49,6 @@ ngx_http_modsecurity_request_read(ngx_http_request_t *r)
 
     ctx = ngx_http_modsecurity_get_module_ctx(r);
 
-#if defined(nginx_version) && nginx_version >= 8011
-    r->main->count--;
-#endif
-
     /* Defensive: create_ctx() publishes the context only once it is complete,
      * so the post handler should always find it (upstream #411). */
     if (ctx == NULL) {
@@ -280,6 +276,9 @@ ngx_http_modsecurity_request_terminal_status(ngx_http_request_t *r,
         r->connection->error = 1;
         return NGX_ERROR;
     }
+    /* A technical failure is not an inspected request. Do not send it to
+     * an upstream merely because nginx has a configured error_page. */
+    r->error_page = 1;
     return status;
 }
 
@@ -295,7 +294,8 @@ ngx_http_modsecurity_request_result(ngx_http_request_t *r,
     msconnector_transaction_error_class cause;
 
     if (ctx == NULL) {
-        return NGX_HTTP_INTERNAL_SERVER_ERROR;
+        return ngx_http_modsecurity_request_terminal_status(r,
+            NGX_HTTP_INTERNAL_SERVER_ERROR);
     }
     if (ctx->request_error_status != 0) {
         return ngx_http_modsecurity_request_terminal_status(r, ctx->request_error_status);
@@ -507,9 +507,9 @@ ngx_http_modsecurity_process_request_uri(ngx_http_request_t *r,
 
     http_version = ngx_http_modsecurity_request_http_version(r);
     uri = ngx_str_to_char(r->unparsed_uri, r->pool);
-    method = ngx_str_to_char(r->method_name, r->pool);
+    method = ngx_str_to_char(ngx_http_modsecurity_original_method(r), r->pool);
     if (http_version == (const char *)-1 || uri == (char *)-1 ||
-        method == (char *)-1 || uri == NULL) {
+        method == (char *)-1 || uri == NULL || method == NULL) {
         dd("request URI or protocol conversion failed");
         return NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
@@ -635,9 +635,8 @@ ngx_http_modsecurity_process_request_headers(ngx_http_request_t *r,
     ngx_int_t budget_result;
     msconnector_nginx_intervention_disposition disposition;
 
-    method = ngx_str_to_char(r->method_name, r->pool);
-    uri = ngx_str_to_char(r->unparsed_uri.len > 0U ? r->unparsed_uri : r->uri,
-        r->pool);
+    method = ngx_str_to_char(ngx_http_modsecurity_original_method(r), r->pool);
+    uri = ngx_str_to_char(r->unparsed_uri, r->pool);
     if (method == (char *)-1 || method == NULL || uri == (char *)-1 || uri == NULL ||
         ngx_http_modsecurity_request_header_metrics(r, &header_count,
             &header_bytes) != NGX_OK ||
@@ -670,6 +669,10 @@ ngx_http_modsecurity_process_request_headers(ngx_http_request_t *r,
     ret = msc_process_request_headers(ctx->modsec_transaction);
     native_result = ret;
     ctx->native_event_phase_active = 0;
+    /* Keep Range visible to P1, but prevent nginx range/slice/cache filters
+     * from selecting only a fragment of the response to inspect. */
+    r->headers_in.range = NULL;
+    r->headers_in.if_range = NULL;
     budget_result = ngx_http_modsecurity_engine_call_finish(r,
         MSCONNECTOR_PHASE_REQUEST_HEADERS, &measurement, ret);
     ngx_http_modsecurity_pcre_malloc_done(old_pool);
@@ -748,6 +751,14 @@ ngx_http_modsecurity_initialize_request(ngx_http_request_t *r,
         return NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE;
     }
 
+    /* The Common mapper requires complete original request metadata. A
+     * rejected request-line or missing pseudo-header must not be forwarded
+     * through an error_page with invented URI/method values. */
+    if (r->method_name.len == 0U || r->unparsed_uri.len == 0U ||
+        r->method_name.data == NULL || r->unparsed_uri.data == NULL) {
+        return NGX_HTTP_BAD_REQUEST;
+    }
+
     rc = ngx_http_modsecurity_validate_common_request_mapper(r);
     if (rc != NGX_OK) {
         ctx->intervention_triggered = 1;
@@ -781,6 +792,41 @@ ngx_http_modsecurity_initialize_request(ngx_http_request_t *r,
     return ngx_http_modsecurity_process_request_headers(r, ctx, mcf);
 }
 
+/* nginx refused this H1 framing/method before reading a body. An internal
+ * error_page must not wait for or forward a body the core rejected. */
+static ngx_uint_t
+ngx_http_modsecurity_body_refused(ngx_http_request_t *r)
+{
+    ngx_str_t method;
+    const ngx_table_elt_t *te;
+
+    if (!r->internal || r->http_version > NGX_HTTP_VERSION_11) {
+        return 0;
+    }
+    te = r->headers_in.transfer_encoding;
+    if (te != NULL && !r->headers_in.chunked
+#if defined(nginx_version) && nginx_version < 1017009
+        && !(te->value.len == 8U &&
+             ngx_strncasecmp(te->value.data, (u_char *)"identity", 8U) == 0)
+#endif
+       ) {
+        return 1;
+    }
+    if (r->headers_in.content_length_n <= 0 && !r->headers_in.chunked) {
+        return 0;
+    }
+    method = ngx_http_modsecurity_original_method(r);
+    if (method.len == 5U && ngx_strncmp(method.data, "TRACE", 5U) == 0) {
+        return 1;
+    }
+#if defined(nginx_version) && nginx_version >= 1021001
+    if (method.len == 7U && ngx_strncmp(method.data, "CONNECT", 7U) == 0) {
+        return 1;
+    }
+#endif
+    return 0;
+}
+
 static ngx_int_t
 ngx_http_modsecurity_request_body_start(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx, const ngx_http_modsecurity_conf_t *mcf)
@@ -788,6 +834,13 @@ ngx_http_modsecurity_request_body_start(ngx_http_request_t *r,
     ngx_int_t rc;
 
     (void)mcf;
+    if (r->request_body == NULL && !r->discard_body &&
+        ngx_http_modsecurity_body_refused(r)) {
+        r->expect_tested = 1;
+        r->keepalive = 0;
+        r->lingering_close = 1;
+        return NGX_HTTP_BAD_REQUEST;
+    }
     /* A body collected by another native owner is inspected through the
      * existing retained-body path. A fresh read owns decoded ingress. */
     if (r == r->main && r->request_body == NULL) {
@@ -814,6 +867,12 @@ ngx_http_modsecurity_request_body_start(ngx_http_request_t *r,
 #endif
         return rc;
     }
+    /* The core does not call the post handler if an asynchronous body
+     * read fails. The access/precontent phase therefore releases its read
+     * reference here, on both synchronous and asynchronous success. */
+#if defined(nginx_version) && nginx_version >= 8011
+    r->main->count--;
+#endif
     if (rc == NGX_AGAIN) {
         dd("nginx is asking us to wait for more data.");
         ctx->waiting_more_body = 1;
@@ -1254,8 +1313,18 @@ ngx_http_modsecurity_process_request_body(ngx_http_request_t *r,
         return NGX_DECLINED;
     }
     if (ctx->waiting_more_body == 1) {
-        dd("waiting for more data before proceed. / count: %d", r->main->count);
-        return NGX_DONE;
+        /* Only the post handler resumes the normal read and clears this
+         * flag. Re-entry here is a failed read followed by a redirect.
+         * Finish the already observed ingress bytes but never forward a
+         * partial body to a backend if the rule engine allows it. */
+        ctx->waiting_more_body = 0;
+        ctx->request_body_read_failed = 1;
+    }
+    if (!ctx->body_requested && r->request_body != NULL &&
+        r->request_body->rest != 0) {
+        /* Another owner has an unfinished body; the retained buffers do not
+         * necessarily contain all its bytes. Do not inspect a false EOS. */
+        return NGX_HTTP_BAD_REQUEST;
     }
     if (ctx->body_requested == 0) {
         rc = ngx_http_modsecurity_request_body_start(r, ctx, mcf);
@@ -1264,7 +1333,14 @@ ngx_http_modsecurity_process_request_body(ngx_http_request_t *r,
         }
     }
     if (ctx->waiting_more_body == 0) {
-        return ngx_http_modsecurity_inspect_request_body(r, ctx, mcf);
+        rc = ngx_http_modsecurity_inspect_request_body(r, ctx, mcf);
+        if (ctx->request_body_read_failed &&
+            (rc == NGX_DECLINED || rc == NGX_OK)) {
+            return r->err_status >= NGX_HTTP_BAD_REQUEST &&
+                r->err_status <= 599 ? (ngx_int_t)r->err_status
+                : NGX_HTTP_BAD_REQUEST;
+        }
+        return rc;
     }
 
     dd("Nothing to add on the body inspection, reclaiming a NGX_DECLINED");
@@ -1313,10 +1389,14 @@ ngx_http_modsecurity_access_handler(ngx_http_request_t *r)
     const ngx_http_modsecurity_ctx_t *ctx;
     ngx_int_t rc;
 
+    if (r != r->main) {
+        return NGX_DECLINED;
+    }
     mcf = ngx_http_get_module_loc_conf(r, ngx_http_modsecurity_module);
     if (ngx_http_modsecurity_prepare_location(r, mcf) != NGX_OK) {
         return ngx_http_modsecurity_access_result(r,
-            NGX_HTTP_INTERNAL_SERVER_ERROR);
+            ngx_http_modsecurity_request_terminal_status(r,
+                NGX_HTTP_INTERNAL_SERVER_ERROR));
     }
     if (mcf == NULL || mcf->enable != 1) {
         dd("ModSecurity not enabled... returning");
@@ -1374,7 +1454,8 @@ ngx_http_modsecurity_precontent_handler(ngx_http_request_t *r)
     }
     mcf = ngx_http_get_module_loc_conf(r, ngx_http_modsecurity_module);
     if (ngx_http_modsecurity_prepare_location(r, mcf) != NGX_OK) {
-        return NGX_HTTP_INTERNAL_SERVER_ERROR;
+        return ngx_http_modsecurity_request_terminal_status(r,
+            NGX_HTTP_INTERNAL_SERVER_ERROR);
     }
     if (mcf == NULL || mcf->enable != 1) {
         return NGX_DECLINED;

@@ -243,8 +243,8 @@ ersetzt, wenn `intervention_redirect_location_installed` festhält, dass der
 Connector-Redirect-Helper sein eigenes `Location` installiert hat. Ein bereits
 vorhandenes Upstream-`Location` bei einer Status-only-Intervention reicht nicht
 aus und verwendet stattdessen die NGINX-Finalisierung. Eine Redirect-URL mit
-CR oder LF schlägt mit `NGX_HTTP_BAD_REQUEST` fail-closed fehl, bevor ein
-Buffer alloziert oder `Location` installiert wird.
+CR oder LF schlägt mit `NGX_HTTP_INTERNAL_SERVER_ERROR` fail-closed fehl, bevor ein
+Buffer alloziert oder `Location` installiert wird; konfigurierte Backend-Error-Pages werden für diesen technischen Fehler nicht verwendet.
 
 Der direkte Harness erfordert eine Root-Ausführung und schlägt fail-closed
 fehl, sofern root `NGINX_WORKER_USER` nicht als separates lokales Konto lösen
@@ -798,3 +798,52 @@ beschreibt den genauen Geltungsbereich, die Kompatibilitätsgrenze und die
 Grenzen der Validierung.
 
 Request-Tempdateien werden aus dem geprüften Host-Descriptor mit einem wiederverwendbaren 32768-Byte-Arbeitsbuffer gelesen. Jeder vollständige Chunk erreicht die Engine; die Buffergröße begrenzt nicht die gesamte Request-Größe. Leere terminale und andere spezielle NGINX-Steuerbuffer enthalten keine Bodybytes und werden übersprungen; der anschließende Aufruf von `msc_process_request_body` ist das native End-of-Stream-Signal. Nicht spezielle Speicherbuffer mit einem ungültigen Bereich bleiben vor der nativen Body-API ein technischer Fehler. Native Reject-Ergebnisse beim Append bleiben bis EOS erhalten; Append-Rückgabewert null setzt die Verarbeitung für natives ProcessPartial fort.
+
+## Selektive Sicherheitsübernahme v1.0.5
+
+Die [Upstream-Sicherheitsänderungen v1.0.5](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/452)
+(Merge `8fc992d721b82261831f986d76187aa57d84ec95`) werden selektiv an
+den Parent-Transaktionsvertrag angepasst, statt den Connector zu ersetzen.
+
+- Asynchrone Body-Reads geben ihre Core-Request-Referenz beim Start des Reads
+  frei. Bei Wiedereinstieg nach einem fehlgeschlagenen Read über einen internen
+  Redirect wird der bereits geprüfte Eingangspräfix abgeschlossen und ein
+  unvollständiger Body bei Allow nicht weitergeleitet. Retained Bodies nutzen
+  weiterhin validierte Deskriptoren.
+- Ursprüngliche geparste Methode und URI bleiben nach einem internen Redirect
+  Eingabe der Inspektion. Fehlende Pflichtmetadaten oder abgelehntes Body-Framing
+  werden zurückgewiesen, ohne technische Fehler über ein Backend-`error_page`
+  weiterzuleiten. Dies weicht bewusst von der Upstream-Inspektion leerer Strings ab.
+- Die lokale NGINX-Range-Verarbeitung ist bei aktiver Inspektion deaktiviert;
+  der ursprüngliche Range-Header bleibt für P1 sichtbar. Ein Reverse Proxy
+  kann Range weiterhin an seinen Upstream weiterleiten (bei Bedarf für die
+  vollständige Upstream-Entität `proxy_set_header Range "";` und
+  `proxy_set_header If-Range "";` konfigurieren).
+- Antworten mit erkanntem komprimiertem `Content-Encoding` erhalten eine
+  Headerprüfung; der komprimierte Body wird nicht als geprüfte Bytes an die
+  Engine übergeben. Die native P4-Finalisierung kann mit leerem Body laufen;
+  kein normales `phase4_completion`-Event behauptet eine Body-Prüfung.
+  Wenn die Phase-4-Inhaltsprüfung benötigt wird, muss der Upstream einen
+  unkomprimierten Body liefern (zum Beispiel `proxy_set_header Accept-Encoding "";`).
+  Dies ist keine Dekompression; Response-Body-Limits schützen die ausgelassenen
+  kodierten Bytes nicht.
+- Subrequest-Ausgaben werden im Speicher gehalten, wenn der Main Request eine
+  Transaktion besitzt; Subrequest-Chain-Grenzen finalisieren P4 der Hauptantwort
+  nicht. Eine teilweise ausgelieferte Antwort ohne Terminalbuffer wird
+  ausschließlich für das Audit geprüft, ohne Änderung der bereits
+  committeten Antwort.
+- Die Error-Page-Finalisierung lässt unsichere Upstream-Content-Handler nach
+  gelöschtem Kontext nicht weiterlaufen. Fehler bei der Redirect-Installation
+  ergeben technische HTTP-500-Antworten; erfolgreiche Redirects behalten
+  ihren Auditstatus.
+- Bei NGINX >= 1.29.0 verwirft der separate 103-Early-Hints-Filter mit
+  `modsecurity_early_hints drop` standardmäßig Interim-Header;
+  `modsecurity_early_hints pass` lässt sie ausdrücklich ungeprüft durch.
+  Die Einstellung wird vererbt, gilt bei vorhandener Transaktion auch für
+  DetectionOnly und hat ohne diesen Hook keine Filterwirkung.
+
+Die fokussierte optionale C-Fixture ist
+`python3 ci/tools/test-nginx-upstream-v105.py`. Sie kompiliert ausgewählte
+produktive Funktionen mit simuliertem Hostzustand. Vollständiger nativer
+Hostbuild, H1/H2/H3-Verhalten und CI sind separate, noch nicht nachgewiesene
+Evidenz.
