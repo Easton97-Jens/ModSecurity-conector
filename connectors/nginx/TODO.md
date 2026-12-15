@@ -38,9 +38,10 @@ until a current canonical result exists under
 - [x] Current `/src` With-CRS `crs_sqli_anomaly_block` PASS documented.
 - [ ] Phase 1 runtime evidence documented for more than the current smoke case.
 - [ ] Phase 2 request-body runtime evidence documented.
-      (2026-12-14: the access phase already holds the complete body until the
-      Phase 2 verdict per the request-body hold policy; the open gate is the
-      backend-receipt evidence for a Phase 2 deny.)
+      (Update 2026-12-15: Framework #299 in review - the canonical NGINX
+      lane builds the h1-h2 profile, so the HTTP/2 applicability record is
+      available; the open gates stay the backend-receipt evidence for a
+      Phase 2 deny and the HTTP/2 transport runtime cases.)
 - [ ] Phase 3 response-header runtime evidence documented.
 - [ ] Phase 4 response-body runtime evidence documented.
 - [x] Inspect the current pinned host for an applicable HTTP/2 lane: its

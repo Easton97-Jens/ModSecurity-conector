@@ -63,7 +63,7 @@ gitlink, workflow or Common change.
 | Scope | Result and boundary |
 | --- | --- |
 | `SECURITY_TOOLS_AUTO=0 rtk make check-nginx-c-standards` | passed (C17, C23, c2y with `-Wall -Wextra -Werror`) |
-| NGINX 1.31.8 builds via `prepare-nginx-build.sh` | h1 and h1-h2, fix and `origin/master` baseline; pinned libModSecurity v3.0.17 and PCRE2 from the Codex cache |
+| NGINX builds via `prepare-nginx-build.sh` | h1 and h1-h2 (h1-h2 is the canonical lane since Framework PR #299); pins renewed 2026-12-14: NGINX 1.31.11, libModSecurity v3.0.18, PCRE2 from the Codex cache |
 | run-private H1 checks (39) | fix 35/39, baseline 20/39; the four deviations are the Common 407 and `Host` policies |
 | run-private H2/TLS checks (8) | fix 8/8, baseline 4/8 |
 | `rtk make check-nginx-common-adoption` | failed with the old pin `b4d6191` (pre-#423 collection contract); passes with Framework `3ee3ac86`, now pinned on `master` by #465 |

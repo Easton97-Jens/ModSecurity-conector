@@ -49,6 +49,8 @@ Die TODO-Kopfstatuszeilen (`supported_not_verified` / `NOT EXECUTED`) bleiben un
 
 Folgender Commit: Die Traefik-Phase-1-Dokumentationspunkte (Upstream-Traefik-Quellcode, Lizenz für eine Upstream-Integration) sind mit Begründung abgehakt — es wird kein Upstream-Traefik-Quellcode importiert, und die repo-eigenen Quellen tragen die Apache-2.0-Lizenz des Repositorys, gemäß `ORIGIN.md`.
 
+Folgender Commit 15.12.2026: Die TODO-Annotationen bilden die gemergte CRS-Arbeit ab (Framework #297 gepufferte Envoy-Zelle, #298 Traefik-Hold-Zelle) und die h1-h2-Lane-Review; die AI-HANDOFF-Build-Tabelle und der generierte libmodsecurity-Compiler-Guide tragen die erneuerten Pins, und die ModSecurity-Konstanten des Guide-Generators sind auf v3.0.18 / 98f35453 gezogen.
+
 ## Verbleibende Risiken
 
 Die Annotationen sind nachzuziehen, wenn das Apache-Gate landet oder die gepufferte Host-Evidence aufgezeichnet wird; erst dann können die referenzierten TODO-Punkte mit echter Evidence abgehakt werden.

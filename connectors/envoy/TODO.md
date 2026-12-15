@@ -97,10 +97,10 @@ Global gate definitions are consolidated in
 - [ ] PASS/FAIL/BLOCKED counts documented
 - [ ] Request-body delivery is exercised before Phase 2 is promoted beyond
       `configured_not_exercised`.
-      (2026-12-14: the pinned Framework harness accepts
-      `ENVOY_EXT_PROC_REQUEST_BODY_MODE=BUFFERED` and runs a Phase 2 deny
-      receipt probe whose upstream marker must stay absent; a buffered host
-      run with that probe is the required evidence.)
+      (Update 2026-12-15: Framework #297 merged - the with-CRS/no-MRTS
+      Envoy cell now defaults to BUFFERED and runs the receipt probe, so the
+      recurring CI path exercises the hold; the open gate is the canonical
+      standalone buffered host run beyond the CRS case.)
 - [ ] `make no-crs-baseline-envoy` produces current canonical evidence.
 - [ ] `make evidence-check-envoy` validates the result without treating the
       unsupported upstream response phases as failures or PASS.

@@ -42,9 +42,10 @@ Ergebnis unter `$EVIDENCE_ROOT/nginx/<run-id>/` vorliegt.
 - [ ] Phase-1-Runtime-Evidence für mehr als den aktuellen Smoke-Case
       dokumentiert.
 - [ ] Phase-2-Request-Body-Runtime-Evidence dokumentiert.
-      (14.12.2026: Die Access-Phase hält den vollständigen Body bereits bis
-      zum Phase-2-Urteil gemäß der Request-Body-Hold-Richtlinie; das offene
-      Tor ist die Backend-Receipt-Evidence für ein Phase-2-Deny.)
+      (Update 15.12.2026: Framework #299 in Review - die kanonische
+      NGINX-Lane baut das h1-h2-Profil, der HTTP/2-Anwendbarkeits-Record ist
+      damit verfügbar; offene Tore bleiben die Backend-Receipt-Evidence für
+      ein Phase-2-Deny und die HTTP/2-Transport-Laufzeitfälle.)
 - [ ] Phase-3-Response-Header-Runtime-Evidence dokumentiert.
 - [ ] Phase-4-Response-Body-Runtime-Evidence dokumentiert.
 - [x] Den aktuellen gepinnten Host auf einen anwendbaren HTTP/2-Pfad geprüft:

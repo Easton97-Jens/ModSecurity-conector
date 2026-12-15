@@ -49,6 +49,8 @@ The TODO header status lines (`supported_not_verified` / `NOT EXECUTED`) remain 
 
 Follow-up commit: the Traefik Phase-1 documentation items (upstream Traefik source, license for an upstream integration) are checked off with their justification — no upstream Traefik source is imported and the repo-owned sources carry the repository Apache-2.0 license, per `ORIGIN.md`.
 
+Follow-up commit 2026-12-15: the TODO annotations now reflect the merged CRS work (Framework #297 buffered Envoy cell, #298 Traefik hold cell) and the h1-h2 lane review; the AI-HANDOFF build table and the generated libmodsecurity compiler guide carry the renewed pins, and the guide generator's ModSecurity constants moved to v3.0.18 / 98f35453.
+
 ## Remaining risks
 
 The annotations must be revisited when the Apache gate lands or the buffered host evidence is recorded; at that point the referenced TODO items can be discharged with real evidence.

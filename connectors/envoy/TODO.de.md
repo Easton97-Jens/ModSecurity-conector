@@ -109,11 +109,11 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
 - [ ] PASS/FAIL/BLOCKED-Zählungen dokumentiert
 - [ ] Request-Body-Delivery wird ausgeübt, bevor Phase 2 über
       `configured_not_exercised` hinaus hochgestuft wird.
-      (14.12.2026: Die gepinnte Framework-Harness akzeptiert
-      `ENVOY_EXT_PROC_REQUEST_BODY_MODE=BUFFERED` und führt eine
-      Phase-2-Deny-Receipt-Probe aus, deren Upstream-Marker abwesend bleiben
-      muss; ein gepufferter Host-Lauf mit dieser Probe ist die geforderte
-      Evidence.)
+      (Update 15.12.2026: Framework #297 gemergt - die with-CRS/no-MRTS-
+      Envoy-Zelle läuft jetzt als Default BUFFERED und führt die
+      Receipt-Probe aus; der wiederkehrende CI-Pfad übt den Hold damit aus.
+      Offen bleibt der kanonische eigenständige gepufferte Host-Lauf über
+      den CRS-Fall hinaus.)
 - [ ] `make no-crs-baseline-envoy` erzeugt aktuelle kanonische Evidence.
 - [ ] `make evidence-check-envoy` validiert das Ergebnis, ohne die nicht
       unterstützten Upstream-Response-Phasen als FAIL oder PASS zu behandeln.
