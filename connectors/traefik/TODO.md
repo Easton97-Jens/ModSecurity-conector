@@ -19,7 +19,10 @@ Test update (2026-12-15): the pinned Framework `0bf377f8` H1 basic real-host
 run `traefik-basic-short-r2` passed 2/2 cases (allow HTTP 200, deny HTTP 403).
 A separate pinned H1 specialist run passed 4/4 cases; the Framework candidate
 H1 run passed 11/11 finalized result rows. These runs overlap and their counts
-must not be added. The focused HTTP/2 host run passed 8/8 cases, and the
+must not be added. The focused HTTP/2 Safe host run passed 8/8 cases again
+on clean Parent `506f8e06` and pinned Framework `0bf377f8` sources, with
+native HTTP/2.0 and successful process/socket cleanup. The earlier dirty-
+source H2 run remains historical; the repeat adds no new case IDs. The
 separate CRS CI cell passed its one selected `crs_sqli_anomaly_block` case.
 An earlier focused H1 native run produced 7/7 passing host probe rows, but
 its upstream source validator rejected the new streaming-rejection receipt

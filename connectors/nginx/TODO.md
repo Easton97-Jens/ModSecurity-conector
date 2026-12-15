@@ -19,7 +19,11 @@ Executed test status (2026-12-15): the pinned Parent `506f8e06` / Framework
 `0bf377f8` H1 basic real-host run `nginx-basic-fresh-r11` passed 2/2 cases
 (allow HTTP 200, deny HTTP 403), with exit 0. Its setup used the existing
 `location_if_missing` Phase-4 log sink and the required docroot projection.
-The separate HTTP/2 host run passed 7/7 cases. The header-helper behavior
+The native HTTP/2 host repeat passed 7/7 cases on clean Parent `506f8e06`
+and pinned Framework `0bf377f8` sources, using the matching `h1-h2`
+binary/module build and hash-bound case receipts. The earlier H2 run on
+Parent `d3297c2e` remains historical; the repeat adds no new case IDs.
+The header-helper behavior
 tests passed 6/6 methods with GCC and the same 6/6 with Clang. A focused run
 on the Parent Framework pin passed 3/3 native first-byte cases; its main
 stage was blocked by a missing component manifest for the external binary.

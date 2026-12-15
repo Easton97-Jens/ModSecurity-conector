@@ -20,8 +20,12 @@ auf gepinntem Framework `0bf377f8` bestand 2/2 Fälle (Allow HTTP 200,
 Deny HTTP 403). Ein getrennter gepinnter H1-Spezialistenlauf bestand 4/4
 Fälle; der H1-Lauf auf dem Framework-Kandidaten bestand 11/11 finalisierte
 Ergebniszeilen. Diese Läufe überschneiden sich; ihre Zahlen dürfen nicht
-addiert werden. Der fokussierte HTTP/2-Hostlauf bestand 8/8 Fälle, die
-getrennte CRS-CI-Zelle ihren einen ausgewählten Fall
+addiert werden. Der fokussierte HTTP/2-Safe-Hostlauf bestand erneut 8/8
+Fälle auf sauberen Parent-`506f8e06`-/Framework-Pin-`0bf377f8`-Quellen
+mit nativem HTTP/2.0 und bestandenem Prozess-/Socket-Cleanup. Der frühere
+H2-Lauf mit geändertem Quellbaum bleibt historisch; die Wiederholung
+ergänzt keine neuen Fall-IDs. Die getrennte CRS-CI-Zelle bestand ihren
+einen ausgewählten Fall
 `crs_sqli_anomaly_block`. Ein früherer fokussierter nativer H1-Lauf lieferte
 7/7 bestandene Host-Probe-Zeilen, aber der Upstream-Quellenvalidator wies
 die neue Streaming-Rejection-Receipt-Form ab; dieser frühere Lauf hatte kein

@@ -17,8 +17,11 @@ Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
 
 Teststand (15.12.2026): Der Framework-Kandidat bestand 16/16 native
 Hostfälle; ein getrennter Protokollnachlauf bestand 29/29 Ergebniszeilen,
-der fokussierte HTTP/2-Hostlauf 7/7 Fälle. Diese Zahlen gehören zu
-getrennten Läufen. Die CRS-CI-Zelle auf dem gepinnten Parent `506f8e06`
+der fokussierte HTTP/2-Safe-Hostlauf erneut 7/7 Fälle auf sauberen Parent-
+`506f8e06`-/Framework-Pin-`0bf377f8`-Quellen mit nativem HTTP/2 und
+bestandenem Cleanup. Der frühere H2-Lauf mit geändertem Parent-Quellbaum
+bleibt ein historischer Beleg. Diese Zahlen gehören zu getrennten Läufen
+mit überlappenden Fall-IDs. Die CRS-CI-Zelle auf dem gepinnten Parent `506f8e06`
 scheitert weiterhin, weil dessen native Bridge den konfigurierten gepufferten
 Request-Modus ablehnt. Der getrennte Produktfix
 [PR #573](https://github.com/Easton97-Jens/ModSecurity-conector/pull/573)

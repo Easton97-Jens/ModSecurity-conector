@@ -17,7 +17,10 @@ counts establish no execution or PASS.
 
 Test update (2026-12-15): the Framework candidate passed 16/16 native host
 cases; a separate protocol rerun passed 29/29 result rows, and the focused
-HTTP/2 host run passed 7/7 cases. These counts describe separate runs.
+HTTP/2 Safe host run passed 7/7 cases again on clean Parent `506f8e06`
+and pinned Framework `0bf377f8` sources, with native HTTP/2 and cleanup PASS.
+The earlier H2 run on a dirty Parent worktree remains historical evidence.
+These counts describe separate runs and overlapping case IDs.
 The pinned Parent `506f8e06` CRS CI cell still fails because its native bridge
 rejects the configured buffered request mode. The independent product fix
 [PR #573](https://github.com/Easton97-Jens/ModSecurity-conector/pull/573)

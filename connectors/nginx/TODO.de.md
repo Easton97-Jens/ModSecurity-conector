@@ -19,8 +19,12 @@ Ausgeführte Tests (15.12.2026): Der echte H1-Basishostlauf
 `nginx-basic-fresh-r11` auf Parent `506f8e06` / Framework `0bf377f8` bestand
 2/2 Fälle (Allow HTTP 200, Deny HTTP 403) mit Exit 0. Sein Aufbau verwendete
 den vorhandenen Phase-4-Log-Sink `location_if_missing` und die erforderliche
-Docroot-Projektion. Der getrennte HTTP/2-Hostlauf bestand 7/7 Fälle. Die
-Verhaltenstests des Header-Helfers bestanden 6/6 Methoden mit GCC und
+Docroot-Projektion. Der native HTTP/2-Hostnachlauf bestand 7/7 Fälle auf
+sauberen Parent-`506f8e06`-/Framework-Pin-`0bf377f8`-Quellen mit passendem
+`h1-h2`-Binär-/Modulbau und hashgebundenen Fall-Receipts. Der frühere
+H2-Lauf auf Parent `d3297c2e` bleibt historisch; die Wiederholung ergänzt
+keine neuen Fall-IDs. Die Verhaltenstests des Header-Helfers bestanden 6/6
+Methoden mit GCC und
 dieselben 6/6 mit Clang. Ein Fokuslauf auf dem Parent-Framework-Pin bestand
 3/3 native First-Byte-Fälle; seine Hauptstufe war wegen eines fehlenden
 Komponentenmanifests zum externen Binary blockiert. Ein späterer verwalteter
