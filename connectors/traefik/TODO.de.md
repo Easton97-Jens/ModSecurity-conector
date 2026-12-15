@@ -15,11 +15,17 @@ Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
 100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
 Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
 
-Teststand (15.12.2026): Der fokussierte HTTP/2-Hostlauf bestand 8/8 Fälle,
-die getrennte CRS-CI-Zelle ihren einen ausgewählten Fall
-`crs_sqli_anomaly_block`. Ein fokussierter nativer H1-Lauf lieferte 7/7
-bestandene Host-Probe-Zeilen, aber der Upstream-Quellenvalidator wies die
-neue Streaming-Rejection-Receipt-Form ab; kein kanonisches Resultat bestand.
+Teststand (15.12.2026): Der echte H1-Basishostlauf `traefik-basic-short-r2`
+auf gepinntem Framework `0bf377f8` bestand 2/2 Fälle (Allow HTTP 200,
+Deny HTTP 403). Ein getrennter gepinnter H1-Spezialistenlauf bestand 4/4
+Fälle; der H1-Lauf auf dem Framework-Kandidaten bestand 11/11 finalisierte
+Ergebniszeilen. Diese Läufe überschneiden sich; ihre Zahlen dürfen nicht
+addiert werden. Der fokussierte HTTP/2-Hostlauf bestand 8/8 Fälle, die
+getrennte CRS-CI-Zelle ihren einen ausgewählten Fall
+`crs_sqli_anomaly_block`. Ein früherer fokussierter nativer H1-Lauf lieferte
+7/7 bestandene Host-Probe-Zeilen, aber der Upstream-Quellenvalidator wies
+die neue Streaming-Rejection-Receipt-Form ab; dieser frühere Lauf hatte kein
+bestandenes kanonisches Resultat. Der vollständige Kern,
 Chunked-Phase-2-Deny mit backendseitig null Empfang sowie Dekompression
 mit anschließender Response-Inspektion bleiben offen. Siehe den
 [ausführlichen Traefik-Bericht](../../reports/testing/2026-12-15-traefik-native-test-results.de.md).

@@ -10,7 +10,7 @@
 
 ## Executed checks and result boundaries
 
-**Traffic light: YELLOW.** The individual product build, native baseline probes, and direct H1/H2 protocol rerun passed. The original candidate report and separate CRS CI cell remain failed.
+**Traffic light: YELLOW.** The individual product build, native baseline probes, and direct H1/H2 protocol rerun passed. The original candidate report and Parent PR #564 CRS CI cell remain failed. The isolated product fix in [PR #573](https://github.com/Easton97-Jens/ModSecurity-conector/pull/573) passed its selected real CRS host case on the exact fix commit.
 
 | Check executed | Result | Scope |
 | --- | --- | --- |
@@ -20,9 +20,10 @@
 | Direct protocol reruns | First 11 PASS/18 FAIL; then 29/29 result rows PASS | Corrected storage root and exact revision variables; several rows derive from shared scenarios |
 | Corrected pinned-Framework H1 basic host rerun | 2/2 actual host cases PASS; finalizer PASS, exit 0 | Parent `506f8e06`, pinned Framework `0bf377f8`; run `envoy-basic-short-20261215T1700Z` |
 | Separate HTTP/2 Safe host run | 7/7 cases PASS | Actual H2 negotiation and selected phase probes |
-| Separate CRS CI cell | Selected case failed before a functional PASS | Envoy runtime orchestration exited 2 on Parent PR head `ec7d5722` |
+| Separate Parent CRS CI cell | Selected case failed before a functional PASS | Envoy runtime orchestration exited 2; Parent PR #564 retains product revision `506f8e06` |
+| Isolated product fix, real CRS/no-MRTS host run | **1 selected case PASS**, runtime PASS, exit 0 | `envoy-crs-buffered-88fa917-r5`; exact product `88fa917a24c4a27bdb930a91575586174e68a4f3`, pinned Framework `0bf377f8`; HTTP 403, rule 942270; validator `CONTRACT_VALIDATED`, 0 failures/mismatches |
 
-The 29 successful rerun rows do not retroactively finalize the earlier failed core report. The Envoy cell of the CRS workflow also failed with exit 2 on Parent PR head `ec7d5722`; its failure receipt provides no concrete cause. The successful No-CRS rerun does not resolve that CRS failure. Phase 2 used two wire parts with `Content-Length`, rather than evidenced `Transfer-Encoding: chunked` with sealed proof of zero backend receipt in Hold mode. Decompression of compressed responses is unproven.
+The 29 successful rerun rows do not retroactively finalize the earlier failed core report. The Envoy cell of the Parent CRS workflow also failed with exit 2. A direct pinned reproduction established that the native bridge rejected the configured `BUFFERED` request mode before host requests. The isolated product fix admits `STREAMING` or `BUFFERED` requests while continuing to require `STREAMING` responses. Its exact-commit real CRS rerun passed, but Parent PR #564 does not contain this fix and its recorded CI failure remains failed. Phase 2 used two wire parts with `Content-Length`, rather than evidenced `Transfer-Encoding: chunked` with sealed proof of zero backend receipt in Hold mode. Decompression of compressed responses is unproven.
 
 ## Case coverage and retained evidence
 
@@ -30,4 +31,6 @@ The seven native HTTP/2 Safe probes are `wire-allow`, `phase1`, `phase2`, `phase
 
 The corrected active selection initially failed before host startup because the private Unix socket path exceeded the operating-system limit; neither of its two basic cases executed. The separate rerun `envoy-basic-short-20261215T1700Z` used a short owner-private socket parent and retained the safety checks. It finalized `allow_without_marker` and `deny_header_marker_403` as 2/2 PASS, with zero failed, blocked, or unexecuted cases, `source_statuses=["PASS"]`, and exit 0. Its result is `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/evidence/no-crs-evidence/envoy/envoy-basic-short-20261215T1700Z/result.json`. These two pinned-Framework H1 basic cases have their own scope and may overlap the candidate native and protocol rows; the result retains `full_matrix_ready=false`. It neither finalizes the six-route core nor resolves the separate Envoy CRS CI failure.
 
-**Remaining acceptance:** a fresh finalized core, a diagnosed and passing CRS Envoy cell, a real chunked Hold test with sealed zero-backend receipt, and compressed-response inspection evidence.
+The separate exact-product-commit run `envoy-crs-buffered-88fa917-r5` used CRS v4.30.0/no-MRTS and selected `crs_sqli_anomaly_block`. It returned HTTP 403 for rule 942270; runtime normalization reported PASS, the compatibility validator reported `CONTRACT_VALIDATED` with zero failures and mismatches, and cleanup/no-MRTS checks passed. The manifest binds product `88fa917a24c4a27bdb930a91575586174e68a4f3` and Framework `0bf377f873acc405d290f980dbb99421777a33d5`. This is one selected fixed-length-body case on [product PR #573](https://github.com/Easton97-Jens/ModSecurity-conector/pull/573), with runtime artifacts under `/var/tmp/codex/ModSecurity-conector/r/crs/evidence/runtime/envoy/envoy-crs-buffered-88fa917-r5/`. It does not prove chunked-wire zero-backend Hold or compression inspection, and it does not change results on the earlier product revision.
+
+**Remaining acceptance:** a fresh finalized core, integration of the isolated fix and a passing Parent CRS Envoy CI cell, a real chunked Hold test with sealed zero-backend receipt, and compressed-response inspection evidence.

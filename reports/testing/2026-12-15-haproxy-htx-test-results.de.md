@@ -19,7 +19,7 @@
 | Nativer Kandidaten-Hostlauf | 12/12 Quellfälle PASS, Hostskript Exit 0 | Parent `506f8e06`, Framework `24b1af6e` |
 | Korrigierte aktive Auswahl, Basislaufzeitfälle | 2/2 echte Hostfälle PASS; Finalizer PASS | Parent `506f8e06`, gepinntes Framework `0bf377f8`; Lauf `2026-12-15T16-32-51Z-506f8e06` |
 | Normalisierter Gesamtkatalog | 34 PASS-Zeilen, 132 Fälle ohne Ausführung, 4 nicht anwendbar | 34 Zeilen enthalten Aliase/Ableitungen, keine 34 eindeutigen Hostanfragen |
-| Getrennte CRS-CI-Zelle, SPOE-Kompatibilitätsroute | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `ec7d5722`; keine HTX-Abnahme |
+| Getrennte CRS-CI-Zelle, SPOE-Kompatibilitätsroute | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `25f1d992`; keine HTX-Abnahme |
 
 Die gespeicherte Evidence enthält acht ausgewählte Kernfälle mit PASS, gebundenen Regel-/Transaktionsereignissen, alternativem Status 429, Phase-4-Safe-/EOS- und echter First-Byte-Beobachtung. Drei Transaktionen wurden gestartet, beendet und zerstört; unerwartete Enginefehler waren null. Das ist eine manuelle Prüfung der Artefakte und noch kein bestandener vollständiger Aggregat- oder Kernprüferlauf. Die Phase-2-Hostprobe verwendet einen Body mit fester Länge; ihr bestehender Vertrag erlaubt null oder eine Upstream-Anfrage. Ein echter Chunked-Deny mit garantiert null Backendkontakt und die Inspektion dekomprimierter Antworten bleiben offen. Die getrennte CRS-CI-Zelle bestand einen Fall auf der SPOE-Kompatibilitätsroute; sie belegt keine HTX-Laufzeitabnahme.
 

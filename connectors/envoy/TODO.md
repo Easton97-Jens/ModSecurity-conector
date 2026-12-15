@@ -18,10 +18,16 @@ counts establish no execution or PASS.
 Test update (2026-12-15): the Framework candidate passed 16/16 native host
 cases; a separate protocol rerun passed 29/29 result rows, and the focused
 HTTP/2 host run passed 7/7 cases. These counts describe separate runs.
-The CRS CI cell failed; its concrete cause remains unknown. The six-route
-core, chunked Phase-2 deny with zero backend receipt, and decompression
-followed by response inspection remain open. See the
-[detailed Envoy report](../../reports/testing/2026-12-15-envoy-ext-proc-test-results.md).
+The pinned Parent `506f8e06` CRS CI cell still fails because its native bridge
+rejects the configured buffered request mode. The independent product fix
+[PR #573](https://github.com/Easton97-Jens/ModSecurity-conector/pull/573)
+passed the real CRS/no-MRTS host run `envoy-crs-buffered-88fa917-r5` on
+product commit `88fa917a` with pinned Framework `0bf377f8`: exit 0, runtime
+`PASS`, selected `crs_sqli_anomaly_block` case HTTP 403 for rule 942270,
+and `CONTRACT_VALIDATED` with zero errors or mismatches. This selected case
+used a fixed-length body. The six-route core, chunked Phase-2 deny with zero
+backend receipt, and decompression followed by response inspection remain
+open. See the [detailed Envoy report](../../reports/testing/2026-12-15-envoy-ext-proc-test-results.md).
 
 Status: targeted `minimal_runtime_smoke` for the real HTTP `ext_authz` request path
 Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).

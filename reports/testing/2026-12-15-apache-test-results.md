@@ -19,7 +19,7 @@
 | Second selected core `core-20261215T1225Z-506f8e06-f24b1` | 21/21 selected cases PASS, 0 FAIL, 0 BLOCKED | Parent `506f8e06`, Framework `24b1af6e`; aggregate itself exited 2 |
 | Corrected active basic selection `2026-12-15T15-59-56Z-506f8e06` | 2/2 real host cases PASS; final evidence validation PASS | Parent `506f8e06`, pinned Framework `0bf377f8`; basic selection, no full-core acceptance |
 | Separate native HTTP/2 host run | 9/9 TLS wire cases PASS, `tls_alpn=h2` | Framework snapshot `0c863037`; phase, stream, reset, and limit probes |
-| Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `ec7d5722`; separate from the No-CRS core |
+| Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `25f1d992`; separate from the No-CRS core |
 
 The 21 selected core checks and nine H2 wire cases belong to separate runs; adding them would not produce a count of unique tests. The H2 Phase-2 case requiring source-built libcurl was not completed. For Phase-2 deny with real HTTP/1.1 chunked transfer and zero backend receipt, only a mock-socket append barrier exists so far; the pre-forward gate has been designed but has no real-host evidence. Decompression followed by inspection of compressed response bodies is also unproven. The bounded security review produced no new confirmed exploit finding.
 

@@ -21,7 +21,7 @@
 | Corrected pinned generic minimal runtime smoke | 2/2 basic H1 host cases PASS; final result PASS, exit 0 | Parent `506f8e06`, Framework `0bf377f8`; run `2026-12-15T17-04-01Z-506f8e06`; `full_matrix_ready=false` |
 | Stock sidecar build parity | Byte-identical 331,256-byte binaries from 67 source files | Build-layer check; separate from patched-host runtime |
 | Stock sidecar loopback contract repeat | 40 methods: 39 PASS, 1 FAIL with four failed subtests | Strict sticky-directory ownership under `/var/tmp/codex` rejected the service UID |
-| Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `ec7d5722`; separate from the protected No-CRS core |
+| Separate CRS CI cell | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `25f1d992`; separate from the protected No-CRS core |
 
 The targeted deny/allow cases establish the requested chunked/receipt property for this route. The 6/6 count includes three expected HTTP 501 checks for unsupported modes; these do not establish support for those modes. The harness does not cover every lifecycle, protocol, or active inventory case. The next core run requires the authorized build/download variables and a host that permits the protected namespace preparation. Protection requirements remain intact. This assessment claims neither HTTP/2 evidence for lighttpd nor decompression of compressed responses.
 

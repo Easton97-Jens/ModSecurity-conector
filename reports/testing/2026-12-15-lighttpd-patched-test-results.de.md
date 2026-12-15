@@ -21,7 +21,7 @@
 | Korrigierter gepinnter generischer minimaler Laufzeittest | 2/2 H1-Basishostfälle PASS; finales Ergebnis PASS, Exit 0 | Parent `506f8e06`, Framework `0bf377f8`; Lauf `2026-12-15T17-04-01Z-506f8e06`; `full_matrix_ready=false` |
 | Stock-Sidecar-Buildparität | Bytegleiche 331.256-Byte-Binaries aus 67 Quelldateien | Bauschicht, getrennt von gepatchter Hostlaufzeit |
 | Stock-Sidecar-Loopback-Vertragsnachlauf | 40 Methoden: 39 PASS, 1 FAIL mit vier fehlgeschlagenen Unterfällen | Strenge Sticky-Pfadeigentumsprüfung unter `/var/tmp/codex` wies die Dienst-UID ab |
-| Getrennte CRS-CI-Zelle | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `ec7d5722`; getrennt vom geschützten No-CRS-Kern |
+| Getrennte CRS-CI-Zelle | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `25f1d992`; getrennt vom geschützten No-CRS-Kern |
 
 Die gezielten Deny-/Allow-Fälle belegen die angeforderte Chunked-/Receipt-Eigenschaft für diese Route. Die Zahl 6/6 enthält drei erwartete HTTP-501-Prüfungen für nicht unterstützte Modi; sie belegen keine Unterstützung dieser Modi. Das Harness deckt nicht alle Lifecycle-, Protokoll- oder aktiven Inventarfälle ab. Für den nächsten Kernlauf müssen die erlaubten Build-/Downloadvariablen gesetzt sein und der Host die geschützte Namespace-Vorbereitung erlauben. Die Schutzanforderungen werden nicht abgesenkt. Ein HTTP/2-Beleg für lighttpd oder eine Dekompression komprimierter Antworten wird in dieser Bestandsaufnahme nicht behauptet.
 

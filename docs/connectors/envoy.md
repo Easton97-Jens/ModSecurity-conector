@@ -4,12 +4,12 @@
 
 ## Current status — 2026-12-15
 
-🟡 **Yellow:** The overall assessment remains open. The central
-[readiness report](../../reports/current/readiness.md) records this connector’s
-latest validated HTTP/1.1 core result. HTTP/2 requires separate runtime
-evidence. Complete chunked Phase-2 evidence with backend checks and
-compressed-response inspection remain open; the core run provides no
-runtime proof of response decompression.
+🟡 **Yellow:** The pinned 2026-12-15 HTTP/1.1 basic host run passed 2/2
+selected cases. A separate real HTTP/2 host run passed 7/7 cases. Product fix PR #573 passed one selected CRS case on its own commit; that fix is not in this PR. The central
+[readiness report](../../reports/current/readiness.md) remains open because
+neither six-connector core run passed. The [detailed test report](../../reports/testing/2026-12-15-envoy-ext-proc-test-results.md)
+lists executed counts and their limits. Complete chunked Phase-2 backend
+receipts across all routes and compressed-response inspection remain open.
 
 ## Start here
 

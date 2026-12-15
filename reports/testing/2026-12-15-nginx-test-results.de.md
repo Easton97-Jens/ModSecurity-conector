@@ -14,6 +14,7 @@
 
 | Ausgeführte Prüfung | Ergebnis | Geltung |
 | --- | --- | --- |
+| Generischer H1-Basishostlauf `nginx-basic-fresh-r11` auf dem Pin | **2/2 Fälle PASS**, 0 Fehler/Blockaden/unausgeführt, Exit 0 | Parent `506f8e06`, Framework `0bf377f8`; `allow_without_marker` (200), `deny_header_marker_403` (403); Finalizer PASS, `full_matrix_ready=false` |
 | Getrennter nativer HTTP/2-Hostlauf | 7/7 Fälle PASS | H2-Negotiation, kein HTTP/1-Fallback, Phase 1–3 Deny 403, Phase 4 Safe 200 |
 | Headeriterator-Verhalten | 6/6 Methoden mit GCC und dieselben 6/6 mit Clang PASS | Kompilierter produktiver Helfer; sechs eindeutige Szenarien, zwei Compiler |
 | Erster und zweiter Kernversuch | 0 native Hostfälle; beide vor Hoststart BLOCKED | Zuerst fehlte `NGINX_PREFIX`, danach fünf Fault-Bibliotheken |
@@ -26,5 +27,7 @@ Die fünf Fault-Fixtures für Input, Begin, Finish, Write und Engine-Budget wurd
 ## Fallabdeckung und gespeicherte Belege
 
 Die sieben H2-Fälle heißen `protocol_h2_negotiated`, `transport_http2_if_supported`, `protocol_h2_no_http1_fallback`, `h2_phase1_deny`, `h2_phase2_deny`, `h2_phase3_deny` und `h2_phase4_safe`; lokale Artefakte liegen unter `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/h2/nginx/<Fall>-host/`. Der produktive Header-Helfer bestand sechs unterschiedliche Szenarien mit GCC und dieselben sechs mit Clang: sechs eindeutige Szenarien und zwölf Compilerausführungen. Der gepinnte verwaltete Lauf `nginx-managed-20261215T1445Z` erzeugte 44 Operationsbelege; 43 ohne Treiberfehler. Der saubere fokussierte Kandidatenlauf `nginx-p2-overlimit-clean-cfccc7` auf Framework `cfccc7f5db3ec6fd9646e27f147b07146f7594fb` bestand den echten Fall und den unabhängigen Rohbeleg-Validator; seine Artefakte liegen im lokalen Baum `runs/nginx/`. Er ersetzt keine Gesamtkatalog-Finalisierung. Sieben H2-Fälle, sechs Headerszenarien, drei First-Byte-Fälle, 44 Operationsbelege und ein Fokusnachlauf sind getrennte, möglicherweise überlappende Mengen.
+
+Der gepinnte generische H1-Basisnachlauf `nginx-basic-fresh-r11` finalisierte beide ausgewählten Fälle als PASS, nachdem der Aufrufer die private NGINX-Docroot-Projektion und den vorhandenen Harness-Modus `NGINX_PHASE4_LOG_SCOPE=location_if_missing` gesetzt hatte. Dieser Modus ergänzt den Event-Sink, wenn die generische Fixture keinen enthält. Sein normalisiertes Ergebnis liegt unter `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/evidence/no-crs-evidence/nginx/nginx-basic-fresh-r11/result.json` und bindet die Parent- und Framework-Pins dieser Auswertung. Die zwei Basisfälle können sich mit früheren Auswahlen überschneiden; sie ergänzen keine HTTP/2-, Kompressions- oder Gesamtkatalogabdeckung.
 
 **Offene Abnahme:** ein vollständig finalisierter nativer Katalog, echter Chunked-Phase-2-Deny mit null Backendempfang, ausgeführte Fault-Fälle und ein definierter Dekompressions-/Inspektionsvertrag.

@@ -19,7 +19,7 @@
 | Native candidate host run | 12/12 source cases PASS, host script exit 0 | Parent `506f8e06`, Framework `24b1af6e` |
 | Corrected active selection, basic runtime cases | 2/2 real host cases PASS; finalizer PASS | Parent `506f8e06`, pinned Framework `0bf377f8`; run `2026-12-15T16-32-51Z-506f8e06` |
 | Normalized complete catalog | 34 PASS rows, 132 cases without execution, 4 not applicable | The 34 rows contain aliases/derivations, not 34 unique host requests |
-| Separate CRS CI cell, SPOE compatibility route | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `ec7d5722`; this is not HTX acceptance |
+| Separate CRS CI cell, SPOE compatibility route | 1/1 selected `crs_sqli_anomaly_block` case PASS | Parent PR head `25f1d992`; this is not HTX acceptance |
 
 The retained evidence contains eight selected core cases with PASS, bound rule and transaction events, alternative status 429, Phase-4 Safe/EOS observations, and a real first-byte observation. Three transactions were started, finished, and destroyed; unexpected engine errors were zero. This is a manual review of the artifacts, not a passing execution of the complete aggregate or core checker. The Phase-2 host probe uses a fixed-length body; its existing contract permits zero or one upstream request. A real chunked deny guaranteeing zero backend contact and inspection of decompressed responses remain open. The separate CRS CI cell passed one selected case on the SPOE compatibility route; it supplies no HTX runtime acceptance.
 

@@ -15,20 +15,26 @@ Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
 100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
 Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
 
-Ausgeführte Tests (15.12.2026): Der getrennte HTTP/2-Hostlauf bestand 7/7
-Fälle. Die Verhaltenstests des Header-Helfers bestanden 6/6 Methoden mit GCC
-und dieselben 6/6 mit Clang. Ein Fokuslauf auf dem Parent-Framework-Pin
-bestand 3/3 native First-Byte-Fälle; seine Hauptstufe war wegen eines
-fehlenden Komponentenmanifests zum externen Binary blockiert. Der vollständige
-Kern und echte Chunked-Phase-2-Nichtzustellung ans Backend bleiben offen.
-Ein späterer verwalteter gepinnter Gesamtkatalog-Hostlauf erzeugte 44 native
-Operationsbelege. Ein abgewiesener Phase-2-Limitfall mit 17 Bytes scheiterte
-nur daran, dass das gepinnte Framework null gespeicherte Bytes statt des
-beobachteten begrenzten 16-Byte-Präfixes erwartete. Die Zielanfrage erhielt
-HTTP 403 und erreichte das Backend nicht. Ein isolierter echter Host-Nachlauf
-und sein unabhängiger Validator bestanden nach Korrektur dieser Erwartung in
-Framework-PR #305; der gepinnte Gesamtkatalog-Finalizer schlug weiter fehl.
-Siehe den [ausführlichen NGINX-Testbericht](../../reports/testing/2026-12-15-nginx-test-results.de.md).
+Ausgeführte Tests (15.12.2026): Der echte H1-Basishostlauf
+`nginx-basic-fresh-r11` auf Parent `506f8e06` / Framework `0bf377f8` bestand
+2/2 Fälle (Allow HTTP 200, Deny HTTP 403) mit Exit 0. Sein Aufbau verwendete
+den vorhandenen Phase-4-Log-Sink `location_if_missing` und die erforderliche
+Docroot-Projektion. Der getrennte HTTP/2-Hostlauf bestand 7/7 Fälle. Die
+Verhaltenstests des Header-Helfers bestanden 6/6 Methoden mit GCC und
+dieselben 6/6 mit Clang. Ein Fokuslauf auf dem Parent-Framework-Pin bestand
+3/3 native First-Byte-Fälle; seine Hauptstufe war wegen eines fehlenden
+Komponentenmanifests zum externen Binary blockiert. Ein späterer verwalteter
+gepinnter Gesamtkatalog-Hostlauf erzeugte 44 native Operationsbelege. Ein
+abgewiesener Phase-2-Limitfall mit 17 Bytes scheiterte nur daran, dass das
+gepinnte Framework null gespeicherte Bytes statt des beobachteten begrenzten
+16-Byte-Präfixes erwartete. Die Zielanfrage erhielt HTTP 403 und erreichte das
+Backend nicht. Ein isolierter echter Host-Nachlauf und sein unabhängiger
+Validator bestanden nach Korrektur dieser Erwartung in Framework-PR #305;
+der gepinnte Gesamtkatalog-Finalizer schlug weiter fehl. Diese getrennten,
+teilweise überlappenden Ergebnisse schließen weder den vollständigen Kern
+noch CRS, echte Chunked-Phase-2-Nichtzustellung ans Backend oder die
+Inspektion komprimierter Antworten ab. Siehe den
+[ausführlichen NGINX-Testbericht](../../reports/testing/2026-12-15-nginx-test-results.de.md).
 
 Status: natives NGINX-Modul; kanonisches Capability-Manifest vorhanden
 Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).

@@ -14,6 +14,7 @@
 
 | Check executed | Result | Scope |
 | --- | --- | --- |
+| Pinned generic H1 basic host run `nginx-basic-fresh-r11` | **2/2 cases PASS**, 0 failed/blocked/unexecuted, exit 0 | Parent `506f8e06`, Framework `0bf377f8`; `allow_without_marker` (200), `deny_header_marker_403` (403); finalizer PASS, `full_matrix_ready=false` |
 | Separate native HTTP/2 host run | 7/7 cases PASS | H2 negotiation, no HTTP/1 fallback, Phase 1–3 deny 403, Phase 4 Safe 200 |
 | Header iterator behavior | 6/6 methods with GCC and the same 6/6 with Clang PASS | Compiled production helper; six unique scenarios, two compilers |
 | First and second core attempts | 0 native host cases; both BLOCKED before host startup | First `NGINX_PREFIX` was missing, then five fault libraries |
@@ -26,5 +27,7 @@ The five fault fixtures for Input, Begin, Finish, Write, and Engine Budget were 
 ## Case coverage and retained evidence
 
 The seven H2 cases are `protocol_h2_negotiated`, `transport_http2_if_supported`, `protocol_h2_no_http1_fallback`, `h2_phase1_deny`, `h2_phase2_deny`, `h2_phase3_deny`, and `h2_phase4_safe`; local artifacts are under `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/h2/nginx/<case>-host/`. The productive header helper passed six distinct scenarios with GCC and the same six with Clang: six unique scenarios and twelve compiler executions. The pinned managed run `nginx-managed-20261215T1445Z` produced 44 operation receipts, of which 43 had no driver error. The clean focused candidate run `nginx-p2-overlimit-clean-cfccc7` on Framework `cfccc7f5db3ec6fd9646e27f147b07146f7594fb` passed the real case and independent source validator; its retained artifacts are under the local `runs/nginx/` tree. It does not replace full-catalog finalization. Seven H2 cases, six header scenarios, three first-byte cases, 44 operation receipts, and one focused repeat must be read as separate, potentially overlapping sets.
+
+The pinned generic H1 basic rerun `nginx-basic-fresh-r11` finalized both selected cases as PASS after the caller configured the private NGINX docroot projection and the existing `NGINX_PHASE4_LOG_SCOPE=location_if_missing` harness mode. That mode supplies the event sink when the generic fixture lacks one. Its normalized result is `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215/evidence/no-crs-evidence/nginx/nginx-basic-fresh-r11/result.json`, bound to the assessment Parent and Framework pins. The two basic cases may overlap earlier selections; they do not add HTTP/2, compression, or complete-catalog coverage.
 
 **Remaining acceptance:** a complete finalized native catalog, real chunked Phase-2 deny with zero backend receipt, executed fault cases, and a defined decompression/inspection contract.

@@ -4,12 +4,13 @@
 
 ## Aktueller Stand — 15.12.2026
 
-🟡 **Gelb:** Die Gesamtbewertung ist offen. Der zentrale
-[Readiness-Bericht](../../reports/current/readiness.de.md) führt das zuletzt
-validierte HTTP/1.1-Kernergebnis dieses Connectors. HTTP/2 benötigt eigene
-Laufzeitnachweise. Vollständige Chunked-Phase-2-Nachweise mit Backend-Prüfung
-und die Prüfung komprimierter Antworten bleiben offen; eine Dekompression
-von Antworten ist durch den Kernlauf nicht nachgewiesen.
+🟡 **Gelb:** Der gepinnte HTTP/1.1-Basishostlauf vom 15.12.2026
+bestand 2/2 ausgewählte Fälle. Diese Auswertung erhebt für die ausgewählte HTX-Route keinen HTTP/2-Laufzeitanspruch. Der zentrale
+[Readiness-Bericht](../../reports/current/readiness.de.md) bleibt offen, weil
+kein Sechs-Connector-Kernlauf bestand. Der [ausführliche Testbericht](../../reports/testing/2026-12-15-haproxy-htx-test-results.de.md)
+nennt ausgeführte Zahlen und Grenzen. Vollständige Chunked-Phase-2-
+Backendbelege für alle Routen und die Inspektion komprimierter Antworten
+bleiben offen.
 
 ## Überblick
 

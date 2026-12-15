@@ -19,7 +19,7 @@
 | Zweiter ausgewählter Kern `core-20261215T1225Z-506f8e06-f24b1` | 21/21 ausgewählte Fälle PASS, 0 FAIL, 0 BLOCKED | Parent `506f8e06`, Framework `24b1af6e`; Aggregat selbst Exit 2 |
 | Korrigierte aktive Basisauswahl `2026-12-15T15-59-56Z-506f8e06` | 2/2 echte Hostfälle PASS; finale Evidence-Prüfung PASS | Parent `506f8e06`, gepinntes Framework `0bf377f8`; Basisauswahl, keine vollständige Kernabnahme |
 | Getrennter nativer HTTP/2-Hostlauf | 9/9 TLS-Wire-Fälle PASS, `tls_alpn=h2` | Framework-Snapshot `0c863037`; Phasen-, Stream-, Reset- und Limitproben |
-| Getrennte CRS-CI-Zelle | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `ec7d5722`; getrennt vom No-CRS-Kern |
+| Getrennte CRS-CI-Zelle | 1/1 ausgewählter Fall `crs_sqli_anomaly_block` PASS | Parent-PR-Head `25f1d992`; getrennt vom No-CRS-Kern |
 
 Die 21 ausgewählten Kernfallprüfungen und neun H2-Wire-Fälle sind getrennte Läufe; ihre Summierung wäre keine Zahl eindeutiger Tests. Der H2-Phase-2-Fall mit quellgebautem libcurl wurde nicht absolviert. Für Phase-2-Deny mit echtem HTTP/1.1-Chunked-Transfer und backendseitig null Empfang existiert bislang nur eine Mock-Socket-Append-Barriere; das Pre-Forward-Gate ist entworfen, aber nicht auf einem echten Host belegt. Eine Dekompression mit Inspektion komprimierter Response-Bodies ist ebenfalls nicht nachgewiesen. Die begrenzte Sicherheitsprüfung ergab keinen neuen bestätigten Exploitbefund.
 

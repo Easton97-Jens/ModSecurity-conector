@@ -15,19 +15,23 @@ The pinned Framework includes NGINX PR #299 (merge `adafdf0c`) with
 and 1,156 additional offline selectors with 2,644 cases. These catalogue
 counts establish no execution or PASS.
 
-Executed test status (2026-12-15): the separate HTTP/2 host run passed 7/7
-cases. The header-helper behavior tests passed 6/6 methods with GCC and the
-same 6/6 with Clang. A focused run on the Parent Framework pin passed 3/3
-native first-byte cases; its main stage was blocked by a missing component
-manifest for the external binary. The complete core and real chunked
-Phase-2 backend non-delivery remain open. A later managed pinned full-catalog
-host run produced 44 native operation receipts; one rejected 17-byte Phase-2
-limit case failed only because the pinned Framework expected zero retained
-bytes instead of the observed bounded 16-byte prefix. The target received
-HTTP 403 and did not reach the backend. An isolated real-host rerun and its
-independent validator passed after that expectation was corrected in Framework
-PR #305; the pinned full-catalog finalizer still failed. See the [detailed
-NGINX test report](../../reports/testing/2026-12-15-nginx-test-results.md).
+Executed test status (2026-12-15): the pinned Parent `506f8e06` / Framework
+`0bf377f8` H1 basic real-host run `nginx-basic-fresh-r11` passed 2/2 cases
+(allow HTTP 200, deny HTTP 403), with exit 0. Its setup used the existing
+`location_if_missing` Phase-4 log sink and the required docroot projection.
+The separate HTTP/2 host run passed 7/7 cases. The header-helper behavior
+tests passed 6/6 methods with GCC and the same 6/6 with Clang. A focused run
+on the Parent Framework pin passed 3/3 native first-byte cases; its main
+stage was blocked by a missing component manifest for the external binary.
+A later managed pinned full-catalog host run produced 44 native operation
+receipts; one rejected 17-byte Phase-2 limit case failed only because the
+pinned Framework expected zero retained bytes instead of the observed bounded
+16-byte prefix. The target received HTTP 403 and did not reach the backend.
+An isolated real-host rerun and its independent validator passed after that
+expectation was corrected in Framework PR #305; the pinned full-catalog
+finalizer still failed. These separate, overlapping results do not complete
+the full core, CRS, real chunked Phase-2 backend non-delivery, or compressed
+response inspection. See the [detailed NGINX test report](../../reports/testing/2026-12-15-nginx-test-results.md).
 
 Status: native NGINX module; canonical capability manifest present
 Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).

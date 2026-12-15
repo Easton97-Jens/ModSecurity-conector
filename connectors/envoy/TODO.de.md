@@ -18,10 +18,17 @@ Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
 Teststand (15.12.2026): Der Framework-Kandidat bestand 16/16 native
 Hostfälle; ein getrennter Protokollnachlauf bestand 29/29 Ergebniszeilen,
 der fokussierte HTTP/2-Hostlauf 7/7 Fälle. Diese Zahlen gehören zu
-getrennten Läufen. Die CRS-CI-Zelle scheiterte; die konkrete Ursache ist
-noch unbekannt. Der Sechs-Routen-Kern, Chunked-Phase-2-Deny mit
-backendseitig null Empfang sowie Dekompression mit anschließender
-Response-Inspektion bleiben offen. Siehe den
+getrennten Läufen. Die CRS-CI-Zelle auf dem gepinnten Parent `506f8e06`
+scheitert weiterhin, weil dessen native Bridge den konfigurierten gepufferten
+Request-Modus ablehnt. Der getrennte Produktfix
+[PR #573](https://github.com/Easton97-Jens/ModSecurity-conector/pull/573)
+bestand den echten CRS/no-MRTS-Hostlauf `envoy-crs-buffered-88fa917-r5` auf
+Produktcommit `88fa917a` mit gepinntem Framework `0bf377f8`: Exit 0,
+Runtime `PASS`, ausgewählter Fall `crs_sqli_anomaly_block` mit HTTP 403 für
+Regel 942270 und `CONTRACT_VALIDATED` ohne Fehler oder Abweichungen.
+Dieser ausgewählte Fall verwendete einen Fixed-Length-Body. Der
+Sechs-Routen-Kern, Chunked-Phase-2-Deny mit backendseitig null Empfang sowie
+Dekompression mit anschließender Response-Inspektion bleiben offen. Siehe den
 [ausführlichen Envoy-Bericht](../../reports/testing/2026-12-15-envoy-ext-proc-test-results.de.md).
 
 Status: gezielter `minimal_runtime_smoke` für den realen HTTP-`ext_authz`-
