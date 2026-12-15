@@ -93,3 +93,25 @@ Do not promote this draft to verified_pr on the fixture alone.
 ## Final diff and review status
 
 Scoped candidate for a draft PR. No master merge or CI success asserted.
+
+## PR #568 CI and Sonar follow-up
+
+The first hosted head `8ca952bc826f8ed221b57a5e0e10fb014268520a` passed
+its SonarCloud Quality Gate (12 maintainability issues, no security hotspots),
+but the pinned Framework rejected nine source-structure contracts and the
+Parent SPDX checker rejected the fixture header. This follow-up resolves the
+source-level findings through const-correct reads, error-message copying,
+split coding-token and header-preparation helpers, and explicit audit timing.
+The encoded-body observation validates memory and file spans before accounting;
+it never calls the native append route. The SPDX line now follows the shebang.
+The opt-in C17 fixture also exercises encoded memory/file spans and preserves
+ordinary native append routing.
+
+The originally pinned Framework check was reproduced against the old Parent
+and the new source. A separately delivered Framework candidate accepts both
+source shapes locally. The Parent gitlink and revision pins remain unchanged:
+the dedicated submodule-update PR must integrate the reviewed Framework first.
+The hosted Sonar encoding warning had no attributable source location in the
+available diagnostic output; all changed source files decode as UTF-8. No
+scanner configuration, threshold, validator or workflow is disabled. Hosted
+checks and the Quality Gate must be verified for the follow-up head.

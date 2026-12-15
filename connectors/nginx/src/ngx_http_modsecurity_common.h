@@ -237,7 +237,7 @@ ngx_http_modsecurity_original_method(ngx_http_request_t *r)
     if (r->internal && r->request_line.data != NULL &&
         r->request_line.len > 0U &&
         (r->request_start == NULL || r->http_protocol.len > 0U)) {
-        u_char *end = ngx_strlchr(r->request_line.data,
+        const u_char *end = ngx_strlchr(r->request_line.data,
             r->request_line.data + r->request_line.len, ' ');
         if (end != NULL && end > r->request_line.data) {
             method.data = r->request_line.data;

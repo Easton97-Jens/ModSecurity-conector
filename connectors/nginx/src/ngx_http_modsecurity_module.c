@@ -383,7 +383,7 @@ ngx_http_modsecurity_rules_error(ngx_conf_t *cf, const char *error)
     rv = ngx_pnalloc(cf->pool, len + 1);
 
     if (rv != NULL) {
-        ngx_cpystrn(rv, (u_char *) error, len + 1);
+        ngx_memcpy(rv, error, len + 1);
     }
 
     ngx_http_modsecurity_rules_error_free(error);

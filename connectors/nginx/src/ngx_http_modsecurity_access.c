@@ -798,7 +798,7 @@ static ngx_uint_t
 ngx_http_modsecurity_body_refused(ngx_http_request_t *r)
 {
     ngx_str_t method;
-    ngx_table_elt_t *te;
+    const ngx_table_elt_t *te;
 
     if (!r->internal || r->http_version > NGX_HTTP_VERSION_11) {
         return 0;

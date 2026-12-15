@@ -464,8 +464,21 @@ ngx_http_modsecurity_append_response_body_buffer(
         return NGX_ERROR;
     }
     if (ctx->response_body_encoded) {
-        off_t bytes = ngx_buf_size(buffer);
-        if (bytes < 0 || (uintmax_t)bytes > SIZE_MAX) {
+        uintmax_t bytes = 0;
+        if (ngx_buf_in_memory(buffer)) {
+            if (buffer->pos == NULL || buffer->last == NULL ||
+                (uintptr_t)buffer->last < (uintptr_t)buffer->pos) {
+                return NGX_ERROR;
+            }
+            bytes = (uintmax_t)((uintptr_t)buffer->last - (uintptr_t)buffer->pos);
+        } else if (buffer->in_file) {
+            if (buffer->file_pos < 0 || buffer->file_last < buffer->file_pos ||
+                (buffer->file_last > buffer->file_pos && buffer->file == NULL)) {
+                return NGX_ERROR;
+            }
+            bytes = (uintmax_t)buffer->file_last - (uintmax_t)buffer->file_pos;
+        }
+        if (bytes > SIZE_MAX) {
             return NGX_ERROR;
         }
         ctx->response_body_bytes_seen = msconnector_transaction_counter_add(

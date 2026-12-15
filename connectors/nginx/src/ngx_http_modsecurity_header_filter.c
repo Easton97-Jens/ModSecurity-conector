@@ -821,17 +821,52 @@ ngx_http_modsecurity_forward_headers(ngx_http_request_t *r,
     return rc;
 }
 
-/* Return a known compression coding from any active Content-Encoding
- * header, including comma-separated and repeated fields. */
-static const ngx_table_elt_t *
-ngx_http_modsecurity_response_encoding(ngx_http_request_t *r)
+/* Compare only complete tokens. NGINX's case-insensitive comparison takes
+ * mutable pointers even though it does not write them. */
+static ngx_uint_t
+ngx_http_modsecurity_is_compression_coding(u_char *start, size_t len)
 {
-    static ngx_str_t codings[] = {
+    static const ngx_str_t codings[] = {
         ngx_string("gzip"), ngx_string("x-gzip"), ngx_string("deflate"),
         ngx_string("br"), ngx_string("zstd"), ngx_string("dcb"),
         ngx_string("dcz"), ngx_string("pack200-gzip"), ngx_string("compress"),
         ngx_string("x-compress"), ngx_null_string
     };
+    for (const ngx_str_t *c = codings; c->len; ++c) {
+        if (len == c->len && ngx_strncasecmp(start, c->data, c->len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static ngx_uint_t
+ngx_http_modsecurity_contains_compression_coding(ngx_str_t value)
+{
+    u_char *pos = value.data;
+    const u_char *last = pos + value.len;
+    while (pos < last) {
+        while (pos < last && (*pos == ' ' || *pos == '\t' || *pos == ',')) {
+            ++pos;
+        }
+        u_char *start = pos;
+        while (pos < last && *pos != ' ' && *pos != '\t' && *pos != ',') {
+            ++pos;
+        }
+        if (ngx_http_modsecurity_is_compression_coding(start,
+                (size_t)(pos - start))) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Return a known compression coding from any active Content-Encoding
+ * header, including comma-separated and repeated fields. */
+static const ngx_table_elt_t *
+ngx_http_modsecurity_response_encoding(const ngx_http_request_t *r)
+{
+    static u_char header_name[] = "Content-Encoding";
     const ngx_list_part_t *part = &r->headers_out.headers.part;
     ngx_table_elt_t *data = part->elts;
     ngx_uint_t i = 0;
@@ -839,36 +874,39 @@ ngx_http_modsecurity_response_encoding(ngx_http_request_t *r)
 
     while ((h = ngx_http_modsecurity_next_header(&part, &data, &i)) != NULL) {
         if (h->hash == 0 || h->key.data == NULL || h->value.data == NULL ||
-            h->key.len != sizeof("Content-Encoding") - 1U ||
-            ngx_strncasecmp(h->key.data, (u_char *)"Content-Encoding",
-                sizeof("Content-Encoding") - 1U) != 0) {
+            h->key.len != sizeof(header_name) - 1U ||
+            ngx_strncasecmp(h->key.data, header_name,
+                sizeof(header_name) - 1U) != 0) {
             continue;
         }
-        u_char *pos = h->value.data;
-        u_char *last = pos + h->value.len;
-        while (pos < last) {
-            while (pos < last && (*pos == ' ' || *pos == '\t' || *pos == ',')) {
-                ++pos;
-            }
-            u_char *start = pos;
-            while (pos < last && *pos != ' ' && *pos != '\t' && *pos != ',') {
-                ++pos;
-            }
-            for (const ngx_str_t *c = codings; c->len; ++c) {
-                if ((size_t)(pos - start) == c->len &&
-                    ngx_strncasecmp(start, c->data, c->len) == 0) {
-                    return h;
-                }
-            }
+        if (ngx_http_modsecurity_contains_compression_coding(h->value)) {
+            return h;
         }
     }
     return NULL;
 }
 
+static void
+ngx_http_modsecurity_prepare_response_encoding(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    if (ngx_http_modsecurity_response_encoding(r) == NULL) {
+        r->filter_need_in_memory = 1;
+        return;
+    }
+    ctx->response_body_encoded = 1;
+    if (!r->header_only && r->method != NGX_HTTP_HEAD &&
+        r->headers_out.status != NGX_HTTP_NO_CONTENT &&
+        r->headers_out.status != NGX_HTTP_NOT_MODIFIED) {
+        ngx_log_error(NGX_LOG_INFO, r->connection->log, 0,
+            "ModSecurity: response body not inspected due to Content-Encoding");
+    }
+}
+
 /* A cached response is safe to continue after filter finalization only for
  * the current upstream, not an earlier cached X-Accel-Redirect. */
 static ngx_uint_t
-ngx_http_modsecurity_cache_hit(ngx_http_request_t *r)
+ngx_http_modsecurity_cache_hit(const ngx_http_request_t *r)
 {
 #if (NGX_HTTP_CACHE)
     if (r->upstream == NULL || !r->cached || r->cache == NULL) {
@@ -1031,6 +1069,15 @@ ngx_http_modsecurity_header_filter_init(void)
 }
 
 
+static ngx_int_t
+ngx_http_modsecurity_forward_subrequest_headers(ngx_http_request_t *r)
+{
+    if (ngx_http_modsecurity_get_module_ctx(r->main) != NULL) {
+        r->filter_need_in_memory = 1;
+    }
+    return ngx_http_next_header_filter(r);
+}
+
 ngx_int_t
 ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
 {
@@ -1051,10 +1098,7 @@ ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
     /* SSI/slice output belongs to the main response, whose filter must
      * receive subrequest file data as well as ordinary memory buffers. */
     if (r != r->main) {
-        if (ngx_http_modsecurity_get_module_ctx(r->main) != NULL) {
-            r->filter_need_in_memory = 1;
-        }
-        return ngx_http_next_header_filter(r);
+        return ngx_http_modsecurity_forward_subrequest_headers(r);
     }
     ctx = ngx_http_modsecurity_get_module_ctx(r);
 
@@ -1092,18 +1136,7 @@ ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
     /* Keep the response body in memory for the native response inspection
      * path. This remains enabled independently of SecResponseBody so the
      * filter lifecycle is consistent for every processed request. */
-    const ngx_table_elt_t *encoding = ngx_http_modsecurity_response_encoding(r);
-    if (encoding != NULL) {
-        ctx->response_body_encoded = 1;
-        if (!r->header_only && r->method != NGX_HTTP_HEAD &&
-            r->headers_out.status != NGX_HTTP_NO_CONTENT &&
-            r->headers_out.status != NGX_HTTP_NOT_MODIFIED) {
-            ngx_log_error(NGX_LOG_INFO, r->connection->log, 0,
-                "ModSecurity: response body not inspected due to Content-Encoding");
-        }
-    } else {
-        r->filter_need_in_memory = 1;
-    }
+    ngx_http_modsecurity_prepare_response_encoding(r, ctx);
     /* The range filter must not replace the inspected entity with a partial
      * representation. This also suppresses the Accept-Ranges advertisement. */
     ngx_http_clear_accept_ranges(r);

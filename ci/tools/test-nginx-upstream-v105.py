@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Opt-in C fixture for the v1.0.5 intake; no native host/runtime claim."""
 # SPDX-License-Identifier: Apache-2.0
+"""Opt-in C fixture for the v1.0.5 intake; no native host/runtime claim."""
 import argparse
 import os
 from pathlib import Path
@@ -38,6 +38,7 @@ PRELUDE = r"""
 #define MSCONNECTOR_PHASE_REQUEST_BODY 2
 #define MSCONNECTOR_TRANSACTION_ERROR_NONE 0
 #define MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT 1
+#define MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR 2
 typedef unsigned char u_char;
 typedef long ngx_int_t;
 typedef unsigned long ngx_uint_t;
@@ -50,6 +51,13 @@ typedef struct { ngx_list_part_t part; } ngx_list_t;
 typedef struct { int error; void *log; } connection_t;
 typedef struct { int rest; } body_t;
 typedef struct {
+    u_char *pos, *last;
+    long file_pos, file_last;
+    void *file;
+    int memory, in_file;
+} ngx_buf_t;
+#define ngx_buf_in_memory(b) ((b)->memory)
+typedef struct {
     int error_class;
 } contract_t;
 typedef struct {
@@ -57,6 +65,8 @@ typedef struct {
     int waiting_more_body, request_body_read_failed, body_requested;
     int request_body_processed, intervention_triggered, request_body_ingress;
     int response_headers_forwarded, no_response_body;
+    int response_body_encoded, response_body_seen, response_body_truncated;
+    uint64_t response_body_bytes_seen;
 } ngx_http_modsecurity_ctx_t;
 typedef struct { int unused; } ngx_http_modsecurity_conf_t;
 typedef struct req ngx_http_request_t;
@@ -77,7 +87,23 @@ struct req {
 };
 static ngx_http_modsecurity_ctx_t state;
 static int read_result, inspect_result, inspect_count, resumed;
-static int finalized;
+static int finalized, raw_appends, file_appends;
+static int msconnector_transaction_contract_fail(contract_t *c, int cause, unsigned flags) {
+    (void)flags; c->error_class = cause; return 0;
+}
+static uint64_t msconnector_transaction_counter_add(uint64_t current, size_t amount) {
+    return amount > UINT64_MAX - current ? UINT64_MAX : current + amount;
+}
+static ngx_int_t ngx_http_modsecurity_append_accounted_response_body(
+    ngx_http_modsecurity_ctx_t *ctx, const ngx_http_modsecurity_conf_t *mcf,
+    u_char *data, size_t length) {
+    (void)ctx; (void)mcf; (void)data; (void)length; ++raw_appends; return NGX_OK;
+}
+static ngx_int_t ngx_http_modsecurity_append_file_response_body(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, const ngx_http_modsecurity_conf_t *mcf,
+    const ngx_buf_t *buffer) {
+    (void)r; (void)ctx; (void)mcf; (void)buffer; ++file_appends; return NGX_OK;
+}
 static ngx_http_modsecurity_ctx_t *ngx_http_modsecurity_get_module_ctx(ngx_http_request_t *r) {
     (void)r; return &state;
 }
@@ -188,6 +214,24 @@ int main(void) {
     r.header_only = 0;
     assert(ngx_http_modsecurity_forward_headers(&r, &state) == NGX_OK);
     assert(state.no_response_body);
+    u_char payload[] = {1, 2, 3};
+    ngx_buf_t buffer = {.pos = payload, .last = payload + 3, .memory = 1};
+    state.response_body_encoded = 1;
+    assert(ngx_http_modsecurity_append_response_body_buffer(&r, &state, &conf, &buffer) == NGX_OK);
+    assert(state.response_body_bytes_seen == 3 && state.response_body_truncated && !raw_appends);
+    buffer.last = NULL;
+    assert(ngx_http_modsecurity_append_response_body_buffer(&r, &state, &conf, &buffer) == NGX_ERROR);
+    buffer = (ngx_buf_t){.file_pos = 10, .file_last = 14, .in_file = 1};
+    assert(ngx_http_modsecurity_append_response_body_buffer(&r, &state, &conf, &buffer) == NGX_ERROR);
+    buffer.file = &buffer;
+    assert(ngx_http_modsecurity_append_response_body_buffer(&r, &state, &conf, &buffer) == NGX_OK);
+    assert(state.response_body_bytes_seen == 7 && !file_appends);
+    buffer.file_pos = -1;
+    assert(ngx_http_modsecurity_append_response_body_buffer(&r, &state, &conf, &buffer) == NGX_ERROR);
+    buffer = (ngx_buf_t){.pos = payload, .last = payload + 3, .memory = 1};
+    state.response_body_encoded = 0;
+    assert(ngx_http_modsecurity_append_response_body_buffer(&r, &state, &conf, &buffer) == NGX_OK);
+    assert(raw_appends == 1);
     assert(!finalized);
     return 0;
 }
@@ -212,6 +256,7 @@ def main():
     common = src / "ngx_http_modsecurity_common.h"
     access = src / "ngx_http_modsecurity_access.c"
     header = src / "ngx_http_modsecurity_header_filter.c"
+    body = src / "ngx_http_modsecurity_body_filter.c"
     selected = [
         (common, "ngx_http_modsecurity_next_header"),
         (common, "ngx_http_modsecurity_original_method"),
@@ -220,8 +265,11 @@ def main():
         (access, "ngx_http_modsecurity_body_refused"),
         (access, "ngx_http_modsecurity_request_body_start"),
         (access, "ngx_http_modsecurity_process_request_body"),
+        (header, "ngx_http_modsecurity_is_compression_coding"),
+        (header, "ngx_http_modsecurity_contains_compression_coding"),
         (header, "ngx_http_modsecurity_response_encoding"),
         (header, "ngx_http_modsecurity_forward_headers"),
+        (body, "ngx_http_modsecurity_append_response_body_buffer"),
     ]
     content = PRELUDE + "\n".join(function(path, name) for path, name in selected) + TESTS
     with tempfile.TemporaryDirectory(prefix="nginx-v105-") as tmp:

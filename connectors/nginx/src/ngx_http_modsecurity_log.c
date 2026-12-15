@@ -221,9 +221,12 @@ ngx_http_modsecurity_audit_incomplete_response(ngx_http_modsecurity_ctx_t *ctx)
     const ngx_http_modsecurity_conf_t *mcf = ctx->lifetime.conf;
     ngx_http_modsecurity_pcre_pool_snapshot_t old_pool;
     ngx_http_modsecurity_engine_call_budget budget;
-    struct timespec start, end;
+    struct timespec start;
+    struct timespec end;
     ModSecurityIntervention intervention;
-    int result, native_result, timing;
+    int result;
+    int native_result;
+    int timing;
 
     if (r != r->main || !ctx->response_headers_forwarded ||
         !ctx->response_headers_seen || ctx->no_response_body ||
@@ -249,9 +252,12 @@ ngx_http_modsecurity_audit_incomplete_response(ngx_http_modsecurity_ctx_t *ctx)
     native_result = msc_process_response_body(ctx->modsec_transaction);
     ctx->native_event_phase_active = 0;
     ngx_http_modsecurity_pcre_malloc_done(old_pool);
-    timing = budget.enabled && clock_gettime(CLOCK_MONOTONIC, &end) != 0
-        ? -1 : ngx_http_modsecurity_engine_budget_finish(&budget,
+    if (budget.enabled && clock_gettime(CLOCK_MONOTONIC, &end) != 0) {
+        timing = -1;
+    } else {
+        timing = ngx_http_modsecurity_engine_budget_finish(&budget,
             budget.enabled ? &end : NULL);
+    }
 
     /* Consume the pending intervention so the logging rules can run. This
      * is audit-only and never updates the original response's status. */

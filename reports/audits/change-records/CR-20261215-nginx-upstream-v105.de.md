@@ -100,3 +100,26 @@ Fixture zu verified_pr hochstufen.
 
 Begrenzter Kandidat für einen Draft-PR. Kein Master-Merge oder CI-Erfolg
 behauptet.
+
+## PR #568: CI- und Sonar-Nacharbeit
+
+Der erste gehostete Head `8ca952bc826f8ed221b57a5e0e10fb014268520a` bestand
+sein SonarCloud Quality Gate (12 Wartbarkeitsbefunde, keine Security Hotspots),
+aber das gepinnte Framework wies neun Quellstrukturverträge zurück und die
+Parent-SPDX-Prüfung beanstandete den Fixture-Header. Die Nacharbeit korrigiert
+die Quellbefunde durch const-korrekte Lesezugriffe, Kopieren von Fehlermeldungen,
+getrennte Coding-Token- und Header-Vorbereitungshelfer sowie explizite Audit-
+Zeitmessung. Die Beobachtung kodierter Bodies validiert Speicher- und
+Dateibereiche vor der Zählung und ruft keinen nativen Append-Pfad auf. Die
+SPDX-Zeile folgt jetzt dem Shebang. Die optionale C17-Fixture prüft auch
+kodierte Speicher-/Dateibereiche und erhält den normalen Append-Pfad.
+
+Die ursprünglich gepinnte Framework-Prüfung wurde gegen den alten Parent
+und den neuen Quellstand reproduziert. Ein separat ausgelieferter Framework-
+Kandidat akzeptiert lokal beide Quellformen. Parent-Gitlink und Revisionspins
+bleiben unverändert: Zuerst muss der dedizierte Submodule-Update-PR das geprüfte
+Framework integrieren. Die gehostete Sonar-Kodierungswarnung enthielt in den
+verfügbaren Diagnosedaten keinen zuordenbaren Quellpfad; alle geänderten
+Quelldateien sind als UTF-8 lesbar. Keine Scanner-Konfiguration, Schwelle,
+Validierung oder Workflow wird deaktiviert. Gehostete Prüfungen und Quality
+Gate sind für den Nacharbeits-Head neu zu verifizieren.
