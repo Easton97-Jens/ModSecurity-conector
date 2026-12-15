@@ -2,8 +2,21 @@
 
 **Language:** English | [Deutsch](TODO.de.md)
 
+## Current assessment (2026-12-15)
+
+Selected core route: `native-nginx-http-module`. The assessment base is Parent `d3297c2e`
+and Framework `0bf377f8`. The central
+[readiness report](../../reports/current/readiness.md) is the sole location
+of the latest validated core result. Older smoke and compatibility notes
+below are historical partial evidence.
+
+The pinned Framework includes NGINX PR #299 (merge `adafdf0c`) with
+`h1-h2` CI wiring. The inventory contains 77 active selectors with 100 cases
+and 1,156 additional offline selectors with 2,644 cases. These catalogue
+counts establish no execution or PASS.
+
 Status: native NGINX module; canonical capability manifest present
-Canonical No-CRS status: `supported_not_verified` / `NOT EXECUTED`
+Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).
 
 Framework catalog and integration guidance is in
 `modules/ModSecurity-test-Framework/docs/catalog-and-cases.md` and
@@ -38,15 +51,16 @@ until a current canonical result exists under
 - [x] Current `/src` With-CRS `crs_sqli_anomaly_block` PASS documented.
 - [ ] Phase 1 runtime evidence documented for more than the current smoke case.
 - [ ] Phase 2 request-body runtime evidence documented.
-      (Update 2026-12-15: Framework #299 in review - the canonical NGINX
+      (Update 2026-12-15: Framework #299 merged (`adafdf0c`) - the canonical NGINX
       lane builds the h1-h2 profile, so the HTTP/2 applicability record is
       available; the open gates stay the backend-receipt evidence for a
       Phase 2 deny and the HTTP/2 transport runtime cases.)
 - [ ] Phase 3 response-header runtime evidence documented.
 - [ ] Phase 4 response-body runtime evidence documented.
-- [x] Inspect the current pinned host for an applicable HTTP/2 lane: its
-      `nginx -V` configuration has no `--with-http_v2_module`, so no HTTP/2
-      lifecycle case is executed or claimed for that host build.
+- [x] The pinned CI lane selects the `nginx-h1-h2` profile and the active
+      No-CRS NGINX execution sets `NGINX_PROTOCOL_PROFILE=h1-h2`.
+      The canonical six-connector core remains HTTP/1.1; a current HTTP/2
+      host-runtime result is assessed separately.
 - [ ] RESPONSE_BODY blocking verified.
 - [ ] Audit/log evidence documented.
 - [ ] Negative/pass-through case documented.

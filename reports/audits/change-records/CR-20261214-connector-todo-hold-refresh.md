@@ -25,6 +25,7 @@ Dated annotations instead of checkbox changes: none of the annotated gates is di
 ## Changed files
 
 - `connectors/{apache,envoy,haproxy,lighttpd,nginx,traefik}/TODO.md` and their `.de.md` mirrors
+- the six `docs/connectors/` guide pairs and paired reader documentation for testing, builds, migration, security, and reference contracts
 - this EN/DE Change Record pair
 
 ## Commands executed
@@ -41,15 +42,17 @@ None. Documentation-only change; no code, configuration, check, or evidence file
 
 ## Runtime evidence
 
-None. The annotations describe merged source state and required future evidence; no host run belongs to this change.
+The initial annotations had no host evidence. The 2026-12-15 assessment has separate run-scoped evidence: Envoy HTTP/2 Safe 7/7, Traefik HTTP/2 Safe 8/8, and a patched lighttpd chunked Phase-2/backend-receipt probe 6/6. These focused results do not complete the six-route core. The canonical core and NGINX/Apache HTTP/2 probes are pending or being prepared; the central readiness must wait for accepted evidence.
 
 ## Known limitations
 
-The TODO header status lines (`supported_not_verified` / `NOT EXECUTED`) remain unchanged because no canonical run exists; the open Volllauf decision governs them.
+The central readiness still has no accepted canonical six-route core. Dated TODO notes identify the current assessment without promoting focused host probes into a full-route PASS.
 
 Follow-up commit: the Traefik Phase-1 documentation items (upstream Traefik source, license for an upstream integration) are checked off with their justification — no upstream Traefik source is imported and the repo-owned sources carry the repository Apache-2.0 license, per `ORIGIN.md`.
 
-Follow-up commit 2026-12-15: the TODO annotations now reflect the merged CRS work (Framework #297 buffered Envoy cell, #298 Traefik hold cell) and the h1-h2 lane review; the AI-HANDOFF build table and the generated libmodsecurity compiler guide carry the renewed pins, and the guide generator's ModSecurity constants moved to v3.0.18 / 98f35453.
+Follow-up commit 2026-12-15: the TODO annotations now reflect the merged CRS work (Framework #297 buffered Envoy cell, #298 Traefik hold cell) and the merged h1-h2 lane (#299). The AI-HANDOFF build table, generated libmodsecurity compiler guide, and guide-generator constants remain a separate Parent follow-up; this PR does not claim their renewal.
+
+Current assessment update 2026-12-15: the six guide pairs now include short dated traffic-light blocks. Reader-facing documentation uses plain descriptions in place of internal finding/campaign IDs. The testing guide distinguishes 77 admitted executions / 100 expanded active cases from 1,156 offline exception selectors / 2,644 expanded offline cases. These are inventory counts, not a claim that all cases passed.
 
 ## Remaining risks
 
@@ -57,8 +60,8 @@ The annotations must be revisited when the Apache gate lands or the buffered hos
 
 ## Checks not run and rationale
 
-No runtime, framework matrix, or local Sonar run belongs to this documentation change; SonarCloud runs on the pull request.
+The canonical core and full runtime matrix have not completed. The separate current assessment ran the focused host probes named above, Parent lint, common unit/sanitizer/concurrency checks, and Framework lint. The local Sonar Free Secrets scan passed for files read or edited; no deep code analysis is claimed.
 
 ## Final diff and review status
 
-Draft for review. Documentation only; no Framework, MRTS, gitlink, workflow, or source change.
+Draft for review. This Parent diff changes documentation only; Framework behavior-test repairs are held in a separate Framework branch. No MRTS, gitlink, workflow, or Parent product source change.

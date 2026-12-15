@@ -13,7 +13,7 @@ the control-plane TCB. `independent_review_requested=false` and
 `reason=no_authorized_reviewer_available`; no reviewer approval is implied.
 
 The external codex-security archive receipt remains
-`blocked_external_dependency` (FND-PARENT-1036). The retained old run and
+`blocked_external_dependency`. The retained old run and
 synthetic fixtures are failure evidence only. The first exact read-back for
 `c8f1a00a5d45cbc5c4a7e52e1da17e8611e767db` is historical remediation input,
 not final acceptance: it found 20 open code smells despite a green gate. Its
@@ -50,7 +50,7 @@ value must be absolute and normalized, match that leaf exactly, and then has
 only its runner-owned parent admitted; privileged creation uses the fixed leaf
 relative to the retained parent descriptor.
 
-Cleanup and publication remain under review for FND-PARENT-1038. The current
+Cleanup and publication remain under review for race safety. The current
 NGINX control retains root-owned directory, cell, scratch, artifact, helper,
 and evidence descriptors; uses fixed sandbox mount destinations; publishes
 evidence descriptor-relatively; and binds cleanup to validated identity before

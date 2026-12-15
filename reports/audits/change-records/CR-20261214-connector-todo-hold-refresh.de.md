@@ -25,6 +25,7 @@ Datierte Annotationen statt Checkbox-Änderungen: Keines der annotierten Tore is
 ## Geänderte Dateien
 
 - `connectors/{apache,envoy,haproxy,lighttpd,nginx,traefik}/TODO.md` samt `.de.md`-Gegenstücken
+- die sechs Guide-Paare unter `docs/connectors/` sowie zweisprachige Leserdokumente für Tests, Build, Migration, Security und Referenzverträge
 - dieses EN/DE-Change-Record-Paar
 
 ## Ausgeführte Befehle
@@ -41,15 +42,17 @@ Keine. Nur Dokumentation; es wird kein Code, keine Konfiguration, kein Check und
 
 ## Runtime-Evidence
 
-Keine. Die Annotationen beschreiben den gemergten Quellzustand und die künftige geforderte Evidence; zu dieser Änderung gehört kein Host-Lauf.
+Zu den ursprünglichen Annotationen gehörte kein Host-Nachweis. Die separate Bestandsaufnahme vom 15.12.2026 liefert laufgebundene Evidence: Envoy HTTP/2 Safe 7/7, Traefik HTTP/2 Safe 8/8 und ein gepatchter lighttpd-Chunked-Phase-2-/Backend-Receipt-Test 6/6. Diese gezielten Ergebnisse schließen den Kernlauf über sechs Routen nicht ab. Der kanonische Kernlauf und die HTTP/2-Prüfungen für NGINX und Apache stehen noch aus oder werden vorbereitet; die zentrale Readiness wartet auf akzeptierte Evidence.
 
 ## Bekannte Einschränkungen
 
-Die TODO-Kopfstatuszeilen (`supported_not_verified` / `NOT EXECUTED`) bleiben unverändert, weil kein kanonischer Lauf existiert; der offene Volllauf-Entscheid bestimmt sie.
+Für die zentrale Readiness fehlt weiterhin ein akzeptierter kanonischer Kernlauf über sechs Routen. Datierte TODO-Notizen benennen die aktuelle Bestandsaufnahme, ohne gezielte Host-Proben als vollständigen Routen-PASS auszugeben.
 
 Folgender Commit: Die Traefik-Phase-1-Dokumentationspunkte (Upstream-Traefik-Quellcode, Lizenz für eine Upstream-Integration) sind mit Begründung abgehakt — es wird kein Upstream-Traefik-Quellcode importiert, und die repo-eigenen Quellen tragen die Apache-2.0-Lizenz des Repositorys, gemäß `ORIGIN.md`.
 
-Folgender Commit 15.12.2026: Die TODO-Annotationen bilden die gemergte CRS-Arbeit ab (Framework #297 gepufferte Envoy-Zelle, #298 Traefik-Hold-Zelle) und die h1-h2-Lane-Review; die AI-HANDOFF-Build-Tabelle und der generierte libmodsecurity-Compiler-Guide tragen die erneuerten Pins, und die ModSecurity-Konstanten des Guide-Generators sind auf v3.0.18 / 98f35453 gezogen.
+Folgender Commit 15.12.2026: Die TODO-Annotationen bilden die gemergte CRS-Arbeit ab (Framework #297 gepufferte Envoy-Zelle, #298 Traefik-Hold-Zelle) sowie die gemergte h1-h2-Lane (#299). Die AI-HANDOFF-Build-Tabelle, der generierte libmodsecurity-Compiler-Guide und die Guide-Generator-Konstanten bleiben ein eigener Parent-Folgepunkt; dieser PR behauptet ihre Erneuerung nicht.
+
+Aktuelle Bestandsaufnahme 15.12.2026: Die sechs Guide-Paare enthalten kurze datierte Ampelblöcke. Nutzerdokumentation verwendet Klartext statt interner Fund-/Kampagnenkennungen. Die Testdokumentation unterscheidet 77 zugelassene Ausführungen / 100 entfaltete aktive Fälle von 1.156 Offline-Ausnahme-Selektoren / 2.644 entfalteten Offline-Fällen. Diese Inventarzahlen behaupten keinen vollständigen Test-PASS.
 
 ## Verbleibende Risiken
 
@@ -57,8 +60,8 @@ Die Annotationen sind nachzuziehen, wenn das Apache-Gate landet oder die gepuffe
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Zu dieser Dokumentationsänderung gehören kein Runtime-Lauf, keine Framework-Matrix und kein lokaler Sonar-Lauf; SonarCloud läuft im Pull Request.
+Der kanonische Kernlauf und die vollständige Runtime-Matrix sind noch nicht abgeschlossen. Die getrennte Bestandsaufnahme hat die oben genannten Host-Proben, Parent-Lint, Common-Unit-/Sanitizer-/Concurrency-Prüfungen und Framework-Lint ausgeführt. Der lokale Sonar-Free-Secrets-Scan der gelesenen oder geänderten Dateien war sauber; eine tiefe Codeanalyse wird nicht behauptet.
 
 ## Finaler Diff- und Review-Status
 
-Entwurf zur Review. Nur Dokumentation; keine Framework-, MRTS-, Gitlink-, Workflow- oder Quellcode-Änderung.
+Entwurf zur Review. Dieser Parent-Diff ändert nur Dokumentation; Framework-Verhaltenstests liegen in einem getrennten Framework-Branch. Keine MRTS-, Gitlink-, Workflow- oder Parent-Produktquellcode-Änderung.

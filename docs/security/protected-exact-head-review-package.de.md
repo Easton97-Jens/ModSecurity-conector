@@ -15,7 +15,7 @@ Dispatcher und privilegierter Launcher bilden die TCB der Steuerung.
 behauptet.
 
 Der externe codex-security-Archiv-Receipt bleibt
-`blocked_external_dependency` (FND-PARENT-1036). Der aufbewahrte alte Run und
+`blocked_external_dependency`. Der aufbewahrte alte Run und
 die synthetischen Fixtures sind nur Fehler-Evidence. Der erste Exact-Read-back
 für `c8f1a00a5d45cbc5c4a7e52e1da17e8611e767db` ist historischer
 Remediation-Input, keine finale Abnahme: Er fand trotz grünem Gate 20 offene
@@ -54,7 +54,7 @@ Leaf exakt entsprechen und lässt dann nur seinen runner-eigenen Parent zu;
 privilegierte Erstellung verwendet das feste Leaf relativ zum gehaltenen
 Parent-Deskriptor.
 
-Cleanup und Publikation bleiben Gegenstand der Prüfung zu FND-PARENT-1038. Die
+Cleanup und Publikation werden weiterhin auf Race-Sicherheit geprüft. Die
 aktuelle NGINX-Steuerung hält root-eigene Deskriptoren für Verzeichnis, Zelle,
 Scratch, Artefakt, Helper und Evidence, verwendet feste Sandbox-Mount-Ziele,
 publiziert Evidence descriptor-relativ und bindet Cleanup vor dem Abschluss an

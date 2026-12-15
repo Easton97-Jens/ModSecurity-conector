@@ -14,7 +14,8 @@ This page defines the Parent-owned evidence boundary implemented by
 `ci/runtime/lifecycle/with-crs-no-mrts-profile.py` and
 `ci/runtime/lifecycle/aggregate-five-connector-with-crs-no-mrts.py`. It is a
 closed, exact-five profile for one selected CRS block case. It is not a
-protected-host attestation and does not close `FND-CROSS-0004`.
+protected-host attestation and does not resolve the separate Framework
+acceptance block.
 
 ## Scope and identity
 
@@ -120,8 +121,8 @@ The aggregate keeps four decisions separate:
 The six blocked rows are the unavailable Framework-owned MRTS routes for
 Envoy, Traefik, and lighttpd (two MRTS profiles each). The other 13 rows remain
 `not_run`; no result is inferred from another connector, profile, or historical
-artifact. The Framework-owned acceptance condition represented by
-`FND-CROSS-0004` remains separately blocked. No row is described as a
+artifact. The Framework-owned acceptance condition remains separately
+blocked. No row is described as a
 protected-host attestation, and no finding is closed by this contract.
 
 ## Relationship to workflow acceptance

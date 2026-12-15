@@ -2,6 +2,15 @@
 
 **Sprache:** [English](traefik.md) | Deutsch
 
+## Aktueller Stand — 15.12.2026
+
+🟡 **Gelb:** Die Gesamtbewertung ist offen. Der zentrale
+[Readiness-Bericht](../../reports/current/readiness.de.md) führt das zuletzt
+validierte HTTP/1.1-Kernergebnis dieses Connectors. HTTP/2 benötigt eigene
+Laufzeitnachweise. Vollständige Chunked-Phase-2-Nachweise mit Backend-Prüfung
+und die Prüfung komprimierter Antworten bleiben offen; eine Dekompression
+von Antworten ist durch den Kernlauf nicht nachgewiesen.
+
 ## Hier beginnen
 
 Traefik besitzt zwei logische Profile. `traefik-native-uds` ist die direkte

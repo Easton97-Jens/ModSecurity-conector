@@ -2,8 +2,21 @@
 
 **Language:** English | [Deutsch](TODO.de.md)
 
+## Current assessment (2026-12-15)
+
+Selected core route: `native-htx-filter`. The assessment base is Parent `d3297c2e`
+and Framework `0bf377f8`. The central
+[readiness report](../../reports/current/readiness.md) is the sole location
+of the latest validated core result. Older smoke and compatibility notes
+below are historical partial evidence.
+
+The pinned Framework includes NGINX PR #299 (merge `adafdf0c`) with
+`h1-h2` CI wiring. The inventory contains 77 active selectors with 100 cases
+and 1,156 additional offline selectors with 2,644 cases. These catalogue
+counts establish no execution or PASS.
+
 Status: HAProxy/SPOA/SPOP host path (partial); canonical capability manifest present
-Canonical No-CRS status: `supported_not_verified` / `NOT EXECUTED`
+Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).
 
 Canonical capability source: `connectors/haproxy/capabilities.json`.
 

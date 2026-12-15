@@ -22,9 +22,9 @@ Hostergebnis.
 
 ## Aktive Fälle, Zulassung und archivierte Spezialprüfungen
 
-Alle automatischen funktionalen Pfade teilen **100 expandierte Standardfälle / 80 Ausführungen** im Schema-4-[Inventar](../modules/ModSecurity-test-Framework/connector_suite/config/testing/active-cases.json). Dazu gehören Harness-/Validatorkontrollen und die vorhandenen acht Offline-I12-Fälle. Connector-E2E bleibt bei 26. Keine historische I12-Host-/Matrix-/Oraclekampagne oder neue Qualifikation wird eröffnet.
+Alle automatischen funktionalen Pfade teilen **100 expandierte Standardfälle / 77 Ausführungsselektoren** im Schema-5-[Inventar](../modules/ModSecurity-test-Framework/connector_suite/config/testing/active-cases.json). Dazu gehören Harness-/Validatorkontrollen und die vorhandenen zwei Offline-Abnahmekontrollfälle. Connector-E2E bleibt bei 26. Keine historische Host-Abnahme-/Matrix-/Oraclekampagne oder neue Qualifikation wird eröffnet.
 
-Die erhaltene Basis umfasst **1893 On-demand-Fälle / 839 Ausführungen**; neue Migrationsregressionen bleiben gesondert auf Abruf. Alle On-demand-Einträge sind ausgeschlossen vor Standard-Gruppen-/Modul-/Fall-/Ausführungsfilterung und Python-Discovery. Sie sind keine automatische Budgetausnahme. Diese Runner-Einträge verlangen ausdrücklich `--on-demand` sowie einen Gruppen-/Fall-/Ausführungsselektor. Modulweite Spezialschnittstellen behalten `ON_DEMAND_TESTS=1` für eine gesondert beauftragte Prüfung. Nützliche Quellen und ursprüngliche Evidence bleiben erhalten; fehlende Standardauswahl ist weder PASS noch Beleg erhaltener automatischer Abdeckung.
+Das aktuelle Inventar katalogisiert **2.644 expandierte Offline-Fälle / 1.156 Ausführungsselektoren** für die explizite Auswahl auf Anforderung. Diese Zahlen beschreiben verfügbare Einträge, keine beobachteten Ausführungen oder bestandenen Ergebnisse. Alle On-demand-Einträge sind ausgeschlossen vor Standard-Gruppen-/Modul-/Fall-/Ausführungsfilterung und Python-Discovery. Sie sind keine automatische Budgetausnahme. Diese Runner-Einträge verlangen ausdrücklich `--on-demand` sowie einen Gruppen-/Fall-/Ausführungsselektor. Modulweite Spezialschnittstellen behalten `ON_DEMAND_TESTS=1` für eine gesondert beauftragte Prüfung. Nützliche Quellen und ursprüngliche Evidence bleiben erhalten; fehlende Standardauswahl ist weder PASS noch Beleg erhaltener automatischer Abdeckung.
 
 Vollständige Quellhash-, Schema-, Duplikat-/Referenz-, genaue Selektor- und expandierte Fallprüfung bleiben vor der Ausführung Pflicht. Gemeinsamer Quellpool, 2-MiB-Inventarlimit und Python-Prozess-/Netzwerkguard bleiben erhalten. Mehr als 100 Standardfälle werden abgewiesen statt gekürzt. Das generierte [Archiv](../modules/ModSecurity-test-Framework/connector_suite/reports/testing/test-selection-archive.generated.json) klassifiziert nur den Standardabschnitt als automatisch ausgewählt. Seine Definitionszahlen sind keine expandierten Fallzahlen.
 
@@ -70,7 +70,7 @@ Reportgeneratoren. Parent besitzt produktiven Code, produktive Konfiguration,
 Build und Delivery sowie kleine gepinnte Make-/CI-Einstiege. Testregeln liegen
 im Framework; produktive Regelinputs bleiben explizite Produktinputs.
 [Die Testschnittstelle](test-ownership-migration.de.md) trennt `TEST_ROOT`,
-`CONNECTOR_ROOT`, exakte Revision, Profil und externe Ausgabe. Schema 4 bindet
+`CONNECTOR_ROOT`, exakte Revision, Profil und externe Ausgabe. Schema 5 bindet
 Framework-Testquellen fest und erfasst ausgewählte Produktquellen getrennt.
 Repository-eigene No-CRS-Regeln und IDs sind vom OWASP CRS getrennt.
 Vorbereitung oder Quellcode belegen kein CRS-, HTTP/2- oder HTTP/3-Verhalten.

@@ -2,8 +2,21 @@
 
 **Sprache:** [English](TODO.md) | Deutsch
 
+## Aktuelle Prüfung (15.12.2026)
+
+Ausgewählte Kernroute: `native-httpd-module`. Die Prüfungsbasis ist Parent `d3297c2e`
+mit Framework `0bf377f8`. Der zentrale
+[Readiness-Bericht](../../reports/current/readiness.de.md) ist die einzige
+Quelle für das zuletzt validierte Kernergebnis. Ältere Smoke- und
+Kompatibilitätsnotizen unten sind historische Teilnachweise.
+
+Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
+`h1-h2`-CI-Verdrahtung. Das Inventar umfasst 77 aktive Selektoren mit
+100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
+Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
+
 Status: natives Apache-Modul; kanonisches Capability-Manifest vorhanden
-Kanonischer No-CRS-Status: `supported_not_verified` / `NOT EXECUTED`
+Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).
 
 
 ## Request-Body-Hold-Richtlinienstatus (14.12.2026)

@@ -4,7 +4,7 @@
 
 Dies ist die kompakte aktuelle Routenübersicht für PR #410. Sie trennt Quell-
 und Komponentennachweise von vollständiger gehosteter HTTP-Abnahme; keine Zeile
-behauptet eine vollständige I12- oder V08–V10-Matrix.
+behauptet eine vollständige Host-Abnahme- oder V08–V10-Matrix.
 
 | Profil | Request-/Response-Route | Aktuelle Grenze |
 | --- | --- | --- |

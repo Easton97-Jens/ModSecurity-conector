@@ -2,6 +2,15 @@
 
 **Language:** English | [Deutsch](apache.de.md)
 
+## Current status — 2026-12-15
+
+🟡 **Yellow:** The overall assessment remains open. The central
+[readiness report](../../reports/current/readiness.md) records this connector’s
+latest validated HTTP/1.1 core result. HTTP/2 requires separate runtime
+evidence. Complete chunked Phase-2 evidence with backend checks and
+compressed-response inspection remain open; the core run provides no
+runtime proof of response decompression.
+
 ## Start here
 
 Apache uses one direct logical profile: `apache`, implemented as the native
