@@ -57,8 +57,8 @@ type CommonRuntimeEngine struct {
 }
 
 // NewCommonRuntimeEngine creates a real Common/libmodsecurity runtime from a
-// connector-local runtime configuration. The C ABI rejects non-streaming body
-// modes so this bridge cannot silently degrade into a buffering path.
+// connector-local runtime configuration. The C ABI admits streaming and
+// buffered request bodies, and requires streaming response bodies.
 func NewCommonRuntimeEngine(configPath string) (*CommonRuntimeEngine, error) {
 	if strings.TrimSpace(configPath) == "" {
 		return nil, fmt.Errorf("Common runtime config path is required")
