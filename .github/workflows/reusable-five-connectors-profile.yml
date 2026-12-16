@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@0bf377f873acc405d290f980dbb99421777a33d5
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@42f34b33aeec5751ebc6829edf23996f11f3d23f
         with:
-          framework-revision: 0bf377f873acc405d290f980dbb99421777a33d5
+          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@0bf377f873acc405d290f980dbb99421777a33d5
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@42f34b33aeec5751ebc6829edf23996f11f3d23f
         with:
-          framework-revision: 0bf377f873acc405d290f980dbb99421777a33d5
+          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@0bf377f873acc405d290f980dbb99421777a33d5
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@42f34b33aeec5751ebc6829edf23996f11f3d23f
         with:
-          framework-revision: 0bf377f873acc405d290f980dbb99421777a33d5
+          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
