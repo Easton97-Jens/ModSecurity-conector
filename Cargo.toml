@@ -1,0 +1,24 @@
+[workspace]
+members = [
+    "modsecurity-rs",
+    "modsecurity-core",
+    "modsecurity-connectors/engvoyext_proc",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+# envoy-types 0.8 (engvoyext_proc) requires Rust 1.88.
+rust-version = "1.88"
+license = "Apache-2.0"
+authors = ["ModSecurity Connector"]
+
+[workspace.dependencies]
+log = "0.4"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }

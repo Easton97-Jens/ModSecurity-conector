@@ -1,0 +1,22 @@
+[package]
+name = "modsecurity-rs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+build = "build.rs"
+
+[dependencies]
+log.workspace = true
+
+[features]
+default = ["engine"]
+# Link against the installed libmodsecurity (the product backend).
+engine = []
+# Pure-Rust mock backend with the same C-call surface; used where the
+# libmodsecurity SDK is not available (test double, no native linking).
+mock = []
+
+[lints]
+workspace = true

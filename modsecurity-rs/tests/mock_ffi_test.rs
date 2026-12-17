@@ -1,0 +1,149 @@
+//! Mock-backend tests (`mock` feature).
+//!
+//! These tests exercise the safe wrapper against the pure-Rust mock backend,
+//! so they run in environments without the libmodsecurity SDK. Run with:
+//! `cargo test -p modsecurity-rs --no-default-features --features mock`.
+#![cfg(feature = "mock")]
+
+use modsecurity_rs::{Engine, Error, RuleSet, Transaction};
+
+#[test]
+fn engine_identity_and_connector_info() {
+    let engine = Engine::new().expect("mock engine init");
+    assert_eq!(
+        engine.who_am_i().as_deref(),
+        Some("ModSecurity mock backend")
+    );
+    engine
+        .set_connector_info("modsecurity-rs/0.1.0 (mock test)")
+        .expect("connector info");
+}
+
+#[test]
+fn transaction_lifecycle_happy_path() {
+    let engine = Engine::new().expect("engine init");
+    let rules = RuleSet::new().expect("rules set");
+    let mut txn = Transaction::new(&engine, &rules).expect("transaction");
+
+    txn.process_connection(Some("127.0.0.1"), 12345, Some("10.0.0.1"), 80)
+        .expect("process_connection");
+    txn.process_uri("/", "GET", "1.1").expect("process_uri");
+    txn.add_request_header(b"Host", b"example.com")
+        .expect("add_request_header");
+    txn.process_request_headers()
+        .expect("process_request_headers");
+
+    let intervention = txn.intervention();
+    assert!(!intervention.reported);
+    assert!(!intervention.disruptive);
+    assert_eq!(intervention.status, 200);
+
+    txn.append_request_body(b"hello")
+        .expect("append_request_body");
+    txn.process_request_body().expect("process_request_body");
+    txn.process_response_headers(200, "HTTP/1.1")
+        .expect("process_response_headers");
+    txn.add_response_header(b"Content-Type", b"text/plain")
+        .expect("add_response_header");
+    txn.append_response_body(b"ok")
+        .expect("append_response_body");
+    txn.process_response_body().expect("process_response_body");
+    txn.set_request_hostname(b"example.com")
+        .expect("set_request_hostname");
+    txn.update_status_code(200).expect("update_status_code");
+    txn.process_logging().expect("process_logging");
+
+    assert_eq!(txn.response_body(), Some(&b"ok"[..]));
+}
+
+#[test]
+fn mock_block_rule_reports_disruptive_intervention() {
+    let engine = Engine::new().expect("engine init");
+    let rules = RuleSet::new().expect("rules set");
+    rules
+        .add_plain("mock:block:403")
+        .expect("mock rule accepted");
+
+    let mut txn = Transaction::new(&engine, &rules).expect("transaction");
+    txn.process_connection(Some("127.0.0.1"), 1, Some("10.0.0.1"), 80)
+        .expect("process_connection");
+    txn.process_uri("/protected", "GET", "1.1")
+        .expect("process_uri");
+    txn.process_request_headers()
+        .expect("process_request_headers");
+
+    let intervention = txn.intervention();
+    assert!(
+        intervention.reported,
+        "mock block rule must report an intervention"
+    );
+    assert!(intervention.disruptive);
+    assert_eq!(intervention.status, 403);
+}
+
+#[test]
+fn phase_violations_fail_closed() {
+    let engine = Engine::new().expect("engine init");
+    let rules = RuleSet::new().expect("rules set");
+    let mut txn = Transaction::new(&engine, &rules).expect("transaction");
+
+    // process_request_headers before process_connection violates the phase
+    // order and must fail with the mock's out-of-order code.
+    let error = txn.process_request_headers().unwrap_err();
+    assert!(matches!(
+        error,
+        Error::Transaction {
+            phase: "process_request_headers",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn rules_merge_carries_mock_rule() {
+    let engine = Engine::new().expect("engine init");
+    let base = RuleSet::new().expect("rules set");
+    let mut extra = RuleSet::new().expect("rules set");
+    extra
+        .add_plain("mock:block:501")
+        .expect("mock rule accepted");
+    base.merge_from(&mut extra).expect("merge");
+
+    let mut txn = Transaction::new(&engine, &base).expect("transaction");
+    txn.process_connection(Some("127.0.0.1"), 1, Some("10.0.0.1"), 80)
+        .expect("process_connection");
+    txn.process_uri("/protected", "GET", "1.1")
+        .expect("process_uri");
+    txn.process_request_headers()
+        .expect("process_request_headers");
+
+    let intervention = txn.intervention();
+    assert!(intervention.disruptive);
+    assert_eq!(intervention.status, 501);
+}
+
+#[test]
+fn rules_return_codes_follow_the_engine_convention() {
+    // Zero loaded rules is success, as in the real library.
+    let base = RuleSet::new().expect("rules set");
+    let mut empty = RuleSet::new().expect("rules set");
+    base.merge_from(&mut empty)
+        .expect("merging an empty set succeeds");
+    base.add_plain("SecRuleEngine On\n")
+        .expect("non-mock lines load as no-ops");
+
+    // A malformed mock directive is a negative-code load error.
+    let error = base
+        .add_plain("mock:block:not-a-status")
+        .expect_err("malformed directive");
+    assert!(matches!(error, Error::RulesSet { code, .. } if code < 0));
+}
+
+#[test]
+fn remote_rules_are_unsupported_in_mock() {
+    let rules = RuleSet::new().expect("rules set");
+    let error = rules
+        .add_remote(None, "https://example.invalid/rules.conf")
+        .expect_err("mock rejects remote rules");
+    assert!(matches!(error, Error::RulesSet { .. }));
+}

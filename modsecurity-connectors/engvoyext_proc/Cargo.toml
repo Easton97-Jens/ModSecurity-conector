@@ -1,0 +1,29 @@
+[package]
+name = "modsecurity-connector-envoy-ext-proc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "engvoyext_proc"
+path = "src/main.rs"
+
+[dependencies]
+modsecurity-core = { path = "../../modsecurity-core" }
+envoy-types = "0.8"
+tonic = "0.14"
+prost = "0.14"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
+futures-util = { version = "0.3", default-features = false, features = [
+    "async-await",
+    "std",
+] }
+log.workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

@@ -64,3 +64,6 @@ RTK.md
 /reports/testing/runtime-validation-snapshot.json
 RUST_MIGRATION_PLAN.local.md
 RUST_MIGRATION_PROGRESS.md
+
+# Cargo build output when CARGO_TARGET_DIR is not set to an external root.
+/target/
