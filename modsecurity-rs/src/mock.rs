@@ -61,6 +61,7 @@ impl RawIntervention {
 const WHO_AM_I: &[u8] = b"ModSecurity mock backend\0";
 const ERR_REMOTE: &[u8] = b"mock backend does not support remote rules\0";
 const ERR_NULL: &[u8] = b"mock backend received a null argument\0";
+const ERR_READ: &[u8] = b"mock backend could not read the rules file\0";
 const ERR_SYNTAX: &[u8] = b"mock backend: invalid mock directive\0";
 
 /// Engine state. The mock keeps none, but a real allocation keeps handles
@@ -208,8 +209,9 @@ pub unsafe fn msc_rules_add_file(
     match std::fs::read_to_string(&path) {
         // SAFETY: `rules` is a live rules set (wrapper contract).
         Ok(text) => unsafe { add_text(rules, &text, error) },
+        // Missing, unreadable or non-UTF-8 rules file.
         Err(_) => {
-            set_error(error, ERR_NULL);
+            set_error(error, ERR_READ);
             -1
         }
     }

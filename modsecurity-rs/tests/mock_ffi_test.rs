@@ -140,6 +140,19 @@ fn rules_return_codes_follow_the_engine_convention() {
 }
 
 #[test]
+fn unreadable_rules_file_reports_a_read_error() {
+    let rules = RuleSet::new().expect("rules set");
+    let error = rules
+        .add_file("/nonexistent/modsecurity-rs-mock/rules.conf")
+        .expect_err("missing file must fail");
+    let Error::RulesSet { code, message } = error else {
+        unreachable!("expected RulesSet error");
+    };
+    assert!(code < 0);
+    assert_eq!(message, "mock backend could not read the rules file");
+}
+
+#[test]
 fn remote_rules_are_unsupported_in_mock() {
     let rules = RuleSet::new().expect("rules set");
     let error = rules
