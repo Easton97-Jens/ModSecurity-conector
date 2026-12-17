@@ -10,6 +10,15 @@
 //! `config->transaction_id_expr`, `request->headers` and callback pointers.
 //! The Rust context carries those inputs as explicit `Option` fields so the
 //! resolver stays testable without the full config port.
+//!
+//! Intended deviation from C: a NUL byte inside an id string is rejected.
+//! C measures ids with `strlen` and would accept the part before the NUL
+//! (`"req-1\0evil"` becomes `"req-1"`); silently shortening an id is not
+//! wanted, so the Rust port treats the NUL as an invalid control byte.
+//!
+//! Caller contract (from `common/runtime/msconnector_runtime.c`): an empty
+//! host request id is passed as `None`, not `Some("")`. `Some("")` is an
+//! invalid id in both C and Rust.
 
 use crate::error::{Error, ErrorCode};
 use crate::headers;
@@ -456,5 +465,19 @@ mod tests {
         let error = resolve(&ctx).unwrap_err();
         assert_eq!(error.code, ErrorCode::InvalidConfig);
         assert_eq!(error.message.as_deref(), Some("invalid transaction id"));
+    }
+
+    #[test]
+    fn ids_with_nul_are_rejected_not_shortened() {
+        // Intended deviation: C would accept "req-1" here.
+        assert!(!validate("req-1\0evil"));
+        let mut out = [b'Z'; 16];
+        assert!(!copy("req-1\0evil", &mut out));
+        assert_eq!(out[0], 0);
+        let ctx = TransactionIdContext {
+            host_request_id: Some("req-1\0evil"),
+            ..TransactionIdContext::default()
+        };
+        assert_eq!(resolve(&ctx).unwrap_err().code, ErrorCode::InvalidConfig);
     }
 }

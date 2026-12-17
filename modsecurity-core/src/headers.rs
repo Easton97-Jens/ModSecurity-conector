@@ -3,8 +3,18 @@
 //! Connector-neutral header helpers. They do not allocate and never modify
 //! caller-owned headers. C's pointer+length pairs map to byte slices;
 //! C's nullable header value maps to `Option`.
+//!
+//! Intended deviation from C: lookup names (`&str`) are compared in full.
+//! C stops at the first NUL byte (`strlen`), so a name such as `"host\0x"`
+//! matches a `host` header in C but matches nothing here. Lookup names are
+//! constants or configuration values; never matching is the fail-closed
+//! choice.
 
 /// `msconnector_header` as a borrowed view.
+///
+/// Adapter contract: a C header whose `name` pointer is NULL never matches a
+/// lookup in C, not even the empty name. An adapter that converts C headers
+/// must drop such headers instead of mapping the name to an empty slice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Header<'a> {
     /// Header name bytes (C `name`/`name_size`).
@@ -92,19 +102,25 @@ pub struct CopyOutcome {
     pub complete: bool,
     /// C `truncated` out flag.
     pub truncated: bool,
-    /// Bytes written into `dst` (C writes `value_size` bytes plus a NUL
-    /// terminator; the terminator occupies the reserved slot).
+    /// Value bytes written into `dst`, not counting the NUL terminator that
+    /// follows them.
     pub written: usize,
 }
 
 /// `msconnector_headers_copy_value`.
 ///
-/// C semantics preserved: an empty destination reports `truncated` and no
-/// copy; an oversized value copies `dst.len() - 1` bytes (the reserved NUL
-/// slot in C), reports `truncated` and returns incomplete; a missing header
-/// reports neither truncated nor complete.
+/// C semantics preserved, including the NUL terminators, so `dst` is always a
+/// valid C string afterwards when it is non-empty:
+/// - `dst[0]` is set to NUL first, so a missing header leaves an empty string;
+/// - an empty destination reports `truncated` and copies nothing;
+/// - an oversized value copies `dst.len() - 1` bytes, NUL-terminates in the
+///   last slot, reports `truncated` and returns incomplete;
+/// - a value that fits is copied and NUL-terminated.
 #[must_use]
 pub fn copy_value(headers: &[Header], name: &str, dst: &mut [u8]) -> CopyOutcome {
+    if let Some(first) = dst.first_mut() {
+        *first = 0;
+    }
     let value = match find_value_slice(headers, name) {
         Some(value) => value,
         None => {
@@ -125,6 +141,7 @@ pub fn copy_value(headers: &[Header], name: &str, dst: &mut [u8]) -> CopyOutcome
     if value.len() >= dst.len() {
         let keep = dst.len() - 1;
         dst[..keep].copy_from_slice(&value[..keep]);
+        dst[keep] = 0;
         return CopyOutcome {
             complete: false,
             truncated: true,
@@ -132,6 +149,8 @@ pub fn copy_value(headers: &[Header], name: &str, dst: &mut [u8]) -> CopyOutcome
         };
     }
     dst[..value.len()].copy_from_slice(value);
+    // In bounds: this branch has value.len() < dst.len().
+    dst[value.len()] = 0;
     CopyOutcome {
         complete: true,
         truncated: false,
@@ -351,6 +370,44 @@ mod tests {
         let with_null = [header("c", None)];
         assert!(find_first(&with_null, "c").is_some());
         assert!(find_value_slice(&with_null, "c").is_none());
+    }
+
+    #[test]
+    fn copy_value_writes_c_terminators_into_prefilled_buffers() {
+        // Expected bytes come from the C reference (headers.c:46-62), run on
+        // buffers prefilled with 'Z' so stale bytes are visible.
+        let headers = [
+            header("x-id", Some("abc")),
+            header("x-long", Some("abcdef")),
+        ];
+
+        let mut fits = *b"ZZZZZZ";
+        assert!(copy_value(&headers, "x-id", &mut fits).complete);
+        assert_eq!(&fits, b"abc\0ZZ");
+
+        let mut short = *b"ZZZ";
+        assert!(copy_value(&headers, "x-long", &mut short).truncated);
+        assert_eq!(&short, b"ab\0");
+
+        let mut missing = *b"ZZZZZZ";
+        let outcome = copy_value(&headers, "absent", &mut missing);
+        assert!(!outcome.complete && !outcome.truncated);
+        assert_eq!(&missing, b"\0ZZZZZ");
+
+        let with_null = [header("x-id", None)];
+        let mut null_value = *b"ZZZZZZ";
+        assert!(!copy_value(&with_null, "x-id", &mut null_value).complete);
+        assert_eq!(&null_value, b"\0ZZZZZ");
+    }
+
+    #[test]
+    fn lookup_names_with_nul_never_match() {
+        // Intended deviation: C stops at the first NUL and would match.
+        let headers = [header("host", Some("example.com"))];
+        assert!(find_first(&headers, "host\0x").is_none());
+        assert_eq!(count_name(&headers, "host\0x"), 0);
+        let typed = [header("content-type", Some("text/plain"))];
+        assert!(!content_type_matches(&typed, "text/plain\0junk"));
     }
 
     #[test]
