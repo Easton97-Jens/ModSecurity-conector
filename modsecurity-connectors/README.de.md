@@ -24,6 +24,17 @@ nachgewiesene Parität erreicht und die Entfernung ausdrücklich freigegeben ist
 ## Bauen und testen
 
 ```sh
+OUTPUT_ROOT=<absoluter Pfad außerhalb des Checkouts> make test-rust
+```
+
+`make test-rust` führt `ci/tools/run-rust-tests.sh` aus: die rustfmt-Prüfung,
+die Workspace-Tests mit dem libmodsecurity-Backend, clippy, sofern installiert
+(sonst als übersprungen gemeldet; `CLIPPY=require` macht es verpflichtend), und
+die Tests mit dem Mock-Backend. `MODE=engine` oder `MODE=mock` führt nur eine
+Hälfte aus. Cargo schreibt seine Build-Ausgabe unterhalb von `OUTPUT_ROOT`.
+Cargo direkt aufzurufen funktioniert ebenfalls:
+
+```sh
 CARGO_TARGET_DIR=<externes Build-Verzeichnis> cargo test --workspace
 ```
 

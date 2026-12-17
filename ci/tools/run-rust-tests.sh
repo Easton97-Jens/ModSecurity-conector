@@ -1,0 +1,76 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Check and test the Rust workspace (root Cargo.toml).
+#
+# Required: cargo with rustfmt, and an absolute OUTPUT_ROOT (default:
+# RUNNER_TEMP) outside the checkout; Cargo writes its build output to
+# $OUTPUT_ROOT/rust-target and $OUTPUT_ROOT/rust-target-mock.
+#
+# The engine backend links libModSecurity. MODSECURITY_LIB_DIR (and
+# MODSECURITY_INCLUDE_DIR) select the pinned build; without them the build
+# adapter tries pkg-config and then the system library directories.
+#
+# Optional: MODE=all|engine|mock (default all), CLIPPY=auto|require|off
+# (default auto: run clippy when it is installed, otherwise report it as
+# skipped; require: fail when it is missing).
+#
+# engine: cargo fmt --check, cargo test --workspace (libModSecurity backend),
+#         clippy per CLIPPY
+# mock:   cargo test -p modsecurity-rs with the pure-Rust mock backend
+set -eu
+
+script_dir=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+repo_root=$(CDPATH='' cd "$script_dir/../.." && pwd)
+mode=${MODE:-all}
+clippy=${CLIPPY:-auto}
+output_root=${OUTPUT_ROOT:-${RUNNER_TEMP:-}}
+
+fail() {
+    printf 'rust tests: FAIL: %s\n' "$1" >&2
+    exit 1
+}
+
+blocked() {
+    printf 'BLOCKED: rust tests: %s\n' "$1" >&2
+    exit 77
+}
+
+case "$mode" in all|engine|mock) ;; *) fail "MODE must be all, engine or mock" ;; esac
+case "$clippy" in auto|require|off) ;; *) fail "CLIPPY must be auto, require or off" ;; esac
+case "$output_root" in /*) ;; *) fail "OUTPUT_ROOT (or RUNNER_TEMP) must be an absolute path" ;; esac
+case "$output_root/" in "$repo_root"/*) fail "OUTPUT_ROOT must be outside the checkout" ;; *) : ;; esac
+command -v cargo >/dev/null 2>&1 || blocked "cargo is not installed"
+[ -d "$output_root" ] || fail "OUTPUT_ROOT does not exist: $output_root"
+
+manifest="$repo_root/Cargo.toml"
+
+if [ "$mode" != mock ]; then
+    cargo fmt --version >/dev/null 2>&1 || blocked "rustfmt is not installed"
+    printf 'rust tests: cargo fmt --check\n'
+    cargo fmt --all --manifest-path "$manifest" -- --check
+
+    printf 'rust tests: engine backend (cargo test --workspace)\n'
+    CARGO_TARGET_DIR="$output_root/rust-target" \
+        cargo test --workspace --locked --manifest-path "$manifest"
+
+    if [ "$clippy" != off ]; then
+        if cargo clippy --version >/dev/null 2>&1; then
+            printf 'rust tests: cargo clippy\n'
+            CARGO_TARGET_DIR="$output_root/rust-target" \
+                cargo clippy --workspace --all-targets --locked --manifest-path "$manifest" -- -D warnings
+        elif [ "$clippy" = require ]; then
+            blocked "clippy is required but not installed"
+        else
+            printf 'rust tests: SKIPPED: clippy is not installed\n'
+        fi
+    fi
+fi
+
+if [ "$mode" != engine ]; then
+    printf 'rust tests: mock backend (cargo test -p modsecurity-rs)\n'
+    CARGO_TARGET_DIR="$output_root/rust-target-mock" \
+        cargo test -p modsecurity-rs --no-default-features --features mock --locked \
+        --manifest-path "$manifest"
+fi
+
+printf 'rust tests: PASS (mode %s)\n' "$mode"

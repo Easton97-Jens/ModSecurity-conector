@@ -102,6 +102,14 @@ test-common-runtime-concurrency:
 test-common-unit:
 	@sh "$(CONNECTOR_ROOT)/common/tests/run-unit-tests.sh"
 
+# Rust workspace (root Cargo.toml): rustfmt check, tests with the
+# libModSecurity backend, clippy when installed, and the mock backend.
+# Requires an absolute OUTPUT_ROOT or RUNNER_TEMP outside the checkout;
+# MODSECURITY_INCLUDE_DIR/MODSECURITY_LIB_DIR select the pinned build.
+.PHONY: test-rust
+test-rust:
+	@sh "$(CONNECTOR_ROOT)/ci/tools/run-rust-tests.sh"
+
 # Test/check targets share one implementation in the pinned Framework.
 %: FORCE
 	@test -f "$(TEST_ROOT)/connector_suite/connector.mk" || { echo "BLOCKED: pinned Framework connector suite is missing" >&2; exit 77; }

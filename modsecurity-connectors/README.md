@@ -24,6 +24,16 @@ evidenced parity and the removal is explicitly approved.
 ## Build and test
 
 ```sh
+OUTPUT_ROOT=<absolute path outside the checkout> make test-rust
+```
+
+`make test-rust` runs `ci/tools/run-rust-tests.sh`: the rustfmt check, the
+workspace tests with the libmodsecurity backend, clippy when it is installed
+(otherwise reported as skipped; `CLIPPY=require` makes it mandatory) and the
+mock-backend tests. `MODE=engine` or `MODE=mock` runs one half. Cargo writes
+its build output below `OUTPUT_ROOT`. Direct Cargo use works as well:
+
+```sh
 CARGO_TARGET_DIR=<external build root> cargo test --workspace
 ```
 
