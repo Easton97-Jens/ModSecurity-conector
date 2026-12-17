@@ -279,7 +279,7 @@ impl<'engine> Transaction<'engine> {
                 server_port,
             )
         };
-        check(rc, "process_connection")
+        check_transaction_rc(rc, "process_connection")
     }
 
     /// `msc_process_uri`: request target, HTTP method and version.
@@ -307,7 +307,7 @@ impl<'engine> Transaction<'engine> {
                 http_version.as_ptr(),
             )
         };
-        check(rc, "process_uri")
+        check_transaction_rc(rc, "process_uri")
     }
 
     /// `msc_add_n_request_header`: add one request header by explicit lengths.
@@ -325,7 +325,7 @@ impl<'engine> Transaction<'engine> {
                 value.len(),
             )
         };
-        check(rc, "add_request_header")
+        check_transaction_rc(rc, "add_request_header")
     }
 
     /// `msc_process_request_headers`.
@@ -333,7 +333,7 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn process_request_headers(&mut self) -> Result<(), Error> {
-        check(
+        check_transaction_rc(
             unsafe { ffi::msc_process_request_headers(self.ptr) },
             "process_request_headers",
         )
@@ -345,7 +345,7 @@ impl<'engine> Transaction<'engine> {
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn append_request_body(&mut self, body: &[u8]) -> Result<(), Error> {
         let rc = unsafe { ffi::msc_append_request_body(self.ptr, body.as_ptr(), body.len()) };
-        check(rc, "append_request_body")
+        check_transaction_rc(rc, "append_request_body")
     }
 
     /// `msc_process_request_body`.
@@ -353,7 +353,7 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn process_request_body(&mut self) -> Result<(), Error> {
-        check(
+        check_transaction_rc(
             unsafe { ffi::msc_process_request_body(self.ptr) },
             "process_request_body",
         )
@@ -366,7 +366,7 @@ impl<'engine> Transaction<'engine> {
     pub fn request_body_from_file(&mut self, path: &str) -> Result<(), Error> {
         let path = cstring(path)?;
         let rc = unsafe { ffi::msc_request_body_from_file(self.ptr, path.as_ptr()) };
-        check(rc, "request_body_from_file")
+        check_transaction_rc(rc, "request_body_from_file")
     }
 
     /// `msc_process_response_headers`: response status and protocol.
@@ -376,7 +376,7 @@ impl<'engine> Transaction<'engine> {
     pub fn process_response_headers(&mut self, code: i32, protocol: &str) -> Result<(), Error> {
         let protocol = cstring(protocol)?;
         let rc = unsafe { ffi::msc_process_response_headers(self.ptr, code, protocol.as_ptr()) };
-        check(rc, "process_response_headers")
+        check_transaction_rc(rc, "process_response_headers")
     }
 
     /// `msc_add_n_response_header`: add one response header by explicit
@@ -394,7 +394,7 @@ impl<'engine> Transaction<'engine> {
                 value.len(),
             )
         };
-        check(rc, "add_response_header")
+        check_transaction_rc(rc, "add_response_header")
     }
 
     /// `msc_append_response_body`: append one response-body chunk.
@@ -403,7 +403,7 @@ impl<'engine> Transaction<'engine> {
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn append_response_body(&mut self, body: &[u8]) -> Result<(), Error> {
         let rc = unsafe { ffi::msc_append_response_body(self.ptr, body.as_ptr(), body.len()) };
-        check(rc, "append_response_body")
+        check_transaction_rc(rc, "append_response_body")
     }
 
     /// `msc_process_response_body`.
@@ -411,7 +411,7 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn process_response_body(&mut self) -> Result<(), Error> {
-        check(
+        check_transaction_rc(
             unsafe { ffi::msc_process_response_body(self.ptr) },
             "process_response_body",
         )
@@ -422,7 +422,7 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn process_logging(&mut self) -> Result<(), Error> {
-        check(
+        check_transaction_rc(
             unsafe { ffi::msc_process_logging(self.ptr) },
             "process_logging",
         )
@@ -434,7 +434,7 @@ impl<'engine> Transaction<'engine> {
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn update_status_code(&mut self, status: i32) -> Result<(), Error> {
         let rc = unsafe { ffi::msc_update_status_code(self.ptr, status) };
-        check(rc, "update_status_code")
+        check_transaction_rc(rc, "update_status_code")
     }
 
     /// `msc_set_request_hostname`.
@@ -443,7 +443,7 @@ impl<'engine> Transaction<'engine> {
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn set_request_hostname(&mut self, hostname: &[u8]) -> Result<(), Error> {
         let rc = unsafe { ffi::msc_set_request_hostname(self.ptr, hostname.as_ptr()) };
-        check(rc, "set_request_hostname")
+        check_transaction_rc(rc, "set_request_hostname")
     }
 
     /// The buffered response body, when any was captured.
@@ -515,7 +515,9 @@ fn from_handle<'engine>(
     })
 }
 
-fn check(rc: i32, phase: &'static str) -> Result<(), Error> {
+/// Transaction-call convention: a positive return is success. Rules calls
+/// use the opposite convention and go through [`load_rules`] instead.
+fn check_transaction_rc(rc: i32, phase: &'static str) -> Result<(), Error> {
     if rc > 0 {
         Ok(())
     } else {
