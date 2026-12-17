@@ -4,106 +4,101 @@
 
 ## Stand und Ziel
 
-Stand **2026-11-28 UTC** (Claude Code). Ziel: Upstream ModSecurity-nginx #410
-(`satisfy any`), die Kontextprüfung im Request-Body-Post-Handler aus #411 und
-die offenen Upstream-PRs #421 (von den Regeln gesehene Chunked-/
-`Connection`-Header) und #423 (von den Regeln gesehenes absolutes `Location`)
-in den Parent-NGINX-Connector übernehmen und bei jedem anderen Connector
-anwenden, bei dem derselbe Fehler besteht. Parent-Branch:
-`claude/nginx-upstream-sync-20261128`; Basis
-`48c4672dc07458411288570515bb8357f1e9e581`. Lieferziel: ein Draft-PR aus
-diesem Branch auf `Easton97-Jens/ModSecurity-conector`; vor dem Weiterarbeiten
-dessen aktuellen Head sowie CI- und Sonar-Status zurücklesen. Ein Merge ist
-nicht freigegeben.
+Stand **2026-12-17 UTC** (Claude Code). Ziel: den eigenen Connector-Code des
+Parent in Rust neu schreiben (Common-Logik, native Host-Adapter, Protokolle),
+während libmodsecurity die unveränderte externe Engine bleibt. Arbeitsplan ist
+die lokale, von Git ignorierte `RUST_MIGRATION_PLAN.local.md`; das
+Aufgabenprotokoll ist `.codex/plans/rust-migration-sprint-2026-12-14.md`.
 
-Die vorherige Pin-Kette MRTS → Framework → Parent ist abgeschlossen: Parent
-#460 (`d21e34eb`) hat Framework `b4d619127a3fbd2a4074998e874c592d693413b9`
-integriert. Die Details stehen weiter im
-[Change Record vom 2026-11-22 (historisch)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261122-reviewed-mrts-pin-chain.de.md).
+Parent-Branch: `rewrite-rust-connector`. Framework-Pin: `1fdfcf41`
+(`easton97-jens-framework-rust-inventory`). Der aktuelle `origin/master`
+(`b74a6c56`) ist in den Branch gemergt (`92f4740f`). Es gibt keinen Pull
+Request; kein Merge ist freigegeben.
 
-## Relevante Komponenten und umgesetzte Arbeit
+## Relevante Komponenten und erledigte Arbeit
 
-- `connectors/nginx/src/ngx_http_modsecurity_access.c`:
-  `ngx_http_modsecurity_access_result()` finalisiert Interventionen der
-  Access-Phase unter `satisfy any`, gibt unter `satisfy all` weiter den Status
-  zurück und meldet `NGX_OK` als `NGX_DECLINED`;
-  `ngx_http_modsecurity_request_read()` behandelt einen fehlenden Kontext.
-- `connectors/nginx/src/ngx_http_modsecurity_header_filter.c`:
-  `ngx_http_modsecurity_chunked_outcome()` (#421) und
-  `ngx_http_modsecurity_location()` (#423).
-- Provenienz in `connectors/nginx/SOURCE_MAP.json` sowie in Origin-Map und
-  README (EN/DE); Fakten, Befehle und Laufzeitergebnisse in
-  [CR-20261128-nginx-upstream-access-and-response-headers](../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.de.md).
+- Wurzel-`Cargo.toml`: Workspace mit `modsecurity-rs`, `modsecurity-core` und
+  `modsecurity-connectors/engvoyext_proc`; `rust-version` 1.88 (von
+  `envoy-types` 0.8 verlangt).
+- `modsecurity-rs`: FFI-Deklarationen, aus den installierten
+  libmodsecurity-3.0.14-Headern übertragen; RAII-Wrapper `Engine`, `RuleSet`
+  und `Transaction` (`!Send`/`!Sync`); eigenständige `Intervention`;
+  Build-Adapter für `MODSECURITY_INCLUDE_DIR`/`MODSECURITY_LIB_DIR`, danach
+  `pkg-config`, danach Systemverzeichnisse; Mock-Backend hinter dem Feature
+  `mock`.
+- `modsecurity-core`: Portierungen von `status`, `http_status`,
+  `block_statuses`, `error` (ohne `msconnector_error_to_event`), `headers` und
+  `transaction_id`, jeweils mit Tests gegen die C-Semantik.
+- `modsecurity-connectors/engvoyext_proc`: Envoy-ext_proc-Gerüst (siehe dessen
+  README). Noch keine Prüfung durch libmodsecurity.
 
-Connectorübergreifende Prüfung: Apache (Phase 1 in `post_read_request`,
-Phase 2 in `fixups`), HAProxy (HTX `http_reply_and_close()`, SPOE über die
-Regelreihenfolge des Betreibers), Envoy, Traefik und lighttpd haben keinen
-gleichartigen Fehler; daher wurde kein anderer Connector-Source geändert.
+Die C-, Go- und Python-Connectoren in `connectors/` und `common/` sind
+unverändert und bleiben die Produktimplementierung.
 
-## Für den PR ausgewählte Änderungen
+## Entscheidungen, Befunde und verworfene Ansätze
 
-Die beiden NGINX-Source-Dateien, `SOURCE_MAP.json`, Origin-Map und README
-(EN/DE), das Change-Record-Paar und dieses Handoff-Paar. Keine Änderung an
-Framework, MRTS, Gitlink, Workflows oder Common.
-
-## Entscheidungen, verworfene Ansätze und offene Arbeit
-
-- Die `satisfy any`-Behandlung sitzt am einzigen Handler-Ausgang statt an den
-  fünf Upstream-Aufrufstellen, weil der Parent-Handler alle Ergebnisse über
-  `ngx_http_modsecurity_request_result()` bündelt.
-- Kein Framework-Fall: Die Szenarien brauchen hostspezifische
-  NGINX-Direktiven, der I12-Pfad ist eingefroren, und die kompakte
-  Default-Suite wurde nicht erweitert. Evidence sind run-private
-  Vorher/Nachher-Prüfungen.
-- 407 wird durch die Common-Block-Status-Tabelle auf 403 normalisiert, und
-  Anfragen ohne `Host` weist der Common-Request-Mapper ab; beides ist
-  bestehende lokale Regelung und wird hier nicht geändert.
-- Offen: HTTP/3-Laufzeit; ein weiterer Abgleich, falls sich Upstream
-  #421/#423 vor dem Merge ändern; Upstream #414/#416/#417 berühren dieselben
-  Resolver.
+- **Regel-Laden ist prozessglobal.** Paralleles Laden in unabhängige
+  Regelsätze brachte den Testprozess zum Absturz (SIGSEGV) und erzeugte
+  vermischte Parser-Fehler. Jede Regelsatz-Operation läuft jetzt unter einer
+  prozessweiten Sperre; `concurrent_rule_loading_is_sound` (8 Threads × 25
+  Runden) hält das fest.
+- **Rückgabewerte.** Transaktionsaufrufe liefern bei Erfolg einen positiven
+  Wert. Regelaufrufe liefern die Zahl geladener Regeln; nur ein negativer Wert
+  ist ein Fehler (eine Konfiguration nur aus Direktiven liefert 0).
+- **`msc_process_uri`.** Der installierte Header nennt den dritten Parameter
+  `protocol`; er trägt die HTTP-Methode (eine `REQUEST_METHOD`-Regel trifft
+  `GET`).
+- **Durchsetzung braucht `SecRuleEngine On`.** Ohne die Direktive trifft eine
+  Regel, aber `deny` wird nicht ausgeführt. Die Engine-Tests halten Treffer,
+  Nicht-Treffer und den Fall ohne Engine fest.
+- **Framework-Pins.** Der Master-Merge hält Gitlink,
+  `ci/tooling/project-versions.lock.json` und jeden Workflow-Pin auf
+  `1fdfcf41`. Der Merge-Commit selbst enthielt in fünf
+  `expected_framework`-/Caller-Revision-Zeilen noch Masters `07e233d`; ein
+  Folge-Commit korrigiert sie.
+- Verworfen: die Envoy-Protos von Hand einbinden (ersetzt durch
+  `envoy-types`); `bindgen` (opake Typen und handgeschriebene Deklarationen
+  genügen).
 
 ## Ausgeführte Prüfungen und Grenzen
 
-| Bereich | Ergebnis und Grenze |
+| Umfang | Ergebnis und Grenze |
 | --- | --- |
-| `SECURITY_TOOLS_AUTO=0 rtk make check-nginx-c-standards` | bestanden (C17, C23, c2y mit `-Wall -Wextra -Werror`) |
-| NGINX-1.31.8-Builds über `prepare-nginx-build.sh` | h1 und h1-h2, Fix und `origin/master`-Baseline; gepinnte libModSecurity v3.0.17 und PCRE2 aus dem Codex-Cache |
-| run-private H1-Prüfungen (39) | Fix 35/39, Baseline 20/39; die vier Abweichungen sind die Common-Regeln zu 407 und `Host` |
-| run-private H2/TLS-Prüfungen (8) | Fix 8/8, Baseline 4/8 |
-| `rtk make check-nginx-common-adoption` | mit dem alten Pin `b4d6191` fehlgeschlagen (Sammlungsvertrag vor #423); besteht mit Framework `3ee3ac86`, das #465 jetzt auf `master` pinnt |
+| `cargo test --workspace` (Engine-Backend, libmodsecurity 3.0.14) | bestanden: 50 Tests, 0 Warnungen |
+| Engine-Tests, drei parallele Läufe nacheinander | bestanden: je 10/10, einschließlich Nebenläufigkeitstest |
+| `cargo test -p modsecurity-rs --no-default-features --features mock` | bestanden: 7 Tests |
+| `cargo fmt --all -- --check` | bestanden |
+| `cargo clippy` | nicht ausgeführt: clippy ist nicht installiert (kein rustup) |
+| Parent-Doku-Prüfungen über `make` | nicht ausgeführt: `make` bricht am Python-3.15.2-Pin ab (3.15.3 installiert); EN/DE-Parität von Hand geprüft |
 
-HTTP/3, Sanitizer, Valgrind, Spezial-Smokes und Framework-Fälle liefen
-nicht. Rohergebnisse:
-`$CODEX_RUN_ROOT/nginx-upstream-sync-20261128/` (lokale Run-Wurzel, nicht
-versioniert).
-Die Ergebnisse der Dokumentations- und Change-Record-Prüfungen stehen im
-Change Record.
+Gebaut wurde mit der System-Toolchain (Rust 1.93.1); eine 1.88-Toolchain war
+nicht verfügbar, die deklarierte Mindestversion ist also nicht durch einen
+Build belegt. Build-Ausgaben liegen unter
+`/var/tmp/codex/ModSecurity-conector/rust-target`.
 
-## Aus dem Repository ermittelte Start-, Build- und Testbefehle
+## Offene Arbeit
 
-Aktuelle `AGENTS.md`, geroutete Policies, das Root-`Makefile` und das
-gepinnte Framework verwenden. Relevante Prüfungen für diese Änderung:
-`rtk make check-nginx-c-standards`, `rtk make check-bilingual-docs`,
-`rtk make check-doc-links`, `ci/tools/new-change-record.py check` und
-`rtk bypass git diff --check`. Lokale NGINX-Builds nutzen
-`modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh`
-mit run-spezifischem `BUILD_ROOT` und `MSCONNECTOR_COMMON_SRC` auf
-`common/src`.
+1. Die übrigen Common-Module portieren (etwa 50 C-Dateien, darunter `event`,
+   `decision`, `intervention`, `config`, `body_policy` und
+   `transaction_state`), in Abhängigkeitsreihenfolge.
+2. libmodsecurity aus `engvoyext_proc` ansteuern (alle Phasen,
+   Phase-4-Semantik aus `.codex/context/phase4-target-semantics.md`), danach
+   die anderen neun Host-Profile.
+3. Framework-Erweiterung und Abnahme (Plan-Phasen 5 und 6).
+4. Nicht versionierte Reste des früheren Entwurfs, nicht committet:
+   `tests/cargo-test.rs`, `modsecurity-core/src/transaction.rs` und
+   `modsecurity-connectors/Cargo.toml`. Ihre Löschung braucht die Freigabe des
+   Nutzers.
+5. Vor einem Pull Request: ein Parent-PR, der von Framework-Änderungen
+   abhängt, hält Gitlink und Revisions-Pins aus seinem Diff heraus
+   (Workflow `update-submodules`). Aus dem Framework projizierte generierte
+   Dokumente können noch Masters Framework-Revision widerspiegeln.
 
-## Nächste Schritte
+## Aus dem Repository abgeleitete Start-, Build- und Testbefehle
 
-1. Erledigt: Framework #189 gemergt (`3ee3ac86`); den Gitlink hat #465
-   (`update-submodules.yml`, gemergt als `0c2698a2`) auf Parent-`master`
-   aktualisiert, weil der lokale Pre-Commit-Hook einen gestagten Gitlink nur
-   mit betreiberseitiger Freigabe zulässt. Folge für SonarCloud `c:S1659`:
-   Framework #195 (`987cd754`) und Parent-Pin #466 (`252991a5`) gemergt; beide
-   Deklarationen sind in diesem Branch aufgeteilt. Die lokale
-   Sonar-Integration ist auf Anweisung des Nutzers ausgesetzt (Scanner:
-   „Pending workspace limit reached“); Commits und Pushes laufen ohne lokalen
-   Sonar-Hook, Secret-Scanning der PR-CI und SonarCloud bleiben wirksam.
-2. Head, CI-Checks, Reviews und Sonar-Quality-Gate des Draft-PR zu diesem
-   Branch zurücklesen; nur task-eigene Befunde mit Folge-Commits beheben.
-3. Falls sich Upstream #421 oder #423 vor dem Merge ändern, ihre finalen
-   Heads mit `connectors/nginx/SOURCE_MAP.json` vergleichen und erneut
-   abgleichen.
-4. Optional: HTTP/3-Laufzeitprüfung mit dem Profil `h1-h2-h3-quic`.
+```sh
+CARGO_TARGET_DIR=/var/tmp/codex/ModSecurity-conector/rust-target rtk bypass cargo test --workspace
+rtk bypass cargo test -p modsecurity-rs --no-default-features --features mock
+rtk bypass cargo fmt --all -- --check
+rtk bypass git diff --check
+```
