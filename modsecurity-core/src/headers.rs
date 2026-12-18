@@ -6,8 +6,10 @@
 //!
 //! Intended deviation from C: lookup names (`&str`) are compared in full.
 //! C stops at the first NUL byte (`strlen`), so a name such as `"host\0x"`
-//! matches a `host` header in C but matches nothing here. Lookup names are
-//! constants or configuration values; never matching is the fail-closed
+//! matches a `host` header in C. Here it matches only a header whose name is
+//! exactly `host\0x` — a name that header validation
+//! (`request_helpers::validate`) rejects. Lookup names are constants or
+//! configuration values; not matching the shortened name is the fail-closed
 //! choice.
 
 /// `msconnector_header` as a borrowed view.
