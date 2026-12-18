@@ -2,7 +2,7 @@
 //!
 //! They pin, against the real library:
 //! - the version baseline (v3.0.18 or newer);
-//! - the return-value conventions (transaction calls: positive = success;
+//! - the return-value conventions (transaction calls: 1 = success;
 //!   body appends: 1 accepted, 0 = ProcessPartial limit reached; rules
 //!   calls: negative = error, otherwise the number of rules loaded);
 //! - the request-method semantics of the third `msc_process_uri` parameter;

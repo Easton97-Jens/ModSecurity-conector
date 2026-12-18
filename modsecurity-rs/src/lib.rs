@@ -21,7 +21,8 @@
 //!
 //! ## Return-value conventions (pinned by the engine tests)
 //!
-//! - Transaction calls: a positive return is success.
+//! - Transaction calls: only `1` is success (the Common contract
+//!   `msconnector_native_phase_succeeded`); v3.0.18 returns nothing else.
 //! - Body appends: 1 accepted, 0 body limit reached with `ProcessPartial`
 //!   ([`BodyAppend`]); with `Reject` the engine returns 1 and sets a 403
 //!   intervention.

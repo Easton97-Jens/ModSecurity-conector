@@ -47,7 +47,7 @@ The C, Go and Python connectors in `connectors/` and `common/` are unchanged.
   (SIGSEGV in 3 of 3 runs without the read lock). The `RwLock` fixes both;
   tests pin both cases. `msc_cleanup` tears down GeoIP, libxml2 and curl for
   the whole process: keep one engine per process.
-- **Return codes.** Transaction calls: positive is success. Body appends:
+- **Return codes.** Transaction calls: only 1 is success. Body appends:
   1 accepted, 0 means the `ProcessPartial` limit was reached (not an error).
   Rules calls: only negative is an error.
 - **Engine semantics pinned by tests.** Deny needs `SecRuleEngine On`; the

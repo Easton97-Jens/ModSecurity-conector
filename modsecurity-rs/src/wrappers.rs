@@ -610,10 +610,13 @@ fn from_handle<'engine>(
     })
 }
 
-/// Transaction-call convention: a positive return is success. Body appends
-/// use [`body_append`], rules calls use [`load_rules`].
+/// Transaction-call convention: only `1` is success, as in the Common
+/// contract `msconnector_native_phase_succeeded` (`native_result.h`). Every
+/// v3.0.18 transaction call returns `true`/`1` on success, so an unexpected
+/// positive value is refused instead of accepted. Body appends use
+/// [`body_append`], rules calls use [`load_rules`].
 fn check_transaction_rc(rc: i32, phase: &'static str) -> Result<(), Error> {
-    if rc > 0 {
+    if rc == 1 {
         Ok(())
     } else {
         Err(Error::Transaction { phase, code: rc })
@@ -654,4 +657,37 @@ unsafe fn owned_string(ptr: *const c_char) -> Option<String> {
             .to_string_lossy()
             .into_owned(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_one_is_a_successful_transaction_call() {
+        assert!(check_transaction_rc(1, "process_uri").is_ok());
+        for rc in [0, -1, 2, i32::MAX, i32::MIN] {
+            match check_transaction_rc(rc, "process_uri") {
+                Err(Error::Transaction { phase, code }) => {
+                    assert_eq!((phase, code), ("process_uri", rc));
+                }
+                other => panic!("rc {rc} must be refused, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn body_append_accepts_only_one_and_zero() {
+        assert!(matches!(body_append(1, "a"), Ok(BodyAppend::Accepted)));
+        assert!(matches!(
+            body_append(0, "a"),
+            Ok(BodyAppend::LimitReachedProcessPartial)
+        ));
+        for rc in [-1, 2, i32::MAX] {
+            assert!(matches!(
+                body_append(rc, "a"),
+                Err(Error::Transaction { code, .. }) if code == rc
+            ));
+        }
+    }
 }

@@ -49,7 +49,7 @@ unverändert.
   ebenso (SIGSEGV in 3 von 3 Läufen ohne Lese-Sperre). Der `RwLock` behebt
   beides; Tests halten beide Fälle fest. `msc_cleanup` baut GeoIP, libxml2
   und curl für den ganzen Prozess ab: eine Engine pro Prozess.
-- **Rückgabewerte.** Transaktionsaufrufe: positiv ist Erfolg. Body-Appends:
+- **Rückgabewerte.** Transaktionsaufrufe: nur 1 ist Erfolg. Body-Appends:
   1 angenommen, 0 bedeutet erreichtes `ProcessPartial`-Limit (kein Fehler).
   Regelaufrufe: nur negativ ist ein Fehler.
 - **Durch Tests festgehaltene Engine-Semantik.** Deny braucht
