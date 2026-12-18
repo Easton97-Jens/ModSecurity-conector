@@ -6,9 +6,10 @@
 # RUNNER_TEMP) outside the checkout; Cargo writes its build output to
 # $OUTPUT_ROOT/rust-target and $OUTPUT_ROOT/rust-target-mock.
 #
-# The engine backend links libModSecurity. MODSECURITY_LIB_DIR (and
-# MODSECURITY_INCLUDE_DIR) select the pinned build; without them the build
-# adapter tries pkg-config and then the system library directories.
+# The engine backend links libModSecurity >= 3.0.18; the build refuses older
+# headers. MODSECURITY_INCLUDE_DIR and MODSECURITY_LIB_DIR select that build;
+# without them the build adapter tries pkg-config and then the system
+# directories.
 #
 # Optional: MODE=all|engine|mock (default all), CLIPPY=auto|require|off
 # (default auto: run clippy when it is installed, otherwise report it as
