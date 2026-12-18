@@ -31,6 +31,7 @@ pub mod directives;
 pub mod dos_guard;
 pub mod error;
 pub mod flow_guard;
+pub mod generic_mapper;
 pub mod headers;
 pub mod http_status;
 pub mod intervention;
