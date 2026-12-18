@@ -16,12 +16,36 @@
 //!   `NULL`). C's `isspace` is evaluated in the C locale; every other byte it
 //!   could match is already rejected as non-printable.
 //!
-//! Not ported yet (follow-up parts of `transaction_state`): the contract
-//! record and its lifecycle, the decision policy table, the correlation
+//! The contract record ([`Contract`]) mirrors the C struct:
+//! - its methods are the C lifecycle functions; a C `NULL` contract has no
+//!   counterpart (it fails every call in C), [`Contract::default`] is the
+//!   zeroed, not initialized record;
+//! - the bounded `char` arrays become `String`s that hold at most the C
+//!   field size minus the terminator; values are checked against the same
+//!   limits;
+//! - the `int` phase fields with `-1` become `Option<Phase>`, the 0/1 `int`
+//!   flags `bool`;
+//! - transition results are [`Transition`] values.
+//!
+//! Intended deviations from C (crate NUL policy, fail closed): a text value
+//! that contains a NUL byte is rejected (the call fails) instead of being
+//! cut at the NUL; a rule id with a NUL counts as missing. The fallback clock
+//! for a zero timestamp counts from its first use in the process instead of
+//! from boot ([`clock_now_ms`]).
+//!
+//! Not ported yet (follow-up parts of `transaction_state`): the correlation
 //! registry and the legacy phase-flag state.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::OnceLock;
+use std::time::Instant;
+
 use crate::decision::{self, Decision};
-use crate::limits::{MAX_HEADER_VALUE_LENGTH, MAX_TRANSACTION_ID_LENGTH};
+use crate::decision_action::DecisionAction;
+use crate::limits::{
+    MAX_HEADER_COUNT, MAX_HEADER_VALUE_LENGTH, MAX_RULE_ID_LENGTH, MAX_TOTAL_HEADER_BYTES,
+    MAX_TRANSACTION_ID_LENGTH,
+};
 use crate::phase::Phase;
 use crate::status::Status;
 
@@ -442,6 +466,1067 @@ pub fn decision_kind_from_engine(decision: Option<&Decision<'_>>) -> DecisionKin
     }
 }
 
+/// Source of canonical transaction ids (`canonical_transaction_sequence`):
+/// process-wide, never wraps.
+static CANONICAL_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+/// `contract_clock_now_ms`: the fallback clock for a zero timestamp,
+/// milliseconds on a monotonic clock, never `0`.
+///
+/// C reads `CLOCK_MONOTONIC` (time since boot); `std` only offers
+/// [`Instant`], so this clock counts from its first use in the process. It
+/// is monotonic and nonzero like C; Rust callers that pass explicit
+/// timestamps should take them from this function to share its time base.
+#[must_use]
+pub fn clock_now_ms() -> u64 {
+    static ANCHOR: OnceLock<Instant> = OnceLock::new();
+    let elapsed = ANCHOR.get_or_init(Instant::now).elapsed().as_millis();
+    u64::try_from(elapsed).unwrap_or(u64::MAX).saturating_add(1)
+}
+
+/// `text_is_empty`: missing, or the first byte is NUL (C's empty string).
+fn text_is_empty(value: Option<&str>) -> bool {
+    value.is_none_or(|value| value.as_bytes().first().is_none_or(|&b| b == 0))
+}
+
+/// `copy_text`: store `value` in a field of `size` bytes (C string).
+///
+/// A required value must be non-empty (an empty one leaves `out`
+/// untouched). `None` stores `""`. A value of `size` bytes or more clears
+/// `out` and fails. A value containing NUL fails without touching `out`
+/// (crate NUL policy; C would store the bytes before the NUL).
+fn copy_text(out: &mut String, size: usize, value: Option<&str>, required: bool) -> bool {
+    if required && text_is_empty(value) {
+        return false;
+    }
+    let Some(value) = value else {
+        out.clear();
+        return true;
+    };
+    if value.contains('\0') {
+        return false;
+    }
+    if value.len() >= size {
+        out.clear();
+        return false;
+    }
+    value.clone_into(out);
+    true
+}
+
+/// `phase_index`: the P1..P4 position of `phase`.
+const fn phase_index(phase: Phase) -> Option<usize> {
+    match phase {
+        Phase::RequestHeaders => Some(0),
+        Phase::RequestBody => Some(1),
+        Phase::ResponseHeaders => Some(2),
+        Phase::ResponseBody => Some(3),
+        Phase::Connection | Phase::Uri | Phase::Logging => None,
+    }
+}
+
+/// `first_missing_phase_index`: the first P1..P4 position not completed,
+/// `4` when all are.
+fn first_missing_phase_index(completed_mask: u32) -> usize {
+    (0..4)
+        .find(|&index| completed_mask & (1 << index) == 0)
+        .unwrap_or(4)
+}
+
+/// `error_for_decision`: the error class a technical decision records.
+const fn error_for_decision(kind: DecisionKind) -> ErrorClass {
+    match kind {
+        DecisionKind::EngineTimeout => ErrorClass::EngineTimeout,
+        DecisionKind::EngineUnavailable => ErrorClass::EngineUnavailable,
+        DecisionKind::InvalidEngineResponse => ErrorClass::InvalidEngineResponse,
+        DecisionKind::ConnectorError => ErrorClass::Connector,
+        DecisionKind::ProtocolError => ErrorClass::Protocol,
+        DecisionKind::ClientCancel => ErrorClass::ClientCancel,
+        DecisionKind::UpstreamDisconnect => ErrorClass::UpstreamDisconnect,
+        DecisionKind::Allow
+        | DecisionKind::Block
+        | DecisionKind::Redirect
+        | DecisionKind::RateLimit
+        | DecisionKind::LogOnly
+        | DecisionKind::Enforce => ErrorClass::None,
+    }
+}
+
+/// `msconnector_transaction_decision_policy`: what the host must do for a
+/// decision kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DecisionPolicy {
+    /// The decision kind.
+    pub kind: DecisionKind,
+    /// The action the host must take.
+    pub host_action: DecisionAction,
+    /// Event type to report.
+    pub event_type: &'static str,
+    /// The decision must carry a rule id.
+    pub rule_correlation_required: bool,
+    /// Failure policy.
+    pub fail_policy: FailPolicy,
+    /// The decision ends the transaction.
+    pub terminal: bool,
+    /// The transaction needs an explicit cleanup.
+    pub cleanup_required: bool,
+}
+
+/// `msconnector_transaction_contract_decision_policy`: the policy for
+/// `kind` under `contract` (`None` is a missing contract: safe mode, not
+/// committed).
+///
+/// Rule decisions (block, redirect, rate limit) deny fail-closed and need a
+/// rule id. `Enforce` denies only in strict mode before commitment (or
+/// after it with `strict_post_commit_action`); otherwise it is downgraded
+/// to log-only, terminal once committed. Technical failures deny before
+/// commitment and stop I/O after it; cancellations abort the connection.
+/// C's failure for an out-of-range kind is not reachable.
+#[must_use]
+pub fn decision_policy(contract: Option<&Contract>, kind: DecisionKind) -> DecisionPolicy {
+    let strict = contract.is_some_and(|contract| contract.mode == Mode::Strict);
+    let committed = contract.is_some_and(|contract| contract.response_committed);
+    let mut policy = DecisionPolicy {
+        kind,
+        host_action: DecisionAction::LogOnly,
+        event_type: decision_kind_name(kind),
+        rule_correlation_required: false,
+        fail_policy: FailPolicy::None,
+        terminal: false,
+        cleanup_required: true,
+    };
+    let rule = move |action, event_type| DecisionPolicy {
+        host_action: action,
+        event_type,
+        rule_correlation_required: true,
+        fail_policy: FailPolicy::Closed,
+        terminal: true,
+        ..policy
+    };
+    match kind {
+        DecisionKind::Allow => {
+            policy.host_action = DecisionAction::Allow;
+            policy.event_type = "allow";
+            policy.cleanup_required = false;
+        }
+        DecisionKind::Block => policy = rule(DecisionAction::Deny, "rule_block"),
+        DecisionKind::Redirect => policy = rule(DecisionAction::Redirect, "rule_redirect"),
+        DecisionKind::RateLimit => policy = rule(DecisionAction::RateLimit, "rule_rate_limit"),
+        DecisionKind::LogOnly => policy.event_type = "log_only",
+        DecisionKind::Enforce => {
+            policy.rule_correlation_required = true;
+            let post_commit_allowed =
+                contract.is_some_and(|contract| contract.strict_post_commit_action);
+            if !strict || (committed && !post_commit_allowed) {
+                policy.event_type = "enforce_downgraded_log_only";
+                policy.fail_policy = FailPolicy::Open;
+                policy.terminal = committed;
+            } else {
+                policy.host_action = DecisionAction::Deny;
+                policy.event_type = "enforce";
+                policy.fail_policy = FailPolicy::Closed;
+                policy.terminal = true;
+            }
+        }
+        DecisionKind::EngineTimeout
+        | DecisionKind::EngineUnavailable
+        | DecisionKind::InvalidEngineResponse
+        | DecisionKind::ConnectorError
+        | DecisionKind::ProtocolError => {
+            (policy.host_action, policy.fail_policy) = if committed {
+                (DecisionAction::Error, FailPolicy::StopIo)
+            } else {
+                (DecisionAction::Deny, FailPolicy::Closed)
+            };
+            policy.terminal = true;
+        }
+        DecisionKind::ClientCancel | DecisionKind::UpstreamDisconnect => {
+            policy.host_action = DecisionAction::AbortConnection;
+            policy.fail_policy = FailPolicy::StopIo;
+            policy.terminal = true;
+        }
+    }
+    policy
+}
+
+/// `msconnector_transaction_contract`: the bounded metadata record of one
+/// transaction. Bodies are represented by counters only.
+///
+/// [`Default`] is the zeroed C record, which is not initialized: every
+/// lifecycle call on it fails until [`Contract::init`] admits it. The text
+/// fields hold at most their C field size minus the terminator. The phase
+/// fields are `None` where C stores `-1`; `active_phase` of the zeroed C
+/// record is `0`, here `None` (no call reads it before `init`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Contract {
+    /// Host transaction id (validated, unchanged bytes).
+    pub transaction_id: String,
+    /// Canonical id `txc-<created ms>-<sequence>` (hex, 16 digits each).
+    pub canonical_transaction_id: String,
+    /// Connector id.
+    pub connector_id: String,
+    /// Host instance id.
+    pub host_id: String,
+    /// Request method.
+    pub request_method: String,
+    /// Request URI.
+    pub request_uri: String,
+    /// Request content type (may be empty).
+    pub request_content_type: String,
+    /// Request header count.
+    pub request_header_count: usize,
+    /// Request header bytes.
+    pub request_header_bytes: usize,
+    /// Request body bytes seen in P2.
+    pub request_body_bytes: usize,
+    /// Response content type (may be empty).
+    pub response_content_type: String,
+    /// Response header count.
+    pub response_header_count: usize,
+    /// Response header bytes.
+    pub response_header_bytes: usize,
+    /// Response body bytes seen in P4 (saturating).
+    pub response_body_bytes: u64,
+    /// Response status (`100..=599` once recorded).
+    pub response_status: i32,
+    /// The response is committed to the client.
+    pub response_committed: bool,
+    /// Rule id of the recorded decision.
+    pub rule_id: String,
+    /// Profile id (`0`: no profile, every business phase is direct).
+    pub profile_id: u32,
+    /// Phases the adapter delivers directly.
+    pub direct_phase_mask: u32,
+    /// Phases only the response companion delivers.
+    pub companion_phase_mask: u32,
+    /// Strict mode may still act after commitment.
+    pub strict_post_commit_action: bool,
+    /// Lifecycle status.
+    pub status: ContractStatus,
+    /// Enforcement mode.
+    pub mode: Mode,
+    /// Error class of the first failure.
+    pub error_class: ErrorClass,
+    /// Recorded canonical decision.
+    pub engine_decision: DecisionKind,
+    /// Host action of the recorded decision.
+    pub action: DecisionAction,
+    /// Phase in progress.
+    pub active_phase: Option<Phase>,
+    /// Last completed phase.
+    pub last_completed_phase: Option<Phase>,
+    /// Phase of the first technical or policy failure.
+    pub error_phase: Option<Phase>,
+    /// Completed P1..P4 phases.
+    pub completed_phase_mask: u32,
+    /// Cleanup has started.
+    pub cleanup_started: bool,
+    /// Cleanup has completed.
+    pub cleanup_complete: bool,
+    /// Admission time.
+    pub created_at_ms: u64,
+    /// Start of the current or last phase.
+    pub phase_started_at_ms: u64,
+    /// Last completion or terminal transition.
+    pub completed_at_ms: u64,
+    /// Cleanup time.
+    pub cleanup_at_ms: u64,
+}
+
+impl Default for Contract {
+    fn default() -> Self {
+        Self {
+            transaction_id: String::new(),
+            canonical_transaction_id: String::new(),
+            connector_id: String::new(),
+            host_id: String::new(),
+            request_method: String::new(),
+            request_uri: String::new(),
+            request_content_type: String::new(),
+            request_header_count: 0,
+            request_header_bytes: 0,
+            request_body_bytes: 0,
+            response_content_type: String::new(),
+            response_header_count: 0,
+            response_header_bytes: 0,
+            response_body_bytes: 0,
+            response_status: 0,
+            response_committed: false,
+            rule_id: String::new(),
+            profile_id: 0,
+            direct_phase_mask: 0,
+            companion_phase_mask: 0,
+            strict_post_commit_action: false,
+            status: ContractStatus::New,
+            mode: Mode::Safe,
+            error_class: ErrorClass::None,
+            engine_decision: DecisionKind::Allow,
+            action: DecisionAction::Allow,
+            active_phase: None,
+            last_completed_phase: None,
+            error_phase: None,
+            completed_phase_mask: 0,
+            cleanup_started: false,
+            cleanup_complete: false,
+            created_at_ms: 0,
+            phase_started_at_ms: 0,
+            completed_at_ms: 0,
+            cleanup_at_ms: 0,
+        }
+    }
+}
+
+/// A status in which no phase may begin or complete: terminal, handed
+/// off or completed.
+const fn is_closed(status: ContractStatus) -> bool {
+    matches!(
+        status,
+        ContractStatus::Terminal | ContractStatus::HandedOff | ContractStatus::Completed
+    )
+}
+
+const REQUEST_PHASES: u32 = PHASE_MASK_P1 | PHASE_MASK_P2;
+const RESPONSE_PHASES: u32 = PHASE_MASK_P3 | PHASE_MASK_P4;
+
+impl Contract {
+    /// `contract_timestamp`: `now_ms` (the fallback clock for `0`), never
+    /// before a retained lifecycle timestamp.
+    fn timestamp(&self, now_ms: u64) -> u64 {
+        let floor = self
+            .created_at_ms
+            .max(self.phase_started_at_ms)
+            .max(self.completed_at_ms)
+            .max(self.cleanup_at_ms);
+        let now_ms = if now_ms == 0 { clock_now_ms() } else { now_ms };
+        now_ms.max(floor)
+    }
+
+    /// `contract_is_initialized`: admitted by [`Self::init`].
+    fn is_initialized(&self) -> bool {
+        self.created_at_ms != 0
+            && !self.transaction_id.is_empty()
+            && !self.canonical_transaction_id.is_empty()
+            && !self.connector_id.is_empty()
+            && !self.host_id.is_empty()
+    }
+
+    /// `contract_is_cleaned`.
+    fn is_cleaned(&self) -> bool {
+        self.status == ContractStatus::Cleaned
+    }
+
+    /// `contract_mutable`: initialized and not handed off, terminal or
+    /// cleaned.
+    fn is_mutable(&self) -> bool {
+        self.is_initialized()
+            && !matches!(
+                self.status,
+                ContractStatus::HandedOff | ContractStatus::Terminal | ContractStatus::Cleaned
+            )
+    }
+
+    /// `contract_decision_mutable`: a decision may still be recorded (also
+    /// on a handed-off contract).
+    fn is_decision_mutable(&self) -> bool {
+        self.is_initialized()
+            && !matches!(
+                self.status,
+                ContractStatus::Terminal | ContractStatus::Cleaned
+            )
+    }
+
+    /// `contract_has_terminal_rule_decision`: a terminal, error-free rule
+    /// decision that cleanup has not started on.
+    fn has_terminal_rule_decision(&self) -> bool {
+        self.is_initialized()
+            && self.status == ContractStatus::Terminal
+            && !self.cleanup_started
+            && !self.cleanup_complete
+            && self.error_class == ErrorClass::None
+            && !self.rule_id.is_empty()
+            && decision_policy(Some(self), self.engine_decision).rule_correlation_required
+    }
+
+    /// `contract_has_request_authorization_scope`: direct P1/P2 only.
+    const fn has_request_authorization_scope(&self) -> bool {
+        self.direct_phase_mask == REQUEST_PHASES && self.companion_phase_mask == 0
+    }
+
+    /// `profile_phase_route` over the contract: without a profile every
+    /// phase is direct.
+    const fn route(&self, phase: Phase) -> PhaseRoute {
+        let mask = phase_mask(phase);
+        if self.profile_id == 0 || self.direct_phase_mask & mask != 0 {
+            PhaseRoute::Direct
+        } else if self.companion_phase_mask & mask != 0 {
+            PhaseRoute::CompanionRequired
+        } else {
+            PhaseRoute::Unsupported
+        }
+    }
+
+    /// Failure code for a contract that rejects the call: after cleanup or
+    /// after its terminal state.
+    fn closed_transition(&self) -> Transition {
+        if self.is_cleaned() {
+            Transition::AfterCleanup
+        } else {
+            Transition::AfterTerminal
+        }
+    }
+
+    /// Failure code for an invalid call: after cleanup or invalid.
+    fn invalid_transition(&self) -> Transition {
+        if self.is_cleaned() {
+            Transition::AfterCleanup
+        } else {
+            Transition::Invalid
+        }
+    }
+
+    /// The phase a failure is attributed to: the active one, else the last
+    /// completed one.
+    const fn current_phase(&self) -> Option<Phase> {
+        match self.active_phase {
+            Some(phase) => Some(phase),
+            None => self.last_completed_phase,
+        }
+    }
+
+    /// Enter the terminal state at `now_ms`.
+    fn terminate(&mut self, now_ms: u64) {
+        self.active_phase = None;
+        self.status = ContractStatus::Terminal;
+        self.completed_at_ms = now_ms;
+    }
+
+    /// `msconnector_transaction_contract_init`: admit a new transaction.
+    ///
+    /// The transaction id must pass [`validate_transaction_id_bytes`].
+    /// Connector and host default to the profile's ids, else `"common"`;
+    /// both must fit their fields. A zero `now_ms` takes the fallback
+    /// clock. On failure the record is reset to [`Default`] (not
+    /// initialized) and [`Transition::Invalid`] is returned. Each admission
+    /// after a valid transaction id consumes one canonical sequence number,
+    /// as in C. C's failure for an out-of-range `mode` is not reachable.
+    pub fn init(
+        &mut self,
+        profile: Option<&Profile<'_>>,
+        transaction_id: Option<&str>,
+        connector_id: Option<&str>,
+        host_id: Option<&str>,
+        mode: Mode,
+        now_ms: u64,
+    ) -> Transition {
+        let now_ms = if now_ms == 0 { clock_now_ms() } else { now_ms };
+        let connector_set = !text_is_empty(connector_id);
+        let host_set = !text_is_empty(host_id);
+        let effective_connector = match profile {
+            Some(profile) if !connector_set => profile.connector_id,
+            _ if connector_set => connector_id,
+            _ => Some("common"),
+        };
+        let effective_host = match profile {
+            Some(profile) if !host_set => profile.host_adapter_id,
+            _ if host_set => host_id,
+            _ => Some("common"),
+        };
+        *self = Self::default();
+        let admitted = copy_canonical_transaction_id(&mut self.transaction_id, transaction_id)
+            && make_canonical_transaction_id(&mut self.canonical_transaction_id, now_ms)
+            && copy_text(
+                &mut self.connector_id,
+                CONNECTOR_ID_SIZE,
+                effective_connector,
+                true,
+            )
+            && copy_text(&mut self.host_id, HOST_ID_SIZE, effective_host, true);
+        if !admitted {
+            *self = Self::default();
+            return Transition::Invalid;
+        }
+        if let Some(profile) = profile {
+            self.profile_id = profile.profile_id;
+            self.direct_phase_mask = profile.direct_phase_mask;
+            self.companion_phase_mask = profile.companion_phase_mask;
+            self.strict_post_commit_action = profile.strict_post_commit_action != 0;
+        }
+        self.mode = mode;
+        self.created_at_ms = now_ms;
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_record_request_metadata`.
+    ///
+    /// Method and URI are required, the content type optional; each must
+    /// fit its field. Header count and bytes above the Common limits also
+    /// fail the transaction with [`ErrorClass::Protocol`]. As in C the
+    /// fields are written one after the other, so a failing URI or content
+    /// type leaves the method already replaced (and a too long value
+    /// cleared).
+    pub fn record_request_metadata(
+        &mut self,
+        method: Option<&str>,
+        uri: Option<&str>,
+        content_type: Option<&str>,
+        header_count: usize,
+        header_bytes: usize,
+    ) -> Transition {
+        if !self.is_initialized() {
+            return Transition::Invalid;
+        }
+        let over_limit = header_count > MAX_HEADER_COUNT || header_bytes > MAX_TOTAL_HEADER_BYTES;
+        if !self.is_mutable()
+            || over_limit
+            || !copy_text(&mut self.request_method, METHOD_SIZE, method, true)
+            || !copy_text(&mut self.request_uri, URI_SIZE, uri, true)
+            || !copy_text(
+                &mut self.request_content_type,
+                CONTENT_TYPE_SIZE,
+                content_type,
+                false,
+            )
+        {
+            if self.is_mutable() && over_limit {
+                let _ = self.fail(ErrorClass::Protocol, self.created_at_ms);
+            }
+            return self.invalid_transition();
+        }
+        self.request_header_count = header_count;
+        self.request_header_bytes = header_bytes;
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_record_response_metadata`: status
+    /// `100..=599`, optional content type, header limits as for the
+    /// request.
+    pub fn record_response_metadata(
+        &mut self,
+        status: i32,
+        content_type: Option<&str>,
+        header_count: usize,
+        header_bytes: usize,
+    ) -> Transition {
+        if !self.is_initialized() {
+            return Transition::Invalid;
+        }
+        let over_limit = header_count > MAX_HEADER_COUNT || header_bytes > MAX_TOTAL_HEADER_BYTES;
+        if !self.is_mutable()
+            || !(100..=599).contains(&status)
+            || over_limit
+            || !copy_text(
+                &mut self.response_content_type,
+                CONTENT_TYPE_SIZE,
+                content_type,
+                false,
+            )
+        {
+            if self.is_mutable() && over_limit {
+                let _ = self.fail(ErrorClass::Protocol, self.created_at_ms);
+            }
+            return self.invalid_transition();
+        }
+        self.response_status = status;
+        self.response_header_count = header_count;
+        self.response_header_bytes = header_bytes;
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_record_body`: count body bytes in
+    /// the active P2 (request) or P4 (response). The response counter
+    /// saturates; a request counter overflow fails the transaction with
+    /// [`ErrorClass::Connector`].
+    pub fn record_body(&mut self, response_direction: bool, bytes: usize) -> Transition {
+        let expected = if response_direction {
+            PHASE_P4
+        } else {
+            PHASE_P2
+        };
+        if !self.is_initialized() {
+            return Transition::Invalid;
+        }
+        if !self.is_mutable() {
+            return self.closed_transition();
+        }
+        if self.active_phase != Some(expected) {
+            return if self.active_phase.is_none() {
+                Transition::LatePhase
+            } else {
+                Transition::PhaseActive
+            };
+        }
+        if response_direction {
+            self.response_body_bytes = counter_add(self.response_body_bytes, bytes);
+        } else if let Some(total) = self.request_body_bytes.checked_add(bytes) {
+            self.request_body_bytes = total;
+        } else {
+            let _ = self.fail(ErrorClass::Connector, self.phase_started_at_ms);
+            return Transition::Invalid;
+        }
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_set_response_committed`:
+    /// commitment needs a completed P3 and can never be undone.
+    pub fn set_response_committed(&mut self, committed: bool) -> Transition {
+        if !self.is_initialized() {
+            return Transition::Invalid;
+        }
+        if !self.is_mutable() {
+            return self.closed_transition();
+        }
+        if committed && self.completed_phase_mask & PHASE_MASK_P3 == 0 {
+            return Transition::SkippedPhase;
+        }
+        if self.response_committed && !committed {
+            return Transition::Invalid;
+        }
+        self.response_committed = committed;
+        Transition::Ok
+    }
+
+    /// `begin_phase_for_route`: start `phase` through the direct or the
+    /// companion route, strictly in P1..P4 order.
+    fn begin_phase_for_route(&mut self, phase: Phase, companion: bool, now_ms: u64) -> Transition {
+        let Some(index) = phase_index(phase).filter(|_| self.is_initialized()) else {
+            return Transition::Invalid;
+        };
+        let now_ms = self.timestamp(now_ms);
+        if self.is_cleaned() {
+            return Transition::AfterCleanup;
+        }
+        if is_closed(self.status) {
+            return Transition::AfterTerminal;
+        }
+        let wanted = if companion {
+            PhaseRoute::CompanionRequired
+        } else {
+            PhaseRoute::Direct
+        };
+        if self.route(phase) != wanted {
+            return Transition::UnsupportedPhase;
+        }
+        if self.active_phase.is_some() {
+            return Transition::PhaseActive;
+        }
+        if self.completed_phase_mask & phase_mask(phase) != 0 {
+            return Transition::DuplicatePhase;
+        }
+        let expected = first_missing_phase_index(self.completed_phase_mask);
+        if index > expected {
+            return Transition::SkippedPhase;
+        }
+        if index < expected || (phase == PHASE_P3 && self.response_committed) {
+            return Transition::LatePhase;
+        }
+        self.active_phase = Some(phase);
+        self.phase_started_at_ms = now_ms;
+        self.status = ContractStatus::PhaseActive;
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_begin_phase`: start a phase the
+    /// adapter delivers directly.
+    pub fn begin_phase(&mut self, phase: Phase, now_ms: u64) -> Transition {
+        self.begin_phase_for_route(phase, false, now_ms)
+    }
+
+    /// `msconnector_transaction_contract_begin_companion_phase`: start a
+    /// phase delivered by the response companion; a direct phase is
+    /// [`Transition::UnsupportedPhase`] here.
+    pub fn begin_companion_phase(&mut self, phase: Phase, now_ms: u64) -> Transition {
+        self.begin_phase_for_route(phase, true, now_ms)
+    }
+
+    /// `msconnector_transaction_contract_complete_phase`: finish the active
+    /// `phase`; after P4 the contract is completed.
+    pub fn complete_phase(&mut self, phase: Phase, now_ms: u64) -> Transition {
+        if !self.is_initialized() || phase_index(phase).is_none() {
+            return Transition::Invalid;
+        }
+        let now_ms = self.timestamp(now_ms);
+        if self.is_cleaned() {
+            return Transition::AfterCleanup;
+        }
+        if is_closed(self.status) {
+            return Transition::AfterTerminal;
+        }
+        if self.completed_phase_mask & phase_mask(phase) != 0 {
+            return Transition::DuplicatePhase;
+        }
+        if self.active_phase != Some(phase) {
+            return if self.active_phase.is_none() {
+                Transition::LatePhase
+            } else {
+                Transition::PhaseActive
+            };
+        }
+        self.active_phase = None;
+        self.last_completed_phase = Some(phase);
+        self.completed_phase_mask |= phase_mask(phase);
+        self.completed_at_ms = now_ms;
+        self.status = if self.completed_phase_mask == PHASE_MASK_ALL {
+            ContractStatus::Completed
+        } else {
+            ContractStatus::WaitingForNextPhase
+        };
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_can_append_body`: body data may be
+    /// appended now: its phase is active, or it is the next phase to begin.
+    #[must_use]
+    pub fn can_append_body(&self, response_direction: bool) -> bool {
+        let phase = if response_direction {
+            PHASE_P4
+        } else {
+            PHASE_P2
+        };
+        if !self.is_mutable() {
+            return false;
+        }
+        self.active_phase == Some(phase)
+            || (self.active_phase.is_none()
+                && Some(first_missing_phase_index(self.completed_phase_mask)) == phase_index(phase))
+    }
+
+    /// `msconnector_transaction_contract_record_decision`: record the
+    /// canonical decision of the current phase.
+    ///
+    /// A kind that needs rule correlation without a rule id turns the
+    /// transaction into a terminal invalid engine response and returns
+    /// [`Transition::Invalid`]. A terminal policy ends the transaction.
+    ///
+    /// Intended deviation from C (crate NUL policy, fails closed): a rule id
+    /// that contains a NUL byte counts as missing. C would keep the bytes
+    /// before the NUL as the rule id.
+    pub fn record_decision(
+        &mut self,
+        kind: DecisionKind,
+        rule_id: Option<&str>,
+        now_ms: u64,
+    ) -> Transition {
+        if !self.is_initialized() {
+            return Transition::Invalid;
+        }
+        if !self.is_decision_mutable() {
+            return self.closed_transition();
+        }
+        let now_ms = self.timestamp(now_ms);
+        let policy = decision_policy(Some(&*self), kind);
+        let rule_id = rule_id.filter(|rule_id| !rule_id.contains('\0'));
+        if policy.rule_correlation_required && text_is_empty(rule_id) {
+            self.error_phase = self.current_phase();
+            self.error_class = ErrorClass::InvalidEngineResponse;
+            self.engine_decision = DecisionKind::InvalidEngineResponse;
+            self.action =
+                decision_policy(Some(&*self), DecisionKind::InvalidEngineResponse).host_action;
+            self.rule_id.clear();
+            self.terminate(now_ms);
+            return Transition::Invalid;
+        }
+        if !copy_text(&mut self.rule_id, MAX_RULE_ID_LENGTH, rule_id, false) {
+            return Transition::Invalid;
+        }
+        self.engine_decision = kind;
+        self.action = policy.host_action;
+        self.error_class = error_for_decision(kind);
+        if policy.terminal {
+            if self.error_class != ErrorClass::None {
+                self.error_phase = self.current_phase();
+            }
+            self.terminate(now_ms);
+        }
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_cancel`: record a client cancel (or
+    /// an upstream disconnect); a completed contract is not cancelled.
+    pub fn cancel(&mut self, upstream_disconnect: bool, now_ms: u64) -> Transition {
+        if self.status == ContractStatus::Completed {
+            return Transition::AfterTerminal;
+        }
+        let kind = if upstream_disconnect {
+            DecisionKind::UpstreamDisconnect
+        } else {
+            DecisionKind::ClientCancel
+        };
+        self.record_decision(kind, None, now_ms)
+    }
+
+    /// `msconnector_transaction_contract_timeout`: record an engine
+    /// timeout; a completed contract does not time out.
+    pub fn timeout(&mut self, now_ms: u64) -> Transition {
+        if self.status == ContractStatus::Completed {
+            return Transition::AfterTerminal;
+        }
+        self.record_decision(DecisionKind::EngineTimeout, None, now_ms)
+    }
+
+    /// `msconnector_transaction_contract_handoff_response_companion`: after
+    /// direct P1/P2, hand P3/P4 to the response companion.
+    pub fn handoff_response_companion(&mut self, now_ms: u64) -> Transition {
+        if !self.is_mutable() {
+            return self.closed_transition();
+        }
+        let now_ms = self.timestamp(now_ms);
+        if !self.is_handoff_shape() {
+            return Transition::Invalid;
+        }
+        self.status = ContractStatus::HandedOff;
+        self.completed_at_ms = now_ms;
+        Transition::Ok
+    }
+
+    /// Companion owns P3/P4, no phase is active and exactly P1/P2 are done.
+    fn is_handoff_shape(&self) -> bool {
+        self.companion_phase_mask == RESPONSE_PHASES
+            && self.active_phase.is_none()
+            && self.completed_phase_mask == REQUEST_PHASES
+    }
+
+    /// `msconnector_transaction_contract_claim_response_companion`: the
+    /// response observer claims a handed-off contract exactly once; it then
+    /// waits for the companion P3.
+    pub fn claim_response_companion(&mut self, now_ms: u64) -> Transition {
+        if !self.is_initialized() {
+            return Transition::Invalid;
+        }
+        let now_ms = self.timestamp(now_ms);
+        if self.is_cleaned() {
+            return Transition::AfterCleanup;
+        }
+        if self.status != ContractStatus::HandedOff {
+            return if self.status == ContractStatus::Terminal {
+                Transition::AfterTerminal
+            } else {
+                Transition::Invalid
+            };
+        }
+        if !self.is_handoff_shape() {
+            return Transition::Invalid;
+        }
+        self.status = ContractStatus::WaitingForNextPhase;
+        self.completed_at_ms = now_ms;
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_fail`: end the transaction with
+    /// the decision for `error_class` and keep that class.
+    ///
+    /// A body limit is a deny without rule correlation. A terminal rule
+    /// decision may still be replaced by an explicit failure (not by a body
+    /// limit). [`ErrorClass::None`] is invalid.
+    pub fn fail(&mut self, error_class: ErrorClass, now_ms: u64) -> Transition {
+        let terminal_rule_failure =
+            error_class != ErrorClass::BodyLimit && self.has_terminal_rule_decision();
+        if (!self.is_decision_mutable() && !terminal_rule_failure)
+            || error_class == ErrorClass::None
+        {
+            return self.invalid_transition();
+        }
+        let now_ms = self.timestamp(now_ms);
+        let kind = match error_class {
+            ErrorClass::BodyLimit => DecisionKind::Block,
+            ErrorClass::EngineTimeout => DecisionKind::EngineTimeout,
+            ErrorClass::EngineUnavailable => DecisionKind::EngineUnavailable,
+            ErrorClass::InvalidEngineResponse => DecisionKind::InvalidEngineResponse,
+            ErrorClass::PhaseSequence
+            | ErrorClass::Protocol
+            | ErrorClass::CorrelationMissing
+            | ErrorClass::CorrelationExpired
+            | ErrorClass::CorrelationMismatch => DecisionKind::ProtocolError,
+            ErrorClass::ClientCancel => DecisionKind::ClientCancel,
+            ErrorClass::UpstreamDisconnect => DecisionKind::UpstreamDisconnect,
+            ErrorClass::None
+            | ErrorClass::EventLimit
+            | ErrorClass::Connector
+            | ErrorClass::CleanupIncomplete => DecisionKind::ConnectorError,
+        };
+        if kind == DecisionKind::Block {
+            self.error_phase = self.current_phase();
+            self.error_class = error_class;
+            self.engine_decision = kind;
+            self.action = DecisionAction::Deny;
+            self.rule_id.clear();
+            self.terminate(now_ms);
+            return Transition::Ok;
+        }
+        if terminal_rule_failure {
+            self.error_phase = self.last_completed_phase;
+            self.error_class = error_class;
+            self.engine_decision = kind;
+            self.action = decision_policy(Some(&*self), kind).host_action;
+            self.rule_id.clear();
+            self.active_phase = None;
+            self.completed_at_ms = now_ms;
+            return Transition::Ok;
+        }
+        if self.record_decision(kind, None, now_ms) != Transition::Ok {
+            return Transition::Invalid;
+        }
+        self.error_class = error_class;
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_supersede_response`: retire a
+    /// healthy owner of direct P1/P2 (all phases direct, nothing committed,
+    /// no decision) when the host hands the request to another policy.
+    pub fn supersede_response(&mut self, now_ms: u64) -> Transition {
+        if !self.is_mutable()
+            || self.direct_phase_mask != PHASE_MASK_ALL
+            || self.companion_phase_mask != 0
+            || self.active_phase.is_some()
+            || self.completed_phase_mask != REQUEST_PHASES
+            || self.response_committed
+            || self.error_class != ErrorClass::None
+            || self.engine_decision != DecisionKind::Allow
+        {
+            return Transition::Invalid;
+        }
+        self.status = ContractStatus::Terminal;
+        self.completed_at_ms = self.timestamp(now_ms);
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_finish_request_authorization`:
+    /// finish a request-authorization scope (direct P1/P2, no companion).
+    /// A wrong scope fails with [`ErrorClass::Protocol`], incomplete phases
+    /// with [`ErrorClass::PhaseSequence`]; both return
+    /// [`Transition::SkippedPhase`].
+    pub fn finish_request_authorization(&mut self, now_ms: u64) -> Transition {
+        if !self.is_initialized() {
+            return Transition::Invalid;
+        }
+        if self.is_cleaned() {
+            return Transition::AfterCleanup;
+        }
+        let now_ms = self.timestamp(now_ms);
+        if !self.has_request_authorization_scope()
+            || self.status == ContractStatus::HandedOff
+            || self.response_committed
+        {
+            let _ = self.fail(ErrorClass::Protocol, now_ms);
+            return Transition::SkippedPhase;
+        }
+        if self.status == ContractStatus::Terminal {
+            return Transition::Ok;
+        }
+        if self.active_phase.is_some() || self.completed_phase_mask != REQUEST_PHASES {
+            let _ = self.fail(ErrorClass::PhaseSequence, now_ms);
+            return Transition::SkippedPhase;
+        }
+        self.status = ContractStatus::Completed;
+        self.completed_at_ms = now_ms;
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_finish`: all four phases must be
+    /// complete; otherwise the transaction fails ([`ErrorClass::Protocol`]
+    /// after a handoff, else [`ErrorClass::PhaseSequence`]) and
+    /// [`Transition::SkippedPhase`] is returned. A terminal contract is
+    /// already finished.
+    pub fn finish(&mut self, now_ms: u64) -> Transition {
+        if !self.is_initialized() {
+            return Transition::Invalid;
+        }
+        if self.is_cleaned() {
+            return Transition::AfterCleanup;
+        }
+        let now_ms = self.timestamp(now_ms);
+        if self.status == ContractStatus::Terminal {
+            return Transition::Ok;
+        }
+        if self.status == ContractStatus::HandedOff {
+            let _ = self.fail(ErrorClass::Protocol, now_ms);
+            return Transition::SkippedPhase;
+        }
+        if self.active_phase.is_some() || self.completed_phase_mask != PHASE_MASK_ALL {
+            let _ = self.fail(ErrorClass::PhaseSequence, now_ms);
+            return Transition::SkippedPhase;
+        }
+        self.status = ContractStatus::Completed;
+        self.completed_at_ms = now_ms;
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_contract_cleanup`: mark the contract
+    /// cleaned. An incomplete, non-terminal lifecycle is first failed with
+    /// [`ErrorClass::CleanupIncomplete`] and reported as
+    /// [`Transition::PrematureCleanup`].
+    pub fn cleanup(&mut self, now_ms: u64) -> Transition {
+        if !self.is_initialized() {
+            return Transition::Invalid;
+        }
+        if self.is_cleaned() {
+            return Transition::AfterCleanup;
+        }
+        let now_ms = self.timestamp(now_ms);
+        let authorized_request = self.has_request_authorization_scope()
+            && self.status == ContractStatus::Completed
+            && self.completed_phase_mask == REQUEST_PHASES;
+        let incomplete = self.status != ContractStatus::Terminal
+            && self.completed_phase_mask != PHASE_MASK_ALL
+            && !authorized_request;
+        if incomplete {
+            let _ = self.fail(ErrorClass::CleanupIncomplete, now_ms);
+        }
+        self.cleanup_started = true;
+        self.cleanup_complete = true;
+        self.active_phase = None;
+        self.cleanup_at_ms = now_ms;
+        self.status = ContractStatus::Cleaned;
+        if incomplete {
+            Transition::PrematureCleanup
+        } else {
+            Transition::Ok
+        }
+    }
+
+    /// `msconnector_transaction_contract_is_terminal`: initialized and
+    /// terminal, handed off, cleaned or completed.
+    #[must_use]
+    pub fn is_terminal(&self) -> bool {
+        self.is_initialized()
+            && matches!(
+                self.status,
+                ContractStatus::Terminal
+                    | ContractStatus::HandedOff
+                    | ContractStatus::Cleaned
+                    | ContractStatus::Completed
+            )
+    }
+}
+
+/// `copy_canonical_transaction_id`: store a valid host transaction id
+/// ([`validate_transaction_id_bytes`]) unchanged.
+fn copy_canonical_transaction_id(out: &mut String, value: Option<&str>) -> bool {
+    match value {
+        Some(value) if validate_transaction_id_bytes(Some(value.as_bytes())) => {
+            value.clone_into(out);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// `make_canonical_transaction_id`: `txc-<now_ms>-<sequence>`, both as 16
+/// hex digits; fails (clearing `out`) once the sequence is exhausted.
+fn make_canonical_transaction_id(out: &mut String, now_ms: u64) -> bool {
+    match CANONICAL_SEQUENCE.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |sequence| {
+        sequence.checked_add(1)
+    }) {
+        Ok(sequence) => {
+            *out = format!("txc-{now_ms:016x}-{sequence:016x}");
+            true
+        }
+        Err(_) => {
+            out.clear();
+            false
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -455,6 +1540,486 @@ mod tests {
         Phase::ResponseBody,
         Phase::Logging,
     ];
+
+    fn admitted(profile: Option<&Profile<'_>>, mode: Mode) -> Contract {
+        let mut contract = Contract::default();
+        assert_eq!(
+            contract.init(profile, Some("tx-1"), Some("nginx"), Some("h1"), mode, 1000),
+            Transition::Ok
+        );
+        contract
+    }
+
+    fn run_phase(contract: &mut Contract, phase: Phase, now: u64) {
+        assert_eq!(
+            contract.begin_phase(phase, now),
+            Transition::Ok,
+            "{phase:?}"
+        );
+        assert_eq!(
+            contract.complete_phase(phase, now + 1),
+            Transition::Ok,
+            "{phase:?}"
+        );
+    }
+
+    #[test]
+    fn init_admits_and_defaults() {
+        let contract = admitted(None, Mode::Strict);
+        assert_eq!(contract.transaction_id, "tx-1");
+        assert_eq!(
+            (contract.connector_id.as_str(), contract.host_id.as_str()),
+            ("nginx", "h1")
+        );
+        assert!(contract
+            .canonical_transaction_id
+            .starts_with("txc-00000000000003e8-"));
+        assert_eq!(contract.canonical_transaction_id.len(), 37);
+        assert_eq!(contract.status, ContractStatus::New);
+        assert_eq!(contract.active_phase, None);
+        assert!(!contract.is_terminal());
+
+        let mut contract = Contract::default();
+        assert_eq!(
+            contract.init(None, Some("t"), None, Some(""), Mode::Safe, 5),
+            Transition::Ok
+        );
+        assert_eq!(
+            (contract.connector_id.as_str(), contract.host_id.as_str()),
+            ("common", "common")
+        );
+        let profile = Profile {
+            profile_id: 3,
+            connector_id: Some("envoy"),
+            host_adapter_id: None,
+            ..Profile::default()
+        };
+        assert_eq!(
+            contract.init(Some(&profile), Some("t"), None, Some("h"), Mode::Safe, 5),
+            Transition::Ok
+        );
+        assert_eq!(
+            (contract.connector_id.as_str(), contract.host_id.as_str()),
+            ("envoy", "h")
+        );
+        // A profile without a host adapter id and no host id: not admitted.
+        assert_eq!(
+            contract.init(Some(&profile), Some("t"), None, None, Mode::Safe, 5),
+            Transition::Invalid
+        );
+        assert_eq!(contract, Contract::default());
+    }
+
+    #[test]
+    fn init_rejects_bad_ids() {
+        let long_connector = "c".repeat(CONNECTOR_ID_SIZE);
+        let cases: [(Option<&str>, Option<&str>); 5] = [
+            (None, None),
+            (Some(""), None),
+            (Some(" tx"), None),
+            (Some("tx\0"), None),
+            (Some("tx"), Some(long_connector.as_str())),
+        ];
+        for (id, connector) in cases {
+            let mut contract = admitted(None, Mode::Safe);
+            assert_eq!(
+                contract.init(None, id, connector, None, Mode::Safe, 9),
+                Transition::Invalid,
+                "{id:?}"
+            );
+            assert_eq!(contract, Contract::default());
+            assert_eq!(contract.begin_phase(PHASE_P1, 10), Transition::Invalid);
+            assert_eq!(contract.cleanup(10), Transition::Invalid);
+        }
+    }
+
+    #[test]
+    fn full_lifecycle() {
+        let mut contract = admitted(None, Mode::Safe);
+        for (index, phase) in [PHASE_P1, PHASE_P2, PHASE_P3, PHASE_P4]
+            .into_iter()
+            .enumerate()
+        {
+            run_phase(&mut contract, phase, 2000 + 10 * index as u64);
+        }
+        assert_eq!(contract.status, ContractStatus::Completed);
+        assert_eq!(contract.completed_phase_mask, PHASE_MASK_ALL);
+        assert_eq!(contract.finish(3000), Transition::Ok);
+        assert!(contract.is_terminal());
+        assert_eq!(contract.cleanup(3001), Transition::Ok);
+        assert_eq!(contract.status, ContractStatus::Cleaned);
+        assert_eq!(contract.cleanup(3002), Transition::AfterCleanup);
+        assert_eq!(
+            contract.begin_phase(PHASE_P1, 3003),
+            Transition::AfterCleanup
+        );
+    }
+
+    #[test]
+    fn phase_order_is_strict() {
+        let mut contract = admitted(None, Mode::Safe);
+        assert_eq!(contract.begin_phase(PHASE_P2, 1), Transition::SkippedPhase);
+        assert_eq!(contract.complete_phase(PHASE_P1, 1), Transition::LatePhase);
+        assert_eq!(contract.begin_phase(Phase::Logging, 1), Transition::Invalid);
+        assert_eq!(contract.begin_phase(PHASE_P1, 1), Transition::Ok);
+        assert_eq!(contract.begin_phase(PHASE_P2, 1), Transition::PhaseActive);
+        assert_eq!(
+            contract.complete_phase(PHASE_P2, 1),
+            Transition::PhaseActive
+        );
+        assert_eq!(contract.complete_phase(PHASE_P1, 1), Transition::Ok);
+        assert_eq!(
+            contract.begin_phase(PHASE_P1, 1),
+            Transition::DuplicatePhase
+        );
+        assert_eq!(
+            contract.complete_phase(PHASE_P1, 1),
+            Transition::DuplicatePhase
+        );
+        // Timestamps never move backwards.
+        assert_eq!(contract.phase_started_at_ms, 1000);
+        assert_eq!(contract.completed_at_ms, 1000);
+    }
+
+    #[test]
+    fn routes_and_companion_handoff() {
+        let profile = Profile {
+            profile_id: 2,
+            connector_id: Some("haproxy"),
+            host_adapter_id: Some("spoa"),
+            direct_phase_mask: PHASE_MASK_P1 | PHASE_MASK_P2,
+            companion_phase_mask: PHASE_MASK_P3 | PHASE_MASK_P4,
+            ..Profile::default()
+        };
+        let mut contract = admitted(Some(&profile), Mode::Safe);
+        assert_eq!(
+            contract.begin_companion_phase(PHASE_P1, 1),
+            Transition::UnsupportedPhase
+        );
+        run_phase(&mut contract, PHASE_P1, 1);
+        assert_eq!(contract.handoff_response_companion(2), Transition::Invalid);
+        run_phase(&mut contract, PHASE_P2, 3);
+        assert_eq!(
+            contract.begin_phase(PHASE_P3, 5),
+            Transition::UnsupportedPhase
+        );
+        assert_eq!(contract.claim_response_companion(5), Transition::Invalid);
+        assert_eq!(contract.handoff_response_companion(5), Transition::Ok);
+        assert_eq!(contract.status, ContractStatus::HandedOff);
+        assert!(contract.is_terminal());
+        assert_eq!(
+            contract.begin_companion_phase(PHASE_P3, 6),
+            Transition::AfterTerminal
+        );
+        assert_eq!(contract.claim_response_companion(6), Transition::Ok);
+        assert_eq!(contract.claim_response_companion(6), Transition::Invalid);
+        assert_eq!(contract.begin_companion_phase(PHASE_P3, 7), Transition::Ok);
+        assert_eq!(contract.complete_phase(PHASE_P3, 8), Transition::Ok);
+        assert_eq!(contract.begin_companion_phase(PHASE_P4, 9), Transition::Ok);
+        assert_eq!(contract.complete_phase(PHASE_P4, 10), Transition::Ok);
+        assert_eq!(contract.finish(11), Transition::Ok);
+    }
+
+    #[test]
+    fn handoff_can_still_fail_and_finish_rejects_it() {
+        let profile = Profile {
+            profile_id: 2,
+            connector_id: Some("c"),
+            host_adapter_id: Some("h"),
+            direct_phase_mask: PHASE_MASK_P1 | PHASE_MASK_P2,
+            companion_phase_mask: PHASE_MASK_P3 | PHASE_MASK_P4,
+            ..Profile::default()
+        };
+        let mut contract = admitted(Some(&profile), Mode::Safe);
+        run_phase(&mut contract, PHASE_P1, 1);
+        run_phase(&mut contract, PHASE_P2, 3);
+        assert_eq!(contract.handoff_response_companion(5), Transition::Ok);
+        assert_eq!(contract.finish(6), Transition::SkippedPhase);
+        assert_eq!(contract.status, ContractStatus::Terminal);
+        assert_eq!(contract.error_class, ErrorClass::Protocol);
+        assert_eq!(contract.action, DecisionAction::Deny);
+    }
+
+    #[test]
+    fn body_accounting() {
+        let mut contract = admitted(None, Mode::Safe);
+        assert!(!contract.can_append_body(false));
+        assert_eq!(contract.record_body(false, 1), Transition::LatePhase);
+        run_phase(&mut contract, PHASE_P1, 1);
+        assert!(contract.can_append_body(false));
+        assert!(!contract.can_append_body(true));
+        assert_eq!(contract.begin_phase(PHASE_P2, 2), Transition::Ok);
+        assert_eq!(contract.record_body(true, 1), Transition::PhaseActive);
+        assert_eq!(contract.record_body(false, 7), Transition::Ok);
+        assert_eq!(contract.record_body(false, usize::MAX), Transition::Invalid);
+        assert_eq!(contract.status, ContractStatus::Terminal);
+        assert_eq!(contract.error_class, ErrorClass::Connector);
+        assert_eq!(contract.request_body_bytes, 7);
+        assert_eq!(contract.record_body(false, 1), Transition::AfterTerminal);
+
+        let mut contract = admitted(None, Mode::Safe);
+        run_phase(&mut contract, PHASE_P1, 1);
+        run_phase(&mut contract, PHASE_P2, 1);
+        run_phase(&mut contract, PHASE_P3, 1);
+        assert_eq!(contract.begin_phase(PHASE_P4, 1), Transition::Ok);
+        assert_eq!(contract.record_body(true, usize::MAX), Transition::Ok);
+        assert_eq!(contract.record_body(true, usize::MAX), Transition::Ok);
+        assert_eq!(contract.response_body_bytes, u64::MAX);
+    }
+
+    #[test]
+    fn response_commitment() {
+        let mut contract = admitted(None, Mode::Safe);
+        assert_eq!(
+            contract.set_response_committed(true),
+            Transition::SkippedPhase
+        );
+        assert_eq!(contract.set_response_committed(false), Transition::Ok);
+        run_phase(&mut contract, PHASE_P1, 1);
+        run_phase(&mut contract, PHASE_P2, 1);
+        assert_eq!(
+            contract.set_response_committed(true),
+            Transition::SkippedPhase
+        );
+        run_phase(&mut contract, PHASE_P3, 1);
+        assert_eq!(contract.set_response_committed(true), Transition::Ok);
+        assert_eq!(contract.set_response_committed(false), Transition::Invalid);
+        assert!(contract.response_committed);
+    }
+
+    #[test]
+    fn metadata_limits_and_partial_writes() {
+        let mut contract = admitted(None, Mode::Safe);
+        assert_eq!(
+            contract.record_request_metadata(Some("GET"), Some("/"), None, 3, 40),
+            Transition::Ok
+        );
+        let long_uri = "u".repeat(URI_SIZE);
+        // As in C: the method is replaced before the URI fails.
+        assert_eq!(
+            contract.record_request_metadata(Some("POST"), Some(&long_uri), None, 3, 40),
+            Transition::Invalid
+        );
+        assert_eq!(
+            (
+                contract.request_method.as_str(),
+                contract.request_uri.as_str()
+            ),
+            ("POST", "")
+        );
+        assert!(!contract.is_terminal());
+        assert_eq!(
+            contract.record_response_metadata(99, None, 0, 0),
+            Transition::Invalid
+        );
+        assert_eq!(
+            contract.record_response_metadata(200, Some("text/html"), 1, 10),
+            Transition::Ok
+        );
+        assert_eq!(
+            contract.record_request_metadata(Some("GET"), Some("/"), None, MAX_HEADER_COUNT + 1, 0),
+            Transition::Invalid
+        );
+        assert_eq!(contract.status, ContractStatus::Terminal);
+        assert_eq!(contract.error_class, ErrorClass::Protocol);
+        assert_eq!(
+            contract.record_response_metadata(200, None, 0, 0),
+            Transition::Invalid
+        );
+    }
+
+    #[test]
+    fn rule_decisions() {
+        let mut contract = admitted(None, Mode::Safe);
+        run_phase(&mut contract, PHASE_P1, 1);
+        assert_eq!(
+            contract.record_decision(DecisionKind::LogOnly, Some("900"), 2),
+            Transition::Ok
+        );
+        assert_eq!(contract.status, ContractStatus::WaitingForNextPhase);
+        assert_eq!(contract.rule_id, "900");
+        assert_eq!(
+            contract.record_decision(DecisionKind::Block, Some("942100"), 3),
+            Transition::Ok
+        );
+        assert_eq!(
+            (contract.status, contract.action),
+            (ContractStatus::Terminal, DecisionAction::Deny)
+        );
+        assert_eq!(
+            contract.record_decision(DecisionKind::Allow, None, 4),
+            Transition::AfterTerminal
+        );
+
+        for rule_id in [None, Some(""), Some("\0x"), Some("94\01")] {
+            let mut contract = admitted(None, Mode::Safe);
+            assert_eq!(contract.begin_phase(PHASE_P1, 1), Transition::Ok);
+            assert_eq!(
+                contract.record_decision(DecisionKind::Block, rule_id, 2),
+                Transition::Invalid,
+                "{rule_id:?}"
+            );
+            assert_eq!(
+                contract.engine_decision,
+                DecisionKind::InvalidEngineResponse
+            );
+            assert_eq!(contract.error_phase, Some(PHASE_P1));
+            assert_eq!(
+                (contract.status, contract.action),
+                (ContractStatus::Terminal, DecisionAction::Deny)
+            );
+        }
+    }
+
+    #[test]
+    fn enforce_depends_on_mode_and_commitment() {
+        let safe = admitted(None, Mode::Safe);
+        let strict = admitted(None, Mode::Strict);
+        let policy = |contract: Option<&Contract>| decision_policy(contract, DecisionKind::Enforce);
+        assert_eq!(policy(Some(&strict)).host_action, DecisionAction::Deny);
+        assert_eq!(policy(Some(&safe)).host_action, DecisionAction::LogOnly);
+        assert!(!policy(Some(&safe)).terminal);
+        assert_eq!(policy(None).event_type, "enforce_downgraded_log_only");
+        let mut committed = strict.clone();
+        committed.response_committed = true;
+        assert_eq!(
+            policy(Some(&committed)).host_action,
+            DecisionAction::LogOnly
+        );
+        assert!(policy(Some(&committed)).terminal);
+        committed.strict_post_commit_action = true;
+        assert_eq!(policy(Some(&committed)).host_action, DecisionAction::Deny);
+        assert_eq!(
+            decision_policy(Some(&committed), DecisionKind::EngineTimeout).fail_policy,
+            FailPolicy::StopIo
+        );
+        assert!(!decision_policy(None, DecisionKind::Allow).cleanup_required);
+    }
+
+    #[test]
+    fn failures() {
+        let mut contract = admitted(None, Mode::Safe);
+        assert_eq!(contract.fail(ErrorClass::None, 1), Transition::Invalid);
+        assert_eq!(contract.timeout(2), Transition::Ok);
+        assert_eq!(
+            (contract.engine_decision, contract.error_class),
+            (DecisionKind::EngineTimeout, ErrorClass::EngineTimeout)
+        );
+        assert_eq!(contract.cancel(false, 3), Transition::AfterTerminal);
+
+        // A terminal rule decision may be replaced by an explicit failure.
+        let mut contract = admitted(None, Mode::Safe);
+        run_phase(&mut contract, PHASE_P1, 1);
+        assert_eq!(
+            contract.record_decision(DecisionKind::Block, Some("1"), 3),
+            Transition::Ok
+        );
+        assert_eq!(contract.fail(ErrorClass::BodyLimit, 4), Transition::Invalid);
+        assert_eq!(contract.fail(ErrorClass::EventLimit, 4), Transition::Ok);
+        assert_eq!(
+            (contract.engine_decision, contract.error_class),
+            (DecisionKind::ConnectorError, ErrorClass::EventLimit)
+        );
+        assert!(contract.rule_id.is_empty());
+        assert_eq!(contract.fail(ErrorClass::Protocol, 5), Transition::Invalid);
+
+        let mut contract = admitted(None, Mode::Safe);
+        assert_eq!(contract.begin_phase(PHASE_P1, 1), Transition::Ok);
+        assert_eq!(contract.fail(ErrorClass::BodyLimit, 2), Transition::Ok);
+        assert_eq!(
+            (contract.engine_decision, contract.action),
+            (DecisionKind::Block, DecisionAction::Deny)
+        );
+        assert_eq!(contract.error_phase, Some(PHASE_P1));
+    }
+
+    #[test]
+    fn request_authorization_and_supersede() {
+        let scope = Profile {
+            profile_id: 4,
+            connector_id: Some("auth"),
+            host_adapter_id: Some("h"),
+            direct_phase_mask: PHASE_MASK_P1 | PHASE_MASK_P2,
+            ..Profile::default()
+        };
+        let mut contract = admitted(Some(&scope), Mode::Safe);
+        run_phase(&mut contract, PHASE_P1, 1);
+        assert_eq!(
+            contract.finish_request_authorization(2),
+            Transition::SkippedPhase
+        );
+        assert_eq!(contract.error_class, ErrorClass::PhaseSequence);
+
+        let mut contract = admitted(Some(&scope), Mode::Safe);
+        run_phase(&mut contract, PHASE_P1, 1);
+        run_phase(&mut contract, PHASE_P2, 3);
+        assert_eq!(contract.finish_request_authorization(5), Transition::Ok);
+        assert_eq!(contract.cleanup(6), Transition::Ok);
+
+        let mut contract = admitted(None, Mode::Safe);
+        assert_eq!(
+            contract.finish_request_authorization(5),
+            Transition::SkippedPhase
+        );
+        assert_eq!(contract.error_class, ErrorClass::Protocol);
+
+        let all = Profile {
+            direct_phase_mask: PHASE_MASK_ALL,
+            ..scope
+        };
+        let mut contract = admitted(Some(&all), Mode::Safe);
+        assert_eq!(contract.supersede_response(1), Transition::Invalid);
+        run_phase(&mut contract, PHASE_P1, 1);
+        run_phase(&mut contract, PHASE_P2, 3);
+        assert_eq!(contract.supersede_response(5), Transition::Ok);
+        assert_eq!(
+            (contract.status, contract.engine_decision),
+            (ContractStatus::Terminal, DecisionKind::Allow)
+        );
+        assert_eq!(contract.cleanup(6), Transition::Ok);
+    }
+
+    #[test]
+    fn premature_cleanup_is_a_failure() {
+        let mut contract = admitted(None, Mode::Strict);
+        run_phase(&mut contract, PHASE_P1, 1);
+        assert_eq!(contract.cleanup(5), Transition::PrematureCleanup);
+        assert_eq!(contract.status, ContractStatus::Cleaned);
+        assert_eq!(contract.error_class, ErrorClass::CleanupIncomplete);
+        assert_eq!(contract.engine_decision, DecisionKind::ConnectorError);
+        assert!(contract.cleanup_started && contract.cleanup_complete);
+    }
+
+    #[test]
+    fn zero_timestamps_use_the_fallback_clock() {
+        let mut contract = Contract::default();
+        assert_eq!(
+            contract.init(None, Some("t"), None, None, Mode::Safe, 0),
+            Transition::Ok
+        );
+        assert!(contract.created_at_ms > 0);
+        let created = contract.created_at_ms;
+        assert_eq!(contract.begin_phase(PHASE_P1, 0), Transition::Ok);
+        assert!(contract.phase_started_at_ms >= created);
+        assert_eq!(contract.complete_phase(PHASE_P1, 1), Transition::Ok);
+        assert!(contract.completed_at_ms >= contract.phase_started_at_ms);
+        assert!(clock_now_ms() >= 1);
+    }
+
+    #[test]
+    fn text_values_with_nul_are_rejected() {
+        let mut contract = admitted(None, Mode::Safe);
+        assert_eq!(
+            contract.record_request_metadata(Some("GET"), Some("/a\0b"), None, 0, 0),
+            Transition::Invalid
+        );
+        assert_eq!(contract.request_uri, "");
+        let mut contract = Contract::default();
+        assert_eq!(
+            contract.init(None, Some("t"), Some("a\0b"), None, Mode::Safe, 1),
+            Transition::Invalid
+        );
+    }
 
     #[test]
     fn bounds_match_c() {
