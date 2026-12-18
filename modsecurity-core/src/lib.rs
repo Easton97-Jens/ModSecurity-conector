@@ -13,6 +13,7 @@
 #![deny(clippy::all)]
 #![warn(missing_docs)]
 
+pub mod adapter_metadata;
 pub mod artifact_layout;
 pub mod block_statuses;
 pub mod blocking;
@@ -20,8 +21,10 @@ pub mod body_policy;
 pub mod build_contract;
 pub mod capabilities;
 pub mod capability_matrix;
+pub mod config;
 pub mod config_parser;
 pub mod crs;
+pub mod directive_adapter;
 pub mod directive_spec;
 pub mod directives;
 pub mod error;
@@ -33,8 +36,13 @@ pub mod limits;
 pub mod log_sanitize;
 pub mod options;
 pub mod origin;
+pub mod origin_governance;
 pub mod path_policy;
 pub mod phase;
 pub mod redaction;
+pub mod rule_error;
+pub mod rule_load_stats;
+pub mod rule_merge;
+pub mod runtime_paths;
 pub mod status;
 pub mod transaction_id;
