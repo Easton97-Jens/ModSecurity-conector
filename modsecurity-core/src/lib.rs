@@ -23,6 +23,7 @@ pub mod capabilities;
 pub mod capability_matrix;
 pub mod config;
 pub mod config_parser;
+pub mod connector_manifest;
 pub mod crs;
 pub mod directive_adapter;
 pub mod directive_spec;
@@ -44,5 +45,9 @@ pub mod rule_error;
 pub mod rule_load_stats;
 pub mod rule_merge;
 pub mod runtime_paths;
+pub mod runtime_report;
 pub mod status;
 pub mod transaction_id;
+
+/// C buffer helpers shared by the ported writers (not a C module).
+mod cbuf;
