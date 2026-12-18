@@ -50,13 +50,13 @@ fn name_equal_n(left: &[u8], right: &str) -> bool {
 
 /// `msconnector_header_name_is`.
 #[must_use]
-pub fn header_name_is(name: &[u8], expected: &str) -> bool {
+pub fn name_is(name: &[u8], expected: &str) -> bool {
     name_equal_n(name, expected)
 }
 
 /// `msconnector_header_name_equals`.
 #[must_use]
-pub fn header_name_equals(header: &Header, name: &str) -> bool {
+pub fn name_equals(header: &Header, name: &str) -> bool {
     name_equal_n(header.name, name)
 }
 
@@ -64,9 +64,7 @@ pub fn header_name_equals(header: &Header, name: &str) -> bool {
 /// with the given name (case-insensitive).
 #[must_use]
 pub fn find_first<'a>(headers: &'a [Header<'a>], name: &str) -> Option<&'a Header<'a>> {
-    headers
-        .iter()
-        .find(|header| header_name_equals(header, name))
+    headers.iter().find(|header| name_equals(header, name))
 }
 
 /// `msconnector_headers_find_last`.
@@ -75,7 +73,7 @@ pub fn find_last<'a>(headers: &'a [Header<'a>], name: &str) -> Option<&'a Header
     headers
         .iter()
         .rev()
-        .find(|header| header_name_equals(header, name))
+        .find(|header| name_equals(header, name))
 }
 
 /// `msconnector_headers_count_name`.
@@ -83,7 +81,7 @@ pub fn find_last<'a>(headers: &'a [Header<'a>], name: &str) -> Option<&'a Header
 pub fn count_name(headers: &[Header], name: &str) -> usize {
     headers
         .iter()
-        .filter(|header| header_name_equals(header, name))
+        .filter(|header| name_equals(header, name))
         .count()
 }
 
@@ -161,19 +159,19 @@ pub fn copy_value(headers: &[Header], name: &str, dst: &mut [u8]) -> CopyOutcome
 /// `msconnector_header_is_set_cookie_name`.
 #[must_use]
 pub fn is_set_cookie_name(name: &[u8]) -> bool {
-    header_name_is(name, "set-cookie")
+    name_is(name, "set-cookie")
 }
 
 /// `msconnector_header_is_cookie_name`.
 #[must_use]
 pub fn is_cookie_name(name: &[u8]) -> bool {
-    header_name_is(name, "cookie")
+    name_is(name, "cookie")
 }
 
 /// `msconnector_header_is_content_length_name`.
 #[must_use]
 pub fn is_content_length_name(name: &[u8]) -> bool {
-    header_name_is(name, "content-length")
+    name_is(name, "content-length")
 }
 
 /// `msconnector_header_value_can_be_combined`.
@@ -185,7 +183,7 @@ pub fn value_can_be_combined(name: &[u8]) -> bool {
     if is_set_cookie_name(name)
         || is_cookie_name(name)
         || is_content_length_name(name)
-        || header_name_is(name, "host")
+        || name_is(name, "host")
     {
         return false;
     }
@@ -341,11 +339,11 @@ mod tests {
 
     #[test]
     fn name_matching_is_case_insensitive() {
-        assert!(header_name_is(b"Content-Length", "content-length"));
-        assert!(header_name_is(b"CONTENT-LENGTH", "content-length"));
-        assert!(!header_name_is(b"content-lengthx", "content-length"));
-        assert!(!header_name_is(b"content", "content-length"));
-        assert!(header_name_equals(&header("HOST", None), "host"));
+        assert!(name_is(b"Content-Length", "content-length"));
+        assert!(name_is(b"CONTENT-LENGTH", "content-length"));
+        assert!(!name_is(b"content-lengthx", "content-length"));
+        assert!(!name_is(b"content", "content-length"));
+        assert!(name_equals(&header("HOST", None), "host"));
     }
 
     #[test]

@@ -9,7 +9,7 @@
 
 use std::io::Write;
 
-/// Outcome of [`sanitize_log_message`] and [`redact_body_snippet`],
+/// Outcome of [`sanitize_message`] and [`redact_body_snippet`],
 /// mirroring the C return value and the `truncated` out flag.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SanitizeOutcome {
@@ -40,7 +40,7 @@ const fn sanitized_char(value: u8) -> u8 {
 ///   `truncated`, and the returned length is always the source length;
 /// - the NUL terminator follows the stored bytes.
 #[must_use]
-pub fn sanitize_log_message(src: Option<&[u8]>, dst: &mut [u8]) -> SanitizeOutcome {
+pub fn sanitize_message(src: Option<&[u8]>, dst: &mut [u8]) -> SanitizeOutcome {
     let mut truncated = false;
     if let Some(first) = dst.first_mut() {
         *first = 0;
@@ -125,7 +125,7 @@ mod tests {
     #[test]
     fn control_bytes_become_spaces() {
         let mut dst = [b'Z'; 16];
-        let outcome = sanitize_log_message(Some(b"a\x01b\n\x7f\x80\xffc"), &mut dst);
+        let outcome = sanitize_message(Some(b"a\x01b\n\x7f\x80\xffc"), &mut dst);
         assert_eq!(
             outcome,
             SanitizeOutcome {
@@ -141,7 +141,7 @@ mod tests {
     fn every_byte_maps_like_c() {
         for byte in 0..=u8::MAX {
             let mut dst = [b'Z'; 2];
-            let outcome = sanitize_log_message(Some(&[byte]), &mut dst);
+            let outcome = sanitize_message(Some(&[byte]), &mut dst);
             assert_eq!(outcome.length, 1);
             assert!(!outcome.truncated);
             let expected = if byte < 0x20 || byte == 0x7f {
@@ -156,7 +156,7 @@ mod tests {
     #[test]
     fn truncation_counts_every_source_byte() {
         let mut dst = [b'Z'; 4];
-        let outcome = sanitize_log_message(Some(b"abcdef"), &mut dst);
+        let outcome = sanitize_message(Some(b"abcdef"), &mut dst);
         assert_eq!(
             outcome,
             SanitizeOutcome {
@@ -167,12 +167,12 @@ mod tests {
         assert_eq!(&dst, b"abc\0");
 
         let mut exact = [b'Z'; 4];
-        let outcome = sanitize_log_message(Some(b"abc"), &mut exact);
+        let outcome = sanitize_message(Some(b"abc"), &mut exact);
         assert!(!outcome.truncated);
         assert_eq!(&exact, b"abc\0");
 
         let mut empty: [u8; 0] = [];
-        let outcome = sanitize_log_message(Some(b"abc"), &mut empty);
+        let outcome = sanitize_message(Some(b"abc"), &mut empty);
         assert_eq!(
             outcome,
             SanitizeOutcome {
@@ -181,7 +181,7 @@ mod tests {
             }
         );
 
-        let outcome = sanitize_log_message(Some(b""), &mut empty);
+        let outcome = sanitize_message(Some(b""), &mut empty);
         assert_eq!(
             outcome,
             SanitizeOutcome {
@@ -194,7 +194,7 @@ mod tests {
     #[test]
     fn null_source_leaves_an_empty_string() {
         let mut dst = *b"ZZZ";
-        let outcome = sanitize_log_message(None, &mut dst);
+        let outcome = sanitize_message(None, &mut dst);
         assert_eq!(
             outcome,
             SanitizeOutcome {

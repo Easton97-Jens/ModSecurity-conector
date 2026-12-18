@@ -164,7 +164,7 @@ fn validate_mode(mode: CrsMode, cfg: &CrsConfig<'_>) -> Result<(), &'static str>
 ///
 /// C truncates the message to the caller's buffer; that is the adapter's
 /// job here.
-pub fn config_validate(cfg: Option<&CrsConfig<'_>>) -> Result<(), &'static str> {
+pub fn validate(cfg: Option<&CrsConfig<'_>>) -> Result<(), &'static str> {
     let cfg = cfg.ok_or(MISSING_CONFIG)?;
     validate_mode(cfg.mode, cfg)
 }
@@ -173,8 +173,8 @@ pub fn config_validate(cfg: Option<&CrsConfig<'_>>) -> Result<(), &'static str> 
 /// `raw_mode`, which [`CrsMode`] may not be able to express; `cfg.mode` is
 /// ignored. The C check order is kept: `"missing config"` first, then
 /// `"invalid mode"` for a value outside the C enum, then the checks of
-/// [`config_validate`].
-pub fn config_validate_raw(cfg: Option<&CrsConfig<'_>>, raw_mode: i32) -> Result<(), &'static str> {
+/// [`validate`].
+pub fn validate_raw(cfg: Option<&CrsConfig<'_>>, raw_mode: i32) -> Result<(), &'static str> {
     let cfg = cfg.ok_or(MISSING_CONFIG)?;
     let mode = CrsMode::from_raw(raw_mode).ok_or(INVALID_MODE)?;
     validate_mode(mode, cfg)
@@ -218,27 +218,24 @@ mod tests {
         let cfg = CrsConfig::new();
         assert_eq!(cfg, config(CrsMode::Disabled, None, None, None, false));
         assert_eq!(CrsConfig::default(), cfg);
-        assert_eq!(config_validate(Some(&cfg)), Ok(()));
+        assert_eq!(validate(Some(&cfg)), Ok(()));
     }
 
     #[test]
     fn missing_config_and_invalid_mode() {
-        assert_eq!(config_validate(None), Err("missing config"));
-        assert_eq!(config_validate_raw(None, 99), Err("missing config"));
+        assert_eq!(validate(None), Err("missing config"));
+        assert_eq!(validate_raw(None, 99), Err("missing config"));
         let cfg = CrsConfig::new();
-        assert_eq!(config_validate_raw(Some(&cfg), 4), Err("invalid mode"));
-        assert_eq!(config_validate_raw(Some(&cfg), -1), Err("invalid mode"));
-        assert_eq!(
-            config_validate_raw(Some(&cfg), i32::MIN),
-            Err("invalid mode")
-        );
+        assert_eq!(validate_raw(Some(&cfg), 4), Err("invalid mode"));
+        assert_eq!(validate_raw(Some(&cfg), -1), Err("invalid mode"));
+        assert_eq!(validate_raw(Some(&cfg), i32::MIN), Err("invalid mode"));
         // The raw mode replaces cfg.mode.
-        assert_eq!(config_validate_raw(Some(&cfg), 1), Err("missing crs path"));
+        assert_eq!(validate_raw(Some(&cfg), 1), Err("missing crs path"));
     }
 
     #[test]
     fn disabled_rejects_paths_but_tolerates_preamble() {
-        let ok = |cfg: CrsConfig<'_>| config_validate(Some(&cfg));
+        let ok = |cfg: CrsConfig<'_>| validate(Some(&cfg));
         assert_eq!(
             ok(config(CrsMode::Disabled, Some(""), Some(""), None, false)),
             Ok(())
@@ -277,7 +274,7 @@ mod tests {
     fn path_modes_need_a_setup_path_or_rules_dir() {
         for mode in [CrsMode::ExternalPath, CrsMode::BundledPath] {
             let check = |setup, rules, preamble, include| {
-                config_validate(Some(&config(mode, setup, rules, preamble, include)))
+                validate(Some(&config(mode, setup, rules, preamble, include)))
             };
             assert_eq!(check(None, None, None, false), Err("missing crs path"));
             assert_eq!(
@@ -295,7 +292,7 @@ mod tests {
     #[test]
     fn fixture_mode_needs_any_rule_source() {
         let check = |setup, rules, preamble| {
-            config_validate(Some(&config(
+            validate(Some(&config(
                 CrsMode::TestFixture,
                 setup,
                 rules,
@@ -313,7 +310,7 @@ mod tests {
         assert_eq!(check(None, Some("/r"), None), Ok(()));
         // The recommended setup is not a rule source.
         assert_eq!(
-            config_validate(Some(&config(CrsMode::TestFixture, None, None, None, true))),
+            validate(Some(&config(CrsMode::TestFixture, None, None, None, true))),
             Err("missing fixture rules")
         );
     }
@@ -322,7 +319,7 @@ mod tests {
     fn leading_nul_fails_closed() {
         // Required values: a leading NUL is empty, as in C.
         assert_eq!(
-            config_validate(Some(&config(
+            validate(Some(&config(
                 CrsMode::ExternalPath,
                 Some("\0x"),
                 None,
@@ -332,7 +329,7 @@ mod tests {
             Err("missing crs path")
         );
         assert_eq!(
-            config_validate(Some(&config(
+            validate(Some(&config(
                 CrsMode::TestFixture,
                 None,
                 None,
@@ -343,7 +340,7 @@ mod tests {
         );
         // Forbidden values: intended deviation, C accepts this as empty.
         assert_eq!(
-            config_validate(Some(&config(
+            validate(Some(&config(
                 CrsMode::Disabled,
                 Some("\0x"),
                 None,
@@ -353,7 +350,7 @@ mod tests {
             Err("disabled has paths")
         );
         assert_eq!(
-            config_validate(Some(&config(
+            validate(Some(&config(
                 CrsMode::Disabled,
                 None,
                 Some("\0"),
@@ -364,7 +361,7 @@ mod tests {
         );
         // A later NUL leaves the value non-empty in C and Rust.
         assert_eq!(
-            config_validate(Some(&config(
+            validate(Some(&config(
                 CrsMode::BundledPath,
                 Some("/s\0x"),
                 None,

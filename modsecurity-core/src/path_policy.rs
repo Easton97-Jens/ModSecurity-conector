@@ -10,6 +10,12 @@
 //! example `"\0abc"` is empty and `"logs\0/../x"` has no parent reference.
 //! Character classes are the C-locale ones (ASCII only).
 //!
+//! Crate NUL policy: most modules reject an interior NUL where C would stop
+//! at it. These predicates keep the C answer on purpose, because they only
+//! classify a path; a path that contains a NUL can never be used: the file
+//! system (`std::fs`) and every C boundary (`CString::new`) refuse it.
+//! Callers that build or open paths therefore fail closed at that boundary.
+//!
 //! Adapter note: the functions take `&str`. A C path that is not valid UTF-8
 //! can be converted with `String::from_utf8_lossy` without changing any
 //! result, because a replacement character is never a separator, a `.`, a

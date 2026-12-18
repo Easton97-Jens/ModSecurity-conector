@@ -14,7 +14,7 @@
 //! `_raw` functions therefore take `u32`; a caller that holds a 64-bit word
 //! makes the C truncation explicit with `as u32`.
 //!
-//! Intended deviation from C: [`capability_from_name`] compares a name in
+//! Intended deviation from C: [`from_name`] compares a name in
 //! full. C stops at the first NUL byte (`strcmp`), so `"rule-reload\0x"`
 //! maps to the rule-reload flag in C but to [`CapabilityFlag::None`] here.
 //! Failing closed on such input is the crate-wide policy (see `headers` and
@@ -147,28 +147,28 @@ pub struct Capabilities<'a> {
 /// is present and shares a bit with `flag`. [`CapabilityFlag::None`] is
 /// never set.
 #[must_use]
-pub fn capabilities_has(capabilities: Option<&Capabilities<'_>>, flag: CapabilityFlag) -> bool {
+pub fn has(capabilities: Option<&Capabilities<'_>>, flag: CapabilityFlag) -> bool {
     capabilities.is_some_and(|capabilities| (capabilities.flags & flag as u64) != 0)
 }
 
 /// `msconnector_capabilities_has` over the raw C value. A combined `flag`
 /// is true when any of its bits is set, as in C.
 #[must_use]
-pub fn capabilities_has_raw(capabilities: Option<&Capabilities<'_>>, flag: u32) -> bool {
+pub fn has_raw(capabilities: Option<&Capabilities<'_>>, flag: u32) -> bool {
     capabilities.is_some_and(|capabilities| (capabilities.flags & u64::from(flag)) != 0)
 }
 
 /// `msconnector_capability_name`. Every [`CapabilityFlag`] has a name;
 /// [`CapabilityFlag::None`] is `"none"`.
 #[must_use]
-pub fn capability_name(flag: CapabilityFlag) -> &'static str {
-    capability_name_raw(flag as u32)
+pub fn name(flag: CapabilityFlag) -> &'static str {
+    name_raw(flag as u32)
 }
 
 /// `msconnector_capability_name` over the raw C value: a combined or
 /// unknown value is `"unknown"`, as in C.
 #[must_use]
-pub fn capability_name_raw(flag: u32) -> &'static str {
+pub fn name_raw(flag: u32) -> &'static str {
     CAPABILITY_NAMES
         .iter()
         .find(|(entry, _)| *entry as u64 == u64::from(flag))
@@ -180,7 +180,7 @@ pub fn capability_name_raw(flag: u32) -> &'static str {
 /// and case-sensitive; a name with a NUL byte never matches (see the module
 /// docs).
 #[must_use]
-pub fn capability_from_name(name: Option<&str>) -> CapabilityFlag {
+pub fn from_name(name: Option<&str>) -> CapabilityFlag {
     let Some(name) = name else {
         return CapabilityFlag::None;
     };
@@ -192,14 +192,14 @@ pub fn capability_from_name(name: Option<&str>) -> CapabilityFlag {
 
 /// `msconnector_capabilities_add`: `flags` with the bits of `flag` set.
 #[must_use]
-pub const fn capabilities_add(flags: CapabilityFlags, flag: CapabilityFlag) -> CapabilityFlags {
+pub const fn add(flags: CapabilityFlags, flag: CapabilityFlag) -> CapabilityFlags {
     flags | flag as u64
 }
 
 /// `msconnector_capabilities_add` over the raw C value: any bits of `flag`
 /// are set, combined or unknown ones included, as in C.
 #[must_use]
-pub const fn capabilities_add_raw(flags: CapabilityFlags, flag: u32) -> CapabilityFlags {
+pub const fn add_raw(flags: CapabilityFlags, flag: u32) -> CapabilityFlags {
     flags | flag as u64
 }
 
@@ -221,32 +221,32 @@ mod tests {
 
     #[test]
     fn names_match_c_table() {
-        assert_eq!(capability_name(CapabilityFlag::None), "none");
+        assert_eq!(name(CapabilityFlag::None), "none");
         assert_eq!(
-            capability_name(CapabilityFlag::ConnectionMetadata),
+            name(CapabilityFlag::ConnectionMetadata),
             "connection-metadata"
         );
-        assert_eq!(capability_name(CapabilityFlag::RuleReload), "rule-reload");
+        assert_eq!(name(CapabilityFlag::RuleReload), "rule-reload");
         assert_eq!(
-            capability_name(CapabilityFlag::Phase4PreCommitDeny),
+            name(CapabilityFlag::Phase4PreCommitDeny),
             "phase4-pre-commit-deny"
         );
         assert_eq!(
-            capability_name(CapabilityFlag::LateInterventionStatusMetadata),
+            name(CapabilityFlag::LateInterventionStatusMetadata),
             "late-intervention-status-metadata"
         );
-        for (flag, name) in CAPABILITY_NAMES {
-            assert_eq!(capability_name(flag), name);
+        for (flag, expected) in CAPABILITY_NAMES {
+            assert_eq!(name(flag), expected);
         }
     }
 
     #[test]
     fn raw_names_match_c() {
-        assert_eq!(capability_name_raw(0), "none");
-        assert_eq!(capability_name_raw(1 << 9), "rule-reload");
-        assert_eq!(capability_name_raw(1 << 18), "unknown");
-        assert_eq!(capability_name_raw(0b11), "unknown");
-        assert_eq!(capability_name_raw(u32::MAX), "unknown");
+        assert_eq!(name_raw(0), "none");
+        assert_eq!(name_raw(1 << 9), "rule-reload");
+        assert_eq!(name_raw(1 << 18), "unknown");
+        assert_eq!(name_raw(0b11), "unknown");
+        assert_eq!(name_raw(u32::MAX), "unknown");
     }
 
     #[test]
@@ -263,74 +263,47 @@ mod tests {
     #[test]
     fn from_name_matches_c() {
         for (flag, name) in CAPABILITY_NAMES {
-            assert_eq!(capability_from_name(Some(name)), flag);
+            assert_eq!(from_name(Some(name)), flag);
         }
-        assert_eq!(capability_from_name(None), CapabilityFlag::None);
-        assert_eq!(capability_from_name(Some("")), CapabilityFlag::None);
-        assert_eq!(capability_from_name(Some("unknown")), CapabilityFlag::None);
-        assert_eq!(
-            capability_from_name(Some("Rule-Reload")),
-            CapabilityFlag::None
-        );
-        assert_eq!(
-            capability_from_name(Some("rule-reload ")),
-            CapabilityFlag::None
-        );
+        assert_eq!(from_name(None), CapabilityFlag::None);
+        assert_eq!(from_name(Some("")), CapabilityFlag::None);
+        assert_eq!(from_name(Some("unknown")), CapabilityFlag::None);
+        assert_eq!(from_name(Some("Rule-Reload")), CapabilityFlag::None);
+        assert_eq!(from_name(Some("rule-reload ")), CapabilityFlag::None);
     }
 
     #[test]
     fn names_with_nul_never_match() {
         // Intended deviation: C stops at the first NUL and would match.
-        assert_eq!(
-            capability_from_name(Some("rule-reload\0x")),
-            CapabilityFlag::None
-        );
-        assert_eq!(
-            capability_from_name(Some("request-headers\0")),
-            CapabilityFlag::None
-        );
+        assert_eq!(from_name(Some("rule-reload\0x")), CapabilityFlag::None);
+        assert_eq!(from_name(Some("request-headers\0")), CapabilityFlag::None);
     }
 
     #[test]
     fn add_and_has_match_c() {
-        let flags = capabilities_add(0, CapabilityFlag::RequestHeaders);
-        let flags = capabilities_add(flags, CapabilityFlag::RuleReload);
+        let flags = add(0, CapabilityFlag::RequestHeaders);
+        let flags = add(flags, CapabilityFlag::RuleReload);
         assert_eq!(flags, (1 << 1) | (1 << 9));
-        assert_eq!(capabilities_add(flags, CapabilityFlag::None), flags);
-        assert_eq!(capabilities_add_raw(0, 0b101), 0b101);
-        assert_eq!(capabilities_add_raw(1 << 40, 1), (1 << 40) | 1);
+        assert_eq!(add(flags, CapabilityFlag::None), flags);
+        assert_eq!(add_raw(0, 0b101), 0b101);
+        assert_eq!(add_raw(1 << 40, 1), (1 << 40) | 1);
 
         let capabilities = Capabilities {
             flags,
             connector_name: Some("envoy"),
             ..Capabilities::default()
         };
-        assert!(capabilities_has(
-            Some(&capabilities),
-            CapabilityFlag::RequestHeaders
-        ));
-        assert!(capabilities_has(
-            Some(&capabilities),
-            CapabilityFlag::RuleReload
-        ));
-        assert!(!capabilities_has(
-            Some(&capabilities),
-            CapabilityFlag::ConfigReload
-        ));
-        assert!(!capabilities_has(Some(&capabilities), CapabilityFlag::None));
-        assert!(!capabilities_has(None, CapabilityFlag::RequestHeaders));
+        assert!(has(Some(&capabilities), CapabilityFlag::RequestHeaders));
+        assert!(has(Some(&capabilities), CapabilityFlag::RuleReload));
+        assert!(!has(Some(&capabilities), CapabilityFlag::ConfigReload));
+        assert!(!has(Some(&capabilities), CapabilityFlag::None));
+        assert!(!has(None, CapabilityFlag::RequestHeaders));
 
         // A combined raw flag is true when any of its bits is set.
-        assert!(capabilities_has_raw(
-            Some(&capabilities),
-            (1 << 1) | (1 << 10)
-        ));
-        assert!(!capabilities_has_raw(
-            Some(&capabilities),
-            (1 << 0) | (1 << 10)
-        ));
-        assert!(!capabilities_has_raw(Some(&capabilities), 0));
-        assert!(!capabilities_has_raw(None, u32::MAX));
+        assert!(has_raw(Some(&capabilities), (1 << 1) | (1 << 10)));
+        assert!(!has_raw(Some(&capabilities), (1 << 0) | (1 << 10)));
+        assert!(!has_raw(Some(&capabilities), 0));
+        assert!(!has_raw(None, u32::MAX));
     }
 
     #[test]
@@ -341,6 +314,6 @@ mod tests {
             flags: 1 << 40,
             ..Capabilities::default()
         };
-        assert!(!capabilities_has_raw(Some(&capabilities), u32::MAX));
+        assert!(!has_raw(Some(&capabilities), u32::MAX));
     }
 }

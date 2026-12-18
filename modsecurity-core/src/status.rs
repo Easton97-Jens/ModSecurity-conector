@@ -39,7 +39,7 @@ impl Status {
 /// [`Status::Blocked`], `"skipped"`/`"not_executable"` →
 /// [`Status::Unsupported`], anything else → [`Status::Error`].
 #[must_use]
-pub fn status_from_result(result_status: Option<&str>) -> Status {
+pub fn from_result(result_status: Option<&str>) -> Status {
     match result_status {
         None => Status::Error,
         Some("pass") => Status::Ok,
@@ -63,15 +63,12 @@ mod tests {
 
     #[test]
     fn result_mapping_matches_c() {
-        assert_eq!(status_from_result(None), Status::Error);
-        assert_eq!(status_from_result(Some("pass")), Status::Ok);
-        assert_eq!(status_from_result(Some("blocked")), Status::Blocked);
-        assert_eq!(status_from_result(Some("skipped")), Status::Unsupported);
-        assert_eq!(
-            status_from_result(Some("not_executable")),
-            Status::Unsupported
-        );
-        assert_eq!(status_from_result(Some("")), Status::Error);
-        assert_eq!(status_from_result(Some("PASS")), Status::Error);
+        assert_eq!(from_result(None), Status::Error);
+        assert_eq!(from_result(Some("pass")), Status::Ok);
+        assert_eq!(from_result(Some("blocked")), Status::Blocked);
+        assert_eq!(from_result(Some("skipped")), Status::Unsupported);
+        assert_eq!(from_result(Some("not_executable")), Status::Unsupported);
+        assert_eq!(from_result(Some("")), Status::Error);
+        assert_eq!(from_result(Some("PASS")), Status::Error);
     }
 }
