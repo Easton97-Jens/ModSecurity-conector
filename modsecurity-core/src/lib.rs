@@ -13,6 +13,8 @@
 #![deny(clippy::all)]
 #![warn(missing_docs)]
 
+pub mod adapter;
+pub mod adapter_contract;
 pub mod adapter_metadata;
 pub mod artifact_layout;
 pub mod block_statuses;
