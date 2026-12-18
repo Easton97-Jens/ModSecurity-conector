@@ -25,6 +25,8 @@ pub mod config;
 pub mod config_parser;
 pub mod connector_manifest;
 pub mod crs;
+pub mod decision;
+pub mod decision_action;
 pub mod directive_adapter;
 pub mod directive_spec;
 pub mod directives;
