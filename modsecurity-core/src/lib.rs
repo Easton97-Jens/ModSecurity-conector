@@ -72,6 +72,7 @@ pub mod rule_merge;
 pub mod runtime_paths;
 pub mod runtime_report;
 pub mod status;
+pub mod transaction_contract;
 pub mod transaction_id;
 
 /// C buffer helpers shared by the ported writers (not a C module).
