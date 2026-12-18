@@ -83,11 +83,14 @@ fn is_set(value: Option<&str>) -> bool {
     value.is_some_and(|value| !value.is_empty())
 }
 
-fn remote_pair_requested(config: &Config) -> bool {
+/// C `remote_pair_requested`: the key or the URL is set (also used by
+/// [`crate::rule_loader`]).
+pub(crate) fn remote_pair_requested(config: &Config) -> bool {
     is_set(config.rules_remote_key) || is_set(config.rules_remote_url)
 }
 
-fn remote_pair_complete(config: &Config) -> bool {
+/// C `remote_pair_complete`: both the key and the URL are set.
+pub(crate) fn remote_pair_complete(config: &Config) -> bool {
     is_set(config.rules_remote_key) && is_set(config.rules_remote_url)
 }
 
