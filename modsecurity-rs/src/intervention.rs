@@ -19,10 +19,32 @@ pub struct Intervention {
     pub pause: bool,
     /// The engine asked for a disruptive action (block/redirect).
     pub disruptive: bool,
-    /// Redirect target, when the engine requested one.
-    pub url: Option<String>,
-    /// Log data associated with the intervention.
-    pub log: Option<String>,
+    /// Redirect target, when the engine requested one, as the exact bytes
+    /// the engine produced (it may contain non-UTF-8 request data).
+    pub url: Option<Vec<u8>>,
+    /// Log data associated with the intervention, as the exact bytes the
+    /// engine produced.
+    pub log: Option<Vec<u8>>,
+}
+
+impl Intervention {
+    /// The redirect target as text, with invalid UTF-8 replaced. Use
+    /// [`Intervention::url`] when the exact bytes matter (a `Location`
+    /// header).
+    #[must_use]
+    pub fn url_lossy(&self) -> Option<String> {
+        self.url
+            .as_deref()
+            .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+    }
+
+    /// The log text, with invalid UTF-8 replaced.
+    #[must_use]
+    pub fn log_lossy(&self) -> Option<String> {
+        self.log
+            .as_deref()
+            .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+    }
 }
 
 impl Default for Intervention {

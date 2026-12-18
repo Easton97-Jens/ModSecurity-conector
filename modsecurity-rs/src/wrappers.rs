@@ -1,38 +1,56 @@
-//! Safe RAII wrappers around the libmodsecurity C API.
+//! Safe RAII wrappers around the libmodsecurity C API (v3.0.18).
 //!
 //! Every `unsafe` call of the selected backend is owned by this module.
-//! Handles are wrapped in types that are `!Send`/`!Sync` (the thread-safety
-//! semantics of the C objects are not established here) and release their C
+//! Handles are wrapped in types that are `!Send`/`!Sync` and release their C
 //! resources in `Drop`.
 //!
-//! ## Rule loading is process-global
+//! ## Process-wide engine state and locking
 //!
-//! libmodsecurity's rule parser keeps process-global state. Loading rules
-//! into two independent rule sets from two threads at the same time crashed
-//! the test process (SIGSEGV) and produced cross-talk parse errors. Every
-//! rules-set operation (create, load, merge, cleanup) therefore runs under
-//! one process-wide lock, so independent rule sets on different threads are
-//! sound. The lock covers only this crate's calls; another library in the
-//! same process that drives the parser directly is outside its reach.
+//! libModSecurity keeps process-wide state that is not tied to one object:
+//! - the rule parser: loading rules into two independent rule sets from two
+//!   threads at once crashed the test process (SIGSEGV);
+//! - the shared-files map (`SecDebugLog`, `SecAuditLog`): rule loading and
+//!   rule-set cleanup modify it while every transaction call reads it
+//!   without a lock (review reproduction: SIGSEGV within about a second);
+//! - `ModSecurity::~ModSecurity` (`msc_cleanup`) tears down the GeoIP
+//!   database of the `GeoLookup` singleton, libxml2 and curl for the whole
+//!   process.
+//!
+//! One process-wide reader-writer lock orders these calls. Engine creation
+//! and teardown and every rule-set operation (create, load, merge, cleanup)
+//! take the write side; every transaction call, including creation and
+//! cleanup, takes the read side. Transactions on different threads still run
+//! in parallel, but never while rules change or an engine is torn down. The
+//! lock covers this crate's calls only.
+//!
+//! Dropping an [`Engine`] still tears down the process-wide state above for
+//! every other engine: a rule set that uses `SecGeoLookupDb` stops matching
+//! `@geoLookup` once any engine is dropped. Create one engine per process
+//! and keep it for the lifetime of the process.
 
 use std::ffi::{CStr, CString};
 use std::marker::PhantomData;
 use std::os::raw::{c_char, c_int};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use crate::intervention::Intervention;
 use crate::{ffi, Error};
 
-/// Serializes every rules-set operation; see the module documentation.
-static RULES_LOCK: Mutex<()> = Mutex::new(());
+/// Orders process-wide libModSecurity state; see the module documentation.
+static ENGINE_STATE: RwLock<()> = RwLock::new(());
 
-/// The lock guards no data (`()`), so a poisoned lock carries no broken
-/// invariant: recover it instead of propagating the poison.
-fn rules_lock() -> MutexGuard<'static, ()> {
-    RULES_LOCK.lock().unwrap_or_else(PoisonError::into_inner)
+/// Write side: engine lifecycle and every rule-set operation. The lock
+/// guards no data (`()`), so a poisoned lock carries no broken invariant.
+fn exclusive() -> RwLockWriteGuard<'static, ()> {
+    ENGINE_STATE.write().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Run one rules-loading call under [`RULES_LOCK`].
+/// Read side: transaction calls and engine queries.
+fn shared() -> RwLockReadGuard<'static, ()> {
+    ENGINE_STATE.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Run one rules-loading call under the write lock.
 ///
 /// C convention (`rules_set.cc`): a negative return is an error and sets the
 /// error string; zero or more is the number of rules loaded, so a
@@ -41,7 +59,7 @@ fn rules_lock() -> MutexGuard<'static, ()> {
 fn load_rules(call: impl FnOnce(*mut *const c_char) -> c_int) -> Result<(), Error> {
     let mut error: *const c_char = std::ptr::null();
     let rc = {
-        let _guard = rules_lock();
+        let _guard = exclusive();
         call(&mut error)
     };
     if rc < 0 {
@@ -56,6 +74,9 @@ fn load_rules(call: impl FnOnce(*mut *const c_char) -> c_int) -> Result<(), Erro
 }
 
 /// Owned libmodsecurity engine instance (`msc_init`/`msc_cleanup`).
+///
+/// Dropping it tears down process-wide libModSecurity state (see the module
+/// documentation): keep one engine for the lifetime of the process.
 pub struct Engine {
     ptr: ffi::ModSecurityHandle,
     _not_send: PhantomData<*mut ffi::ModSecurity_t>,
@@ -67,7 +88,10 @@ impl Engine {
     /// # Errors
     /// [`Error::EngineInit`] when the C API returns a null handle.
     pub fn new() -> Result<Self, Error> {
-        let ptr = unsafe { ffi::msc_init() };
+        let ptr = {
+            let _guard = exclusive();
+            unsafe { ffi::msc_init() }
+        };
         if ptr.is_null() {
             return Err(Error::EngineInit);
         }
@@ -83,13 +107,16 @@ impl Engine {
     /// [`Error::InvalidInput`] when `connector` contains an interior NUL.
     pub fn set_connector_info(&self, connector: &str) -> Result<(), Error> {
         let info = cstring(connector)?;
+        let _guard = exclusive();
         unsafe { ffi::msc_set_connector_info(self.ptr, info.as_ptr()) };
         Ok(())
     }
 
-    /// Engine identification string (`msc_who_am_i`).
+    /// Engine identification string (`msc_who_am_i`), for example
+    /// `ModSecurity v3.0.18 (Linux)`.
     #[must_use]
     pub fn who_am_i(&self) -> Option<String> {
+        let _guard = shared();
         unsafe { owned_string(ffi::msc_who_am_i(self.ptr)) }
     }
 
@@ -98,6 +125,7 @@ impl Engine {
     /// The callback receives libmodsecurity-owned data pointers; it must only
     /// be registered while the engine lives and must not unwind.
     pub fn set_log_callback(&self, callback: Option<ffi::ModSecLogCb>) {
+        let _guard = exclusive();
         unsafe { ffi::msc_set_log_cb(self.ptr, callback) };
     }
 
@@ -110,6 +138,7 @@ impl Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
+        let _guard = exclusive();
         unsafe { ffi::msc_cleanup(self.ptr) };
     }
 }
@@ -133,7 +162,7 @@ impl RuleSet {
     /// [`Error::RulesSet`] when the C API returns a null handle.
     pub fn new() -> Result<Self, Error> {
         let ptr = {
-            let _guard = rules_lock();
+            let _guard = exclusive();
             unsafe { ffi::msc_create_rules_set() }
         };
         if ptr.is_null() {
@@ -152,7 +181,7 @@ impl RuleSet {
     ///
     /// # Errors
     /// [`Error::RulesSet`] with the library error message on failure,
-    /// [`Error::InvalidInput`] for a non-UTF-8-representable path.
+    /// [`Error::InvalidInput`] for a path with an interior NUL.
     pub fn add_file(&self, path: &str) -> Result<(), Error> {
         let path = cstring(path)?;
         load_rules(|error| unsafe { ffi::msc_rules_add_file(self.ptr, path.as_ptr(), error) })
@@ -169,21 +198,23 @@ impl RuleSet {
 
     /// Load rules from a remote URL (`msc_rules_add_remote`).
     ///
+    /// The key is required: the engine copies it into a `std::string`, so a
+    /// NULL key throws a C++ exception that would abort the process. An empty
+    /// key is passed through as an empty string. The connector's Common
+    /// policy rejects remote rules; this call exists for completeness.
+    ///
     /// # Errors
     /// [`Error::RulesSet`] with the library error message on failure.
-    pub fn add_remote(&self, key: Option<&str>, uri: &str) -> Result<(), Error> {
+    pub fn add_remote(&self, key: &str, uri: &str) -> Result<(), Error> {
+        let key = cstring(key)?;
         let uri = cstring(uri)?;
-        let key = match key {
-            Some(key) => Some(cstring(key)?),
-            None => None,
-        };
-        let key_ptr = key.as_ref().map_or(std::ptr::null(), |k| k.as_ptr());
         load_rules(|error| unsafe {
-            ffi::msc_rules_add_remote(self.ptr, key_ptr, uri.as_ptr(), error)
+            ffi::msc_rules_add_remote(self.ptr, key.as_ptr(), uri.as_ptr(), error)
         })
     }
 
-    /// Merge `source` into this rules set (`msc_rules_merge`).
+    /// Merge `source` into this rules set (`msc_rules_merge`). The rules are
+    /// shared, the source keeps its own copy.
     ///
     /// # Errors
     /// [`Error::RulesSet`] with the library error message on failure.
@@ -200,7 +231,7 @@ impl RuleSet {
 
 impl Drop for RuleSet {
     fn drop(&mut self) {
-        let _guard = rules_lock();
+        let _guard = exclusive();
         unsafe {
             ffi::msc_rules_cleanup(self.ptr);
         }
@@ -211,6 +242,21 @@ impl std::fmt::Debug for RuleSet {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RuleSet").finish_non_exhaustive()
     }
+}
+
+/// Result of appending one body chunk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BodyAppend {
+    /// The chunk was accepted. With `SecRequestBodyLimitAction Reject` (or
+    /// the response equivalent) an exceeded limit is also reported this way,
+    /// together with a 403 intervention: check
+    /// [`Transaction::intervention`] after every append.
+    Accepted,
+    /// The body limit was reached with `ProcessPartial`: the engine keeps the
+    /// bytes up to the limit and drops the rest. Processing continues
+    /// normally with the partial body. This is the only case in which the
+    /// engine (v3.0.18) returns 0 from an append.
+    LimitReachedProcessPartial,
 }
 
 /// Transaction bound to an engine and rules set.
@@ -228,8 +274,11 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API returns a null handle.
     pub fn new(engine: &'engine Engine, rules: &'engine RuleSet) -> Result<Self, Error> {
-        let ptr = unsafe {
-            ffi::msc_new_transaction(engine.as_raw(), rules.as_raw(), std::ptr::null_mut())
+        let ptr = {
+            let _guard = shared();
+            unsafe {
+                ffi::msc_new_transaction(engine.as_raw(), rules.as_raw(), std::ptr::null_mut())
+            }
         };
         from_handle(ptr, "new_transaction")
     }
@@ -245,37 +294,44 @@ impl<'engine> Transaction<'engine> {
         id: &str,
     ) -> Result<Self, Error> {
         let id = cstring(id)?;
-        let ptr = unsafe {
-            ffi::msc_new_transaction_with_id(
-                engine.as_raw(),
-                rules.as_raw(),
-                id.as_ptr(),
-                std::ptr::null_mut(),
-            )
+        let ptr = {
+            let _guard = shared();
+            unsafe {
+                ffi::msc_new_transaction_with_id(
+                    engine.as_raw(),
+                    rules.as_raw(),
+                    id.as_ptr(),
+                    std::ptr::null_mut(),
+                )
+            }
         };
         from_handle(ptr, "new_transaction_with_id")
     }
 
-    /// `msc_process_connection`: connection metadata (client/server
-    /// endpoints). A `None` endpoint is passed as a null string.
+    /// `msc_process_connection`: client and server address and port.
+    ///
+    /// Both addresses are required: the engine copies them into
+    /// `std::string`s, so a NULL address crashes the process.
     ///
     /// # Errors
-    /// [`Error::Transaction`] when the C API reports failure.
+    /// [`Error::Transaction`] when the C API reports failure,
+    /// [`Error::InvalidInput`] for an interior NUL.
     pub fn process_connection(
         &mut self,
-        client: Option<&str>,
+        client: &str,
         client_port: i32,
-        server: Option<&str>,
+        server: &str,
         server_port: i32,
     ) -> Result<(), Error> {
-        let client = optional_cstring(client)?;
-        let server = optional_cstring(server)?;
+        let client = cstring(client)?;
+        let server = cstring(server)?;
+        let _guard = shared();
         let rc = unsafe {
             ffi::msc_process_connection(
                 self.ptr,
-                client.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
+                client.as_ptr(),
                 client_port,
-                server.as_ref().map_or(std::ptr::null(), |s| s.as_ptr()),
+                server.as_ptr(),
                 server_port,
             )
         };
@@ -284,9 +340,8 @@ impl<'engine> Transaction<'engine> {
 
     /// `msc_process_uri`: request target, HTTP method and version.
     ///
-    /// The installed 3.0.14 header names the method parameter `protocol`;
-    /// upstream libmodsecurity documents this position as the request method
-    /// and the engine tests pin that semantics.
+    /// The header names the method parameter `protocol`; it carries the HTTP
+    /// method (`REQUEST_METHOD`), which the engine tests pin.
     ///
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
@@ -299,6 +354,7 @@ impl<'engine> Transaction<'engine> {
         let uri = cstring(uri)?;
         let method = cstring(method)?;
         let http_version = cstring(http_version)?;
+        let _guard = shared();
         let rc = unsafe {
             ffi::msc_process_uri(
                 self.ptr,
@@ -316,6 +372,7 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn add_request_header(&mut self, key: &[u8], value: &[u8]) -> Result<(), Error> {
+        let _guard = shared();
         let rc = unsafe {
             ffi::msc_add_n_request_header(
                 self.ptr,
@@ -333,6 +390,7 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn process_request_headers(&mut self) -> Result<(), Error> {
+        let _guard = shared();
         check_transaction_rc(
             unsafe { ffi::msc_process_request_headers(self.ptr) },
             "process_request_headers",
@@ -342,10 +400,12 @@ impl<'engine> Transaction<'engine> {
     /// `msc_append_request_body`: append one body chunk.
     ///
     /// # Errors
-    /// [`Error::Transaction`] when the C API reports failure.
-    pub fn append_request_body(&mut self, body: &[u8]) -> Result<(), Error> {
+    /// [`Error::Transaction`] for a return value the engine does not
+    /// document (anything other than 0 or 1).
+    pub fn append_request_body(&mut self, body: &[u8]) -> Result<BodyAppend, Error> {
+        let _guard = shared();
         let rc = unsafe { ffi::msc_append_request_body(self.ptr, body.as_ptr(), body.len()) };
-        check_transaction_rc(rc, "append_request_body")
+        body_append(rc, "append_request_body")
     }
 
     /// `msc_process_request_body`.
@@ -353,6 +413,7 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn process_request_body(&mut self) -> Result<(), Error> {
+        let _guard = shared();
         check_transaction_rc(
             unsafe { ffi::msc_process_request_body(self.ptr) },
             "process_request_body",
@@ -361,12 +422,22 @@ impl<'engine> Transaction<'engine> {
 
     /// `msc_request_body_from_file`: stream the request body from a file.
     ///
+    /// The engine returns the same value for "file cannot be read" and for
+    /// "body limit reached with ProcessPartial". This wrapper opens the file
+    /// first, so an unreadable file is reported as
+    /// [`Error::InvalidInput`]; a 0 from the engine after that is reported as
+    /// [`BodyAppend::LimitReachedProcessPartial`].
+    ///
     /// # Errors
-    /// [`Error::Transaction`] when the C API reports failure.
-    pub fn request_body_from_file(&mut self, path: &str) -> Result<(), Error> {
+    /// [`Error::InvalidInput`] when the file cannot be opened for reading.
+    pub fn request_body_from_file(&mut self, path: &str) -> Result<BodyAppend, Error> {
+        if std::fs::File::open(path).is_err() {
+            return Err(Error::InvalidInput("request body file cannot be opened"));
+        }
         let path = cstring(path)?;
+        let _guard = shared();
         let rc = unsafe { ffi::msc_request_body_from_file(self.ptr, path.as_ptr()) };
-        check_transaction_rc(rc, "request_body_from_file")
+        body_append(rc, "request_body_from_file")
     }
 
     /// `msc_process_response_headers`: response status and protocol.
@@ -375,6 +446,7 @@ impl<'engine> Transaction<'engine> {
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn process_response_headers(&mut self, code: i32, protocol: &str) -> Result<(), Error> {
         let protocol = cstring(protocol)?;
+        let _guard = shared();
         let rc = unsafe { ffi::msc_process_response_headers(self.ptr, code, protocol.as_ptr()) };
         check_transaction_rc(rc, "process_response_headers")
     }
@@ -385,6 +457,7 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn add_response_header(&mut self, key: &[u8], value: &[u8]) -> Result<(), Error> {
+        let _guard = shared();
         let rc = unsafe {
             ffi::msc_add_n_response_header(
                 self.ptr,
@@ -400,10 +473,12 @@ impl<'engine> Transaction<'engine> {
     /// `msc_append_response_body`: append one response-body chunk.
     ///
     /// # Errors
-    /// [`Error::Transaction`] when the C API reports failure.
-    pub fn append_response_body(&mut self, body: &[u8]) -> Result<(), Error> {
+    /// [`Error::Transaction`] for a return value the engine does not
+    /// document (anything other than 0 or 1).
+    pub fn append_response_body(&mut self, body: &[u8]) -> Result<BodyAppend, Error> {
+        let _guard = shared();
         let rc = unsafe { ffi::msc_append_response_body(self.ptr, body.as_ptr(), body.len()) };
-        check_transaction_rc(rc, "append_response_body")
+        body_append(rc, "append_response_body")
     }
 
     /// `msc_process_response_body`.
@@ -411,6 +486,7 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn process_response_body(&mut self) -> Result<(), Error> {
+        let _guard = shared();
         check_transaction_rc(
             unsafe { ffi::msc_process_response_body(self.ptr) },
             "process_response_body",
@@ -422,6 +498,7 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn process_logging(&mut self) -> Result<(), Error> {
+        let _guard = shared();
         check_transaction_rc(
             unsafe { ffi::msc_process_logging(self.ptr) },
             "process_logging",
@@ -433,42 +510,59 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn update_status_code(&mut self, status: i32) -> Result<(), Error> {
+        let _guard = shared();
         let rc = unsafe { ffi::msc_update_status_code(self.ptr, status) };
         check_transaction_rc(rc, "update_status_code")
     }
 
     /// `msc_set_request_hostname`.
     ///
+    /// The engine reads the hostname with `strlen`, so it is passed as a
+    /// NUL-terminated copy.
+    ///
     /// # Errors
-    /// [`Error::Transaction`] when the C API reports failure.
-    pub fn set_request_hostname(&mut self, hostname: &[u8]) -> Result<(), Error> {
-        let rc = unsafe { ffi::msc_set_request_hostname(self.ptr, hostname.as_ptr()) };
+    /// [`Error::Transaction`] when the C API reports failure,
+    /// [`Error::InvalidInput`] for an interior NUL.
+    pub fn set_request_hostname(&mut self, hostname: &str) -> Result<(), Error> {
+        let hostname = cstring(hostname)?;
+        let _guard = shared();
+        let rc = unsafe { ffi::msc_set_request_hostname(self.ptr, hostname.as_ptr().cast::<u8>()) };
         check_transaction_rc(rc, "set_request_hostname")
     }
 
-    /// The buffered response body, when any was captured.
+    /// Rule ids of the rule messages selected for logging
+    /// (`msc_get_rules_messages_size` + `msc_get_rules_messages_rule_ids`,
+    /// new in libModSecurity v3.0.18).
+    ///
+    /// Only rules whose message is logged appear here: a matching rule with
+    /// `nolog` does not.
     #[must_use]
-    pub fn response_body(&self) -> Option<&[u8]> {
-        unsafe {
-            let len = ffi::msc_get_response_body_length(self.ptr);
-            if len == 0 {
-                return None;
-            }
-            let ptr = ffi::msc_get_response_body(self.ptr);
-            if ptr.is_null() {
-                return None;
-            }
-            Some(std::slice::from_raw_parts(ptr.cast::<u8>(), len))
+    pub fn logged_rule_ids(&self) -> Vec<i64> {
+        let _guard = shared();
+        let size = unsafe { ffi::msc_get_rules_messages_size(self.ptr) };
+        if size == 0 {
+            return Vec::new();
         }
+        let mut ids = vec![0_i64; size];
+        let written =
+            unsafe { ffi::msc_get_rules_messages_rule_ids(self.ptr, ids.as_mut_ptr(), ids.len()) };
+        ids.truncate(written.min(size));
+        ids
     }
 
-    /// Fetch the current intervention (`msc_intervention`) as an owned
+    /// Fetch the pending intervention (`msc_intervention`) as an owned
     /// [`Intervention`]. The C-owned strings are copied and released before
     /// this call returns.
+    ///
+    /// The engine reports a disruptive intervention once: after it was
+    /// fetched, the next call reports none.
     #[must_use]
     pub fn intervention(&mut self) -> Intervention {
         let mut raw = ffi::RawIntervention::cleaned();
-        let reported = unsafe { ffi::msc_intervention(self.ptr, &mut raw) };
+        let reported = {
+            let _guard = shared();
+            unsafe { ffi::msc_intervention(self.ptr, &mut raw) }
+        };
         let mut intervention = Intervention {
             reported: reported != 0,
             status: raw.status,
@@ -479,10 +573,10 @@ impl<'engine> Transaction<'engine> {
         };
         unsafe {
             if !raw.url.is_null() {
-                intervention.url = Some(CStr::from_ptr(raw.url).to_string_lossy().into_owned());
+                intervention.url = Some(CStr::from_ptr(raw.url).to_bytes().to_vec());
             }
             if !raw.log.is_null() {
-                intervention.log = Some(CStr::from_ptr(raw.log).to_string_lossy().into_owned());
+                intervention.log = Some(CStr::from_ptr(raw.log).to_bytes().to_vec());
             }
             ffi::msc_intervention_cleanup(&mut raw);
         }
@@ -492,6 +586,7 @@ impl<'engine> Transaction<'engine> {
 
 impl Drop for Transaction<'_> {
     fn drop(&mut self) {
+        let _guard = shared();
         unsafe { ffi::msc_transaction_cleanup(self.ptr) };
     }
 }
@@ -515,13 +610,23 @@ fn from_handle<'engine>(
     })
 }
 
-/// Transaction-call convention: a positive return is success. Rules calls
-/// use the opposite convention and go through [`load_rules`] instead.
+/// Transaction-call convention: a positive return is success. Body appends
+/// use [`body_append`], rules calls use [`load_rules`].
 fn check_transaction_rc(rc: i32, phase: &'static str) -> Result<(), Error> {
     if rc > 0 {
         Ok(())
     } else {
         Err(Error::Transaction { phase, code: rc })
+    }
+}
+
+/// Body-append convention (v3.0.18 `transaction.cc`): 1 accepted, 0 limit
+/// reached with ProcessPartial; nothing else is documented.
+fn body_append(rc: i32, phase: &'static str) -> Result<BodyAppend, Error> {
+    match rc {
+        1 => Ok(BodyAppend::Accepted),
+        0 => Ok(BodyAppend::LimitReachedProcessPartial),
+        code => Err(Error::Transaction { phase, code }),
     }
 }
 
@@ -535,10 +640,6 @@ fn rules_error(code: i32, error: *const c_char) -> Error {
 
 fn cstring(value: &str) -> Result<CString, Error> {
     CString::new(value.as_bytes()).map_err(|_| Error::InvalidInput("interior NUL byte"))
-}
-
-fn optional_cstring(value: Option<&str>) -> Result<Option<CString>, Error> {
-    value.map(cstring).transpose()
 }
 
 /// # Safety

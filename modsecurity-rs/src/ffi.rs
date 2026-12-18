@@ -1,15 +1,16 @@
 //! Raw libmodsecurity v3 C API declarations (`engine` backend).
 //!
-//! Signatures are transcribed from the installed libmodsecurity 3.0.14
-//! headers. All C types stay opaque; the safe wrappers in this crate own
-//! every call into this module.
+//! Signatures are transcribed from the libModSecurity v3.0.18 headers. The
+//! declarations of v3.0.14 are a subset (verified by diffing both header
+//! sets); v3.0.18 adds `msc_get_rules_messages_size` and
+//! `msc_get_rules_messages_rule_ids`, so the build adapter requires v3.0.18.
+//! All C types stay opaque; the safe wrappers in this crate own every call
+//! into this module.
 //!
-//! One deliberate deviation from the upstream parameter naming: the installed
-//! `transaction.h` names the third `msc_process_uri` parameter `protocol`,
-//! while upstream libmodsecurity v3 names it `method` and connectors pass the
-//! HTTP method there. The declaration below keeps the installed header's
-//! parameter order; the safe wrapper exposes it as the request method and the
-//! engine tests pin that semantics with a `REQUEST_METHOD` rule.
+//! `transaction.h` names the third `msc_process_uri` parameter `protocol`;
+//! it carries the HTTP method (`REQUEST_METHOD`). The declaration keeps the
+//! header's name; the safe wrapper exposes it as the request method and the
+//! engine tests pin that semantics.
 
 use std::os::raw::{c_char, c_int, c_void};
 
@@ -185,4 +186,12 @@ extern "C" {
     pub fn msc_process_logging(transaction: TransactionHandle) -> c_int;
     pub fn msc_update_status_code(transaction: TransactionHandle, status: c_int) -> c_int;
     pub fn msc_set_request_hostname(transaction: TransactionHandle, hostname: *const u8) -> c_int;
+
+    // transaction.h, new in v3.0.18
+    pub fn msc_get_rules_messages_size(transaction: *const Transaction_t) -> usize;
+    pub fn msc_get_rules_messages_rule_ids(
+        transaction: *const Transaction_t,
+        ids: *mut i64,
+        ids_len: usize,
+    ) -> usize;
 }

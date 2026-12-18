@@ -1,35 +1,41 @@
 //! # modsecurity-rs
 //!
-//! Native Rust FFI wrapper around the libmodsecurity v3 C API.
+//! Native Rust FFI wrapper around the libModSecurity v3 C API.
 //!
-//! The declarations are transcribed from the installed libmodsecurity 3.0.14
-//! headers (`modsecurity.h`, `rules_set.h`, `transaction.h`,
-//! `intervention.h`). The wrapper owns every `unsafe` call and exposes
+//! Baseline: **libModSecurity v3.0.18**, the newest upstream release. The
+//! declarations are transcribed from its headers (`modsecurity.h`,
+//! `rules_set.h`, `transaction.h`, `intervention.h`), and the build adapter
+//! refuses older libraries. The wrapper owns every `unsafe` call and exposes
 //! RAII types: [`Engine`], [`RuleSet`] and [`Transaction`].
 //!
 //! ## Backend selection
 //!
-//! - `engine` (default): links the installed libmodsecurity. The build adapter
+//! - `engine` (default): links libModSecurity >= 3.0.18. The build adapter
 //!   honors the Framework contract variables `MODSECURITY_INCLUDE_DIR` and
-//!   `MODSECURITY_LIB_DIR`.
+//!   `MODSECURITY_LIB_DIR`, then `pkg-config`, then the system directories.
 //! - `mock`: pure-Rust test double with the same call surface, for
 //!   environments without the native SDK. It is a test fixture, not a
 //!   security-relevant implementation.
 //!
 //! The two features are mutually exclusive.
 //!
-//! ## Return-value convention
+//! ## Return-value conventions (pinned by the engine tests)
 //!
-//! The C API reports phase processing results through `int` return codes.
-//! This wrapper treats a positive code as success and zero/negative as a
-//! failure carrying the raw code. The engine lifecycle tests pin this
-//! convention against the real library.
+//! - Transaction calls: a positive return is success.
+//! - Body appends: 1 accepted, 0 body limit reached with `ProcessPartial`
+//!   ([`BodyAppend`]); with `Reject` the engine returns 1 and sets a 403
+//!   intervention.
+//! - Rules calls: only a negative return is an error; zero or more is the
+//!   number of rules loaded.
 //!
 //! ## Threading
 //!
-//! [`Engine`], [`RuleSet`] and [`Transaction`] are deliberately `!Send` and
-//! `!Sync`: the thread-safety semantics of the underlying C objects are not
-//! established by this wrapper. Create one engine per thread.
+//! [`Engine`], [`RuleSet`] and [`Transaction`] are `!Send` and `!Sync`.
+//! libModSecurity keeps process-wide state (rule parser, shared log files,
+//! GeoIP/libxml2/curl teardown in `msc_cleanup`); the wrappers order access
+//! to it with one process-wide reader-writer lock (see [`wrappers`]). Create
+//! one [`Engine`] per process and keep it for the process lifetime: dropping
+//! an engine tears down process-wide state for every other engine.
 
 #![deny(clippy::all)]
 #![warn(missing_docs)]
@@ -48,7 +54,7 @@ pub mod intervention;
 pub mod wrappers;
 
 pub use intervention::Intervention;
-pub use wrappers::{Engine, RuleSet, Transaction};
+pub use wrappers::{BodyAppend, Engine, RuleSet, Transaction};
 
 /// Error type for the libmodsecurity wrapper.
 #[derive(Debug, Clone, PartialEq, Eq)]

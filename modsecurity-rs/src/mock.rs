@@ -1,21 +1,32 @@
 //! Pure-Rust mock backend (`mock` feature).
 //!
-//! This module mirrors the libmodsecurity C-call surface of the engine
-//! backend (`ffi.rs`) with identical names and signatures, so the safe
-//! wrappers compile against either backend. It is a test double for
+//! This module mirrors the libModSecurity v3.0.18 C-call surface of the
+//! engine backend (`ffi.rs`) with identical names and signatures, so the
+//! safe wrappers compile against either backend. It is a test double for
 //! environments without the native SDK, not a security-relevant
 //! implementation; the per-function documentation lives in `ffi.rs`.
 //!
-//! Behaviour contract (a documented approximation of the real engine):
-//! - return codes follow the real library: transaction calls return `1` on
-//!   success; rules calls return the number of rules loaded (`>= 0`) or a
-//!   negative code with an error string,
-//! - phase calls must follow the transaction order; an out-of-order call
-//!   returns `0` (the real library's failure value) instead of crashing,
-//! - `msc_rules_add` accepts the mock directive `mock:block:<status>`, which
-//!   makes transactions on that rules set report a disruptive intervention
-//!   with that status at the request-headers phase,
+//! Behaviour contract, modelled on the real engine (an FFI review compared
+//! both backends call by call):
+//! - transaction calls return 1, also when phases are called out of order
+//!   (the engine does not enforce an order either);
+//! - body appends return 1, or 0 once a simulated `ProcessPartial` limit is
+//!   reached;
+//! - rules calls return the number of mock rules loaded (`>= 0`) or a
+//!   negative code with an error string;
+//! - a disruptive intervention is reported once: the next `msc_intervention`
+//!   call reports none;
+//! - string arguments are read as NUL-terminated C strings, like the engine;
+//!   a NULL string, which crashes the engine, makes the mock return 0;
 //! - remote rules and file-backed request bodies are not supported.
+//!
+//! Mock directives understood by `msc_rules_add` / `msc_rules_add_file`
+//! (other lines are accepted as no-ops):
+//! - `mock:block:<status>` or `mock:block:<status>:<rule id>`: transactions on
+//!   the rules set report a disruptive intervention with that status at the
+//!   request-headers phase, and log the rule id when one is given;
+//! - `mock:request-body-limit:<bytes>`: request-body appends beyond that many
+//!   bytes keep the bytes up to the limit and return 0.
 #![allow(missing_docs)]
 
 use std::ffi::CStr;
@@ -70,27 +81,17 @@ struct MockEngine {
     _marker: u8,
 }
 
+#[derive(Clone, Copy, Default)]
 struct MockRules {
     block_status: Option<i32>,
-}
-
-/// Transaction phases in the order the C API requires.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Stage {
-    New,
-    Connected,
-    Uri,
-    RequestHeaders,
-    RequestBody,
-    ResponseHeaders,
-    ResponseBody,
-    Logging,
+    block_rule_id: Option<i64>,
+    request_body_limit: Option<usize>,
 }
 
 struct MockTxn {
-    stage: Stage,
-    block_status: Option<i32>,
-    intervention_status: Option<i32>,
+    rules: MockRules,
+    pending_intervention: Option<i32>,
+    logged_rule_ids: Vec<i64>,
     request_body_len: usize,
     response_body: Vec<u8>,
 }
@@ -113,6 +114,13 @@ unsafe fn txn_state<'a>(handle: TransactionHandle) -> &'a mut MockTxn {
 }
 
 /// # Safety
+/// `handle` must come from `msc_new_transaction*` and not be cleaned up.
+unsafe fn txn_view<'a>(handle: *const Transaction_t) -> &'a MockTxn {
+    // SAFETY: per the function contract.
+    unsafe { &*handle.cast::<MockTxn>() }
+}
+
+/// # Safety
 /// `ptr` must be null or valid for `len` bytes.
 unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> Option<&'a [u8]> {
     if ptr.is_null() {
@@ -122,21 +130,26 @@ unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> Option<&'a [u8]> {
     Some(unsafe { std::slice::from_raw_parts(ptr, len) })
 }
 
+/// Whether `ptr` is a non-null C string (read like the engine, with strlen).
+///
+/// # Safety
+/// `ptr` must be null or NUL-terminated.
+unsafe fn is_c_string(ptr: *const c_char) -> bool {
+    if ptr.is_null() {
+        return false;
+    }
+    // SAFETY: per the function contract. Measure the string the way the
+    // engine's strlen does, so an unterminated buffer fails here too.
+    let _length = unsafe { CStr::from_ptr(ptr) }.to_bytes().len();
+    true
+}
+
 fn set_error(error: *mut *const c_char, message: &'static [u8]) {
     if !error.is_null() {
         // SAFETY: the wrapper passes a valid out-pointer; the message is a
         // static NUL-terminated string, released by a no-op cleanup.
         unsafe { *error = message.as_ptr().cast::<c_char>() };
     }
-}
-
-/// Advance `txn` to `next` when the current stage allows it.
-fn advance(txn: &mut MockTxn, required: Stage, next: Stage) -> c_int {
-    if txn.stage < required || txn.stage > next {
-        return FAIL;
-    }
-    txn.stage = next;
-    OK
 }
 
 pub unsafe fn msc_init() -> ModSecurityHandle {
@@ -157,7 +170,7 @@ pub unsafe fn msc_cleanup(msc: ModSecurityHandle) {
 }
 
 pub unsafe fn msc_create_rules_set() -> RulesSetHandle {
-    Box::into_raw(Box::new(MockRules { block_status: None })).cast::<RulesSet_t>()
+    Box::into_raw(Box::new(MockRules::default())).cast::<RulesSet_t>()
 }
 
 pub unsafe fn msc_rules_dump(_rules: *const RulesSet_t) {}
@@ -172,15 +185,19 @@ pub unsafe fn msc_rules_merge(
         return -1;
     }
     // SAFETY: both handles are live rules sets (wrapper contract).
-    let from = unsafe { rules_state(rules_from) }.block_status;
-    match from {
-        Some(status) => {
-            // SAFETY: as above.
-            unsafe { rules_state(rules_dst) }.block_status = Some(status);
-            1
-        }
-        None => 0,
+    let from = *unsafe { rules_state(rules_from) };
+    // SAFETY: as above.
+    let dst = unsafe { rules_state(rules_dst) };
+    let mut merged = 0;
+    if from.block_status.is_some() {
+        dst.block_status = from.block_status;
+        dst.block_rule_id = from.block_rule_id;
+        merged += 1;
     }
+    if from.request_body_limit.is_some() {
+        dst.request_body_limit = from.request_body_limit;
+    }
+    merged
 }
 
 pub unsafe fn msc_rules_add_remote(
@@ -235,24 +252,51 @@ pub unsafe fn msc_rules_add(
 }
 
 /// Parse mock directives. Returns the number of `mock:block:` rules (other
-/// lines are accepted as no-op directives) or `-1` for a malformed
-/// `mock:block:` value.
+/// lines are accepted as no-op directives) or `-1` for a malformed mock
+/// directive.
 ///
 /// # Safety
 /// `rules` must be a live rules set.
 unsafe fn add_text(rules: RulesSetHandle, text: &str, error: *mut *const c_char) -> c_int {
+    let mut parsed = MockRules::default();
     let mut loaded = 0;
     for line in text.lines().map(str::trim) {
-        let Some(value) = line.strip_prefix("mock:block:") else {
-            continue;
-        };
-        let Ok(status) = value.parse::<i32>() else {
-            set_error(error, ERR_SYNTAX);
-            return -1;
-        };
-        // SAFETY: per the function contract.
-        unsafe { rules_state(rules) }.block_status = Some(status);
-        loaded += 1;
+        if let Some(value) = line.strip_prefix("mock:block:") {
+            let mut parts = value.splitn(2, ':');
+            let status = parts.next().and_then(|s| s.parse::<i32>().ok());
+            let rule_id = match parts.next() {
+                Some(id) => match id.parse::<i64>() {
+                    Ok(id) => Some(id),
+                    Err(_) => {
+                        set_error(error, ERR_SYNTAX);
+                        return -1;
+                    }
+                },
+                None => None,
+            };
+            let Some(status) = status else {
+                set_error(error, ERR_SYNTAX);
+                return -1;
+            };
+            parsed.block_status = Some(status);
+            parsed.block_rule_id = rule_id;
+            loaded += 1;
+        } else if let Some(value) = line.strip_prefix("mock:request-body-limit:") {
+            let Ok(limit) = value.parse::<usize>() else {
+                set_error(error, ERR_SYNTAX);
+                return -1;
+            };
+            parsed.request_body_limit = Some(limit);
+        }
+    }
+    // SAFETY: per the function contract.
+    let state = unsafe { rules_state(rules) };
+    if parsed.block_status.is_some() {
+        state.block_status = parsed.block_status;
+        state.block_rule_id = parsed.block_rule_id;
+    }
+    if parsed.request_body_limit.is_some() {
+        state.request_body_limit = parsed.request_body_limit;
     }
     loaded
 }
@@ -276,11 +320,11 @@ pub unsafe fn msc_new_transaction(
         return std::ptr::null_mut();
     }
     // SAFETY: `rules` is a live rules set (wrapper contract).
-    let block_status = unsafe { rules_state(rules) }.block_status;
+    let rules = *unsafe { rules_state(rules) };
     Box::into_raw(Box::new(MockTxn {
-        stage: Stage::New,
-        block_status,
-        intervention_status: None,
+        rules,
+        pending_intervention: None,
+        logged_rule_ids: Vec::new(),
         request_body_len: 0,
         response_body: Vec::new(),
     }))
@@ -301,68 +345,55 @@ pub unsafe fn msc_new_transaction_with_id(
 }
 
 pub unsafe fn msc_process_connection(
-    transaction: TransactionHandle,
-    _client: *const c_char,
+    _transaction: TransactionHandle,
+    client: *const c_char,
     _client_port: c_int,
-    _server: *const c_char,
+    server: *const c_char,
     _server_port: c_int,
 ) -> c_int {
-    // SAFETY: live transaction (wrapper contract).
-    advance(
-        unsafe { txn_state(transaction) },
-        Stage::New,
-        Stage::Connected,
-    )
-}
-
-pub unsafe fn msc_process_uri(
-    transaction: TransactionHandle,
-    uri: *const c_char,
-    method: *const c_char,
-    http_version: *const c_char,
-) -> c_int {
-    if uri.is_null() || method.is_null() || http_version.is_null() {
-        return FAIL;
-    }
-    // SAFETY: live transaction (wrapper contract).
-    advance(
-        unsafe { txn_state(transaction) },
-        Stage::Connected,
-        Stage::Uri,
-    )
-}
-
-pub unsafe fn msc_add_request_header(
-    transaction: TransactionHandle,
-    key: *const u8,
-    value: *const u8,
-) -> c_int {
-    if key.is_null() || value.is_null() {
-        return FAIL;
-    }
-    // SAFETY: live transaction (wrapper contract).
-    let txn = unsafe { txn_state(transaction) };
-    if txn.stage == Stage::Uri {
+    // SAFETY: the wrapper passes NUL-terminated strings.
+    if unsafe { is_c_string(client) && is_c_string(server) } {
         OK
     } else {
         FAIL
     }
 }
 
+pub unsafe fn msc_process_uri(
+    _transaction: TransactionHandle,
+    uri: *const c_char,
+    method: *const c_char,
+    http_version: *const c_char,
+) -> c_int {
+    // SAFETY: the wrapper passes NUL-terminated strings.
+    if unsafe { is_c_string(uri) && is_c_string(method) && is_c_string(http_version) } {
+        OK
+    } else {
+        FAIL
+    }
+}
+
+pub unsafe fn msc_add_request_header(
+    _transaction: TransactionHandle,
+    key: *const u8,
+    value: *const u8,
+) -> c_int {
+    if key.is_null() || value.is_null() {
+        FAIL
+    } else {
+        OK
+    }
+}
+
 pub unsafe fn msc_add_n_request_header(
-    transaction: TransactionHandle,
+    _transaction: TransactionHandle,
     key: *const u8,
     key_len: usize,
     value: *const u8,
     value_len: usize,
 ) -> c_int {
     // SAFETY: the wrapper passes slice pointers with their lengths.
-    if unsafe { bytes(key, key_len) }.is_none() || unsafe { bytes(value, value_len) }.is_none() {
-        return FAIL;
-    }
-    // SAFETY: live transaction (wrapper contract).
-    let txn = unsafe { txn_state(transaction) };
-    if txn.stage == Stage::Uri {
+    if unsafe { bytes(key, key_len).is_some() && bytes(value, value_len).is_some() } {
         OK
     } else {
         FAIL
@@ -372,13 +403,13 @@ pub unsafe fn msc_add_n_request_header(
 pub unsafe fn msc_process_request_headers(transaction: TransactionHandle) -> c_int {
     // SAFETY: live transaction (wrapper contract).
     let txn = unsafe { txn_state(transaction) };
-    let rc = advance(txn, Stage::Uri, Stage::RequestHeaders);
-    if rc == OK {
-        if let Some(status) = txn.block_status {
-            txn.intervention_status = Some(status);
+    if let Some(status) = txn.rules.block_status {
+        txn.pending_intervention = Some(status);
+        if let Some(id) = txn.rules.block_rule_id {
+            txn.logged_rule_ids.push(id);
         }
     }
-    rc
+    OK
 }
 
 pub unsafe fn msc_append_request_body(
@@ -392,20 +423,21 @@ pub unsafe fn msc_append_request_body(
     };
     // SAFETY: live transaction (wrapper contract).
     let txn = unsafe { txn_state(transaction) };
-    if txn.stage != Stage::RequestHeaders {
-        return FAIL;
+    match txn.rules.request_body_limit {
+        Some(limit) if txn.request_body_len + chunk.len() > limit => {
+            // ProcessPartial: keep the bytes up to the limit, report 0.
+            txn.request_body_len = limit;
+            FAIL
+        }
+        _ => {
+            txn.request_body_len += chunk.len();
+            OK
+        }
     }
-    txn.request_body_len += chunk.len();
-    OK
 }
 
-pub unsafe fn msc_process_request_body(transaction: TransactionHandle) -> c_int {
-    // SAFETY: live transaction (wrapper contract).
-    advance(
-        unsafe { txn_state(transaction) },
-        Stage::RequestHeaders,
-        Stage::RequestBody,
-    )
+pub unsafe fn msc_process_request_body(_transaction: TransactionHandle) -> c_int {
+    OK
 }
 
 pub unsafe fn msc_request_body_from_file(
@@ -417,52 +449,39 @@ pub unsafe fn msc_request_body_from_file(
 }
 
 pub unsafe fn msc_process_response_headers(
-    transaction: TransactionHandle,
+    _transaction: TransactionHandle,
     _code: c_int,
     protocol: *const c_char,
 ) -> c_int {
-    if protocol.is_null() {
-        return FAIL;
-    }
-    // SAFETY: live transaction (wrapper contract).
-    advance(
-        unsafe { txn_state(transaction) },
-        Stage::RequestBody,
-        Stage::ResponseHeaders,
-    )
-}
-
-pub unsafe fn msc_add_response_header(
-    transaction: TransactionHandle,
-    key: *const u8,
-    value: *const u8,
-) -> c_int {
-    if key.is_null() || value.is_null() {
-        return FAIL;
-    }
-    // SAFETY: live transaction (wrapper contract).
-    let txn = unsafe { txn_state(transaction) };
-    if txn.stage == Stage::ResponseHeaders {
+    // SAFETY: the wrapper passes a NUL-terminated string.
+    if unsafe { is_c_string(protocol) } {
         OK
     } else {
         FAIL
     }
 }
 
+pub unsafe fn msc_add_response_header(
+    _transaction: TransactionHandle,
+    key: *const u8,
+    value: *const u8,
+) -> c_int {
+    if key.is_null() || value.is_null() {
+        FAIL
+    } else {
+        OK
+    }
+}
+
 pub unsafe fn msc_add_n_response_header(
-    transaction: TransactionHandle,
+    _transaction: TransactionHandle,
     key: *const u8,
     key_len: usize,
     value: *const u8,
     value_len: usize,
 ) -> c_int {
     // SAFETY: the wrapper passes slice pointers with their lengths.
-    if unsafe { bytes(key, key_len) }.is_none() || unsafe { bytes(value, value_len) }.is_none() {
-        return FAIL;
-    }
-    // SAFETY: live transaction (wrapper contract).
-    let txn = unsafe { txn_state(transaction) };
-    if txn.stage == Stage::ResponseHeaders {
+    if unsafe { bytes(key, key_len).is_some() && bytes(value, value_len).is_some() } {
         OK
     } else {
         FAIL
@@ -479,28 +498,24 @@ pub unsafe fn msc_append_response_body(
         return FAIL;
     };
     // SAFETY: live transaction (wrapper contract).
-    let txn = unsafe { txn_state(transaction) };
-    if txn.stage != Stage::ResponseHeaders {
-        return FAIL;
-    }
-    txn.response_body.extend_from_slice(chunk);
+    unsafe { txn_state(transaction) }
+        .response_body
+        .extend_from_slice(chunk);
     OK
 }
 
-pub unsafe fn msc_process_response_body(transaction: TransactionHandle) -> c_int {
-    // SAFETY: live transaction (wrapper contract).
-    advance(
-        unsafe { txn_state(transaction) },
-        Stage::ResponseHeaders,
-        Stage::ResponseBody,
-    )
+pub unsafe fn msc_process_response_body(_transaction: TransactionHandle) -> c_int {
+    OK
 }
 
 pub unsafe fn msc_get_response_body(transaction: *const Transaction_t) -> *const c_char {
-    // SAFETY: live transaction (wrapper contract); the wrapper copies the
-    // bytes out before any further mutation.
-    let txn = unsafe { &*transaction.cast::<MockTxn>() };
-    txn.response_body.as_ptr().cast::<c_char>()
+    // SAFETY: live transaction (wrapper contract). Unlike the engine, which
+    // returns a caller-owned copy, the mock returns a borrowed pointer; the
+    // safe wrapper does not expose this call.
+    unsafe { txn_view(transaction) }
+        .response_body
+        .as_ptr()
+        .cast::<c_char>()
 }
 
 pub unsafe fn msc_get_response_body_length(transaction: TransactionHandle) -> usize {
@@ -526,8 +541,12 @@ pub unsafe fn msc_intervention(
     if intervention.is_null() {
         return 0;
     }
-    // SAFETY: live transaction (wrapper contract).
-    let Some(status) = unsafe { txn_state(transaction) }.intervention_status else {
+    // SAFETY: live transaction (wrapper contract). Like the engine, a
+    // disruptive intervention is reported once.
+    let Some(status) = unsafe { txn_state(transaction) }
+        .pending_intervention
+        .take()
+    else {
         return 0;
     };
     // SAFETY: `intervention` is a valid out-pointer (wrapper contract).
@@ -541,13 +560,8 @@ pub unsafe fn msc_intervention_cleanup(_intervention: *mut RawIntervention) {
     // The mock never allocates url/log strings.
 }
 
-pub unsafe fn msc_process_logging(transaction: TransactionHandle) -> c_int {
-    // SAFETY: live transaction (wrapper contract).
-    advance(
-        unsafe { txn_state(transaction) },
-        Stage::RequestHeaders,
-        Stage::Logging,
-    )
+pub unsafe fn msc_process_logging(_transaction: TransactionHandle) -> c_int {
+    OK
 }
 
 pub unsafe fn msc_update_status_code(_transaction: TransactionHandle, _status: c_int) -> c_int {
@@ -558,9 +572,32 @@ pub unsafe fn msc_set_request_hostname(
     _transaction: TransactionHandle,
     hostname: *const u8,
 ) -> c_int {
-    if hostname.is_null() {
-        FAIL
-    } else {
+    // SAFETY: the wrapper passes a NUL-terminated string; read it with
+    // strlen semantics like the engine.
+    if unsafe { is_c_string(hostname.cast::<c_char>()) } {
         OK
+    } else {
+        FAIL
     }
+}
+
+pub unsafe fn msc_get_rules_messages_size(transaction: *const Transaction_t) -> usize {
+    // SAFETY: live transaction (wrapper contract).
+    unsafe { txn_view(transaction) }.logged_rule_ids.len()
+}
+
+pub unsafe fn msc_get_rules_messages_rule_ids(
+    transaction: *const Transaction_t,
+    ids: *mut i64,
+    ids_len: usize,
+) -> usize {
+    if ids.is_null() || ids_len == 0 {
+        return 0;
+    }
+    // SAFETY: live transaction (wrapper contract).
+    let source = &unsafe { txn_view(transaction) }.logged_rule_ids;
+    let count = source.len().min(ids_len);
+    // SAFETY: `ids` is valid for `ids_len` writes (wrapper contract).
+    unsafe { std::ptr::copy_nonoverlapping(source.as_ptr(), ids, count) };
+    count
 }
