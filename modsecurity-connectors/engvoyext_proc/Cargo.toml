@@ -15,7 +15,7 @@ modsecurity-core = { path = "../../modsecurity-core" }
 envoy-types = "0.8"
 tonic = "0.14"
 prost = "0.14"
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
 futures-util = { version = "0.3", default-features = false, features = [
     "async-await",
     "std",
@@ -23,7 +23,8 @@ futures-util = { version = "0.3", default-features = false, features = [
 log.workspace = true
 
 [dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
+tokio-stream = { version = "0.1", features = ["net"] }
 
 [lints]
 workspace = true

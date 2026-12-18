@@ -62,10 +62,11 @@ mod tests {
     use super::*;
     use envoy_types::pb::envoy::config::core::v3::HeaderValue;
 
+    /// A header in Envoy's wire form: the value travels in `raw_value`.
     fn header_value(key: &str, value: &str) -> HeaderValue {
         let mut header = HeaderValue::default();
         header.key = key.to_string();
-        header.value = value.to_string();
+        header.raw_value = value.as_bytes().to_vec();
         header
     }
 
@@ -102,5 +103,20 @@ mod tests {
         let inspector = ModSecurityInspector::new();
         let headers = header_map(&[("host", "example.com")]);
         assert_eq!(inspector.transaction_id(&headers), None);
+    }
+
+    #[test]
+    fn transaction_id_from_string_value_fallback() {
+        // Senders that use the string field `value` instead of `raw_value`.
+        let mut header = HeaderValue::default();
+        header.key = "x-request-id".to_string();
+        header.value = "txn-legacy".to_string();
+        let mut headers = HeaderMap::default();
+        headers.headers = vec![header];
+        let inspector = ModSecurityInspector::new();
+        assert_eq!(
+            inspector.transaction_id(&headers).as_deref(),
+            Some("txn-legacy")
+        );
     }
 }

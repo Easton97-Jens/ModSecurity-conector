@@ -6,11 +6,25 @@
 //! Wire types come from the `envoy-types` crate (generated from the official
 //! Envoy protos), so the gRPC contract matches Envoy exactly. The request
 //! header phase is wired to the ModSecurity decision path through the
-//! [`RequestInspector`] seam; the remaining phases answer with protocol-correct
-//! continue responses until the engine-backed inspection lands.
+//! [`RequestInspector`] seam; the remaining phases get protocol-correct
+//! answers until the engine-backed inspection lands.
 //!
 //! The transaction id is resolved through `modsecurity-core` (ported Common
-//! logic) and emitted as `dynamic_metadata` under the `msconnector` namespace.
+//! logic) and emitted as `dynamic_metadata` under the `msconnector`
+//! namespace, on the continue path and on the block path.
+//!
+//! Protocol rules this module follows (envoy-types 0.8 doc comments and the
+//! Envoy filter implementation):
+//! - header values arrive in `HeaderValue.raw_value`; `value` is only a
+//!   fallback for senders that use the string field;
+//! - with `observability_mode` set, the server must not answer;
+//! - in `FULL_DUPLEX_STREAMED` body mode Envoy drops each body chunk after
+//!   sending it and expects it back as a `StreamedBodyResponse`; the body
+//!   mode is announced in `protocol_config` on the first message of the
+//!   stream, which [`StreamState`] records;
+//! - an answer without a response case is spurious for Envoy (a local 500 by
+//!   default), so messages that need no answer get none, and messages this
+//!   server cannot interpret end the stream with an explicit error.
 //!
 //! The generated Envoy messages are `#[non_exhaustive]`, so every message in
 //! this module is built through `Default::default()` plus field assignment.
@@ -18,22 +32,29 @@
 #![deny(clippy::all)]
 #![warn(missing_docs)]
 
-use envoy_types::pb::envoy::config::core::v3::HeaderMap;
-use envoy_types::pb::envoy::service::ext_proc::v3::{ProcessingRequest, ProcessingResponse};
+use envoy_types::pb::envoy::config::core::v3::{HeaderMap, HeaderValue};
+use envoy_types::pb::envoy::service::ext_proc::v3::{
+    processing_request, processing_response, BodyResponse, CommonResponse, HeadersResponse,
+    HttpBody, ProcessingRequest, ProcessingResponse, TrailersResponse,
+};
 
 pub mod decision;
 pub mod server;
+
+/// `BodySendMode::FULL_DUPLEX_STREAMED` from the ext_proc filter config
+/// (`envoy.extensions.filters.http.ext_proc.v3.ProcessingMode`).
+pub const BODY_SEND_MODE_FULL_DUPLEX_STREAMED: i32 = 4;
 
 /// Outcome of inspecting one phase of a transaction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     /// Let the data plane continue processing.
     Continue,
-    /// Interrupt with a locally generated response carrying this status.
-    /// The status must be one of the Common block-status table entries; the
-    /// connector normalizes before constructing the response.
+    /// Interrupt with a locally generated response. The connector normalizes
+    /// the status with the Common block-status table before sending it
+    /// (`0` becomes 403; invalid or not-allowed codes become 500).
     Block {
-        /// The normalized block status for the local response.
+        /// The status the inspector requested.
         status: i32,
     },
 }
@@ -51,101 +72,141 @@ pub trait RequestInspector: Send + Sync {
     fn transaction_id(&self, headers: &HeaderMap) -> Option<String>;
 }
 
-/// Protocol-correct answer for one inbound [`ProcessingRequest`].
-///
-/// Pure function of the request plus the inspector, so it is unit-testable
-/// without a gRPC runtime.
-#[must_use]
-pub fn handle_processing_request(
-    inspector: &dyn RequestInspector,
-    request: &ProcessingRequest,
-) -> ProcessingResponse {
-    use envoy_types::pb::envoy::service::ext_proc::v3::{
-        processing_request, processing_response, BodyResponse, HeadersResponse,
-    };
+/// Per-stream protocol state.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StreamState {
+    /// Request body send mode announced in `protocol_config`.
+    pub request_body_mode: i32,
+    /// Response body send mode announced in `protocol_config`.
+    pub response_body_mode: i32,
+}
 
-    match &request.request {
-        Some(processing_request::Request::RequestTrailers(_)) => {
-            let trailers =
-                envoy_types::pb::envoy::service::ext_proc::v3::TrailersResponse::default();
-            let mut response = ProcessingResponse::default();
-            response.response = Some(processing_response::Response::RequestTrailers(trailers));
-            response
+impl StreamState {
+    /// Record the `protocol_config` that Envoy sends on the first message of
+    /// a stream. Later messages do not carry it.
+    pub fn observe(&mut self, request: &ProcessingRequest) {
+        if let Some(config) = &request.protocol_config {
+            self.request_body_mode = config.request_body_mode;
+            self.response_body_mode = config.response_body_mode;
         }
-        Some(processing_request::Request::ResponseTrailers(_)) => {
-            let trailers =
-                envoy_types::pb::envoy::service::ext_proc::v3::TrailersResponse::default();
-            let mut response = ProcessingResponse::default();
-            response.response = Some(processing_response::Response::ResponseTrailers(trailers));
-            response
-        }
-        Some(processing_request::Request::RequestHeaders(headers)) => {
-            let header_map = headers.headers.clone().unwrap_or_default();
-            match inspector.inspect_request_headers(&header_map) {
-                Outcome::Continue => {
-                    let mut response = continue_headers_response();
-                    if let Some(id) = inspector.transaction_id(&header_map) {
-                        response.dynamic_metadata = Some(transaction_metadata(&id));
-                    }
-                    response
-                }
-                Outcome::Block { status } => {
-                    immediate_response(status, inspector.transaction_id(&header_map).as_deref())
-                }
-            }
-        }
-        // The remaining phases continue until the engine-backed inspection
-        // covers them; each answer keeps the required oneof shape so the
-        // data plane never stalls.
-        Some(processing_request::Request::RequestBody(_)) => {
-            let mut body = BodyResponse::default();
-            body.response = Some(continue_common_response());
-            let mut response = ProcessingResponse::default();
-            response.response = Some(processing_response::Response::RequestBody(body));
-            response
-        }
-        Some(processing_request::Request::ResponseHeaders(_)) => {
-            let mut headers = HeadersResponse::default();
-            headers.response = Some(continue_common_response());
-            let mut response = ProcessingResponse::default();
-            response.response = Some(processing_response::Response::ResponseHeaders(headers));
-            response
-        }
-        Some(processing_request::Request::ResponseBody(_)) => {
-            let mut body = BodyResponse::default();
-            body.response = Some(continue_common_response());
-            let mut response = ProcessingResponse::default();
-            response.response = Some(processing_response::Response::ResponseBody(body));
-            response
-        }
-        // Requests without a case (flow-control-only messages) get the
-        // neutral response; the data plane documents this shape for
-        // FULL_DUPLEX_STREAMED control messages.
-        None => ProcessingResponse::default(),
-        // The generated oneof enums are non-exhaustive; envoy-types requires
-        // a wildcard arm even when every current variant is handled. Unknown
-        // future variants get the neutral response rather than an error.
-        _ => ProcessingResponse::default(),
     }
 }
 
-fn continue_common_response() -> envoy_types::pb::envoy::service::ext_proc::v3::CommonResponse {
+/// What the server does with one inbound message.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Reply {
+    /// Send this response.
+    Send(ProcessingResponse),
+    /// Send nothing (observability mode, flow-control-only messages).
+    Silent,
+    /// End the stream with an explicit error; the text names the reason.
+    Reject(&'static str),
+}
+
+/// Protocol-correct reply for one inbound [`ProcessingRequest`].
+///
+/// Pure function of the request, the per-stream state and the inspector, so
+/// it is unit-testable without a gRPC runtime. The caller must pass the same
+/// [`StreamState`] for every message of a stream.
+#[must_use]
+pub fn handle_processing_request(
+    inspector: &dyn RequestInspector,
+    state: &mut StreamState,
+    request: &ProcessingRequest,
+) -> Reply {
+    state.observe(request);
+    if request.observability_mode {
+        // Envoy ignores any answer in observability mode; the engine-backed
+        // inspection will still observe here, but nothing is sent.
+        return Reply::Silent;
+    }
+
+    match &request.request {
+        Some(processing_request::Request::RequestHeaders(headers)) => {
+            let header_map = headers.headers.clone().unwrap_or_default();
+            let transaction_id = inspector.transaction_id(&header_map);
+            let mut response = match inspector.inspect_request_headers(&header_map) {
+                Outcome::Continue => {
+                    let mut headers_response = HeadersResponse::default();
+                    headers_response.response = Some(continue_common_response());
+                    response_with(processing_response::Response::RequestHeaders(
+                        headers_response,
+                    ))
+                }
+                Outcome::Block { status } => immediate_response(status, transaction_id.as_deref()),
+            };
+            if let Some(id) = transaction_id {
+                response.dynamic_metadata = Some(transaction_metadata(&id));
+            }
+            Reply::Send(response)
+        }
+        Some(processing_request::Request::ResponseHeaders(_)) => {
+            let mut headers_response = HeadersResponse::default();
+            headers_response.response = Some(continue_common_response());
+            Reply::Send(response_with(
+                processing_response::Response::ResponseHeaders(headers_response),
+            ))
+        }
+        Some(processing_request::Request::RequestBody(body)) => {
+            Reply::Send(response_with(processing_response::Response::RequestBody(
+                body_response(state.request_body_mode, body),
+            )))
+        }
+        Some(processing_request::Request::ResponseBody(body)) => {
+            Reply::Send(response_with(processing_response::Response::ResponseBody(
+                body_response(state.response_body_mode, body),
+            )))
+        }
+        Some(processing_request::Request::RequestTrailers(_)) => Reply::Send(response_with(
+            processing_response::Response::RequestTrailers(TrailersResponse::default()),
+        )),
+        Some(processing_request::Request::ResponseTrailers(_)) => Reply::Send(response_with(
+            processing_response::Response::ResponseTrailers(TrailersResponse::default()),
+        )),
+        // A message that carries only a flow-control window update needs no
+        // answer.
+        None if request.client_window_update.is_some() => Reply::Silent,
+        // prost decodes a request case unknown to envoy-types as `None`.
+        None => Reply::Reject("ProcessingRequest without a known request case"),
+        // The generated oneof is non-exhaustive; a case added to envoy-types
+        // later is rejected explicitly instead of being answered wrongly.
+        Some(_) => Reply::Reject("unsupported ProcessingRequest case"),
+    }
+}
+
+fn response_with(response: processing_response::Response) -> ProcessingResponse {
+    let mut processing_response = ProcessingResponse::default();
+    processing_response.response = Some(response);
+    processing_response
+}
+
+fn continue_common_response() -> CommonResponse {
     use envoy_types::pb::envoy::service::ext_proc::v3::common_response;
 
-    let mut response = envoy_types::pb::envoy::service::ext_proc::v3::CommonResponse::default();
+    let mut response = CommonResponse::default();
     response.status = common_response::ResponseStatus::Continue as i32;
     response
 }
 
-fn continue_headers_response() -> ProcessingResponse {
-    use envoy_types::pb::envoy::service::ext_proc::v3::{processing_response, HeadersResponse};
+/// Body answer for one chunk. In `FULL_DUPLEX_STREAMED` mode Envoy no longer
+/// holds the chunk, so the unchanged chunk goes back as a streamed body
+/// mutation; in the other modes a plain continue suffices.
+fn body_response(body_send_mode: i32, chunk: &HttpBody) -> BodyResponse {
+    use envoy_types::pb::envoy::service::ext_proc::v3::{
+        body_mutation, BodyMutation, StreamedBodyResponse,
+    };
 
-    let mut headers_response = HeadersResponse::default();
-    headers_response.response = Some(continue_common_response());
-    let mut response = ProcessingResponse::default();
-    response.response = Some(processing_response::Response::RequestHeaders(
-        headers_response,
-    ));
+    let mut common = continue_common_response();
+    if body_send_mode == BODY_SEND_MODE_FULL_DUPLEX_STREAMED {
+        let mut streamed = StreamedBodyResponse::default();
+        streamed.body = chunk.body.clone();
+        streamed.end_of_stream = chunk.end_of_stream;
+        let mut mutation = BodyMutation::default();
+        mutation.mutation = Some(body_mutation::Mutation::StreamedResponse(streamed));
+        common.body_mutation = Some(mutation);
+    }
+    let mut response = BodyResponse::default();
+    response.response = Some(common);
     response
 }
 
@@ -182,18 +243,21 @@ fn struct_value(
     value
 }
 
-/// Build the `ImmediateResponse` for a disruptive intervention: the Common
-/// block-status table supplies reason phrase and default message, the
-/// transaction id (when known) rides in the response `details`.
+/// Build the `ImmediateResponse` for a disruptive intervention.
+///
+/// The requested status is normalized with the Common block-status table
+/// (`modsecurity_core::block_statuses::normalize`), which also supplies the
+/// response text. The transaction id, when known, rides in `details`; the
+/// caller attaches it as dynamic metadata as well. Header values are set
+/// through `raw_value`, the field Envoy reads for header mutations.
 #[must_use]
 pub fn immediate_response(status: i32, transaction_id: Option<&str>) -> ProcessingResponse {
-    use envoy_types::pb::envoy::config::core::v3::{HeaderValue, HeaderValueOption};
+    use envoy_types::pb::envoy::config::core::v3::HeaderValueOption;
     use envoy_types::pb::envoy::r#type::v3::HttpStatus;
-    use envoy_types::pb::envoy::service::ext_proc::v3::{
-        processing_response, HeaderMutation, ImmediateResponse,
-    };
-    use modsecurity_core::http_status;
+    use envoy_types::pb::envoy::service::ext_proc::v3::{HeaderMutation, ImmediateResponse};
+    use modsecurity_core::{block_statuses, http_status};
 
+    let status = block_statuses::normalize(status);
     let reason = http_status::reason_phrase(status);
     let message = http_status::default_message(status);
     let mut details = format!("engvoyext_proc: modsecurity intervention ({reason})");
@@ -204,7 +268,7 @@ pub fn immediate_response(status: i32, transaction_id: Option<&str>) -> Processi
 
     let mut header_value = HeaderValue::default();
     header_value.key = "content-type".to_string();
-    header_value.value = "text/plain".to_string();
+    header_value.raw_value = b"text/plain".to_vec();
     let mut header_option = HeaderValueOption::default();
     header_option.header = Some(header_value);
 
@@ -220,9 +284,18 @@ pub fn immediate_response(status: i32, transaction_id: Option<&str>) -> Processi
     immediate.body = format!("{message}\r\n").into_bytes();
     immediate.details = details;
 
-    let mut response = ProcessingResponse::default();
-    response.response = Some(processing_response::Response::ImmediateResponse(immediate));
-    response
+    response_with(processing_response::Response::ImmediateResponse(immediate))
+}
+
+/// The bytes of one header value as Envoy sends them: `raw_value` when it is
+/// set, otherwise the string field `value`.
+#[must_use]
+pub fn header_value_bytes(header: &HeaderValue) -> &[u8] {
+    if header.raw_value.is_empty() {
+        header.value.as_bytes()
+    } else {
+        &header.raw_value
+    }
 }
 
 /// Shared header conversion: Envoy `HeaderMap` into the core `Header` views
@@ -234,7 +307,7 @@ pub fn to_core_headers(headers: &HeaderMap) -> Vec<modsecurity_core::headers::He
         .iter()
         .map(|header| modsecurity_core::headers::Header {
             name: header.key.as_bytes(),
-            value: Some(header.value.as_bytes()),
+            value: Some(header_value_bytes(header)),
         })
         .collect()
 }
