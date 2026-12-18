@@ -13,7 +13,14 @@
 #![deny(clippy::all)]
 #![warn(missing_docs)]
 
+pub mod artifact_layout;
 pub mod block_statuses;
+pub mod blocking;
+pub mod body_policy;
+pub mod build_contract;
+pub mod capabilities;
+pub mod capability_matrix;
+pub mod crs;
 pub mod error;
 pub mod headers;
 pub mod http_status;
