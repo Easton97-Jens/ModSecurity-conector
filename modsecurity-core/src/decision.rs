@@ -15,8 +15,8 @@
 //!   C compares them exactly (`body_limit == 1`, `disruptive != 0`).
 //! - `kind`, `status` and `phase` are closed enums; the C `default` branch
 //!   for out-of-range kinds is reachable through [`kind_name_raw`].
-//! - `msconnector_decision_to_event` needs the event model and is ported
-//!   with it.
+//! - [`to_event`] turns a disruptive decision into its event; allow and
+//!   log-only decisions have none.
 //!
 //! C behaviour kept as is (the decision still blocks in each case):
 //! - [`from_intervention`] and [`Decision::make`] treat any present redirect
@@ -32,6 +32,7 @@
 
 use crate::block_statuses;
 use crate::decision_action::{self, DecisionAction};
+use crate::event::{self, Event};
 use crate::http_status;
 use crate::intervention::{self, Intervention};
 use crate::phase::Phase;
@@ -483,6 +484,76 @@ pub fn from_intervention<'a>(
         log_message: intervention.log_message,
         ..decision
     }
+}
+
+/// `decision_message_id`: the event id of a decision, `None` for allow and
+/// log only.
+fn message_id(decision: &Decision<'_>) -> Option<&'static str> {
+    let blocked = if matches!(decision.phase, Phase::ResponseHeaders | Phase::ResponseBody) {
+        event::RESPONSE_BLOCKED
+    } else {
+        event::REQUEST_BLOCKED
+    };
+    if decision_action::from_decision(Some(decision)) == DecisionAction::Error {
+        return Some(event::INTERNAL_ERROR);
+    }
+    match decision.kind {
+        DecisionKind::Deny if is_body_limit(Some(decision)) => Some(event::BODY_LIMIT),
+        DecisionKind::Deny
+        | DecisionKind::Redirect
+        | DecisionKind::Drop
+        | DecisionKind::ConnectionAbort => Some(blocked),
+        DecisionKind::Error => Some(event::INTERNAL_ERROR),
+        DecisionKind::Unsupported => Some(event::UNSUPPORTED_CAPABILITY),
+        DecisionKind::Allow | DecisionKind::LogOnly => None,
+    }
+}
+
+/// `msconnector_decision_to_event`: the event of a decision. A technical
+/// error (action error) becomes an internal-error event with status error,
+/// action `"error"` and no rule id. The actual action stays empty: a
+/// decision is a request to the host, not evidence that the host completed
+/// it. `None` (C return 0) for a missing decision and for allow and log-only
+/// decisions (C then re-initializes the event).
+#[must_use]
+pub fn to_event<'a>(
+    decision: Option<&Decision<'a>>,
+    connector: Option<&'a str>,
+    transaction_id: Option<&'a str>,
+) -> Option<Event<'a>> {
+    let decision = decision?;
+    let message_id = message_id(decision)?;
+    let technical_error = message_id == event::INTERNAL_ERROR;
+    let mut out = Event::new();
+    out.meta.connector = connector;
+    out.meta.transaction_id = transaction_id;
+    out.decision.phase = decision.phase;
+    out.decision.status = if technical_error {
+        Status::Error
+    } else {
+        decision.status
+    };
+    out.decision.action = Some(if technical_error {
+        "error"
+    } else {
+        kind_name(decision.kind)
+    });
+    out.decision.requested_action = out.decision.action;
+    out.decision.actual_action = Some("");
+    out.decision.rule_id = if technical_error {
+        Some("")
+    } else {
+        decision.rule_id
+    };
+    out.decision.reason = decision.reason;
+    out.http.http_status = decision.http_status;
+    out.http.http_reason_phrase = Some(http_status::reason_phrase(decision.http_status));
+    out.http.http_default_message = Some(http_status::default_message(decision.http_status));
+    out.meta.message_id = Some(message_id);
+    out.meta.message = Some(event::default_message(Some(message_id)));
+    out.meta.level = Some(event::default_level(Some(message_id)));
+    out.flags.late_intervention = decision.late_intervention;
+    Some(out)
 }
 
 #[cfg(test)]

@@ -1,11 +1,12 @@
 //! Port of `common/src/error.c` and `common/include/msconnector/error.h`.
 //!
 //! The error-code table, name/default-message lookups, status mapping, HTTP
-//! status mapping and fatality classification are ported verbatim. The
-//! `msconnector_error_to_event` conversion is deferred to the event-module
-//! port wave; it needs the event structures.
+//! status mapping and fatality classification are ported verbatim, as is
+//! the conversion of an error into an event ([`to_event`]).
 
 use crate::block_statuses;
+use crate::event::{self, Event};
+use crate::http_status as http;
 use crate::status::Status;
 
 /// `msconnector_error_code`. The discriminants are pinned to the C enum
@@ -261,6 +262,40 @@ pub fn is_fatal(code: ErrorCode) -> bool {
             | ErrorCode::CorrelationMismatch
             | ErrorCode::Internal
     )
+}
+
+/// `msconnector_error_to_event`: the event of a set error. The message id
+/// is the rule-parse or config error for those codes, the unsupported
+/// capability for unsupported codes and the internal error otherwise; the
+/// message is the error's own or the code's default. `None` (C return 0) for
+/// a missing error or [`ErrorCode::None`]. The event borrows the message.
+#[must_use]
+pub fn to_event<'a>(
+    error: Option<&'a Error>,
+    connector: Option<&'a str>,
+    transaction_id: Option<&'a str>,
+) -> Option<Event<'a>> {
+    let error = error.filter(|e| e.code != ErrorCode::None)?;
+    let code = error.code;
+    let status = http_status(code);
+    let mut out = Event::new();
+    out.meta.connector = connector;
+    out.meta.transaction_id = transaction_id;
+    out.meta.message_id = Some(match code {
+        ErrorCode::RuleParseFailed => event::RULE_PARSE_ERROR,
+        ErrorCode::InvalidConfig => event::CONFIG_ERROR,
+        _ if status_of(code) == Status::Unsupported => event::UNSUPPORTED_CAPABILITY,
+        _ => event::INTERNAL_ERROR,
+    });
+    out.meta.message = Some(error.message.as_deref().unwrap_or(default_message(code)));
+    out.meta.level = Some(event::default_level(out.meta.message_id));
+    out.decision.status = status_of(code);
+    out.decision.action = Some("error");
+    out.decision.reason = out.meta.message;
+    out.http.http_status = status;
+    out.http.http_reason_phrase = Some(http::reason_phrase(status));
+    out.http.http_default_message = Some(http::default_message(status));
+    Some(out)
 }
 
 #[cfg(test)]
