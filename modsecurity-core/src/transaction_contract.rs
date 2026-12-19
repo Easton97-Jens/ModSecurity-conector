@@ -33,11 +33,16 @@
 //! for a zero timestamp counts from its first use in the process instead of
 //! from boot ([`clock_now_ms`]).
 //!
-//! Not ported yet (follow-up parts of `transaction_state`): the correlation
-//! registry and the legacy phase-flag state.
+//! The correlation registry ([`CorrelationRegistry`]) keeps C's fixed table
+//! and its semantics; the C spin lock becomes a [`Mutex`]. A registry id with
+//! a NUL byte is rejected (C would compare only the text before the NUL), and
+//! so is a request to register whose ids contain one.
+//!
+//! Not ported yet (follow-up part of `transaction_state`): the legacy
+//! phase-flag state.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Instant;
 
 use crate::decision::{self, Decision};
@@ -1527,6 +1532,299 @@ fn make_canonical_transaction_id(out: &mut String, now_ms: u64) -> bool {
     }
 }
 
+/// `msconnector_transaction_correlation_entry`: one slot of a
+/// [`CorrelationRegistry`]. [`Default`] is the free (wiped) slot.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CorrelationEntry {
+    /// The slot holds a registered request.
+    pub occupied: bool,
+    /// A response has claimed the request.
+    pub claimed: bool,
+    /// The mapping is expired at and after this time.
+    pub expires_at_ms: u64,
+    /// Copy of the registered request contract.
+    pub transaction: Contract,
+}
+
+/// `msconnector_transaction_correlation_registry`: a fixed table of
+/// [`CORRELATION_CAPACITY`] request-to-response-companion mappings.
+///
+/// Every operation holds the lock for its whole run, as C does with its
+/// spin lock. A claimed response is copied out, so expiry or release never
+/// invalidates a caller-owned record. No operation panics while it holds
+/// the lock; should the lock still be poisoned, the table is used as it is,
+/// because every slot is only ever replaced as a whole.
+#[derive(Debug)]
+pub struct CorrelationRegistry {
+    entries: Mutex<Box<[CorrelationEntry]>>,
+}
+
+impl Default for CorrelationRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl CorrelationRegistry {
+    /// `msconnector_transaction_correlation_registry_init`: an empty
+    /// registry. Re-initializing a C registry in place corresponds to
+    /// replacing the value.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            entries: Mutex::new(
+                (0..CORRELATION_CAPACITY)
+                    .map(|_| CorrelationEntry::default())
+                    .collect(),
+            ),
+        }
+    }
+
+    /// `correlation_registry_lock`.
+    fn lock(&self) -> MutexGuard<'_, Box<[CorrelationEntry]>> {
+        self.entries.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A copy of every slot in slot order. C callers read the registry
+    /// struct directly; this is the read-only counterpart.
+    #[must_use]
+    pub fn entries(&self) -> Vec<CorrelationEntry> {
+        self.lock().to_vec()
+    }
+
+    /// `msconnector_transaction_correlation_expire`: fail
+    /// ([`ErrorClass::CorrelationExpired`]), clean up and wipe every
+    /// occupied slot that is expired at `now_ms`, claimed or not; returns
+    /// the number of wiped slots.
+    pub fn expire(&self, now_ms: u64) -> usize {
+        expire_locked(&mut self.lock(), now_ms)
+    }
+
+    /// `msconnector_transaction_correlation_register_request`: store a
+    /// copy of a request that completed P1 and P2, waits for the next
+    /// phase and has response companion phases, for `ttl_ms` (`> 0`, and
+    /// `now_ms + ttl_ms` must not overflow).
+    ///
+    /// Expired slots are wiped first. A request whose transaction id is
+    /// already registered is a [`Transition::DuplicatePhase`]; without a
+    /// free slot the result is [`Transition::Capacity`]. A connector, host
+    /// or transaction id with a NUL byte is rejected (crate NUL policy).
+    pub fn register_request(&self, transaction: &Contract, now_ms: u64, ttl_ms: u64) -> Transition {
+        if ttl_ms == 0
+            || transaction.completed_phase_mask != REQUEST_PHASES
+            || transaction.status != ContractStatus::WaitingForNextPhase
+            || transaction.companion_phase_mask == 0
+            || has_nul(&transaction.transaction_id)
+            || has_nul(&transaction.connector_id)
+            || has_nul(&transaction.host_id)
+        {
+            return Transition::Invalid;
+        }
+        let Some(expires_at_ms) = now_ms.checked_add(ttl_ms) else {
+            return Transition::Invalid;
+        };
+        let mut entries = self.lock();
+        expire_locked(&mut entries, now_ms);
+        let mut free_index = None;
+        for (index, entry) in entries.iter().enumerate() {
+            if !entry.occupied && free_index.is_none() {
+                free_index = Some(index);
+                continue;
+            }
+            if entry.occupied && entry.transaction.transaction_id == transaction.transaction_id {
+                return Transition::DuplicatePhase;
+            }
+        }
+        let Some(index) = free_index else {
+            return Transition::Capacity;
+        };
+        entries[index] = CorrelationEntry {
+            occupied: true,
+            claimed: false,
+            expires_at_ms,
+            transaction: transaction.clone(),
+        };
+        Transition::Ok
+    }
+
+    /// `msconnector_transaction_correlation_claim_response`: copy the
+    /// registered request with this transaction id into `out` and mark it
+    /// claimed.
+    ///
+    /// `out` is reset to [`Default`] first. Missing or empty ids are
+    /// [`Transition::Invalid`] (an id with a NUL byte as well, crate NUL
+    /// policy). An expired mapping is failed, cleaned up and wiped
+    /// ([`Transition::CorrelationExpired`]); another connector or host is a
+    /// [`Transition::CorrelationMismatch`]; a second claim is a
+    /// [`Transition::DuplicatePhase`]. Without a mapping, expired slots are
+    /// wiped and the result is [`Transition::CorrelationMissing`]. C's
+    /// `NULL` registry or `out` has no counterpart.
+    pub fn claim_response(
+        &self,
+        transaction_id: Option<&str>,
+        connector_id: Option<&str>,
+        host_id: Option<&str>,
+        now_ms: u64,
+        out: &mut Contract,
+    ) -> Transition {
+        *out = Contract::default();
+        let (Some(transaction_id), Some(connector_id), Some(host_id)) = (
+            registry_id(transaction_id),
+            registry_id(connector_id),
+            registry_id(host_id),
+        ) else {
+            return Transition::Invalid;
+        };
+        let mut entries = self.lock();
+        for entry in entries.iter_mut() {
+            if !entry.occupied || entry.transaction.transaction_id != transaction_id {
+                continue;
+            }
+            if entry.expires_at_ms <= now_ms {
+                let failure = entry
+                    .transaction
+                    .fail(ErrorClass::CorrelationExpired, now_ms);
+                let cleanup = entry.transaction.cleanup(now_ms);
+                if failure == Transition::Invalid || cleanup == Transition::Invalid {
+                    return Transition::Invalid;
+                }
+                *entry = CorrelationEntry::default();
+                return Transition::CorrelationExpired;
+            }
+            if entry.transaction.companion_phase_mask == 0
+                || entry.transaction.connector_id != connector_id
+                || entry.transaction.host_id != host_id
+            {
+                return Transition::CorrelationMismatch;
+            }
+            if entry.claimed {
+                return Transition::DuplicatePhase;
+            }
+            entry.claimed = true;
+            out.clone_from(&entry.transaction);
+            return Transition::Ok;
+        }
+        expire_locked(&mut entries, now_ms);
+        Transition::CorrelationMissing
+    }
+
+    /// `msconnector_transaction_correlation_release`: release the claimed
+    /// mapping of a terminal response snapshot, clean up the snapshot and
+    /// wipe the slot; returns the cleanup result.
+    ///
+    /// The snapshot's ids must be set (and NUL free, crate NUL policy).
+    /// Another connector or host is a [`Transition::CorrelationMismatch`];
+    /// an expired mapping is wiped ([`Transition::CorrelationExpired`],
+    /// the snapshot stays as it is); an unclaimed mapping or a snapshot
+    /// that is not terminal is a [`Transition::PrematureCleanup`].
+    pub fn release(&self, transaction: &mut Contract, now_ms: u64) -> Transition {
+        if registry_id(Some(&transaction.transaction_id)).is_none()
+            || registry_id(Some(&transaction.connector_id)).is_none()
+            || registry_id(Some(&transaction.host_id)).is_none()
+        {
+            return Transition::Invalid;
+        }
+        let mut entries = self.lock();
+        for entry in entries.iter_mut() {
+            if !entry.occupied || entry.transaction.transaction_id != transaction.transaction_id {
+                continue;
+            }
+            if entry.transaction.connector_id != transaction.connector_id
+                || entry.transaction.host_id != transaction.host_id
+            {
+                return Transition::CorrelationMismatch;
+            }
+            if entry.expires_at_ms <= now_ms {
+                wipe_entry(entry, ErrorClass::CorrelationExpired, now_ms);
+                return Transition::CorrelationExpired;
+            }
+            if !entry.claimed || !transaction.is_terminal() {
+                return Transition::PrematureCleanup;
+            }
+            let cleanup = transaction.cleanup(now_ms);
+            *entry = CorrelationEntry::default();
+            return cleanup;
+        }
+        Transition::CorrelationMissing
+    }
+
+    /// `msconnector_transaction_correlation_revoke_request`: remove a
+    /// mapping that no response has claimed yet (rollback of a failed
+    /// handoff); the stored copy fails with [`ErrorClass::Connector`]
+    /// before it is wiped.
+    ///
+    /// Ids as in [`CorrelationRegistry::claim_response`]. Another
+    /// connector or host is a [`Transition::CorrelationMismatch`], a
+    /// claimed mapping a [`Transition::PrematureCleanup`]; expiry is not
+    /// checked.
+    pub fn revoke_request(
+        &self,
+        transaction_id: Option<&str>,
+        connector_id: Option<&str>,
+        host_id: Option<&str>,
+        now_ms: u64,
+    ) -> Transition {
+        let (Some(transaction_id), Some(connector_id), Some(host_id)) = (
+            registry_id(transaction_id),
+            registry_id(connector_id),
+            registry_id(host_id),
+        ) else {
+            return Transition::Invalid;
+        };
+        let mut entries = self.lock();
+        for entry in entries.iter_mut() {
+            if !entry.occupied || entry.transaction.transaction_id != transaction_id {
+                continue;
+            }
+            if entry.transaction.connector_id != connector_id
+                || entry.transaction.host_id != host_id
+            {
+                return Transition::CorrelationMismatch;
+            }
+            if entry.claimed {
+                return Transition::PrematureCleanup;
+            }
+            wipe_entry(entry, ErrorClass::Connector, now_ms);
+            return Transition::Ok;
+        }
+        Transition::CorrelationMissing
+    }
+}
+
+/// A text value with a NUL byte, which C would cut at the NUL.
+fn has_nul(value: &str) -> bool {
+    value.as_bytes().contains(&0)
+}
+
+/// A required registry id: C rejects `NULL` and empty text; a value with a
+/// NUL byte is rejected as well (crate NUL policy, C would compare only the
+/// text before the NUL).
+fn registry_id(value: Option<&str>) -> Option<&str> {
+    value.filter(|value| !value.is_empty() && !has_nul(value))
+}
+
+/// Fail and clean up the stored copy, ignoring both results as C does,
+/// then wipe the slot.
+fn wipe_entry(entry: &mut CorrelationEntry, error_class: ErrorClass, now_ms: u64) {
+    let _ = entry.transaction.fail(error_class, now_ms);
+    let _ = entry.transaction.cleanup(now_ms);
+    *entry = CorrelationEntry::default();
+}
+
+/// `correlation_registry_expire_locked`: wipe every occupied slot that is
+/// expired at `now_ms`; returns their number.
+fn expire_locked(entries: &mut [CorrelationEntry], now_ms: u64) -> usize {
+    let mut expired = 0;
+    for entry in entries
+        .iter_mut()
+        .filter(|entry| entry.occupied && entry.expires_at_ms <= now_ms)
+    {
+        wipe_entry(entry, ErrorClass::CorrelationExpired, now_ms);
+        expired += 1;
+    }
+    expired
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2139,5 +2437,449 @@ mod tests {
             d.kind = kind;
             assert_eq!(decision_kind_from_engine(Some(&d)), expected, "{kind:?}");
         }
+    }
+
+    const SPLIT: Profile<'static> = Profile {
+        profile_id: 7,
+        profile_name: Some("split"),
+        connector_id: Some("envoy"),
+        host_adapter_id: Some("ext_authz"),
+        direct_phase_mask: PHASE_MASK_P1 | PHASE_MASK_P2,
+        companion_phase_mask: PHASE_MASK_P3 | PHASE_MASK_P4,
+        strict_post_commit_action: 0,
+        private_default_binding: 0,
+    };
+
+    /// A split-profile request that completed P1 and P2 directly.
+    fn companion_request(
+        transaction_id: &str,
+        connector_id: Option<&str>,
+        host_id: Option<&str>,
+    ) -> Contract {
+        let mut contract = Contract::default();
+        assert_eq!(
+            contract.init(
+                Some(&SPLIT),
+                Some(transaction_id),
+                connector_id,
+                host_id,
+                Mode::Strict,
+                100
+            ),
+            Transition::Ok
+        );
+        run_phase(&mut contract, Phase::RequestHeaders, 101);
+        run_phase(&mut contract, Phase::RequestBody, 102);
+        assert_eq!(contract.status, ContractStatus::WaitingForNextPhase);
+        contract
+    }
+
+    fn run_companion_phase(contract: &mut Contract, phase: Phase, now: u64) {
+        assert_eq!(
+            contract.begin_companion_phase(phase, now),
+            Transition::Ok,
+            "{phase:?}"
+        );
+        assert_eq!(
+            contract.complete_phase(phase, now + 1),
+            Transition::Ok,
+            "{phase:?}"
+        );
+    }
+
+    fn all_free(registry: &CorrelationRegistry) -> bool {
+        registry
+            .entries()
+            .iter()
+            .all(|entry| *entry == CorrelationEntry::default())
+    }
+
+    #[test]
+    fn correlation_registry_lifecycle() {
+        const ENVOY_HOST: Option<&str> = Some("ext_authz@127.0.0.1:9191");
+        const TRAEFIK_HOST: Option<&str> = Some("forwardAuth@127.0.0.1:9192");
+        let registry = CorrelationRegistry::new();
+        let first = companion_request("tx-corr-1", None, ENVOY_HOST);
+        let second = companion_request("tx-corr-2", Some("traefik"), TRAEFIK_HOST);
+        let mut claimed = Contract::default();
+
+        assert_eq!(registry.entries().len(), CORRELATION_CAPACITY);
+        assert!(all_free(&registry));
+        assert_eq!(
+            registry.claim_response(
+                Some("missing"),
+                Some("envoy"),
+                ENVOY_HOST,
+                100,
+                &mut claimed
+            ),
+            Transition::CorrelationMissing
+        );
+        assert_eq!(registry.register_request(&first, 200, 50), Transition::Ok);
+        assert_eq!(
+            registry.register_request(&first, 200, 50),
+            Transition::DuplicatePhase
+        );
+        assert_eq!(
+            registry.claim_response(
+                Some("tx-corr-1"),
+                Some("traefik"),
+                TRAEFIK_HOST,
+                201,
+                &mut claimed
+            ),
+            Transition::CorrelationMismatch
+        );
+        assert_eq!(
+            registry.claim_response(
+                Some("tx-corr-1"),
+                Some("envoy"),
+                ENVOY_HOST,
+                202,
+                &mut claimed
+            ),
+            Transition::Ok
+        );
+        assert_eq!(claimed, first);
+        assert_eq!(
+            registry.claim_response(
+                Some("tx-corr-1"),
+                Some("envoy"),
+                ENVOY_HOST,
+                202,
+                &mut claimed
+            ),
+            Transition::DuplicatePhase
+        );
+        assert_eq!(claimed, Contract::default());
+        let mut snapshot = registry.entries()[0].transaction.clone();
+        assert!(registry.entries()[0].claimed);
+        run_companion_phase(&mut snapshot, Phase::ResponseHeaders, 203);
+        run_companion_phase(&mut snapshot, Phase::ResponseBody, 204);
+        assert_eq!(snapshot.finish(205), Transition::Ok);
+        assert_eq!(registry.release(&mut snapshot, 206), Transition::Ok);
+        assert_eq!(snapshot.status, ContractStatus::Cleaned);
+        assert!(all_free(&registry));
+
+        assert_eq!(registry.register_request(&first, 207, 50), Transition::Ok);
+        assert_eq!(
+            registry.claim_response(
+                Some("tx-corr-1"),
+                Some("envoy"),
+                ENVOY_HOST,
+                208,
+                &mut claimed
+            ),
+            Transition::Ok
+        );
+        let mut wrong = claimed.clone();
+        "wrong-host".clone_into(&mut wrong.host_id);
+        assert_eq!(
+            registry.release(&mut wrong, 209),
+            Transition::CorrelationMismatch
+        );
+        assert_eq!(claimed.cancel(false, 210), Transition::Ok);
+        assert_eq!(registry.release(&mut claimed, 211), Transition::Ok);
+
+        assert_eq!(registry.register_request(&second, 300, 10), Transition::Ok);
+        assert_eq!(
+            registry.claim_response(
+                Some("tx-corr-2"),
+                Some("traefik"),
+                TRAEFIK_HOST,
+                311,
+                &mut claimed
+            ),
+            Transition::CorrelationExpired
+        );
+        assert_eq!(claimed, Contract::default());
+        assert!(all_free(&registry));
+        assert_eq!(registry.expire(400), 0);
+    }
+
+    #[test]
+    fn parallel_registration_and_stream_reuse() {
+        let registry = CorrelationRegistry::new();
+        let mut a = companion_request("stream-a", None, None);
+        let b = companion_request("stream-b", None, None);
+        let mut claimed = Contract::default();
+
+        let (first, second) = std::thread::scope(|scope| {
+            let first = scope.spawn(|| registry.register_request(&a, 10, 100));
+            let second = scope.spawn(|| registry.register_request(&b, 10, 100));
+            (first.join().ok(), second.join().ok())
+        });
+        assert_eq!(first, Some(Transition::Ok));
+        assert_eq!(second, Some(Transition::Ok));
+        assert_eq!(
+            registry.claim_response(
+                Some("stream-b"),
+                Some("envoy"),
+                Some("ext_authz"),
+                11,
+                &mut claimed
+            ),
+            Transition::Ok
+        );
+        assert_eq!(
+            registry.release(&mut claimed, 12),
+            Transition::PrematureCleanup
+        );
+        assert_eq!(registry.release(&mut a, 13), Transition::PrematureCleanup);
+        assert_eq!(claimed.cancel(false, 14), Transition::Ok);
+        assert_eq!(registry.release(&mut claimed, 15), Transition::Ok);
+        assert_eq!(
+            registry.revoke_request(Some("stream-a"), Some("envoy"), Some("ext_authz"), 16),
+            Transition::Ok
+        );
+        assert!(all_free(&registry));
+        assert_eq!(registry.register_request(&a, 17, 100), Transition::Ok);
+    }
+
+    #[test]
+    fn handoff_and_copy_isolation() {
+        let registry = CorrelationRegistry::new();
+        let mut request = companion_request("tx-handoff", None, None);
+        let mut response = Contract::default();
+
+        assert_eq!(registry.register_request(&request, 10, 5), Transition::Ok);
+        assert_eq!(request.handoff_response_companion(10), Transition::Ok);
+        assert_eq!(request.status, ContractStatus::HandedOff);
+        assert_eq!(request.finish(11), Transition::SkippedPhase);
+        assert_eq!(request.status, ContractStatus::Terminal);
+        assert_eq!(
+            registry.claim_response(
+                Some("tx-handoff"),
+                Some("envoy"),
+                Some("ext_authz"),
+                12,
+                &mut response
+            ),
+            Transition::Ok
+        );
+        assert_eq!(response.status, ContractStatus::WaitingForNextPhase);
+        // Expiry also wipes a claimed mapping; the copy stays usable.
+        assert_eq!(registry.expire(16), 1);
+        run_companion_phase(&mut response, Phase::ResponseHeaders, 17);
+        run_companion_phase(&mut response, Phase::ResponseBody, 18);
+        assert_eq!(response.finish(19), Transition::Ok);
+        assert_eq!(
+            registry.release(&mut response, 20),
+            Transition::CorrelationMissing
+        );
+        assert_eq!(response.status, ContractStatus::Completed);
+    }
+
+    #[test]
+    fn registry_rejects_invalid_requests() {
+        let registry = CorrelationRegistry::new();
+        let request = companion_request("tx-v", None, None);
+        assert_eq!(
+            registry.register_request(&request, 10, 0),
+            Transition::Invalid
+        );
+        assert_eq!(
+            registry.register_request(&request, u64::MAX, 1),
+            Transition::Invalid
+        );
+
+        let mut early = Contract::default();
+        assert_eq!(
+            early.init(Some(&SPLIT), Some("tx-early"), None, None, Mode::Safe, 100),
+            Transition::Ok
+        );
+        run_phase(&mut early, Phase::RequestHeaders, 101);
+        assert_eq!(
+            registry.register_request(&early, 10, 5),
+            Transition::Invalid
+        );
+
+        let mut direct = admitted(None, Mode::Strict);
+        run_phase(&mut direct, Phase::RequestHeaders, 1001);
+        run_phase(&mut direct, Phase::RequestBody, 1002);
+        assert_eq!(direct.status, ContractStatus::WaitingForNextPhase);
+        assert_eq!(
+            registry.register_request(&direct, 10, 5),
+            Transition::Invalid
+        );
+
+        let mut handed_off = request.clone();
+        assert_eq!(handed_off.handoff_response_companion(103), Transition::Ok);
+        assert_eq!(
+            registry.register_request(&handed_off, 10, 5),
+            Transition::Invalid
+        );
+
+        for field in 0..3 {
+            let mut with_nul = request.clone();
+            let value = match field {
+                0 => &mut with_nul.transaction_id,
+                1 => &mut with_nul.connector_id,
+                _ => &mut with_nul.host_id,
+            };
+            value.push('\0');
+            assert_eq!(
+                registry.register_request(&with_nul, 10, 5),
+                Transition::Invalid,
+                "field {field}"
+            );
+        }
+        assert!(all_free(&registry));
+
+        assert_eq!(
+            registry.register_request(&request, u64::MAX - 1, 1),
+            Transition::Ok
+        );
+        assert_eq!(registry.entries()[0].expires_at_ms, u64::MAX);
+    }
+
+    #[test]
+    fn registry_rejects_invalid_ids() {
+        let registry = CorrelationRegistry::new();
+        let request = companion_request("tx-id", None, None);
+        assert_eq!(registry.register_request(&request, 10, 50), Transition::Ok);
+        let bad_ids: [(Option<&str>, Option<&str>, Option<&str>); 7] = [
+            (None, Some("envoy"), Some("ext_authz")),
+            (Some(""), Some("envoy"), Some("ext_authz")),
+            (Some("tx-id"), None, Some("ext_authz")),
+            (Some("tx-id"), Some(""), Some("ext_authz")),
+            (Some("tx-id"), Some("envoy"), None),
+            (Some("tx-id"), Some("envoy"), Some("")),
+            (Some("tx-id\0x"), Some("envoy"), Some("ext_authz")),
+        ];
+        for (transaction_id, connector_id, host_id) in bad_ids {
+            let mut out = request.clone();
+            assert_eq!(
+                registry.claim_response(transaction_id, connector_id, host_id, 11, &mut out),
+                Transition::Invalid
+            );
+            assert_eq!(out, Contract::default());
+            assert_eq!(
+                registry.revoke_request(transaction_id, connector_id, host_id, 11),
+                Transition::Invalid
+            );
+        }
+        for field in 0..3 {
+            for bad in ["", "x\0"] {
+                let mut snapshot = request.clone();
+                let value = match field {
+                    0 => &mut snapshot.transaction_id,
+                    1 => &mut snapshot.connector_id,
+                    _ => &mut snapshot.host_id,
+                };
+                bad.clone_into(value);
+                assert_eq!(
+                    registry.release(&mut snapshot, 11),
+                    Transition::Invalid,
+                    "field {field} {bad:?}"
+                );
+            }
+        }
+        let entries = registry.entries();
+        assert!(entries[0].occupied && !entries[0].claimed);
+    }
+
+    #[test]
+    fn registry_capacity_expiry_and_revoke() {
+        let registry = CorrelationRegistry::new();
+        for index in 0..CORRELATION_CAPACITY {
+            let request = companion_request(&format!("tx-{index}"), None, None);
+            let ttl = 100 + u64::try_from(index).unwrap_or(u64::MAX);
+            assert_eq!(registry.register_request(&request, 10, ttl), Transition::Ok);
+        }
+        let extra = companion_request("tx-extra", None, None);
+        assert_eq!(
+            registry.register_request(&extra, 10, 100),
+            Transition::Capacity
+        );
+        // Registration first wipes the expired slot 0 (expires at 110).
+        assert_eq!(registry.register_request(&extra, 110, 100), Transition::Ok);
+        assert_eq!(registry.entries()[0].transaction.transaction_id, "tx-extra");
+
+        let mut out = Contract::default();
+        assert_eq!(
+            registry.claim_response(
+                Some("tx-1"),
+                Some("envoy"),
+                Some("ext_authz"),
+                110,
+                &mut out
+            ),
+            Transition::Ok
+        );
+        assert_eq!(
+            registry.revoke_request(Some("tx-1"), Some("envoy"), Some("ext_authz"), 110),
+            Transition::PrematureCleanup
+        );
+        assert_eq!(
+            registry.revoke_request(Some("tx-2"), Some("envoy"), Some("other"), 110),
+            Transition::CorrelationMismatch
+        );
+        assert_eq!(
+            registry.revoke_request(Some("tx-none"), Some("envoy"), Some("ext_authz"), 110),
+            Transition::CorrelationMissing
+        );
+        // A claim of a missing id wipes the expired slots as well.
+        assert_eq!(
+            registry.claim_response(
+                Some("tx-none"),
+                Some("envoy"),
+                Some("ext_authz"),
+                112,
+                &mut out
+            ),
+            Transition::CorrelationMissing
+        );
+        assert!(!registry.entries()[1].occupied);
+        assert!(!registry.entries()[2].occupied);
+        // Revoking ignores expiry.
+        assert_eq!(
+            registry.revoke_request(Some("tx-3"), Some("envoy"), Some("ext_authz"), 1000),
+            Transition::Ok
+        );
+        assert_eq!(registry.expire(1000), CORRELATION_CAPACITY - 3);
+        assert!(all_free(&registry));
+    }
+
+    #[test]
+    fn release_of_an_expired_mapping_keeps_the_snapshot() {
+        let registry = CorrelationRegistry::new();
+        let request = companion_request("tx-exp", None, None);
+        let mut response = Contract::default();
+        assert_eq!(registry.register_request(&request, 10, 5), Transition::Ok);
+        assert_eq!(
+            registry.claim_response(
+                Some("tx-exp"),
+                Some("envoy"),
+                Some("ext_authz"),
+                11,
+                &mut response
+            ),
+            Transition::Ok
+        );
+        assert_eq!(response.cancel(false, 12), Transition::Ok);
+        let before = response.clone();
+        assert_eq!(
+            registry.release(&mut response, 15),
+            Transition::CorrelationExpired
+        );
+        assert_eq!(response, before);
+        assert!(all_free(&registry));
+    }
+
+    #[test]
+    fn a_poisoned_registry_stays_usable() {
+        let registry = CorrelationRegistry::new();
+        let request = companion_request("tx-poison", None, None);
+        std::thread::scope(|scope| {
+            let poisoner = scope.spawn(|| {
+                let _guard = registry.lock();
+                panic!("poison the registry lock");
+            });
+            assert!(poisoner.join().is_err());
+        });
+        assert!(registry.entries.is_poisoned());
+        assert_eq!(registry.register_request(&request, 10, 5), Transition::Ok);
+        assert_eq!(registry.expire(15), 1);
     }
 }
