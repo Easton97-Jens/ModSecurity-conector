@@ -38,8 +38,8 @@
 //! a NUL byte is rejected (C would compare only the text before the NUL), and
 //! so is a request to register whose ids contain one.
 //!
-//! Not ported yet (follow-up part of `transaction_state`): the legacy
-//! phase-flag state.
+//! The legacy phase-flag state of `transaction_state.c` lives in
+//! [`crate::transaction_state`].
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
@@ -807,7 +807,7 @@ impl Contract {
     }
 
     /// `contract_is_initialized`: admitted by [`Self::init`].
-    fn is_initialized(&self) -> bool {
+    pub(crate) fn is_initialized(&self) -> bool {
         self.created_at_ms != 0
             && !self.transaction_id.is_empty()
             && !self.canonical_transaction_id.is_empty()

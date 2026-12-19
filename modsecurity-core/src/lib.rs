@@ -75,6 +75,7 @@ pub mod runtime_report;
 pub mod status;
 pub mod transaction_contract;
 pub mod transaction_id;
+pub mod transaction_state;
 
 /// C buffer helpers shared by the ported writers (not a C module).
 mod cbuf;
