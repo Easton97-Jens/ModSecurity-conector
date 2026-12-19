@@ -35,6 +35,7 @@ pub mod directives;
 pub mod dos_guard;
 pub mod error;
 pub mod event;
+pub mod event_jsonl;
 pub mod event_protocol;
 pub mod flow_guard;
 pub mod generic_mapper;
