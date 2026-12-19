@@ -58,6 +58,38 @@ pub enum ErrorCode {
     Internal,
 }
 
+impl ErrorCode {
+    /// Maps a raw C code value to the enum; `None` outside the C enum. No C
+    /// counterpart (C casts the integer).
+    #[must_use]
+    pub const fn from_raw(raw: i32) -> Option<Self> {
+        Some(match raw {
+            0 => Self::None,
+            1 => Self::InvalidConfig,
+            2 => Self::RuleParseFailed,
+            3 => Self::RuleLoadFailed,
+            4 => Self::RuntimeUnavailable,
+            5 => Self::UnsupportedPhase,
+            6 => Self::UnsupportedCapability,
+            7 => Self::BodyTooLarge,
+            8 => Self::HeaderTooLarge,
+            9 => Self::EventTooLarge,
+            10 => Self::LogMessageTooLarge,
+            11 => Self::HostApiFailure,
+            12 => Self::ModsecurityFailure,
+            13 => Self::Timeout,
+            14 => Self::Io,
+            15 => Self::Protocol,
+            16 => Self::PhaseSequence,
+            17 => Self::CorrelationMissing,
+            18 => Self::CorrelationExpired,
+            19 => Self::CorrelationMismatch,
+            20 => Self::Internal,
+            _ => return None,
+        })
+    }
+}
+
 /// `msconnector_error`: code plus optional message and source, mirroring the
 /// C struct's nullable `message`/`source` pointers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -409,5 +441,15 @@ mod tests {
         let built = Error::with(ErrorCode::Timeout, "host timed out", "haproxy");
         assert_eq!(built.code, ErrorCode::Timeout);
         assert_eq!(built.message.as_deref(), Some("host timed out"));
+    }
+
+    #[test]
+    fn from_raw_matches_the_c_enum_order() {
+        for raw in 0..=20 {
+            let code = ErrorCode::from_raw(raw).expect("inside the C enum");
+            assert_eq!(code as i32, raw);
+        }
+        assert_eq!(ErrorCode::from_raw(-1), None);
+        assert_eq!(ErrorCode::from_raw(21), None);
     }
 }

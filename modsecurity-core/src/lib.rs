@@ -1,6 +1,7 @@
 //! # modsecurity-core
 //!
-//! Rust port of the connector-neutral Common logic from `common/src` (C),
+//! Rust port of the connector-neutral Common logic from `common/src` (C)
+//! and of the `std`-only parts of `common/runtime` ([`runtime`]),
 //! with behavior preservation as the porting contract. Each module cites its
 //! C origin and keeps the C semantics, including error-code tables, bounded
 //! buffers and fail-closed parsing.
@@ -71,6 +72,7 @@ pub mod rule_id;
 pub mod rule_load_stats;
 pub mod rule_loader;
 pub mod rule_merge;
+pub mod runtime;
 pub mod runtime_paths;
 pub mod runtime_report;
 pub mod status;

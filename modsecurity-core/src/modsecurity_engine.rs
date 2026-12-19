@@ -1182,8 +1182,6 @@ mod tests {
     use std::cell::RefCell;
 
     use super::*;
-    use crate::decision::DecisionKind;
-    use crate::status::Status;
     use crate::transaction_contract::{
         ContractStatus, Mode, Profile, PHASE_MASK_P1, PHASE_MASK_P2, PHASE_MASK_P3, PHASE_MASK_P4,
     };
