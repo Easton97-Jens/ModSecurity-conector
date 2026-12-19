@@ -50,6 +50,7 @@ pub mod limits;
 pub mod log_sanitize;
 pub mod logging;
 pub mod memory;
+pub mod modsecurity_engine;
 pub mod native_result;
 pub mod options;
 pub mod origin;
