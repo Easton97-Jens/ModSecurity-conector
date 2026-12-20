@@ -29,7 +29,6 @@ complete protocol or runtime matrix.
 | Limit | Meaning |
 | --- | --- |
 | `SecRequestBody*` / `SecResponseBody*` | Native engine policy. |
-| HAProxy SPOP frame/message size | One bounded complete sample; inconsistent or unsupported framing fails before the engine. |
 
 Builds, static contracts and component tests prove only their own layers. Current run status is in [readiness](../reports/current/readiness.md);
 historical PR closeouts apply only to their recorded revisions.

@@ -3205,7 +3205,6 @@ def source_first_guide(item: dict[str, str], german: bool) -> str:
         'export CONNECTOR_ROOT="$(git rev-parse --show-toplevel)"',
         'test -f "$CONNECTOR_ROOT/Makefile"',
     )
-    go_prereq = None
     package_intro = (
         f"Status: `{DETAILS[item['slug']]['package_status']}`. Package queries deliberately precede installation. Use only the line matching the distribution.",
         f"Status: `{DETAILS[item['slug']]['package_status']}`. Paketabfragen sind absichtlich vor einer Installation platziert. Nur die zur Distribution passende Zeile verwenden.",
@@ -3286,7 +3285,7 @@ def source_first_guide(item: dict[str, str], german: bool) -> str:
 
 {shell(prereq_commands)}
 
-{manual_localized(go_prereq[:2], german) + "\n\n" + shell(go_prereq[2]) if go_prereq else ""}
+
 
 {manual_heading(5, "Prepare libmodsecurity v3", "ModSecurity vorbereiten", german)}
 
