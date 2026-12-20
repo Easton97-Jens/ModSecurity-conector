@@ -2,9 +2,41 @@
 
 **Sprache:** [English](TODO.md) | Deutsch
 
+## Aktuelle Prüfung (15.12.2026)
+
+Ausgewählte Kernroute: `ext_proc`. Die Prüfungsbasis ist Parent `506f8e06`
+mit Framework `0bf377f8`. Der zentrale
+[Readiness-Bericht](../../reports/current/readiness.de.md) ist die einzige
+Quelle für das zuletzt validierte Kernergebnis. Ältere Smoke- und
+Kompatibilitätsnotizen unten sind historische Teilnachweise.
+
+Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
+`h1-h2`-CI-Verdrahtung. Das Inventar umfasst 77 aktive Selektoren mit
+100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
+Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
+
+Teststand (15.12.2026): Der Framework-Kandidat bestand 16/16 native
+Hostfälle; ein getrennter Protokollnachlauf bestand 29/29 Ergebniszeilen,
+der fokussierte HTTP/2-Safe-Hostlauf erneut 7/7 Fälle auf sauberen Parent-
+`506f8e06`-/Framework-Pin-`0bf377f8`-Quellen mit nativem HTTP/2 und
+bestandenem Cleanup. Der frühere H2-Lauf mit geändertem Parent-Quellbaum
+bleibt ein historischer Beleg. Diese Zahlen gehören zu getrennten Läufen
+mit überlappenden Fall-IDs. Die CRS-CI-Zelle auf dem gepinnten Parent `506f8e06`
+scheitert weiterhin, weil dessen native Bridge den konfigurierten gepufferten
+Request-Modus ablehnt. Der getrennte Produktfix
+[PR #573](https://github.com/Easton97-Jens/ModSecurity-conector/pull/573)
+bestand den echten CRS/no-MRTS-Hostlauf `envoy-crs-buffered-88fa917-r5` auf
+Produktcommit `88fa917a` mit gepinntem Framework `0bf377f8`: Exit 0,
+Runtime `PASS`, ausgewählter Fall `crs_sqli_anomaly_block` mit HTTP 403 für
+Regel 942270 und `CONTRACT_VALIDATED` ohne Fehler oder Abweichungen.
+Dieser ausgewählte Fall verwendete einen Fixed-Length-Body. Der
+Sechs-Routen-Kern, Chunked-Phase-2-Deny mit backendseitig null Empfang sowie
+Dekompression mit anschließender Response-Inspektion bleiben offen. Siehe den
+[ausführlichen Envoy-Bericht](../../reports/testing/2026-12-15-envoy-ext-proc-test-results.de.md).
+
 Status: gezielter `minimal_runtime_smoke` für den realen HTTP-`ext_authz`-
 Request-Pfad
-Kanonischer No-CRS-Status: `supported_not_verified` / `NOT EXECUTED`
+Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).
 Metadata-Evidence-Zustände: `compile_verified`, `minimal_runtime_smoke` und
 `connector-gap`.
 
@@ -55,6 +87,12 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
       Cancellation-Cleanup hinzugefügt.
 - [x] Nicht-`BUFFERED`-`STREAMED`-Request-/Response-Envoy-Template und
       externer Materializer hinzugefügt.
+      (Update 14.12.2026: Gemäß der Request-Body-Hold-Richtlinie defaulten
+      die eingebaute Vorlage und die Bündel `safe`/`strict`/`all` auf
+      `EXT_PROC_REQUEST_BODY_MODE=BUFFERED` mit `request_body_mode=buffered`
+      in der Runtime-Config; `STREAMED` bleibt der ausdrückliche
+      nicht-blockierende Ausstieg. Siehe
+      `docs/connectors/request-body-hold-policy.de.md`.)
 - [x] Source-/Unit- und getaggte CGo-Tests decken Chunks, EOS, Cancellation,
       Entscheidungen vor der Response, Response-Commit-Reihenfolge und das
       konservative Late-Action-Ergebnis ab.
@@ -103,6 +141,11 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
 - [ ] PASS/FAIL/BLOCKED-Zählungen dokumentiert
 - [ ] Request-Body-Delivery wird ausgeübt, bevor Phase 2 über
       `configured_not_exercised` hinaus hochgestuft wird.
+      (Update 15.12.2026: Framework #297 gemergt - die with-CRS/no-MRTS-
+      Envoy-Zelle läuft jetzt als Default BUFFERED und führt die
+      Receipt-Probe aus; der wiederkehrende CI-Pfad übt den Hold damit aus.
+      Offen bleibt der kanonische eigenständige gepufferte Host-Lauf über
+      den CRS-Fall hinaus.)
 - [ ] `make no-crs-baseline-envoy` erzeugt aktuelle kanonische Evidence.
 - [ ] `make evidence-check-envoy` validiert das Ergebnis, ohne die nicht
       unterstützten Upstream-Response-Phasen als FAIL oder PASS zu behandeln.

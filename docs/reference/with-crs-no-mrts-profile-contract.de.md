@@ -15,7 +15,7 @@ Diese Seite beschreibt die Parent-eigene Evidenzgrenze, die durch
 `ci/runtime/lifecycle/aggregate-five-connector-with-crs-no-mrts.py`
 implementiert wird. Es handelt sich um ein geschlossenes, exaktes Fünferprofil
 für einen ausgewählten CRS-Blockfall. Es ist keine Protected-Host-Attestierung
-und schließt `FND-CROSS-0004` nicht.
+und behebt den separaten Framework-Abnahmeblocker nicht.
 
 ## Umfang und Identität
 
@@ -128,9 +128,8 @@ Das Aggregat hält vier Entscheidungen getrennt:
 Die sechs blockierten Zeilen sind die nicht verfügbaren Framework-eigenen
 MRTS-Routen für Envoy, Traefik und lighttpd (je zwei MRTS-Profile). Die übrigen
 13 Zeilen bleiben `not_run`; aus einem anderen Connector, Profil oder
-historischen Artefakt wird kein Ergebnis abgeleitet. Die durch
-`FND-CROSS-0004` dargestellte Framework-Abnahmekondition bleibt separat
-blockiert. Keine Zeile wird als Protected-Host-Attestierung bezeichnet und
+historischen Artefakt wird kein Ergebnis abgeleitet. Die Framework-
+Abnahmekondition bleibt separat blockiert. Keine Zeile wird als Protected-Host-Attestierung bezeichnet und
 kein Finding wird durch diesen Vertrag geschlossen.
 
 ## Verhältnis zur Workflow-Abnahme

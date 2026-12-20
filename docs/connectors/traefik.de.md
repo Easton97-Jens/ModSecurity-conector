@@ -2,6 +2,16 @@
 
 **Sprache:** [English](traefik.md) | Deutsch
 
+## Aktueller Stand — 15.12.2026
+
+🟡 **Gelb:** Der gepinnte HTTP/1.1-Basishostlauf vom 15.12.2026
+bestand 2/2 ausgewählte Fälle. Ein getrennter echter HTTP/2-Hostlauf bestand 8/8 Fälle. Der zentrale
+[Readiness-Bericht](../../reports/current/readiness.de.md) bleibt offen, weil
+kein Sechs-Connector-Kernlauf bestand. Der [ausführliche Testbericht](../../reports/testing/2026-12-15-traefik-native-test-results.de.md)
+nennt ausgeführte Zahlen und Grenzen. Vollständige Chunked-Phase-2-
+Backendbelege für alle Routen und die Inspektion komprimierter Antworten
+bleiben offen.
+
 ## Hier beginnen
 
 Traefik besitzt zwei logische Profile. `traefik-native-uds` ist die direkte

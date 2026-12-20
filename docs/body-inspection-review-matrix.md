@@ -4,7 +4,7 @@
 
 This is the concise current route map for PR #410. It distinguishes source and
 component evidence from complete hosted HTTP acceptance; no row claims a full
-I12 or V08–V10 matrix.
+host-acceptance or V08–V10 matrix.
 
 | Profile | Request / response route | Current boundary |
 | --- | --- | --- |

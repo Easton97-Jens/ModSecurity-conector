@@ -70,8 +70,8 @@ descriptor-relatively; the private scratch tree is selected below a random
 root-owned container and cleanup is confined to that container. Runtime
 evidence is bound to both `tested_pr_head` and `tested_pr_base`. These are
 repository-owned source contracts and local negative-control tests, not hosted
-attestation. FND-PARENT-1038 remains in progress until its complete race
-evidence is independently verified.
+attestation. The cleanup and publication review remains in progress until
+its complete race evidence is independently verified.
 
 This checkout cannot verify a protected GitHub Environment or
 dedicated labelled runner for this control plane. Therefore no hosted exact-head

@@ -2,8 +2,29 @@
 
 **Language:** English | [Deutsch](TODO.de.md)
 
+## Current assessment (2026-12-15)
+
+Selected core route: `native-htx-filter`. The assessment base is Parent `506f8e06`
+and Framework `0bf377f8`. The central
+[readiness report](../../reports/current/readiness.md) is the sole location
+of the latest validated core result. Older smoke and compatibility notes
+below are historical partial evidence.
+
+The pinned Framework includes NGINX PR #299 (merge `adafdf0c`) with
+`h1-h2` CI wiring. The inventory contains 77 active selectors with 100 cases
+and 1,156 additional offline selectors with 2,644 cases. These catalogue
+counts establish no execution or PASS.
+
+Executed test status (2026-12-15): on Parent `506f8e06` with Framework
+candidate `24b1af6e`, the native HTX host run passed 12/12 source cases.
+The selected `full_catalog` still contained 132 cases without execution,
+so the complete core did not pass. The CRS CI cell on PR head `ec7d5722`
+passed its one selected case. Real chunked Phase-2 deny with zero backend
+receipt and inspection of decompressed responses remain open. See the
+[detailed HAProxy HTX test report](../../reports/testing/2026-12-15-haproxy-htx-test-results.md).
+
 Status: HAProxy/SPOA/SPOP host path (partial); canonical capability manifest present
-Canonical No-CRS status: `supported_not_verified` / `NOT EXECUTED`
+Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).
 
 Canonical capability source: `connectors/haproxy/capabilities.json`.
 
@@ -117,7 +138,11 @@ stream. `response_body_buffered`, `phase4`, and
 SPOE/SPOP path until it wires a native HTX/filter response-chunk adapter. The
 checked-in HTX route has isolated real-host P1–P4 transport evidence, including
 canonical P1/P3 precommit replies, and is selected by the separate
-full-lifecycle profile. The one-block P2 probe returns a client 403 and records
+full-lifecycle profile. (2026-12-14 update: the `safe`/`strict`/`all` HTX
+bundles now pair `option http-buffer-request` with
+`request-body-mode buffered` per the request-body hold policy;
+backend-receipt evidence for a Phase 2 deny with fixed-length and chunked
+bodies is the open gate.) The one-block P2 probe returns a client 403 and records
 zero or one observed upstream requests without proving their ordering; it does
 not establish incremental forwarding. P4 Safe records `log_only`; Strict remains
 `NOT EXECUTED`. None of these results promote the SPOP capabilities.

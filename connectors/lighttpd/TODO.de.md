@@ -2,8 +2,30 @@
 
 **Sprache:** [English](TODO.md) | Deutsch
 
+## Aktuelle Prüfung (15.12.2026)
+
+Ausgewählte Kernroute: `patched-native-lighttpd`. Die Prüfungsbasis ist Parent `506f8e06`
+mit Framework `0bf377f8`. Der zentrale
+[Readiness-Bericht](../../reports/current/readiness.de.md) ist die einzige
+Quelle für das zuletzt validierte Kernergebnis. Ältere Smoke- und
+Kompatibilitätsnotizen unten sind historische Teilnachweise.
+
+Das gepinnte Framework enthält NGINX-PR #299 (Merge `adafdf0c`) mit
+`h1-h2`-CI-Verdrahtung. Das Inventar umfasst 77 aktive Selektoren mit
+100 Fällen sowie 1.156 zusätzliche Offline-Selektoren mit 2.644 Fällen.
+Diese Katalogzahlen belegen keine Ausführung und keinen PASS.
+
+Teststand (15.12.2026): Die passende gepatchte Host-/Modulpaarung bestand
+6/6 echte Chunked-Phase-2-/Backend-Receipt-Fälle. Die getrennte CRS-CI-Zelle
+bestand ihren einen ausgewählten Fall `crs_sqli_anomaly_block`. Der
+geschützte vollständige Kern bleibt durch die User-Namespace-Beschränkung
+des Hosts blockiert; diese gezielten Ergebnisse belegen keine HTTP/2-Abnahme.
+Dekompression mit anschließender Response-Inspektion bleibt unbelegt.
+Siehe den
+[ausführlichen lighttpd-Bericht](../../reports/testing/2026-12-15-lighttpd-patched-test-results.de.md).
+
 Status: nativer `minimal_runtime_smoke` für Phase-1-Headers
-Kanonischer No-CRS-Status: `supported_not_verified` / `NOT EXECUTED`
+Aktueller kanonischer No-CRS-Status: siehe [Readiness](../../reports/current/readiness.de.md).
 Metadata-Evidence-Zustände: `link_verified`, `minimal_runtime_smoke` und
 `partial_runtime_path`.
 
@@ -50,6 +72,9 @@ Transfer-Framing bereitstellt.
 - [ ] Request-Body-Truncation-Metadata bewahren und testen.
 - [ ] Ausgewählte Phase-2-Request-Body-Artefakte für den gepatchten Pfad
       ausführen und aufbewahren.
+      (14.12.2026: Beide ausgewählten Routen halten den Body bereits bis zum
+      Phase-2-Urteil gemäß der Request-Body-Hold-Richtlinie; das offene Tor
+      ist die Backend-Receipt-Evidence für ein Phase-2-Deny.)
 - [x] Framework-synchronisierter Source-Patch definiert einen begrenzten HTTP/1.1-
       Identity-Entity-Body-/EOS-Hook vor dem Transfer-Framing. Er liefert
       geliehene Ranges, monotone Offsets und genau ein EOS; Socket-Short-

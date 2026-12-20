@@ -2,8 +2,38 @@
 
 **Language:** English | [Deutsch](TODO.de.md)
 
+## Current assessment (2026-12-15)
+
+Selected core route: `ext_proc`. The assessment base is Parent `506f8e06`
+and Framework `0bf377f8`. The central
+[readiness report](../../reports/current/readiness.md) is the sole location
+of the latest validated core result. Older smoke and compatibility notes
+below are historical partial evidence.
+
+The pinned Framework includes NGINX PR #299 (merge `adafdf0c`) with
+`h1-h2` CI wiring. The inventory contains 77 active selectors with 100 cases
+and 1,156 additional offline selectors with 2,644 cases. These catalogue
+counts establish no execution or PASS.
+
+Test update (2026-12-15): the Framework candidate passed 16/16 native host
+cases; a separate protocol rerun passed 29/29 result rows, and the focused
+HTTP/2 Safe host run passed 7/7 cases again on clean Parent `506f8e06`
+and pinned Framework `0bf377f8` sources, with native HTTP/2 and cleanup PASS.
+The earlier H2 run on a dirty Parent worktree remains historical evidence.
+These counts describe separate runs and overlapping case IDs.
+The pinned Parent `506f8e06` CRS CI cell still fails because its native bridge
+rejects the configured buffered request mode. The independent product fix
+[PR #573](https://github.com/Easton97-Jens/ModSecurity-conector/pull/573)
+passed the real CRS/no-MRTS host run `envoy-crs-buffered-88fa917-r5` on
+product commit `88fa917a` with pinned Framework `0bf377f8`: exit 0, runtime
+`PASS`, selected `crs_sqli_anomaly_block` case HTTP 403 for rule 942270,
+and `CONTRACT_VALIDATED` with zero errors or mismatches. This selected case
+used a fixed-length body. The six-route core, chunked Phase-2 deny with zero
+backend receipt, and decompression followed by response inspection remain
+open. See the [detailed Envoy report](../../reports/testing/2026-12-15-envoy-ext-proc-test-results.md).
+
 Status: targeted `minimal_runtime_smoke` for the real HTTP `ext_authz` request path
-Canonical No-CRS status: `supported_not_verified` / `NOT EXECUTED`
+Current canonical No-CRS status: see [readiness](../../reports/current/readiness.md).
 Metadata evidence states: `compile_verified`, `minimal_runtime_smoke`, and `connector-gap`.
 
 Canonical capability source: `connectors/envoy/capabilities.json`.
@@ -50,6 +80,11 @@ Global gate definitions are consolidated in
       cancellation cleanup.
 - [x] Non-`BUFFERED` `STREAMED` request/response Envoy template and external
       materializer added.
+      (2026-12-14 update: per the request-body hold policy the built-in
+      template and the `safe`/`strict`/`all` bundles default to
+      `EXT_PROC_REQUEST_BODY_MODE=BUFFERED` with `request_body_mode=buffered`
+      in the runtime config; `STREAMED` remains the explicit non-blocking
+      opt-out. See `docs/connectors/request-body-hold-policy.md`.)
 - [x] Source/unit and tagged CGo tests cover chunks, EOS, cancellation,
       pre-response decisions, response commit ordering, and the conservative
       late-action result.
@@ -92,6 +127,10 @@ Global gate definitions are consolidated in
 - [ ] PASS/FAIL/BLOCKED counts documented
 - [ ] Request-body delivery is exercised before Phase 2 is promoted beyond
       `configured_not_exercised`.
+      (Update 2026-12-15: Framework #297 merged - the with-CRS/no-MRTS
+      Envoy cell now defaults to BUFFERED and runs the receipt probe, so the
+      recurring CI path exercises the hold; the open gate is the canonical
+      standalone buffered host run beyond the CRS case.)
 - [ ] `make no-crs-baseline-envoy` produces current canonical evidence.
 - [ ] `make evidence-check-envoy` validates the result without treating the
       unsupported upstream response phases as failures or PASS.

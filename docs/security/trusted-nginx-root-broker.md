@@ -392,7 +392,7 @@ evidence projection, and cleanup verification. [PR #274](https://github.com/East
 merged the prior caller repin at `4749c02c6dd5e285c4309b4e69b0bb28ae459e48`,
 selecting broker `7a9240d35e50475cc1a381fa103b0bb5cca2bee3`. [PR #275](https://github.com/Easton97-Jens/ModSecurity-conector/pull/275)
 subsequently merged broker commit `49c40779a7b6de9f699391bcd524ea069787df42`,
-making the FND-PARENT-0120/FND-PARENT-0121 repair available. This separate
+making the broker repair available. This separate
 caller-repin patch selects the `49c40779a7b6de9f699391bcd524ea069787df42`/
 `03880bf66b3905940466ff10b3a431a27ecc6b26` tuple. Neither those merges nor
 this local source/static evidence is runtime proof; a fresh resulting-master
@@ -404,7 +404,7 @@ evidence readback and cleanup. A later dispatch may bind PR #240's final head
 only as declarative evidence; it never executes PR #240 code at the root
 boundary.
 
-For the Parent-only FND-PARENT-0120/FND-PARENT-0121 repair based at
+For the Parent-only broker repair based at
 `4749c02c6dd5e285c4309b4e69b0bb28ae459e48`, failure run `31421851336` remains
 failure evidence only. The in-memory compile check passed and the focused
 `tests.test_nginx_root_broker tests.test_nginx_root_broker_crs_profile` suite

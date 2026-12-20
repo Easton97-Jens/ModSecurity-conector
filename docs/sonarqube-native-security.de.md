@@ -117,14 +117,14 @@ Der oben genannte veröffentlichte Lauf belegte tatsächliches CTU/Taint und Ind
 ## Verbleibende Tiefen- und Nachweisgrenzen
 
 Reine C++-Header-Wrapper ohne erfassten echten Consumer und die drei
-I12-Instrumentierungsquellen in C++ bleiben im breiten
+Host-Validierungs-Instrumentierungsquellen in C++ bleiben im breiten
 AutoConfig-Quellscope; dieser Workflow belegt für sie keine Taintanalyse. Externe
 SDK-/Upstream-Implementierung, Go/C-sprachübergreifende Flüsse, nicht unterstützte
 Dateiformate und tatsächliches Host-Verhalten werden durch die Zielerfassungen
 nicht qualifiziert.
 
-Historische I12-Host-, Matrix- und Oracle-Kampagnen bleiben geschlossen. Die
-Connector-E2E-Auswahl bleibt `26`; es entsteht kein `I12_COMPLETE` oder
+Historische Host-Validierungs-, Matrix- und Oracle-Kampagnen bleiben geschlossen. Die
+Connector-E2E-Auswahl bleibt `26`; es entsteht weder eine Aussage zum Kampagnenabschluss noch eine
 Runtime-Promotion. Framework-CLI-/Updater-Arbeit bleibt getrennt in
 [Framework PR #138](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/138).
 Framework-Revision `03da9353561bf632a1f7bfc71b0a2671ec7aa257` bestand alle zwölf CI-Workflows und Sonar und ist Ready; kein Framework-Merge wurde durchgeführt. Parent-Framework-Gitlink `99a7985c1be92a2297b1b59208f64df6768f2cbf` und MRTS bleiben unverändert. Broker #422 ist bereits autorisiert bei `8ae707d72f1a8acb25d239e55e28a73cbc7522b1` integriert; kein weiterer Master-Merge ist autorisiert.

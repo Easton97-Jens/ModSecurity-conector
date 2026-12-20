@@ -2,6 +2,15 @@
 
 **Language:** English | [Deutsch](nginx.de.md)
 
+## Current status — 2026-12-15
+
+🟡 **Yellow:** The pinned 2026-12-15 HTTP/1.1 basic host run passed 2/2
+selected cases. A separate real HTTP/2 host run passed 7/7 cases. The central
+[readiness report](../../reports/current/readiness.md) remains open because
+neither six-connector core run passed. The [detailed test report](../../reports/testing/2026-12-15-nginx-test-results.md)
+lists executed counts and their limits. Complete chunked Phase-2 backend
+receipts across all routes and compressed-response inspection remain open.
+
 Internal redirect ownership, exactly-once native audit attempts, targeted WAF
 error pages, optional late Safe events and saturating response observations are
 described in the [connector behavior contract](../../connectors/nginx/README.md#redirect-audit-and-response-event-behavior).
@@ -167,8 +176,8 @@ The selected Parent Safe/Strict outcomes were observed as Safe
 <code>abort_connection</code>. The historical full selected runner exited
 nonzero because its Framework fixtures expected the mode as the Safe reason
 and a stable <code>403</code>/obsolete Strict action despite the connection
-abort. That finding was recorded as `FND-FRAMEWORK-0058` (`blocked`,
-`out_of_scope`). Those observations retain their recorded revisions. Inspect
+abort. The fixture mismatch was recorded as blocked and outside the selected
+scope. Those observations retain their recorded revisions. Inspect
 the selected run's canonical result and manifest for its current lifecycle
 status.
 
@@ -187,7 +196,7 @@ and protocol applicability artifacts. The shared model is documented in
 [Testing and evidence](../testing-and-evidence.md).
 
 Canonical lifecycle containment and its narrow worker-visible docroot
-projection are still in progress under `FND-PARENT-0078`. Therefore this guide
+projection are still in progress. Therefore this guide
 does not report <code>runtime-smoke-nginx</code>, soak, canonical Memcheck,
 H2/H3, remote-CI, SonarQube, pull-request, or delivery success.
 
@@ -233,7 +242,7 @@ Outside Memcheck mode, normal harness calls retain the existing
 caller-selected `NGINX_BINARY` override behavior.
 
 This is noncanonical diagnostic evidence: it does not bypass the
-`FND-PARENT-0078` provisioning/lifecycle block or establish a runtime-smoke,
+outstanding provisioning/lifecycle block or establish a runtime-smoke,
 H2/H3, remote-rule, remote-CI, SonarQube, pull-request, or delivery result.
 
 ## Operations and troubleshooting
@@ -252,10 +261,9 @@ body, strict late action, first-byte, no-full-buffer, and protocol properties
 remain individually evidence-gated. The opt-in bounded native soak and H1
 Memcheck diagnostic are source-wired lifecycle probes when run, not a
 leak-freedom or transport claim; native execution remains separately required.
-`FND-PARENT-0080` remains `validated` in canonical Parent tracking because
-current `master` retains the earlier in-scope ingestion behavior; the
-task-worktree correction still requires final current-head proof.
-`FND-PARENT-0078` remains in progress.
+The ingestion issue remains confirmed because current `master` retains the
+earlier in-scope ingestion behavior; the task-worktree correction still
+requires final current-head proof. Lifecycle containment remains in progress.
 
 ## Related references
 
