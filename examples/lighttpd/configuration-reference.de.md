@@ -15,6 +15,16 @@ Kompatibilitätseinträge sind ausdrücklich als solche markiert und gehören ni
 | [`msconnector.enabled`](#msconnector-enabled) | Host / Connector | lighttpd-Boolean | nein | off | T_CONFIG_SCOPE_SERVER | Aktiviert das native lighttpd-Plugin. |
 | [`msconnector.expose-host-transaction-id`](#msconnector-expose-host-transaction-id) | Host / Connector | lighttpd-Boolean | nein | off | T_CONFIG_SCOPE_SERVER | Opt-in-Response-Header-Nachweis für die servergenerierte Host-Transaktions-ID. |
 | [`msconnector.request-body-gate`](#msconnector-request-body-gate) | Host / Connector | Aufzählung | nein | none | T_CONFIG_SCOPE_SERVER | P2-Gate des gepatchten Hosts, das einen begrenzten Request-Body vor der Upstream-Freigabe zurückhält. |
+| [`proxy.server`](#proxy-server) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
+| [`server.bind`](#server-bind) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
+| [`server.compat-module-load`](#server-compat-module-load) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
+| [`server.document-root`](#server-document-root) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
+| [`server.errorlog`](#server-errorlog) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
+| [`server.modules`](#server-modules) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
+| [`server.pid-file`](#server-pid-file) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
+| [`server.port`](#server-port) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
+| [`server.stream-response-body`](#server-stream-response-body) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
+| [`server.upload-dirs`](#server-upload-dirs) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
 
 ## Trennung der Ebenen
 
@@ -63,8 +73,6 @@ Siehe [Engine-Referenz](../common/modsecurity-directives.de.md).
 | Off / Kompatibilität | [patched/off/lighttpd.conf](patched/off/lighttpd.conf) | Aktive Startkonfiguration |
 | Sicherer vollständiger Lebenszyklus | [patched/safe/lighttpd.conf](patched/safe/lighttpd.conf) | Ausgewählte begrenzte Referenz |
 | Strikt | [patched/strict/lighttpd.conf](patched/strict/lighttpd.conf) | Parserunterstützte oder ausdrücklich optionale Grenze |
-| DetectionOnly | [detection-only/msconnector-runtime.conf](detection-only/msconnector-runtime.conf) | Engine wertet aus/protokolliert ohne disruptive Aktion |
-| Deaktiviert | [disabled/lighttpd.conf](disabled/lighttpd.conf) | Connector- oder Engine-Pfad deaktiviert |
 
 ## Konfigurationskombinationen
 
@@ -308,3 +316,553 @@ Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/lighttpd.conf](../../
 ### Sicherheit und Betrieb
 
 pre-upstream ist für gepatchtes streamendes P2 erforderlich, damit Request-Bodys die Durchsetzung der Common Runtime nicht vor der begrenzten EOS-Entscheidung umgehen können.
+
+<a id="proxy-server"></a>
+## `proxy.server`
+
+### Kurzbeschreibung
+
+Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive.
+
+### Syntax
+
+```text
+proxy.server <host-specific-value>
+```
+
+### Gültige Kontexte
+
+- Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich.
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| hosteigenes Konfigurationsfeld | der explizite Wert im ausgewählten eingecheckten Beispiel | nein |
+
+### Standardwert
+
+Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.
+
+Quelle: `aktive Beispielkonfiguration`.
+
+### Vererbung und Zusammenführung
+
+Hostdefiniert; nicht durch diesen Connector implementiert.
+
+Zusammenführung: Hostdefiniert; nicht durch diesen Connector implementiert.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Hosteinrichtung/Routing/Logging; konfiguriert selbst keine Phasen der ModSecurity-Regel-Engine.
+
+Stellt die umgebende Hosteinrichtung bereit, die vom ausgewählten Connector-Beispiel verwendet wird.
+
+### Validierung und Fehler
+
+lighttpd -tt -f <config>
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Sicherheit und Betrieb
+
+Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt und zugriffsgesteuert werden.
+
+<a id="server-bind"></a>
+## `server.bind`
+
+### Kurzbeschreibung
+
+Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive.
+
+### Syntax
+
+```text
+server.bind <host-specific-value>
+```
+
+### Gültige Kontexte
+
+- Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich.
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| hosteigenes Konfigurationsfeld | der explizite Wert im ausgewählten eingecheckten Beispiel | nein |
+
+### Standardwert
+
+Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.
+
+Quelle: `aktive Beispielkonfiguration`.
+
+### Vererbung und Zusammenführung
+
+Hostdefiniert; nicht durch diesen Connector implementiert.
+
+Zusammenführung: Hostdefiniert; nicht durch diesen Connector implementiert.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Hosteinrichtung/Routing/Logging; konfiguriert selbst keine Phasen der ModSecurity-Regel-Engine.
+
+Stellt die umgebende Hosteinrichtung bereit, die vom ausgewählten Connector-Beispiel verwendet wird.
+
+### Validierung und Fehler
+
+lighttpd -tt -f <config>
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Sicherheit und Betrieb
+
+Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt und zugriffsgesteuert werden.
+
+<a id="server-compat-module-load"></a>
+## `server.compat-module-load`
+
+### Kurzbeschreibung
+
+Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive.
+
+### Syntax
+
+```text
+server.compat-module-load <host-specific-value>
+```
+
+### Gültige Kontexte
+
+- Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich.
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| hosteigenes Konfigurationsfeld | der explizite Wert im ausgewählten eingecheckten Beispiel | nein |
+
+### Standardwert
+
+Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.
+
+Quelle: `aktive Beispielkonfiguration`.
+
+### Vererbung und Zusammenführung
+
+Hostdefiniert; nicht durch diesen Connector implementiert.
+
+Zusammenführung: Hostdefiniert; nicht durch diesen Connector implementiert.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Hosteinrichtung/Routing/Logging; konfiguriert selbst keine Phasen der ModSecurity-Regel-Engine.
+
+Stellt die umgebende Hosteinrichtung bereit, die vom ausgewählten Connector-Beispiel verwendet wird.
+
+### Validierung und Fehler
+
+lighttpd -tt -f <config>
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Sicherheit und Betrieb
+
+Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt und zugriffsgesteuert werden.
+
+<a id="server-document-root"></a>
+## `server.document-root`
+
+### Kurzbeschreibung
+
+Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive.
+
+### Syntax
+
+```text
+server.document-root <host-specific-value>
+```
+
+### Gültige Kontexte
+
+- Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich.
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| hosteigenes Konfigurationsfeld | der explizite Wert im ausgewählten eingecheckten Beispiel | nein |
+
+### Standardwert
+
+Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.
+
+Quelle: `aktive Beispielkonfiguration`.
+
+### Vererbung und Zusammenführung
+
+Hostdefiniert; nicht durch diesen Connector implementiert.
+
+Zusammenführung: Hostdefiniert; nicht durch diesen Connector implementiert.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Hosteinrichtung/Routing/Logging; konfiguriert selbst keine Phasen der ModSecurity-Regel-Engine.
+
+Stellt die umgebende Hosteinrichtung bereit, die vom ausgewählten Connector-Beispiel verwendet wird.
+
+### Validierung und Fehler
+
+lighttpd -tt -f <config>
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Sicherheit und Betrieb
+
+Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt und zugriffsgesteuert werden.
+
+<a id="server-errorlog"></a>
+## `server.errorlog`
+
+### Kurzbeschreibung
+
+Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive.
+
+### Syntax
+
+```text
+server.errorlog <host-specific-value>
+```
+
+### Gültige Kontexte
+
+- Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich.
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| hosteigenes Konfigurationsfeld | der explizite Wert im ausgewählten eingecheckten Beispiel | nein |
+
+### Standardwert
+
+Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.
+
+Quelle: `aktive Beispielkonfiguration`.
+
+### Vererbung und Zusammenführung
+
+Hostdefiniert; nicht durch diesen Connector implementiert.
+
+Zusammenführung: Hostdefiniert; nicht durch diesen Connector implementiert.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Hosteinrichtung/Routing/Logging; konfiguriert selbst keine Phasen der ModSecurity-Regel-Engine.
+
+Stellt die umgebende Hosteinrichtung bereit, die vom ausgewählten Connector-Beispiel verwendet wird.
+
+### Validierung und Fehler
+
+lighttpd -tt -f <config>
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Sicherheit und Betrieb
+
+Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt und zugriffsgesteuert werden.
+
+<a id="server-modules"></a>
+## `server.modules`
+
+### Kurzbeschreibung
+
+Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive.
+
+### Syntax
+
+```text
+server.modules <host-specific-value>
+```
+
+### Gültige Kontexte
+
+- Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich.
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| hosteigenes Konfigurationsfeld | der explizite Wert im ausgewählten eingecheckten Beispiel | nein |
+
+### Standardwert
+
+Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.
+
+Quelle: `aktive Beispielkonfiguration`.
+
+### Vererbung und Zusammenführung
+
+Hostdefiniert; nicht durch diesen Connector implementiert.
+
+Zusammenführung: Hostdefiniert; nicht durch diesen Connector implementiert.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Hosteinrichtung/Routing/Logging; konfiguriert selbst keine Phasen der ModSecurity-Regel-Engine.
+
+Stellt die umgebende Hosteinrichtung bereit, die vom ausgewählten Connector-Beispiel verwendet wird.
+
+### Validierung und Fehler
+
+lighttpd -tt -f <config>
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Sicherheit und Betrieb
+
+Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt und zugriffsgesteuert werden.
+
+<a id="server-pid-file"></a>
+## `server.pid-file`
+
+### Kurzbeschreibung
+
+Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive.
+
+### Syntax
+
+```text
+server.pid-file <host-specific-value>
+```
+
+### Gültige Kontexte
+
+- Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich.
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| hosteigenes Konfigurationsfeld | der explizite Wert im ausgewählten eingecheckten Beispiel | nein |
+
+### Standardwert
+
+Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.
+
+Quelle: `aktive Beispielkonfiguration`.
+
+### Vererbung und Zusammenführung
+
+Hostdefiniert; nicht durch diesen Connector implementiert.
+
+Zusammenführung: Hostdefiniert; nicht durch diesen Connector implementiert.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Hosteinrichtung/Routing/Logging; konfiguriert selbst keine Phasen der ModSecurity-Regel-Engine.
+
+Stellt die umgebende Hosteinrichtung bereit, die vom ausgewählten Connector-Beispiel verwendet wird.
+
+### Validierung und Fehler
+
+lighttpd -tt -f <config>
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Sicherheit und Betrieb
+
+Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt und zugriffsgesteuert werden.
+
+<a id="server-port"></a>
+## `server.port`
+
+### Kurzbeschreibung
+
+Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive.
+
+### Syntax
+
+```text
+server.port <host-specific-value>
+```
+
+### Gültige Kontexte
+
+- Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich.
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| hosteigenes Konfigurationsfeld | der explizite Wert im ausgewählten eingecheckten Beispiel | nein |
+
+### Standardwert
+
+Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.
+
+Quelle: `aktive Beispielkonfiguration`.
+
+### Vererbung und Zusammenführung
+
+Hostdefiniert; nicht durch diesen Connector implementiert.
+
+Zusammenführung: Hostdefiniert; nicht durch diesen Connector implementiert.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Hosteinrichtung/Routing/Logging; konfiguriert selbst keine Phasen der ModSecurity-Regel-Engine.
+
+Stellt die umgebende Hosteinrichtung bereit, die vom ausgewählten Connector-Beispiel verwendet wird.
+
+### Validierung und Fehler
+
+lighttpd -tt -f <config>
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Sicherheit und Betrieb
+
+Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt und zugriffsgesteuert werden.
+
+<a id="server-stream-response-body"></a>
+## `server.stream-response-body`
+
+### Kurzbeschreibung
+
+Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive.
+
+### Syntax
+
+```text
+server.stream-response-body <host-specific-value>
+```
+
+### Gültige Kontexte
+
+- Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich.
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| hosteigenes Konfigurationsfeld | der explizite Wert im ausgewählten eingecheckten Beispiel | nein |
+
+### Standardwert
+
+Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.
+
+Quelle: `aktive Beispielkonfiguration`.
+
+### Vererbung und Zusammenführung
+
+Hostdefiniert; nicht durch diesen Connector implementiert.
+
+Zusammenführung: Hostdefiniert; nicht durch diesen Connector implementiert.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Hosteinrichtung/Routing/Logging; konfiguriert selbst keine Phasen der ModSecurity-Regel-Engine.
+
+Stellt die umgebende Hosteinrichtung bereit, die vom ausgewählten Connector-Beispiel verwendet wird.
+
+### Validierung und Fehler
+
+lighttpd -tt -f <config>
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Sicherheit und Betrieb
+
+Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt und zugriffsgesteuert werden.
+
+<a id="server-upload-dirs"></a>
+## `server.upload-dirs`
+
+### Kurzbeschreibung
+
+Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive.
+
+### Syntax
+
+```text
+server.upload-dirs <host-specific-value>
+```
+
+### Gültige Kontexte
+
+- Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich.
+
+### Werte
+
+| Typ | Zulässige Werte | Erforderlich |
+| --- | --- | --- |
+| hosteigenes Konfigurationsfeld | der explizite Wert im ausgewählten eingecheckten Beispiel | nein |
+
+### Standardwert
+
+Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.
+
+Quelle: `aktive Beispielkonfiguration`.
+
+### Vererbung und Zusammenführung
+
+Hostdefiniert; nicht durch diesen Connector implementiert.
+
+Zusammenführung: Hostdefiniert; nicht durch diesen Connector implementiert.
+
+### Phasen und Laufzeitwirkung
+
+P1–P4-Relevanz: Hosteinrichtung/Routing/Logging; konfiguriert selbst keine Phasen der ModSecurity-Regel-Engine.
+
+Stellt die umgebende Hosteinrichtung bereit, die vom ausgewählten Connector-Beispiel verwendet wird.
+
+### Validierung und Fehler
+
+lighttpd -tt -f <config>
+
+### Beispiel
+
+Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
+
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Sicherheit und Betrieb
+
+Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt und zugriffsgesteuert werden.

@@ -15,6 +15,16 @@ Compatibility entries are explicitly labelled and are not part of the selected c
 | [`msconnector.enabled`](#msconnector-enabled) | Host / Connector | lighttpd boolean | no | off | T_CONFIG_SCOPE_SERVER | Enables the native lighttpd plugin. |
 | [`msconnector.expose-host-transaction-id`](#msconnector-expose-host-transaction-id) | Host / Connector | lighttpd boolean | no | off | T_CONFIG_SCOPE_SERVER | Opt-in response-header evidence for the server-generated host transaction ID. |
 | [`msconnector.request-body-gate`](#msconnector-request-body-gate) | Host / Connector | enum | no | none | T_CONFIG_SCOPE_SERVER | Patched-host P2 gate that retains a bounded request body before upstream release. |
+| [`proxy.server`](#proxy-server) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
+| [`server.bind`](#server-bind) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
+| [`server.compat-module-load`](#server-compat-module-load) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
+| [`server.document-root`](#server-document-root) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
+| [`server.errorlog`](#server-errorlog) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
+| [`server.modules`](#server-modules) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
+| [`server.pid-file`](#server-pid-file) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
+| [`server.port`](#server-port) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
+| [`server.stream-response-body`](#server-stream-response-body) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
+| [`server.upload-dirs`](#server-upload-dirs) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
 
 ## Layer separation
 
@@ -63,8 +73,6 @@ See [Engine reference](../common/modsecurity-directives.md).
 | Off / compatibility | [patched/off/lighttpd.conf](patched/off/lighttpd.conf) | Active starter configuration |
 | Safe full lifecycle | [patched/safe/lighttpd.conf](patched/safe/lighttpd.conf) | Selected bounded reference |
 | Strict | [patched/strict/lighttpd.conf](patched/strict/lighttpd.conf) | Parser-supported or explicitly optional boundary |
-| DetectionOnly | [detection-only/msconnector-runtime.conf](detection-only/msconnector-runtime.conf) | Engine evaluates/logs without disruptive action |
-| Disabled | [disabled/lighttpd.conf](disabled/lighttpd.conf) | Connector or engine path disabled |
 
 ## Configuration combinations
 
@@ -308,3 +316,553 @@ Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../exam
 ### Safety and operations
 
 pre-upstream is required for patched streaming P2 so body-bearing requests cannot bypass Common Runtime enforcement before the bounded EOS decision.
+
+<a id="proxy-server"></a>
+## `proxy.server`
+
+### Short description
+
+Host-owned setting appearing in the checked-in example; it is not a connector directive.
+
+### Syntax
+
+```text
+proxy.server <host-specific-value>
+```
+
+### Valid contexts
+
+- The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts.
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| host-owned configuration field | the explicit value in the selected checked-in example | no |
+
+### Default
+
+No connector default; this host field is explicit in the example.
+
+Source: `active example configuration`.
+
+### Inheritance and merge
+
+Host-defined; not implemented by this connector.
+
+Merge: Host-defined; not implemented by this connector.
+
+### Phases and runtime effect
+
+Host setup/routing/logging; it does not itself configure ModSecurity rule-engine phases.
+
+Provides surrounding host setup used by the selected connector example.
+
+### Validation and errors
+
+lighttpd -tt -f <config>
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Safety and operations
+
+Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.
+
+<a id="server-bind"></a>
+## `server.bind`
+
+### Short description
+
+Host-owned setting appearing in the checked-in example; it is not a connector directive.
+
+### Syntax
+
+```text
+server.bind <host-specific-value>
+```
+
+### Valid contexts
+
+- The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts.
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| host-owned configuration field | the explicit value in the selected checked-in example | no |
+
+### Default
+
+No connector default; this host field is explicit in the example.
+
+Source: `active example configuration`.
+
+### Inheritance and merge
+
+Host-defined; not implemented by this connector.
+
+Merge: Host-defined; not implemented by this connector.
+
+### Phases and runtime effect
+
+Host setup/routing/logging; it does not itself configure ModSecurity rule-engine phases.
+
+Provides surrounding host setup used by the selected connector example.
+
+### Validation and errors
+
+lighttpd -tt -f <config>
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Safety and operations
+
+Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.
+
+<a id="server-compat-module-load"></a>
+## `server.compat-module-load`
+
+### Short description
+
+Host-owned setting appearing in the checked-in example; it is not a connector directive.
+
+### Syntax
+
+```text
+server.compat-module-load <host-specific-value>
+```
+
+### Valid contexts
+
+- The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts.
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| host-owned configuration field | the explicit value in the selected checked-in example | no |
+
+### Default
+
+No connector default; this host field is explicit in the example.
+
+Source: `active example configuration`.
+
+### Inheritance and merge
+
+Host-defined; not implemented by this connector.
+
+Merge: Host-defined; not implemented by this connector.
+
+### Phases and runtime effect
+
+Host setup/routing/logging; it does not itself configure ModSecurity rule-engine phases.
+
+Provides surrounding host setup used by the selected connector example.
+
+### Validation and errors
+
+lighttpd -tt -f <config>
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Safety and operations
+
+Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.
+
+<a id="server-document-root"></a>
+## `server.document-root`
+
+### Short description
+
+Host-owned setting appearing in the checked-in example; it is not a connector directive.
+
+### Syntax
+
+```text
+server.document-root <host-specific-value>
+```
+
+### Valid contexts
+
+- The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts.
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| host-owned configuration field | the explicit value in the selected checked-in example | no |
+
+### Default
+
+No connector default; this host field is explicit in the example.
+
+Source: `active example configuration`.
+
+### Inheritance and merge
+
+Host-defined; not implemented by this connector.
+
+Merge: Host-defined; not implemented by this connector.
+
+### Phases and runtime effect
+
+Host setup/routing/logging; it does not itself configure ModSecurity rule-engine phases.
+
+Provides surrounding host setup used by the selected connector example.
+
+### Validation and errors
+
+lighttpd -tt -f <config>
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Safety and operations
+
+Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.
+
+<a id="server-errorlog"></a>
+## `server.errorlog`
+
+### Short description
+
+Host-owned setting appearing in the checked-in example; it is not a connector directive.
+
+### Syntax
+
+```text
+server.errorlog <host-specific-value>
+```
+
+### Valid contexts
+
+- The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts.
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| host-owned configuration field | the explicit value in the selected checked-in example | no |
+
+### Default
+
+No connector default; this host field is explicit in the example.
+
+Source: `active example configuration`.
+
+### Inheritance and merge
+
+Host-defined; not implemented by this connector.
+
+Merge: Host-defined; not implemented by this connector.
+
+### Phases and runtime effect
+
+Host setup/routing/logging; it does not itself configure ModSecurity rule-engine phases.
+
+Provides surrounding host setup used by the selected connector example.
+
+### Validation and errors
+
+lighttpd -tt -f <config>
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Safety and operations
+
+Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.
+
+<a id="server-modules"></a>
+## `server.modules`
+
+### Short description
+
+Host-owned setting appearing in the checked-in example; it is not a connector directive.
+
+### Syntax
+
+```text
+server.modules <host-specific-value>
+```
+
+### Valid contexts
+
+- The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts.
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| host-owned configuration field | the explicit value in the selected checked-in example | no |
+
+### Default
+
+No connector default; this host field is explicit in the example.
+
+Source: `active example configuration`.
+
+### Inheritance and merge
+
+Host-defined; not implemented by this connector.
+
+Merge: Host-defined; not implemented by this connector.
+
+### Phases and runtime effect
+
+Host setup/routing/logging; it does not itself configure ModSecurity rule-engine phases.
+
+Provides surrounding host setup used by the selected connector example.
+
+### Validation and errors
+
+lighttpd -tt -f <config>
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Safety and operations
+
+Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.
+
+<a id="server-pid-file"></a>
+## `server.pid-file`
+
+### Short description
+
+Host-owned setting appearing in the checked-in example; it is not a connector directive.
+
+### Syntax
+
+```text
+server.pid-file <host-specific-value>
+```
+
+### Valid contexts
+
+- The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts.
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| host-owned configuration field | the explicit value in the selected checked-in example | no |
+
+### Default
+
+No connector default; this host field is explicit in the example.
+
+Source: `active example configuration`.
+
+### Inheritance and merge
+
+Host-defined; not implemented by this connector.
+
+Merge: Host-defined; not implemented by this connector.
+
+### Phases and runtime effect
+
+Host setup/routing/logging; it does not itself configure ModSecurity rule-engine phases.
+
+Provides surrounding host setup used by the selected connector example.
+
+### Validation and errors
+
+lighttpd -tt -f <config>
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Safety and operations
+
+Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.
+
+<a id="server-port"></a>
+## `server.port`
+
+### Short description
+
+Host-owned setting appearing in the checked-in example; it is not a connector directive.
+
+### Syntax
+
+```text
+server.port <host-specific-value>
+```
+
+### Valid contexts
+
+- The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts.
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| host-owned configuration field | the explicit value in the selected checked-in example | no |
+
+### Default
+
+No connector default; this host field is explicit in the example.
+
+Source: `active example configuration`.
+
+### Inheritance and merge
+
+Host-defined; not implemented by this connector.
+
+Merge: Host-defined; not implemented by this connector.
+
+### Phases and runtime effect
+
+Host setup/routing/logging; it does not itself configure ModSecurity rule-engine phases.
+
+Provides surrounding host setup used by the selected connector example.
+
+### Validation and errors
+
+lighttpd -tt -f <config>
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Safety and operations
+
+Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.
+
+<a id="server-stream-response-body"></a>
+## `server.stream-response-body`
+
+### Short description
+
+Host-owned setting appearing in the checked-in example; it is not a connector directive.
+
+### Syntax
+
+```text
+server.stream-response-body <host-specific-value>
+```
+
+### Valid contexts
+
+- The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts.
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| host-owned configuration field | the explicit value in the selected checked-in example | no |
+
+### Default
+
+No connector default; this host field is explicit in the example.
+
+Source: `active example configuration`.
+
+### Inheritance and merge
+
+Host-defined; not implemented by this connector.
+
+Merge: Host-defined; not implemented by this connector.
+
+### Phases and runtime effect
+
+Host setup/routing/logging; it does not itself configure ModSecurity rule-engine phases.
+
+Provides surrounding host setup used by the selected connector example.
+
+### Validation and errors
+
+lighttpd -tt -f <config>
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Safety and operations
+
+Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.
+
+<a id="server-upload-dirs"></a>
+## `server.upload-dirs`
+
+### Short description
+
+Host-owned setting appearing in the checked-in example; it is not a connector directive.
+
+### Syntax
+
+```text
+server.upload-dirs <host-specific-value>
+```
+
+### Valid contexts
+
+- The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts.
+
+### Values
+
+| Type | Allowed values | Required |
+| --- | --- | --- |
+| host-owned configuration field | the explicit value in the selected checked-in example | no |
+
+### Default
+
+No connector default; this host field is explicit in the example.
+
+Source: `active example configuration`.
+
+### Inheritance and merge
+
+Host-defined; not implemented by this connector.
+
+Merge: Host-defined; not implemented by this connector.
+
+### Phases and runtime effect
+
+Host setup/routing/logging; it does not itself configure ModSecurity rule-engine phases.
+
+Provides surrounding host setup used by the selected connector example.
+
+### Validation and errors
+
+lighttpd -tt -f <config>
+
+### Example
+
+Selected value: use the syntax above and the source-backed file below.
+
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
+
+### Safety and operations
+
+Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.

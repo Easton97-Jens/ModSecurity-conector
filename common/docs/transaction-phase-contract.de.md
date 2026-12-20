@@ -460,6 +460,7 @@ Unit-/Komponentenchecks.
 
 - [Gemeinsames Design](design.de.md)
 - [Architektur](../../docs/architecture.de.md)
-- [Envoy-Connectorleitfaden](../../docs/connectors/envoy.de.md)
-- [Traefik-Connectorleitfaden](../../docs/connectors/traefik.de.md)
+- [Apache-Connectorleitfaden](../../docs/connectors/apache.de.md)
+- [NGINX-Connectorleitfaden](../../docs/connectors/nginx.de.md)
+- [HAProxy-Connectorleitfaden](../../docs/connectors/haproxy.de.md)
 - [lighttpd-Connectorleitfaden](../../docs/connectors/lighttpd.de.md)

@@ -55,7 +55,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected_framework=cc52b62b64f8302a17e15dae63a460ffd4717c7c
+          expected_framework=efad05d82c62e1711876940a7f4e91a43f4c4aca
           declared_framework=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
           actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
           test "$declared_framework" = "$expected_framework"
@@ -81,9 +81,9 @@ jobs:
           EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
         run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
       - name: Validate the pinned Framework and explicit connector context
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@cc52b62b64f8302a17e15dae63a460ffd4717c7c
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@efad05d82c62e1711876940a7f4e91a43f4c4aca
         with:
-          framework-revision: cc52b62b64f8302a17e15dae63a460ffd4717c7c
+          framework-revision: efad05d82c62e1711876940a7f4e91a43f4c4aca
       - name: Validate Parent analysis scope
         run: |
           set -eu
