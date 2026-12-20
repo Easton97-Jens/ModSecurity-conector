@@ -11,20 +11,13 @@ and the [body-inspection matrix](body-inspection-review-matrix.md).
 
 ## Authority, scope, and claim discipline
 
-This document is the binding target concept for the product monorepo. It
-defines how the six connector products, their ten logical connector profiles,
-the shared product contract, and the independent test Framework fit together.
-It supplements, rather than replaces, the current-state
-[architecture](architecture.md), the connector guides, configuration
-references, and evidence reports. When those sources conflict, compare the
-relevant code, tests, current evidence, and accepted decisions; make the
-conflict visible rather than silently choosing a claim.
-
-The concept covers Apache, NGINX, HAProxy, Envoy, Traefik, and lighttpd. Their
-six host integrations carry ten separately assessed logical profiles as named
-by the shared transaction and phase contract. It is not a production-readiness,
-production-hardening, CRS-completeness, complete HTTP/2/HTTP/3,
-complete-matrix, or strict-post-commit-enforcement claim.
+This document defines the target concept for four directly integrated C/C++
+connectors: the Apache and NGINX modules, the HAProxy HTX filter compiled into
+the host, and the patched lighttpd module. They share the product contract and
+the independent test Framework. The current [architecture](architecture.md),
+connector guides, and run evidence provide the implementation and status
+boundaries. This concept does not claim production readiness, CRS completeness,
+complete HTTP/2 or HTTP/3 coverage, or uniform strict post-commit behavior.
 
 ### Claim labels
 
@@ -53,20 +46,12 @@ widens a claim beyond that evidence.
 
 ## Product vision and explicit non-goals
 
-The repository is one product monorepo for libmodsecurity-based connector
-products. It solves the shared product problem of applying a common
-ModSecurity transaction contract to six different HTTP server or proxy host
-APIs, while keeping host-specific hooks, filters, services, middleware,
-configuration, build, packaging, installation, and client-visible actions
-with the appropriate adapter. A host family can expose more than one logical
-profile; companion and observer routes remain separate from their direct host
-route in both source and evidence claims.
-
-libmodsecurity supplies the rule engine and transaction-facing operations. It
-does not supply an Apache module, NGINX module, HAProxy filter, Envoy external
-processor, Traefik middleware, or lighttpd module for this repository. The
-connector and `common/` layers map bounded host data to the engine and map an
-engine request for intervention back to a host action.
+The product applies a shared libModSecurity transaction contract to four
+server or proxy host APIs. Host-specific hooks, filters, configuration, build,
+installation, and client-visible actions belong to each native adapter.
+libModSecurity supplies the rule engine and transaction operations; the
+repository supplies the Apache, NGINX, HAProxy HTX, and patched lighttpd host
+integrations. Each selected profile remains separately evidenced.
 
 The Framework submodule owns the entire test implementation, including connector-specific tests, fixtures, native programs, test adapters, provisioning, selection, orchestration, evidence tooling and reports. The Parent owns productive code, configuration, build and delivery plus small pinned-Framework entrypoints. Product event producers remain productive code; test capture and normalization belong to Framework. See [the explicit test interface](test-ownership-migration.md).
 
@@ -104,40 +89,15 @@ the Framework. All tests of product build, configuration, artifacts, paths, secu
 
 ## Component and dependency model
 
-The target is one shared product contract with host-specific adapters, not six
-independent products that merely share a name.
-
-```text
-                         +-------------------------------+
-                         | common/                       |
-                         | neutral types, lifecycle,      |
-                         | limits, decisions, redaction   |
-                         +---------------+---------------+
-                                         ^
-                                         |
-        +----------------+---------------+---------------+----------------+
-        |                |               |               |                |
- connectors/apache  connectors/nginx  connectors/haproxy connectors/envoy ...
-        |                |               |               |                |
-        +----------------+---------------+---------------+----------------+
-                                         |
-                              selected host API / service
-
- Parent product build, configuration, and productive event producers
-                                         |
-                                         v
- Framework all tests/adapters, capture, normalization, validation, and reports
-```
+The target is one shared contract with four host-specific native adapters.
 
 | Component | Responsibility | Allowed dependencies | Forbidden coupling |
 | --- | --- | --- | --- |
 | `common/` | Host-neutral C-first contracts, runtime support, lifecycle phases, limits, decision/event shapes, logging/redaction, and mapper contracts. | libmodsecurity-facing neutral code and standard C facilities. | Host SDK objects, host hooks, filter registration, server ABI, host buffer ownership, or host-specific late action. |
-| `connectors/apache/` | Apache module, APR/request-pool handling, hooks/filters, Apache configuration, APXS build, packaging/install inputs, and Apache seam. | `common/`, libmodsecurity, Apache/APR APIs, parent build/configuration. | NGINX/HAProxy/Envoy/Traefik/lighttpd API assumptions or a duplicated shared contract. |
+| `connectors/apache/` | Apache module, APR/request-pool handling, hooks/filters, Apache configuration, APXS build, packaging/install inputs, and Apache seam. | `common/`, libmodsecurity, Apache/APR APIs, parent build/configuration. | NGINX/HAProxy/lighttpd API assumptions or a duplicated shared contract. |
 | `connectors/nginx/` | NGINX HTTP module, request/location configuration, filter/access wiring, NGINX pools, build and install inputs. | `common/`, libmodsecurity, NGINX APIs, parent build/configuration. | Apache expression semantics, other host SDKs, or retained host buffers in Common. |
-| `connectors/haproxy/` | Native HTX overlay/filter, HAProxy mapping, configuration, build/harness seam, and separated historical SPOP material. | `common/`, libmodsecurity, HAProxy HTX APIs, parent build/configuration. | Treating `spoe-spop-agent` as the native HTX product route. |
-| `connectors/envoy/` | Envoy `ext_proc` service, protocol mapping, generated host configuration material, build/harness seam, and `ext_authz` compatibility material. | `common/`, libmodsecurity, Envoy/gRPC/Go interfaces, parent build/configuration. | Treating `ext_authz` as `ext_proc` response-phase evidence. |
-| `connectors/traefik/` | Native middleware, local UDS engine-service client/server boundary, Traefik configuration/build seam, and `forwardAuth` compatibility material. | `common/`, libmodsecurity, Go and Traefik plugin interfaces, parent build/configuration. | Treating `forwardAuth` as native middleware response-phase evidence. |
-| `connectors/lighttpd/` | Canonical Stock traffic-owning sidecar, separate patched native lighttpd module/mapper boundary, configuration/build seam, and retained native-Stock/legacy compatibility material. | `common/`, libmodsecurity, selected lighttpd APIs, parent build/configuration. | Treating Stock-sidecar and patched-native evidence as interchangeable, or treating the native Stock translation as a fallback. |
+| <code>connectors/haproxy/</code> | Native HTX overlay/filter, mapping and host build integration. | <code>common/</code>, libmodsecurity and HAProxy HTX APIs. | External agent or service assumptions in the native route. |
+| <code>connectors/lighttpd/</code> | Patched lighttpd module, mapper, host patch and matching build integration. | <code>common/</code>, libmodsecurity and the selected lighttpd APIs. | Treating a module build as runtime evidence. |
 | `ci/` | Product maintenance/build/delivery support and small authenticated Framework entrypoints. | Test orchestration, fixtures, collectors or test validators. | Product code and exact pinned Framework interfaces. |
 | `config/` | Product configuration and analysis inputs. | Test selection/rules/fixtures (Framework), runtime secrets or generated evidence. | Product configuration tools. |
 | Framework `connector_suite/` | Former Parent tests, test infrastructure, inventory and connector-specific adapters. | Product runtime dependencies. | Explicit `TEST_ROOT`, `CONNECTOR_ROOT`, revision, profile and external output roots. |
@@ -203,16 +163,14 @@ and committed-response semantics.
 | --- | --- | --- |
 | Apache | Request/output filters borrow APR buckets; P2 finishes at EOS; P4 appends each data bucket once, preserves pre-EOS metadata, and passes that prefix to the next filter. The terminal EOS fragment alone performs the one P4 finish. <code>r-&gt;sent_bodyct</code>/<code>eos_sent</code> are not commit proof for this filter. | <code>implemented</code> source contract and focused wiring test; current native-host evidence is pending. |
 | NGINX | The host first supplies the request body; the connector iterates it, so P2 is not end-to-end request streaming. Response chains use filter/EOS handling. | `verified` source contract; do not claim request streaming. |
-| HAProxy | Native HTX forwards current blocks and finalizes at HTTP end. The separate <code>haproxy-spoe-spop</code> logical profile maps P1/P2 through SPOP and P3/P4 through its mandatory native-HTX response companion. | `verified` source contract; raw SPOP alone is not response-phase evidence. |
-| Envoy | <code>ext_proc</code> maps a streamed gRPC exchange; request/response EOS or trailers close the relevant phase. The separate <code>envoy-ext-authz</code> profile couples request-only ext_authz to its mandatory response observer. | `verified` source contract; direct ext_authz alone is not ext_proc or response-phase evidence. |
-| Traefik | Native middleware and its local UDS engine service maintain a per-request transaction; response-writer commitment limits late action. The separate <code>traefik-forwardauth</code> profile couples request-only forwardAuth to its mandatory response observer. | `verified` source contract; direct forwardAuth alone is not native-middleware or response-phase evidence. |
-| lighttpd | Canonical <code>lighttpd-stock</code> is a traffic-owning sidecar with one bounded HTTP/1.1 exchange; <code>lighttpd-patched</code> is a separate native path whose hooks receive borrowed identity entity ranges and one EOS. | Stock-sidecar source/component evidence is not native Stock-module host evidence; patched-native evidence is separate; broad fault tolerance is <code>out_of_scope</code>. |
+| HAProxy | Native HTX forwards current blocks and finalizes at HTTP end. | Source contract; runtime behavior remains run-specific. |
+| lighttpd | The patched native module receives borrowed entity-body ranges and one EOS from the matched host. | Source contract; hosted P1–P4 behavior requires selected run evidence. |
 
 No selected-core run is on record for the current sources. The run of
 2026-07-12 was removed from `reports/current/` as stale; the
 [reports index](../reports/README.md#historical-artifacts) names the revision
 that still contains it. A new run must pass
-`make check-six-connector-core-completion` and record its evidence revision
+`make check-four-native-core-completion` and record its evidence revision
 before any runtime label is promoted. The selected core stays limited to the
 listed HTTP/1.1 paths and cases. It does not assert per-chunk P4 decisions,
 HTTP/2/HTTP/3, CRS, a complete catalog, strict post-commit enforcement, or
@@ -234,8 +192,6 @@ failure without retaining a host pointer past its valid callback.
 | Engine/runtime, rules, and runtime configuration strings | `common/` runtime | Connector setup/shutdown | Create once for the configured owner scope; close event file, engine, rules, and copied configuration during runtime destroy. |
 | Intervention and redirect URL | Host adapter owns host materialization; Common decision only carries bounded data | Host action mapper | Copy redirect/location into the host-owned request lifetime before use; do not retain caller-owned URL pointers. |
 | Request/response body buffers | Host | Common append call | Pass bounded views/copies only for the call and track counters/truncation. A connector must not retain a cross-callback full response buffer. Apache holds only its terminal EOS fragment during that filter invocation, not a full response across callbacks. |
-| Go request state and CGo slices | Envoy/Traefik service or middleware request scope | Common/libmodsecurity bridge | Copy transient Go slice data for a CGo call when needed; remove stream/request map state and finish/destroy transaction on EOF, error, or normal completion. |
-| UDS listener, connection, and service session | Traefik native service process | Middleware and per-request protocol | Restrict socket permissions and locality; close connection/session and server-side transaction on normal finish, client EOF, protocol error, or startup failure. |
 | Raw evidence and logs | Invocation-selected external evidence/log root | Parent producer and Framework consumer | Keep payload-free, scoped by connector/profile/run ID, redact secrets, and do not commit runtime outputs. |
 
 The Common API rejects body append after finalization, response body work before
@@ -254,16 +210,11 @@ alternate profile or stale capability manifest.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Apache | `native-httpd-module` | No separate named alternate route is selected; the deprecated legacy MIME directive is not a gate-bypass route. | Native httpd module with Common/libmodsecurity mapping. | P1--P4; P4 forwards each bounded pre-EOS prefix and finishes once at EOS. | Source/wiring evidence is current; native-host runtime evidence is pending. | An EOS-only P4 action after a forwarded prefix is late: Safe records log-only and Strict uses the recorded abort path, neither is promoted to client-visible runtime evidence. H1/H2 runner existence is not evidence. | `build-apache`, `check-config-apache`, `start-smoke-apache`, `runtime-smoke-apache`, `full-lifecycle-apache`, `evidence-check-apache` |
 | NGINX | `native-nginx-http-module` | No separate named alternate route is selected; Apache syntax is not compatible. | Native NGINX HTTP module with Common/libmodsecurity mapping. | P1--P4; host-prepared P2 body and filter/EOS P4. | Current report says `PASS`; it is `documented_not_runtime_verified` here, as are capability declarations. | Request body is not end-to-end streamed by the selected adapter; strict/protocol claims remain separate. | `build-nginx`, `check-config-nginx`, `start-smoke-nginx`, `runtime-smoke-nginx`, `full-lifecycle-nginx`, `evidence-check-nginx` |
-| HAProxy | `native-htx-filter` / `haproxy-htx` | <code>haproxy-spoe-spop</code> is a separate logical companion profile; raw <code>spoe-spop-agent</code> alone is request-only. | Native HTX filter and Common/libmodsecurity mapping; the companion owns the response boundary for its logical profile. | Direct P1--P4 on HTX/EOS; companion P3/P4 require their own evidence. | Current report says `PASS`; it is `documented_not_runtime_verified`; each logical-profile capability remains separately bounded. | Safe P4 is `log_only`; strict post-commit action is `not_attempted` in the selected guide. | `build-haproxy`, `check-config-haproxy`, `start-smoke-haproxy`, `runtime-smoke-haproxy`, `full-lifecycle-haproxy-htx`, `evidence-check-haproxy` |
-| Envoy | `ext_proc` / `envoy-ext-proc` | <code>envoy-ext-authz</code> is a separate ext_authz-plus-response-observer logical profile; direct <code>http-ext-authz-service</code> is request-only. | Streamed Envoy external processor maps gRPC messages to Common/libmodsecurity; the observer provides the companion response boundary. | Direct P1--P4 through selected stream/EOS; ext_authz response phases require companion evidence. | Current report says `PASS`; it is `documented_not_runtime_verified`; each logical-profile capability remains separately bounded. | Strict reset/cancellation is not established by a service decision alone. | `build-envoy`, `check-config-envoy`, `start-smoke-envoy`, `runtime-smoke-envoy`, `full-lifecycle-envoy-ext-proc`, `evidence-check-envoy` |
-| Traefik | `native-middleware` / `traefik-native-uds` | <code>traefik-forwardauth</code> is a separate forwardAuth-plus-response-observer logical profile; direct <code>http-forwardauth-service</code> is request-only. | Native Go middleware communicates with a private UDS Common/libmodsecurity engine service; the observer provides the companion response boundary. | Direct P1--P4 with response-writer/EOS boundary; forwardAuth response phases require companion evidence. | Current report says `PASS`; it is `documented_not_runtime_verified`; each logical-profile capability remains separately bounded. | Safe P4 is `log_only`; native strict abort remains separate evidence work. | `build-traefik`, `check-config-traefik`, `start-smoke-traefik`, `runtime-smoke-traefik`, `full-lifecycle-traefik-native`, `evidence-check-traefik` |
-| lighttpd | Canonical Stock <code>lighttpd-stock</code> / <code>stock-lighttpd-sidecar</code>; separate <code>lighttpd-patched</code> / <code>patched-native-lighttpd</code>. | Native <code>stock-lighttpd</code> and the legacy bridge are <code>compatibility_only</code>; neither logical profile is the other's fallback. | The Stock sidecar owns a bounded HTTP/1.1 exchange; the version-pinned patched module maps selected borrowed entity ranges to Common/libmodsecurity. | Stock sidecar owns P1--P4 in its component boundary; patched native P1--P4 need separately selected HTTP/1 identity-range evidence. | The current host-family target is <code>full-lifecycle-lighttpd-patched</code>; it is not Stock-sidecar or native-Stock host evidence. | Compression, HTTP/2, unselected buffering, and strict client abort are <code>out_of_scope</code>. | `build-lighttpd`, `check-config-lighttpd`, `start-smoke-lighttpd`, `runtime-smoke-lighttpd`, `full-lifecycle-lighttpd-patched`, `evidence-check-lighttpd` |
+| HAProxy | <code>native-htx-filter</code> / <code>haproxy-htx</code> | None | Native HTX filter and Common/libmodsecurity mapping. | P1–P4 on HTX/EOS, subject to run evidence. | Current selected-host run status comes from the readiness report. | Late action remains host- and evidence-specific. | <code>build-haproxy</code>, <code>full-lifecycle-haproxy-htx</code> |
+| lighttpd | <code>lighttpd-patched</code> / <code>patched-native-lighttpd</code> | None | Patched module maps borrowed entity ranges to Common/libmodsecurity. | P1–P4 in the selected HTTP/1 identity-range scope, subject to run evidence. | Current selected-host run status comes from the readiness report. | Compression, HTTP/2, and strict client abort require separate evidence. | <code>build-lighttpd</code>, <code>full-lifecycle-lighttpd-patched</code> |
 
-The root Makefile retains aliases such as `full-lifecycle-haproxy`,
-`full-lifecycle-envoy`, `full-lifecycle-traefik`, and
-`full-lifecycle-lighttpd` for their selected targets. Use the explicit target
-identity in evidence and documentation so a compatibility execution cannot be
-misclassified as full lifecycle.
+The root Makefile retains native lifecycle targets for the four selected
+hosts. Use the explicit native profile identity in evidence and documentation.
 
 ## Configuration contract and security-relevant defaults
 
@@ -287,7 +238,6 @@ Engine layers. A value at one layer does not implicitly configure another.
 | `SecRequestBodyLimit` / `SecRequestBodyLimitAction` / `SecRequestBodyNoFilesLimit` | Engine rule configuration only; no connector option or default. | Native libModSecurity selects request inspection and preserves actual DetectionOnly semantics; bounded authorization host profiles remain separately documented limitations. |
 | `default_block_status` and `default_error_status` | Common Runtime defaults `403` and `500`. | For a disruptive native intervention without a redirect URL, an allowed engine block status is preserved; every other status maps to an allowed `default_block_status`, otherwise `403`. A nonempty redirect URL preserves a 3xx status or maps another status to `302`. This canonicalization does not replace the separate Common `invalid_engine_response` policy and does not prove a uniform fail-closed response. |
 | `response_body_mode` and `phase4_mode` | Common Runtime defaults `none` and `off`. | No P4 input is processed by default. `off` preserves native intervention/error handling; explicitly selected `safe` or `strict` governs the supported late action, not body-size limits. Native engine Reject results and genuine errors remain failures. |
-| Envoy `failure_mode_allow` | Selected `ext_proc` templates set `failure_mode_allow: false`. | Selected configuration documents fail-closed processor-reachability handling; it is not evidence for every Envoy deployment. |
 | `rules_remote_key` / `rules_remote_url` and external downloads | Policy A: registered configuration inputs are technically disabled. | Any nonempty remote-rule configuration is rejected before a loader, download, origin fallback, or secret forwarding path; a future policy would require separate review and evidence. |
 
 The shared source defaults are defined in
@@ -340,7 +290,6 @@ available.
 | Paths and symlinks | Use safe external roots; validate artifact/config paths and do not let generated/runtime output escape the selected root. |
 | Downloads and provenance | Use explicit workflows, declared source/pins/checksums where provided, and no silent system-binary or network fallback. |
 | Intervention ownership | Separate requested engine decision from confirmed host action; copy redirect data into the host owner; do not fabricate a client-visible result after commit. |
-| UDS and services | Keep Traefik-style local sockets private, permission-restricted, bounded, and cleaned up on all connection outcomes. |
 | TLS redirects and headers | Apply host validation before setting redirect/location output; do not log redirect tokens or untrusted header values without sanitization. |
 | Logging and redaction | Keep events/results payload-free and bounded; omit bodies, cookies, authorization, credentials, private keys, and secret configuration. |
 | CI and workflows | Pin actions and validate repository paths/contracts; CI success is not a host runtime security claim. |
@@ -362,13 +311,16 @@ Use this order for a new connector or a material cross-connector feature:
 6. Provide reproducible build, packaging/installation, and versioned configuration.
 7. Add product-contract tests and host-specific test adapters in Framework; keep productive host behavior in Parent.
 8. Create or adapt the Framework adapter; reuse Framework cases, schemas, runners, and normalizers.
-9. Analyze trust boundaries, limits, redaction, downloads, UDS/transport permissions, and failure policy.
+9. Analyze trust boundaries, limits, redaction, downloads, transport permissions, and failure policy.
 10. Add complete English and German product, connector, configuration, lifecycle, and limitation documentation.
 11. Run the required source/contract/configuration checks and produce scoped runtime evidence when making a runtime claim.
 12. Generate reports through their generator and distinguish fresh canonical artifacts from stale snapshots.
 13. Update the Change Record and any affected ADR, then reconcile both with the final diff and actual checks.
 
-## Current deviations from the target concept
+## Historical assessment of target-concept deviations
+
+The following rows record an earlier six-host assessment. They are historical
+observations and do not define the current four-native inventory.
 
 | Area | Desired state | Current observed state | Deviation | Recommended follow-up | Priority | Repository |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -388,7 +340,7 @@ Use this order for a new connector or a material cross-connector feature:
 | Term | Binding definition |
 | --- | --- |
 | supported | A feature is supported only for the named connector, selected profile, documented scope, and required evidence level; it is never implied by source presence alone. |
-| selected profile | The explicit profile/target identity used by the root lifecycle contract for a connector, such as `ext_proc` or `native-htx-filter`. |
+| selected profile | The explicit profile/target identity used by the root lifecycle contract for a connector, such as `native-htx-filter`. |
 | compatibility path | A separately retained alternate, legacy, example, or migration route that cannot substitute for a selected profile. |
 | experimental | An explicitly labeled non-stable scope requiring its own evidence and limitations; this document does not silently label any selected core route experimental. |
 | runtime verified | A run-scoped claim backed by the required canonical host artifacts, selected profile, effective configuration, rule input, and result/event validation. |

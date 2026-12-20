@@ -29,7 +29,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected_framework=42f34b33aeec5751ebc6829edf23996f11f3d23f
+          expected_framework=cc52b62b64f8302a17e15dae63a460ffd4717c7c
           declared_framework=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
           actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
           test "$declared_framework" = "$expected_framework"
@@ -46,9 +46,9 @@ jobs:
           EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
         run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
       - name: Validate the pinned Framework and explicit connector context
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@42f34b33aeec5751ebc6829edf23996f11f3d23f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@cc52b62b64f8302a17e15dae63a460ffd4717c7c
         with:
-          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
+          framework-revision: cc52b62b64f8302a17e15dae63a460ffd4717c7c
       - name: Install hash-locked CI test dependency
         run: |
           python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache
@@ -74,7 +74,7 @@ jobs:
       - name: Check common boundary and docs
         run: |
           set -eu
-          if grep -RInE 'apache|nginx|haproxy|envoy|lighttpd|traefik' common/include common/src; then
+          if grep -RInE 'apache|nginx|haproxy|lighttpd' common/include common/src; then
             echo "common/include and common/src must remain connector-neutral"
             exit 1
           fi

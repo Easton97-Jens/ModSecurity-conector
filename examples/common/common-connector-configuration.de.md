@@ -84,7 +84,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -139,7 +139,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -194,7 +194,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -249,7 +249,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -304,7 +304,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -359,7 +359,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen, null, nichtdezimale
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -414,7 +414,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen, null, nichtdezimale
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -469,7 +469,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen, null, nichtdezimale
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -524,7 +524,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen, null, nichtdezimale
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -579,7 +579,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen, null, nichtdezimale
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -634,7 +634,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -689,7 +689,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -744,7 +744,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -799,7 +799,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -854,7 +854,7 @@ Die Runtime-Konfiguration weist null, nichtdezimale Werte, Werte oberhalb der ha
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -909,7 +909,7 @@ Die Runtime-Konfiguration weist null, nichtdezimale Werte, Werte oberhalb der ha
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -964,7 +964,7 @@ Die Runtime-Konfiguration weist nichtdezimale Werte und Werte außerhalb von 100
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -1019,7 +1019,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -1074,7 +1074,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -1239,7 +1239,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -1294,7 +1294,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 
@@ -1349,7 +1349,7 @@ Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezif
 
 Ausgewählter Wert: Syntax oben und quellenbasierte Datei unten verwenden.
 
-Quellenbasiertes Beispiel: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Sicherheit und Betrieb
 

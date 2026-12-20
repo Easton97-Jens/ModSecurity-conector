@@ -11,24 +11,20 @@ selected HTTP/1.1 contracts and retained specialist interfaces; it does not
 establish current readiness, production approval, CRS completeness, a complete
 matrix, HTTP/2, HTTP/3 or strict acceptance of every connector.
 
-The single [active inventory](../modules/ModSecurity-test-Framework/connector_suite/config/testing/active-cases.json) selects
-normal local, CI and scheduled behavior. The closed five-profile
-<code>all-connectors-no-crs.yml</code> baseline selects Apache, HAProxy, Envoy,
-Traefik and lighttpd; NGINX has its separate protected exact-head path. Selected
-CRS checks have their own profile IDs and evidence. Neither a five-profile
-aggregate nor a successful sibling profile supplies an unobserved host result.
+The [active inventory](../modules/ModSecurity-test-Framework/connector_suite/config/testing/active-cases.json)
+selects normal local and CI checks for the four retained native routes: Apache,
+NGINX, HAProxy HTX and patched lighttpd. NGINX keeps its separately controlled
+protected exact-head path. Each host/profile needs its own runtime evidence;
+an aggregate does not supply an unobserved result.
 
 ## Active cases, admission and archived specialists
 
-All automatic functional paths share **100 expanded standard cases / 80 executions** in the schema-4 [inventory](../modules/ModSecurity-test-Framework/connector_suite/config/testing/active-cases.json). This includes harness/validator controls and the existing eight offline I12 cases. Connector E2E remains 26. No historical I12 host/matrix/oracle campaign or new qualification is opened.
-
-The preserved baseline contains **1893 on-demand cases / 839 executions**; new migration regressions remain separately on demand. All on-demand entries are excluded before default group/module/case/execution filtering and Python discovery. They are not an automatic budget exception. Explicit `--on-demand` plus a group/case/execution selector is required for these runner entries. Module-wide specialist interfaces retain `ON_DEMAND_TESTS=1` for a separately requested assessment. Useful sources and original evidence remain preserved; omission from standards is not a PASS or proof of retained automatic coverage.
-
-Full source-digest, schema, duplicate/reference, exact-selector and expanded-case validation remains before execution. The shared source pool, 2 MiB inventory limit and Python process/network guard remain. A standard inventory above 100 is rejected rather than truncated. The generated [archive](../modules/ModSecurity-test-Framework/connector_suite/reports/testing/test-selection-archive.generated.json) now classifies only the standard section as automatically selected. Its definition counts are not expanded case counts.
-
-Sonar retains the authoritative source/scanner/security pipeline and real Quality Gate wait. The earlier separate automatic Python/Go/Common coverage catalogs are now explicitly on demand and absent from automatic workflows. This closes the shared-budget bypass; tests and their assertions remain in source. Coverage was later removed from security and merge acceptance by the user. `sonar.coverage.exclusions=**` changes coverage applicability only; security, reliability, maintainability and duplication analysis remain.
-
-Source scope excludes only root `modules/**` and `reports/**`, preserves Python/Go TEST and all CFamily MAIN classification, and includes nested report generators and YAML fixtures. SCM ignores do not silently reduce it. Configured scope, actual analyzer support, a build, host execution and terminal server acceptance are distinct evidence layers. Current bounded closure evidence and earlier revision-bound results are recorded in [PR #382 status](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.md).
+The active Framework inventory is the authority for current case counts and
+source bindings. Its admission checks validate the complete selection before
+execution and enforce the standard 100-case ceiling. Archived specialist
+cases remain on demand and do not become automatic coverage or runtime PASS.
+The selected Framework revision and Parent source must agree before these
+checks can pass.
 
 ## Test layers
 
@@ -41,8 +37,8 @@ Source scope excludes only root `modules/**` and `reports/**`, preserves Python/
 | Full lifecycle, on demand | <code>ON_DEMAND_TESTS=1 make full-lifecycle-&lt;connector&gt;</code> | Selected profile plus artifact production | Production readiness or all protocols |
 | Evidence validation | <code>make evidence-check-&lt;connector&gt;</code> | Existing run artifacts meet that validator's contract | A new host run |
 
-The placeholder <code>&lt;connector&gt;</code> is exactly one of Apache, NGINX,
-HAProxy, Envoy, Traefik, or lighttpd in lowercase target form.
+The placeholder <code>&lt;connector&gt;</code> is exactly one of apache, nginx,
+haproxy, or lighttpd.
 
 ## Core commands
 
@@ -50,9 +46,8 @@ HAProxy, Envoy, Traefik, or lighttpd in lowercase target form.
 | --- | --- | --- |
 | Fast repository validation | <code>make quick-check</code> | Does not start every host or create canonical evidence |
 | Explicit specialist aggregate candidate | <code>ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=&lt;run-id&gt; make full-lifecycle-all-connectors</code> | Produces candidate artifacts only |
-| Aggregate core validation | <code>NO_CRS_RUN_ID=&lt;run-id&gt; make check-six-connector-core-completion</code> | Reads finalized evidence for that run ID |
+| Aggregate core validation | <code>NO_CRS_RUN_ID=&lt;run-id&gt; make check-four-native-core-completion</code> | Reads finalized evidence for that run ID |
 | One configuration check | <code>make check-config-&lt;connector&gt;</code> | Does not send traffic |
-| Bounded fuzzing, on demand | <code>ON_DEMAND_TESTS=1 make check-common-http-header-fuzz</code>; <code>ON_DEMAND_TESTS=1 make check-connector-parser-fuzz</code> | The second target needs the pinned libModSecurity (<code>MODSECURITY_INCLUDE_DIR</code>, <code>MODSECURITY_LIB_DIR</code>) and fuzzes the authorization HTTP parser, the Traefik engine protocol and the SPOP payload decoders. <code>fuzz-common.yml</code> runs both daily. A pass covers the stated duration only, not the absence of defects |
 
 <code>NO_CRS_RUN_ID</code> is a filesystem-safe, non-secret identifier. It
 binds artifacts to one invocation; it is not a result label or a promotion
@@ -61,7 +56,7 @@ mechanism.
 ## Cases, rules, and protocol boundaries
 
 The Framework owns all tests and test infrastructure: YAML cases,
-Common/connector tests, native/Go tests, host test adapters, fixtures,
+Common/connector tests, native C/C++ tests, host test adapters, fixtures,
 admission, provisioning, orchestration, evidence processing and report
 generators. Parent owns productive code/configuration, build and delivery,
 and small pinned Make/CI entrypoints. Test rules belong to Framework;

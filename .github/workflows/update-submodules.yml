@@ -659,7 +659,6 @@ jobs:
               [ -n "$changed_path" ] || continue
               if ! printf '%s\n' "$changed_path" | grep -Fqx \
                 -e "$SUBMODULE_PATH" \
-                -e connectors/envoy/config/envoy-ext-proc-versions.env \
                 -e connectors/lighttpd/lighttpd-version.contract \
                 -e connectors/lighttpd/SOURCE_MAP.json \
                 -e connectors/haproxy/htx-overlay/version-contract.json \
@@ -668,7 +667,6 @@ jobs:
                 -e .github/workflows/ci-findings-regressions.yml \
                 -e .github/workflows/lint.yml \
                 -e .github/workflows/nginx-root-broker.yml \
-                -e .github/workflows/open-connectors-smoke.yml \
                 -e .github/workflows/protocol-contract.yml \
                 -e .github/workflows/quick-framework-check.yml \
                 -e .github/workflows/reusable-five-connectors-profile.yml \
@@ -680,13 +678,11 @@ jobs:
                 -e .github/workflows/test-apache.yml \
                 -e .github/workflows/test-common.yml \
                 -e .github/workflows/test-connectors-with-crs-no-mrts.yml \
-                -e .github/workflows/test-envoy.yml \
                 -e .github/workflows/test-full-smoke-sequential.yml \
                 -e .github/workflows/test-haproxy.yml \
                 -e .github/workflows/test-lighttpd.yml \
                 -e .github/workflows/test-nginx-exact-head.yml \
                 -e .github/workflows/test-nginx.yml \
-                -e .github/workflows/test-traefik.yml \
                 -e docs/build/compilers/README.md \
                 -e docs/build/compilers/README.de.md \
                 -e docs/build/compilers/overview.md \
@@ -699,10 +695,6 @@ jobs:
                 -e docs/build/compilers/nginx.de.md \
                 -e docs/build/compilers/haproxy.md \
                 -e docs/build/compilers/haproxy.de.md \
-                -e docs/build/compilers/envoy.md \
-                -e docs/build/compilers/envoy.de.md \
-                -e docs/build/compilers/traefik.md \
-                -e docs/build/compilers/traefik.de.md \
                 -e docs/build/compilers/lighttpd.md \
                 -e docs/build/compilers/lighttpd.de.md \
                 -e examples/apache/configuration-reference.md \
@@ -743,7 +735,6 @@ jobs:
                   next
                 }
 
-                $6 == "connectors/envoy/config/envoy-ext-proc-versions.env" ||
                 $6 == "connectors/lighttpd/lighttpd-version.contract" ||
                 $6 == "connectors/lighttpd/SOURCE_MAP.json" ||
                 $6 == "connectors/haproxy/htx-overlay/version-contract.json" ||
@@ -752,7 +743,6 @@ jobs:
                 $6 == ".github/workflows/ci-findings-regressions.yml" ||
                 $6 == ".github/workflows/lint.yml" ||
                 $6 == ".github/workflows/nginx-root-broker.yml" ||
-                $6 == ".github/workflows/open-connectors-smoke.yml" ||
                 $6 == ".github/workflows/protocol-contract.yml" ||
                 $6 == ".github/workflows/quick-framework-check.yml" ||
                 $6 == ".github/workflows/reusable-five-connectors-profile.yml" ||
@@ -764,13 +754,11 @@ jobs:
                 $6 == ".github/workflows/test-apache.yml" ||
                 $6 == ".github/workflows/test-common.yml" ||
                 $6 == ".github/workflows/test-connectors-with-crs-no-mrts.yml" ||
-                $6 == ".github/workflows/test-envoy.yml" ||
                 $6 == ".github/workflows/test-full-smoke-sequential.yml" ||
                 $6 == ".github/workflows/test-haproxy.yml" ||
                 $6 == ".github/workflows/test-lighttpd.yml" ||
                 $6 == ".github/workflows/test-nginx-exact-head.yml" ||
                 $6 == ".github/workflows/test-nginx.yml" ||
-                $6 == ".github/workflows/test-traefik.yml" ||
                 $6 == "docs/build/compilers/README.md" ||
                 $6 == "docs/build/compilers/README.de.md" ||
                 $6 == "docs/build/compilers/overview.md" ||
@@ -783,10 +771,6 @@ jobs:
                 $6 == "docs/build/compilers/nginx.de.md" ||
                 $6 == "docs/build/compilers/haproxy.md" ||
                 $6 == "docs/build/compilers/haproxy.de.md" ||
-                $6 == "docs/build/compilers/envoy.md" ||
-                $6 == "docs/build/compilers/envoy.de.md" ||
-                $6 == "docs/build/compilers/traefik.md" ||
-                $6 == "docs/build/compilers/traefik.de.md" ||
                 $6 == "docs/build/compilers/lighttpd.md" ||
                 $6 == "docs/build/compilers/lighttpd.de.md" {
                   records += 1
@@ -1178,7 +1162,6 @@ jobs:
             --candidate-sha "$CANDIDATE_SHA" \
             --run-id "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           git -c core.hooksPath=/dev/null add -- \
-            connectors/envoy/config/envoy-ext-proc-versions.env \
             connectors/lighttpd/lighttpd-version.contract \
             connectors/lighttpd/SOURCE_MAP.json \
             connectors/haproxy/htx-overlay/version-contract.json \
@@ -1187,7 +1170,6 @@ jobs:
             .github/workflows/ci-findings-regressions.yml \
             .github/workflows/lint.yml \
             .github/workflows/nginx-root-broker.yml \
-            .github/workflows/open-connectors-smoke.yml \
             .github/workflows/protocol-contract.yml \
             .github/workflows/quick-framework-check.yml \
             .github/workflows/reusable-five-connectors-profile.yml \
@@ -1199,13 +1181,11 @@ jobs:
             .github/workflows/test-apache.yml \
             .github/workflows/test-common.yml \
             .github/workflows/test-connectors-with-crs-no-mrts.yml \
-            .github/workflows/test-envoy.yml \
             .github/workflows/test-full-smoke-sequential.yml \
             .github/workflows/test-haproxy.yml \
             .github/workflows/test-lighttpd.yml \
             .github/workflows/test-nginx-exact-head.yml \
             .github/workflows/test-nginx.yml \
-            .github/workflows/test-traefik.yml \
             docs/build/compilers/README.md \
             docs/build/compilers/README.de.md \
             docs/build/compilers/overview.md \
@@ -1218,10 +1198,6 @@ jobs:
             docs/build/compilers/nginx.de.md \
             docs/build/compilers/haproxy.md \
             docs/build/compilers/haproxy.de.md \
-            docs/build/compilers/envoy.md \
-            docs/build/compilers/envoy.de.md \
-            docs/build/compilers/traefik.md \
-            docs/build/compilers/traefik.de.md \
             docs/build/compilers/lighttpd.md \
             docs/build/compilers/lighttpd.de.md \
             examples/apache/configuration-reference.md \

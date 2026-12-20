@@ -2,46 +2,30 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
-libModSecurity mit Apache, NGINX, HAProxy, Envoy, Traefik oder lighttpd verbinden:
-Dieses Repository stellt die Hostintegrationen, gemeinsame Runtime,
-Konfigurationsbeispiele, Build-Steuerung und Werkzeuge zur Verhaltensprüfung
-bereit. Die ModSecurity Engine wertet Regeln aus; der jeweilige Connector
-liefert die Hostdaten und übersetzt eine Engine-Entscheidung in eine vom Host
-unterstützte Aktion.
+libModSecurity direkt mit Apache, NGINX, HAProxy und lighttpd verbinden.
+Dieses Repository enthält C/C++-Hostintegrationen, eine gemeinsame Runtime,
+Konfigurationsbeispiele, Build-Steuerung und Werkzeuge zur Verhaltensprüfung.
+Die Engine wertet Regeln aus; der native Connector liefert die Hostdaten und
+übersetzt eine Entscheidung in eine Hostaktion.
 
 **Neu im Projekt?** Mit [Einstieg](docs/getting-started.de.md) beginnen und danach
-unter [Beispiele](examples/README.de.md) einen Host wählen. **Bestehende Einrichtung
-aktualisieren?** Vor der Wiederverwendung alter Konfigurationen
-[Migration und aktuelles Verhalten](docs/migration.de.md) lesen: Connector-eigene
-Request-/Response-Body-Größenoptionen wurden entfernt, und die
-Standard-Testauswahl wurde geändert.
+unter [Beispiele](examples/README.de.md) einen Host wählen. Für eine vorhandene
+Installation vor der Wiederverwendung der Konfiguration die
+[Migration](docs/migration.de.md) lesen.
 
-## Host und Profil wählen
+## Native Hostintegration wählen
 
-Es gibt sechs Hostfamilien und zehn logische Connector-Profile. Ein Profil
-bezeichnet eine bestimmte Integrationstopologie und garantiert nicht, dass
-jedes Protokoll oder jeder späte Eingriff unterstützt wird.
-
-| Hostfamilie | Logische Profile | Einstieg |
+| Host | Verbleibendes Profil | Integration |
 | --- | --- | --- |
-| Apache | `apache` | [Guide](docs/connectors/apache.de.md) / [Beispiele](examples/apache/README.de.md) |
-| NGINX | `nginx` | [Guide](docs/connectors/nginx.de.md) / [Beispiele](examples/nginx/README.de.md) |
-| HAProxy | `haproxy-htx`, `haproxy-spoe-spop` | [Guide](docs/connectors/haproxy.de.md) / [Beispiele](examples/haproxy/README.de.md) |
-| Envoy | `envoy-ext-proc`, `envoy-ext-authz` | [Guide](docs/connectors/envoy.de.md) / [Beispiele](examples/envoy/README.de.md) |
-| Traefik | `traefik-native-uds`, `traefik-forwardauth` | [Guide](docs/connectors/traefik.de.md) / [Beispiele](examples/traefik/README.de.md) |
-| lighttpd | `lighttpd-patched`, `lighttpd-stock` | [Guide](docs/connectors/lighttpd.de.md) / [Beispiele](examples/lighttpd/README.de.md) |
+| Apache | `apache` | [Natives HTTPD-Modul](docs/connectors/apache.de.md) |
+| NGINX | `nginx` | [Natives NGINX-HTTP-Modul](docs/connectors/nginx.de.md) |
+| HAProxy | `haproxy-htx` | [In einen gepatchten Host einkompilierter HTX-Filter](docs/connectors/haproxy.de.md) |
+| lighttpd | `lighttpd-patched` | [Natives Modul mit gepatchtem Host](docs/connectors/lighttpd.de.md) |
 
-Direkte/native Integrationen und Autorisierungswege sind nicht austauschbar.
-SPOE/SPOP, ext_authz und forwardAuth benötigen für Response-Phasen den
-dokumentierten Response-Companion oder Observer. Dieser hebt die Grenzen für
-Request-Stichproben oder gepufferte Requests des Autorisierungswegs nicht auf.
-Patched-Native-lighttpd und sein Stock-Sidecar sind getrennte Lösungen und
-keine Fallback-Modi.
-
-Der [Connector-Index](docs/connectors/README.de.md) unterscheidet logische
-Profil-IDs, Profilnamen der Root-Lifecycle-Targets und aufgezeichnete
-Integrationsmodi. Die [Body-Inspection-Matrix](docs/body-inspection-review-matrix.de.md)
-beschreibt die tatsächlichen Grenzen aller zehn Profile.
+Der [Connector-Index](docs/connectors/README.de.md) beschreibt die Build-Grenze
+jedes Wegs. Quellcode und Build-Erfolg belegen kein Host-Laufzeitverhalten;
+dafür die [Body-Inspection-Matrix](docs/body-inspection-review-matrix.de.md)
+und aktuelle Laufnachweise heranziehen.
 
 ## Schnellstart
 

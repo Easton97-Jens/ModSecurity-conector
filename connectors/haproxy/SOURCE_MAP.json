@@ -1,17 +1,17 @@
 {
   "connector": "haproxy",
-  "status": "live-yaml-spoa-runtime-partial",
-  "runtime_status": "live-request-side-yaml:no-crs=46-pass-0-fail-8-blocked,with-crs=48-pass-0-fail-7-blocked",
+  "status": "native-htx-source-available",
+  "runtime_status": "current native host qualification pending",
   "upstream_source": "not selected",
   "imported_productive_source_files": [],
   "repo_authored_files": [
     {
       "path": "connectors/haproxy/metadata.c",
-      "purpose": "Common adapter metadata for the repository-owned HAProxy/SPOP implementation; no host-runtime claim by itself"
+      "purpose": "Repository-owned native HTX source, metadata, or build dependency; runtime behavior requires current host evidence"
     },
     {
       "path": "connectors/haproxy/metadata.h",
-      "purpose": "Common adapter metadata declarations for the HAProxy/SPOP implementation"
+      "purpose": "Repository-owned native HTX source, metadata, or build dependency; runtime behavior requires current host evidence"
     },
     {
       "path": "connectors/haproxy/capabilities.json",
@@ -19,79 +19,7 @@
     },
     {
       "path": "connectors/haproxy/Makefile",
-      "purpose": "compile the metadata object, local SPOA agent starter, diagnostic SPOP subset, and separate full-lifecycle HTX observer target"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spoa_agent_starter.c",
-      "purpose": "local request-decision starter logic; no SPOP frame parser and no HAProxy runtime handling"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spoa_agent_starter.h",
-      "purpose": "local request-decision starter declarations"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spoa_main.c",
-      "purpose": "CLI entry point for --describe and --self-test only"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
-      "purpose": "SPOP runtime that parses live HAProxy request and optional response notifications, returns typed decision variables, and writes metadata-only decision JSONL with fixed reason codes; not a full SPOA protocol implementation"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_types.h",
-      "purpose": "private header of the SPOP runtime modules: SPOP wire constants, runtime limits and shared state types"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_internal.h",
-      "purpose": "private interface of the SPOP runtime modules: shared macros, types, functions and state"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_support.c",
-      "purpose": "SPOP runtime module: signals, serialized log lines, private files and deadline socket I/O"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_wire.c",
-      "purpose": "SPOP runtime module: SPOP varint and typed-data encoding and decoding primitives"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_notify.c",
-      "purpose": "SPOP runtime module: NOTIFY request model and message argument parsers"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_frames.c",
-      "purpose": "SPOP runtime module: ACK set-var payloads, HELLO negotiation and frame send/receive"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_config.c",
-      "purpose": "SPOP runtime module: agent configuration defaults, keys and file loading"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_decision_log.c",
-      "purpose": "SPOP runtime module: JSON decision log and Phase 4 Common event records"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_transactions.c",
-      "purpose": "SPOP runtime module: peer limits, transaction cache and NOTIFY failure outcomes"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_production.c",
-      "purpose": "SPOP runtime module: production NOTIFY processing and owner task admission"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_owner_queue.c",
-      "purpose": "SPOP runtime module: native owner thread and its bounded task queue"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_native_bridge.c",
-      "purpose": "SPOP runtime module: bridge from owner tasks to the native ModSecurity decision"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_connections.c",
-      "purpose": "SPOP runtime module: legacy evaluation, NOTIFY dispatch, connection workers and accept loop"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_spop_runtime_agent.c",
-      "purpose": "SPOP runtime module: agent logs, engine start-up and bounded runtime teardown"
+      "purpose": "Repository-owned native HTX source, metadata, or build dependency; runtime behavior requires current host evidence"
     },
     {
       "path": "connectors/haproxy/src/haproxy_modsecurity_binding.c",
@@ -99,11 +27,7 @@
     },
     {
       "path": "connectors/haproxy/src/haproxy_modsecurity_binding.h",
-      "purpose": "request/evaluation declarations for the local ModSecurity binding self-tests and SPOP runtime"
-    },
-    {
-      "path": "connectors/haproxy/src/haproxy_modsecurity_binding_self_test.c",
-      "purpose": "CLI entry point for the local ModSecurity binding self-tests"
+      "purpose": "Repository-owned native HTX source, metadata, or build dependency; runtime behavior requires current host evidence"
     },
     {
       "path": "connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c",
@@ -116,70 +40,20 @@
     {
       "path": "connectors/haproxy/htx-overlay/build-overlay.sh",
       "purpose": "version-pinned isolated HAProxy overlay build and provenance writer"
-    },
-    {
-      "path": "connectors/haproxy/harness/run_haproxy_htx_runtime.sh",
-      "purpose": "repository-owned real HAProxy HTX P1/P3 precommit runtime smoke using canonical No-CRS rules; P2/P4 remain metadata-only and all evidence is non-promoted rather than SPOP enforcement evidence"
-    },
-    {
-      "path": "connectors/haproxy/harness/haproxy_htx_smoke_helper.py",
-      "purpose": "repository-owned local upstream/config/metadata helper for the HTX transport smoke"
-    },
-    {
-      "path": "connectors/haproxy/harness/test_haproxy_htx_smoke_helper.py",
-      "purpose": "focused connector-local tests for HTX configuration and metadata-only evidence generation"
-    },
-    {
-      "path": "connectors/haproxy/tests/haproxy_spop_payload_test.c",
-      "purpose": "unit test of the SPOP varint, HELLO and NOTIFY payload decoders; run by make test-common-unit"
     }
   ],
   "shared_inputs": [
-    {
-      "path": "common/include/msconnector/origin.h",
-      "purpose": "connector-neutral origin metadata shape"
-    },
-    {
-      "path": "common/include/msconnector/request.h",
-      "purpose": "connector-neutral request shape used by the local starter self-test"
-    },
-    {
-      "path": "common/include/msconnector/intervention.h",
-      "purpose": "connector-neutral intervention shape used by the local starter self-test"
-    },
-    {
-      "path": "common/include/msconnector/status.h",
-      "purpose": "connector-neutral status values used by the local starter self-test"
-    },
-    {
-      "path": "common/src/intervention.c",
-      "purpose": "connector-neutral intervention helper linked into the local starter binary"
-    }
+    "libModSecurity C API",
+    "Common connector runtime",
+    "version-checked upstream HAProxy source"
   ],
-  "starter_capabilities": [
-    "compile local SPOA agent starter binary",
-    "run local self-test for synthetic request allow/block decisions",
-    "print explicit limitations via --describe",
-    "compile and self-test SPOP HELLO/ACK/DISCONNECT handling",
-    "compile and self-test local libmodsecurity phase-1 header and request-body transactions",
-    "verify live HAProxy enforcement for shared request-side YAML cases",
-    "verify live HAProxy With-CRS enforcement for crs_sqli_anomaly_block",
-    "verify REQUEST_URI, REQUEST_HEADERS, REQUEST_HEADERS_NAMES, ARGS, ARGS_NAMES, REQUEST_COOKIES, REQUEST_COOKIES_NAMES, REQUEST_BODY, FILES, and XML request-side variables"
-  ],
+  "starter_capabilities": [],
   "blocked_dependencies": [
-    "full production SPOA/SPOP implementation beyond the request-side runtime subset",
-    "capability-promoting response header/body enforcement evidence for the selected compatibility path",
-    "audit/log assertion runtime evidence",
-    "non-403 disruptive status and redirect mapping evidence",
-    "RESPONSE_BODY runtime evidence"
+    "Current native HTX host build and matching run evidence"
   ],
   "claims_not_made": [
-    "full HAProxy adapter implementation",
-    "SPOE/SPOA protocol compatibility beyond the request-side runtime subset",
-    "response phase support",
-    "audit/log assertion support",
-    "non-403 disruptive status support",
-    "RESPONSE_BODY blocking",
-    "capability promotion from the full-lifecycle HTX observer evidence"
+    "Production readiness",
+    "Complete protocol coverage",
+    "Unverified P1-P4 or late-action behavior"
   ]
 }

@@ -5,7 +5,7 @@
 ## Zweck und Evidence-Grenze
 
 Dieses Verzeichnis enthält die repository-eigenen Integrationsschichten für
-Apache, NGINX, HAProxy, Envoy, Traefik und lighttpd. Jeder Connector-Baum
+Apache, NGINX, HAProxy und lighttpd. Jeder Connector-Baum
 verbindet host-spezifischen Code, Metadaten, Harness-Wiring und lokale
 Design-Notizen mit den connector-neutralen Schnittstellen in
 [Common](../common/README.de.md).
@@ -22,7 +22,7 @@ HTTP/2-/HTTP/3-Verifikation noch Strict-Verifikation für alle Connectoren ab.
 | Pfad | Zweck | Source of Truth / Wartungsregel |
 | --- | --- | --- |
 | `_template/` | Scaffold für einen neuen Connector | Nur beim Beginn eines neuen Connectors kopieren; der Template-Baum macht keinen Implementierungs- oder Runtime-Claim. |
-| `<connector>/` | Eine Host-Integration | `<connector>` ist ein Dokumentationsplatzhalter für genau `apache`, `nginx`, `haproxy`, `envoy`, `traefik` oder `lighttpd`; beispielsweise `connectors/nginx/`. |
+| `<connector>/` | Eine Host-Integration | `<connector>` ist ein Dokumentationsplatzhalter für genau `apache`, `nginx`, `haproxy` oder `lighttpd`; beispielsweise `connectors/nginx/`. |
 | `<connector>/src/` | Host-spezifischer Source und Adapter | Der eingecheckte Source samt zugehörigen Headern definiert die Implementierung. Host-SDK-Nutzung gehört hierher, nicht nach `common/`. |
 | `<connector>/harness/` | Connector-lokales Start- und Beobachtungs-Wiring | Der Harness zusammen mit dem aufrufenden Root-Target definiert den ausführbaren Integrationsvertrag. |
 | `<connector>/capabilities.json` und `metadata.*` | Deklarierte Capability und Connector-Metadaten | Diese maschinenlesbaren Dateien sind maßgebliche Deklarationen, aber keine Promotion-Evidence. |
@@ -39,7 +39,7 @@ Artefakte einen Claim stützen können.
 
 Beginnen Sie mit `_template/`, erstellen Sie danach
 `connectors/<connector>/` mit den dort aufgelisteten Dateien. Ersetzen Sie
-`<connector>` nur durch einen der sechs oben genannten Namen; der Text ist kein
+`<connector>` nur durch einen der vier oben genannten Namen; der Text ist kein
 literaler Verzeichnisname. Host-spezifischer Source gehört nach `src/`,
 Harness-Code nach `harness/`, Herkunfts- und Metadatenänderungen neben den
 Source. Einen aktuellen Nutzer-Guide unter
@@ -63,7 +63,7 @@ und im [Glossar](../docs/reference/glossary.de.md).
 | --- | --- | --- |
 | `FRAMEWORK_ROOT` | Ort des Framework-Submodules für delegierte Targets | Für Targets erforderlich, die an das Framework delegieren. Der Repository-Default ist `modules/ModSecurity-test-Framework`; einen vorhandenen vertrauenswürdigen Checkout wie `/srv/src/ModSecurity-test-Framework` nur bewusst als Override verwenden. Kein Build- oder Evidence-Pfad. |
 | `BUILD_ROOT` | Elternpfad für generierte Build- und Runtime-Arbeit | Optional. Das Root-Makefile leitet ihn unterhalb seines Verified-Run-Roots ab; ein Override muss ein absolutes beschreibbares Verzeichnis außerhalb des Checkouts sein, etwa `/srv/modsecurity-work/build`. Ein falscher Pfad kann zu `BLOCKED` oder Exit `77` führen. |
-| `NO_CRS_RUN_ID` | Kennung, die einen aggregierten No-CRS-Evidence-Lauf zusammenfasst | Für aggregierte Evidence-Kommandos erforderlich. Kein Default; dateisystemsicheres Token wie `six-core-20260712T120000Z`. Niemals Secrets, Benutzernamen oder Tickettext verwenden. |
+| `NO_CRS_RUN_ID` | Kennung, die einen aggregierten No-CRS-Evidence-Lauf zusammenfasst | Für aggregierte Evidence-Kommandos erforderlich. Kein Default; dateisystemsicheres Token wie `four-native-20261220T120000Z`. Niemals Secrets, Benutzernamen oder Tickettext verwenden. |
 | `<repository-root>` | Reiner Dokumentationsplatzhalter für den absoluten Root dieses Checkouts | Enthält `Makefile` und `docs/`; wenn ein Kommando ihn ausdrücklich verlangt, einen realen Pfad wie `/srv/src/ModSecurity-conector` verwenden. Winkelklammern nicht in ein Kommando kopieren. |
 | `<external-source-root>` | Reiner Dokumentationsplatzhalter für einen vertrauenswürdigen Source-Checkout außerhalb dieses Repositorys | Optional, soweit ein Kommando nichts anderes verlangt; `/srv/src/ModSecurity-test-Framework` ist ein Beispiel. Weder Cache-/Output-Ort noch Evidence, dass der externe Checkout bestanden hat. |
 
@@ -74,7 +74,7 @@ aus Connector-Konfiguration, Kommandozeilen, Logs und Evidence heraus.
 
 Verwenden Sie im Target einen literalen Connector-Namen. So ist
 `make check-nginx-common-adoption` eine Instanz des dokumentierten Musters
-`check-<connector>-common-adoption`; `<connector>` besitzt die sechs oben
+`check-<connector>-common-adoption`; `<connector>` besitzt die vier oben
 genannten erlaubten Werte.
 
 | Target | Zweck und Ergebnisgrenze |
@@ -82,8 +82,8 @@ genannten erlaubten Werte.
 | `make check-<connector>-common-adoption` | Prüft die Verwendung der Common-Contracts eines Connectors. Es ist ein Strukturcheck, kein Host-Runtime-Nachweis. |
 | `make build-<connector>` und `make check-config-<connector>` | Baut bzw. validiert die ausgewählte Connector-Konfiguration, soweit das Target existiert. Ein erfolgreicher Prozess-Exit erfüllt nur den Vertrag dieses Targets. |
 | `make full-lifecycle-<connector>` | Führt das ausgewählte native HTTP/1.1-Kernprofil für einen Connector aus und schreibt laufbezogene Artefakte. |
-| `make full-lifecycle-all-connectors` | Führt alle sechs ausgewählten Profile aus; für einen kanonischen aggregierten Kandidaten eine sichere `NO_CRS_RUN_ID` angeben. |
-| `make check-six-connector-core-completion` | Validiert das Evidence-Gate für den ausgewählten Six-Connector-Core; erweitert weder Protokoll- noch Lifecycle-Grenze. |
+| `make full-lifecycle-all-connectors` | Führt alle vier ausgewählten nativen Profile aus; für einen kanonischen aggregierten Kandidaten eine sichere `NO_CRS_RUN_ID` angeben. |
+| `make check-four-native-core-completion` | Validiert das Evidence-Gate für den ausgewählten Vier-Connector-Kern; erweitert weder Protokoll- noch Lifecycle-Grenze. |
 | `make lint` | Führt Repository-Contracts, Dokumentationschecks und Syntaxchecks aus. Es erzeugt nicht selbst kanonische Runtime-Evidence. |
 
 Details zu Compiler, Konfiguration, Testebene und Evidence stehen unter

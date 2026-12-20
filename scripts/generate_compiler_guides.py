@@ -22,19 +22,6 @@ OUTPUT = ROOT / "docs" / "build" / "compilers"
 MARKER = "<!-- Generated from scripts/generate_compiler_guides.py; do not edit directly. -->"
 
 
-def module_go_requirement(relative: str) -> str:
-    """Read the module-owned minimum separately from the selected toolchain."""
-    text = (ROOT / relative).read_text(encoding="utf-8")
-    versions = re.findall(r"(?m)^go (\d+\.\d+\.\d+)$", text)
-    if len(versions) != 1:
-        raise RuntimeError(f"invalid Go minimum in {relative}")
-    return versions[0]
-
-
-ENVOY_GO_MINIMUM = module_go_requirement("connectors/envoy/ext_proc/go.mod")
-TRAEFIK_GO_MINIMUM = module_go_requirement("connectors/traefik/native_middleware/go.mod")
-
-
 def read_assignment_contract(path: Path, expected_keys: set[str]) -> dict[str, str]:
     """Read a bounded literal key/value contract without evaluating it."""
 
@@ -96,10 +83,6 @@ if (
     or not all(isinstance(HAPROXY_CONTRACT.get(key), str) for key in ("version", "source_url", "sha256", "makefile_patch"))
 ):
     raise RuntimeError("invalid HAProxy version contract")
-ENVOY_CONTRACT = read_assignment_contract(
-    ROOT / "connectors" / "envoy" / "config" / "envoy-ext-proc-versions.env",
-    {"ENVOY_RELEASE", "ENVOY_IMAGE", "ENVOY_GO_PROTO_MODULE", "ENVOY_GO_PROTO_VERSION"},
-)
 NGINX_CONTRACT = read_python_literals(
     source_path("ci/provisioning/components/prepare-runtime-components.py", root=ROOT),
     {
@@ -120,12 +103,6 @@ HAPROXY_VERSION = HAPROXY_CONTRACT["version"]
 HAPROXY_SOURCE_URL = HAPROXY_CONTRACT["source_url"]
 HAPROXY_SHA256 = HAPROXY_CONTRACT["sha256"]
 HAPROXY_MAKEFILE_PATCH = HAPROXY_CONTRACT["makefile_patch"]
-ENVOY_VERSION = ENVOY_CONTRACT["ENVOY_RELEASE"]
-ENVOY_RELEASE_TAG = f"v{ENVOY_VERSION}"
-ENVOY_DOWNLOAD_URL = (
-    f"https://github.com/envoyproxy/envoy/releases/download/{ENVOY_RELEASE_TAG}/"
-    f"envoy-{ENVOY_VERSION}-linux-x86_64"
-)
 NGINX_RELEASE_TAG = NGINX_CONTRACT["NGINX_PINNED_RELEASE_TAG"]
 NGINX_VERSION = NGINX_RELEASE_TAG.removeprefix("release-")
 MODSECURITY_REF_COMMAND = "MODSECURITY_REF=\"v3.0.18\""
@@ -257,66 +234,14 @@ CONNECTORS: tuple[dict[str, str], ...] = (
         "source_de": "Der Framework-/Provider-Pin wählt HAProxy-Quelle, Prüfsumme und Laufzeiteingaben. Cache-v2-Provenienz und Host-Metadaten des ausgewählten Runs liefern die effektive Host-Identität; diese nicht aus einem Kompatibilitäts-Agent-Build ableiten.",
         "variables": "`HAPROXY_VERSION`, `HAPROXY_SOURCE_URL`, `HAPROXY_SHA256`, `HAPROXY_SOURCE_DIR`, `HAPROXY_BIN`, and the advanced `HAPROXY_HTX_*` paths.",
         "variables_de": "`HAPROXY_VERSION`, `HAPROXY_SOURCE_URL`, `HAPROXY_SHA256`, `HAPROXY_SOURCE_DIR`, `HAPROXY_BIN` und die erweiterten `HAPROXY_HTX_*`-Pfade.",
-        "toolchain": "A trusted C/C++ toolchain, libmodsecurity headers/libraries and the selected HAProxy source are needed. The root build stage creates the SPOA/libmodsecurity compatibility artifacts; the selected full-lifecycle route separately builds and observes the HTX host overlay.",
-        "toolchain_de": "Ein vertrauenswürdiges C/C++-Toolchain, libmodsecurity-Header/-Bibliotheken und die ausgewählte HAProxy-Quelle werden benötigt. Der Root-Build erzeugt SPOA/libmodsecurity-Kompatibilitätsartefakte; der ausgewählte Full-Lifecycle-Weg baut und beobachtet den HTX-Host-Overlay getrennt.",
-        "optional": "`make -C connectors/haproxy build-spoa-runtime` and its self-tests are useful local diagnostics. `make check-haproxy-htx-overlay` checks overlay structure; `make check-haproxy-c17` checks the C adoption boundary.",
-        "optional_de": "`make -C connectors/haproxy build-spoa-runtime` und seine Selbsttests sind hilfreiche lokale Diagnosen. `make check-haproxy-htx-overlay` prüft die Overlay-Struktur; `make check-haproxy-c17` die C-Adoptionsgrenze.",
-        "historical": "The SPOE/SPOP compatibility agent and a standalone HTX smoke are historical or diagnostic integration routes. They must not be relabelled as the canonical `native-htx-filter` run.",
-        "historical_de": "Der SPOE/SPOP-Kompatibilitäts-Agent und ein eigenständiger HTX-Smoke sind historische oder diagnostische Integrationswege. Sie dürfen nicht als kanonischer `native-htx-filter`-Run umetikettiert werden.",
-        "trouble": "If a binding build is blocked, inspect the prepared libmodsecurity include/library paths. If the HTX route fails, preserve the generated overlay provenance and sanitized host records instead of substituting a SPOA result.",
-        "trouble_de": "Ist ein Binding-Build blockiert, die vorbereiteten libmodsecurity-Include-/Library-Pfade prüfen. Schlägt der HTX-Weg fehl, Overlay-Provenienz und sanitisierte Host-Records bewahren, statt ein SPOA-Ergebnis zu ersetzen.",
-    },
-    {
-        "slug": "envoy",
-        "name": "Envoy",
-        "name_de": "Envoy",
-        "profile": "ext_proc",
-        "mode": "streamed Envoy external-processing service with a Common/libmodsecurity bridge",
-        "mode_de": "gestreamter Envoy-External-Processing-Service mit Common/libmodsecurity-Bridge",
-        "full": "full-lifecycle-envoy-ext-proc",
-        "build": "build-envoy",
-        "config": "check-config-envoy",
-        "start": "start-smoke-envoy",
-        "runtime": "runtime-smoke-envoy",
-        "prepare": "prepare-envoy-runtime",
-        "source": "The Framework runtime preparer selects and verifies the Envoy binary/input provenance. Read the Cache-v2 inventory and generated runtime records for the effective host version and checksum rather than relying on copied release text.",
-        "source_de": "Der Framework-Laufzeitvorbereiter wählt und verifiziert Envoy-Binary und Eingabeprovenienz. Für effektive Host-Version und Prüfsumme das Cache-v2-Inventar und generierte Runtime-Records lesen statt kopierten Release-Text zu verwenden.",
-        "variables": "`ENVOY_BIN`, `EXT_PROC_CONFIG`, `EXT_PROC_RUNTIME_CONFIG`, `EXT_PROC_RUNTIME_ROOT`, `TLS_CERTIFICATE`, `TLS_PRIVATE_KEY`, `RULES_FILE`, `MSCONNECTOR_RULES_FILE`, and the opt-in `ENVOY_TRANSPORT_CANCEL_PROBE`.",
-        "variables_de": "`ENVOY_BIN`, `EXT_PROC_CONFIG`, `EXT_PROC_RUNTIME_CONFIG`, `EXT_PROC_RUNTIME_ROOT`, `TLS_CERTIFICATE`, `TLS_PRIVATE_KEY`, `RULES_FILE`, `MSCONNECTOR_RULES_FILE` und das Opt-in `ENVOY_TRANSPORT_CANCEL_PROBE`.",
-        "toolchain": "A trusted C compiler, Go toolchain, libmodsecurity build inputs and a verified Envoy binary are needed for the selected ext_proc route. Direct connector targets use generated files beneath an external build root.",
-        "toolchain_de": "Für den ausgewählten ext_proc-Weg werden ein vertrauenswürdiger C-Compiler, Go-Toolchain, libmodsecurity-Build-Eingaben und ein verifiziertes Envoy-Binary benötigt. Direkte Connector-Targets verwenden generierte Dateien unterhalb eines externen Build-Roots.",
-        "optional": "`make -C connectors/envoy build-envoy-ext-proc`, `test-envoy-ext-proc`, and `check-envoy-ext-proc-config` are focused local gates. `transport-cancel-smoke-envoy-ext-proc` is opt-in and remains non-promoting.",
-        "optional_de": "`make -C connectors/envoy build-envoy-ext-proc`, `test-envoy-ext-proc` und `check-envoy-ext-proc-config` sind fokussierte lokale Gates. `transport-cancel-smoke-envoy-ext-proc` ist Opt-in und bleibt nicht-promovierend.",
-        "historical": "The `ext_authz` service and `make smoke-envoy` compatibility path remain useful diagnostics. They do not silently become the selected `ext_proc` full-lifecycle profile.",
-        "historical_de": "Der `ext_authz`-Service und der Kompatibilitätsweg `make smoke-envoy` bleiben nützliche Diagnosen. Sie werden nicht stillschweigend zum ausgewählten Full-Lifecycle-Profil `ext_proc`.",
-        "trouble": "For a failed config/start check, verify the resolved `ENVOY_BIN`, generated ext_proc configuration, loopback ports and libmodsecurity runtime library paths. A cancellation probe does not prove a client-visible strict reset.",
-        "trouble_de": "Bei fehlgeschlagenem Config-/Start-Check aufgelöstes `ENVOY_BIN`, generierte ext_proc-Konfiguration, Loopback-Ports und libmodsecurity-Laufzeitbibliothekspfade prüfen. Ein Cancellation-Probe beweist keinen client-sichtbaren strikten Reset.",
-    },
-    {
-        "slug": "traefik",
-        "name": "Traefik",
-        "name_de": "Traefik",
-        "profile": "native-middleware",
-        "mode": "native Traefik middleware with a private persistent UDS engine service",
-        "mode_de": "native Traefik-Middleware mit privatem persistentem UDS-Engine-Service",
-        "full": "full-lifecycle-traefik-native",
-        "build": "build-traefik",
-        "config": "check-config-traefik",
-        "start": "start-smoke-traefik",
-        "runtime": "runtime-smoke-traefik",
-        "prepare": "prepare-traefik-runtime",
-        "source": "The Framework runtime preparer supplies the selected Traefik input and records its provenance. Use Cache-v2 inventory and the selected run records as the version source; a locally installed binary is an explicit override, not a hidden default.",
-        "source_de": "Der Framework-Laufzeitvorbereiter liefert die ausgewählte Traefik-Eingabe und dokumentiert ihre Provenienz. Cache-v2-Inventar und Records des ausgewählten Runs sind die Versionsquelle; ein lokal installiertes Binary ist ein explizites Override, kein versteckter Default.",
-        "variables": "`TRAEFIK_BIN`, `TRAEFIK_NATIVE_RUNTIME_ROOT`, `TRAEFIK_CONNECTOR_CONFIG`, `TRAEFIK_ENGINE_SERVICE_BIN`, `MSCONNECTOR_RULES_FILE`, and normal compiler/linker variables.",
-        "variables_de": "`TRAEFIK_BIN`, `TRAEFIK_NATIVE_RUNTIME_ROOT`, `TRAEFIK_CONNECTOR_CONFIG`, `TRAEFIK_ENGINE_SERVICE_BIN`, `MSCONNECTOR_RULES_FILE` und normale Compiler-/Linker-Variablen.",
-        "toolchain": "A trusted Traefik binary, Go toolchain, C compiler and libmodsecurity build inputs are required for the selected native middleware route. The UDS service and generated provider configuration are invocation-local runtime files.",
-        "toolchain_de": "Für den ausgewählten nativen Middleware-Weg werden ein vertrauenswürdiges Traefik-Binary, Go-Toolchain, C-Compiler und libmodsecurity-Build-Eingaben benötigt. UDS-Service und generierte Provider-Konfiguration sind invocationslokale Runtime-Dateien.",
-        "optional": "`make -C connectors/traefik build-native-middleware`, `test-native-middleware`, `build-engine-service`, and `test-engine-service` are focused local checks. They do not themselves create canonical evidence.",
-        "optional_de": "`make -C connectors/traefik build-native-middleware`, `test-native-middleware`, `build-engine-service` und `test-engine-service` sind fokussierte lokale Checks. Sie erzeugen für sich allein keine kanonische Evidenz.",
-        "historical": "The forwardAuth compatibility service and `make smoke-traefik` are separate diagnostic routes. They do not replace the selected `native-middleware` profile or prove a strict post-commit action.",
-        "historical_de": "Der ForwardAuth-Kompatibilitätsservice und `make smoke-traefik` sind getrennte Diagnosewege. Sie ersetzen das ausgewählte Profil `native-middleware` nicht und beweisen keine strikte Post-Commit-Aktion.",
-        "trouble": "Check the selected `TRAEFIK_BIN`, UDS permissions, generated File Provider configuration and loopback listeners. Do not solve a native middleware failure by publishing forwardAuth compatibility output as canonical evidence.",
-        "trouble_de": "Ausgewähltes `TRAEFIK_BIN`, UDS-Berechtigungen, generierte File-Provider-Konfiguration und Loopback-Listener prüfen. Einen Native-Middleware-Fehler nicht durch Veröffentlichung von ForwardAuth-Kompatibilitätsausgabe als kanonische Evidenz umgehen.",
+        "toolchain": "A trusted C/C++ toolchain, libmodsecurity headers/libraries and the selected HAProxy source are needed. The root build stage prepares the native HTX host overlay and its libmodsecurity binding.",
+        "toolchain_de": "Ein vertrauenswürdiges C/C++-Toolchain, libmodsecurity-Header/-Bibliotheken und die ausgewählte HAProxy-Quelle werden benötigt. Der Root-Build bereitet den nativen HTX-Host-Overlay und seine libmodsecurity-Anbindung vor.",
+        "optional": "`make check-haproxy-htx-overlay` checks overlay structure; `make check-haproxy-c17` checks the C adoption boundary.",
+        "optional_de": "`make check-haproxy-htx-overlay` prüft die Overlay-Struktur; `make check-haproxy-c17` die C-Adoptionsgrenze.",
+        "historical": "A standalone HTX smoke is a diagnostic route; full lifecycle evidence requires the selected `native-htx-filter` run.",
+        "historical_de": "Ein eigenständiger HTX-Smoke ist ein Diagnoseweg; Full-Lifecycle-Evidenz verlangt den ausgewählten `native-htx-filter`-Run.",
+        "trouble": "If a binding build is blocked, inspect the prepared libmodsecurity include/library paths. If the HTX route fails, preserve the generated overlay provenance and sanitized host records .",
+        "trouble_de": "Ist ein Binding-Build blockiert, die vorbereiteten libmodsecurity-Include-/Library-Pfade prüfen. Schlägt der HTX-Weg fehl, Overlay-Provenienz und sanitisierte Host-Records bewahren, .",
     },
     {
         "slug": "lighttpd",
@@ -337,10 +262,10 @@ CONNECTORS: tuple[dict[str, str], ...] = (
         "variables_de": "`LIGHTTPD_BIN`, `LIGHTTPD_SOURCE_DIR`, `LIGHTTPD_BUILD_ROOT`, `LIGHTTPD_INCLUDE_DIR`, `LIGHTTPD_MODULE_DIR`, `LIGHTTPD_PATCHED_ROOT` und die dokumentierten `LIGHTTPD_PATCHED_*`-Laufzeitpfade.",
         "toolchain": "A trusted C toolchain, the selected lighttpd source/patch, libmodsecurity headers/libraries and an external build root are required. The patched host and module must be built as one compatible input set.",
         "toolchain_de": "Ein vertrauenswürdiges C-Toolchain, die ausgewählte lighttpd-Quelle mit Patch, libmodsecurity-Header/-Bibliotheken und ein externer Build-Root sind nötig. Gepatchter Host und Modul müssen als kompatibler Eingabesatz gebaut werden.",
-        "optional": "`make -C connectors/lighttpd check-lighttpd-core-patch`, `build-lighttpd-patched-host`, and `check-lighttpd-patched-host` are targeted preparation checks. `make smoke-lighttpd` remains a compatibility smoke, not the patched full-lifecycle run.",
-        "optional_de": "`make -C connectors/lighttpd check-lighttpd-core-patch`, `build-lighttpd-patched-host` und `check-lighttpd-patched-host` sind gezielte Vorbereitungstests. `make smoke-lighttpd` bleibt ein Kompatibilitäts-Smoke, nicht der gepatchte Full-Lifecycle-Run.",
-        "historical": "Stock-host and bridge/sidecar descriptions are historical or diagnostic routes. The current canonical selection is the `patched-native` host profile, and a successful patch application alone is not runtime proof.",
-        "historical_de": "Stock-Host- und Bridge-/Sidecar-Beschreibungen sind historische oder diagnostische Wege. Die aktuelle kanonische Auswahl ist das Host-Profil `patched-native`; ein erfolgreicher Patch-Apply allein ist kein Laufzeitnachweis.",
+        "optional": "`make -C connectors/lighttpd check-lighttpd-core-patch`, `build-lighttpd-patched-host`, and `check-lighttpd-patched-host` are targeted preparation checks. `make smoke-lighttpd` checks the native module separately from the patched full-lifecycle run.",
+        "optional_de": "`make -C connectors/lighttpd check-lighttpd-core-patch`, `build-lighttpd-patched-host` und `check-lighttpd-patched-host` sind gezielte Vorbereitungstests. `make smoke-lighttpd` prüft das native Modul getrennt vom gepatchten Full-Lifecycle-Run.",
+        "historical": "The current selection is the `patched-native` host profile; successful patch application alone is not runtime proof.",
+        "historical_de": "Die aktuelle Auswahl ist das Host-Profil `patched-native`; ein erfolgreicher Patch-Apply allein ist kein Laufzeitnachweis.",
         "trouble": "For module-load or patch failures, keep the selected source, patch and module build roots together and inspect the sanitized host log. Do not combine a stock binary with a module built against a different header set.",
         "trouble_de": "Bei Modul-Lade- oder Patch-Fehlern ausgewählte Quelle, Patch und Modul-Build-Roots zusammenhalten und das sanitisierte Host-Log prüfen. Ein Stock-Binary nicht mit einem Modul aus einem anderen Headersatz kombinieren.",
     },
@@ -523,121 +448,6 @@ DETAILS: dict[str, dict[str, object]] = {
             ("HAPROXY_BIN", "resolved by preparation", "external HTX haproxy path", "HAProxy executable used by the selected HTX runtime.", "HAProxy-Executable des ausgewählten HTX-Runtimewegs."),
             ("HAPROXY_HTX_RUNTIME_ROOT", "derived below BUILD_ROOT", "external HTX runtime directory", "Runtime, event, and overlay files for the selected HTX route.", "Runtime-, Event- und Overlaydateien des ausgewählten HTX-Wegs."),
             ("HAPROXY_HTX_BUILD_DIR", "derived external overlay directory", "external overlay build directory", "Native HTX overlay build location outside checkout.", "Buildort des nativen HTX-Overlays außerhalb des Checkouts."),
-        ),
-    },
-    "envoy": {
-        "package_status": PACKAGE_STATUS_ASSISTED_SOURCE_BUILD,
-        "extra_prepare": "prepare-envoy-runtime",
-        "host_source": VERIFIED_BINARY_SERVICE_SOURCE,
-        "go_requirement": ENVOY_GO_MINIMUM,
-        "go_module": "connectors/envoy/ext_proc/go.mod",
-        "test_prerequisites": (
-            "Git, a writable external parent, Go and C/C++ build tools, libmodsecurity inputs, and the Framework submodule. The specific preparation target obtains only the pinned host binary through repository policy.",
-            "Git, ein beschreibbarer externer Stamm, Go- und C/C++-Buildtools, libmodsecurity-Eingaben und das Framework-Submodule. Das spezifische Vorbereitungstarget beschafft das gepinnte Hostbinary ausschließlich über die Repository-Richtlinie.",
-        ),
-        "source_prerequisites": (
-            "The repository builds the ext_proc service, CGo/Common bridge, and generated configuration from source. It does not maintain a tested full Envoy-host source build, so a verified pinned binary is used instead of an invented manual host build.",
-            "Das Repository baut ext_proc-Service, CGo/Common-Bridge und erzeugte Konfiguration aus Source. Es pflegt keinen getesteten vollständigen Envoy-Host-Source-Build; daher wird ein verifiziertes gepinntes Binary statt eines erfundenen manuellen Host-Builds verwendet.",
-        ),
-        "source_commands": (
-            "MAKE_JOBS=\"$jobs\" make -C connectors/envoy build-envoy-ext-proc",
-            "MAKE_JOBS=\"$jobs\" make -C connectors/envoy test-envoy-ext-proc",
-            "MAKE_JOBS=\"$jobs\" make -C connectors/envoy check-envoy-ext-proc-config",
-            "NO_CRS_RUN_ID=\"$run_id\" make full-lifecycle-envoy-ext-proc",
-        ),
-        "source_validation": (
-            GO_VERSION_COMMAND,
-            f"grep -Fx 'go {ENVOY_GO_MINIMUM}' connectors/envoy/ext_proc/go.mod",
-            "make -C connectors/envoy check-envoy-ext-proc-config",
-            "NO_CRS_RUN_ID=\"$run_id\" make evidence-check-envoy",
-        ),
-        "pins": (
-            ("Envoy host binary", f"{ENVOY_VERSION} (`ENVOY_VERSION`)", ENVOY_DOWNLOAD_URL, "Framework-selected binary provenance; inspect Cache-v2 inventory"),
-            ("repository ext_proc service", CURRENT_CHECKOUT_COMMIT, "connectors/envoy", "Git commit plus external build provenance"),
-            ("libmodsecurity", MODSECURITY_GIT_REF_PIN, MODSECURITY_GIT_REPOSITORY, MODSECURITY_RESOLVED_COMMIT_NOTE),
-        ),
-        "abi": (
-            "The Envoy binary is a verified host input; the ext_proc executable is the repository-owned source build. Generated configuration, ports, CGo bridge, and libmodsecurity runtime library must stay in one external invocation root.",
-            "Das Envoy-Binary ist eine verifizierte Hosteingabe; das ext_proc-Executable ist der repository-eigene Source-Build. Erzeugte Konfiguration, Ports, CGo-Bridge und libmodsecurity-Laufzeitbibliothek müssen in einem externen Invocation-Root bleiben.",
-        ),
-        "config": (
-            "The config target checks the repository service and generated Envoy ext_proc configuration; it does not declare a system Envoy package equivalent.",
-            "Das Config-Target prüft Repository-Service und erzeugte Envoy-ext_proc-Konfiguration; es erklärt kein System-Envoy-Paket für gleichwertig.",
-        ),
-        "package_debian": ("golang-go", "protobuf-compiler", "libprotobuf-dev", "libgrpc-dev", "libmodsecurity-dev"),
-        "package_fedora": ("golang", "protobuf-devel", "grpc-devel", "libmodsecurity-devel"),
-        "package_host_query": ("apt-cache search '^envoy$'", "dnf search envoy"),
-        "package_notes": (
-            "Checked package names cover build dependencies, not an equivalent selected Envoy host. Any distribution Envoy package still lacks the repository ext_proc service and must be verified separately.",
-            "Geprüfte Paketnamen decken Buildabhängigkeiten ab, nicht einen gleichwertigen ausgewählten Envoy-Host. Jedes Distributions-Envoy-Paket enthält weiterhin nicht den repository-eigenen ext_proc-Service und muss separat geprüft werden.",
-        ),
-        "cleanup": ("sudo apt remove golang-go protobuf-compiler libprotobuf-dev libgrpc-dev", "sudo dnf remove golang protobuf-devel grpc-devel"),
-        "vars": (
-            ("ENVOY_BIN", "generated external cache binary", "verified external Envoy binary", "Resolved host binary for pinned Envoy release.", "Aufgelöstes Hostbinary für den gepinnten Envoy-Release."),
-            ("EXT_PROC_CONFIG", CONNECTOR_CONFIGURATION_FILE, "connector ext_proc configuration", "Repository ext_proc service config used by checks.", "Repository-ext_proc-Servicekonfiguration für Checks."),
-            ("EXT_PROC_RUNTIME_CONFIG", "derived external runtime file", "external runtime config", "Generated selected ext_proc runtime configuration.", "Erzeugte Laufzeitkonfiguration des ausgewählten ext_proc-Wegs."),
-            ("EXT_PROC_RUNTIME_ROOT", "derived under BUILD_ROOT", "external ext_proc runtime directory", "Runtime files and event logs for ext_proc.", "Laufzeitdateien und Eventlogs von ext_proc."),
-            ("RULES_FILE", "connector default", "absolute rules file", "Rules-file input for local connector diagnostics; canonical runs provide their own selected rules.", "Rules-Datei für lokale Connector-Diagnosen; kanonische Runs liefern ihre eigenen ausgewählten Regeln."),
-            ("MSCONNECTOR_RULES_FILE", "unset", "absolute no-CRS rules file", "Canonical rule input when the selected runtime exports it.", "Kanonische Regeleingabe, wenn die ausgewählte Runtime sie exportiert."),
-            ("ENVOY_TRANSPORT_CANCEL_PROBE", "0", "1", "Opt-in cancellation probe; it is not a client-visible strict-reset claim.", "Opt-in-Cancellation-Probe; kein Claim über einen client-sichtbaren strikten Reset."),
-        ),
-    },
-    "traefik": {
-        "package_status": PACKAGE_STATUS_ASSISTED_SOURCE_BUILD,
-        "extra_prepare": "prepare-traefik-runtime",
-        "host_source": VERIFIED_BINARY_MIDDLEWARE_SERVICE_SOURCE,
-        "go_requirement": TRAEFIK_GO_MINIMUM,
-        "go_module": "connectors/traefik/native_middleware/go.mod",
-        "test_prerequisites": (
-            "Git, a writable external parent, Go and C/C++ build tools, libmodsecurity inputs, and the Framework submodule. Runtime preparation supplies the pinned host binary through provenance policy.",
-            "Git, ein beschreibbarer externer Stamm, Go- und C/C++-Buildtools, libmodsecurity-Eingaben und das Framework-Submodule. Die Runtime-Vorbereitung liefert das gepinnte Hostbinary über die Provenienzrichtlinie.",
-        ),
-        "source_prerequisites": (
-            "The native middleware and private UDS engine service are repository source builds using Go, CGo/Common, and libmodsecurity. The selected Traefik host is a verified release binary, not presented as a maintained full host source build.",
-            "Die native Middleware und der private UDS-Engine-Service sind Repository-Source-Builds mit Go, CGo/Common und libmodsecurity. Der ausgewählte Traefik-Host ist ein verifiziertes Releasebinary und wird nicht als gepflegter vollständiger Host-Source-Build dargestellt.",
-        ),
-        "source_commands": (
-            "MAKE_JOBS=\"$jobs\" make -C connectors/traefik build-native-middleware",
-            "MAKE_JOBS=\"$jobs\" make -C connectors/traefik test-native-middleware",
-            "MAKE_JOBS=\"$jobs\" make -C connectors/traefik build-engine-service",
-            "MAKE_JOBS=\"$jobs\" make -C connectors/traefik test-engine-service",
-            "NO_CRS_RUN_ID=\"$run_id\" make full-lifecycle-traefik-native",
-        ),
-        "source_validation": (
-            GO_VERSION_COMMAND,
-            f"grep -Fx 'go {TRAEFIK_GO_MINIMUM}' connectors/traefik/native_middleware/go.mod",
-            "make -C connectors/traefik test-engine-service",
-            "NO_CRS_RUN_ID=\"$run_id\" make evidence-check-traefik",
-        ),
-        "pins": (
-            ("Traefik host binary", "3.7.10 (`TRAEFIK_VERSION`)", "https://github.com/traefik/traefik/releases/download/v3.7.10/traefik_v3.7.10_linux_amd64.tar.gz", "SHA256 `01811bb12d44f17280550f425f5e3128d6c325f2665c09e67a651ca535f490ce`"),
-            ("native middleware and engine service", CURRENT_CHECKOUT_COMMIT, "connectors/traefik", "Git commit plus external build provenance"),
-            ("libmodsecurity", MODSECURITY_GIT_REF_PIN, MODSECURITY_GIT_REPOSITORY, MODSECURITY_RESOLVED_COMMIT_NOTE),
-        ),
-        "abi": (
-            "The host binary, local plugin, File Provider configuration, UDS permissions, engine service, and libmodsecurity runtime library are one invocation-local set. A standard host package does not include native middleware or its engine service.",
-            "Hostbinary, lokales Plugin, File-Provider-Konfiguration, UDS-Berechtigungen, Engine-Service und libmodsecurity-Laufzeitbibliothek sind ein invocation-lokaler Satz. Ein Standardhostpaket enthält weder native Middleware noch ihren Engine-Service.",
-        ),
-        "config": (
-            "The config target checks repository connector configuration. The selected native full lifecycle separately starts the pinned host with local plugin and UDS engine; forwardAuth compatibility is not a substitute.",
-            "Das Config-Target prüft die Repository-Connectorkonfiguration. Der ausgewählte native Full-Lifecycle startet den gepinnten Host getrennt mit lokalem Plugin und UDS-Engine; ForwardAuth-Kompatibilität ist kein Ersatz.",
-        ),
-        "package_debian": ("golang-go", "libmodsecurity-dev"),
-        "package_fedora": ("golang", "libmodsecurity-devel"),
-        "package_host_query": ("apt-cache search '^traefik$'", "dnf search traefik"),
-        "package_notes": (
-            "Packages provide build dependencies only. A standard Traefik package or unrelated release binary does not contain the repository-native middleware or persistent UDS engine service.",
-            "Pakete liefern nur Buildabhängigkeiten. Ein Standard-Traefik-Paket oder unabhängiges Releasebinary enthält nicht die repository-native Middleware oder den persistenten UDS-Engine-Service.",
-        ),
-        "cleanup": ("sudo apt remove golang-go", "sudo dnf remove golang"),
-        "vars": (
-            ("TRAEFIK_BIN", "generated external cache binary", "verified external Traefik binary", "Resolved pinned Traefik host binary.", "Aufgelöstes gepinntes Traefik-Hostbinary."),
-            ("TRAEFIK_NATIVE_RUNTIME_ROOT", "derived under BUILD_ROOT", "external native runtime directory", "Invocation-local native middleware files.", "Invocationslokale Native-Middleware-Dateien."),
-            ("TRAEFIK_CONNECTOR_CONFIG", CONNECTOR_CONFIGURATION_FILE, CONNECTOR_CONFIGURATION_FILE, "Repository connector configuration.", "Repository-Connectorkonfiguration."),
-            ("TRAEFIK_ENGINE_SERVICE_BIN", "derived external executable", "external engine-service executable", "Repository-built private UDS engine service.", "Repository-gebauter privater UDS-Engine-Service."),
-            ("MSCONNECTOR_RULES_FILE", "unset", "absolute no-CRS rules file", "Canonical rule input for the selected native runtime when exported by the dispatcher.", "Kanonische Regeleingabe für die ausgewählte native Runtime, wenn der Dispatcher sie exportiert."),
-            ("TRAEFIK_ENGINE_SERVICE_CFLAGS", "unset", DEFAULT_COMPILER_FLAGS, "Optional C flags for the C/C++ engine-service build only.", "Optionale C-Flags nur für den C/C++-Engine-Service-Build."),
-            ("TRAEFIK_ENGINE_SERVICE_LDFLAGS", "unset", DEFAULT_MODSECURITY_LIBRARY_FLAGS, "Optional linker flags for the engine service only.", "Optionale Linkerflags nur für den Engine-Service."),
         ),
     },
     "lighttpd": {
@@ -881,14 +691,6 @@ HOST_VALIDATION: dict[str, tuple[str, ...]] = {
         'test -x "$VERIFIED_RUN_ROOT/runs/haproxy/$run_id/haproxy-host-work/runtime/overlay-build/worktree/haproxy"',
         '"$VERIFIED_RUN_ROOT/runs/haproxy/$run_id/haproxy-host-work/runtime/overlay-build/worktree/haproxy" -vv',
     ),
-    "envoy": (
-        'test -x "$CACHE_ROOT/shared/envoy/bin/envoy"',
-        '"$CACHE_ROOT/shared/envoy/bin/envoy" --version',
-    ),
-    "traefik": (
-        'test -x "$CACHE_ROOT/shared/traefik/bin/traefik"',
-        '"$CACHE_ROOT/shared/traefik/bin/traefik" version',
-    ),
     "lighttpd": (
         'test -x "$BUILD_ROOT/lighttpd-core-patched/stage/bin/lighttpd"',
         '"$BUILD_ROOT/lighttpd-core-patched/stage/bin/lighttpd" -v',
@@ -908,14 +710,6 @@ ARTIFACT_VALIDATION: dict[str, tuple[str, ...]] = {
     "haproxy": (
         'test -x "$VERIFIED_RUN_ROOT/runs/haproxy/$run_id/haproxy-host-work/runtime/overlay-build/worktree/haproxy"',
         'ldd "$VERIFIED_RUN_ROOT/runs/haproxy/$run_id/haproxy-host-work/runtime/overlay-build/worktree/haproxy" | grep -F libmodsecurity',
-    ),
-    "envoy": (
-        'test -x "$BUILD_ROOT/envoy-ext-proc/msconnector_envoy_ext_proc"',
-        'ldd "$BUILD_ROOT/envoy-ext-proc/msconnector_envoy_ext_proc" | grep -F libmodsecurity',
-    ),
-    "traefik": (
-        'test -x "$BUILD_ROOT/traefik-engine-service/traefik-engine-service"',
-        'ldd "$BUILD_ROOT/traefik-engine-service/traefik-engine-service" | grep -F libmodsecurity',
     ),
     "lighttpd": (
         'test -f "$BUILD_ROOT/lighttpd-core-patched/stage/modules/mod_msconnector.so"',
@@ -939,10 +733,6 @@ TEST_HOST_VALIDATION: dict[str, tuple[str, ...]] = {
 
 TEST_ARTIFACT_VALIDATION: dict[str, tuple[str, ...]] = {
     **ARTIFACT_VALIDATION,
-    "traefik": (
-        'test -x "$VERIFIED_RUN_ROOT/runs/traefik/$run_id/traefik-runtime/engine-build/traefik-engine-service"',
-        'ldd "$VERIFIED_RUN_ROOT/runs/traefik/$run_id/traefik-runtime/engine-build/traefik-engine-service" | grep -F libmodsecurity',
-    ),
     "lighttpd": (
         'test -f "$VERIFIED_RUN_ROOT/runs/lighttpd/$run_id/host-runtime/lighttpd-patched/stage/modules/mod_msconnector.so"',
         'ldd "$VERIFIED_RUN_ROOT/runs/lighttpd/$run_id/host-runtime/lighttpd-patched/stage/modules/mod_msconnector.so" | grep -F libmodsecurity',
@@ -992,8 +782,6 @@ SOURCE_OWNERS: dict[str, tuple[str, ...]] = {
     "apache": ("modules/ModSecurity-test-Framework/ci/provisioning/prepare-apache-build.sh",),
     "nginx": ("modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh",),
     "haproxy": ("connectors/haproxy/htx-overlay/build-overlay.sh",),
-    "envoy": ("connectors/envoy/build/build_ext_proc.sh",),
-    "traefik": ("connectors/traefik/build/build-native-middleware.sh", "connectors/traefik/build/build-engine-service.sh"),
     "lighttpd": ("connectors/lighttpd/build/build_patched_core.sh", "connectors/lighttpd/build/build_patched_host.sh"),
 }
 
@@ -2099,311 +1887,6 @@ MANUAL_GUIDES: dict[str, dict[str, object]] = {
             f"Der Overlay verweigert eine andere Version als {HAPROXY_VERSION}, ein In-Tree-Buildverzeichnis, fehlende libmodsecurity-Header oder eine fehlende Bibliothek. Das als Kompatibilitätsgrenze behandeln, nicht als Grund, ein SPOA-Ergebnis einzusetzen.",
         ),
     },
-    "envoy": {
-        "components": (
-            "libmodsecurity v3, an official Envoy binary or optional Bazel build, the repository ext_proc service, its CGo/Common bridge, gRPC configuration, a local rule file, and loopback Envoy/upstream listeners.",
-            "libmodsecurity v3, ein offizielles Envoy-Binary oder optionaler Bazel-Build, der repository-eigene ext_proc-Service, seine CGo-/Common-Bridge, gRPC-Konfiguration, eine lokale Regeldatei und Loopback-Listener für Envoy/Upstream.",
-        ),
-        "repository_connector_title": ("Envoy connector", "Envoy-Connector"),
-        "repository_connector_path": "connectors/envoy",
-        "repository_connector_readme": (
-            "../../../connectors/envoy/README.md",
-            "../../../connectors/envoy/README.de.md",
-        ),
-        "repository_connector_source_links": (
-            (
-                "Productive ext_proc service",
-                "Produktiver ext_proc-Service",
-                "../../../connectors/envoy/ext_proc/",
-            ),
-            (
-                "Connector configuration",
-                "Connector-Konfiguration",
-                "../../../connectors/envoy/config/",
-            ),
-        ),
-        "repository_connector_build_files": (
-            (
-                "ext_proc build helper",
-                "ext_proc-Build-Helper",
-                "../../../connectors/envoy/build/build_ext_proc.sh",
-            ),
-            (
-                SOURCE_MAPPING_HEADING,
-                "Source-Zuordnung",
-                "../../../connectors/envoy/SOURCE_MAP.json",
-            ),
-        ),
-        "repository_connector_build_steps": (
-            "Section 7 builds the repository-owned ext_proc service; the official Envoy documentation only explains the host binary and host configuration.",
-            "Abschnitt 7 baut den repository-eigenen ext_proc-Service; die offizielle Envoy-Dokumentation erläutert nur Hostbinary und Hostkonfiguration.",
-        ),
-        "alternative_connector_title": "",
-        "alternative_connector_url": "",
-        "alternative_connector_note": ("", ""),
-        "official_sources": (
-            ("Installing Envoy", "https://www.envoyproxy.io/docs/envoy/latest/start/install", "Official binary, package, and container installation choices plus version inspection.", "Offizielle Auswahl von Binary-, Paket- und Containerinstallation sowie Versionsprüfung.", "The page is version-sensitive; use the docs matching the selected Envoy release."),
-            ("Run Envoy", "https://www.envoyproxy.io/docs/envoy/latest/start/quick-start/run-envoy.html", "The official version, configuration validation, and local startup commands.", "Die offiziellen Befehle für Version, Konfigurationsvalidierung und lokalen Start.", "Use the selected Envoy release documentation."),
-            ("Static configuration", "https://www.envoyproxy.io/docs/envoy/latest/start/quick-start/configuration-static", "Listener, HTTP connection manager, route, and cluster configuration used by the loopback example.", "Listener-, HTTP-Connection-Manager-, Route- und Clusterkonfiguration des Loopback-Beispiels.", "Verify field names against the selected release."),
-            ("HTTP external processing filter", "https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_proc_filter", "The official ext_proc filter and bidirectional gRPC configuration contract.", "Der offizielle ext_proc-Filter und der Vertrag für bidirektionale gRPC-Konfiguration.", "Filter fields and semantics are release-dependent."),
-            ("Envoy admin interface", "https://www.envoyproxy.io/docs/envoy/latest/operations/admin.html", "Loopback-only admin endpoints and their local diagnostic purpose.", "Nur auf Loopback gebundene Admin-Endpunkte und ihren lokalen Diagnosezweck.", "Do not expose the local example as a general management interface."),
-            (f"Envoy {ENVOY_RELEASE_TAG} release", f"https://github.com/envoyproxy/envoy/releases/tag/{ENVOY_RELEASE_TAG}", "Official selected release page, binary asset, and checksum material.", "Offizielle Seite des ausgewählten Releases, Binary-Asset und Prüfsummenmaterial.", f"This guide pins the binary route to {ENVOY_RELEASE_TAG}."),
-            ("Envoy source/Bazel guidance", f"https://github.com/envoyproxy/envoy/blob/{ENVOY_RELEASE_TAG}/bazel/README.md", "Official optional source-build guidance; it is resource-intensive and not the default route.", "Offizielle optionale Source-Build-Anleitung; sie ist ressourcenintensiv und nicht der Standardweg.", "Use only with the selected tag and sufficient CPU, memory, and storage."),
-            MODSECURITY_OFFICIAL_SOURCE,
-        ),
-        "connector_intro": (
-            "The repository ext_proc executable is the source-built component. It links the Common/libmodsecurity bridge and is not part of an official Envoy binary. The generated host configuration uses `envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor`, an HTTP/2 gRPC cluster, and a router after that filter. Build the service into an external root, then generate both configurations there.",
-            "Das repository-eigene ext_proc-Executable ist die aus Source gebaute Komponente. Es linkt die Common-/libmodsecurity-Bridge und ist nicht Teil eines offiziellen Envoy-Binaries. Die erzeugte Hostkonfiguration verwendet `envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor`, einen HTTP/2-gRPC-Cluster und einen Router nach diesem Filter. Den Service in einen externen Root bauen und danach beide Konfigurationen erzeugen.",
-        ),
-        "connector_commands": (
-            BUILD_ROOT_EXPORT_COMMAND,
-            'BUILD_ROOT="$BUILD_ROOT" MODSECURITY_INCLUDE_DIR="$MODSECURITY_INCLUDE_DIR" MODSECURITY_LIB_DIR="$MODSECURITY_LIB_DIR" sh "$CONNECTOR_ROOT/connectors/envoy/build/build_ext_proc.sh"',
-            'export EXT_PROC_BIN="$BUILD_ROOT/envoy-ext-proc/msconnector_envoy_ext_proc"',
-            'test -x "$EXT_PROC_BIN"',
-            'BUILD_ROOT="$BUILD_ROOT" MODSECURITY_INCLUDE_DIR="$MODSECURITY_INCLUDE_DIR" MODSECURITY_LIB_DIR="$MODSECURITY_LIB_DIR" sh "$CONNECTOR_ROOT/connectors/envoy/build/test_ext_proc.sh"',
-        ),
-        "config_commands": (
-            RULES_FILE_EXPORT_COMMAND,
-            'export ENVOY_CONFIG="$BUILD_ROOT/envoy-ext-proc/config/envoy-ext-proc.yaml"',
-            'export EXT_PROC_CONFIG="$CONNECTOR_ROOT/connectors/envoy/config/envoy-ext-proc-service.json"',
-            'export RUNTIME_ROOT="$BUILD_ROOT/envoy-ext-proc/runtime-smoke"',
-            'export EXT_PROC_RUNTIME_CONFIG="$RUNTIME_ROOT/envoy-ext-proc-runtime.conf"',
-            'export ENVOY_PORT=18080',
-            'export ENVOY_UPSTREAM_PORT=18081',
-            'export EXT_PROC_PORT=18083',
-            'export ENVOY_ADMIN_PORT=19001',
-            LOCAL_RULES_FILE_COMMAND,
-            'export TLS_CERTIFICATE="$RUNTIME_ROOT/envoy-loopback.crt"',
-            'export TLS_PRIVATE_KEY="$RUNTIME_ROOT/envoy-loopback.key"',
-            'mkdir -p "$RUNTIME_ROOT"',
-            'umask 077; openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1 -keyout "$TLS_PRIVATE_KEY" -out "$TLS_CERTIFICATE"',
-            'OUTPUT_CONFIG="$ENVOY_CONFIG" LISTEN_PORT="$ENVOY_PORT" UPSTREAM_PORT="$ENVOY_UPSTREAM_PORT" EXT_PROC_PORT="$EXT_PROC_PORT" ADMIN_PORT="$ENVOY_ADMIN_PORT" TLS_CERTIFICATE="$TLS_CERTIFICATE" TLS_PRIVATE_KEY="$TLS_PRIVATE_KEY" sh "$CONNECTOR_ROOT/connectors/envoy/config/prepare_envoy_ext_proc_config.sh"',
-            'OUTPUT_CONFIG="$EXT_PROC_RUNTIME_CONFIG" RULES_FILE="$RULES_FILE" EVENT_PATH="$RUNTIME_ROOT/events.jsonl" sh "$CONNECTOR_ROOT/connectors/envoy/config/prepare_envoy_ext_proc_runtime_config.sh"',
-            '"$ENVOY_BIN" --mode validate -c "$ENVOY_CONFIG"',
-            '"$EXT_PROC_BIN" --check-config --config "$EXT_PROC_CONFIG" --runtime-config "$EXT_PROC_RUNTIME_CONFIG"',
-        ),
-        "validation": (
-            '"$ENVOY_BIN" --version',
-            'test -x "$EXT_PROC_BIN"',
-            'file "$EXT_PROC_BIN"',
-            'ldd "$EXT_PROC_BIN" | grep -F libmodsecurity | grep -Fv "not found"',
-            'grep -F "envoy.filters.http.ext_proc" "$ENVOY_CONFIG"',
-            'grep -F "request_body_mode: STREAMED" "$ENVOY_CONFIG"',
-        ),
-        "http_commands": (
-            'RUNTIME_ROOT="$RUNTIME_ROOT" ENVOY_BIN="$ENVOY_BIN" RULES_FILE="$RULES_FILE" ENVOY_SMOKE_PORT="$ENVOY_PORT" ENVOY_UPSTREAM_PORT="$ENVOY_UPSTREAM_PORT" ENVOY_EXT_PROC_PORT="$EXT_PROC_PORT" ENVOY_ADMIN_PORT="$ENVOY_ADMIN_PORT" EXT_PROC_RUNTIME_CONFIG="$EXT_PROC_RUNTIME_CONFIG" sh "$CONNECTOR_ROOT/connectors/envoy/harness/run_envoy_ext_proc_runtime.sh"',
-            '# The bounded runner regenerates its run-local Envoy and ext_proc runtime files, then starts Envoy, ext_proc, and a loopback upstream, sends local HTTP/1.1 requests, and stops them.',
-        ),
-        "http_note": (
-            "Run only against loopback. The bounded repository harness starts Envoy, ext_proc, and its upstream, then sends HTTP/1.1 allow and local denial probes through the generated `ext_proc` route. Its admin endpoint is loopback-only and used for local readiness diagnostics. Its results apply only to those observed requests.",
-            "Nur gegen Loopback ausführen. Das begrenzte Repository-Harness startet Envoy, ext_proc und seinen Upstream und sendet dann HTTP/1.1-Allow- und lokale Deny-Probes durch die erzeugte `ext_proc`-Route. Sein Admin-Endpunkt ist nur auf Loopback gebunden und dient lokalen Readiness-Diagnosen. Seine Ergebnisse gelten nur für diese beobachteten Requests.",
-        ),
-        "package_queries": ('apt-cache search envoy', 'dnf search envoy', 'envoy --version 2>/dev/null || true'),
-        "package_note": (
-            "Packages can provide a host binary or build dependencies, but they do not include the repository ext_proc service or its Common/libmodsecurity bridge. Validate a package binary separately and retain the source-built service.",
-            "Pakete können ein Hostbinary oder Buildabhängigkeiten liefern, enthalten aber nicht den repository-eigenen ext_proc-Service oder seine Common-/libmodsecurity-Bridge. Ein Paketbinary getrennt validieren und den aus Source gebauten Service beibehalten.",
-        ),
-        "variables": (
-            ("ENVOY_VERSION", "Selected official Envoy release for the binary route.", "Ausgewählter offizieller Envoy-Release für den Binary-Weg."),
-            ("ENVOY_BIN", "Verified Envoy executable.", "Verifiziertes Envoy-Executable."),
-            ("ENVOY_DOWNLOAD_URL", "Official Envoy release-binary URL.", "Offizielle Envoy-Releasebinary-URL."),
-            ("ENVOY_SHA256", "Expected binary checksum for the selected release.", "Erwartete Binary-Prüfsumme des ausgewählten Releases."),
-            ("BUILD_ROOT", "External repository connector build root.", "Externer Build-Root des Repository-Connectors."),
-            ("EXT_PROC_BIN", "Repository-built ext_proc service executable.", "Repository-gebautes ext_proc-Service-Executable."),
-            ("ENVOY_CONFIG", "Generated loopback Envoy configuration.", "Erzeugte Loopback-Envoy-Konfiguration."),
-            ("EXT_PROC_CONFIG", "Repository ext_proc service configuration validated with the generated runtime configuration.", "Repository-ext_proc-Servicekonfiguration, die zusammen mit der erzeugten Laufzeitkonfiguration validiert wird."),
-            ("EXT_PROC_RUNTIME_CONFIG", "Generated Common runtime configuration for ext_proc.", "Erzeugte Common-Laufzeitkonfiguration für ext_proc."),
-            ("OUTPUT_CONFIG", "Output path consumed by one configuration-materialization command.", "Ausgabepfad eines Konfigurationsmaterialisierungsbefehls."),
-            ("EVENT_PATH", "Absolute local event-log path passed to the ext_proc runtime configuration writer.", "Absoluter lokaler Eventlog-Pfad für den ext_proc-Laufzeitkonfigurationsgenerator."),
-            ("RUNTIME_ROOT", "External ephemeral root used by the bounded Envoy runtime harness.", "Externer temporärer Root des begrenzten Envoy-Laufzeitharnesses."),
-            ("TLS_CERTIFICATE", "Private one-day loopback certificate path for the generated Envoy listener.", "Privater Pfad des eintägigen Loopback-Zertifikats für den erzeugten Envoy-Listener."),
-            ("TLS_PRIVATE_KEY", "Private key path paired with TLS_CERTIFICATE; keep it outside the checkout.", "Private-Key-Pfad zu TLS_CERTIFICATE; außerhalb des Checkouts halten."),
-            ("LISTEN_PORT", "Loopback listener port passed to the Envoy configuration materializer.", "An den Envoy-Konfigurationsgenerator übergebener Loopback-Listenerport."),
-            ("UPSTREAM_PORT", "Loopback upstream port passed to the Envoy configuration materializer.", "An den Envoy-Konfigurationsgenerator übergebener Loopback-Upstream-Port."),
-            ("ADMIN_PORT", "Loopback admin port passed to the Envoy configuration materializer.", "An den Envoy-Konfigurationsgenerator übergebener Loopback-Adminport."),
-            ("ENVOY_PORT", "Loopback Envoy listener port.", "Loopback-Listenerport von Envoy."),
-            ("ENVOY_UPSTREAM_PORT", "Loopback upstream port used by the test.", "Vom Test genutzter Loopback-Upstream-Port."),
-            ("EXT_PROC_PORT", "Loopback gRPC ext_proc service port.", "Loopback-gRPC-Port des ext_proc-Service."),
-            ("ENVOY_SMOKE_PORT", "Loopback listener port passed to the bounded repository Envoy harness.", "An das begrenzte Repository-Envoy-Harness übergebener Loopback-Listenerport."),
-            ("ENVOY_EXT_PROC_PORT", "Loopback gRPC port passed to the bounded repository Envoy harness.", "An das begrenzte Repository-Envoy-Harness übergebener Loopback-gRPC-Port."),
-            ("ENVOY_ADMIN_PORT", "Loopback Envoy admin port.", "Loopback-Adminport von Envoy."),
-        ),
-        "troubleshoot": (
-            "An official Envoy binary is only the host. If validation fails, check the generated ext_proc YAML, gRPC port ownership, the ext_proc service configuration, and the libmodsecurity loader path; do not replace ext_proc with the separate ext_authz compatibility service.",
-            "Ein offizielles Envoy-Binary ist nur der Host. Schlägt die Validierung fehl, erzeugtes ext_proc-YAML, Besitz der gRPC-Ports, ext_proc-Servicekonfiguration und libmodsecurity-Loaderpfad prüfen; ext_proc nicht durch den separaten ext_authz-Kompatibilitätsservice ersetzen.",
-        ),
-    },
-    "traefik": {
-        "components": (
-            "libmodsecurity v3, Traefik, the repository native Go middleware, the C/C++ engine service, Common/libmodsecurity, a private Unix-domain socket, static and dynamic File Provider configuration, and loopback HTTP traffic.",
-            "libmodsecurity v3, Traefik, die repository-eigene native Go-Middleware, der C/C++-Engine-Service, Common/libmodsecurity, ein privater Unix-Domain-Socket, statische und dynamische File-Provider-Konfiguration sowie HTTP-Traffic auf Loopback.",
-        ),
-        "repository_connector_title": ("Traefik connector", "Traefik-Connector"),
-        "repository_connector_path": "connectors/traefik",
-        "repository_connector_readme": (
-            "../../../connectors/traefik/README.md",
-            "../../../connectors/traefik/README.de.md",
-        ),
-        "repository_connector_source_links": (
-            (
-                "Native middleware source",
-                "Native Middleware-Quelle",
-                "../../../connectors/traefik/native_middleware/",
-            ),
-            (
-                "Engine-service sources",
-                "Engine-Service-Quellen",
-                "../../../connectors/traefik/src/",
-            ),
-        ),
-        "repository_connector_build_files": (
-            (
-                "Native middleware builder",
-                "Native-Middleware-Builder",
-                "../../../connectors/traefik/build/build-native-middleware.sh",
-            ),
-            (
-                "Engine-service builder",
-                "Engine-Service-Builder",
-                "../../../connectors/traefik/build/build-engine-service.sh",
-            ),
-            (
-                SOURCE_MAPPING_HEADING,
-                "Source-Zuordnung",
-                "../../../connectors/traefik/SOURCE_MAP.json",
-            ),
-            (
-                "Native middleware static configuration",
-                "Statische Konfiguration der nativen Middleware",
-                "../../../connectors/traefik/config/traefik-native-middleware-static.yaml",
-            ),
-            (
-                "Native middleware dynamic configuration",
-                "Dynamische Konfiguration der nativen Middleware",
-                "../../../connectors/traefik/config/traefik-native-middleware-dynamic.yaml",
-            ),
-        ),
-        "repository_connector_build_steps": (
-            "Section 7 builds the repository native middleware and its engine service; the official Traefik material only documents the host.",
-            "Abschnitt 7 baut die repository-eigene native Middleware und ihren Engine-Service; das offizielle Traefik-Material dokumentiert nur den Host.",
-        ),
-        "alternative_connector_title": "",
-        "alternative_connector_url": "",
-        "alternative_connector_note": ("", ""),
-        "official_sources": (
-            ("Traefik Getting Started", "https://doc.traefik.io/traefik/getting-started/", "Official installation choices, entry points, routers, services, and safe local startup context.", "Offizielle Installationsoptionen, EntryPoints, Router, Services und sicherer lokaler Startkontext.", "Confirm the documentation version for the selected Traefik release."),
-            ("Building and Testing", "https://doc.traefik.io/traefik/contributing/building-testing/", "Official source checkout, Go/tooling, build, and test workflow.", "Offizieller Source-Checkout sowie Go-/Tooling-, Build- und Testablauf.", "The required Go version is defined by the selected release's `go.mod`."),
-            ("Traefik v3.7 configuration overview", "https://doc.traefik.io/traefik/v3.7/getting-started/configuration-overview/", "The distinction between static installation configuration and dynamic routing configuration.", "Die Unterscheidung zwischen statischer Installations- und dynamischer Routing-Konfiguration.", "Use one static configuration method and recheck it for another release."),
-            ("Traefik v3.7 EntryPoints", "https://doc.traefik.io/traefik/v3.7/reference/install-configuration/entrypoints/", "Static loopback entry-point configuration.", "Statische Konfiguration der Loopback-EntryPoints.", "Field names are release-specific."),
-            ("Traefik v3.7 File Provider", "https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/other-providers/file/", "Dynamic File Provider routers, middleware, and services.", "Dynamische Router, Middleware und Services des File Providers.", "Recheck the selected version before using another release."),
-            ("Traefik v3.7 health check", "https://doc.traefik.io/traefik/v3.7/reference/install-configuration/observability/healthcheck/", "The loopback ping endpoint used to confirm local host startup.", "Der Loopback-Ping-Endpunkt zur Bestätigung des lokalen Hoststarts.", "Do not enable an insecure dashboard for this local check."),
-            ("Traefik v3.7.10 release", "https://github.com/traefik/traefik/releases/tag/v3.7.10", "Official fixed release material and checksum source.", "Offizielles festes Releasematerial und Prüfsummenquelle.", "This guide selects v3.7.10 as the repository-compatible host input."),
-            ("Traefik v3.7.10 source", "https://github.com/traefik/traefik/tree/v3.7.10", "Official selected source tree; its go.mod defines the required host Go version.", "Offizieller ausgewählter Source-Baum; sein go.mod definiert die benötigte Go-Version des Hosts.", "The host's Go requirement is distinct from the repository middleware module's requirement."),
-        ),
-        "connector_intro": (
-            "A standard Traefik binary does not include the native ModSecurity middleware or the persistent engine service. Section 7 compiles and tests the repository Go middleware package, then builds the C/C++ service outside this checkout; Section 8 stages the plugin source for the local run. The engine socket must be private to the local run and must not be reused as a shared system endpoint.",
-            "Ein Standard-Traefik-Binary enthält weder die native ModSecurity-Middleware noch den persistenten Engine-Service. Abschnitt 7 kompiliert und testet das repository-eigene Go-Middleware-Paket und baut danach den C/C++-Service außerhalb dieses Checkouts; Abschnitt 8 stellt die Pluginquelle für den lokalen Lauf bereit. Der Engine-Socket muss für den lokalen Run privat sein und darf nicht als geteilter Systemendpunkt wiederverwendet werden.",
-        ),
-        "connector_commands": (
-            BUILD_ROOT_EXPORT_COMMAND,
-            'export TRAEFIK_NATIVE_MIDDLEWARE_BUILD_DIR="$BUILD_ROOT/traefik-native-middleware"',
-            'export TRAEFIK_ENGINE_SERVICE_BUILD_DIR="$BUILD_ROOT/traefik-engine-service"',
-            'export TRAEFIK_ENGINE_SERVICE_BIN="$TRAEFIK_ENGINE_SERVICE_BUILD_DIR/traefik-engine-service"',
-            'BUILD_ROOT="$BUILD_ROOT" TRAEFIK_NATIVE_MIDDLEWARE_BUILD_DIR="$TRAEFIK_NATIVE_MIDDLEWARE_BUILD_DIR" sh "$CONNECTOR_ROOT/connectors/traefik/build/build-native-middleware.sh" build',
-            'BUILD_ROOT="$BUILD_ROOT" TRAEFIK_NATIVE_MIDDLEWARE_BUILD_DIR="$TRAEFIK_NATIVE_MIDDLEWARE_BUILD_DIR" sh "$CONNECTOR_ROOT/connectors/traefik/build/build-native-middleware.sh" test',
-            'BUILD_ROOT="$BUILD_ROOT" TRAEFIK_ENGINE_SERVICE_BUILD_DIR="$TRAEFIK_ENGINE_SERVICE_BUILD_DIR" TRAEFIK_ENGINE_SERVICE_BIN="$TRAEFIK_ENGINE_SERVICE_BIN" MODSECURITY_INCLUDE_DIR="$MODSECURITY_INCLUDE_DIR" MODSECURITY_LIB_DIR="$MODSECURITY_LIB_DIR" sh "$CONNECTOR_ROOT/connectors/traefik/build/build-engine-service.sh" build',
-            'test -x "$TRAEFIK_ENGINE_SERVICE_BIN"',
-            'BUILD_ROOT="$BUILD_ROOT" TRAEFIK_ENGINE_SERVICE_BUILD_DIR="$TRAEFIK_ENGINE_SERVICE_BUILD_DIR" TRAEFIK_ENGINE_SERVICE_BIN="$TRAEFIK_ENGINE_SERVICE_BIN" MODSECURITY_INCLUDE_DIR="$MODSECURITY_INCLUDE_DIR" MODSECURITY_LIB_DIR="$MODSECURITY_LIB_DIR" sh "$CONNECTOR_ROOT/connectors/traefik/build/build-engine-service.sh" test',
-        ),
-        "config_commands": (
-            'export TRAEFIK_RUNTIME_ROOT="$BUILD_ROOT/traefik-native-runtime-$(date -u +%Y%m%dT%H%M%SZ)"',
-            'export RULES_FILE="$TRAEFIK_RUNTIME_ROOT/traefik-native-rules.conf"',
-            'export TRAEFIK_STATIC_CONFIG="$TRAEFIK_RUNTIME_ROOT/traefik-static.yaml"',
-            'export TRAEFIK_DYNAMIC_CONFIG="$TRAEFIK_RUNTIME_ROOT/traefik-dynamic.yaml"',
-            'export TRAEFIK_ENGINE_CONFIG="$TRAEFIK_RUNTIME_ROOT/traefik-engine.conf"',
-            'export TRAEFIK_SOCKET_DIR="$(mktemp -d /tmp/msconnector-traefik-uds.XXXXXX)"',
-            'chmod 700 "$TRAEFIK_SOCKET_DIR"',
-            'export TRAEFIK_ENGINE_SOCKET="$TRAEFIK_SOCKET_DIR/engine.sock"',
-            'test "${#TRAEFIK_ENGINE_SOCKET}" -lt 108',
-            'export TRAEFIK_PORT=18080',
-            'export TRAEFIK_UPSTREAM_PORT=18081',
-            'export TRAEFIK_PING_PORT=18082',
-            'export TRAEFIK_PLUGIN_MODULE="github.com/Easton97-Jens/ModSecurity-conector/connectors/traefik/native_middleware"',
-            'export TRAEFIK_PLUGIN_SOURCE="$TRAEFIK_RUNTIME_ROOT/plugins-local/src/$TRAEFIK_PLUGIN_MODULE"',
-            'mkdir -p "$TRAEFIK_PLUGIN_SOURCE" "$TRAEFIK_RUNTIME_ROOT/logs"',
-            'cp -a "$CONNECTOR_ROOT/connectors/traefik/native_middleware/." "$TRAEFIK_PLUGIN_SOURCE/"',
-            'cat > "$RULES_FILE" <<EOF\nSecRuleEngine On\nSecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq block" "id:100001,phase:1,deny,status:403,log"\nEOF',
-            'cat > "$TRAEFIK_STATIC_CONFIG" <<EOF\nentryPoints:\n  web:\n    address: "127.0.0.1:$TRAEFIK_PORT"\n  health:\n    address: "127.0.0.1:$TRAEFIK_PING_PORT"\nproviders:\n  file:\n    filename: "$TRAEFIK_DYNAMIC_CONFIG"\n    watch: false\nping:\n  entryPoint: health\nexperimental:\n  localPlugins:\n    modsecurityNative:\n      moduleName: $TRAEFIK_PLUGIN_MODULE\n      settings:\n        envs: []\nEOF',
-            'cat > "$TRAEFIK_DYNAMIC_CONFIG" <<EOF\nhttp:\n  routers:\n    native:\n      entryPoints: [web]\n      rule: "PathPrefix(`/`)"\n      middlewares: [native]\n      service: upstream\n  middlewares:\n    native:\n      plugin:\n        modsecurityNative:\n          maxHeaderCount: 128\n          maxHeaderBytes: 65536\n          maxRequestChunkBytes: 32768\n          maxResponseChunkBytes: 32768\n          transactionIDHeader: X-Request-Id\n          engineMode: uds\n          engineSocketPath: $TRAEFIK_ENGINE_SOCKET\n  services:\n    upstream:\n      loadBalancer:\n        servers:\n          - url: http://127.0.0.1:$TRAEFIK_UPSTREAM_PORT\nEOF',
-            'cat > "$TRAEFIK_ENGINE_CONFIG" <<EOF\nenabled=on\nrules_file=$RULES_FILE\ntransaction_id_header=x-request-id\nrequest_body_mode=streaming\nresponse_body_mode=streaming\nphase4_mode=safe\ndefault_block_status=403\ndefault_error_status=500\nuse_error_log=off\nevent_path=$TRAEFIK_RUNTIME_ROOT/logs/traefik-events.jsonl\nmax_header_count=100\nmax_header_name_size=256\nmax_header_value_size=8192\nmax_total_header_bytes=65536\nmax_event_json_bytes=16384\nEOF',
-            '( cd "$TRAEFIK_RUNTIME_ROOT" && "$TRAEFIK_BIN" check --configFile="$TRAEFIK_STATIC_CONFIG" )',
-            '"$TRAEFIK_ENGINE_SERVICE_BIN" --check-config --config "$TRAEFIK_ENGINE_CONFIG"',
-        ),
-        "config_note": (
-            "The configuration deliberately uses only loopback entry points and does not enable an insecure dashboard or API. Treat any dashboard or administration endpoint as optional and secure it separately for a real deployment.",
-            "Die Konfiguration verwendet bewusst nur Loopback-EntryPoints und aktiviert kein unsicheres Dashboard oder API. Jedes Dashboard oder jeden Administrationsendpunkt nur optional verwenden und für einen echten Betrieb separat absichern.",
-        ),
-        "validation": (
-            '"$TRAEFIK_BIN" version',
-            'test -f "$TRAEFIK_STATIC_CONFIG"',
-            'test -f "$TRAEFIK_DYNAMIC_CONFIG"',
-            'test -x "$TRAEFIK_ENGINE_SERVICE_BIN"',
-            'ldd "$TRAEFIK_ENGINE_SERVICE_BIN" | grep -F libmodsecurity | grep -Fv "not found"',
-            'grep -F "modsecurityNative" "$TRAEFIK_STATIC_CONFIG"',
-            'grep -F "engineSocketPath" "$TRAEFIK_DYNAMIC_CONFIG"',
-        ),
-        "http_commands": (
-            'python3 -m http.server "$TRAEFIK_UPSTREAM_PORT" --bind 127.0.0.1 --directory "$TRAEFIK_RUNTIME_ROOT" > "$TRAEFIK_RUNTIME_ROOT/logs/upstream.log" 2>&1 &',
-            'upstream_pid=$!',
-            'LD_LIBRARY_PATH="$MODSECURITY_LIB_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$TRAEFIK_ENGINE_SERVICE_BIN" --serve --config "$TRAEFIK_ENGINE_CONFIG" --socket "$TRAEFIK_ENGINE_SOCKET" > "$TRAEFIK_RUNTIME_ROOT/logs/engine.log" 2>&1 &',
-            'engine_pid=$!',
-            'attempt=0\nwhile [ "$attempt" -lt 50 ] && [ ! -S "$TRAEFIK_ENGINE_SOCKET" ]; do\n    attempt=$((attempt + 1))\n    sleep 0.1\ndone',
-            'test -S "$TRAEFIK_ENGINE_SOCKET"',
-            'test "$(stat -c "%a" "$TRAEFIK_ENGINE_SOCKET")" = "600"',
-            '( cd "$TRAEFIK_RUNTIME_ROOT" && LD_LIBRARY_PATH="$MODSECURITY_LIB_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$TRAEFIK_BIN" --configFile="$TRAEFIK_STATIC_CONFIG" ) > "$TRAEFIK_RUNTIME_ROOT/logs/traefik.log" 2>&1 &',
-            'traefik_pid=$!',
-            'attempt=0\nwhile [ "$attempt" -lt 50 ]; do\n    if ! kill -0 "$traefik_pid" 2>/dev/null; then\n        exit 1\n    fi\n    if curl --http1.1 -fsS "http://127.0.0.1:$TRAEFIK_PING_PORT/ping" >/dev/null; then\n        break\n    fi\n    attempt=$((attempt + 1))\n    sleep 0.1\ndone',
-            HTTP_READINESS_CHECK,
-            'curl --http1.1 -fsS "http://127.0.0.1:$TRAEFIK_PING_PORT/ping"',
-            'test "$(curl --http1.1 -sS -o /dev/null -w "%{http_code}" -H "X-Request-Id: traefik-native-allow" http://127.0.0.1:$TRAEFIK_PORT/native)" = "200"',
-            'test "$(curl --http1.1 -sS -o /dev/null -w "%{http_code}" -H "X-Modsec-Smoke: block" -H "X-Request-Id: traefik-native-deny" http://127.0.0.1:$TRAEFIK_PORT/native)" = "403"',
-            'kill "$traefik_pid" "$engine_pid" "$upstream_pid"',
-        ),
-        "http_note": (
-            "Run only against loopback. `/ping` confirms host startup; the ordinary `/native` request exercises the private UDS route, and the `X-Modsec-Smoke: block` test header triggers the local 403 rule. These observations do not establish a broader claim.",
-            "Nur gegen Loopback ausführen. `/ping` bestätigt den Hoststart; der normale Request auf `/native` nutzt den privaten UDS-Weg, und der Testheader `X-Modsec-Smoke: block` löst die lokale 403-Regel aus. Diese Beobachtungen begründen keinen weitergehenden Claim.",
-        ),
-        "package_queries": ('apt-cache search traefik', 'dnf search traefik', 'traefik version 2>/dev/null || true'),
-        "package_note": (
-            "A package or a separately downloaded host binary can supply Traefik itself, but neither contains the repository Go middleware, CGo/Common bridge, or UDS engine service. Keep those source-built components and validate their socket permissions.",
-            "Ein Paket oder separat geladenes Hostbinary kann Traefik selbst bereitstellen, aber keines enthält die repository-eigene Go-Middleware, CGo-/Common-Bridge oder den UDS-Engine-Service. Diese aus Source gebauten Komponenten beibehalten und ihre Socket-Berechtigungen validieren.",
-        ),
-        "variables": (
-            ("TRAEFIK_VERSION", "Repository-compatible Traefik release input.", "Repository-kompatible Traefik-Releaseeingabe."),
-            ("TRAEFIK_REF", "Git tag derived from TRAEFIK_VERSION.", "Aus TRAEFIK_VERSION abgeleiteter Git-Tag."),
-            ("TRAEFIK_SRC", "Pinned upstream Traefik source tree.", "Gepinnter Upstream-Traefik-Source-Baum."),
-            ("TRAEFIK_BIN", "Built or otherwise verified host binary.", "Gebautes oder anderweitig verifiziertes Hostbinary."),
-            ("BUILD_ROOT", "External root for repository-native outputs and runtime files.", "Externer Root für repository-native Ausgaben und Laufzeitdateien."),
-            ("TRAEFIK_NATIVE_MIDDLEWARE_BUILD_DIR", "External Go middleware build report directory.", "Externes Go-Middleware-Buildreport-Verzeichnis."),
-            ("TRAEFIK_ENGINE_SERVICE_BUILD_DIR", "External C/C++ engine-service build directory.", "Externes C/C++-Engine-Service-Buildverzeichnis."),
-            ("TRAEFIK_ENGINE_SERVICE_BIN", "Built private engine-service executable.", "Gebautes privates Engine-Service-Executable."),
-            ("TRAEFIK_RUNTIME_ROOT", "Private working directory that contains the staged local plugin during a manual run.", "Privates Arbeitsverzeichnis mit dem für einen manuellen Lauf bereitgestellten lokalen Plugin."),
-            ("TRAEFIK_SOCKET_DIR", "Short private directory for the run-local Unix-domain socket; its mode is 0700.", "Kurzes privates Verzeichnis für den run-lokalen Unix-Domain-Socket; sein Modus ist 0700."),
-            ("TRAEFIK_STATIC_CONFIG", "Local-plugin registration configuration.", "Konfiguration der lokalen Pluginregistrierung."),
-            ("TRAEFIK_DYNAMIC_CONFIG", "File Provider router/middleware configuration.", "File-Provider-Konfiguration für Router/Middleware."),
-            ("TRAEFIK_ENGINE_CONFIG", "Private engine-service runtime configuration.", "Private Laufzeitkonfiguration des Engine-Service."),
-            ("TRAEFIK_ENGINE_SOCKET", "Private run-local UDS endpoint, not a global path.", "Privater run-lokaler UDS-Endpunkt, kein globaler Pfad."),
-            ("TRAEFIK_PLUGIN_MODULE", "Official local-plugin module path staged beneath plugins-local/src.", "Offizieller lokaler Plugin-Modulpfad unter plugins-local/src."),
-            ("TRAEFIK_PLUGIN_SOURCE", "Staged source directory for the local Traefik plugin.", "Bereitgestelltes Source-Verzeichnis für das lokale Traefik-Plugin."),
-            ("TRAEFIK_PORT", "Loopback web entry point for the manual test.", "Loopback-Web-EntryPoint für den manuellen Test."),
-            ("TRAEFIK_UPSTREAM_PORT", "Loopback test upstream port.", "Loopback-Port des Test-Upstreams."),
-            ("TRAEFIK_PING_PORT", "Loopback ping endpoint port.", "Loopback-Port des Ping-Endpunkts."),
-        ),
-        "troubleshoot": (
-            "If Traefik starts without the middleware, check the local-plugin workspace, static registration, File Provider, and the permissions/ownership of the run-local UDS directory. A forwardAuth compatibility route does not diagnose the selected native middleware path.",
-            "Wenn Traefik ohne Middleware startet, lokalen Plugin-Workspace, statische Registrierung, File Provider sowie Berechtigungen/Eigentümer des run-lokalen UDS-Verzeichnisses prüfen. Ein ForwardAuth-Kompatibilitätsweg diagnostiziert den ausgewählten nativen Middleware-Weg nicht.",
-        ),
-    },
     "lighttpd": {
         "components": (
             f"libmodsecurity v3, lighttpd {LIGHTTPD_VERSION} source, the repository Entity-Body patch, a patched host, a matching connector module, a local runtime configuration, and loopback HTTP/1.1 traffic.",
@@ -2911,123 +2394,6 @@ HOST_SETUP: dict[str, dict[str, object]] = {
             ("PREFIX", "Installation prefix passed directly to HAProxy's install target.", "Direkt an das HAProxy-Installationsziel übergebener Installationsprefix."),
         ),
     },
-    "envoy": {
-        "host_simple_intro": (
-            "Use the repository-compatible official Envoy release binary. The ext_proc service is a separate repository component and is built in Section 7.",
-            "Das repository-kompatible offizielle Envoy-Releasebinary verwenden. Der ext_proc-Service ist eine getrennte Repository-Komponente und wird in Abschnitt 7 gebaut.",
-        ),
-        "host_simple_variables": ('WORKDIR="$HOME/connector-build/envoy"',),
-        "host_download_steps": (
-            (
-                "Download the release binary",
-                "Releasebinary herunterladen",
-                "The official x86_64 asset is written to a local workspace and made executable. Before using it, obtain its selected checksum from the Framework-managed Cache-v2 inventory rather than copying a stale guide checksum.",
-                "Das offizielle x86_64-Artefakt wird in ein lokales Arbeitsverzeichnis geschrieben und ausführbar gemacht. Vor der Verwendung die ausgewählte Prüfsumme aus dem Framework-gesteuerten Cache-v2-Inventar beziehen, statt eine veraltete Prüfsumme aus einer Anleitung zu kopieren.",
-                (
-                    CREATE_WORKDIR_COMMAND,
-                    CHANGE_TO_WORKDIR_COMMAND,
-                    f'curl -fL "{ENVOY_DOWNLOAD_URL}" -o envoy',
-                    ': "${ENVOY_SHA256:?set ENVOY_SHA256 from the Framework-managed Cache-v2 inventory}"',
-                    'printf "%s  %s\\n" "$ENVOY_SHA256" "envoy" | sha256sum -c -',
-                    "chmod 755 envoy",
-                    "./envoy --version",
-                ),
-            ),
-        ),
-        "host_build_steps": (),
-        "host_installed": (
-            "Only the official Envoy host binary is present. It does not include the repository ext_proc executable, its Common bridge, or configuration.",
-            "Es ist nur das offizielle Envoy-Hostbinary vorhanden. Es enthält weder das repository-eigene ext_proc-Executable noch seine Common-Bridge oder Konfiguration.",
-        ),
-        "host_success_check": (
-            "The file and version checks confirm that the intended local host binary is ready for Section 7.",
-            "Datei- und Versionsprüfung bestätigen, dass das beabsichtigte lokale Hostbinary für Abschnitt 7 bereit ist.",
-            ('test -x "$WORKDIR/envoy"', '"$WORKDIR/envoy" --version'),
-        ),
-        "host_source_alternative": (
-            (
-                "Optional: build Envoy from source",
-                "Optional: Envoy aus Source bauen",
-                "A full Bazel build is resource-intensive and deliberately not part of the beginner path. Follow the [official Envoy source-build guidance](https://www.envoyproxy.io/docs/envoy/latest/start/building/local_docker_build.html) for the selected release before using it as a host override.",
-                "Ein vollständiger Bazel-Build ist ressourcenintensiv und absichtlich nicht Teil des Einsteigerwegs. Vor der Nutzung als Host-Override die [offizielle Envoy-Source-Build-Anleitung](https://www.envoyproxy.io/docs/envoy/latest/start/building/local_docker_build.html) für den ausgewählten Release befolgen.",
-                (),
-            ),
-        ),
-        "host_advanced_verification": (),
-        "source_build_is_primary": False,
-        "variables": (("WORKDIR", "External Envoy binary workspace.", "Externes Envoy-Binary-Arbeitsverzeichnis."),),
-    },
-    "traefik": {
-        "host_simple_intro": (
-            "Use the repository-compatible official Traefik release binary. Native middleware and the engine service remain separate Section 7 components.",
-            "Das repository-kompatible offizielle Traefik-Releasebinary verwenden. Native Middleware und Engine-Service bleiben getrennte Komponenten von Abschnitt 7.",
-        ),
-        "host_simple_variables": (
-            'WORKDIR="$HOME/connector-build/traefik"',
-            'VERSION="3.7.10"',
-        ),
-        "host_download_steps": (
-            (
-                "Download and unpack Traefik",
-                "Traefik herunterladen und entpacken",
-                "The official linux_amd64 release archive contains the host binary; no repository middleware is built here.",
-                "Das offizielle linux_amd64-Releasearchiv enthält das Hostbinary; hier wird keine Repository-Middleware gebaut.",
-                (
-                    CREATE_WORKDIR_COMMAND,
-                    CHANGE_TO_WORKDIR_COMMAND,
-                    'curl -fLO "https://github.com/traefik/traefik/releases/download/v${VERSION}/traefik_v${VERSION}_linux_amd64.tar.gz"',
-                    'curl -fLO "https://github.com/traefik/traefik/releases/download/v${VERSION}/traefik_v${VERSION}_checksums.txt"',
-                    'grep "traefik_v${VERSION}_linux_amd64.tar.gz" "traefik_v${VERSION}_checksums.txt" | sha256sum -c -',
-                    'tar -xzf "traefik_v${VERSION}_linux_amd64.tar.gz"',
-                ),
-            ),
-        ),
-        "host_build_steps": (),
-        "host_installed": (
-            "The release archive provides only the Traefik host binary. The repository native middleware, CGo/Common bridge, and UDS engine service are built later.",
-            "Das Releasearchiv stellt nur das Traefik-Hostbinary bereit. Repository-native Middleware, CGo-/Common-Bridge und UDS-Engine-Service werden später gebaut.",
-        ),
-        "host_success_check": (
-            "These checks identify the extracted host binary before the connector build starts.",
-            "Diese Prüfungen identifizieren das entpackte Hostbinary, bevor der Connectorbuild beginnt.",
-            ('test -x "$WORKDIR/traefik"', '"$WORKDIR/traefik" version'),
-        ),
-        "host_source_alternative": (
-            (
-                "Optional: build Traefik from source",
-                "Optional: Traefik aus Source bauen",
-                "Traefik v3.7.10's selected source declares Go 1.25.0 in go.mod; check that exact requirement before cloning it. This path builds only the Traefik host; the repository middleware and engine still belong to Section 7.",
-                "Die ausgewählte Traefik-v3.7.10-Quelle deklariert Go 1.25.0 in go.mod; diese exakte Anforderung vor dem Klonen prüfen. Dieser Weg baut nur den Traefik-Host; Repository-Middleware und Engine bleiben Abschnitt 7.",
-                (
-                    GO_VERSION_COMMAND,
-                    'git clone https://github.com/traefik/traefik.git "$WORKDIR/traefik-source"',
-                    'cd "$WORKDIR/traefik-source"',
-                    'git checkout --detach "v$VERSION"',
-                    'grep -E "^go " go.mod',
-                    'grep -Fx "go 1.25.0" go.mod',
-                    "git rev-parse HEAD",
-                ),
-            ),
-            (
-                "Build the Traefik source host",
-                "Traefik-Source-Host bauen",
-                "The official build command and version output confirm the source-host result. The repository middleware and engine remain Section 7 work.",
-                "Der offizielle Buildbefehl und die Versionsausgabe bestätigen das Source-Host-Ergebnis. Repository-Middleware und Engine bleiben Arbeit für Abschnitt 7.",
-                (
-                    'cd "$WORKDIR/traefik-source"',
-                    "make binary",
-                    'export TRAEFIK_BIN="$WORKDIR/traefik-source/dist/traefik"',
-                    '"$WORKDIR/traefik-source/dist/traefik" version',
-                ),
-            ),
-        ),
-        "host_advanced_verification": (),
-        "source_build_is_primary": False,
-        "variables": (
-            ("WORKDIR", "External Traefik host workspace.", "Externes Traefik-Host-Arbeitsverzeichnis."),
-            ("VERSION", "Repository-compatible Traefik release.", "Repository-kompatibler Traefik-Release."),
-        ),
-    },
     "lighttpd": {
         "host_simple_intro": (
             "The selected path requires a patched lighttpd source host. The first steps download the exact version required by the repository patch; the patch and host build follow under the source-build heading. Use a fresh external workspace for a new patch run so a reviewed patched copy is never silently nested or reused.",
@@ -3155,14 +2521,6 @@ HOST_SETUP: dict[str, dict[str, object]] = {
 # is being written.
 CONFIGURATION_VALIDATIONS: dict[str, tuple[str, ...]] = {
     "haproxy": ('"$HAPROXY_HTX_BIN" -c -f "$HAPROXY_CONFIG"',),
-    "envoy": (
-        '"$ENVOY_BIN" --mode validate -c "$ENVOY_CONFIG"',
-        '"$EXT_PROC_BIN" --check-config --config "$EXT_PROC_CONFIG" --runtime-config "$EXT_PROC_RUNTIME_CONFIG"',
-    ),
-    "traefik": (
-        '( cd "$TRAEFIK_RUNTIME_ROOT" && "$TRAEFIK_BIN" check --configFile="$TRAEFIK_STATIC_CONFIG" )',
-        '"$TRAEFIK_ENGINE_SERVICE_BIN" --check-config --config "$TRAEFIK_ENGINE_CONFIG"',
-    ),
     "lighttpd": ('"$LIGHTTPD_PREFIX/sbin/lighttpd" -tt -f "$LIGHTTPD_CONFIG" -m "$LIGHTTPD_MODULE_DIR"',),
 }
 
@@ -3202,49 +2560,6 @@ ACTIVE_MANUAL_VARIABLES: dict[str, frozenset[str]] = {
             "HAPROXY_HTX_BIN",
             "MAKE_JOBS",
             "HAPROXY_CONFIG",
-        }
-    ),
-    "envoy": frozenset(
-        {
-            "ENVOY_SHA256",
-            "ENVOY_BIN",
-            "EXT_PROC_BIN",
-            "ENVOY_CONFIG",
-            "EXT_PROC_CONFIG",
-            "EXT_PROC_RUNTIME_CONFIG",
-            "OUTPUT_CONFIG",
-            "EVENT_PATH",
-            "RUNTIME_ROOT",
-            "TLS_CERTIFICATE",
-            "TLS_PRIVATE_KEY",
-            "LISTEN_PORT",
-            "UPSTREAM_PORT",
-            "ADMIN_PORT",
-            "ENVOY_PORT",
-            "ENVOY_UPSTREAM_PORT",
-            "EXT_PROC_PORT",
-            "ENVOY_SMOKE_PORT",
-            "ENVOY_EXT_PROC_PORT",
-            "ENVOY_ADMIN_PORT",
-        }
-    ),
-    "traefik": frozenset(
-        {
-            "TRAEFIK_BIN",
-            "TRAEFIK_NATIVE_MIDDLEWARE_BUILD_DIR",
-            "TRAEFIK_ENGINE_SERVICE_BUILD_DIR",
-            "TRAEFIK_ENGINE_SERVICE_BIN",
-            "TRAEFIK_RUNTIME_ROOT",
-            "TRAEFIK_SOCKET_DIR",
-            "TRAEFIK_STATIC_CONFIG",
-            "TRAEFIK_DYNAMIC_CONFIG",
-            "TRAEFIK_ENGINE_CONFIG",
-            "TRAEFIK_ENGINE_SOCKET",
-            "TRAEFIK_PLUGIN_MODULE",
-            "TRAEFIK_PLUGIN_SOURCE",
-            "TRAEFIK_PORT",
-            "TRAEFIK_UPSTREAM_PORT",
-            "TRAEFIK_PING_PORT",
         }
     ),
     "lighttpd": frozenset(
@@ -3890,19 +3205,7 @@ def source_first_guide(item: dict[str, str], german: bool) -> str:
         'export CONNECTOR_ROOT="$(git rev-parse --show-toplevel)"',
         'test -f "$CONNECTOR_ROOT/Makefile"',
     )
-    go_prereqs: dict[str, tuple[str, str, tuple[str, ...]]] = {
-        "envoy": (
-            f"The repository ext_proc module requires Go {ENVOY_GO_MINIMUM}; verify the pinned module declaration before its Section 7 build.",
-            f"Das repository-eigene ext_proc-Modul verlangt Go {ENVOY_GO_MINIMUM}; die gepinnte Moduldeklaration vor dem Build in Abschnitt 7 prüfen.",
-            (GO_VERSION_COMMAND, f'grep -Fx "go {ENVOY_GO_MINIMUM}" "$CONNECTOR_ROOT/connectors/envoy/ext_proc/go.mod"'),
-        ),
-        "traefik": (
-            f"The repository native middleware module requires Go {TRAEFIK_GO_MINIMUM}; this differs from the optional Traefik-v3.7.10 host-source requirement in Section 6.",
-            f"Das repository-eigene native Middleware-Modul verlangt Go {TRAEFIK_GO_MINIMUM}; dies unterscheidet sich von der optionalen Traefik-v3.7.10-Host-Source-Anforderung in Abschnitt 6.",
-            (GO_VERSION_COMMAND, f'grep -Fx "go {TRAEFIK_GO_MINIMUM}" "$CONNECTOR_ROOT/connectors/traefik/native_middleware/go.mod"'),
-        ),
-    }
-    go_prereq = go_prereqs.get(slug)
+    go_prereq = None
     package_intro = (
         f"Status: `{DETAILS[item['slug']]['package_status']}`. Package queries deliberately precede installation. Use only the line matching the distribution.",
         f"Status: `{DETAILS[item['slug']]['package_status']}`. Paketabfragen sind absichtlich vor einer Installation platziert. Nur die zur Distribution passende Zeile verwenden.",
@@ -4189,14 +3492,14 @@ def generated_overview(german: bool) -> str:
             preparation += joiner + f"`{info['extra_prepare']}`"
         rows.append((f"[{item['name_de'] if german else item['name']}]({item['slug']}{suffix}.md)", preparation, f"`{item['build']}`", f"`{item['config']}`", f"`{item['full']}`"))
     if german:
-        title = "Überblick über die sechs Compilerwege"
+        title = "Überblick über die vier nativen Compilerwege"
         switch = "**Sprache:** [English](overview.md) | Deutsch"
         headings = ("Connector", "Vorbereitung", "Build", "Config-Test", "Ausgewählter Full Lifecycle")
         body = "Die Detailguides enthalten vollständige Befehle, erwartete Dateien, Exit-Code-Grenzen und Paketprüfungen. Vor einem Lauf `make runtime-components-inventory` und `make runtime-components-sources` ausführen; deren vorbereitete Records sind bei aktualisierten Pins maßgeblich."
         comparison = "| Weg | Geeignet für | Systemweite Änderungen | Host aus Source? | Kernpfad möglich? | Evidence möglich? |\n| --- | --- | --- | --- | --- | --- |\n| Repository-Testweg | Entwicklung und CI | Nein | Repository-gesteuert | Ja | Ja, nach Full Lifecycle und Evidence-Check |\n| Lokaler Source-Build | Entwicklung und Integration | Optional | Connectorabhängig dokumentiert | Ja | Ja, nur ausgewählter Run |\n| Paketweg | Schneller lokaler Einstieg | Ja | Meist nein | Connectorabhängig | Nur passendes Profil und Run |"
         limit = "Die Targets erzeugen reproduzierbare Entwicklungs-, Test- und Buildartefakte. Sie sind keine Bewertung als produktionsreifes Paket oder gehärtete Deployment-Anleitung. Ein Paket, Compile oder einzelner Smoke wird nicht zu Produktions-, CRS-, Sicherheits- oder Vollmatrix-Evidence befördert."
     else:
-        title = "Overview of the six compiler paths"
+        title = "Overview of the four native compiler paths"
         switch = "**Language:** English | [Deutsch](overview.de.md)"
         headings = ("Connector", "Preparation", "Build", "Config check", "Selected full lifecycle")
         body = "Detailed guides contain complete commands, expected files, exit-code boundaries, and package checks. Before a run, execute `make runtime-components-inventory` and `make runtime-components-sources`; their prepared records are authoritative when pins change."

@@ -15,9 +15,10 @@ use. Update the checkout and its recorded submodules together. Read
 [host example](../examples/README.md) with your adapted configuration. Preserve
 service identities, private endpoints, rule ownership, and log permissions.
 
-A logical profile is a topology, not just a host name. Do not replace an
-authorization/companion profile with a native streaming route while describing
-it as a configuration-only update.
+A logical profile is an integration topology, not just a host name. The current
+repository retains Apache, NGINX, HAProxy HTX, and patched lighttpd. Moving from
+a removed external-service or sidecar route to one of these native integrations
+requires a host build and a fresh validation run.
 
 ## Body limits now belong to the engine
 
@@ -32,8 +33,6 @@ There is no renamed cumulative connector-size option to substitute for them.
 | Common Runtime | `request_body_limit`, `response_body_limit`, `body_limit_action` | Native engine rule configuration |
 | Native connector directives | `modsecurity_request_body_limit`, `modsecurity_body_limit_action`, `modsecurity_response_body_limit`, `modsecurity_phase4_body_limit` | Native engine rule configuration |
 | HAProxy filter options | `request-body-limit`, `response-body-limit` | Native engine rule configuration |
-| Envoy service options | `max_request_body_bytes`, `max_response_body_bytes` | Native engine rule configuration |
-| Traefik native middleware option | `maxRequestBodyBytes` | Native engine rule configuration |
 
 For request inspection, review `SecRequestBodyAccess`, `SecRequestBodyLimit`,
 `SecRequestBodyNoFilesLimit`, and `SecRequestBodyLimitAction`. For response
@@ -72,19 +71,9 @@ header/event metadata limits, correlation limits, timeouts, descriptor and
 file-range validation, checked reads, pointer checks, and overflow guards.
 A reusable working buffer is not a cap on total body size.
 
-Authorization routes still have real host or protocol ceilings:
-
-| Profile boundary | Remaining limitation |
-| --- | --- |
-| Envoy ext_authz | Host `max_request_bytes` bounds the request body supplied to authorization; the response observer does not make requests incremental |
-| Traefik forwardAuth | Host `maxBodySize` buffers and bounds the forwarded request body |
-| Composite Traefik authorization response | Host `maxResponseBodySize` limits the authorization response, not the upstream application response |
-| HAProxy SPOE/SPOP | A bounded message carries a request sample; an incomplete sample does not prove full P2 inspection |
-
-Do not remove these host settings merely because a similarly named connector
-option was removed. Native streaming profiles are separate paths. Review the
-[ten-profile matrix](body-inspection-review-matrix.md) and selected host guide
-for incomplete samples, framing restrictions, and unproven behavior.
+Native host request-size controls remain independent of engine inspection
+limits. Review the [native-profile matrix](body-inspection-review-matrix.md)
+and the selected host guide before migrating traffic or claiming phase coverage.
 
 ## Test selection is centralized
 

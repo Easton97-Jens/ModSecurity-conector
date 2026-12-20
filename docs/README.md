@@ -24,8 +24,8 @@ installation, especially if its configuration contains connector body-size optio
 
 ## Connector guides
 
-The [connector index](connectors/README.md) maps Apache, NGINX, HAProxy, Envoy,
-Traefik, and lighttpd to their ten profiles and host-specific requirements.
+The [connector index](connectors/README.md) maps Apache, NGINX, HAProxy, and
+lighttpd to four native profiles and their host-specific requirements.
 Use the matching guide when adapting an [example bundle](../examples/README.md).
 
 ## Examples, tests, and evidence

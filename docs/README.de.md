@@ -24,9 +24,8 @@ lesen, insbesondere bei Konfigurationen mit Connector-Optionen für Body-Größe
 
 ## Connector-Guides
 
-Der [Connector-Index](connectors/README.de.md) ordnet Apache, NGINX, HAProxy,
-Envoy, Traefik und lighttpd ihre zehn Profile und hostspezifischen Voraussetzungen
-zu. Beim Anpassen eines [Beispielbundles](../examples/README.de.md) den passenden
+Der [Connector-Index](connectors/README.de.md) ordnet Apache, NGINX, HAProxy
+und lighttpd vier native Profile und ihre hostspezifischen Voraussetzungen zu. Beim Anpassen eines [Beispielbundles](../examples/README.de.md) den passenden
 Guide verwenden.
 
 ## Beispiele, Tests und Nachweise

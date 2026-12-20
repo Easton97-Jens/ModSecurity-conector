@@ -55,7 +55,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected_framework=42f34b33aeec5751ebc6829edf23996f11f3d23f
+          expected_framework=cc52b62b64f8302a17e15dae63a460ffd4717c7c
           declared_framework=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
           actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
           test "$declared_framework" = "$expected_framework"
@@ -81,9 +81,9 @@ jobs:
           EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
         run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
       - name: Validate the pinned Framework and explicit connector context
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@42f34b33aeec5751ebc6829edf23996f11f3d23f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@cc52b62b64f8302a17e15dae63a460ffd4717c7c
         with:
-          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
+          framework-revision: cc52b62b64f8302a17e15dae63a460ffd4717c7c
       - name: Validate Parent analysis scope
         run: |
           set -eu
@@ -92,12 +92,6 @@ jobs:
           export PIP_REQUIRE_VIRTUALENV=true
           python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --build-root "$RUNNER_TEMP"
           "$RUNNER_TEMP/sonar-python/bin/python" modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/analysis/check-sonar-scope.py
-      - name: Set up canonical Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .go-version
-          check-latest: false
-          cache: false
       - name: Install existing native header prerequisites
         shell: bash
         run: |

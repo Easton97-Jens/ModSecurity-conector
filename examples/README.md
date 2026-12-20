@@ -11,10 +11,8 @@ installation, check [Migration](../docs/migration.md) before reusing options.
 | --- | --- | --- |
 | Apache | [Apache](apache/README.md) | `apache` |
 | NGINX | [NGINX](nginx/README.md) | `nginx` |
-| HAProxy | [HAProxy](haproxy/README.md) | `haproxy-htx`, `haproxy-spoe-spop` |
-| Envoy | [Envoy](envoy/README.md) | `envoy-ext-proc`, `envoy-ext-authz` |
-| Traefik | [Traefik](traefik/README.md) | `traefik-native-uds`, `traefik-forwardauth` |
-| lighttpd | [lighttpd](lighttpd/README.md) | `lighttpd-patched`, `lighttpd-stock` |
+| HAProxy | [HAProxy](haproxy/README.md) | `haproxy-htx` |
+| lighttpd | [lighttpd](lighttpd/README.md) | `lighttpd-patched` |
 
 See the [body-inspection matrix](../docs/body-inspection-review-matrix.md)
 for the request-body visibility, response companion requirements and
@@ -32,30 +30,14 @@ late-action limits of each profile.
 `SecRuleEngine DetectionOnly`, `SecRuleEngine Off`, host disablement and
 Phase-4 `off` act at different layers. See [rule examples](common/rule-examples.md).
 
-## Ten logical solutions
+## Four native integrations
 
 | Logical connector solution | Off | Safe | Strict | All |
 | --- | --- | --- | --- | --- |
 | Apache | [off](apache/off/httpd.conf) | [safe](apache/safe/httpd.conf) | [strict](apache/strict/httpd.conf) | [all](apache/all/httpd.conf) |
 | NGINX | [off](nginx/off/nginx.conf) | [safe](nginx/safe/nginx.conf) | [strict](nginx/strict/nginx.conf) | [all](nginx/all/nginx.conf) |
 | HAProxy HTX | [off](haproxy/off/haproxy-htx.cfg) | [safe](haproxy/safe/haproxy-htx.cfg) | [strict](haproxy/strict/haproxy-htx.cfg) | [all](haproxy/all/haproxy-htx.cfg) |
-| HAProxy SPOE/SPOP | [off](haproxy/spoe-spop/off/) | [safe](haproxy/spoe-spop/safe/) | [strict](haproxy/spoe-spop/strict/) | [all](haproxy/spoe-spop/all/) |
-| Envoy ext_proc | [off](envoy/ext-proc/off/) | [safe](envoy/ext-proc/safe/) | [strict](envoy/ext-proc/strict/) | [all](envoy/ext-proc/all/) |
-| Envoy ext_authz | [off](envoy/ext-authz/off/) | [safe](envoy/ext-authz/safe/) | [strict](envoy/ext-authz/strict/) | [all](envoy/ext-authz/all/) |
-| Traefik Native UDS | [off](traefik/native-uds/off/) | [safe](traefik/native-uds/safe/) | [strict](traefik/native-uds/strict/) | [all](traefik/native-uds/all/) |
-| Traefik forwardAuth | [off](traefik/forwardauth/off/) | [safe](traefik/forwardauth/safe/) | [strict](traefik/forwardauth/strict/) | [all](traefik/forwardauth/all/) |
 | lighttpd Patched | [off](lighttpd/patched/off/) | [safe](lighttpd/patched/safe/) | [strict](lighttpd/patched/strict/) | [all](lighttpd/patched/all/) |
-| lighttpd Stock | [off](lighttpd/stock/off/) | [safe](lighttpd/stock/safe/) | [strict](lighttpd/stock/strict/) | [all](lighttpd/stock/all/) |
-
-## Compatibility and companion boundaries
-
-The host guides identify standalone compatibility files and the companions
-required for response inspection.
-
-- [HAProxy SPOE/SPOP compatibility material](haproxy/README.md#spoespop-compatibility-material)
-- [Envoy ext_authz compatibility](envoy/README.md#ext_authz-compatibility)
-- [Traefik forwardAuth compatibility](traefik/README.md#forwardauth-compatibility)
-- [lighttpd sidecar compatibility](lighttpd/README.md#sidecar-compatibility)
 
 ## Values to adapt
 
