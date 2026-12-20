@@ -1470,19 +1470,8 @@ static int begin_transaction_protocol(
 
 static int profile_has_haproxy_phase_routes(
         const msconnector_transaction_profile *profile) {
-    msconnector_transaction_phase_route response_route;
-
-    if (profile == 0) {
-        return 0;
-    }
-    switch (profile->profile_id) {
-    case MSCONNECTOR_PROFILE_HAPROXY_HTX:
-        response_route = MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT;
-        break;
-    case MSCONNECTOR_PROFILE_HAPROXY_SPOE_SPOP:
-        response_route = MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED;
-        break;
-    default:
+    if (profile == 0 ||
+            profile->profile_id != MSCONNECTOR_PROFILE_HAPROXY_HTX) {
         return 0;
     }
     return msconnector_transaction_profile_phase_route(profile,
@@ -1492,9 +1481,9 @@ static int profile_has_haproxy_phase_routes(
                MSCONNECTOR_PHASE_REQUEST_BODY) ==
                MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT &&
            msconnector_transaction_profile_phase_route(profile,
-               MSCONNECTOR_PHASE_RESPONSE_HEADERS) == response_route &&
+               MSCONNECTOR_PHASE_RESPONSE_HEADERS) == MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT &&
            msconnector_transaction_profile_phase_route(profile,
-               MSCONNECTOR_PHASE_RESPONSE_BODY) == response_route;
+               MSCONNECTOR_PHASE_RESPONSE_BODY) == MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT;
 }
 
 static int begin_request_with_scope(
@@ -1506,7 +1495,6 @@ static int begin_request_with_scope(
         haproxy_modsecurity_transaction **transaction) {
     haproxy_modsecurity_transaction *created;
     const msconnector_transaction_profile *profile;
-    msconnector_transaction_profile authorization_profile;
     char canonical_request_id[MSCONNECTOR_MAX_TRANSACTION_ID_LENGTH] = {0};
     int has_request_id;
 
@@ -1526,14 +1514,9 @@ static int begin_request_with_scope(
         return 1;
     }
     if (request_authorization_only) {
-        if (profile->profile_id != MSCONNECTOR_PROFILE_HAPROXY_SPOE_SPOP) {
-            copy_message(decision->log_message, sizeof(decision->log_message),
-                "request authorization requires the SPOP profile");
-            return 1;
-        }
-        authorization_profile = *profile;
-        authorization_profile.companion_phase_mask = 0U;
-        profile = &authorization_profile;
+        copy_message(decision->log_message, sizeof(decision->log_message),
+            "request-only authorization is unavailable for HAProxy HTX");
+        return 1;
     }
     if (!validate_common_mapped_request(engine, request, decision)) {
         return 1;
@@ -1575,9 +1558,7 @@ static int begin_request_with_scope(
     }
     created->contract_initialized = 1;
     created->request_authorization_only = request_authorization_only;
-    created->response_companion.response_phases_require_companion =
-        !request_authorization_only &&
-        profile->profile_id == MSCONNECTOR_PROFILE_HAPROXY_SPOE_SPOP;
+    created->response_companion.response_phases_require_companion = 0;
     created->transaction = create_request_transaction_with_id(engine->modsec,
         engine->rules, created->request_id);
     if (created->transaction == 0) {
@@ -1610,7 +1591,7 @@ int haproxy_modsecurity_transaction_begin_request(
         haproxy_modsecurity_decision *decision,
         haproxy_modsecurity_transaction **transaction) {
     return haproxy_modsecurity_transaction_begin_request_with_profile(engine,
-        request, "haproxy-spoe-spop", decision, transaction);
+        request, "haproxy-htx", decision, transaction);
 }
 
 int haproxy_modsecurity_transaction_append_request_body_chunk(
@@ -1658,7 +1639,7 @@ static int begin_atomic_request(
         return 1;
     }
     *transaction = 0;
-    rc = begin_request_with_scope(engine, request, "haproxy-spoe-spop",
+    rc = begin_request_with_scope(engine, request, "haproxy-htx",
         request_authorization_only, decision, transaction);
     created = *transaction;
     if (rc != 0 || created == 0 || decision->disruptive != 0) {
@@ -1823,7 +1804,6 @@ int haproxy_modsecurity_transaction_request_body_event(
     }
     switch (transaction->contract.profile_id) {
     case MSCONNECTOR_PROFILE_HAPROXY_HTX: integration_mode = "native-htx"; break;
-    case MSCONNECTOR_PROFILE_HAPROXY_SPOE_SPOP: integration_mode = "spoe-spop-agent"; break;
     default:
         msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
             "request event requires a native HAProxy owner", "haproxy");
