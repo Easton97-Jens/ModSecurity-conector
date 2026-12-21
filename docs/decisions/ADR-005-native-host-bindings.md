@@ -44,17 +44,92 @@ safely map all required functions:
 |---|---|---|---|
 | Apache | native in-host module (cdylib) | `cdylib` + C-ABI exports | Apache `module` struct, request/response hooks, cleanup, loaded via `LoadModule` |
 | NGINX | native in-host module (cdylib) | `cdylib` + C-ABI exports | NGINX `ngx_module_t`, access/header/body filters, logging, loaded via `load_module` |
-| HAProxy HTX | native in-host filter | staticlib in HAProxy build | HTX filter registration, header map, frontend status |
-| HAProxy SPOP/SPOE | external agent service | Rust binary | SPOP/SPOE frame codec over Unix socket (compat profile) |
-| Envoy ext_proc | external gRPC service | Rust binary (tonic) | ext_proc gRPC, one transaction per stream |
-| Envoy ext_authz | external gRPC service | Rust binary (tonic) | ext_authz gRPC, Allow/Deny per request |
-| Envoy native HTTP filter | native in-host module | Rust dynamic module via Envoy Dynamic Modules SDK | Envoy filter chain registration, decode/encode headers/body |
+| HAProxy HTX | native in-host filter | staticlib in HAProxy build | HTX filter registration, header map, frontend status. **No crate available** — requires project-owned C-ABI FFI bindings against HAProxy internal HTX API (analogous to `modsecurity-rs` for libModSecurity). |
+| HAProxy SPOP/SPOE | external agent service | Rust binary | SPOP/SPOE frame codec over Unix socket (compat profile). Uses `spop` crate for SPOP 2.0 frame encoding/decoding. |
+| HAProxy dynamic module (Lua) | external dynamic module via haproxy-api + mlua | Rust shared library loaded via HAProxy Lua API | Uses `haproxy-api` crate. **Caution:** last update July 2025, maintenance status should be re-verified before production use. |
+| HAProxy SPOA hub plugin | external dynamic module via haproxy-spoa-hub-plugin-api | Rust shared library loaded via haproxy-spoa-hub | Uses `haproxy-spoa-hub-plugin-api` crate. `abi_stable` for FFI boundary — `unsafe` at FFI boundary, must be audited. |
+| HAProxy PROXY protocol | external service/sidecar | Rust binary | Uses `proxy-header` crate for PROXY v1/v2 header parsing. Client IP/Port extraction before libModSecurity evaluation. |
+| Envoy ext_proc | external gRPC service | Rust binary (tonic) | ext_proc gRPC, one transaction per stream. Uses `envoy-types` 0.8 for wire types. |
+| Envoy ext_authz | external gRPC service | Rust binary (tonic) | ext_authz gRPC, Allow/Deny per request. Uses `envoy-types` 0.8 wire types. |
+| Envoy native HTTP filter | native in-host module | Rust dynamic module via official Envoy Dynamic Modules SDK | Envoy filter chain registration, decode/encode headers/body. **Official SDK only** — lives as Git dependency in `envoyproxy/envoy` (`source/extensions/dynamic_modules/sdk/rust`), pinned to Envoy revision. No crates.io package (`envoy-dynamic-modules-rust-sdk` is third-party and was rejected). |
 | Traefik native UDS | WASM middleware + external engine service | Rust → WASM (http-wasm) + Rust binary | Traefik WASM plugin, MSE1 frame codec over UDS, peer-cred check |
 | Traefik forwardAuth | external HTTP service | Rust binary | HTTP forwardAuth endpoint |
 | lighttpd patched | native in-host module | `cdylib` + C-ABI exports | lighttpd plugin handler, request/response mapping |
 | lighttpd stock | external sidecar | Rust binary | HTTP/1.1 sidecar proxy to lighttpd origin |
 
-Key rules:
+## HAProxy Crate Evaluation
+
+A project-wide evaluation of 11 HAProxy-related Rust crates was performed (ADR-005 evaluation). The following crates were selected:
+
+| Use Case | Crate | Version | License | Purpose |
+|---|---|---|---|---|
+| PROXY Protocol v1/v2 | `proxy-header` | 0.1.3 | MIT | PROXY header parsing for client IP/Port extraction |
+| SPOP/SPOE Agent Protocol | `spop` | 0.15.0 | BSD-3-Clause | SPOP 2.0 frame encoding/decoding for SPOA agent |
+| HAProxy Lua API | `haproxy-api` | 0.9.0 | MIT | Dynamic Rust module via HAProxy Lua API (maintenance: last update July 2025, re-verify before production) |
+| SPOA Hub Plugin API | `haproxy-spoa-hub-plugin-api` | 0.8.0 | Apache-2.0 | Dynamically loadable ModSecurity plugin for haproxy-spoa-hub |
+
+### Crates explicitly rejected
+
+| Crate | Reason |
+|---|---|
+| `ha_proxy_protocol` | BSL-1.0 license (not OSI Open Source, not Apache-2.0 compatible), MSRV 1.91 > Workspace MSRV 1.88 |
+| `haprox-rs` | Multi-license incl. EUPL-1.2 (copyleft), yanked versions |
+| `haproxy-config` | No update since April 2023 (abandoned), no HAProxy 2.4+ conditional block support |
+| `haproxy-stats` | No update since April 2022 (abandoned) |
+| `haproxy-stats-socket` | No update since April 2022 (abandoned), depends on `haproxy-stats` |
+| `libev-haproxy` | New (Dec 2026), only 4 downloads, introduces `libev` C dependency not in project stack |
+
+### Native HTX integration
+
+**No crate available.** The HAProxy HTX API is an internal C API. A native HTX filter in Rust requires project-owned C-ABI FFI bindings against HAProxy internal HTX API (HTX blocks, header maps, frontend status). This is analogous to what `modsecurity-rs` does for libModSecurity and must be developed as a thin, audited FFI layer per connector crate.
+
+### New transitive dependencies (security-relevant)
+
+| Crate | Via | Security review required |
+|---|---|---|
+| `mlua` | `haproxy-api` | Yes — Lua C-API FFI boundary |
+| `abi_stable` | `haproxy-spoa-hub-plugin-api` | Yes — critical for shared library FFI boundary |
+
+Both are currently not in `Cargo.lock`. Per ADR-006 ("No additional crates without proven need"), the need is proven (Use Cases 2 and 4), but both require a supply-chain/license review before inclusion.
+
+## Envoy Crate Evaluation
+
+A project-wide evaluation of Envoy-related Rust crates was performed (ADR-005 evaluation). The following crates were considered:
+
+| Crate | Version | License | MSRV | Compatible with Apache-2.0? | Recommendation |
+|---|---|---|---|---|---|
+| `envoy-types` | 0.8.0 | Apache-2.0 | 1.88 | Yes | **Already in use** — wire types for ext_proc and ext_authz gRPC |
+| `envoy_extproc_sdk` | 0.4.0 | Apache-2.0 | 1.90 | Yes | Rejected — third-party SDK (not envoyproxy-official), MSRV 1.90 > Workspace MSRV 1.88, ext_proc-only |
+| `ext-proc-http-bridge` | 0.1.2 | MIT/Apache-2.0 | 1.89 | Yes | Rejected — MSRV 1.89 > Workspace MSRV 1.88, uses envoy-types 0.7.7 (incompatible with 0.8) |
+| `envoy-dynamic-modules-rust-sdk` | 0.1.1 | Apache-2.0 | n/a | Yes | Rejected — third-party, not official envoyproxy SDK |
+| `envoy-grpc-ext-proc` | 0.1.3 | MIT | n/a | Yes | Rejected — unclear maintenance, protobuf stubs only |
+| `envoy_http` | 0.2.2 | MIT/Apache-2.0 | n/a | Yes | Rejected — generic web framework, nothing to do with Envoy proxy |
+| `chio-envoy-ext-authz` | 0.1.2 | Apache-2.0 | 1.95 | Yes | Rejected — MSRV 1.95 > Workspace MSRV 1.88, binds to Chio kernel |
+| Official Envoy Rust SDK | Git dep | Apache-2.0 | n/a | Yes | **Accepted** — lives in `envoyproxy/envoy` repo (`source/extensions/dynamic_modules/sdk/rust`), pinned to Envoy revision, used as Git dependency |
+
+### Native Envoy Dynamic Module integration
+
+**No crates.io package available.** The official Envoy Rust SDK lives only as a Git dependency in the `envoyproxy/envoy` repository (`source/extensions/dynamic_modules/sdk/rust`), pinned to a specific Envoy revision, as documented in the official dynamic-mod-rust sandbox example. It must be added as a Git dependency in `Cargo.toml`, not as a crates.io package.
+
+Third-party crates (`envoy-dynamic-modules-rust-sdk`, `envoy-grpc-ext-proc`) were rejected because they are not the official envoyproxy SDK and introduce unvetted dependencies.
+
+### New transitive dependencies (security-relevant)
+
+| Crate | Via | Security review required |
+|---|---|---|
+| Official Envoy Rust SDK | Git dep | Yes — native Envoy Dynamic Modules SDK, ABI boundary |
+| `envoy-types` | Already in workspace | No — already reviewed and in use |
+
+### Summary of rejected Envoy crates
+
+| Crate | Reason |
+|---|---|
+| `envoy_extproc_sdk` | MSRV 1.90 > Workspace MSRV 1.88; third-party (not envoyproxy-official); ext_proc-only |
+| `ext-proc-http-bridge` | MSRV 1.89 > Workspace MSRV 1.88; uses envoy-types 0.7.7 (incompatible with workspace 0.8) |
+| `envoy-dynamic-modules-rust-sdk` | Third-party crate; not official envoyproxy SDK; last update Aug 2024 |
+| `envoy-grpc-ext-proc` | Unclear maintenance; protobuf stubs only |
+| `envoy_http` | Generic web framework, nothing to do with Envoy proxy |
+| `chio-envoy-ext-authz` | MSRV 1.95 > Workspace MSRV 1.88; binds to Chio kernel |
 
 - **Native modules preferred.** Where a host supports native modules (Apache,
   NGINX, HAProxy HTX, lighttpd patched, Envoy via Dynamic Modules SDK), the

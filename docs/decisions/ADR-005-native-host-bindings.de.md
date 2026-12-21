@@ -45,8 +45,11 @@ Funktionen zuverlässig und sicher abbilden können:
 |---|---|---|---|
 | Apache | nativer In-Host-Modul (cdylib) | `cdylib` + C-ABI-Exporte | Apache `module`-Struktur, Request-/Response-Hooks, Cleanup, geladen via `LoadModule` |
 | NGINX | nativer In-Host-Modul (cdylib) | `cdylib` + C-ABI-Exporte | NGINX `ngx_module_t`, Access-/Header-/Body-Filter, Logging, geladen via `load_module` |
-| HAProxy HTX | nativer In-Host-Filter | Staticlib im HAProxy-Build | HTX-Filter-Registrierung, Header-Map, Frontend-Status |
-| HAProxy SPOP/SPOE | externer Agent-Dienst | Rust-Binary | SPOP/SPOE-Frame-Codec über Unix-Socket (Kompatibilitätsprofil) |
+| HAProxy HTX | nativer In-Host-Filter | Staticlib im HAProxy-Build | HTX-Filter-Registrierung, Header-Map, Frontend-Status. **Keine Crate verfügbar** — erfordert projekteigene C-ABI-FFI-Bindings gegen HAProxy-interne HTX-API (analog zu `modsecurity-rs` für libModSecurity). |
+| HAProxy SPOP/SPOE | externer Agent-Dienst | Rust-Binary | SPOP/SPOE-Frame-Codec über Unix-Socket (Kompatibilitätsprofil). Verwendet `spop`-Crate für SPOP 2.0-Frame-Encoding/-Decoding. |
+| HAProxy dynamisches Modul (Lua) | externes dynamisches Modul via haproxy-api + mlua | Rust-Shared-Library geladen via HAProxy Lua-API | Verwendet `haproxy-api`-Crate. **Vorsicht:** letzte Aktualisierung Juli 2025, Wartungsstand vor Produktivnutzung erneut prüfen. |
+| HAProxy SPOA Hub Plugin | externes dynamisches Modul via haproxy-spoa-hub-plugin-api | Rust-Shared-Library geladen via haproxy-spoa-hub | Verwendet `haproxy-spoa-hub-plugin-api`-Crate. `abi_stable` für FFI-Grenze — `unsafe` an FFI-Grenze, muss geauditet werden. |
+| HAProxy PROXY-Protokoll | externer Dienst/Sidecar | Rust-Binary | Verwendet `proxy-header`-Crate für PROXY v1/v2-Header-Parsing. Client-IP/Port-Extraktion vor der libModSecurity-Auswertung. |
 | Envoy ext_proc | externer gRPC-Dienst | Rust-Binary (tonic) | ext_proc gRPC, eine Transaktion pro Stream |
 | Envoy ext_authz | externer gRPC-Dienst | Rust-Binary (tonic) | ext_authz gRQ, Allow/Deny pro Request |
 | Envoy nativer HTTP-Filter | nativer In-Host-Modul | Rust Dynamic Module via Envoy Dynamic Modules SDK | Envoy-Filterkette-Registrierung, decode/encode Header/Body |
@@ -55,7 +58,40 @@ Funktionen zuverlässig und sicher abbilden können:
 | lighttpd patched | nativer In-Host-Modul | `cdylib` + C-ABI-Exporte | lighttpd-Plugin-Handler, Request-/Response-Mapping |
 | lighttpd stock | externer Sidecar | Rust-Binary | HTTP/1.1-Sidecar-Proxy zum lighttpd-Origin |
 
-Wichtige Regeln:
+## HAProxy Crate-Evaluierung
+
+Eine projekteigene Evaluierung von 11 HAProxy-bezogenen Rust-Crates wurde durchgeführt (ADR-005-Evaluierung). Die folgenden Crates wurden ausgewählt:
+
+| Use Case | Crate | Version | Lizenz | Zweck |
+|---|---|---|---|---|
+| PROXY-Protokoll v1/v2 | `proxy-header` | 0.1.3 | MIT | PROXY-Header-Parsing für Client-IP/Port-Extraktion |
+| SPOP/SPOE-Agent-Protokoll | `spop` | 0.15.0 | BSD-3-Clause | SPOP 2.0-Frame-Encoding/-Decoding für SPOA-Agent |
+| HAProxy Lua API | `haproxy-api` | 0.9.0 | MIT | Dynamisches Rust-Modul via HAProxy Lua-API (Wartung: letzte Aktualisierung Juli 2025, vor Produktivnutzung erneut prüfen) |
+| SPOA Hub Plugin API | `haproxy-spoa-hub-plugin-api` | 0.8.0 | Apache-2.0 | Dynamisch ladbares ModSecurity-Plugin für haproxy-spoa-hub |
+
+### Explizit abgelehnte Crates
+
+| Crate | Grund |
+|---|---|
+| `ha_proxy_protocol` | BSL-1.0-Lizenz (nicht OSI-Open-Source, nicht Apache-2.0-kompatibel), MSRV 1.91 > Workspace-MSRV 1.88 |
+| `haprox-rs` | Multi-Lizenz inkl. EUPL-1.2 (Copyleft), yankte Versionen |
+| `haproxy-config` | Seit April 2023 unverändert (verlassen), keine HAProxy 2.4+ bedingten Blöcke |
+| `haproxy-stats` | Seit April 2022 unverändert (verlassen) |
+| `haproxy-stats-socket` | Seit April 2022 unverändert, hängt von `haproxy-stats` ab |
+| `libev-haproxy` | Neu (Dez 2026), nur 4 Downloads, führt `libev` C-Abhängigkeit ein, die nicht im Projekt-Stack ist |
+
+### Native HTX-Integration
+
+**Keine Crate verfügbar.** Die HAProxy-HTX-API ist eine interne C-API. Ein nativer HTX-Filter in Rust erfordert projekteigene C-ABI-FFI-Bindings gegen HAProxy-interne HTX-API (HTX-Blöcke, Header-Maps, Frontend-Status). Dies ist analog zu dem, was `modsecurity-rs` für libModSecurity tut, und muss als dünne, geauditierte FFI-Schicht pro Connector-Crate entwickelt werden.
+
+### Neue transitive Abhängigkeiten (sicherheitsrelevant)
+
+| Crate | Via | Sicherheitsprüfung erforderlich |
+|---|---|---|
+| `mlua` | `haproxy-api` | Ja — Lua C-API FFI-Grenze |
+| `abi_stable` | `haproxy-spoa-hub-plugin-api` | Ja — kritisch für Shared-Library-FFI-Grenze |
+
+Beide sind derzeit nicht in `Cargo.lock` vorhanden. Gemäß ADR-006 ("Keine zusätzlichen Crates ohne nachgewiesenen Nutzen") ist der Nutzen nachgewiesen (Use Cases 2 und 4), beide benötigen jedoch eine Supply-Chain-/Lizenzprüfung vor Aufnahme.
 
 - **Native Module bevorzugt.** Wo ein Host native Module unterstützt
   (Apache, NGINX, HAProxy HTX, lighttpd gepatcht, Envoy via Dynamic Modules
