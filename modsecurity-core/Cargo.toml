@@ -9,6 +9,7 @@ authors.workspace = true
 [dependencies]
 log.workspace = true
 zeroize = "1.9.2"
+thiserror.workspace = true
 
 # Decision 7: POSIX calls std lacks, without own `unsafe` (module `os`).
 # rustix through the libc backend like the C code; nix only for close(2)

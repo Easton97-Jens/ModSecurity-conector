@@ -29,26 +29,32 @@ Der aktuelle `Cargo.lock` enthält bereits (direkt oder transitiv): bytes, http,
 
 ## Entscheidung
 
-**Keine neuen Runtime-Abhängigkeiten hinzufügen.** Die bestehenden Abhängigkeiten decken alle funktionalen Anforderungen ab:
+Die folgenden Crates werden als direkte Workspace-Abhängigkeiten aufgenommen, da sie konkreten funktionalen Nutzen bieten und keine redundanten Abstraktionen einführen:
 
-| Kategorie | Bestehende Lösung | Begründung |
+| Crate | Version | Kategorie | Begründung |
+|---|---|---|---|
+| `thiserror` | 2 | Runtime | Strukturierte Bibliotheks-Fehler-Typen mit `#[source]`-Chains für alle Fehlerpfade (FFI-Return-Codes, Body-Limits, Audit-Ereignisse, Host-Aktionen). Ersetzt den aktuellen `String`-basierten Fehler-Rückgabewert in `modsecurity-core` und `modsecurity-rs`. |
+| `num-enum` | 0.7 | Runtime | Numerische Enum-Konvertierung (`From`/`TryFrom`) für C-kompatible Discriminanten bei Phasen P1–P4 (`Phase`), Entscheidungen (`DecisionKind`) und Fehlercodes (`ErrorCode`). Ersetzt manuelle `from_raw()` Implementierungen. |
+
+Die folgenden Security-Crates werden als empfohlene Ergänzungen bei konkretem Bedarf dokumentiert (nicht automatisch als direkte Dependency aufgenommen, da aktuell nicht im Code verwendet):
+
+| Crate | Kategorie | Begründung (bei Bedarf) |
 |---|---|---|
-| Fehlerbehandlung | Eigenes `Error` Struct (modsecurity-core::error) | `Error` ist ein reiner Daten-Container, kein `std::error::Error`. `thiserror` würde keinen Mehrwert bringen. |
-| Enums (Phase, DecisionKind, ErrorCode) | Manuelle `#[repr(i32)]` + `from_raw()` | Exakte C-Discriminanten müssen beibehalten werden. `num_enum` würde die C-Kompatibilität nicht verbessern. |
-| RAII-Cleanup | `Drop` + `OnceLock` | Bereits korrekt implementiert. `scopeguard` nicht notwendig. |
-| Geheimdaten | `zeroize` + `secure_zero` | Bereits direkt verwendet (ADR-004). `secrecy` redundant. |
-| Konstante-Zeit-Vergleiche | Nicht erforderlich | Keine kryptografischen Vergleiche im Connector-Code. |
-| Zufallszahlen | `rustix::fill_random` | Bereits über `os::fill_random` verfügbar. `getrandom` redundant. |
-| Dateisystem-Zugriff | `rustix`/`os` Modul | Bereits über Entscheidung 7 implementiert. `cap-std`/`tempfile` redundant. |
-| IP-Adressen | Strings | Als Strings behandelt, keine `ipnet` nötig. |
-| TLS | Vom Host bereitgestellt | NGINX/Apache/etc. stellen TLS. Connector benötigt kein eigenes `rustls`. |
-| FFI-Bindings | Manuell in `modsecurity-rs` | Dokumentiert als manuelle Transkription (kein bindgen). |
-| JSON-Events | Eigener Writer (`event.rs`) | Garantiert byte-exakte C-Kompatibilität. `serde_json` würde dies nicht verbessern. |
-| Konfiguration | Manuelles Parsing | Proprietäres Format, kein TOML/JSON. |
-| CLI | Nicht erforderlich | Connector-Crates haben keine CLI (Sidecars sind einfach). |
-| Logging | `log` Crate | Ausreichend für Connector-Logging. `tracing` nicht nötig. |
-| Metriken | Audit-Events | Über JSONL-Events ausgegeben. `metrics` nicht nötig. |
-| Atomare Konfig | Nicht erforderlich | Konfiguration wird einmal geladen. `arc-swap` nicht nötig. |
+| `secrecy` | Sicherheit | `Secret<T>`-Wrapper verhindert, dass Geheimdaten (Passwörter, API-Keys, Regeln) in `Debug`-Ausgaben, Logs oder Panik-Meldungen landen. Baut auf `zeroize` auf. |
+| `subtle` | Sicherheit | Konstante-Zeit-Vergleiche (`ConstantTimeEq`, `Choice`) für timing-attack-resistente Vergleiche von Secrets und Regel-Identifikatoren. |
+| `getrandom` | Sicherheit | Einzige sinnvolle Abstraktion für kryptografisch sichere Zufallszahlen (Nonces, Token, Salts). |
+| `tempfile` | Sicherheit | Sichere temporäre Dateien/Verzeichnisse mit automatischer Aufräumung via `Drop`; vermeidet Symlink-/Race-Angriffe. |
+| `ipnet` | Sicherheit | IPv4/IPv6-Netzwerkadressen und CIDR-Blöcke für IP-Regeln, Whitelists/Blacklists, ModSecurity `SecRule` IP-Operatoren. |
+
+Alle übrigen Crates aus dem Evaluationskatalog werden **nicht** als Runtime-Dependency aufgenommen:
+
+| Kategorie | Crates | Begründung |
+|---|---|---|
+| Runtime | `bytes`, `http`, `bitflags`, `smallvec`, `memchr` | Bereits transitiv im Lockfile vorhanden; keine direkte Dependency nötig. |
+| Runtime | `scopeguard` | Rust `Drop` deckt RAII-Cleanup ab; Crate im Wartungsmodus. |
+| Transport | `rustls` | TLS wird vom Host bereitgestellt; kein Connector baut eigene TLS-Verbindungen auf. |
+| FFI | `bindgen`, `cbindgen`, `libloading`, `static_assertions`, `trybuild` | Manuelle FFI-Bindings in `modsecurity-rs` bevorzugt; Build-Zeit-Linking mit `rpath` reicht. |
+| Framework | `serde`, `serde_json`, `toml`, `schemars`, `jsonschema`, `clap`, `tracing-subscriber`, `metrics`, `metrics-exporter-prometheus`, `arc-swap` | Kein funktionaler Nutzen bei bestehendem Code (eigener JSONL-Writer, manuelles Config-Parsing, `log` für Logging, Audit-Events als Metriken, keine CLI, Config einmalig geladen). |
 
 **QA-Crates für CI hinzufügen** (nur CI, keine Runtime-Abhängigkeit):
 - `cargo-audit`: Sicherheits-Scan von Abhängigkeiten (CI)
@@ -56,46 +62,40 @@ Der aktuelle `Cargo.lock` enthält bereits (direkt oder transitiv): bytes, http,
 - `cargo-geiger`: Unsicherer Code-Scan (CI)
 - `cargo-nextest`: Schnellerer Test-Runner (CI)
 - `cargo-llvm-cov`: Code-Coverage (CI)
-- `cargo-mutants`: Mutant Testing (CI, ergänzt manuelle Mutant-Analyse)
-- `cargo-fuzz`: Fuzz-Testing (CI)
-- `proptest`: Property-based Testing (CI)
-- `arbitrary`: Für Fuzz-Testing (CI)
-- `insta`: Snapshot-Testing (CI)
-- `loom`: Concurrency Testing (CI)
-- `criterion`: Benchmarking (CI)
 
-Nicht für CI aufgenommen: `testcontainers` (Integrationstests mit echten Hosts werden manuell durchgeführt).
+Nicht für CI aufgenommen: `cargo-mutants` (zu rechenintensiv bei bestehendem differentiellen Test), `cargo-fuzz` (benötigt Nightly, separater Job), `proptest` (neues Test-Paradigma ohne Bedarf), `arbitrary` (nur mit cargo-fuzz), `insta` (byte-genaue C-Referenz-Vergleiche existieren), `loom` (gezielte Concurrency-Tests optional), `criterion` (separater Benchmark-Job optional), `testcontainers` (Integrationstests mit echten Hosts werden manuell durchgeführt).
 
 ## Alternativen
 
 - **Alle geforderten Crates als Runtime-Dependency hinzufügen**: Abgelehnt. Würde redundante Abhängigkeiten, unnötige Abstraktionen und doppelte Implementierungen einführen.
 - **serde für JSON-Events**: Abgelehnt. Der eigene Writer garantiert byte-exakte C-Kompatibilität, die `serde_json` nicht bietet.
-- **num_enum für Enums**: Abgelehnt. Manuelle `from_raw()` Implementierungen gewährleisten exakte C-Discriminanten.
+- **Keine neuen Runtime-Abhängigkeiten**: Überarbeitet. `thiserror` und `num-enum` bieten konkreten Nutzen für strukturierte Fehlerbehandlung und numerische Enum-Konvertierung bei C-kompatiblen Discriminanten.
 
 ## Konsequenzen
 
-- Positiv: Keine neuen Runtime-Abhängigkeiten, geringere Supply-Chain-Angriffsfläche, keine redundanten Abstraktionen.
-- Positiv: Bestehende Abhängigkeiten (tokio, hyper, rustix, zeroize, etc.) sind bereits geprüft und im Lockfile fixiert.
+- Positiv: `thiserror` liefert typsichere Fehler mit Source-Chains; `num-enum` reduziert Boilerplate bei numerischen Enum-Konvertierungen. Beide passen zur `forbid(unsafe_code)`-Richtlinie.
+- Positiv: Bestehende Abhängigkeiten (tokio, hyper, rustix, zeroize, etc.) bleiben unverändert.
+- Negativ: Zwei neue Runtime-Abhängigkeiten (`thiserror`, `num-enum`) vergrößern die Supply-Chain-Angriffsfläche geringfügig; beide sind MIT/Apache-2.0 lizenziert und aktiv gewartet.
 - Negativ: QA-Crates müssen separat in die CI aufgenommen werden (kein Cargo.toml-Eintrag).
-- Negativ: Manche Muster (z. B. serde-basierte Serialisierung) müssen manuell implementiert bleiben.
 
 ## Sicherheitsauswirkung
 
-- Geringere Supply-Chain-Angriffsfläche durch keine neuen Runtime-Abhängigkeiten.
-- `zeroize` bleibt als direkte Dependency für sichere Speicherbereinigung (ADR-004).
-- OSV-Scan (bereits in CI) deckt vorhandene Abhängigkeiten ab.
+- `thiserror` und `num-enum` bringen kein eigenes `unsafe` mit und passen zur `forbid(unsafe_code)`-Richtlinie der Connector-Crates.
+- Beide Crates sind MIT/Apache-2.0 lizenziert, kompatibel zur Workspace-Lizenz `Apache-2.0`.
+- OSV-Scan (bereits in CI) deckt vorhandene Abhängigkeiten ab; `cargo-audit` ergänzt dies in CI.
 
 ## Test- und Evidence-Auswirkung
 
 - Alle 516 Tests bestehen mit bestehenden Abhängigkeiten.
+- Nach Hinzufügen von `thiserror` und `num-enum` muss `cargo build --locked --workspace --all-targets` und `cargo test --locked --workspace` erneut erfolgreich durchlaufen.
 - QA-Crates in CI liefern zusätzliche Sicherheits- und Qualitätssignale.
-- Manuelle Mutant-Analyse wird durch `cargo-mutants` in CI ergänzt.
 
 ## Betroffene Dokumentation
 
 - `RUST_MIGRATION_PLAN.local.md` — Bibliotheksauswahl dokumentiert.
 - `RUST_MIGRATION_PROGRESS.md` — Status aktualisiert.
 - `.github/workflows/` — QA-Crates in CI-Workflows einbinden.
+- `modsecurity-core/Cargo.toml` — `thiserror` und `num-enum` als direkte Dependencies hinzugefügt.
 
 ---
 

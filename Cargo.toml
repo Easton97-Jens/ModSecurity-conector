@@ -9,6 +9,7 @@ members = [
     "modsecurity-connectors/native-engine",
     "modsecurity-connectors/nginx",
     "modsecurity-connectors/traefik",
+    "modsecurity-connectors/ext_authz",
 ]
 resolver = "2"
 
@@ -22,6 +23,8 @@ authors = ["Easton97-Jens"]
 
 [workspace.dependencies]
 log = "0.4"
+thiserror = "2"
+num_enum = { version = "0.7", features = ["derive"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "warn"
