@@ -4,10 +4,10 @@
 
 ## Stand und Ziel
 
-Stand **2026-12-18 UTC** (Claude Code). Ziel: den eigenen Connector-Code des
-Parent in Rust neu schreiben (Common-Logik, native Host-Adapter, Protokolle),
-aufbauend auf der neuesten libModSecurity, **v3.0.18**, die die unveränderte
-externe Engine bleibt. Arbeitsplan ist die lokale, von Git ignorierte
+Stand **2026-12-20 UTC** (Codex). Ziel ist der Ersatz der bisherigen
+Connector-Implementierungen des Parent durch Rust für alle zehn Host-Profile.
+Die Rust-Connectoren nutzen libModSecurity **v3.0.18** als externe Engine.
+Arbeitsplan ist die lokale, von Git ignorierte
 `RUST_MIGRATION_PLAN.local.md`; das ausführliche Ausführungsprotokoll steht in
 der lokalen `RUST_MIGRATION_PROGRESS.md`.
 
@@ -22,20 +22,29 @@ bereit. Es gibt keinen Pull Request; kein Merge ist freigegeben.
   verweigert Header älter als 3.0.18 und trägt `MODSECURITY_LIB_DIR` als rpath
   ein. RAII-Typen `Engine`, `RuleSet`, `Transaction`; ein prozessweiter
   `RwLock` ordnet alle Aufrufe; Mock-Backend hinter dem Feature `mock`.
-- `modsecurity-core`: 25 portierte Common-Module (status, http_status,
-  block_statuses, error, headers, transaction_id sowie Welle A: options, phase,
-  directives, directive_spec, config_parser, limits, lifecycle_status,
-  artifact_layout, body_policy, build_contract, capabilities,
-  capability_matrix, crs, blocking, json_escape, log_sanitize, redaction,
-  path_policy, origin). NUL-Bytes in `&str`-Eingaben werden abgelehnt
-  (fehlschließend), wo C am NUL aufhören würde; jedes Modul dokumentiert das.
-- `modsecurity-connectors/engvoyext_proc`: Envoy-ext_proc-Gerüst nach Envoys
-  Wire-Protokoll (siehe dessen README). Noch keine Prüfung durch
-  libModSecurity.
+- `modsecurity-core`: Common-Wellen A–D und die Runtime bis E2d1 sind im
+  Fortschrittsprotokoll erfasst. Gemeinsame Arbeiten für die Connector-Ports
+  stehen im Plan.
+- `modsecurity-connectors`: Alle sechs Crates bauen mit dem aktuellen Workspace
+  und dem libModSecurity-3.0.18-SDK. Envoy ext_proc lädt echte Regeln und führt
+  P1–P4 im `STREAMED`-Profil aus. HAProxy hat einen startbaren SPOP-Dienst für
+  das reine Request-Profil und einen minimalen Allow/Deny-PoC
+  (`modsecurity-connector-haproxy`) mit modsecurity-core-Request-Strukturen und
+  dem modsecurity-rs-Mock-Engine. Der begrenzte Stock-lighttpd-Sidecar führt P1–P4 vor
+  der Antwortfreigabe aus. Die Native-Engine-Crate stellt die bestehende sichere
+  FFI-Anbindung für die Connector-Binaries bereit. Apache und NGINX bestanden
+  HTTP-Tests über den Sidecar. Ihre nativen Host-Callbacks bleiben offen,
+  ebenso HAProxy HTX und gepatchtes lighttpd. Traefik hat einen Rust-MSE1-Dienst
+  für das vorhandene Go-Hostplugin. Envoys gRPC-Composite-Pfad benutzt dieselbe
+  native Transaktion über ext_authz und Response-ext_proc. Traefik forwardAuth
+  und Envoys separater HTTP/MRC1-Dienst stehen aus.
+- Die Connector-Crates verbieten `unsafe`-Code. Core-Speicherlöschung,
+  libModSecurity-FFI und Mock enthalten noch bestehendes `unsafe` und sind im
+  Plan erfasst.
 - `make test-rust` → `ci/tools/run-rust-tests.sh`.
 
-Die C-, Go- und Python-Connectoren in `connectors/` und `common/` sind
-unverändert.
+Der Code in `connectors/` dient als Verhaltensreferenz. Jede bisherige
+Implementierung wird entfernt, sobald das passende Rust-Profil Parität belegt.
 
 ## Entscheidungen und Befunde
 
@@ -56,9 +65,11 @@ unverändert.
   `SecRuleEngine On`; der dritte `msc_process_uri`-Parameter ist die Methode;
   eine Intervention wird einmal gemeldet; Redirect-URLs behalten ihre genauen
   Bytes.
-- **ext_proc.** Header-Werte kommen in `raw_value`; Full-Duplex-Bodies müssen
-  zurückgegeben werden; Beobachtungsnachrichten bleiben unbeantwortet;
-  Block-Status werden normalisiert.
+- **ext_proc.** Header-Werte kommen in `raw_value`. Der native Einstieg
+  braucht `ENGVOYEXT_PROC_RULES_FILE` und verwendet einen Engine-Thread.
+  Beobachtete Nachrichten bleiben unbeantwortet. Bis zur Freigabe der
+  Response-Header setzt Envoy normalisierte Sperrentscheidungen um. P4
+  verwendet den bisherigen Modus `off` und protokolliert späte Eingriffe.
 - Unabhängige Reviews (FFI, ext_proc, Port-Treue) und Differentialvergleiche
   jedes portierten Moduls mit dem C-Code stützen diese Punkte.
 
@@ -66,12 +77,23 @@ unverändert.
 
 | Umfang | Ergebnis und Grenze |
 | --- | --- |
-| `make test-rust` gegen v3.0.18 | bestanden: fmt; ext_proc 17, Core 116, Engine 17; Mock 10 |
+| `cargo build --offline --locked --workspace --all-targets` und `cargo build --offline --locked --workspace --release` | Bestanden gegen libModSecurity 3.0.18. Startbare Binaries für Envoy, HAProxy SPOP für Requests, Stock-lighttpd-Sidecar und Traefik native UDS. |
+| `cargo test --offline --locked --workspace --exclude modsecurity-core` | 41 Connector- und 20 FFI-Tests bestanden, einschließlich Start mit gültigen und ungültigen Regeln. |
+| Lokaler Envoy 1.40.2, HTTP/1.1 mit TLS | P1, P2 und P3 lieferten 403. Erlaubte Anfrage und Folgeanfrage lieferten 200. Native Audit-Regel 1004 traf in P4. |
+| Lokale lighttpd 1.4.82, Apache 2.4.66 und NGINX 1.28.3, HTTP/1.1-Sidecar | 18 Fälle bestanden. P1–P4 sperrten auf jeder Route, erlaubte Anfrage und Folgeanfrage liefen durch. Natives Audit und Origin-Zugriff pro Fall geprüft. |
+| Lokaler HAProxy 3.2.25, SPOP 2.0 ohne Response-Phasen | Beide Request-Phasen sperrten mit 403 ohne Origin-Zugriff. Allow und Folgeanfrage lieferten 200. |
+| Lokaler Envoy-gRPC-Composite-Pfad und Traefik native UDS | HTTP/1.1, HTTP/2 und HTTP/3 bestanden in den geprüften Profilen mit getrennten P1/P2/P3-Sperren und P4-Audit. |
+| NGINX-Sidecar-Frontend, Apache-Sidecar-Frontend und HAProxy SPOP | NGINX und HAProxy bestanden zusätzlich zu HTTP/1.1 auch HTTP/2 und HTTP/3. Apache bestand zusätzlich zu HTTP/1.1 auch HTTP/2. Das installierte Apache hat kein HTTP/3-Modul. |
+| `cargo test --offline --locked --package modsecurity-core` | 453 bestanden. Zwei Tests scheiterten bei der Änderung des Dateibesitzers mit `chown` und `EINVAL` in der Sandbox mit nur einem gemappten Benutzer. |
+| `cargo test --offline --locked` für alle sechs Connector-Crates ohne SDK | 32 bestanden auf Rust 1.93.1 einschließlich Loopback-gRPC. |
+| `cargo build --package modsecurity-connector-haproxy` + `cargo test --package modsecurity-connector-haproxy` | Baut cdylib/staticlib/rlib, 5 Tests bestehen (Allow/Deny-PoC, HTX-Mapping, SPOP-Codec). Erfordert Mock-Backend, weil installiertes libModSecurity 3.0.14 < 3.0.18 ist. |
+| Wire-Vergleich gegen C | 4.096 SPOP- und acht MSE1-Frames waren bytegleich. |
+| Früherer Lauf `make test-rust` gegen v3.0.18 | bestanden: fmt; ext_proc 17, Core 116, Engine 17; Mock 10 |
 | Build gegen 3.0.14-Header | vom Versionsschutz verweigert (beabsichtigt) |
 | Race-Test ohne Lese-Sperre | SIGSEGV 3/3 (der Test erkennt die Race) |
 | Differentialvergleiche C ↔ Rust (Welle A) | 0 unbeabsichtigte Abweichungen |
 | `cargo clippy` | nicht ausgeführt: nicht installiert (kein rustup) |
-| Parent-Doku-Prüfungen über `make` | nicht ausgeführt: Python-Pin 3.15.2, installiert 3.15.3 |
+| Parent-Doku-Prüfungen über `make` | durch den Python-Pin 3.15.2 blockiert. Diagnoseläufe mit 3.15.3 erreichten beide Framework-Prüfungen, die den Checkout ablehnten. Die gezielte Prüfung lokaler Links und technischer Literale in den aktualisierten Dokumentationspaaren bestand. |
 | CI auf dem Branch | rot seit `bd3de150` (zwei gelöschte Report-Dateien, die das Framework-Inventar braucht); nicht durch die Rust-Commits verursacht |
 
 ## Offene Arbeit
@@ -79,12 +101,14 @@ unverändert.
 1. Den libModSecurity-Pin im Framework von v3.0.17 auf v3.0.18 anheben
    (Framework-Repository); bis dahin erfüllt die Framework-Bereitstellung den
    Rust-Build nicht.
-2. Portierungswellen B–D der Common-Module, danach libModSecurity aus
-   `engvoyext_proc` ansteuern, danach die anderen neun Host-Profile.
-3. Entscheiden, wo Rust-CI läuft, ob die zwei gelöschten Report-Dateien
-   wiederhergestellt werden und ob drei ungetrackte Entwurfsreste gelöscht
-   werden (`tests/cargo-test.rs`, `modsecurity-core/src/transaction.rs`,
-   `modsecurity-connectors/Cargo.toml`).
+2. Weitere Envoy-Body-Modi, Host-Protokolle, Fehlerfälle und späte Host-Aktionen
+   prüfen. Host-Felder konvertieren und die sicheren
+   Mapper und Codecs in die übrigen nativen und Dienst-Einstiegspunkte
+   integrieren. Gemeinsame Response-, Autorisierungs- und Finalisierungsarbeit
+   steht separat im Plan.
+3. Den lokalen Rust-CI-Workflow mit MSRV und Stable prüfen. Das Envoy-Binary
+   enthält den Linux-SDK-Suchpfad. Der allgemeine Suchpfad für abhängige
+   Binaries und die Entscheidung zu `zeroize` sind offen.
 4. Vor einem Pull Request: Framework-Gitlink und Pins aus dem Diff halten
    (Workflow `update-submodules`).
 
