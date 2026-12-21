@@ -1,0 +1,36 @@
+[package]
+name = "modsecurity-connector-lighttpd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "lighttpd_stock_sidecar"
+path = "src/bin/lighttpd_stock_sidecar.rs"
+required-features = ["native-engine"]
+
+[features]
+default = ["native-engine"]
+native-engine = [
+    "dep:http-body-util",
+    "dep:hyper",
+    "dep:hyper-util",
+    "dep:modsecurity-connector-native-engine",
+    "dep:tokio",
+]
+
+[dependencies]
+http-body-util = { version = "0.1", optional = true }
+hyper = { version = "1", features = ["client", "http1", "server"], optional = true }
+hyper-util = { version = "0.1", features = ["tokio"], optional = true }
+modsecurity-connector-native-engine = { path = "../native-engine", optional = true }
+modsecurity-core = { path = "../../modsecurity-core" }
+tokio = { version = "1", features = ["macros", "net", "rt", "signal", "time"], optional = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,27 @@
+[package]
+name = "modsecurity-connector-traefik"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "traefik_engine_service"
+path = "src/bin/traefik_engine_service.rs"
+required-features = ["native-engine"]
+
+[features]
+default = ["native-engine"]
+native-engine = ["dep:modsecurity-core", "dep:modsecurity-connector-native-engine", "dep:tokio"]
+
+[dependencies]
+modsecurity-connector-native-engine = { path = "../native-engine", optional = true }
+modsecurity-core = { path = "../../modsecurity-core", optional = true }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "signal", "time"], optional = true }
+
+[lints]
+workspace = true

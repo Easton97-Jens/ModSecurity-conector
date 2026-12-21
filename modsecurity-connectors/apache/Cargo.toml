@@ -1,0 +1,18 @@
+[package]
+name = "modsecurity-connector-apache"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+modsecurity-core = { path = "../../modsecurity-core" }
+modsecurity-connector-native-engine = { path = "../native-engine" }
+libc = "0.2"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true

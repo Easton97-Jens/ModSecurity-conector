@@ -1,0 +1,26 @@
+[package]
+name = "modsecurity-connector-haproxy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[[bin]]
+name = "haproxy_spop_request"
+path = "src/bin/haproxy_spop_request.rs"
+required-features = ["native-engine"]
+
+[features]
+default = ["native-engine"]
+native-engine = ["dep:modsecurity-connector-native-engine"]
+
+[dependencies]
+modsecurity-connector-native-engine = { path = "../native-engine", optional = true }
+modsecurity-core = { path = "../../modsecurity-core" }
+
+[lints]
+workspace = true

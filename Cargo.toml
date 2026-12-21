@@ -2,7 +2,13 @@
 members = [
     "modsecurity-rs",
     "modsecurity-core",
+    "modsecurity-connectors/apache",
     "modsecurity-connectors/engvoyext_proc",
+    "modsecurity-connectors/haproxy",
+    "modsecurity-connectors/lighttpd",
+    "modsecurity-connectors/native-engine",
+    "modsecurity-connectors/nginx",
+    "modsecurity-connectors/traefik",
 ]
 resolver = "2"
 
@@ -12,7 +18,7 @@ edition = "2021"
 # envoy-types 0.8 (engvoyext_proc) requires Rust 1.88.
 rust-version = "1.88"
 license = "Apache-2.0"
-authors = ["ModSecurity Connector"]
+authors = ["Easton97-Jens"]
 
 [workspace.dependencies]
 log = "0.4"

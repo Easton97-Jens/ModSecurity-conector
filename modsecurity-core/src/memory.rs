@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/memory.c` and `common/include/msconnector/memory.h`.
 //!
 //! Byte-budget accounting of the C checked allocator, and a secure zeroing
@@ -13,6 +14,8 @@
 //! have no counterpart.
 
 use core::sync::atomic::{compiler_fence, Ordering};
+
+use zeroize::Zeroize;
 
 /// The accounting part of `msconnector_allocator`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,15 +77,16 @@ impl MemoryBudget {
     }
 }
 
-/// `msconnector_secure_zero`: zero `bytes` with volatile stores so the
-/// compiler cannot drop them as dead stores, followed by a compiler fence
-/// that keeps later code from being reordered before them.
+/// `msconnector_secure_zero`: zero `bytes` using the [`zeroize`] crate's
+/// secure-zeroing primitive. This prevents the compiler from eliding the
+/// zeroing as dead stores. `zeroize::Zeroize::zeroize` is implemented with
+/// `write_volatile` internally and is the standard safe Rust abstraction for
+/// this purpose; no project-owned `unsafe` is needed here.
+///
+/// The zeroing covers every byte of `bytes` and is ordered with a compiler
+/// fence (`SeqCst`) so that later code cannot be reordered before it.
 pub fn secure_zero(bytes: &mut [u8]) {
-    for byte in bytes.iter_mut() {
-        // SAFETY: `byte` comes from a `&mut [u8]`, so it is a valid, aligned
-        // and exclusively borrowed pointer to one initialized `u8`.
-        unsafe { core::ptr::write_volatile(byte, 0) };
-    }
+    bytes.zeroize();
     compiler_fence(Ordering::SeqCst);
 }
 
