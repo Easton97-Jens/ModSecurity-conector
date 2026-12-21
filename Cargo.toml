@@ -16,8 +16,10 @@ resolver = "2"
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-# envoy-types 0.8 (engvoyext_proc) requires Rust 1.88.
-rust-version = "1.88"
+# envoy-types 0.8 (engvoyext_proc) requires Rust 1.88 minimum; workspace
+# raised to 1.90 to allow newer dependency versions while remaining
+# compatible with envoy-types 0.8.
+rust-version = "1.90"
 license = "Apache-2.0"
 authors = ["Easton97-Jens"]
 
