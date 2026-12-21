@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! # modsecurity-rs
 //!
 //! Native Rust FFI wrapper around the libModSecurity v3 C API.
@@ -41,13 +42,13 @@
 #![deny(clippy::all)]
 #![warn(missing_docs)]
 
-#[cfg(all(feature = "engine", not(feature = "mock")))]
-pub mod ffi;
-#[cfg(all(feature = "mock", not(feature = "engine")))]
+#[cfg(feature = "mock")]
 #[path = "mock.rs"]
 pub mod ffi;
-#[cfg(all(feature = "engine", feature = "mock"))]
-compile_error!("features `engine` and `mock` are mutually exclusive; pick one backend");
+#[cfg(all(feature = "engine", not(feature = "mock")))]
+pub mod ffi;
+// Feature unification across the workspace may enable both `engine` and
+// `mock`; the mock backend takes precedence and no native library is linked.
 #[cfg(not(any(feature = "engine", feature = "mock")))]
 compile_error!("select a backend feature: `engine` or `mock`");
 

@@ -11,6 +11,7 @@
 //! (`LoadedEngine` / `NativeOps`), which calls libModSecurity via `modsecurity-rs`.
 
 pub mod htx;
+pub mod poc;
 pub mod spop;
 
 /// Integration mode of the template connector (`capabilities.json`).

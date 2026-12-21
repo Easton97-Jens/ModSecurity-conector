@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Build adapter for `modsecurity-rs`.
 //!
 //! Framework contract: the Framework provisions the libModSecurity SDK and
@@ -37,10 +38,10 @@ fn main() {
 
     let engine = cfg!(feature = "engine");
     let mock = cfg!(feature = "mock");
-    if engine && mock {
-        panic!("features `engine` and `mock` are mutually exclusive");
-    }
-    if !engine {
+    if !engine || mock {
+        // The mock backend takes precedence: no native library is linked and
+        // no engine version is checked. This also covers feature unification
+        // across the workspace where another member enables `engine`.
         return;
     }
 

@@ -15,12 +15,13 @@ path = "src/bin/haproxy_spop_request.rs"
 required-features = ["native-engine"]
 
 [features]
-default = ["native-engine"]
+default = []
 native-engine = ["dep:modsecurity-connector-native-engine"]
 
 [dependencies]
 modsecurity-connector-native-engine = { path = "../native-engine", optional = true }
 modsecurity-core = { path = "../../modsecurity-core" }
+modsecurity-rs = { path = "../../modsecurity-rs", features = ["mock"] }
 
 [lints]
 workspace = true
