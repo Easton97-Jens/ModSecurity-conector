@@ -55,6 +55,10 @@ Alle übrigen Crates aus dem Evaluationskatalog werden **nicht** als Runtime-Dep
 | Transport | `rustls` | TLS wird vom Host bereitgestellt; kein Connector baut eigene TLS-Verbindungen auf. |
 | FFI | `bindgen`, `cbindgen`, `libloading`, `static_assertions`, `trybuild` | Manuelle FFI-Bindings in `modsecurity-rs` bevorzugt; Build-Zeit-Linking mit `rpath` reicht. |
 | Framework | `serde`, `serde_json`, `toml`, `schemars`, `jsonschema`, `clap`, `tracing-subscriber`, `metrics`, `metrics-exporter-prometheus`, `arc-swap` | Kein funktionaler Nutzen bei bestehendem Code (eigener JSONL-Writer, manuelles Config-Parsing, `log` für Logging, Audit-Events als Metriken, keine CLI, Config einmalig geladen). |
+| Apache | `apache-rs`, `apr`, `apr-sys`, `misc-conf` | Keine crate bietet ein natives Apache-Modul (cdylib). `apache-rs` vernachlässigt (letzte Aktivität 2024). `apr`/`apr-sys` aktiv aber rohe FFI-Bindings ohne cdylib. `misc-conf` vernachlässigt. |
+| HAProxy | `haproxy-brotli`, `haproxy-geoip2`, `mlua`, `ppp` | Kein zusätzlicher Nutzen gegenüber den bereits ausgewählten Crates (`proxy-header`, `spop`, `haproxy-api`, `haproxy-spoa-hub-plugin-api`). |
+| Traefik/Envoy | `http-wasm-guest`, `proxy-wasm`, `envoy-sdk` | Kein zwingender Bedarf. `http-wasm-guest` aktiv aber nicht erforderlich für aktuelle Architektur. |
+| Lighttpd/Infra | `bindgen`, `pingora-proxy`, `modsecurity`, `modsecurity-sys`, `libmodsecurity3-rs` | Kein Mehrwert gegenüber bestehenden Lösungen (`rustix` für POSIX, eigene FFI-Bindings in `modsecurity-rs`). |
 
 **QA-Crates für CI hinzufügen** (nur CI, keine Runtime-Abhängigkeit):
 - `cargo-audit`: Sicherheits-Scan von Abhängigkeiten (CI)
