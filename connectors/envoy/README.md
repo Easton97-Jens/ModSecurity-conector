@@ -27,7 +27,7 @@ expose upstream response headers or response bodies, so the direct protocol is
 not a P3/P4-capable host adapter.
 
 The named `envoy-ext-authz` logical connector therefore requires the private
-MRC1 response companion described in the [canonical Envoy guide](../../docs/connectors/envoy.md).
+MRC1 response companion described in the canonical Envoy guide.
 It retains the same live Common/native transaction from completed P2 to P3/P4
 rather than reconstructing a request snapshot. The response observer is
 mandatory: omitting it is a configuration error, and observer or correlation
@@ -71,7 +71,7 @@ The runtime config materializer accepts `ENVOY_EXT_PROC_PHASE4_MODE` as
 
 The exact ext_proc API boundary, opt-in client-cancel observation, and
 non-promotion conditions are documented in the
-[canonical Envoy guide](../../docs/connectors/envoy.md).
+canonical Envoy guide.
 
 ## Downstream H1/H2 profiles
 
@@ -285,7 +285,7 @@ remain active in every mode. A buffered sidecar may therefore still reject a
 response that cannot fit its bounded host storage; that is host capacity, not
 WAF inspection policy.
 
-See [the cross-connector response-limit ownership contract](../../docs/phase4-mode-budget.md)
+See the cross-connector response-limit ownership contract
 for the exact scope, compatibility boundary and validation limitations.
 
 ## Native body policy and remaining host limits

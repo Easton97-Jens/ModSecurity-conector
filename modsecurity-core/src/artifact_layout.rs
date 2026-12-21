@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/artifact_layout.c` and `common/src/artifacts.c` with
 //! their headers.
 //!

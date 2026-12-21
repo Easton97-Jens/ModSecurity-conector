@@ -89,7 +89,7 @@ Response-Kopie. Unabhängige Header-/Ereignis-, Chunk-/Frame-, Speicher-,
 Disk-Zulassungs- und Timeoutkontrollen bleiben aktiv; Bodybytes erscheinen nie
 in Event-JSONL. Natives Reject erhält tatsächlichen Status und typisierte
 Ursache `body_limit`; ein technischer Ressourcenfehler bleibt ein eigener Fehler.
-Siehe den [Vertrag zur Body-Limit-Eigentümerschaft](../../../docs/phase4-mode-budget.de.md).
+Siehe den Vertrag zur Body-Limit-Eigentümerschaft.
 
 ## Fehler- und Cleanup-Semantik
 

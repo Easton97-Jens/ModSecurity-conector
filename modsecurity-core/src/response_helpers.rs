@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/response_helpers.c` and its header.
 //!
 //! Response validation and header lookups on a borrowed [`Response`]. The C

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/response_mapper_contract.c` and its header.
 //!
 //! A response mapper declares which response fields it fills

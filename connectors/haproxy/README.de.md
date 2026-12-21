@@ -46,7 +46,7 @@ für Durchsetzung, strikten Abbruch oder vollständige `RESPONSE_BODY`-Unterstü
 
 ## Globaler Vertrag
 
-Siehe den kanonischen [Connector-Vertrag](../../docs/connectors/README.de.md)
+Siehe den kanonischen Connector-Vertrag
 und den [Test-/Evidence-Guide](../../docs/testing-and-evidence.de.md).
 
 Gemeinsam genutzte konnektorneutrale Datenformen, die vom Starter verwendet werden:
@@ -101,7 +101,7 @@ abgeschnitten.
 ## Build-Starter
 
 Für die vollständige Repository-gestützte HAProxy-Kompilierung und lokale Verifizierung
-Flow finden Sie im Root-Leitfaden: [`docs/build/compilers/haproxy.de.md`](../../docs/build/compilers/haproxy.de.md).
+Flow finden Sie im Root-Leitfaden: `docs/build/compilers/haproxy.de.md`.
 Die folgenden Connector-lokalen Hinweise beschreiben nur den Status und den Zielbereich.
 
 Unterstützte lokale Build-Ziele:
@@ -394,7 +394,7 @@ jedem Modus aktiv. Ein puffernder Sidecar darf deshalb weiterhin eine Response
 ablehnen, die nicht in seinen begrenzten Host-Speicher passt; das ist
 Host-Kapazität und keine WAF-Inspection-Policy.
 
-Der [connectorübergreifende Vertrag zur Eigentümerschaft von Response-Limits](../../docs/phase4-mode-budget.de.md)
+Der connectorübergreifende Vertrag zur Eigentümerschaft von Response-Limits
 beschreibt den genauen Geltungsbereich, die Kompatibilitätsgrenze und die
 Grenzen der Validierung.
 

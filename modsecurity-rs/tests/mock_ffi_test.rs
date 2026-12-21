@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Mock-backend tests (`mock` feature).
 //!
 //! These tests exercise the safe wrapper against the pure-Rust mock backend,
@@ -108,9 +109,15 @@ fn simulated_process_partial_limit_is_not_an_error() {
         txn.append_request_body(b"abc").expect("append"),
         BodyAppend::Accepted
     );
+    assert_eq!(txn.request_body_length(), 3);
     assert_eq!(
         txn.append_request_body(b"defgh").expect("append"),
         BodyAppend::LimitReachedProcessPartial
+    );
+    assert_eq!(
+        txn.request_body_length(),
+        4,
+        "the mock keeps the body up to the limit"
     );
 }
 

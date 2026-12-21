@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Internal helpers that reproduce C buffer semantics for ported writers.
 //!
 //! Not a port of a C module: these model `snprintf` into a caller buffer and

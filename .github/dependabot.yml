@@ -9,12 +9,9 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
-  - package-ecosystem: "gomod"
-    directories:
-      - "/connectors/envoy/ext_proc"
-      - "/connectors/traefik/composite_middleware"
-      - "/connectors/traefik/native_middleware"
-      - "/connectors/traefik/response_observer"
+  - package-ecosystem: "cargo"
+    # One workspace manifest and lock file at the repository root.
+    directory: "/"
     schedule:
       interval: "weekly"
     cooldown:

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/blocking.c` and its header.
 //!
 //! Block actions and the blocking policy built from an action and a

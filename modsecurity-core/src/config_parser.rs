@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/config_parser.c` and its header.
 //!
 //! Fail-closed parsers for connector configuration values, C semantics

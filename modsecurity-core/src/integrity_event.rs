@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/integrity_event.c` and
 //! `common/include/msconnector/integrity_event.h`.
 //!

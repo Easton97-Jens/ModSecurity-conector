@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/event.c` and `common/include/msconnector/event.h`.
 //!
 //! The connector-neutral event model for metadata-only log records, the

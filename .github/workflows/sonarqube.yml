@@ -91,12 +91,6 @@ jobs:
           export PIP_REQUIRE_VIRTUALENV=true
           python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --build-root "$RUNNER_TEMP"
           "$RUNNER_TEMP/sonar-python/bin/python" modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/analysis/check-sonar-scope.py
-      - name: Set up canonical Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: .go-version
-          check-latest: false
-          cache: false
       - name: Install existing native header prerequisites
         shell: bash
         run: |

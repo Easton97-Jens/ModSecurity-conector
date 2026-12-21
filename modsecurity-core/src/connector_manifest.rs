@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/connector_manifest.c` and
 //! `common/include/msconnector/connector_manifest.h`.
 //!

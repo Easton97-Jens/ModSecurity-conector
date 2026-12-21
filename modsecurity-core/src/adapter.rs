@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/adapter.c`, `common/include/msconnector/adapter.h`
 //! and `common/include/msconnector/transaction.h`.
 //!

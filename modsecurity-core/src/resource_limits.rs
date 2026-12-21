@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/resource_limits.c` and its header.
 //!
 //! Per-connector resource limits. The defaults are the [`crate::limits`]

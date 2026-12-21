@@ -2,13 +2,22 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
+**Status:** Vorlage für die Rust-Neuschreibung. Diese Connectoren bauen nicht
+mehr: Der Großteil der Common-C-Bibliothek, gegen die sie kompiliert wurden,
+ist nach `modsecurity-core` portiert und entfernt, zusammen mit den
+Connector-Guides in `docs/connectors/`. Links auf entfernte Dokumente bleiben
+als reiner Text erhalten; die Dokumente liegen in der Git-Historie (letzter
+vollständiger C-Stand `f6804b6f`). Die Rust-Crates liegen unter
+[`modsecurity-connectors/`](../modsecurity-connectors). Der Rest dieser Seite
+beschreibt das Layout aus der C-Zeit.
+
 ## Zweck und Evidence-Grenze
 
 Dieses Verzeichnis enthält die repository-eigenen Integrationsschichten für
 Apache, NGINX, HAProxy, Envoy, Traefik und lighttpd. Jeder Connector-Baum
 verbindet host-spezifischen Code, Metadaten, Harness-Wiring und lokale
 Design-Notizen mit den connector-neutralen Schnittstellen in
-[Common](../common/README.de.md).
+Common.
 
 Die Bäume beschreiben Implementierung und deklarierte Capabilities; sie
 ersetzen keinen Lauf. Aktuelle Ergebnisse der ausgewählten HTTP/1.1-Kernroute
@@ -27,7 +36,7 @@ HTTP/2-/HTTP/3-Verifikation noch Strict-Verifikation für alle Connectoren ab.
 | `<connector>/harness/` | Connector-lokales Start- und Beobachtungs-Wiring | Der Harness zusammen mit dem aufrufenden Root-Target definiert den ausführbaren Integrationsvertrag. |
 | `<connector>/capabilities.json` und `metadata.*` | Deklarierte Capability und Connector-Metadaten | Diese maschinenlesbaren Dateien sind maßgebliche Deklarationen, aber keine Promotion-Evidence. |
 | `<connector>/ORIGIN.md` und `SOURCE_MAP.json` | Herkunft, Lizenz und Import-Provenance | Bei jeder Änderung importierten oder abgeleiteten Materials aktualisieren. |
-| `<connector>/README.*`, `ORIGIN.md` und `TODO.md` | Code-nahe Source-, Provenance- und Arbeitsverfolgungsnotizen | Leserorientierte Architektur-, Konfigurations-, Lifecycle-, Einschränkungs- und Validierungs-Guides in [docs/connectors](../docs/connectors/README.de.md) halten. |
+| `<connector>/README.*`, `ORIGIN.md` und `TODO.md` | Code-nahe Source-, Provenance- und Arbeitsverfolgungsnotizen | Leserorientierte Architektur-, Konfigurations-, Lifecycle-, Einschränkungs- und Validierungs-Guides in docs/connectors halten. |
 
 Das Root-[Makefile](../Makefile) ist maßgeblich für Target-Namen und Defaults.
 Das Framework-Submodule besitzt den wiederverwendbaren Case-Katalog und die
@@ -56,7 +65,7 @@ Server-/Proxy-SDK-Code gehört nicht nach `common/`.
 
 Die folgenden Werte sind Eingaben für Root-Targets, keine Werte, die eine
 Connector-Source-Datei stillschweigend liest. Die vollständige Vereinbarung
-steht in der zentralen [Variablen- und Platzhalterreferenz](../docs/reference/variables.de.md)
+steht in der zentralen Variablen- und Platzhalterreferenz
 und im [Glossar](../docs/reference/glossary.de.md).
 
 | Name | Lokale Bedeutung | Pflicht, Format und Beispiel |

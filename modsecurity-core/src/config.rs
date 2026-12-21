@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/config.c` and `common/include/msconnector/config.h`.
 //!
 //! Connector-neutral configuration: borrowed strings (the configuration owns

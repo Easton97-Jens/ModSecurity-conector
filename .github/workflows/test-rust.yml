@@ -1,0 +1,86 @@
+name: test-rust
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: test-rust-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # libModSecurity release the Rust FFI requires (modsecurity-rs refuses older headers).
+  LIBMODSECURITY_VERSION: 3.0.18
+  LIBMODSECURITY_SHA256: 971e764a456c5b8da431026cfc7bd879d972e25d446e199920722433bdf3f920
+  CARGO_TERM_COLOR: never
+
+jobs:
+  rust:
+    name: rust (${{ matrix.toolchain }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # msrv: the channel pinned in rust-toolchain.toml; stable: latest release.
+        toolchain: [msrv, stable]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install libModSecurity build prerequisites
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes \
+            build-essential pkg-config libpcre2-dev libyajl-dev libxml2-dev \
+            libcurl4-openssl-dev libmaxminddb-dev libfuzzy-dev
+
+      - name: Build the pinned libModSecurity release
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/libmodsecurity"
+          mkdir -p "$root/src"
+          archive="$root/modsecurity-v${LIBMODSECURITY_VERSION}.tar.gz"
+          curl --fail --location --proto '=https' --tlsv1.2 --silent --show-error \
+            --output "$archive" \
+            "https://github.com/owasp-modsecurity/ModSecurity/releases/download/v${LIBMODSECURITY_VERSION}/modsecurity-v${LIBMODSECURITY_VERSION}.tar.gz"
+          printf '%s  %s\n' "$LIBMODSECURITY_SHA256" "$archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$root/src"
+          cd "$root/src/modsecurity-v${LIBMODSECURITY_VERSION}"
+          ./configure --prefix="$root/prefix" --disable-doxygen-doc --disable-examples --without-lua
+          make -j"$(nproc)"
+          make install
+          {
+            echo "MODSECURITY_INCLUDE_DIR=$root/prefix/include"
+            echo "MODSECURITY_LIB_DIR=$root/prefix/lib"
+            echo "LD_LIBRARY_PATH=$root/prefix/lib"
+          } >> "$GITHUB_ENV"
+
+      - name: Select the Rust toolchain
+        env:
+          TOOLCHAIN: ${{ matrix.toolchain }}
+        run: |
+          set -eu
+          if [ "$TOOLCHAIN" = stable ]; then
+            rustup toolchain install stable --profile minimal --component clippy,rustfmt
+            echo "RUSTUP_TOOLCHAIN=stable" >> "$GITHUB_ENV"
+          else
+            # Installs the channel and components pinned in rust-toolchain.toml.
+            rustup toolchain install
+          fi
+          cargo --version
+          rustc --version
+
+      - name: Check and test the Rust workspace
+        env:
+          CLIPPY: require
+          OUTPUT_ROOT: ${{ runner.temp }}
+        run: make test-rust

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/build_contract.c` and its header.
 //!
 //! The standard `make` targets every connector build exposes, in C table

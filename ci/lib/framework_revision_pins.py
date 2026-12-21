@@ -17,7 +17,6 @@ FRAMEWORK_PATH = "modules/ModSecurity-test-Framework"
 MRTS_PATH = "tools/MRTS"
 HEX40 = re.compile(r"[0-9a-f]{40}", re.ASCII)
 PYTHON_VERSION = re.compile(r"3\.15\.(?:0|[1-9]\d*)", re.ASCII)
-GO_VERSION = re.compile(r"[1-9]\d*\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)", re.ASCII)
 
 
 class FrameworkRevisionPinsError(ValueError):
@@ -54,9 +53,9 @@ def parse_framework_revision_pins(data: bytes) -> dict[str, int | str]:
     except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise FrameworkRevisionPinsError("revision lock is not valid UTF-8 JSON") from exc
     if not isinstance(value, dict) or set(value) != {
-        "schema_version", "framework_sha", "mrts_sha", "python_version", "go_version",
+        "schema_version", "framework_sha", "mrts_sha", "python_version",
     }:
-        raise FrameworkRevisionPinsError("project version lock must contain exactly the five approved keys")
+        raise FrameworkRevisionPinsError("project version lock must contain exactly the four approved keys")
     if type(value["schema_version"]) is not int or value["schema_version"] != 1:
         raise FrameworkRevisionPinsError("revision-lock schema_version must be integer 1")
     return {
@@ -64,7 +63,6 @@ def parse_framework_revision_pins(data: bytes) -> dict[str, int | str]:
         "framework_sha": _sha(value["framework_sha"], "framework_sha"),
         "mrts_sha": _sha(value["mrts_sha"], "mrts_sha"),
         "python_version": _version(value["python_version"], "python_version", PYTHON_VERSION),
-        "go_version": _version(value["go_version"], "go_version", GO_VERSION),
     }
 
 

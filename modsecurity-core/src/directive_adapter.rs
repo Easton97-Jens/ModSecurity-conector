@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/directive_adapter.c` and
 //! `common/include/msconnector/directive_adapter.h`.
 //!

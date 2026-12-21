@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/error.c` and `common/include/msconnector/error.h`.
 //!
 //! The error-code table, name/default-message lookups, status mapping, HTTP

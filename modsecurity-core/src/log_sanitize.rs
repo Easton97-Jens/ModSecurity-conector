@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/log_sanitize.c` and
 //! `common/include/msconnector/log_sanitize.h`.
 //!

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/crs.c` and its header.
 //!
 //! Neutral CRS/ruleset setup convention. Validation only checks

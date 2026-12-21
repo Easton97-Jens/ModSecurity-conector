@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Pure-Rust mock backend (`mock` feature).
 //!
 //! This module mirrors the libModSecurity v3.0.18 C-call surface of the

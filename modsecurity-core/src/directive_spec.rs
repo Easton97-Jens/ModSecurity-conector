@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/directive_spec.c` and its header.
 //!
 //! Global semantic directive catalog: a static 10-entry table in C order.

@@ -272,12 +272,13 @@ func (transaction *unixSocketTransaction) CloseChecked(ctx context.Context, summ
 	connection := transaction.connection
 	var closeErr error
 	if transaction.begun && (!summary.ResponseIncomplete || transaction.strictAbortAcknowledged) {
-		if transaction.strictAbortAcknowledged {
+		if transaction.strictAbortAcknowledged || (summary.RequestEOS && summary.ResponseEOS && !summary.ResponseIncomplete) {
 			if ctx == nil {
 				ctx = context.Background()
 			}
-			// The HTTP connection is already closed: retain request values while
-			// detaching cancellation, then bound FINISH/DESTROY independently.
+			// Acknowledged strict aborts and complete responses can outlive
+			// the client context. Finalize only those known outcomes under
+			// a fresh deadline; incomplete responses still skip FINISH.
 			var cancel context.CancelFunc
 			ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), transaction.timeout)
 			defer cancel()

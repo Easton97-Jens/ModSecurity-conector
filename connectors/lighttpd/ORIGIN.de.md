@@ -40,7 +40,7 @@ hochgestuft.
 
 Der eingecheckte Connector-Quellcode kopiert weder lighttpd-
 Implementierungscode noch Header. Öffentliche Host-API- und Build-Grenzen sind
-im [kanonischen lighttpd-Leitfaden](../../docs/connectors/lighttpd.de.md)
+im kanonischen lighttpd-Leitfaden
 zusammengefasst. Jeder künftige Source-Import muss diese Datei,
 `SOURCE_MAP.json` und die repositoryweite Attribution aktualisieren, bevor ein
 weitergehender Claim erhoben wird.

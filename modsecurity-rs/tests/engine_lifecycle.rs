@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Engine-backend tests (`engine` feature) against libModSecurity >= 3.0.18.
 //!
 //! They pin, against the real library:
@@ -220,9 +221,33 @@ fn request_body_limit_with_process_partial_is_not_an_error() {
             .expect("append is not an error"),
         BodyAppend::LimitReachedProcessPartial
     );
+    assert_eq!(
+        txn.request_body_length(),
+        16,
+        "ProcessPartial keeps the body up to the limit"
+    );
     txn.process_request_body()
         .expect("partial body is processed");
     assert!(!txn.intervention().disruptive);
+}
+
+#[test]
+fn request_body_length_counts_the_accepted_bytes() {
+    let engine = Engine::new().expect("engine init");
+    let rules = body_limit_rules("ProcessPartial");
+    let mut txn = Transaction::new(&engine, &rules).expect("transaction");
+    start(&mut txn, "POST", "/upload");
+
+    assert_eq!(txn.request_body_length(), 0);
+    assert_eq!(
+        txn.append_request_body(b"abc").expect("append"),
+        BodyAppend::Accepted
+    );
+    assert_eq!(
+        txn.append_request_body(b"defg").expect("append"),
+        BodyAppend::Accepted
+    );
+    assert_eq!(txn.request_body_length(), 7);
 }
 
 #[test]

@@ -1,6 +1,11 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Service-level tests for the ext_proc connector skeleton (SDK-free).
 //!
 //! Headers are built in Envoy's wire form: values travel in `raw_value`.
+
+#![forbid(unsafe_code)]
+
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use envoy_types::pb::envoy::config::core::v3::{HeaderMap, HeaderValue};
 use envoy_types::pb::envoy::service::ext_proc::v3::{
@@ -160,14 +165,31 @@ fn immediate_response_sets_content_type_through_raw_value() {
 }
 
 #[test]
-fn observability_mode_gets_no_answer() {
+fn observability_mode_inspects_headers_without_answering() {
+    #[derive(Default)]
+    struct ObservedInspector(AtomicUsize);
+
+    impl RequestInspector for ObservedInspector {
+        fn inspect_request_headers(&self, headers: &HeaderMap) -> Outcome {
+            assert_eq!(headers.headers[0].raw_value, b"example.com");
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Outcome::Block { status: 403 }
+        }
+
+        fn transaction_id(&self, _headers: &HeaderMap) -> Option<String> {
+            None
+        }
+    }
+
+    let inspector = ObservedInspector::default();
     let mut request = request_headers(&[("host", "example.com")]);
     request.observability_mode = true;
     let mut state = StreamState::default();
     assert_eq!(
-        handle_processing_request(&BlockInspector(403), &mut state, &request),
+        handle_processing_request(&inspector, &mut state, &request),
         Reply::Silent
     );
+    assert_eq!(inspector.0.load(Ordering::Relaxed), 1);
 }
 
 #[test]

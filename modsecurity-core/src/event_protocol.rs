@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/include/msconnector/event_protocol.h` (header-only; the
 //! C functions are `static inline`).
 //!

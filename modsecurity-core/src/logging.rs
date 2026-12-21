@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/include/msconnector/logging.h` (header-only).
 //!
 //! A connector-neutral log record and a logger that forwards it to the host.

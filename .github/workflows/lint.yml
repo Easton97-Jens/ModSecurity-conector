@@ -44,63 +44,16 @@ jobs:
         uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3
         with:
           framework-revision: 1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3
-      - name: Install hash-locked CI test dependency
-        run: |
-          python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache
-      - name: Install selected Apache native lifecycle prerequisites
+      - name: Check required documentation
         run: |
           set -eu
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes build-essential apache2-dev libmodsecurity-dev
-      - name: Initialize runner temp paths
-        run: |
-          set -eu
-          verified_root="$RUNNER_TEMP/ModSecurity-conector-verified"
-          {
-            echo "VERIFIED_RUN_ROOT=$verified_root"
-            echo "XDG_STATE_HOME=$RUNNER_TEMP/state"
-            echo "SOURCE_ROOT=$verified_root/src"
-            echo "BUILD_ROOT=$verified_root/build"
-            echo "TMP_ROOT=$verified_root/tmp"
-            echo "LOG_ROOT=$verified_root/logs"
-            echo "CONNECTOR_COMPONENT_CACHE=$verified_root/component-cache"
-            echo "NGINX_HARNESS_PARENT=$verified_root/nginx-harness"
-          } >> "$GITHUB_ENV"
-      - name: Check common boundary and docs
-        run: |
-          set -eu
-          if grep -RInE 'apache|nginx|haproxy|envoy|lighttpd|traefik' common/include common/src; then
-            echo "common/include and common/src must remain connector-neutral"
-            exit 1
-          fi
           test -f README.md
-          test -f docs/architecture.md
-          test -f modules/ModSecurity-test-Framework/docs/connector-integration.md
-          test -f modules/ModSecurity-test-Framework/docs/testing-and-evidence.md
-          test -f docs/operations-and-security.md
           test -f docs/README.md
-          test -f docs/connectors/README.md
+          test -f docs/architecture.md
           test -f docs/testing-and-evidence.md
+          test -f Cargo.toml
       - name: Check bilingual documentation
         run: python -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/documentation/check-bilingual-docs.py
-      - name: Validate the global expanded inventory before any selected test
-        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --check
-      - name: Execute selected inventory, coverage, supply-chain and Common controls
-        if: ${{ !cancelled() }}
-        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --group inventory --group supply-chain --group common --group protocol
-      - name: Verify generated configuration references
-        if: ${{ !cancelled() }}
-        run: python -P ci/tools/generate-connector-config-reference.py --check
-      - name: Verify configuration reference semantics
-        if: ${{ !cancelled() }}
-        run: python -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/documentation/check-connector-config-reference.py
       - name: Check SPDX license headers of Parent sources
         if: ${{ !cancelled() }}
         run: python -P ci/tools/spdx-headers.py --check
-      - name: Check readiness evidence is bound to the product sources
-        if: ${{ !cancelled() }}
-        run: python -P ci/tools/check-readiness-evidence.py
-      - name: Run lightweight lint
-        run: |
-          make setup-dev
-          make lint

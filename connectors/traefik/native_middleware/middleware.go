@@ -608,7 +608,12 @@ func (middleware *Middleware) ServeHTTP(writer http.ResponseWriter, request *htt
 	defer response.confirmStrictH1Abort()
 	originalBody := request.Body
 	if originalBody != nil {
-		inspectingBody := &inspectingRequestBody{request: request, source: originalBody, state: state}
+		inspectingBody := &inspectingRequestBody{
+			request:   request,
+			source:    originalBody,
+			state:     state,
+			remaining: request.ContentLength,
+		}
 		state.requestBody = inspectingBody
 		request.Body = inspectingBody
 		defer func() { request.Body = originalBody }()
@@ -1033,6 +1038,7 @@ type inspectingRequestBody struct {
 	request   *http.Request
 	source    io.ReadCloser
 	state     *streamState
+	remaining int64
 	closeOnce sync.Once
 	closeErr  error
 }
@@ -1049,6 +1055,13 @@ func (body *inspectingRequestBody) Read(buffer []byte) (int, error) {
 	count, readErr := body.readWithIdleTimeout(buffer)
 	if count > 0 {
 		end := errors.Is(readErr, io.EOF)
+		// HTTP/2 can return the final bytes separately from EOF. For a
+		// validated fixed-length request, send EOS before releasing those
+		// bytes to the upstream so its body cannot complete after a P2 deny.
+		if body.remaining > 0 {
+			body.remaining -= int64(count)
+			end = end || (body.remaining == 0 && readErr == nil)
+		}
 		if err := body.state.processRequestBody(body.request.Context(), buffer[:count], end); err != nil {
 			return 0, err
 		}
@@ -1663,7 +1676,12 @@ func (writer *responseWriter) finish() {
 		return
 	}
 
-	_, err := writer.state.processResponseBody(writer.requestContext(), nil, true, false)
+	// The handler has returned with a complete response. A peer can close
+	// immediately after reading the last byte, so retain the request values
+	// while the engine records the response EOS under its own I/O deadline.
+	finishContext, cancel := context.WithTimeout(context.WithoutCancel(writer.requestContext()), udsDefaultTimeout)
+	defer cancel()
+	_, err := writer.state.processResponseBody(finishContext, nil, true, false)
 	if err != nil {
 		// Stop the host handler without inventing a replacement status or an
 		// observed transport outcome. net/http owns the abort/reset behavior.

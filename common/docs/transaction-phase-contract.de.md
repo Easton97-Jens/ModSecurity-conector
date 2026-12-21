@@ -122,7 +122,7 @@ Common-Runtime-Schlüssel <code>response_companion_pending_limit</code> und
 <code>response_companion_total_limit</code> wählen andere Limits mit
 1 &lt;= pending &lt;= total &lt;= 1024; <code>response_companion_ttl</code>
 wählt die Lebensdauer der Capability zwischen 1000 und 600000 ms (Standard
-30000). Siehe [Common-Connector-Konfiguration](../../examples/common/common-connector-configuration.de.md).
+30000).
 Ein erfolgreiches <code>CLAIM</code> überträgt die
 Ownership atomar an die aktive Session und gibt ihre ausstehende Reservierung
 sofort frei. Die lebende Transaktion behält eine stabile Adresse in einem
@@ -276,9 +276,9 @@ Sie erzeugt keine P3/P4. Abgebrochene, abgelehnte und technisch fehlgeschlagene
 terminale Transaktionen behalten ihre Ursache und dieselbe Cleanup-Ownership.
 Das allgemeine `finish` verlangt weiterhin alle vier Phasen (Maske `15`).
 Dieser begrenzte Autorisierungsvertrag qualifiziert weder einen
-Response-Companion noch einen unbegrenzten Requeststream. Nutzer müssen mit
-passenden [Common-/Runtime-Headern](../README.de.md#response-beobachtungen-und-regelmetadaten)
-neu bauen.
+Response-Companion noch einen unbegrenzten Requeststream. Der Rust-Port dieser
+Operation ist `transaction_contract::Contract::finish_request_authorization`
+in [`modsecurity-core`](../../modsecurity-core).
 
 ## Einheitliche Entscheidungen
 
@@ -460,6 +460,6 @@ Unit-/Komponentenchecks.
 
 - [Gemeinsames Design](design.de.md)
 - [Architektur](../../docs/architecture.de.md)
-- [Envoy-Connectorleitfaden](../../docs/connectors/envoy.de.md)
-- [Traefik-Connectorleitfaden](../../docs/connectors/traefik.de.md)
-- [lighttpd-Connectorleitfaden](../../docs/connectors/lighttpd.de.md)
+- Envoy-Connector-Vorlage: [`connectors/envoy`](../../connectors/envoy/README.de.md)
+- Traefik-Connector-Vorlage: [`connectors/traefik`](../../connectors/traefik/README.de.md)
+- lighttpd-Connector-Vorlage: [`connectors/lighttpd`](../../connectors/lighttpd/README.de.md)

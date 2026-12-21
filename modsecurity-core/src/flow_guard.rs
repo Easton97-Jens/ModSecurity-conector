@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/flow_guard.c` and
 //! `common/include/msconnector/flow_guard.h`.
 //!

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/decision.c`, `common/include/msconnector/decision.h`
 //! and the decision constructors of `common/src/transaction.c`.
 //!
@@ -361,6 +362,107 @@ impl Default for Decision<'_> {
     }
 }
 
+/// A [`Decision`] that owns its strings.
+///
+/// C points the strings of a native decision into buffers of the native
+/// transaction (`msconnector_native_transaction.rule_id`, `reason`,
+/// `redirect_url`) that stay valid until the next call on it. A borrowed
+/// [`Decision`] cannot cross the [`crate::modsecurity_engine::Ops`]
+/// boundary that way, so native engines fill this owned copy and the
+/// runtime hands it to the host; [`OwnedDecision::view`] lends it out as a
+/// [`Decision`] again. No C counterpart.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnedDecision {
+    kind: DecisionKind,
+    status: Status,
+    phase: Phase,
+    http_status: i32,
+    redirect_url: Option<String>,
+    rule_id: Option<String>,
+    reason: Option<String>,
+    log_message: Option<String>,
+    disruptive: i32,
+    body_limit: i32,
+    late_intervention: i32,
+    intervention_disruptive: i32,
+    intervention_status: i32,
+    intervention_redirect_url: Option<String>,
+    intervention_log_message: Option<String>,
+}
+
+impl OwnedDecision {
+    /// The owned [`Decision::new`] (allow).
+    #[must_use]
+    pub fn new() -> Self {
+        Self::from_decision(&Decision::new())
+    }
+
+    /// An owned copy of `decision`.
+    #[must_use]
+    pub fn from_decision(decision: &Decision<'_>) -> Self {
+        Self {
+            kind: decision.kind,
+            status: decision.status,
+            phase: decision.phase,
+            http_status: decision.http_status,
+            redirect_url: decision.redirect_url.map(str::to_owned),
+            rule_id: decision.rule_id.map(str::to_owned),
+            reason: decision.reason.map(str::to_owned),
+            log_message: decision.log_message.map(str::to_owned),
+            disruptive: decision.disruptive,
+            body_limit: decision.body_limit,
+            late_intervention: decision.late_intervention,
+            intervention_disruptive: decision.intervention.disruptive,
+            intervention_status: decision.intervention.status,
+            intervention_redirect_url: decision.intervention.redirect_url.map(str::to_owned),
+            intervention_log_message: decision.intervention.log_message.map(str::to_owned),
+        }
+    }
+
+    /// The decision, its strings borrowed from this copy.
+    #[must_use]
+    pub fn view(&self) -> Decision<'_> {
+        Decision {
+            kind: self.kind,
+            status: self.status,
+            phase: self.phase,
+            http_status: self.http_status,
+            redirect_url: self.redirect_url.as_deref(),
+            rule_id: self.rule_id.as_deref(),
+            reason: self.reason.as_deref(),
+            log_message: self.log_message.as_deref(),
+            disruptive: self.disruptive,
+            body_limit: self.body_limit,
+            late_intervention: self.late_intervention,
+            intervention: Intervention {
+                disruptive: self.intervention_disruptive,
+                status: self.intervention_status,
+                redirect_url: self.intervention_redirect_url.as_deref(),
+                log_message: self.intervention_log_message.as_deref(),
+            },
+        }
+    }
+}
+
+impl Default for OwnedDecision {
+    /// Same as [`OwnedDecision::new`].
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl From<&Decision<'_>> for OwnedDecision {
+    fn from(decision: &Decision<'_>) -> Self {
+        Self::from_decision(decision)
+    }
+}
+
+impl From<Decision<'_>> for OwnedDecision {
+    fn from(decision: Decision<'_>) -> Self {
+        Self::from_decision(&decision)
+    }
+}
+
 /// `msconnector_decision_kind_name`.
 #[must_use]
 pub const fn kind_name(kind: DecisionKind) -> &'static str {
@@ -571,6 +673,23 @@ mod tests {
         assert_eq!(Decision::default(), d);
         assert!(is_allow(Some(&d)));
         assert!(!is_disruptive(Some(&d)));
+    }
+
+    #[test]
+    fn owned_decision_round_trips() {
+        assert_eq!(OwnedDecision::new().view(), Decision::new());
+        assert_eq!(OwnedDecision::default(), OwnedDecision::new());
+        let redirect = Decision {
+            phase: Phase::RequestHeaders,
+            log_message: Some("log"),
+            late_intervention: 1,
+            ..Decision::redirect(301, Some("/x"), Some("942100"), Some("sqli"))
+        };
+        let owned = OwnedDecision::from(&redirect);
+        assert_eq!(owned.view(), redirect);
+        let limit = Decision::request_body_limit(413, Some("limit"));
+        assert_eq!(OwnedDecision::from_decision(&limit).view(), limit);
+        assert!(is_body_limit(Some(&OwnedDecision::from(&limit).view())));
     }
 
     #[test]

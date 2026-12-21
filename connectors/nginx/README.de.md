@@ -127,7 +127,7 @@ H3-Metadaten sind `3.0`.
 Status: `implemented_not_runtime_verified`. Die Aktualisierung vom
 2026-10-24 stellt Tests, Builds und H3-Verkehr auf Benutzerwunsch zurück;
 kein H1-/H2-/H3-Laufzeiterfolg wird behauptet. Siehe den
-[Protokoll-Workstream](../../docs/protocol-parity.de.md).
+Protokoll-Workstream.
 
 ## Selektive Upstream-Sicherheitsaufnahme
 
@@ -196,7 +196,7 @@ und in [`SOURCE_MAP.json`](SOURCE_MAP.json) aufgezeichnet:
 
 Die Aufnahme vom 2026-11-28 wurde mit run-privaten Vorher/Nachher-Prüfungen
 für H1 und H2/TLS verifiziert; HTTP/3 wurde nicht ausgeführt. Siehe
-[CR-20261128-nginx-upstream-access-and-response-headers](../../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.de.md).
+CR-20261128-nginx-upstream-access-and-response-headers.
 
 Die Aufnahme ändert nicht das dokumentierte Phase-4-Result-Modell: Ein Safe
 Late Result ist `log_only` mit unverändertem sichtbarem Status, während ein
@@ -654,7 +654,7 @@ Historisch generierte Beweise halten NGINX `partial` fest:
 
 ## Abdeckungs-/Laufzeit-Entscheidungsmatrix
 
-Siehe den [kanonischen NGINX-Guide](../../docs/connectors/nginx.de.md) für die
+Siehe den kanonischen NGINX-Guide für die
 Evidence-Grenze und die aktuelle Konfigurationsreferenz.
 
 NGINX bleibt derzeit `partial`: Der Standard-Smoke ist sauber, die
@@ -662,7 +662,7 @@ Force-all-Evidence zeichnet weiterhin FAIL- und NOT_EXECUTABLE-Zeilen auf,
 die generierte Abdeckungsberichterstattung bewirkt keine automatische
 Runtime-Hochstufung, und RESPONSE_BODY bleibt nicht hochgestuft.
 
-Siehe [Konfiguration](../../docs/configuration.de.md) für die aktuelle
+Siehe Konfiguration für die aktuelle
 Apache/NGINX-Direktivenmatrix.
 
 ## Allgemeiner SDK-Einführungsbereich
@@ -793,7 +793,7 @@ jedem Modus aktiv. Ein puffernder Sidecar darf deshalb weiterhin eine Response
 ablehnen, die nicht in seinen begrenzten Host-Speicher passt; das ist
 Host-Kapazität und keine WAF-Inspection-Policy.
 
-Der [connectorübergreifende Vertrag zur Eigentümerschaft von Response-Limits](../../docs/phase4-mode-budget.de.md)
+Der connectorübergreifende Vertrag zur Eigentümerschaft von Response-Limits
 beschreibt den genauen Geltungsbereich, die Kompatibilitätsgrenze und die
 Grenzen der Validierung.
 

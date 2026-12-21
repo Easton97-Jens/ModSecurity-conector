@@ -118,7 +118,7 @@ modified. HTTP/1.x keeps its existing behavior; H3 metadata is `3.0`.
 
 Status: `implemented_not_runtime_verified`. The 2026-10-24 update defers tests,
 builds, and H3 traffic at the user's request; no H1/H2/H3 runtime success is
-claimed. See the [protocol workstream](../../docs/protocol-parity.md).
+claimed. See the protocol workstream.
 
 ## Selective Upstream Security Intake
 
@@ -186,7 +186,7 @@ selective intake is recorded per file in [the origin map](ORIGIN.md) and
 
 The 2026-11-28 intake was verified with run-private before/after H1 and
 H2/TLS checks; HTTP/3 was not exercised. See
-[CR-20261128-nginx-upstream-access-and-response-headers](../../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.md).
+CR-20261128-nginx-upstream-access-and-response-headers.
 
 The intake does not change the documented Phase-4 result model: a Safe late
 result is `log_only` with the visible status unchanged, while a Strict late
@@ -608,14 +608,14 @@ Historical generated evidence keeps NGINX `partial`:
 
 ## Coverage / Runtime Decision Matrix
 
-See the [canonical NGINX guide](../../docs/connectors/nginx.md) for the
+See the canonical NGINX guide for the
 evidence boundary and current configuration reference.
 
 NGINX currently remains `partial`: default smoke is clean, force-all evidence
 still records FAIL and NOT_EXECUTABLE rows, generated coverage reporting is not
 automatic runtime promotion, and RESPONSE_BODY remains non-promoted.
 
-See [configuration](../../docs/configuration.md) for the current Apache/NGINX
+See configuration for the current Apache/NGINX
 directive matrix.
 
 ## Common SDK adoption scope
@@ -732,7 +732,7 @@ remain active in every mode. A buffered sidecar may therefore still reject a
 response that cannot fit its bounded host storage; that is host capacity, not
 WAF inspection policy.
 
-See [the cross-connector response-limit ownership contract](../../docs/phase4-mode-budget.md)
+See the cross-connector response-limit ownership contract
 for the exact scope, compatibility boundary and validation limitations.
 
 Request temp files are read from the validated host descriptor with one reusable 32768-byte scratch buffer. Each complete chunk reaches the engine; the scratch size does not limit total request size. Empty terminal and other special NGINX control buffers carry no body bytes and are skipped; the subsequent `msc_process_request_body` call is the native end-of-stream signal. Non-special memory buffers with an invalid range remain a technical error before the native body API. Append-time native Reject is retained through EOS, and append zero continues for native ProcessPartial.

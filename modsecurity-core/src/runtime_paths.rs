@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/runtime_paths.c` and
 //! `common/include/msconnector/runtime_paths.h`.
 //!

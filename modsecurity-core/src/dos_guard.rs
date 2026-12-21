@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/dos_guard.c` and `common/include/msconnector/dos_guard.h`.
 //!
 //! Size guards that run before a request, a response or an event JSON

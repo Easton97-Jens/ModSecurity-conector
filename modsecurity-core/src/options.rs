@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/include/msconnector/options.h` (header only, no `.c`).
 //!
 //! Option-name constants, the tri-state boolean and phase-4 mode enums, and

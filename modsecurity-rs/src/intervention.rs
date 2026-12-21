@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Owned representation of the libmodsecurity intervention.
 //!
 //! The C API reports an intervention through a caller-provided

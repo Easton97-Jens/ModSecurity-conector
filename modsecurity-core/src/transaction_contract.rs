@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/include/msconnector/transaction_contract.h` together with
 //! the name, routing and identifier helpers that C defines in
 //! `common/src/transaction_state.c`.
@@ -29,9 +30,7 @@
 //!
 //! Intended deviations from C (crate NUL policy, fail closed): a text value
 //! that contains a NUL byte is rejected (the call fails) instead of being
-//! cut at the NUL; a rule id with a NUL counts as missing. The fallback clock
-//! for a zero timestamp counts from its first use in the process instead of
-//! from boot ([`clock_now_ms`]).
+//! cut at the NUL; a rule id with a NUL counts as missing.
 //!
 //! The correlation registry ([`CorrelationRegistry`]) keeps C's fixed table
 //! and its semantics; the C spin lock becomes a [`Mutex`]. A registry id with
@@ -42,8 +41,7 @@
 //! [`crate::transaction_state`].
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::Instant;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::decision::{self, Decision};
 use crate::decision_action::DecisionAction;
@@ -476,17 +474,15 @@ pub fn decision_kind_from_engine(decision: Option<&Decision<'_>>) -> DecisionKin
 static CANONICAL_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 /// `contract_clock_now_ms`: the fallback clock for a zero timestamp,
-/// milliseconds on a monotonic clock, never `0`.
-///
-/// C reads `CLOCK_MONOTONIC` (time since boot); `std` only offers
-/// [`Instant`], so this clock counts from its first use in the process. It
-/// is monotonic and nonzero like C; Rust callers that pass explicit
-/// timestamps should take them from this function to share its time base.
+/// `CLOCK_MONOTONIC` in milliseconds ([`crate::os::monotonic_ms`]), never
+/// `0`: a failed read and a reading of `0` give `1`, as in C. Rust callers
+/// that pass explicit timestamps take them from this function to share its
+/// time base.
 #[must_use]
 pub fn clock_now_ms() -> u64 {
-    static ANCHOR: OnceLock<Instant> = OnceLock::new();
-    let elapsed = ANCHOR.get_or_init(Instant::now).elapsed().as_millis();
-    u64::try_from(elapsed).unwrap_or(u64::MAX).saturating_add(1)
+    crate::os::monotonic_ms()
+        .filter(|&now| now != 0)
+        .unwrap_or(1)
 }
 
 /// `text_is_empty`: missing, or the first byte is NUL (C's empty string).
@@ -2302,6 +2298,18 @@ mod tests {
         assert_eq!(contract.complete_phase(PHASE_P1, 1), Transition::Ok);
         assert!(contract.completed_at_ms >= contract.phase_started_at_ms);
         assert!(clock_now_ms() >= 1);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_fallback_clock_is_clock_monotonic() {
+        let before = crate::os::monotonic_ms().expect("CLOCK_MONOTONIC is readable");
+        let now = clock_now_ms();
+        let after = crate::os::monotonic_ms().expect("CLOCK_MONOTONIC is readable");
+        assert!(
+            before <= now && now <= after,
+            "{before} <= {now} <= {after}"
+        );
     }
 
     #[test]

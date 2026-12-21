@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0
 //! # modsecurity-core
 //!
 //! Rust port of the connector-neutral Common logic from `common/src` (C)
-//! and of the `std`-only parts of `common/runtime` ([`runtime`]),
+//! and of the ported parts of `common/runtime` ([`runtime`]),
 //! with behavior preservation as the porting contract. Each module cites its
 //! C origin and keeps the C semantics, including error-code tables, bounded
 //! buffers and fail-closed parsing.
 //!
-//! The engine binding lives in `modsecurity-rs`; this crate is pure logic
-//! with no native dependency, so every module is unit-testable on its own.
+//! The engine binding lives in `modsecurity-rs`; this crate links no native
+//! library, so every module is unit-testable on its own. The few POSIX
+//! calls that `std` lacks are confined to [`os`], which uses no `unsafe`.
 //!
 //! Port status is tracked in `RUST_MIGRATION_PLAN.local.md`.
 
@@ -56,6 +58,7 @@ pub mod native_result;
 pub mod options;
 pub mod origin;
 pub mod origin_governance;
+pub mod os;
 pub mod path_policy;
 pub mod phase;
 pub mod redaction;

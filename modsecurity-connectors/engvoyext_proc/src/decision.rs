@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Default [`RequestInspector`] for the ext_proc connector.
 //!
 //! Current behavior: the transaction id is resolved through the ported

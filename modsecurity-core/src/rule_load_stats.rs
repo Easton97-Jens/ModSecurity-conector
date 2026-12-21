@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/include/msconnector/rule_load_stats.h` (header-only
 //! struct and static inline helpers).
 //!

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/headers.c` and `common/include/msconnector/headers.h`.
 //!
 //! Connector-neutral header helpers. They do not allocate and never modify

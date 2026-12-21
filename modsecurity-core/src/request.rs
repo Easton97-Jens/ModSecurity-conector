@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/include/msconnector/request.h`.
 //!
 //! Borrowed, allocation-free views of the connector-neutral request types.

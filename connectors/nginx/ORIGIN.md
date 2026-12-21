@@ -301,7 +301,7 @@ Upstream #366, #379 and the remaining #411 changes were already covered by
 Parent source. Upstream documentation, CI workflows, `.oss-scanner` files and
 Test::Nginx files are not imported. The cross-connector review, the commands
 and the before/after runtime results are recorded in
-[CR-20261128-nginx-upstream-access-and-response-headers](../../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.md).
+CR-20261128-nginx-upstream-access-and-response-headers.
 
 ## Upstream sync on 2026-12-11
 

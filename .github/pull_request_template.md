@@ -5,7 +5,7 @@ English is the technical primary language. Complete this section and the German
 section with equivalent facts; German is not a shortened summary.
 
 Use the [change traceability policy](../docs/change-traceability.md) and the
-[Change Record index](../reports/audits/change-records/README.md) for every
+[Change Record directory](../reports/audits/change-records/) for every
 non-trivial change.
 
 ### Summary
@@ -91,7 +91,7 @@ mit gleichwertigen Fakten ausfüllen; Deutsch ist keine Kurzfassung.
 
 Für jede nicht triviale Änderung gelten die
 [Richtlinie zur Nachvollziehbarkeit](../docs/change-traceability.de.md) und
-der [Change-Record-Index](../reports/audits/change-records/README.de.md).
+der [Change-Record-Verzeichnis](../reports/audits/change-records/).
 
 ### Zusammenfassung
 Beschreibe die Änderung kurz.

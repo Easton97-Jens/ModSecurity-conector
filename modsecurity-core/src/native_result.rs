@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/include/msconnector/native_result.h` (header-only
 //! `static inline` helpers).
 //!

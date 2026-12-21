@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/runtime/response_companion_client.c` and
 //! `common/runtime/response_companion_client.h`.
 //!
@@ -11,17 +12,18 @@
 //! - The socket and C's `poll`-based `wait_fd` become the [`FrameStream`]
 //!   trait (deadline-bounded `send_all`/`receive_exact` plus the peer
 //!   identity that C reads with `SO_PEERCRED`); [`Client`] is generic over
-//!   it. [`std::os::unix::net::UnixStream`] implements it with socket
-//!   timeouts and switches the stream to blocking mode before a transfer,
-//!   so a nonblocking stream cannot turn the wait into a busy loop.
-//! - Stable `std` has no peer-credential API, so a `UnixStream` reports no
-//!   identity and [`Client::open`] fails like the C build for platforms
-//!   without `SO_PEERCRED` (`UNSUPPORTED_CAPABILITY`, "MRC1 peer credential
-//!   verification is unavailable") — it never connects without verifying
-//!   the peer. [`Client::open_stream`] adopts any stream whose
+//!   it. [`std::os::unix::net::UnixStream`] implements it like C through
+//!   [`crate::os`]: nonblocking, `poll` before every `send(MSG_NOSIGNAL)` or
+//!   `recv`, and the peer identity from `SO_PEERCRED`.
+//! - [`Client::open`] connects like C: a nonblocking `connect` waited for
+//!   until the timeout, `SO_ERROR`, then the peer identity must match. Where
+//!   [`crate::os`] has no implementation it fails like the C build for
+//!   platforms without `SO_PEERCRED` (`UNSUPPORTED_CAPABILITY`, "MRC1 peer
+//!   credential verification is unavailable") and never connects.
+//!   [`Client::open_stream`] adopts any stream whose
 //!   [`FrameStream::peer_identity`] matches.
-//! - Deadlines are milliseconds of [`clock_now_ms`] (process-local
-//!   monotonic clock) instead of `CLOCK_MONOTONIC`; `0` still means
+//! - Deadlines are `CLOCK_MONOTONIC` milliseconds ([`crate::os::monotonic_ms`],
+//!   C `now_ms`); a failed clock read is `0`, which still means
 //!   "unavailable", and `now + timeout` overflowing `u64` still fails.
 //! - C `int` flags (`headers_sent`, `body_started`, `connection_aborted`,
 //!   `upstream_disconnect`) and the visible status stay `i32`, because
@@ -33,16 +35,13 @@
 //! - A `NULL` client, result or data pointer has no counterpart (the result
 //!   is a required `&mut`, body data a slice).
 //!
-//! Intended deviations from C: a `UnixStream` write does not pass
-//! `MSG_NOSIGNAL` (stable `std` cannot), so a host process must ignore
-//! `SIGPIPE`, which Rust binaries do by default; `UnixStream::connect` has
-//! no deadline (C waits for a nonblocking connect until the timeout). An
-//! HTTP version containing NUL is rejected (crate NUL policy; C would send
-//! the bytes before the NUL).
+//! Intended deviation from C: an HTTP version containing NUL is rejected
+//! (crate NUL policy; C would send the bytes before the NUL).
 
-use std::io::{ErrorKind, Read, Write};
+use std::io::{ErrorKind, Read};
+use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
-use std::time::Duration;
+use std::path::Path;
 
 use super::response_companion_protocol::{
     self as protocol, precommit_outcome_matches, result_flags_valid, CancelCause,
@@ -57,8 +56,8 @@ use crate::decision_action::DecisionAction;
 use crate::error::{Error, ErrorCode};
 use crate::headers::Header;
 use crate::limits::{MAX_HEADER_COUNT, MAX_TOTAL_HEADER_BYTES};
+use crate::os::{self, Interest};
 use crate::response::Response;
-use crate::transaction_contract::clock_now_ms;
 
 /// The C error source of every error this module sets.
 pub const SOURCE: &str = "response_companion_client";
@@ -83,7 +82,8 @@ pub enum IoResult {
 /// The byte stream under a [`Client`]: C's nonblocking socket with
 /// `wait_fd`, `send`/`recv` and `SO_PEERCRED`.
 ///
-/// A deadline is a [`clock_now_ms`] value; `0` means "no deadline" and
+/// A deadline is a `CLOCK_MONOTONIC` millisecond value (the time base of
+/// [`crate::transaction_contract::clock_now_ms`]); `0` means "no deadline" and
 /// must fail with [`IoResult::Error`] (C `wait_fd`). An empty transfer
 /// succeeds without waiting.
 pub trait FrameStream {
@@ -96,87 +96,102 @@ pub trait FrameStream {
     fn peer_identity(&self) -> Option<(u32, u32)>;
 }
 
-/// C `wait_fd` deadline arithmetic: the time left before `deadline_ms`,
-/// or the result that ends the transfer.
-fn remaining(deadline_ms: u64) -> Result<Duration, IoResult> {
+/// C `wait_fd`: wait until `stream` is ready for `interest` before
+/// `deadline_ms`.
+///
+/// No deadline or an unavailable clock is an error; `EINTR` repeats the
+/// `poll` with the same timeout. `POLLERR`/`POLLNVAL` is an error, the
+/// requested event is ready, `POLLHUP` alone means the peer closed.
+fn wait_fd(stream: &UnixStream, interest: Interest, deadline_ms: u64) -> IoResult {
     if deadline_ms == 0 {
-        return Err(IoResult::Error);
+        return IoResult::Error;
     }
-    let current = clock_now_ms();
+    let current = now_ms();
+    if current == 0 {
+        return IoResult::Error;
+    }
     if current >= deadline_ms {
-        return Err(IoResult::Timeout);
+        return IoResult::Timeout;
     }
-    Ok(Duration::from_millis(deadline_ms - current))
+    let timeout = i32::try_from(deadline_ms - current).unwrap_or(i32::MAX);
+    let events = loop {
+        match os::poll(stream.as_fd(), interest, timeout) {
+            Ok(events) => break events,
+            Err(error) if error.kind() == ErrorKind::Interrupted => {}
+            Err(_) => return IoResult::Error,
+        }
+    };
+    let Some(events) = events else {
+        return IoResult::Timeout;
+    };
+    if events.error || events.invalid {
+        IoResult::Error
+    } else if events.requested {
+        IoResult::Ok
+    } else if events.hangup {
+        IoResult::PeerClosed
+    } else {
+        IoResult::Error
+    }
 }
 
-/// Puts `stream` into blocking mode before a transfer of `size` bytes.
-///
-/// The `UnixStream` transfers wait with socket timeouts instead of C's
-/// `poll`; on a nonblocking stream every wait would return at once and the
-/// loop would spin until the deadline. No C counterpart (C sets
-/// `O_NONBLOCK` itself and waits in `wait_fd`).
-fn ensure_blocking(stream: &UnixStream, size: usize) -> bool {
-    size == 0 || stream.set_nonblocking(false).is_ok()
+/// Puts `stream` into nonblocking mode before a transfer of `size` bytes,
+/// as C creates its socket with `SOCK_NONBLOCK`: an adopted blocking stream
+/// could otherwise block past the deadline after `poll`.
+fn ensure_nonblocking(stream: &UnixStream, size: usize) -> bool {
+    size == 0 || stream.set_nonblocking(true).is_ok()
 }
 
 impl FrameStream for UnixStream {
+    /// C `write_all`.
     fn send_all(&mut self, data: &[u8], deadline_ms: u64) -> IoResult {
-        if !ensure_blocking(self, data.len()) {
+        if !ensure_nonblocking(self, data.len()) {
             return IoResult::Error;
         }
         let mut offset = 0;
         while offset < data.len() {
-            let wait = match remaining(deadline_ms) {
-                Ok(wait) => wait,
-                Err(result) => return result,
-            };
-            if self.set_write_timeout(Some(wait)).is_err() {
-                return IoResult::Error;
+            let ready = wait_fd(self, Interest::Write, deadline_ms);
+            if ready != IoResult::Ok {
+                return ready;
             }
-            match self.write(&data[offset..]) {
+            match os::send_no_signal(self.as_fd(), &data[offset..]) {
                 Ok(0) => return IoResult::PeerClosed,
                 Ok(written) => offset += written,
                 Err(error)
-                    if matches!(
-                        error.kind(),
-                        ErrorKind::Interrupted | ErrorKind::WouldBlock | ErrorKind::TimedOut
-                    ) => {}
+                    if matches!(error.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock) => {}
                 Err(_) => return IoResult::Error,
             }
         }
         IoResult::Ok
     }
 
+    /// C `read_all`.
     fn receive_exact(&mut self, data: &mut [u8], deadline_ms: u64) -> IoResult {
-        if !ensure_blocking(self, data.len()) {
+        if !ensure_nonblocking(self, data.len()) {
             return IoResult::Error;
         }
         let mut offset = 0;
         while offset < data.len() {
-            let wait = match remaining(deadline_ms) {
-                Ok(wait) => wait,
-                Err(result) => return result,
-            };
-            if self.set_read_timeout(Some(wait)).is_err() {
-                return IoResult::Error;
+            let ready = wait_fd(self, Interest::Read, deadline_ms);
+            if ready != IoResult::Ok {
+                return ready;
             }
             match self.read(&mut data[offset..]) {
                 Ok(0) => return IoResult::PeerClosed,
                 Ok(received) => offset += received,
                 Err(error)
-                    if matches!(
-                        error.kind(),
-                        ErrorKind::Interrupted | ErrorKind::WouldBlock | ErrorKind::TimedOut
-                    ) => {}
+                    if matches!(error.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock) => {}
                 Err(_) => return IoResult::Error,
             }
         }
         IoResult::Ok
     }
 
-    /// Stable `std` cannot read `SO_PEERCRED`; the identity is unknown.
+    /// `SO_PEERCRED`; `None` when it cannot be read.
     fn peer_identity(&self) -> Option<(u32, u32)> {
-        None
+        os::peer_credentials(self.as_fd())
+            .ok()
+            .map(|credentials| (credentials.uid, credentials.gid))
     }
 }
 
@@ -478,8 +493,8 @@ impl<S> Client<S> {
         if self.timeout_ms == 0 {
             return 0;
         }
-        let current = clock_now_ms();
-        if u64::MAX - current < self.timeout_ms {
+        let current = now_ms();
+        if current == 0 || u64::MAX - current < self.timeout_ms {
             return 0;
         }
         current + self.timeout_ms
@@ -508,9 +523,17 @@ impl<S> Client<S> {
     }
 }
 
-/// `true` when `now + timeout_ms` fits (C connect deadline).
+/// `true` when the clock is readable and `now + timeout_ms` fits (C
+/// connect deadline).
 fn connect_deadline_available(timeout_ms: u64) -> bool {
-    u64::MAX - clock_now_ms() >= timeout_ms
+    let current = now_ms();
+    current != 0 && u64::MAX - current >= timeout_ms
+}
+
+/// C `now_ms`: `CLOCK_MONOTONIC` in milliseconds, `0` when the clock cannot
+/// be read.
+fn now_ms() -> u64 {
+    os::monotonic_ms().unwrap_or(0)
 }
 
 impl<S: FrameStream> Client<S> {
@@ -1101,16 +1124,17 @@ impl Client<UnixStream> {
     /// `msconnector_response_companion_client_open` on a Unix socket path.
     ///
     /// Checks the arguments like C (the path must be nonempty, shorter
-    /// than [`SOCKET_SIZE`] and free of NUL). Stable `std` cannot verify
-    /// the peer credentials, so — like C on platforms without
-    /// `SO_PEERCRED` — it then fails with `UNSUPPORTED_CAPABILITY` and never
-    /// connects.
+    /// than [`SOCKET_SIZE`] and free of NUL), connects with a nonblocking
+    /// `connect` bounded by `timeout_ms` and then requires the peer identity
+    /// `(expected_uid, expected_gid)`. Without [`os::SUPPORTED`] it fails
+    /// with `UNSUPPORTED_CAPABILITY` and never connects, like C on platforms
+    /// without `SO_PEERCRED`.
     pub fn open(
         &mut self,
         socket_path: &str,
         timeout_ms: u64,
-        _expected_uid: u32,
-        _expected_gid: u32,
+        expected_uid: u32,
+        expected_gid: u32,
         error: Option<&mut Error>,
     ) -> bool {
         let mut local = Error::new(ErrorCode::None);
@@ -1127,12 +1151,48 @@ impl Client<UnixStream> {
             );
             return false;
         }
-        set_error(
-            error,
-            ErrorCode::UnsupportedCapability,
-            "MRC1 peer credential verification is unavailable",
-        );
-        false
+        if !os::SUPPORTED {
+            set_error(
+                error,
+                ErrorCode::UnsupportedCapability,
+                "MRC1 peer credential verification is unavailable",
+            );
+            return false;
+        }
+        let current = now_ms();
+        if current == 0 || u64::MAX - current < timeout_ms {
+            set_error(
+                error,
+                ErrorCode::Timeout,
+                "MRC1 client connect deadline is unavailable",
+            );
+            return false;
+        }
+        let connect_deadline = current + timeout_ms;
+        let Ok(socket) = os::unix_socket_nonblocking() else {
+            set_error(error, ErrorCode::Io, "MRC1 client socket failed");
+            return false;
+        };
+        let stream = UnixStream::from(socket);
+        let connected = match os::connect_unix(stream.as_fd(), Path::new(socket_path)) {
+            Ok(false) => true,
+            Ok(true) => {
+                wait_fd(&stream, Interest::Write, connect_deadline) == IoResult::Ok
+                    && matches!(stream.take_error(), Ok(None))
+            }
+            Err(_) => false,
+        };
+        if !connected {
+            let current = now_ms();
+            let code = if current != 0 && current >= connect_deadline {
+                ErrorCode::Timeout
+            } else {
+                ErrorCode::Io
+            };
+            set_error(error, code, "MRC1 client connect failed");
+            return false;
+        }
+        self.adopt(stream, timeout_ms, expected_uid, expected_gid, error)
     }
 }
 
@@ -1250,7 +1310,7 @@ mod tests {
     }
 
     #[test]
-    fn unix_open_is_unsupported_without_peer_credentials() {
+    fn unix_open_checks_its_arguments() {
         let mut error = Error::new(ErrorCode::None);
         let mut client: Client<UnixStream> = Client::default();
         for path in ["", "a\0b", &"x".repeat(SOCKET_SIZE)] {
@@ -1260,9 +1320,166 @@ mod tests {
                 Some("MRC1 client arguments are invalid")
             );
         }
+        assert!(!client.open("/nonexistent/socket", 0, 0, 0, Some(&mut error)));
+        assert_eq!(error.code, ErrorCode::Protocol);
+        assert!(!client.state().opened);
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn unix_open_is_unsupported_without_peer_credentials() {
+        let mut error = Error::new(ErrorCode::None);
+        let mut client: Client<UnixStream> = Client::default();
         assert!(!client.open("/nonexistent/socket", 10, 0, 0, Some(&mut error)));
         assert_eq!(error.code, ErrorCode::UnsupportedCapability);
         assert!(!client.state().opened);
+    }
+
+    /// `Client::open` against real Unix sockets.
+    #[cfg(target_os = "linux")]
+    mod unix_socket {
+        use super::*;
+        use rustix::net::{AddressFamily, SocketAddrUnix, SocketType};
+        use std::os::unix::fs::DirBuilderExt;
+        use std::os::unix::net::UnixListener;
+        use std::path::PathBuf;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        /// A private directory for socket files, removed at the end.
+        struct SocketDir(PathBuf);
+
+        impl SocketDir {
+            fn new(name: &str) -> Self {
+                static NEXT: AtomicUsize = AtomicUsize::new(0);
+                let path = std::env::temp_dir().join(format!(
+                    "msc-mrc1-{name}-{}-{}",
+                    std::process::id(),
+                    NEXT.fetch_add(1, Ordering::Relaxed)
+                ));
+                std::fs::DirBuilder::new()
+                    .mode(0o700)
+                    .create(&path)
+                    .expect("create socket directory");
+                Self(path)
+            }
+
+            fn socket(&self) -> PathBuf {
+                self.0.join("mrc1.sock")
+            }
+        }
+
+        impl Drop for SocketDir {
+            fn drop(&mut self) {
+                if let Err(error) = std::fs::remove_dir_all(&self.0) {
+                    eprintln!("cannot remove {}: {error}", self.0.display());
+                }
+            }
+        }
+
+        fn text(path: &Path) -> &str {
+            path.to_str().expect("UTF-8 socket path")
+        }
+
+        #[test]
+        fn open_connects_and_trusts_the_expected_peer() {
+            let dir = SocketDir::new("trusted");
+            let listener = UnixListener::bind(dir.socket()).expect("bind");
+            let mut client: Client<UnixStream> = Client::default();
+            let mut error = Error::new(ErrorCode::None);
+            assert!(client.open(
+                text(&dir.socket()),
+                1000,
+                os::effective_uid(),
+                os::effective_gid(),
+                Some(&mut error)
+            ));
+            assert_eq!(error.code, ErrorCode::None);
+            assert!(client.is_open());
+            let (mut server, _) = listener.accept().expect("accept");
+            let mut result = CompanionResult::default();
+            let reply = std::thread::spawn(move || {
+                let mut header = [0u8; FRAME_HEADER_SIZE];
+                server.read_exact(&mut header).expect("read CLAIM header");
+                let size = u32::from_be_bytes([header[8], header[9], header[10], header[11]]);
+                let mut payload = vec![0u8; size as usize];
+                server.read_exact(&mut payload).expect("read CLAIM payload");
+                std::io::Write::write_all(&mut server, &ok(OPCODE_CLAIM)).expect("reply");
+                (header, payload)
+            });
+            assert!(
+                client.claim(HANDLE, &mut result, Some(&mut error)),
+                "{error:?}"
+            );
+            let (header, payload) = reply.join().expect("server thread");
+            assert_eq!(&header[..4], MAGIC);
+            assert_eq!(header[5], OPCODE_CLAIM);
+            assert!(payload.ends_with(HANDLE.as_bytes()), "{payload:?}");
+            assert!(result.success);
+        }
+
+        #[test]
+        fn open_rejects_another_peer_identity() {
+            let dir = SocketDir::new("untrusted");
+            let _listener = UnixListener::bind(dir.socket()).expect("bind");
+            let mut client: Client<UnixStream> = Client::default();
+            let mut error = Error::new(ErrorCode::None);
+            let other_uid = os::effective_uid().wrapping_add(1);
+            assert!(!client.open(
+                text(&dir.socket()),
+                1000,
+                other_uid,
+                os::effective_gid(),
+                Some(&mut error)
+            ));
+            assert_eq!(error.code, ErrorCode::Protocol);
+            assert_eq!(
+                error.message.as_deref(),
+                Some("MRC1 peer identity is not trusted")
+            );
+            assert!(!client.state().opened);
+        }
+
+        #[test]
+        fn open_fails_for_a_missing_socket() {
+            let dir = SocketDir::new("missing");
+            let mut client: Client<UnixStream> = Client::default();
+            let mut error = Error::new(ErrorCode::None);
+            assert!(!client.open(text(&dir.socket()), 1000, 0, 0, Some(&mut error)));
+            assert_eq!(error.code, ErrorCode::Io);
+            assert_eq!(error.message.as_deref(), Some("MRC1 client connect failed"));
+        }
+
+        #[test]
+        fn a_full_backlog_fails_at_once_like_c() {
+            let dir = SocketDir::new("backlog");
+            let path = dir.socket();
+            let listener =
+                rustix::net::socket(AddressFamily::UNIX, SocketType::STREAM, None).expect("socket");
+            rustix::net::bind(&listener, &SocketAddrUnix::new(&path).expect("address"))
+                .expect("bind");
+            rustix::net::listen(&listener, 0).expect("listen");
+            let mut pending = Vec::new();
+            let mut full = false;
+            for _ in 0..64 {
+                let socket = os::unix_socket_nonblocking().expect("socket");
+                match os::connect_unix(socket.as_fd(), &path) {
+                    Ok(_) => pending.push(socket),
+                    Err(error) => {
+                        assert_eq!(error.kind(), ErrorKind::WouldBlock, "{error}");
+                        full = true;
+                        break;
+                    }
+                }
+            }
+            assert!(full, "the backlog never filled");
+            let mut client: Client<UnixStream> = Client::default();
+            let mut error = Error::new(ErrorCode::None);
+            let start = now_ms();
+            assert!(!client.open(text(&path), 1000, 0, 0, Some(&mut error)));
+            assert!(now_ms() - start < 500, "EAGAIN must not wait");
+            assert_eq!(error.code, ErrorCode::Io);
+            assert_eq!(error.message.as_deref(), Some("MRC1 client connect failed"));
+        }
     }
 
     #[test]
@@ -1597,7 +1814,7 @@ mod tests {
     #[test]
     fn unix_stream_transfers_and_deadlines() {
         let (mut a, mut b) = UnixStream::pair().expect("socketpair");
-        let end = clock_now_ms() + 1000;
+        let end = now_ms() + 1000;
         assert_eq!(a.send_all(b"hello", end), IoResult::Ok);
         let mut buffer = [0u8; 5];
         assert_eq!(b.receive_exact(&mut buffer, end), IoResult::Ok);
@@ -1605,15 +1822,18 @@ mod tests {
         assert_eq!(b.receive_exact(&mut buffer, 0), IoResult::Error);
         assert_eq!(b.receive_exact(&mut [], 0), IoResult::Ok);
         assert_eq!(
-            b.receive_exact(&mut buffer, clock_now_ms() + 20),
+            b.receive_exact(&mut buffer, now_ms() + 20),
             IoResult::Timeout
         );
         drop(a);
         assert_eq!(
-            b.receive_exact(&mut buffer, clock_now_ms() + 1000),
+            b.receive_exact(&mut buffer, now_ms() + 1000),
             IoResult::PeerClosed
         );
-        assert_eq!(b.peer_identity(), None);
+        assert_eq!(
+            b.peer_identity(),
+            Some((os::effective_uid(), os::effective_gid()))
+        );
     }
 
     #[test]
@@ -1623,14 +1843,11 @@ mod tests {
         b.set_nonblocking(true).expect("nonblocking");
         let mut buffer = [0u8; 2];
         assert_eq!(b.receive_exact(&mut [], 0), IoResult::Ok);
-        let start = clock_now_ms();
+        let start = now_ms();
         assert_eq!(b.receive_exact(&mut buffer, start + 30), IoResult::Timeout);
-        assert!(clock_now_ms() >= start + 30);
-        assert_eq!(a.send_all(b"ok", clock_now_ms() + 1000), IoResult::Ok);
-        assert_eq!(
-            b.receive_exact(&mut buffer, clock_now_ms() + 1000),
-            IoResult::Ok
-        );
+        assert!(now_ms() >= start + 30);
+        assert_eq!(a.send_all(b"ok", now_ms() + 1000), IoResult::Ok);
+        assert_eq!(b.receive_exact(&mut buffer, now_ms() + 1000), IoResult::Ok);
         assert_eq!(&buffer, b"ok");
     }
 }

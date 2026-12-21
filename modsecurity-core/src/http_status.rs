@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/http_status.c` and its header.
 //!
 //! Connector-neutral HTTP response status metadata. This table is common

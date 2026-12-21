@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/modsecurity_engine.c` and
 //! `common/include/msconnector/modsecurity_engine.h`.
 //!
@@ -28,6 +29,11 @@
 //!   transaction ([`Transaction::bind_contract`]) and read back through
 //!   [`Transaction::contract`]; while bound it is the only P1–P4 state the
 //!   wrapper changes, as in C.
+//! - Decisions cross the callback boundary as an [`OwnedDecision`]: C
+//!   points rule id, reason and redirect target into buffers of the native
+//!   transaction, which a borrowed [`Decision`] filled by the native engine
+//!   could not outlive. The wrapper reads the copy back through
+//!   [`OwnedDecision::view`].
 //! - Callbacks still return the C `int`, so the "undocumented result"
 //!   check (anything but `0` and `1`) stays reachable. Nullable C
 //!   arguments are `Option`s; the body data of an append is a slice, so
@@ -35,13 +41,12 @@
 //!   A C NULL engine, transaction or callback table has no counterpart.
 //! - A native rule set or transaction that C would drop without a
 //!   `destroy`/`free` callback (leaking it) is dropped normally here.
-//!
-//! Intended deviation from C: contract timestamps come from
-//! [`clock_now_ms`] (process-local monotonic clock, see
-//! [`crate::transaction_contract`]) instead of reading `CLOCK_MONOTONIC`
-//! directly.
+//! - Contract timestamps come from [`clock_now_ms`], which reads
+//!   `CLOCK_MONOTONIC` like C's `engine_contract_now_ms`. C passes `0` for
+//!   a failed read and the contract falls back to its own clock, which then
+//!   answers `1`; [`clock_now_ms`] answers `1` directly.
 
-use crate::decision::{self, Decision};
+use crate::decision::{self, Decision, OwnedDecision};
 use crate::error::{Error, ErrorCode};
 use crate::phase::Phase;
 use crate::request::Request;
@@ -154,7 +159,7 @@ pub trait Ops {
         &self,
         transaction: &mut Self::Transaction<'_>,
         request: Option<&Request<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: &mut Error,
     ) -> i32 {
         let _ = (transaction, request, decision, error);
@@ -166,7 +171,7 @@ pub trait Ops {
         &self,
         transaction: &mut Self::Transaction<'_>,
         request: Option<&Request<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: &mut Error,
     ) -> i32 {
         let _ = (transaction, request, decision, error);
@@ -178,7 +183,7 @@ pub trait Ops {
         &self,
         transaction: &mut Self::Transaction<'_>,
         request: Option<&Request<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: &mut Error,
     ) -> i32 {
         let _ = (transaction, request, decision, error);
@@ -200,7 +205,7 @@ pub trait Ops {
     fn finish_request_body(
         &self,
         transaction: &mut Self::Transaction<'_>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: &mut Error,
     ) -> i32 {
         let _ = (transaction, decision, error);
@@ -212,7 +217,7 @@ pub trait Ops {
         &self,
         transaction: &mut Self::Transaction<'_>,
         response: Option<&Response<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: &mut Error,
     ) -> i32 {
         let _ = (transaction, response, decision, error);
@@ -224,7 +229,7 @@ pub trait Ops {
         &self,
         transaction: &mut Self::Transaction<'_>,
         response: Option<&Response<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: &mut Error,
     ) -> i32 {
         let _ = (transaction, response, decision, error);
@@ -246,7 +251,7 @@ pub trait Ops {
     fn finish_response_body(
         &self,
         transaction: &mut Self::Transaction<'_>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: &mut Error,
     ) -> i32 {
         let _ = (transaction, decision, error);
@@ -338,6 +343,13 @@ impl<O: Ops> Engine<O> {
     #[must_use]
     pub const fn rules_set(&self) -> Option<&O::RulesSet> {
         self.rules_set.as_ref()
+    }
+
+    /// The callbacks and the current rule set, mutable, for loading rules
+    /// into it (C passes `engine.rules_set` to the rule loader). No C
+    /// counterpart.
+    pub fn ops_and_rules_set_mut(&mut self) -> (&O, Option<&mut O::RulesSet>) {
+        (&self.ops, self.rules_set.as_mut())
     }
 
     /// [`Engine::start`] succeeded and [`Engine::cleanup`] has not run.
@@ -551,6 +563,13 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
         self.native.is_some()
     }
 
+    /// The engine and the native transaction, for reading native state the
+    /// wrapper does not cover (C reads `native_transaction` directly).
+    #[must_use]
+    pub fn engine_and_native(&self) -> Option<(&'e Engine<O>, &O::Transaction<'e>)> {
+        self.engine.zip(self.native.as_ref())
+    }
+
     /// [`Transaction::process_logging`] already ran the native logging.
     #[must_use]
     pub const fn logging_attempted(&self) -> bool {
@@ -717,13 +736,13 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
     fn call_phase<F>(
         &mut self,
         call: &PhaseCall<'_>,
-        mut decision: Option<&mut Decision<'_>>,
+        mut decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
         precheck: impl FnOnce(&mut Error) -> bool,
         run: F,
     ) -> bool
     where
-        F: FnOnce(&O, &mut O::Transaction<'e>, Option<&mut Decision<'_>>, &mut Error) -> i32,
+        F: FnOnce(&O, &mut O::Transaction<'e>, Option<&mut OwnedDecision>, &mut Error) -> i32,
     {
         let mut local = Error::new(ErrorCode::None);
         let error = error.unwrap_or(&mut local);
@@ -741,7 +760,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
             return false;
         }
         if let Some(decision) = decision.as_deref_mut() {
-            *decision = Decision::new();
+            *decision = OwnedDecision::new();
         }
         let begun = if call.resume {
             self.begin_or_resume_contract_phase(call.phase, call.route, error)
@@ -759,8 +778,9 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
             self.fail_contract_from_error(error);
             return false;
         }
+        let view = decision.as_deref().map(OwnedDecision::view);
         self.complete_contract_phase(call.phase, error)
-            && self.record_engine_decision(decision.as_deref(), error)
+            && self.record_engine_decision(view.as_ref(), error)
     }
 
     /// C `call_request` for one request phase.
@@ -769,7 +789,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
         phase: Phase,
         callback: Callback,
         request: Option<&Request<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         let call = PhaseCall {
@@ -802,7 +822,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
         phase: Phase,
         route: Route,
         response: Option<&Response<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         let callback = if phase == Phase::ResponseBody {
@@ -846,7 +866,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
         phase: Phase,
         route: Route,
         unsupported_message: &str,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         let callback = if phase == Phase::ResponseBody {
@@ -929,7 +949,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
     pub fn process_connection(
         &mut self,
         request: Option<&Request<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         self.call_request(
@@ -945,7 +965,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
     pub fn process_request_headers(
         &mut self,
         request: Option<&Request<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         self.call_request(
@@ -961,7 +981,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
     pub fn process_request_body(
         &mut self,
         request: Option<&Request<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         self.call_request(
@@ -987,7 +1007,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
     /// `msconnector_modsecurity_finish_request_body`.
     pub fn finish_request_body(
         &mut self,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         self.call_finish(
@@ -1003,7 +1023,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
     pub fn process_response_headers(
         &mut self,
         response: Option<&Response<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         self.call_response(
@@ -1020,7 +1040,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
     pub fn process_response_headers_companion(
         &mut self,
         response: Option<&Response<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         self.call_response(
@@ -1036,7 +1056,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
     pub fn process_response_body(
         &mut self,
         response: Option<&Response<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         self.call_response(
@@ -1052,7 +1072,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
     pub fn process_response_body_companion(
         &mut self,
         response: Option<&Response<'_>>,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         self.call_response(
@@ -1093,7 +1113,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
     /// `msconnector_modsecurity_finish_response_body`.
     pub fn finish_response_body(
         &mut self,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         self.call_finish(
@@ -1108,7 +1128,7 @@ impl<'e, O: Ops + 'e> Transaction<'e, O> {
     /// `msconnector_modsecurity_finish_response_body_companion`.
     pub fn finish_response_body_companion(
         &mut self,
-        decision: Option<&mut Decision<'_>>,
+        decision: Option<&mut OwnedDecision>,
         error: Option<&mut Error>,
     ) -> bool {
         self.call_finish(
@@ -1231,7 +1251,7 @@ mod tests {
             &self,
             callback: Callback,
             what: String,
-            decision: Option<&mut Decision<'_>>,
+            decision: Option<&mut OwnedDecision>,
             error: &mut Error,
         ) -> i32 {
             self.log.borrow_mut().push(what);
@@ -1249,20 +1269,22 @@ mod tests {
                 Effect::Undocumented => 2,
                 Effect::Block(rule) => {
                     if let Some(decision) = decision {
-                        *decision = Decision::deny(403, Some(rule), None);
+                        *decision = Decision::deny(403, Some(rule), None).into();
                     }
                     1
                 }
                 Effect::RequestBodyLimit(http_status) => {
                     if let Some(decision) = decision {
-                        *decision = Decision::request_body_limit(http_status, None);
+                        *decision = Decision::request_body_limit(http_status, None).into();
                     }
                     1
                 }
                 Effect::BadBodyLimit => {
                     if let Some(decision) = decision {
-                        *decision = Decision::deny(413, None, None);
-                        decision.body_limit = 1;
+                        *decision = OwnedDecision::from(&Decision {
+                            body_limit: 1,
+                            ..Decision::deny(413, None, None)
+                        });
                     }
                     1
                 }
@@ -1320,7 +1342,7 @@ mod tests {
             &self,
             _: &mut Native,
             _: Option<&Request<'_>>,
-            decision: Option<&mut Decision<'_>>,
+            decision: Option<&mut OwnedDecision>,
             error: &mut Error,
         ) -> i32 {
             self.run(
@@ -1335,7 +1357,7 @@ mod tests {
             &self,
             _: &mut Native,
             _: Option<&Request<'_>>,
-            decision: Option<&mut Decision<'_>>,
+            decision: Option<&mut OwnedDecision>,
             error: &mut Error,
         ) -> i32 {
             self.run(
@@ -1350,7 +1372,7 @@ mod tests {
             &self,
             _: &mut Native,
             _: Option<&Request<'_>>,
-            decision: Option<&mut Decision<'_>>,
+            decision: Option<&mut OwnedDecision>,
             error: &mut Error,
         ) -> i32 {
             self.run(Callback::ProcessRequestBody, "body".into(), decision, error)
@@ -1364,7 +1386,7 @@ mod tests {
         fn finish_request_body(
             &self,
             _: &mut Native,
-            decision: Option<&mut Decision<'_>>,
+            decision: Option<&mut OwnedDecision>,
             error: &mut Error,
         ) -> i32 {
             self.run(
@@ -1379,7 +1401,7 @@ mod tests {
             &self,
             _: &mut Native,
             _: Option<&Response<'_>>,
-            decision: Option<&mut Decision<'_>>,
+            decision: Option<&mut OwnedDecision>,
             error: &mut Error,
         ) -> i32 {
             self.run(
@@ -1394,7 +1416,7 @@ mod tests {
             &self,
             _: &mut Native,
             _: Option<&Response<'_>>,
-            decision: Option<&mut Decision<'_>>,
+            decision: Option<&mut OwnedDecision>,
             error: &mut Error,
         ) -> i32 {
             self.run(
@@ -1413,7 +1435,7 @@ mod tests {
         fn finish_response_body(
             &self,
             _: &mut Native,
-            decision: Option<&mut Decision<'_>>,
+            decision: Option<&mut OwnedDecision>,
             error: &mut Error,
         ) -> i32 {
             self.run(
@@ -1575,7 +1597,7 @@ mod tests {
     fn streaming_lifecycle_without_bound_contract() {
         let engine = started(Mock::default());
         let mut tx = Transaction::default();
-        let mut decision = Decision::new();
+        let mut decision = OwnedDecision::new();
         assert!(tx.init(Some(&engine), Some("tx-1"), None));
         assert!(tx.process_connection(None, Some(&mut decision), None));
         assert!(tx.process_request_headers(None, Some(&mut decision), None));
@@ -1665,13 +1687,13 @@ mod tests {
     fn decisions_are_recorded() {
         let engine = started(Mock::default());
         let mut tx = Transaction::default();
-        let mut decision = Decision::new();
+        let mut decision = OwnedDecision::new();
         assert!(tx.init(Some(&engine), Some("tx-d"), None));
         engine
             .ops()
             .on(Callback::ProcessConnection, Effect::Block("942100"));
         assert!(tx.process_connection(None, Some(&mut decision), None));
-        assert_eq!(decision.rule_id, Some("942100"));
+        assert_eq!(decision.view().rule_id, Some("942100"));
         // A block already in the connection phase ends the contract.
         assert_eq!(tx.contract().status, ContractStatus::Terminal);
         assert_eq!(tx.contract().rule_id, "942100");
@@ -1682,7 +1704,7 @@ mod tests {
             error_of(ErrorCode::PhaseSequence, "transaction is terminal")
         );
         // The decision was reset to allow before the phase was refused.
-        assert_eq!(decision.rule_id, None);
+        assert_eq!(decision.view().rule_id, None);
 
         let mut tx = Transaction::default();
         assert!(tx.init(Some(&engine), Some("tx-p1"), None));
@@ -1773,8 +1795,10 @@ mod tests {
         ]));
         let mut tx = Transaction::default();
         let mut error = Error::new(ErrorCode::None);
-        let mut decision = Decision::new();
-        decision.http_status = 999;
+        let mut decision = OwnedDecision::from(&Decision {
+            http_status: 999,
+            ..Decision::new()
+        });
         assert!(tx.init(Some(&engine), Some("tx-m"), None));
         assert!(tx.process_request_headers(None, None, None));
         assert!(!tx.process_request_body(None, Some(&mut decision), Some(&mut error)));
@@ -1785,7 +1809,7 @@ mod tests {
                 "request phase is unsupported"
             )
         );
-        assert_eq!(decision.http_status, 999);
+        assert_eq!(decision.view().http_status, 999);
         assert_eq!(tx.contract().active_phase, None);
         // An append opens P2; it stays open for the finish.
         assert!(tx.append_request_body(b"a", None));

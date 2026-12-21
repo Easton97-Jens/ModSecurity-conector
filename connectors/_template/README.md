@@ -186,7 +186,7 @@ writes; historical evidence retains its revision. Sibling profiles do not
 qualify one another.
 
 Each concrete connector must complete the canonical
-[new-connector contract](../../docs/connectors/README.md#new-connector-evidence-contract)
+new-connector contract
 and its flat guide under `docs/connectors/`. Its review matrix must separate:
 
 - framework case availability

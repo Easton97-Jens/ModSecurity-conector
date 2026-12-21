@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/include/msconnector/transaction_state.h` and the legacy
 //! phase-flag functions that C defines in `common/src/transaction_state.c`.
 //!

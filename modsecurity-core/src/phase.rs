@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/include/msconnector/phase.h` plus `msconnector_phase_name`,
 //! which C defines in `common/src/transaction_state.c`.
 //!

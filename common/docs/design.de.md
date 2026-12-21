@@ -2,47 +2,71 @@
 
 **Sprache:** [English](design.md) | Deutsch
 
-Status: aktuelle Grenzreferenz
+Status: aktuelle Grenzreferenz für den Rust-Port
 
 ## Verbindlichkeit und Geltungsbereich
 
-Diese Notiz fasst die aktuelle Ownership-Grenze von `common/` zusammen. Die
-verbindliche Produktquelle ist das
+Diese Notiz fasst die Ownership-Grenze der connector-neutralen Schicht
+zusammen. Diese Schicht war die Common-C-Bibliothek in `common/`. Sie wird
+jetzt in das Rust-Crate [`modsecurity-core`](../../modsecurity-core)
+portiert. Die verbindliche Produktquelle ist das
 [Repository-Konzept](../../docs/repository-concept.de.md), und die aktuelle
-Architekturquelle ist die [Architektur](../../docs/architecture.de.md).
-Connector-Guides definieren ihre hostspezifischen Build-, Konfigurations-,
-Lifecycle-, Kompatibilitäts- und Evidence-Details. Diese Notiz begründet keinen
-Runtime-, Production-Readiness- oder Capability-Promotion-Claim.
+Architekturquelle ist die [Architektur](../../docs/architecture.de.md). Diese
+Notiz begründet keinen Runtime-, Production-Readiness- oder
+Capability-Promotion-Claim.
 
 Der [gemeinsame Transaktions- und Phasenvertrag](transaction-phase-contract.de.md)
-ist die Common-Autorität für quellengestützte P1--P4-Bedeutung, begrenzten
-Zustand, Entscheidungsrichtlinie und alle zehn logischen Connectoridentitäten.
+ist die Autorität für quellengestützte P1--P4-Bedeutung, begrenzten Zustand,
+Entscheidungsrichtlinie und alle zehn logischen Connectoridentitäten. Er
+bindet den Rust-Port ebenso, wie er die C-Implementierung gebunden hat.
 
-## Host-neutraler Common-Vertrag
+## Was `common/` noch enthält
 
-`common/` bleibt host-neutral. Es stellt C-first-Contracts und
-Implementierungen für neutrale Lifecycle-Unterstützung, Konfiguration, Limits,
-Decisions, Events, Logging/Redaction und Engine-nahe Helfer bereit. Es darf
-keine Host-SDK-Typen, Host-Hooks, Host-Filter, Hostobjekt-Lebensdauern,
+C-Dateien mit vollständigem Port nach `modsecurity-core` sind entfernt
+(letzter vollständiger C-Stand `f6804b6f`). `common/` enthält nur noch die
+noch nicht vollständig portierten Einheiten als Vorlagen für den Port:
+
+- Runtime-Kern, `runtime/msconnector_runtime.c`: teilweise portiert nach
+  `modsecurity_core::runtime::connector_runtime`;
+- MRC1-Response-Companion-Transport,
+  `runtime/response_companion_transport.c`: noch nicht portiert;
+- HTTP-Authorization-Service, `runtime/http_authorization_service.c`: noch
+  nicht portiert.
+
+Diese Dateien bauen nicht mehr, weil der Großteil der C-Bibliothek, gegen die
+sie kompiliert wurden, entfernt ist. Eine Vorlage wird entfernt, wenn ihr Port
+vollständig ist.
+
+## Host-neutraler Vertrag
+
+`common/` bleibt host-neutral, ebenso `modsecurity-core`. Die
+connector-neutrale Schicht stellt Verträge und Implementierungen für
+neutrale Lifecycle-Unterstützung, Konfiguration, Limits, Decisions, Events,
+Logging/Redaction und Engine-nahe Helfer bereit. Sie darf keine
+Host-SDK-Typen, Host-Hooks, Host-Filter, Hostobjekt-Lebensdauern,
 Host-Konfigurationsregistrierung oder client-sichtbare Hostaktionen einbinden
-oder von ihnen abhängen.
+oder von ihnen abhängen. `modsecurity-core` bleibt außerdem unabhängig von der
+libModSecurity-Anbindung: Es steuert die Engine über den Trait `Ops`.
 
 Hostspezifisches Mapping, Callback-Registrierung, hosteigene Allokation,
 Commit-Semantik, Interventionsmaterialisierung, Build-Glue und Installation
-bleiben in `connectors/<name>/`. Ein Common-Type oder -Helfer ist kein
-Nachweis, dass jeder Host eine Lifecycle-Phase oder eine Intervention
+gehören zu den Host-Connectoren: den Rust-Crates unter
+`modsecurity-connectors/`, mit den früheren Connectoren in
+`connectors/<name>/` als Vorlagen. Dorthin gehört auch die
+`Ops`-Implementierung über `modsecurity-rs`. Ein Kern-Typ oder -Helfer ist
+kein Nachweis, dass jeder Host eine Lifecycle-Phase oder eine Intervention
 implementiert.
 
 ## Ownership-, Daten- und Interventionsgrenze
 
-Der Hostadapter besitzt Requests, Responses, Buffer und Hostobjekte. Common
+Der Hostadapter besitzt Requests, Responses, Buffer und Hostobjekte. Der Kern
 akzeptiert nur validierte begrenzte Ansichten oder Kopien für den jeweiligen
 Aufruf und darf über Callbacks hinweg keinen connector-eigenen vollständigen
-Response-Body behalten. Es besitzt nur seine dokumentierte neutrale Runtime,
+Response-Body behalten. Er besitzt nur seine dokumentierte neutrale Runtime,
 Rules, kopierte Konfiguration und Transaction-Metadaten; Connectoren behalten
 Host-Cleanup und Exactly-once-Lifecycle-Verantwortung.
 
-Common kann eine angeforderte Decision und payload-sichere Metadaten
+Der Kern kann eine angeforderte Decision und payload-sichere Metadaten
 repräsentieren. Der Hostadapter bestimmt, ob und wie diese Decision zu einer
 tatsächlichen client-sichtbaren Aktion wird, insbesondere nach Response-Commit.
 
@@ -50,7 +74,8 @@ tatsächlichen client-sichtbaren Aktion wird, insbesondere nach Response-Commit.
 
 Die folgenden ausgewählten Produktrouten bezeichnen nur Ownership. Ein
 Routenname, Source-Contract, Build oder Dokumentationscheck ist keine
-Runtime-Evidence.
+Runtime-Evidence. Es sind die Routen der Vorlagen-Connectoren; die
+Rust-Connectoren übernehmen sie.
 
 | Connector | Ausgewählte Produktroute | Kompatibilitätsmaterial |
 | --- | --- | --- |
@@ -83,7 +108,8 @@ Das Parent-Repository besitzt Produkt-Contracts, Connector-Seams, Build-Wiring
 und hostspezifische Artefaktproduktion.
 `modules/ModSecurity-test-Framework/` besitzt wiederverwendbare Cases, Runner,
 Normalizer, Schemas und Report-Generierung. Ein zweiter wiederverwendbarer
-Case-Katalog oder Normalizer gehört nicht nach `common/`.
+Case-Katalog oder Normalizer gehört weder nach `common/` noch nach
+`modsecurity-core`.
 
 [Tests und Nachweise](../../docs/testing-and-evidence.de.md) definiert, was
 jede Testebene belegen kann. Source-, Dokumentations- und Contract-Checks
@@ -92,11 +118,9 @@ Hostverkehr noch kanonische run-scoped Evidence.
 
 ## Historisches Material
 
-Frühere Entwurfs- und Open-Connector-Smoke-Materialien bleiben über
-die Git-Historie verfügbar. Sie sind kein aktueller Routen-, Build-, Runtime-
-oder Evidence-Guide. Einen Legacy-Pfad nur beibehalten, wenn seine
-Connector-Dokumentation ihn `compatibility_only` nennt und von der ausgewählten
-Route trennt.
+Die vollständige C-Bibliothek sowie frühere Entwurfs- und
+Open-Connector-Smoke-Materialien bleiben über die Git-Historie verfügbar. Sie
+sind kein aktueller Routen-, Build-, Runtime- oder Evidence-Guide.
 
 ## Verwandte Referenzen
 
@@ -104,4 +128,4 @@ Route trennt.
 - [Architektur](../../docs/architecture.de.md)
 - [ADR-003](../../docs/decisions/ADR-003-shared-p1-p4-lifecycle-semantics.de.md)
 - [Tests und Nachweise](../../docs/testing-and-evidence.de.md)
-- [Common-Quellbaum-Guide](../README.de.md)
+- [`modsecurity-core`](../../modsecurity-core)

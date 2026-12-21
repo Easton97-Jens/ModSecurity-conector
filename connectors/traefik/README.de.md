@@ -213,9 +213,9 @@ ON_DEMAND_TESTS=1 make -C connectors/traefik test-engine-service
 ```
 
 Der fokussierte Test startet nur den lokalen Engine-Service und ist kein Traefik-
-Host-Laufzeittest. Siehe den [kanonischen Traefik-Guide](../../docs/connectors/traefik.de.md)
+Host-Laufzeittest. Siehe den kanonischen Traefik-Guide
 Der fokussierte Test startet nur den lokalen Engine-Service und ist kein
-Traefik-Host-Laufzeittest. Siehe den [kanonischen Traefik-Guide](../../docs/connectors/traefik.de.md)
+Traefik-Host-Laufzeittest. Siehe den kanonischen Traefik-Guide
 für Lebenszyklus, Konfiguration, kanonische Regelauswahl und Ergebnisgrenzen.
 Der Dienst verwendet für jeden vollständigen UDS-Frame eine einzige monotone
 Deadline und schließt einen abgelaufenen Client. Die Zahl gleichzeitiger Worker
@@ -339,7 +339,7 @@ Produktionsfähigkeiten nicht. Die C-`forwardAuth`-Befehle bleiben der ausgewäh
 Kompatibilitätspfad. Die genaue native Transport-/API-Grenze, einschließlich der
 nicht fördernden Keep-Alive-Beobachtung und der Begründung für Strict `NOT EXECUTED`,
 steht im
-[kanonischen Traefik-Guide](../../docs/connectors/traefik.de.md).
+kanonischen Traefik-Guide.
 
 ## Connector-Service-Build
 
@@ -386,7 +386,7 @@ Exit 77, bevor eine Binärdatei startet.
 
 ## Globaler Vertrag
 
-Siehe den kanonischen [Connector-Vertrag](../../docs/connectors/README.de.md)
+Siehe den kanonischen Connector-Vertrag
 und den [Test-/Evidence-Guide](../../docs/testing-and-evidence.de.md).
 
 ## Traefik-spezifischer Staat
@@ -669,7 +669,7 @@ jedem Modus aktiv. Ein puffernder Sidecar darf deshalb weiterhin eine Response
 ablehnen, die nicht in seinen begrenzten Host-Speicher passt; das ist
 Host-Kapazität und keine WAF-Inspection-Policy.
 
-Der [connectorübergreifende Vertrag zur Eigentümerschaft von Response-Limits](../../docs/phase4-mode-budget.de.md)
+Der connectorübergreifende Vertrag zur Eigentümerschaft von Response-Limits
 beschreibt den genauen Geltungsbereich, die Kompatibilitätsgrenze und die
 Grenzen der Validierung.
 

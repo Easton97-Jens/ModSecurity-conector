@@ -1,25 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
 //! `engvoyext_proc` binary: serves the Envoy ext_proc gRPC service.
 //!
 //! Configuration (environment):
+//! - `ENGVOYEXT_PROC_RULES_FILE`: required libModSecurity rules file.
 //! - `ENGVOYEXT_PROC_LISTEN`: listen address, default `127.0.0.1:9903`
 //!   (loopback; bind another address explicitly). The service is plaintext
 //!   and unauthenticated, like a local ext_proc sidecar.
 //! - `ENGVOYEXT_PROC_MAX_MESSAGE_BYTES`: largest accepted `ProcessingRequest`,
 //!   default 4194304 (tonic's default). Raise it when Envoy buffers bodies
 //!   larger than that; an oversized message ends the stream with an error.
+//! - `ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS`: aggregate limit, default 64, capped at 128.
+//! - `ENGVOYEXT_PROC_STREAM_IDLE_TIMEOUT_MS`: receive idle timeout, default 30000.
+//! - `ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS`: stream deadline, default 300000.
+//! - `ENGVOYEXT_PROC_COMPOSITE`: `1` for the Envoy ext_authz and response-only
+//!   ext_proc profile. The composite service requires a loopback listener.
 //!
 //! SIGTERM and SIGINT start a graceful shutdown: the listener stops and
 //! streams in flight are allowed to finish. TCP keepalive and HTTP/2 pings
 //! detect peers that vanished without closing the connection.
 
-use std::sync::Arc;
+#![forbid(unsafe_code)]
+
 use std::time::Duration;
 
+use envoy_types::pb::envoy::service::auth::v3::authorization_server::AuthorizationServer;
 use envoy_types::pb::envoy::service::ext_proc::v3::external_processor_server::ExternalProcessorServer;
+use tokio_stream::wrappers::TcpListenerStream;
 use tonic::transport::Server;
 
-use modsecurity_connector_envoy_ext_proc::decision::ModSecurityInspector;
-use modsecurity_connector_envoy_ext_proc::server::ExtProcProcessor;
+use modsecurity_connector_envoy_ext_proc::server::{ExtProcProcessor, StreamLimits};
+use modsecurity_connector_envoy_ext_proc::{authz::CompositeAuthorization, native::Engine};
 
 const DEFAULT_LISTEN: &str = "127.0.0.1:9903";
 const DEFAULT_MAX_MESSAGE_BYTES: usize = 4 * 1024 * 1024;
@@ -54,6 +64,15 @@ fn env_text(name: &str) -> Result<Option<String>, String> {
     }
 }
 
+fn stream_limit<T: std::str::FromStr>(name: &str, default: T) -> Result<T, String> {
+    match env_text(name)? {
+        Some(value) => value
+            .parse()
+            .map_err(|_| format!("invalid {name}: expected a positive integer in range")),
+        None => Ok(default),
+    }
+}
+
 /// Resolves when SIGTERM or SIGINT arrives.
 async fn shutdown_signal() {
     use tokio::signal::unix::{signal, SignalKind};
@@ -78,10 +97,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     log::set_logger(&LOGGER).map_err(|_| "logger already installed")?;
     log::set_max_level(log::LevelFilter::Info);
 
+    let rules_file = env_text("ENGVOYEXT_PROC_RULES_FILE")?
+        .filter(|value| !value.is_empty())
+        .ok_or("ENGVOYEXT_PROC_RULES_FILE is required")?;
     let listen = env_text("ENGVOYEXT_PROC_LISTEN")?.unwrap_or_else(|| DEFAULT_LISTEN.to_string());
     let addr: std::net::SocketAddr = listen
         .parse()
         .map_err(|_| format!("invalid ENGVOYEXT_PROC_LISTEN: {listen}"))?;
+    let composite = match env_text("ENGVOYEXT_PROC_COMPOSITE")?.as_deref() {
+        Some("1") if addr.ip().is_loopback() => true,
+        Some("1") => return Err("the Envoy composite service requires a loopback listener".into()),
+        Some("0") | None => false,
+        Some(_) => return Err("ENGVOYEXT_PROC_COMPOSITE must be 0 or 1".into()),
+    };
     let max_message_bytes = match env_text("ENGVOYEXT_PROC_MAX_MESSAGE_BYTES")? {
         Some(value) => value
             .parse::<usize>()
@@ -91,18 +119,52 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => DEFAULT_MAX_MESSAGE_BYTES,
     };
 
-    let processor = ExtProcProcessor::new(Arc::new(ModSecurityInspector::new()));
+    let defaults = StreamLimits::default();
+    let limits = StreamLimits {
+        max_active_streams: stream_limit(
+            "ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS",
+            defaults.max_active_streams,
+        )?,
+        idle_timeout_ms: stream_limit(
+            "ENGVOYEXT_PROC_STREAM_IDLE_TIMEOUT_MS",
+            defaults.idle_timeout_ms,
+        )?,
+        max_lifetime_ms: stream_limit(
+            "ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS",
+            defaults.max_lifetime_ms,
+        )?,
+    };
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let bound = listener.local_addr()?;
+    let (engine, worker) = Engine::start(rules_file)?;
+    let (processor, authorization) = if composite {
+        let authorization = CompositeAuthorization::new(engine, limits);
+        (
+            ExtProcProcessor::with_composite(authorization.clone(), limits),
+            Some(
+                AuthorizationServer::new(authorization)
+                    .max_decoding_message_size(max_message_bytes),
+            ),
+        )
+    } else {
+        (ExtProcProcessor::with_native_engine(engine, limits), None)
+    };
     let service =
         ExternalProcessorServer::new(processor).max_decoding_message_size(max_message_bytes);
 
-    log::info!("engvoyext_proc serving ext_proc on {addr} (max message {max_message_bytes} bytes)");
-    Server::builder()
+    log::info!(
+        "engvoyext_proc serving ext_proc on {bound} (max message {max_message_bytes} bytes)"
+    );
+    let served = Server::builder()
         .tcp_keepalive(Some(Duration::from_secs(60)))
         .http2_keepalive_interval(Some(Duration::from_secs(30)))
         .http2_keepalive_timeout(Some(Duration::from_secs(10)))
         .add_service(service)
-        .serve_with_shutdown(addr, shutdown_signal())
-        .await?;
+        .add_optional_service(authorization)
+        .serve_with_incoming_shutdown(TcpListenerStream::new(listener), shutdown_signal())
+        .await;
+    worker.join().map_err(|_| "ModSecurity worker panicked")?;
+    served?;
     log::info!("engvoyext_proc stopped");
     Ok(())
 }

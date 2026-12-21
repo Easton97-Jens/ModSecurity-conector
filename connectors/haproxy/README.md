@@ -43,7 +43,7 @@ for enforcement, strict abort, or full `RESPONSE_BODY` support.
 
 ## Global Contract
 
-See the canonical [connector contract](../../docs/connectors/README.md) and
+See the canonical connector contract and
 [testing/evidence guide](../../docs/testing-and-evidence.md).
 
 Shared connector-neutral data shapes used by the starter:
@@ -96,7 +96,7 @@ rejected before WAF transaction creation; it is never silently truncated.
 ## Build Starter
 
 For the complete repository-supported HAProxy compile and local verification
-flow, see the root guide: [`docs/build/compilers/haproxy.md`](../../docs/build/compilers/haproxy.md).
+flow, see the root guide: `docs/build/compilers/haproxy.md`.
 The connector-local notes below describe status and target scope only.
 
 Supported local build targets:
@@ -370,7 +370,7 @@ remain active in every mode. A buffered sidecar may therefore still reject a
 response that cannot fit its bounded host storage; that is host capacity, not
 WAF inspection policy.
 
-See [the cross-connector response-limit ownership contract](../../docs/phase4-mode-budget.md)
+See the cross-connector response-limit ownership contract
 for the exact scope, compatibility boundary and validation limitations.
 
 The SPOE/SPOP profile transports one request-body sample in a frame of at most 65536 bytes, including metadata. It does not implement incremental request transport. If the advertised body length differs from the delivered sample, the agent rejects the incomplete representation as an unsupported transport admission; this is not a BODY_LIMIT result. Native HTX passes complete borrowed DATA slices incrementally. The smoke helper’s test upstream retains its 64 KiB request/response fixture capacity; those harness tests do not prove larger host bodies.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/capability_matrix.c` and its header.
 //!
 //! The evidence test each declared capability requires.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/runtime/response_companion_protocol.h` plus the MRC1 wire
 //! vocabulary of `common/runtime/response_companion_transport.h`.
 //!

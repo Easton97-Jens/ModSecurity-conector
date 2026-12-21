@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/request_mapper_contract.c` and its header.
 //!
 //! A request mapper declares which request fields it fills

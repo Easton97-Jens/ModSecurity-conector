@@ -4,47 +4,57 @@
 
 ## Ownership und Aufruf
 
-Dieses Verzeichnis behält Produktpflege-/Buildhelfer und kleine authentifizierte
-CI-Einstiege. Sämtliche Tests, Fixtures, Harnesses, Inventare, Provisionierung,
-Evidence-Verarbeitung und Testreport-Generatoren gehören zum unabhängigen
-Framework. Siehe [die Schnittstelle](../docs/test-ownership-migration.de.md) und
+Dieses Verzeichnis enthält die CI-Helfer des Parent: das Rust-Testskript,
+Versions- und Wartungswerkzeuge sowie kleine authentifizierte Einstiege in das
+gepinnte Framework. Testimplementierungen, Fixtures, Inventare und
+Report-Generatoren gehören zum unabhängigen Framework. Siehe
 [Tests und Nachweise](../docs/testing-and-evidence.de.md).
 
-Das Connector-Root-Makefile delegiert Testtargets an
-`$FRAMEWORK_ROOT/connector_suite/connector.mk`. CI ruft gepinnte Framework-
-Composite-Actions oder wiederverwendbare Workflows auf. Connector-Checkout,
-exakte Revision, Framework-Checkout, Profil und vorhandener externer Ausgaberoot
-werden explizit angegeben; der Produktcheckout wird nicht aus dem Skriptpfad
-abgeleitet.
+| Pfad | Zweck |
+| --- | --- |
+| `tools/run-rust-tests.sh` | Prüfungen des Rust-Workspace hinter `make test-rust` und dem Workflow `test-rust` |
+| `tools/spdx-headers.py` | Prüfung (`--check`) und Reparatur (`--apply`) der SPDX-Header von Parent-Quellen |
+| `tools/ensure-python-env.py`, `tools/ensure-security-tools.py`, `tools/fetch_security_tool.py` | Lokale Bereitstellung der verwalteten Python-Umgebung und der gesperrten Security-Tools |
+| `tools/sync-project-versions.py`, `lib/maintenance_changes.py`, `tooling/project-versions.lock.json` | Python-Versionsvertrag und die Prüfungen seines Updaters |
+| `tools/update-workflow-tools.py`, `lib/workflow_action_pins.py`, `tooling/security-tools.lock.yml` | Gepinnte Workflow-Actions und Security-Tools |
+| `run-trusted-framework.py` | Führt ein festes Framework-Werkzeug aus dem Framework-Gitlink einer authentifizierten Parent-Basis aus |
+| `tools/sync-framework-component-versions.py`, `tools/verify-framework-candidate-contract.py`, `tools/validate-submodule-candidate-state.py`, `tools/submodule-document-projection.py`, `tools/read-framework-revisions.py`, `lib/framework_revision_pins.py` | Update-Kette des Framework-Submoduls (Workflow `update-submodules`) |
+| `tools/new-change-record.py` | Legt ein EN/DE-Change-Record-Paar an |
+| `requirements/sonar-coverage.txt` | Hash-gesperrte Python-Abhängigkeit des Sonar-Coverage-Werkzeugs, gepflegt von Dependabot |
 
-Bevor ein delegiertes Target lokal läuft, stellt `tools/ensure-python-env.py` den
-Interpreter bereit: Es identifiziert eine virtuelle Umgebung über die exakte
-`.python-version` und die Hashes der geprüften Locks und des Installers des
-gepinnten Frameworks und befüllt sie ausschließlich über diesen
-Framework-Installer. Ebenso installiert `tools/ensure-security-tools.py` die
-gelockten Release- und Go-Sicherheitswerkzeuge zur Laufzeit in das laufprivate
+Das Root-Makefile führt `make test-rust` selbst aus und delegiert jedes andere
+Target an `$FRAMEWORK_ROOT/connector_suite/connector.mk`. Die CI ruft gepinnte
+Framework-Composite-Actions oder wiederverwendbare Workflows auf. Übergeben Sie
+den expliziten Connector-Checkout, die exakte Revision, den Framework-Checkout,
+das Profil und eine vorhandene externe Ausgabewurzel; leiten Sie keinen
+Produkt-Checkout aus dem Verzeichnis eines Skripts ab.
+
+Bevor lokal ein delegiertes Target läuft, stellt `tools/ensure-python-env.py` den
+Interpreter bereit: Es schlüsselt eine virtuelle Umgebung nach der exakten
+`.python-version` und den Hashes der geprüften Locks und des Installers des
+gepinnten Frameworks und befüllt sie nur über diesen Framework-Installer.
+Ebenso installiert `tools/ensure-security-tools.py` die gesperrten
+Release-Security-Tools zur Laufzeit in das laufprivate
 `$RUNNER_TEMP/security-tools`; siehe
 [CI-Security-Tooling](../docs/security/ci-security-tooling.de.md). Keiner der
-beiden Helper ist ein Test- oder Provisionierungs-Harness, und keiner läuft in
-CI. Siehe [Variablenreferenz](../docs/reference/variables.de.md).
+beiden Helfer ist ein Test- oder Provisionierungs-Harness, und keiner läuft in
+der CI. Siehe die [Variablenreferenz](../docs/reference/variables.de.md).
 
 ## Produkt- und Vertrauensgrenzen
 
-Produktkonfiguration, Abhängigkeiten, Build, Installation und Deployment bleiben
-Connector-eigen. Produktbinärdateien benötigen das Framework nicht zur Laufzeit.
-`ci/run-trusted-framework.py` und die vom Gate verlangten `ci/runtime/broker/`-
-Einstiege authentifizieren geschützte Parent-Basis und Framework-Gitlink vor der
-Auswahl privilegierten Testcodes. Kandidatenquellen sind kein vertrauenswürdiger
-Code. Feste Tool-Allowlist und geschütztes Host-Gate bleiben Pflicht; fehlende
-Hostvoraussetzungen bedeuten `BLOCKED`, niemals automatischen Fallback oder PASS.
+Produktquellen, Abhängigkeiten, Build, Installation und Deployment bleiben im
+Besitz des Connectors. Die Rust-Crates haben keine Laufzeitabhängigkeit vom
+Framework. `ci/run-trusted-framework.py` authentifiziert die geschützte
+Parent-Basis und ihren Framework-Gitlink, bevor es Framework-Code auswählt.
+Kandidatenquellen sind kein vertrauenswürdiger Code. Eine fehlende
+Voraussetzung ist `BLOCKED`, niemals ein automatischer Fallback oder PASS.
 
 Der Submodul-Updater führt seinen Kandidaten-Vertragsprüfer mit isoliertem Python
 (`-I`) aus. Er expandiert Parent-Workflow-Wrapper mit Parsercode aus dem
 committeten Parent-Framework-Gitlink und liest Action- und Producer-Daten aus der
 exakten Framework-Revision im geprüften Parent-Lock. So sind Prüfungen vor und
 nach der Synchronisierung unabhängig vom aktiven Framework-Checkout und
-`FRAMEWORK_REVISION`. Kandidaten-Python wird nicht importiert; inkompatible
-NGINX-Übergaben schlagen weiterhin fehl.
+`FRAMEWORK_REVISION`. Kandidaten-Python wird nicht importiert.
 
 Der Updater wählt einen exakten Nachfolgecommit des Frameworks. Das Framework
 verantwortet seine verschachtelte MRTS-Revision; Parent trifft keine eigene
@@ -54,21 +64,19 @@ und übergibt den Wert explizit an Vertragsprüfer und Synchronisierung, damit d
 Revisions-Lock konsistent bleibt. Allowlist-Prüfungen für verschachtelte Topologie
 und URLs bleiben aktiv; ein initialisierter MRTS-Checkout ist nicht erforderlich.
 
-## Auswahl und Evidence
+## Evidence
 
-Das Framework-Inventar bewahrt 100 Standardfälle / 80 Ausführungen und die
-ursprünglichen 1893 On-demand-Fälle / 839 Ausführungen. Neue Migrationsregressionen
-bleiben auf Abruf. Die Standardgrenze ist 100; Auswahl wird vor Ausführung
-validiert. Retries erzeugen keine zusätzlichen unterschiedlichen Fälle.
-Statische Prüfung, native Suite, Workflowerfolg, Build oder Konfigurationsladen
-belegen weder gehosteten Verkehr noch Produkt-Promotion. Laufartefakte bleiben
-außerhalb beider Quellcheckouts.
+Eine statische Prüfung, ein Build, ein Workflowerfolg oder ein
+Konfigurationsladen belegt nur die eigene Ebene. Das Framework testet die
+Rust-Crates noch nicht; bis dahin sind die Prüfungen des Rust-Workspace aus
+`make test-rust` der Testnachweis des Parent. Laufartefakte bleiben außerhalb
+beider Quellcheckouts.
 
 ## Pflege
 
 Testimplementierung und reine Testabhängigkeiten werden im Framework ergänzt.
 Hier bleiben nur kleine gepinnte Integrationsaufrufe. Bei Vertragsänderungen
-beide Sprachfassungen und den Change Record dieses Repositories aktualisieren.
-Framework und Connector haben getrennte Branches, Commits und PRs; zuerst
-Framework integrieren, danach Connector-Gitlink und vollständige SHA-CI-Verweise.
-Ein Testlauf erteilt keine Merge-Freigabe.
+werden beide Sprachfassungen und der Change Record des Repositorys
+aktualisiert. Framework und Connector haben getrennte Branches, Commits und PRs;
+zuerst wird das Framework integriert, danach der Connector-Gitlink und die
+Full-SHA-CI-Referenzen. Ein Testlauf impliziert keinen Merge.

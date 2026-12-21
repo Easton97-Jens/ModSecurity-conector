@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/rule_id.c` and `common/include/msconnector/rule_id.h`.
 //!
 //! Rule id validation and copying, and the strict extraction of the rule id

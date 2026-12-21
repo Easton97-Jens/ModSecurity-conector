@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/lifecycle_status.c` and its header.
 //!
 //! Status vocabulary only; no current connector status is implied by these

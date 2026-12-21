@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--sync", action="store_true")
-    mode.add_argument("--verify-update", choices=("python", "go"))
+    mode.add_argument("--verify-update", choices=("python",))
     args = parser.parse_args(argv)
     try:
         if args.verify_update:

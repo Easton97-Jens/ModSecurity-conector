@@ -113,7 +113,6 @@ together. The Common Runtime keys <code>response_companion_pending_limit</code>
 and <code>response_companion_total_limit</code> select other limits with
 1 &lt;= pending &lt;= total &lt;= 1024; <code>response_companion_ttl</code>
 selects the capability lifetime between 1000 and 600000 ms (default 30000).
-See [Common connector configuration](../../examples/common/common-connector-configuration.md).
 A successful
 <code>CLAIM</code> atomically transfers ownership to the active session and
 immediately releases its pending reservation. The live transaction keeps a
@@ -248,8 +247,9 @@ handoff. It does not synthesize P3/P4. Cancelled, denied, and failed terminal
 transactions retain their terminal cause and use the same cleanup ownership.
 Generic `finish` still requires all four phases (mask `15`). This finite
 authorization contract does not qualify a response companion or an unlimited
-request stream. Consumers must rebuild against the matching
-[Common/Runtime headers](../README.md#response-observations-and-rule-metadata).
+request stream. The Rust port of this operation is
+`transaction_contract::Contract::finish_request_authorization` in
+[`modsecurity-core`](../../modsecurity-core).
 
 ## Uniform decisions
 
@@ -418,6 +418,6 @@ separate from these unit/component checks.
 
 - [Common design](design.md)
 - [Architecture](../../docs/architecture.md)
-- [Envoy connector guide](../../docs/connectors/envoy.md)
-- [Traefik connector guide](../../docs/connectors/traefik.md)
-- [lighttpd connector guide](../../docs/connectors/lighttpd.md)
+- Envoy connector template: [`connectors/envoy`](../../connectors/envoy/README.md)
+- Traefik connector template: [`connectors/traefik`](../../connectors/traefik/README.md)
+- lighttpd connector template: [`connectors/lighttpd`](../../connectors/lighttpd/README.md)

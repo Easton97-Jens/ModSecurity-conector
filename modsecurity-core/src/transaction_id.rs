@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/transaction_id.c` and its header.
 //!
 //! Transaction-id resolution chain with C-preserved semantics: fixed

@@ -4,9 +4,9 @@
 
 ## Quick orientation
 
-For operational hardening, secrets/data handling, runtime paths, permissions,
-and deployment boundaries, read
-[Operations and security](docs/operations-and-security.md).
+For the security boundaries of the Rust workspace (native code, input
+handling, sensitive data, open gaps), read the
+[architecture](docs/architecture.md#security-boundaries).
 
 Do not include credentials, cookies, authorization values, private keys, or
 sensitive request/response bodies in issues, pull requests, logs, run IDs, or

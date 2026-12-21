@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/include/msconnector/response.h`.
 //!
 //! Borrowed, allocation-free view of the connector-neutral response. It

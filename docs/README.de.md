@@ -2,43 +2,26 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
-## Erste Schritte
+Das Repository ist ein Rust-Workspace. Vollständig portierte Common-C-Dateien
+sind entfernt (letzter vollständiger C-Stand `f6804b6f`); `common/` enthält die
+noch nicht vollständig portierten Einheiten und `connectors/` die früheren
+C/Go-Host-Connectoren, beide als Vorlagen für die Rust-Neuschreibung.
 
-Den Checkout nach dem [Einstieg](getting-started.de.md) initialisieren und die
-ersten Prüfungen ausführen. Vor einem Update die [Migration](migration.de.md)
-lesen, insbesondere bei Konfigurationen mit Connector-Optionen für Body-Größen.
-
-## Dokumentation nach Aufgabe finden
+## Dokumentation nach Aufgabe
 
 | Aufgabe | Anleitung |
 | --- | --- |
-| Host und Topologie wählen | [Connector-Profile](connectors/README.de.md) und [Beispielbundles](../examples/README.de.md) |
-| Toolchain vorbereiten und bauen | [Build-Guide](build/README.de.md), [Compiler-Guides](build/compilers/README.de.md), [Versions-Pins](reference/version-pins.de.md) |
-| Host oder Regeln konfigurieren | [Konfiguration](configuration.de.md) und [Variablenreferenz](reference/variables.de.md) |
-| Body-Limits und Phase-4-Modus wählen | [Zuständigkeit für Body-Limits](phase4-mode-budget.de.md) und [Inspection-Grenzen je Profil](body-inspection-review-matrix.de.md) |
-| Datenfluss verstehen | [Architektur](architecture.de.md) und [Repository-Konzept](repository-concept.de.md) |
-| Connector betreiben | [Betrieb und Sicherheit](operations-and-security.de.md) und [Schwachstellen melden](../SECURITY.de.md) |
-| An CI oder Analyse arbeiten | [CI-Einstiegspunkte](../ci/README.de.md), [Sicherheitswerkzeuge](security/ci-security-tooling.de.md), [SonarQube-Analyse](sonarqube-analysis.de.md) und [NGINX-Root-Broker](security/trusted-nginx-root-broker.de.md) |
-| Änderung oder externe Quelle nachvollziehen | [Nachvollziehbarkeit](change-traceability.de.md) und [Herkunfts- und Lizenzreferenzen](../licenses/README.de.md) |
+| Crates und Engine-Anbindung verstehen | [Architektur](architecture.de.md) |
+| Workspace bauen und testen | [Tests und Nachweise](testing-and-evidence.de.md), [Build-Anleitung](build/README.de.md), [Versions-Pins](reference/version-pins.de.md) |
+| Gemeinsamen P1–P4-Lebenszyklus einhalten | [ADR-003](decisions/ADR-003-shared-p1-p4-lifecycle-semantics.de.md) und der [Entscheidungsindex](decisions/README.de.md) |
+| An CI oder Analyse arbeiten | [CI-Einstiegspunkte](../ci/README.de.md), [Security-Tooling](security/ci-security-tooling.de.md), [SonarQube-Analyse](sonarqube-analysis.de.md) |
+| Eine geprüfte Abhängigkeit anheben | [Geprüfte Versions-Upgrades](reviewed-version-upgrades.de.md) |
+| Änderung oder externe Quelle nachverfolgen | [Änderungsnachverfolgung](change-traceability.de.md) und [Herkunfts- und Lizenzhinweise](../licenses/README.de.md) |
 | Begriff nachschlagen | [Glossar](reference/glossary.de.md) |
+| Schwachstelle melden | [Sicherheitsrichtlinie](../SECURITY.de.md) |
 
-## Connector-Guides
+## Pflege der Dokumentation
 
-Der [Connector-Index](connectors/README.de.md) ordnet Apache, NGINX, HAProxy,
-Envoy, Traefik und lighttpd ihre zehn Profile und hostspezifischen Voraussetzungen
-zu. Beim Anpassen eines [Beispielbundles](../examples/README.de.md) den passenden
-Guide verwenden.
-
-## Beispiele, Tests und Nachweise
-
-[Tests und Nachweise](testing-and-evidence.de.md) erklärt die aktive Testauswahl
-und den Prüfumfang. Die `capabilities.json` eines Profils beschreibt dessen
-Implementierung. Ein `minimal_runtime_smoke` prüft einen eng begrenzten
-Laufzeitpfad. Aufgezeichnete Ergebnisse und historische Nachweise stehen unter
-[Reports](../reports/README.de.md).
-
-## Zuständigkeit für Dokumentation
-
-Englische und deutsche Begleitdateien gemeinsam pflegen.
-`make check-bilingual-docs` und `make check-doc-links` ausführen.
-Compiler-Guides und generierte Referenzen über ihre Quellen und Generatoren aktualisieren.
+Englische und deutsche Fassung gemeinsam pflegen. Die Rust-API-Dokumentation
+steht in den Crates (`cargo doc`); jedes portierte Element nennt dort sein
+C-Vorbild.

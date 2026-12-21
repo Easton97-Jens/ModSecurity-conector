@@ -38,6 +38,6 @@ source/build contract remains non-promoted without a streaming host run.
 
 The committed connector source does not copy lighttpd implementation code or
 headers. Public host API and build boundaries are summarized in the
-[canonical lighttpd guide](../../docs/connectors/lighttpd.md). Any future
+canonical lighttpd guide. Any future
 source import must update this file, `SOURCE_MAP.json`, and the
 repository-level attribution before a broader claim is made.

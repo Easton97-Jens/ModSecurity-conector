@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/late_intervention.c` and
 //! `common/include/msconnector/late_intervention.h`.
 //!

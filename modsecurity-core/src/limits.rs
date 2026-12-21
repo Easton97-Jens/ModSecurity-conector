@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/limits.c` and its header.
 //!
 //! Connector-neutral size limits. The C macros (`unsigned int` literals,

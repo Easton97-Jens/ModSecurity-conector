@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/json_escape.c` and
 //! `common/include/msconnector/json_escape.h`.
 //!

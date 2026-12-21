@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/request_helpers.c`, its header, and the `static
 //! inline` header check of `common/src/header_validation_internal.h`.
 //!

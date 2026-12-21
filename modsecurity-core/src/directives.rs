@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/include/msconnector/directives.h` (header only, no `.c`).
 //!
 //! Global semantic directive names. Host connectors still register their

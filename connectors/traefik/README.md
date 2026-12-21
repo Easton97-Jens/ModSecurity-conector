@@ -174,7 +174,7 @@ ON_DEMAND_TESTS=1 make -C connectors/traefik test-engine-service
 ```
 
 The focused test starts only the local engine service and is not a Traefik
-host-runtime test. See the [canonical Traefik guide](../../docs/connectors/traefik.md)
+host-runtime test. See the canonical Traefik guide
 for lifecycle, configuration, canonical-rule selection, and outcome boundaries.
 The service uses one monotonic deadline for each complete UDS frame and closes
 an expired client. Concurrent workers are bounded to 64 by default and 256 at
@@ -278,7 +278,7 @@ promote P1–P4, Safe/Strict, first-byte, no-full-buffer, CRS, or production
 capabilities. The C `forwardAuth` commands remain the selected compatibility
 path. The exact native transport/API boundary, including the non-promoting
 keep-alive observation and Strict `NOT EXECUTED` rationale, is in the
-[canonical Traefik guide](../../docs/connectors/traefik.md).
+canonical Traefik guide.
 
 ## Connector Service Build
 
@@ -322,7 +322,7 @@ missing value returns `BLOCKED` / Exit 77 before any binary starts.
 
 ## Global Contract
 
-See the canonical [connector contract](../../docs/connectors/README.md) and
+See the canonical connector contract and
 [testing/evidence guide](../../docs/testing-and-evidence.md).
 
 ## Traefik-specific State
@@ -585,7 +585,7 @@ remain active in every mode. A buffered sidecar may therefore still reject a
 response that cannot fit its bounded host storage; that is host capacity, not
 WAF inspection policy.
 
-See [the cross-connector response-limit ownership contract](../../docs/phase4-mode-budget.md)
+See the cross-connector response-limit ownership contract
 for the exact scope, compatibility boundary and validation limitations.
 
 ## Native body policy and remaining host limits

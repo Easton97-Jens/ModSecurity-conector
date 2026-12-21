@@ -30,7 +30,7 @@ stellt `ext_authz` keine Upstream-Response-Header oder Response-Bodies bereit;
 das direkte Protokoll ist daher kein P3/P4-fähiger Hostadapter.
 
 Die benannte logische Connectorlösung `envoy-ext-authz` benötigt deshalb den im
-[kanonischen Envoy-Guide](../../docs/connectors/envoy.de.md) beschriebenen
+kanonischen Envoy-Guide beschriebenen
 privaten MRC1-Response-Companion. Er behält dieselbe lebende Common-/native
 Transaktion von abgeschlossenem P2 bis P3/P4, statt einen Request-Snapshot zu
 rekonstruieren. Der Observer ist verpflichtend: Sein Weglassen ist ein
@@ -78,7 +78,7 @@ der Wert muss zur Late-Policy des Dienstes passen.
 
 Die genaue ext_proc-API-Grenze, die Opt-in-Beobachtung von Client-Cancel und
 die Nichtförderungsbedingungen stehen im
-[kanonischen Envoy-Guide](../../docs/connectors/envoy.de.md).
+kanonischen Envoy-Guide.
 
 ## Downstream-H1/H2-Profile
 
@@ -299,7 +299,7 @@ jedem Modus aktiv. Ein puffernder Sidecar darf deshalb weiterhin eine Response
 ablehnen, die nicht in seinen begrenzten Host-Speicher passt; das ist
 Host-Kapazität und keine WAF-Inspection-Policy.
 
-Der [connectorübergreifende Vertrag zur Eigentümerschaft von Response-Limits](../../docs/phase4-mode-budget.de.md)
+Der connectorübergreifende Vertrag zur Eigentümerschaft von Response-Limits
 beschreibt den genauen Geltungsbereich, die Kompatibilitätsgrenze und die
 Grenzen der Validierung.
 

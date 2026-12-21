@@ -455,42 +455,18 @@ jobs:
           python3 ci/tools/update-workflow-tools.py verify-scope --root .
           git add -- \
             ci/tooling/security-tools.lock.yml \
-            .github/workflows/all-connectors-no-crs.yml \
             .github/workflows/cleanup-artifacts.yml \
-            .github/workflows/ci-findings-regressions.yml \
             .github/workflows/ci-security-codeql.yml \
             .github/workflows/ci-security-osv.yml \
             .github/workflows/ci-security-scorecard.yml \
             .github/workflows/ci-security-secrets.yml \
             .github/workflows/ci-security-workflow-lint.yml \
-            .github/workflows/common-runtime-concurrency.yml \
-            .github/workflows/fuzz-common.yml \
             .github/workflows/lint.yml \
-            .github/workflows/nginx-root-broker.yml \
-            .github/workflows/open-connectors-smoke.yml \
-            .github/workflows/protocol-contract.yml \
-            .github/workflows/quick-framework-check.yml \
-            .github/workflows/reusable-five-connectors-profile.yml \
-            .github/workflows/run-protected-nginx-exact-head.yml \
-            .github/workflows/run-protected-nginx-root-broker.yml \
-            .github/workflows/run-trusted-lighttpd-namespace-dispatch.yml \
-            .github/workflows/test-apache.yml \
-            .github/workflows/test-common.yml \
-            .github/workflows/test-connectors-with-crs-no-mrts.yml \
-            .github/workflows/test-envoy.yml \
-            .github/workflows/test-full-smoke-sequential.yml \
-            .github/workflows/test-haproxy.yml \
-            .github/workflows/test-lighttpd.yml \
-            .github/workflows/test-nginx-exact-head.yml \
-            .github/workflows/test-nginx.yml \
-            .github/workflows/test-traefik.yml \
             .github/workflows/sonarqube.yml \
-            .github/workflows/sonar-native-security.yml \
-            .github/workflows/update-go-version.yml \
+            .github/workflows/test-rust.yml \
             .github/workflows/update-python-version.yml \
             .github/workflows/update-submodules.yml \
             .github/workflows/update-workflow-tools.yml \
-            .github/workflows/validate-go-candidate.yml \
             .github/workflows/verified-report-governance.yml \
             docs/security/ci-security-tooling.md \
             docs/security/ci-security-tooling.de.md

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! # engvoyext_proc
 //!
 //! Envoy `ext_proc` (gRPC external processing) connector skeleton for the
@@ -31,6 +32,7 @@
 
 #![deny(clippy::all)]
 #![warn(missing_docs)]
+#![forbid(unsafe_code)]
 
 use envoy_types::pb::envoy::config::core::v3::{HeaderMap, HeaderValue};
 use envoy_types::pb::envoy::service::ext_proc::v3::{
@@ -38,7 +40,12 @@ use envoy_types::pb::envoy::service::ext_proc::v3::{
     HttpBody, ProcessingRequest, ProcessingResponse, TrailersResponse,
 };
 
+#[cfg(feature = "native-engine")]
+pub mod authz;
 pub mod decision;
+#[cfg(feature = "native-engine")]
+pub mod native;
+pub mod request_head;
 pub mod server;
 
 /// `BodySendMode::FULL_DUPLEX_STREAMED` from the ext_proc filter config
@@ -114,30 +121,41 @@ pub fn handle_processing_request(
     state: &mut StreamState,
     request: &ProcessingRequest,
 ) -> Reply {
+    let Some(processing_request::Request::RequestHeaders(headers)) = &request.request else {
+        return protocol_reply(state, request, None);
+    };
+    let empty_headers = HeaderMap::default();
+    let header_map = headers.headers.as_ref().unwrap_or(&empty_headers);
+    let transaction_id = (!request.observability_mode)
+        .then(|| inspector.transaction_id(header_map))
+        .flatten();
+    let outcome = inspector.inspect_request_headers(header_map);
+    if let (false, Outcome::Block { status }) = (request.observability_mode, outcome) {
+        state.observe(request);
+        let mut response = immediate_response(status, transaction_id.as_deref());
+        set_transaction_id(&mut response, transaction_id.as_deref());
+        return Reply::Send(response);
+    }
+    protocol_reply(state, request, transaction_id.as_deref())
+}
+
+fn protocol_reply(
+    state: &mut StreamState,
+    request: &ProcessingRequest,
+    transaction_id: Option<&str>,
+) -> Reply {
     state.observe(request);
     if request.observability_mode {
-        // Envoy ignores any answer in observability mode; the engine-backed
-        // inspection will still observe here, but nothing is sent.
         return Reply::Silent;
     }
-
     match &request.request {
-        Some(processing_request::Request::RequestHeaders(headers)) => {
-            let header_map = headers.headers.clone().unwrap_or_default();
-            let transaction_id = inspector.transaction_id(&header_map);
-            let mut response = match inspector.inspect_request_headers(&header_map) {
-                Outcome::Continue => {
-                    let mut headers_response = HeadersResponse::default();
-                    headers_response.response = Some(continue_common_response());
-                    response_with(processing_response::Response::RequestHeaders(
-                        headers_response,
-                    ))
-                }
-                Outcome::Block { status } => immediate_response(status, transaction_id.as_deref()),
-            };
-            if let Some(id) = transaction_id {
-                response.dynamic_metadata = Some(transaction_metadata(&id));
-            }
+        Some(processing_request::Request::RequestHeaders(_)) => {
+            let mut headers_response = HeadersResponse::default();
+            headers_response.response = Some(continue_common_response());
+            let mut response = response_with(processing_response::Response::RequestHeaders(
+                headers_response,
+            ));
+            set_transaction_id(&mut response, transaction_id);
             Reply::Send(response)
         }
         Some(processing_request::Request::ResponseHeaders(_)) => {
@@ -212,6 +230,12 @@ fn body_response(body_send_mode: i32, chunk: &HttpBody) -> BodyResponse {
 
 /// `dynamic_metadata` namespace carrying the resolved transaction id as
 /// `msconnector.transaction.id`.
+fn set_transaction_id(response: &mut ProcessingResponse, id: Option<&str>) {
+    if let Some(id) = id {
+        response.dynamic_metadata = Some(transaction_metadata(id));
+    }
+}
+
 fn transaction_metadata(id: &str) -> envoy_types::pb::google::protobuf::Struct {
     let mut transaction = std::collections::HashMap::new();
     transaction.insert("transaction.id".to_string(), string_value(id));

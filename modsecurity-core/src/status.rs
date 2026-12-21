@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/status.c` and `common/include/msconnector/status.h`.
 //!
 //! Connector-neutral decision status. The numeric values are part of the

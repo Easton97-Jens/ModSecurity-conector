@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Safe RAII wrappers around the libmodsecurity C API (v3.0.18).
 //!
 //! Every `unsafe` call of the selected backend is owned by this module.
@@ -418,6 +419,19 @@ impl<'engine> Transaction<'engine> {
             unsafe { ffi::msc_process_request_body(self.ptr) },
             "process_request_body",
         )
+    }
+
+    /// `msc_get_request_body_length`: the number of request-body bytes the
+    /// engine holds. With `SecRequestBodyLimitAction ProcessPartial` it
+    /// stops at the limit, so it can be smaller than the bytes offered; the
+    /// connector runtime compares the two to report truncation and to fail
+    /// closed when the engine claims more than it was given.
+    #[must_use]
+    pub fn request_body_length(&self) -> usize {
+        let _guard = shared();
+        // SAFETY: `self.ptr` is a live transaction owned by `self`; the call
+        // only reads the engine's request-body buffer.
+        unsafe { ffi::msc_get_request_body_length(self.ptr) }
     }
 
     /// `msc_request_body_from_file`: stream the request body from a file.

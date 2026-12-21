@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/capabilities.c` and
 //! `common/include/msconnector/capabilities.h`, including the header's
 //! `static inline msconnector_capabilities_has`.

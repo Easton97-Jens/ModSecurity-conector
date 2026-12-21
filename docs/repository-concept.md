@@ -5,9 +5,20 @@
 This page defines the target architecture and preserves dated assessment
 observations. Historical run labels and the test-placement inventory below
 are not a live status dashboard or the current default test selection. For
-current setup, removed settings, and active testing, read
-[Migration](migration.md), [Testing and evidence](testing-and-evidence.md),
-and the [body-inspection matrix](body-inspection-review-matrix.md).
+the current build and tests, read [Testing and evidence](testing-and-evidence.md)
+and the [build guide](build/README.md).
+
+**Rust migration.** The product is being rewritten in Rust. The concept on
+this page (product vision, boundaries, lifecycle, ownership, profiles,
+configuration semantics, security model) is the target of that rewrite and
+applies unchanged. Implementation names map as follows: the role of `common/`
+passes to the crate `modsecurity-core`; `common/` keeps only the C units that
+are not fully ported yet, as templates. The libModSecurity binding is the
+crate `modsecurity-rs`. Each host connector becomes a crate under
+`modsecurity-connectors/`, with the former C/Go connector in
+`connectors/<name>/` as its template. Where this page names C or Go details
+(APR pools, CGo slices, header files), it describes those templates. The
+[architecture](architecture.md) describes the current state.
 
 ## Authority, scope, and claim discipline
 
@@ -46,7 +57,7 @@ widens a claim beyond that evidence.
 | --- | --- | --- |
 | Product source, checked-in contracts, and focused tests | Implementation ownership, lifecycle invariants, and build/contract behavior. | `verified` for the cited source contract; not runtime proof by itself. |
 | Current architecture and connector guides | Current selected route and documented boundary. | `verified` as documentation structure; runtime claims still require run evidence. |
-| `reports/current/readiness.md` | Current readiness status; no selected-core run is on record for the current sources, so every connector is `NOT EXECUTED`. | `unknown` for every runtime status until a new run records its evidence revision; never a production claim. |
+| `make test-rust` and the `test-rust` workflow | Current test evidence of the Rust workspace. No host connector is functional yet, so every connector runtime status is `NOT EXECUTED`. | `verified` for the tested crates only; never a host runtime or production claim. |
 | `connectors/*/capabilities.json` and generated capability catalogs | Capability and source-boundary declarations. | `documented_not_runtime_verified`; never a runtime promotion on their own. |
 | `reports/testing/generated/` | Generator-managed report snapshots. | `unknown` for current promotion when report freshness says `stale`, `skipped`, or `skipped_stale_input`. |
 | `.codex/context/` and local `AGENTS.md` | Local work assistance and Codex instructions. | `out_of_scope` as a versioned product source; they do not replace this concept. |
@@ -65,10 +76,11 @@ route in both source and evidence claims.
 libmodsecurity supplies the rule engine and transaction-facing operations. It
 does not supply an Apache module, NGINX module, HAProxy filter, Envoy external
 processor, Traefik middleware, or lighttpd module for this repository. The
-connector and `common/` layers map bounded host data to the engine and map an
-engine request for intervention back to a host action.
+connector crates and the connector-neutral core (`modsecurity-core`) map
+bounded host data to the engine and map an engine request for intervention back
+to a host action.
 
-The Framework submodule owns the entire test implementation, including connector-specific tests, fixtures, native programs, test adapters, provisioning, selection, orchestration, evidence tooling and reports. The Parent owns productive code, configuration, build and delivery plus small pinned-Framework entrypoints. Product event producers remain productive code; test capture and normalization belong to Framework. See [the explicit test interface](test-ownership-migration.md).
+The Framework submodule owns the entire test implementation, including connector-specific tests, fixtures, native programs, test adapters, provisioning, selection, orchestration, evidence tooling and reports. The Parent owns productive code, configuration, build and delivery plus small pinned-Framework entrypoints. Product event producers remain productive code; test capture and normalization belong to Framework.
 
 This repository is not a second general-purpose test platform, a replacement
 for libmodsecurity, a universal host ABI, a place for generated runtime output,
@@ -89,17 +101,19 @@ How is the product checked for correct, secure, and consistent behavior?
 
 | Boundary | Owner and contents | Does not own | Change destination |
 | --- | --- | --- | --- |
-| Parent repository | Product connector source, `common/`, product build/configuration/dependencies, installation, packaging, deployment and small pinned-Framework Make/CI entrypoints. | Tests, fixtures, test harnesses, inventory, evidence processing or test-report generators. | This repository. |
+| Parent repository | Rust workspace (`modsecurity-rs`, `modsecurity-core`, `modsecurity-connectors/`), the C templates in `common/` and `connectors/`, product build/configuration/dependencies, installation, packaging, deployment and small pinned-Framework Make/CI entrypoints. | Tests, fixtures, test harnesses, inventory, evidence processing or test-report generators. | This repository. |
 | `modules/ModSecurity-test-Framework` | All tests and test infrastructure, including connector-specific cases/adapters, native/Go/compile tests, fixtures, provisioning, selection, execution, validation and reports. | Product implementation, productive host configuration or promotion without observed evidence. | Independent Framework repository and Change Record. |
 | External host and ModSecurity sources | Pinned or selected upstream host/engine inputs, licenses, provenance, and external runtime dependencies. | Parent product source ownership unless imported with explicit attribution. | The relevant external source process and parent provenance records. |
 | External build, cache, runtime, log, and evidence roots | Invocation-local outputs selected by documented variables such as `BUILD_ROOT`, `EVIDENCE_ROOT`, and `VERIFIED_RUN_ROOT`. | Versioned source, secrets, or durable product documentation. | Outside either checkout. |
 | Generated reports and inventories | Generator-owned output under paths such as `reports/testing/generated/`. | Manual corrections or new runtime results. | Their generator/source contract, never a hand edit. |
 | Manually maintained documentation and Change Records | Bilingual product guidance, decisions, current report summaries, and traceability. | Raw payloads, secrets, or a substitute for generated evidence. | This repository with English/German companions. |
 
-Put a connector-neutral product rule in `common/` only when it can compile and
-operate without a host SDK. Put a host API action, host object lifetime,
-host-config parser, build/packaging behavior, or host-specific runtime seam in
-`connectors/<name>/`. Put a reusable case, normalizer, runner, or schema in
+Put a connector-neutral product rule in `modsecurity-core` only when it can
+compile and operate without a host SDK and without a direct libModSecurity
+binding. Put a host API action, host object lifetime, host-config parser,
+build/packaging behavior, host-specific runtime seam, or the `Ops`
+implementation over `modsecurity-rs` in the host's crate under
+`modsecurity-connectors/`. Put a reusable case, normalizer, runner, or schema in
 the Framework. All tests of product build, configuration, artifacts, paths, security and adapter behavior belong to Framework; Parent keeps the productive contracts and small pinned entrypoints.
 
 ## Component and dependency model
@@ -109,19 +123,20 @@ independent products that merely share a name.
 
 ```text
                          +-------------------------------+
-                         | common/                       |
-                         | neutral types, lifecycle,      |
-                         | limits, decisions, redaction   |
+                         | modsecurity-core              |
+                         | neutral types, lifecycle,     |
+                         | limits, decisions, redaction  |
                          +---------------+---------------+
                                          ^
                                          |
         +----------------+---------------+---------------+----------------+
         |                |               |               |                |
- connectors/apache  connectors/nginx  connectors/haproxy connectors/envoy ...
+      apache           nginx          haproxy      engvoyext_proc        ...
+   (crates under modsecurity-connectors/; each implements Ops over modsecurity-rs)
         |                |               |               |                |
         +----------------+---------------+---------------+----------------+
-                                         |
-                              selected host API / service
+                         |                               |
+              selected host API / service      modsecurity-rs -> libModSecurity
 
  Parent product build, configuration, and productive event producers
                                          |
@@ -129,9 +144,17 @@ independent products that merely share a name.
  Framework all tests/adapters, capture, normalization, validation, and reports
 ```
 
+The `connectors/<name>/` rows describe the template connectors. Each Rust
+crate under `modsecurity-connectors/` takes over the same responsibility and
+forbidden coupling, with `modsecurity-core` in place of `common/` and
+`modsecurity-rs` in place of the direct libmodsecurity calls.
+
 | Component | Responsibility | Allowed dependencies | Forbidden coupling |
 | --- | --- | --- | --- |
-| `common/` | Host-neutral C-first contracts, runtime support, lifecycle phases, limits, decision/event shapes, logging/redaction, and mapper contracts. | libmodsecurity-facing neutral code and standard C facilities. | Host SDK objects, host hooks, filter registration, server ABI, host buffer ownership, or host-specific late action. |
+| `modsecurity-core` | Host-neutral contracts, runtime support, lifecycle phases, limits, decision/event shapes, logging/redaction, mapper contracts, and the engine wrapper over the `Ops` trait. | The Rust standard library and `log`. | Host SDK objects, host hooks, filter registration, host buffer ownership, host-specific late action, or a direct libModSecurity binding. |
+| `modsecurity-rs` | Safe binding to libModSecurity 3.0.18 or newer, with a pure-Rust mock backend for tests. | libModSecurity. | Host or connector logic. |
+| `modsecurity-connectors/<name>` | One host integration: hooks/filters/services/middleware, host mapping and configuration, actions, build/packaging inputs, and the `Ops` implementation over `modsecurity-rs`. | `modsecurity-core`, `modsecurity-rs`, the selected host API. | Other hosts' API assumptions or a duplicated shared contract. |
+| `common/` | C templates of the units that are not fully ported yet. | None; they are not built. | Use as a build input. |
 | `connectors/apache/` | Apache module, APR/request-pool handling, hooks/filters, Apache configuration, APXS build, packaging/install inputs, and Apache seam. | `common/`, libmodsecurity, Apache/APR APIs, parent build/configuration. | NGINX/HAProxy/Envoy/Traefik/lighttpd API assumptions or a duplicated shared contract. |
 | `connectors/nginx/` | NGINX HTTP module, request/location configuration, filter/access wiring, NGINX pools, build and install inputs. | `common/`, libmodsecurity, NGINX APIs, parent build/configuration. | Apache expression semantics, other host SDKs, or retained host buffers in Common. |
 | `connectors/haproxy/` | Native HTX overlay/filter, HAProxy mapping, configuration, build/harness seam, and separated historical SPOP material. | `common/`, libmodsecurity, HAProxy HTX APIs, parent build/configuration. | Treating `spoe-spop-agent` as the native HTX product route. |
@@ -139,7 +162,6 @@ independent products that merely share a name.
 | `connectors/traefik/` | Native middleware, local UDS engine-service client/server boundary, Traefik configuration/build seam, and `forwardAuth` compatibility material. | `common/`, libmodsecurity, Go and Traefik plugin interfaces, parent build/configuration. | Treating `forwardAuth` as native middleware response-phase evidence. |
 | `connectors/lighttpd/` | Canonical Stock traffic-owning sidecar, separate patched native lighttpd module/mapper boundary, configuration/build seam, and retained native-Stock/legacy compatibility material. | `common/`, libmodsecurity, selected lighttpd APIs, parent build/configuration. | Treating Stock-sidecar and patched-native evidence as interchangeable, or treating the native Stock translation as a fallback. |
 | `ci/` | Product maintenance/build/delivery support and small authenticated Framework entrypoints. | Test orchestration, fixtures, collectors or test validators. | Product code and exact pinned Framework interfaces. |
-| `config/` | Product configuration and analysis inputs. | Test selection/rules/fixtures (Framework), runtime secrets or generated evidence. | Product configuration tools. |
 | Framework `connector_suite/` | Former Parent tests, test infrastructure, inventory and connector-specific adapters. | Product runtime dependencies. | Explicit `TEST_ROOT`, `CONNECTOR_ROOT`, revision, profile and external output roots. |
 | `reports/` | Current manually maintained reports, Change Records, generated report locations, and source-backed inventories. | Source contracts and Framework generators. | Manual modification of generated outputs or storage of raw payloads/secrets. |
 | Framework submodule | Complete test scope and infrastructure, including host-specific test mechanisms. | Parent productive code/build/delivery. | Explicit product inputs and independently validated evidence. |
@@ -209,9 +231,8 @@ and committed-response semantics.
 | lighttpd | Canonical <code>lighttpd-stock</code> is a traffic-owning sidecar with one bounded HTTP/1.1 exchange; <code>lighttpd-patched</code> is a separate native path whose hooks receive borrowed identity entity ranges and one EOS. | Stock-sidecar source/component evidence is not native Stock-module host evidence; patched-native evidence is separate; broad fault tolerance is <code>out_of_scope</code>. |
 
 No selected-core run is on record for the current sources. The run of
-2026-07-12 was removed from `reports/current/` as stale; the
-[reports index](../reports/README.md#historical-artifacts) names the revision
-that still contains it. A new run must pass
+2026-07-12 was removed from `reports/current/` as stale; it remains in the Git
+history. A new run must pass
 `make check-six-connector-core-completion` and record its evidence revision
 before any runtime label is promoted. The selected core stays limited to the
 listed HTTP/1.1 paths and cases. It does not assert per-chunk P4 decisions,
@@ -272,8 +293,8 @@ Engine layers. A value at one layer does not implicitly configure another.
 
 | Configuration location or input | Owner | Purpose | Status and boundary |
 | --- | --- | --- | --- |
-| `connectors/<name>/`, `examples/<name>/`, and versioned profile files | Parent connector | Host syntax, host-specific service/middleware/filter configuration, installation/build inputs, and selected profiles. | `verified` as versioned configuration; a load does not prove traffic. |
-| `common/runtime/msconnector_runtime.c` and `examples/common/` | Parent `common/` | Neutral `key=value` runtime configuration, limits, event path, and engine rule source. | `verified` parser/source contract; a key is not a host directive. |
+| `modsecurity-connectors/<name>`, its template `connectors/<name>/`, and versioned profile files | Parent connector | Host syntax, host-specific service/middleware/filter configuration, installation/build inputs, and selected profiles. | `verified` as versioned configuration; a load does not prove traffic. |
+| `modsecurity-core` configuration parser, with `common/runtime/msconnector_runtime.c` as the template of the runtime keys not yet ported | Parent core | Neutral `key=value` runtime configuration, limits, event path, and engine rule source. | `verified` parser/source contract; a key is not a host directive. |
 | Framework `connector_suite/common/rules/` and product rule/configuration inputs | Framework test fixtures / Parent productive configuration | Targeted fixture rules are Framework-owned; productive rules are explicit product inputs. | `documented_not_runtime_verified` until used by matching scoped evidence. |
 | `modules/ModSecurity-test-Framework/tests/` and Framework variables | Framework | Reusable cases, rules, schemas, catalog selection, runner defaults, and normalization. | Framework-owned test inputs; parent records the host-specific effective configuration. |
 | `BUILD_ROOT`, `EVIDENCE_ROOT`, `VERIFIED_RUN_ROOT`, ports, binary paths, and UDS paths | Invocation/CI operator | External build/cache/runtime/log/evidence location and host launch values. | Local/runtime values; never versioned secrets or capability proof. |
@@ -290,8 +311,8 @@ Engine layers. A value at one layer does not implicitly configure another.
 | Envoy `failure_mode_allow` | Selected `ext_proc` templates set `failure_mode_allow: false`. | Selected configuration documents fail-closed processor-reachability handling; it is not evidence for every Envoy deployment. |
 | `rules_remote_key` / `rules_remote_url` and external downloads | Policy A: registered configuration inputs are technically disabled. | Any nonempty remote-rule configuration is rejected before a loader, download, origin fallback, or secret forwarding path; a future policy would require separate review and evidence. |
 
-The shared source defaults are defined in
-`common/include/msconnector/options.h`. An explicitly selected Safe or Strict
+The shared source defaults are defined in `modsecurity-core`
+(`options` module), ported from the former `common/include/msconnector/options.h`. An explicitly selected Safe or Strict
 example is not a change to the source default.
 
 The documented selected core reports Safe P4 as requested `deny`, actual
@@ -319,7 +340,8 @@ unrun Apache native-host P4 result.
 All former Parent test classes now belong to Framework, including repository
 governance, product contracts, connector-specific seams and provisioning tests.
 The earlier placement assessment and recommendations to retain tests in Parent
-are superseded by [the test interface](test-ownership-migration.md).
+are superseded. Until the Framework tests the Rust crates, the crates' own
+Rust tests (`make test-rust`) are the Parent's test evidence.
 Historical tests and reports retain their original evidence scope; relocating
 them creates no new runtime evidence.
 
@@ -356,8 +378,8 @@ Use this order for a new connector or a material cross-connector feature:
 
 1. Describe the host integration model and set the architecture boundary.
 2. Declare the selected lifecycle phases, commit boundary, and explicit exclusions.
-3. Reuse `common/` contracts for neutral lifecycle, limits, decisions, logging, and errors.
-4. Implement host-specific mappers, hooks/filters/services/middleware, and actions in `connectors/<name>/`.
+3. Reuse `modsecurity-core` contracts for neutral lifecycle, limits, decisions, logging, and errors.
+4. Implement host-specific mappers, hooks/filters/services/middleware, actions, and the `Ops` implementation over `modsecurity-rs` in the host's crate under `modsecurity-connectors/`.
 5. Document ownership, borrowed data, intervention/redirect lifetime, and cleanup on success and error paths.
 6. Provide reproducible build, packaging/installation, and versioned configuration.
 7. Add product-contract tests and host-specific test adapters in Framework; keep productive host behavior in Parent.
@@ -372,13 +394,14 @@ Use this order for a new connector or a material cross-connector feature:
 
 | Area | Desired state | Current observed state | Deviation | Recommended follow-up | Priority | Repository |
 | --- | --- | --- | --- | --- | --- | --- |
+| Rust migration | Every host connector is a Rust crate over `modsecurity-core` and `modsecurity-rs`. | `modsecurity-core` ports the Common layer except the runtime core, the MRC1 transport, the HTTP authorization service and parts of the MRC1 client and JSONL event writer. The Envoy ext_proc crate is a protocol skeleton; the other hosts have scaffolds. The C/Go connectors in `connectors/` no longer build. | No functional host connector. | Finish the runtime port, then rewrite the connectors one host at a time; remove each template when its crate is complete. | High | Parent |
 | Binding target concept | One explicit product-monorepo target source. | Current architecture is current-state focused; no target concept existed. | Addressed by this document, pending review/acceptance. | Keep this concept current and link future ADRs. | High | Parent |
 | ADR process | Small versioned ADR process for durable cross-connector choices. | No ADR directory/process was found. | Addressed by `docs/decisions/README.md`; no retrospective ADRs are created. | Accept `ADR-001` through `ADR-005` only when each decision is ready. | Medium | Parent |
 | Capability integration modes | Selected profile and capability metadata agree. | HAProxy, Envoy, Traefik, and lighttpd manifests name legacy/alternate modes while current route docs name selected native routes. | `documented_not_runtime_verified` metadata divergence. | Align metadata/manifests and generators in a separate reviewed change. | High | Parent |
 | Runtime report provenance | A current profile-matching canonical artifact set backs any runtime label. | Current reports record no selected-core run; the stale 2026-07-12 results were removed. | Runtime status is `unknown`. | Run the selected core and record its evidence revision before promoting any runtime status. | High | Parent + Framework |
 | Generated report freshness | Current reports derive from fresh inputs for the checked revisions. | Many generated reports cite the older `2026-06-16T19-12-00Z-614c8049` input and are `stale` or skipped. | They are `unknown` for current promotion. | Reproduce/refresh through the generator with valid inputs; do not hand edit. | High | Parent + Framework |
 | Common design note | Current design notes describe selected product routes. | `common/docs/design.md` and `common/docs/design.de.md` now state the current Common boundary and distinguish compatibility material from selected routes. | Addressed by `CR-20260714-common-design-note` and the Common design-note contract in `check-bilingual-docs`. | Keep the note synchronized with the binding concept, architecture, and connector guides when selected routes change. | Medium | Parent |
-| Test boundary | All tests and test infrastructure belong to Framework; Parent retains product and pinned entrypoints. | Implemented in the migration worktree; final integration and host validation remain required. | See `docs/test-ownership-migration.md`. | Complete revision-bound validation and independent PR delivery. | High | Parent + Framework |
+| Test boundary | All tests and test infrastructure belong to Framework; Parent retains product and pinned entrypoints. | Implemented in the migration worktree; final integration and host validation remain required. | Rust crates are not yet tested by the Framework. | Complete revision-bound validation and independent PR delivery. | High | Parent + Framework |
 | Generator/output ownership | Framework owns test-report generators; outputs are declared external run artifacts or generator-managed versioned snapshots. | Existing historical Parent reports remain historical. | Runtime freshness is unverified until inputs are revalidated. | Regenerate through the declared Framework generator; never hand edit generated evidence. | Medium | Parent + Framework |
 | Connector self-sufficiency | Every connector and `common/` can form a documented buildable/installable product. | Root targets and connector material exist, but packaging/install completeness is not established uniformly by a single current evidence record. | `documented_not_runtime_verified`. | Audit each connector's build/packaging/install contract and record bounded results. | Medium | Parent |
 | Uniform observable contracts | Shared phase, limit, intervention, logging, cleanup, configuration, and evidence meaning across hosts. | Host implementations necessarily differ; selected core is bounded and strict/protocol coverage is incomplete. | Differences are allowed only when explicit; broader equivalence is `out_of_scope`. | Add targeted evidence/ADR work for strict behavior and protocol scopes. | Medium | Parent + Framework |
@@ -411,15 +434,15 @@ used to bypass those limits.
 
 Use the bilingual [ADR guidance](decisions/README.md) for durable decisions;
 the recommended first decisions are the parent/Framework boundary,
-host-neutral `common/`, shared P1--P4 semantics, connector self-sufficiency,
+host-neutral core (`modsecurity-core`), shared P1--P4 semantics, connector self-sufficiency,
 and parent-versus-Framework tests. Do not backfill a large historical ADR set
 without a focused decision task.
 
 Read this document before a material architecture, lifecycle, connector, test
 boundary, or security change. Then read the current
-[architecture](architecture.md), [configuration](configuration.md),
-[testing and evidence](testing-and-evidence.md),
-[operations and security](operations-and-security.md), applicable connector
-guide, current report, and related Change Record. The local Codex context is
+[architecture](architecture.md),
+[testing and evidence](testing-and-evidence.md), the
+[shared transaction and phase contract](../common/docs/transaction-phase-contract.md),
+the applicable connector template, and the related Change Record. The local Codex context is
 only working support; this versioned concept is the product's target-state
 source.

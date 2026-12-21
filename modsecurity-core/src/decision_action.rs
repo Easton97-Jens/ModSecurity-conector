@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/decision_action.c` and
 //! `common/include/msconnector/decision_action.h`.
 //!

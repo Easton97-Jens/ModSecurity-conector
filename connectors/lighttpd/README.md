@@ -275,7 +275,7 @@ unknown legacy keys are rejected during configuration loading. Independent chunk
 remain active in every mode. The stock sidecar uses bounded streaming response
 blocks; it does not retain a complete response body.
 
-See [the cross-connector response-limit ownership contract](../../docs/phase4-mode-budget.md)
+See the cross-connector response-limit ownership contract
 for the exact scope, compatibility boundary and validation limitations.
 
 ## Native body policy and remaining host limits

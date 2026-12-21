@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/event_jsonl.c` and
 //! `common/include/msconnector/event_jsonl.h`: one event as a JSONL line,
 //! and appending serialized events to a stream.
@@ -15,16 +16,39 @@
 //! unavailable input. C writes the bytes before the NUL and reports success,
 //! which leaves a line without its newline in the file.
 //!
-//! Not ported yet: `msconnector_event_file_close` (the `close(2)` result)
-//! and `msconnector_open_private_event_file` (an `openat` walk with
-//! `O_NOFOLLOW` per path component). `std` exposes neither.
+//! `msconnector_open_private_event_file` and `msconnector_event_file_close`
+//! use the POSIX calls of [`crate::os`]:
+//! - The C `errno` becomes the returned [`io::Error`]: `EINVAL` is
+//!   [`io::ErrorKind::InvalidInput`], `EACCES`
+//!   [`io::ErrorKind::PermissionDenied`], `ENOTSUP`
+//!   [`io::ErrorKind::Unsupported`]; kernel errors keep their `errno`
+//!   (`ELOOP`, `ENOTDIR`, `ENXIO`, `EISDIR`, …).
+//! - The C `FILE **` of the close is `&mut Option<File>`. `File` has no
+//!   error indicator, so C's `ferror` check has no counterpart: a failed
+//!   write was already reported by [`file_write`]. The `close(2)` result is
+//!   checked as in C.
+//!
+//! Intended deviations from C (both fail closed): a path containing a NUL
+//! byte is invalid (crate NUL policy; C would use the part before the NUL);
+//! the private event file is available on Linux only ([`os::SUPPORTED`]),
+//! while C also supports other systems with `O_NOFOLLOW` and `O_DIRECTORY`.
 
-use std::io::Write;
+use std::fs::{File, Permissions};
+use std::io::{self, Write};
+use std::os::fd::{AsFd, OwnedFd};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
 use crate::cbuf;
 use crate::error::{Error, ErrorCode};
 use crate::event::{self, Event, WriteOutcome};
 use crate::event_protocol;
+use crate::os;
+
+/// `MSCONNECTOR_EVENT_SINK_PATH_SIZE`: an event file path must be shorter.
+pub const EVENT_SINK_PATH_SIZE: usize = 4096;
+
+/// `S_IWGRP | S_IWOTH`.
+const GROUP_OR_OTHER_WRITABLE: u32 = 0o022;
 
 /// `source` of every error this module records.
 const SOURCE: &str = "event_jsonl";
@@ -150,11 +174,111 @@ pub fn write_jsonl_stream<W: Write + ?Sized>(
     file_write(file, Some(cbuf::c_str(scratch)), error)
 }
 
+/// `errno = EINVAL`.
+fn invalid() -> io::Error {
+    io::ErrorKind::InvalidInput.into()
+}
+
+/// `errno = EACCES`.
+fn denied() -> io::Error {
+    io::ErrorKind::PermissionDenied.into()
+}
+
+/// C `open_event_parent`: open the directory that holds the last component
+/// of `path`, one component at a time without following symbolic links.
+///
+/// `path` must be nonempty, shorter than [`EVENT_SINK_PATH_SIZE`], free of
+/// NUL and must not end in `/`; an empty, `.` or `..` component is invalid.
+/// Returns the directory and the last component.
+fn open_event_parent(path: &str) -> io::Result<(OwnedFd, &str)> {
+    if path.is_empty()
+        || path.len() >= EVENT_SINK_PATH_SIZE
+        || path.ends_with('/')
+        || path.contains('\0')
+    {
+        return Err(invalid());
+    }
+    let (absolute, relative) = match path.strip_prefix('/') {
+        Some(relative) => (true, relative),
+        None => (false, path),
+    };
+    let mut directory = os::open_start_directory(absolute)?;
+    let mut components = relative.split('/').peekable();
+    while let Some(component) = components.next() {
+        if component.is_empty() || component == "." || component == ".." {
+            return Err(invalid());
+        }
+        if components.peek().is_none() {
+            return Ok((directory, component));
+        }
+        directory = os::open_directory_at(directory.as_fd(), component)?;
+    }
+    Err(invalid())
+}
+
+/// C `validate_event_file`: a regular file owned by `euid`, then mode
+/// `0600`.
+fn validate_event_file(file: &File, euid: u32) -> io::Result<()> {
+    let status = file.metadata()?;
+    if !status.file_type().is_file() {
+        return Err(invalid());
+    }
+    if status.uid() != euid {
+        return Err(denied());
+    }
+    file.set_permissions(Permissions::from_mode(0o600))
+}
+
+/// `msconnector_open_private_event_file`: open `path` for appending as a
+/// private event file.
+///
+/// No path component may be a symbolic link. The parent directory must be
+/// owned by the effective user or root and must not be group- or
+/// world-writable; the file is created with mode `0600` if missing, must be
+/// a regular file owned by the effective user, and gets mode `0600`. A FIFO
+/// fails at once (`ENXIO`) instead of blocking. The returned file is
+/// blocking, append-only and close-on-exec.
+pub fn open_private_event_file(path: &str) -> io::Result<File> {
+    if !os::SUPPORTED {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
+    let (directory, leaf) = open_event_parent(path)?;
+    let directory = File::from(directory);
+    let status = directory.metadata()?;
+    let euid = os::effective_uid();
+    // A privilege-dropped host process may append to its own 0600 leaf in a
+    // root-owned log directory: root stays trusted, writable parents and
+    // non-euid files stay rejected.
+    if (status.uid() != euid && status.uid() != 0) || status.mode() & GROUP_OR_OTHER_WRITABLE != 0 {
+        return Err(denied());
+    }
+    let descriptor = os::open_private_append_at(directory.as_fd(), leaf);
+    drop(directory);
+    let file = File::from(descriptor?);
+    validate_event_file(&file, euid)?;
+    os::clear_nonblocking(file.as_fd())?;
+    Ok(file)
+}
+
+/// `msconnector_event_file_close`: close `file` and take it.
+///
+/// `None` succeeds. A failed `close(2)` records `Io` ("event stream close
+/// failed") unless an error is already set, and returns `false`; the file
+/// is closed either way. Otherwise the result is whether no error is set.
+pub fn file_close(file: &mut Option<File>, error: Option<&mut Error>) -> bool {
+    let Some(owned) = file.take() else {
+        return true;
+    };
+    if os::close(owned).is_err() {
+        return stream_error(error, ErrorCode::Io, "event stream close failed");
+    }
+    !has_error(error.as_deref())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::status::Status;
-    use std::io;
 
     fn event() -> Event<'static> {
         let mut event = Event::new();
@@ -405,5 +529,248 @@ mod tests {
             Error::with(ErrorCode::Internal, "event serialization failed", SOURCE)
         );
         assert!(out.is_empty());
+    }
+
+    /// Private test directories (mode 0700) under the system temp dir.
+    #[cfg(target_os = "linux")]
+    mod private_file {
+        use super::*;
+        use std::fs;
+        use std::os::fd::AsRawFd;
+        use std::os::unix::fs::{symlink, DirBuilderExt};
+        use std::path::{Path, PathBuf};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::time::{Duration, Instant};
+
+        const ELOOP: i32 = 40;
+        const ENOTDIR: i32 = 20;
+        const ENXIO: i32 = 6;
+        const EISDIR: i32 = 21;
+        const O_NONBLOCK: u32 = 0o4000;
+        const O_APPEND: u32 = 0o2000;
+        const O_CLOEXEC: u32 = 0o2_000_000;
+
+        /// Removes the directory tree when the test ends.
+        struct Scratch(PathBuf);
+
+        impl Scratch {
+            fn new(name: &str) -> Self {
+                static NEXT: AtomicUsize = AtomicUsize::new(0);
+                let path = std::env::temp_dir().join(format!(
+                    "msc-event-jsonl-{name}-{}-{}",
+                    std::process::id(),
+                    NEXT.fetch_add(1, Ordering::Relaxed)
+                ));
+                fs::DirBuilder::new()
+                    .mode(0o700)
+                    .create(&path)
+                    .expect("create scratch directory");
+                // The umask may have removed bits; the mode must be exact.
+                fs::set_permissions(&path, Permissions::from_mode(0o700))
+                    .expect("set scratch mode");
+                Self(path)
+            }
+
+            fn path(&self, name: &str) -> PathBuf {
+                self.0.join(name)
+            }
+        }
+
+        impl Drop for Scratch {
+            fn drop(&mut self) {
+                if let Err(error) = fs::remove_dir_all(&self.0) {
+                    eprintln!("cannot remove {}: {error}", self.0.display());
+                }
+            }
+        }
+
+        fn open(path: &Path) -> io::Result<File> {
+            open_private_event_file(path.to_str().expect("UTF-8 test path"))
+        }
+
+        /// `flags:` of `/proc/self/fdinfo/<fd>` (octal).
+        fn descriptor_flags(file: &File) -> u32 {
+            let info = fs::read_to_string(format!("/proc/self/fdinfo/{}", file.as_raw_fd()))
+                .expect("fdinfo");
+            let flags = info
+                .lines()
+                .find_map(|line| line.strip_prefix("flags:"))
+                .expect("flags line");
+            u32::from_str_radix(flags.trim(), 8).expect("octal flags")
+        }
+
+        fn mode(path: &Path) -> u32 {
+            fs::metadata(path).expect("metadata").mode() & 0o7777
+        }
+
+        #[test]
+        fn creates_a_private_blocking_append_only_file() {
+            let scratch = Scratch::new("create");
+            let path = scratch.path("events.jsonl");
+            let mut file = open(&path).expect("open");
+            assert_eq!(mode(&path), 0o600);
+            let flags = descriptor_flags(&file);
+            assert_eq!(flags & 0o3, 0o1, "O_WRONLY");
+            assert_ne!(flags & O_APPEND, 0);
+            assert_ne!(flags & O_CLOEXEC, 0);
+            assert_eq!(flags & O_NONBLOCK, 0, "O_NONBLOCK is cleared again");
+            assert!(file_write(Some(&mut file), Some(b"{}\n"), None));
+            assert_eq!(fs::read(&path).expect("read"), b"{}\n");
+        }
+
+        #[test]
+        fn appends_to_an_existing_file_and_tightens_its_mode() {
+            let scratch = Scratch::new("existing");
+            let path = scratch.path("events.jsonl");
+            fs::write(&path, b"old\n").expect("write");
+            fs::set_permissions(&path, Permissions::from_mode(0o644)).expect("chmod");
+            let mut file = open(&path).expect("open");
+            assert_eq!(mode(&path), 0o600);
+            assert!(file_write(Some(&mut file), Some(b"new\n"), None));
+            assert_eq!(fs::read(&path).expect("read"), b"old\nnew\n");
+        }
+
+        #[test]
+        fn relative_paths_walk_from_the_working_directory() {
+            // The working directory is shared by all tests, so only a
+            // rejection that happens before any file access is checked.
+            assert_eq!(
+                open_private_event_file("missing-dir/events.jsonl")
+                    .expect_err("missing")
+                    .kind(),
+                io::ErrorKind::NotFound
+            );
+        }
+
+        #[test]
+        fn a_final_symbolic_link_is_rejected() {
+            let scratch = Scratch::new("leaf-link");
+            let target = scratch.path("target");
+            fs::write(&target, b"keep").expect("write");
+            fs::set_permissions(&target, Permissions::from_mode(0o644)).expect("chmod");
+            symlink(&target, scratch.path("link")).expect("symlink");
+            let error = open(&scratch.path("link")).expect_err("link");
+            assert_eq!(error.raw_os_error(), Some(ELOOP));
+            assert_eq!(fs::read(&target).expect("read"), b"keep");
+            assert_eq!(mode(&target), 0o644);
+        }
+
+        #[test]
+        fn a_symbolic_link_inside_the_path_is_rejected() {
+            let scratch = Scratch::new("mid-link");
+            fs::create_dir(scratch.path("real")).expect("mkdir");
+            symlink(scratch.path("real"), scratch.path("alias")).expect("symlink");
+            let error = open(&scratch.path("alias/events.jsonl")).expect_err("link");
+            assert!(
+                matches!(error.raw_os_error(), Some(ENOTDIR | ELOOP)),
+                "{error}"
+            );
+            assert!(!scratch.path("real/events.jsonl").exists());
+        }
+
+        #[test]
+        fn a_fifo_fails_at_once_instead_of_blocking() {
+            let scratch = Scratch::new("fifo");
+            let fifo = scratch.path("fifo");
+            let status = std::process::Command::new("mkfifo")
+                .arg(&fifo)
+                .status()
+                .expect("run mkfifo");
+            assert!(status.success());
+            let start = Instant::now();
+            let error = open(&fifo).expect_err("fifo");
+            assert_eq!(error.raw_os_error(), Some(ENXIO));
+            assert!(start.elapsed() < Duration::from_secs(1));
+        }
+
+        #[test]
+        fn a_directory_is_not_an_event_file() {
+            let scratch = Scratch::new("dir-leaf");
+            fs::create_dir(scratch.path("sub")).expect("mkdir");
+            let error = open(&scratch.path("sub")).expect_err("directory");
+            assert_eq!(error.raw_os_error(), Some(EISDIR));
+        }
+
+        #[test]
+        fn malformed_paths_are_invalid() {
+            let scratch = Scratch::new("malformed");
+            fs::create_dir(scratch.path("sub")).expect("mkdir");
+            let base = scratch.0.to_str().expect("UTF-8");
+            let too_long = format!("/{}", "a".repeat(EVENT_SINK_PATH_SIZE));
+            for path in [
+                String::new(),
+                "/".to_owned(),
+                format!("{base}/./events"),
+                format!("{base}/sub/../events"),
+                format!("{base}//events"),
+                format!("{base}/events/"),
+                format!("{base}/ev\0ents"),
+                too_long,
+            ] {
+                let error = open_private_event_file(&path).expect_err(&path);
+                assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{path:?}");
+            }
+            assert!(!scratch.path("events").exists());
+        }
+
+        #[test]
+        fn a_group_or_world_writable_parent_is_rejected() {
+            for parent_mode in [0o770, 0o702] {
+                let scratch = Scratch::new("writable-parent");
+                fs::set_permissions(&scratch.0, Permissions::from_mode(parent_mode))
+                    .expect("chmod");
+                let error = open(&scratch.path("events")).expect_err("writable parent");
+                assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+                assert!(!scratch.path("events").exists());
+            }
+        }
+
+        /// Ownership checks need a second owner, which only root can create.
+        #[test]
+        fn foreign_owners_are_rejected_except_a_root_parent() {
+            if os::effective_uid() != 0 {
+                eprintln!("skipped: needs root to chown");
+                return;
+            }
+            let scratch = Scratch::new("owner");
+            let path = scratch.path("events");
+            fs::write(&path, b"").expect("write");
+            std::os::unix::fs::chown(&path, Some(65_534), None).expect("chown file");
+            let error = open(&path).expect_err("foreign file");
+            assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+
+            let foreign = scratch.path("foreign");
+            fs::DirBuilder::new()
+                .mode(0o755)
+                .create(&foreign)
+                .expect("mkdir");
+            std::os::unix::fs::chown(&foreign, Some(65_534), None).expect("chown dir");
+            let error = open(&foreign.join("events")).expect_err("foreign parent");
+            assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+        }
+
+        #[test]
+        fn close_takes_the_file_and_reports_the_close_result() {
+            let scratch = Scratch::new("close");
+            let mut file = Some(open(&scratch.path("events")).expect("open"));
+            let raw = file.as_ref().expect("file").as_raw_fd();
+            let mut error = Error::new(ErrorCode::None);
+            assert!(file_close(&mut file, Some(&mut error)));
+            assert!(file.is_none());
+            assert_eq!(error.code, ErrorCode::None);
+            assert!(fs::read_link(format!("/proc/self/fd/{raw}"))
+                .map_or(true, |target| target != scratch.path("events")));
+            assert!(file_close(&mut file, None), "closing nothing succeeds");
+        }
+
+        #[test]
+        fn close_with_a_recorded_error_closes_and_fails() {
+            let scratch = Scratch::new("close-error");
+            let mut file = Some(open(&scratch.path("events")).expect("open"));
+            let mut error = Error::with(ErrorCode::Io, "earlier", SOURCE);
+            assert!(!file_close(&mut file, Some(&mut error)));
+            assert!(file.is_none());
+            assert_eq!(error.message.as_deref(), Some("earlier"));
+        }
     }
 }

@@ -2,51 +2,98 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
-Status: Rust-Migration in Arbeit; ein Connector-Gerüst, noch kein
-produktiver Ersatz.
-
-Jedes Host-Profil wird ein eigenes Crate unterhalb dieses Verzeichnisses. Die
-Wurzel-`Cargo.toml` führt jedes Connector-Crate als Workspace-Mitglied; dieses
-Verzeichnis selbst ist kein Crate.
+Die Rust-Migration umfasst zehn Host-Profile. Das Root-`Cargo.toml` führt die
+Connector-Crates als Workspace-Member. Die Tabelle erfasst den Stand der
+Rust-Adapter und die Voraussetzungen für die Host-Anbindung.
 
 | Crate | Host-Profil | Aktueller Stand |
 | --- | --- | --- |
-| `engvoyext_proc` | Envoy ext_proc (gRPC) | Gerüst. Noch keine Prüfung durch libModSecurity. Siehe unten. |
+| `engvoyext_proc` | Envoy ext_proc (gRPC) | Lauffähiges `STREAMED`-Profil mit libModSecurity. Lokale Läufe mit Envoy 1.40.2 prüften P1–P4 über HTTP/1.1, HTTP/2 und HTTP/3. Vollständige Host-Parität offen. |
+| `engvoyext_proc` | Envoy ext_authz (gRPC-Composite) | P1/P2 über die Autorisierung, P3/P4 über einen Response-ext_proc-Stream mit derselben Rust-Transaktion. HTTP/1.1, HTTP/2 und HTTP/3 lokal geprüft. Der separate HTTP/MRC1-Dienst ist offen. |
+| `apache` | Apache-httpd-Modul | Request- und Response-Head-Abbildung. APR-Konvertierung und Modul-Callbacks offen. Stock-httpd bestand zusätzlich den separaten HTTP-Sidecar-Test. |
+| `haproxy` | HAProxy HTX | Request- und Response-Head-Abbildung. Native HTX-Callbacks offen. |
+| `haproxy` | HAProxy SPOE/SPOP | Das Binary `haproxy_spop_request` setzt P1 und P2 im reinen Request-Profil durch. Der Response-Companion des Produktionsprofils bleibt offen. |
+| `lighttpd` | lighttpd gepatcht | Abbildung des nativen Request-Heads. Callbacks des gepatchten Moduls offen. |
+| `lighttpd` | lighttpd stock/Sidecar | Das Binary `lighttpd_stock_sidecar` führt P1–P4 für ein begrenztes HTTP/1.1-Profil mit echtem Stock-lighttpd als Origin aus. |
+| `nginx` | NGINX-HTTP-Modul | Response-Head-Abbildung. Native Request-Konvertierung und Filter offen. Stock-NGINX bestand zusätzlich den separaten HTTP-Sidecar-Test. |
+| `traefik` | Traefik native UDS | Startbarer Rust-MSE1-Engine-Dienst. Traefik 3.7.17 mit dem vorhandenen lokalen Go-Plugin bestand HTTP/1.1, HTTP/2 und HTTP/3. |
+| `traefik` | Traefik forwardAuth | Benötigt den gemeinsamen HTTP-Autorisierungsdienst und die Response-Companion-Anbindung. |
+
+Jedes Connector-Crate und das Binary `engvoyext_proc` verbieten `unsafe`-Code.
+Im Workspace gibt es noch bestehendes `unsafe` bei der Core-Speicherlöschung
+und im libModSecurity-FFI-Crate einschließlich Mock. Diese Stellen sind eigene
+Migrationspunkte.
+
+## Envoy ext_proc
 
 `engvoyext_proc` nutzt die offiziellen Envoy-Protos über `envoy-types` 0.8 und
-`tonic` 0.14:
+`tonic` 0.14. Das Binary benötigt `ENGVOYEXT_PROC_RULES_FILE` und prüft die
+geladene libModSecurity-Version, bevor es Verbindungen annimmt. Engine und
+Regeln laufen auf einem eigenen Thread mit einer nativen Transaktion pro Stream.
 
 - Header-Werte werden aus `raw_value` gelesen, dem Feld, das Envoy füllt;
   `value` dient als Rückfall für andere Sender.
-- Die Request-Header-Phase läuft über die Schnittstelle `RequestInspector`. Der
-  Standard-Inspector ermittelt die Transaction-ID mit der portierten
-  Common-Logik und liefert `Continue`; ein blockierender Inspector erzeugt eine
-  `ImmediateResponse`, deren Status mit der Common-Block-Status-Tabelle
-  normalisiert wird (`0` wird 403, ungültige oder nicht erlaubte Codes werden
-  500).
+- Der native Dienst verarbeitet Request-Header und -Body (P1–P2), dann
+  Response-Header und -Body (P3–P4). Bis zur Freigabe der Response-Header
+  führt eine eingreifende Entscheidung zu einer `ImmediateResponse`
+  mit einem Status aus der Common-Block-Status-Tabelle.
 - Die Transaction-ID geht als dynamische Metadaten (`msconnector` /
   `transaction.id`) mit, im Continue- und im Block-Pfad. Envoy übernimmt sie
   nur, wenn `metadata_options.receiving_namespaces.untyped` den Namensraum
   `msconnector` enthält.
-- Body-Chunks erhalten eine Continue-Antwort. Im Modus `FULL_DUPLEX_STREAMED`,
-  den Envoy in `protocol_config` der ersten Nachricht ankündigt, geht jeder
-  Chunk unverändert als Streamed-Body-Antwort zurück, weil Envoy ihn nicht
-  mehr vorhält.
-- Nachrichten mit `observability_mode` und reine Flusskontroll-Nachrichten
-  bleiben unbeantwortet; eine Nachricht ohne bekannten Request-Fall beendet den
-  Stream mit `UNIMPLEMENTED`.
+- Die [Envoy-Streaming-Vorlage](../connectors/envoy/config/envoy-ext-proc-streaming.yaml.in)
+  enthält die `STREAMED`-Body-Modi und die benötigten Request-Attribute. Der
+  native Ablauf braucht geordnete Phasen und ein Stream-Ende oder Trailer.
+  Beobachtete Nachrichten bleiben unbeantwortet. Eingreifende Regeln im
+  Response-Body werden nach Freigabe der Header ausgewertet und protokolliert.
+  Das entspricht dem bisherigen P4-Modus `off`. Weitere native Body-Modi
+  und späte Host-Eingriffe brauchen eigene Nachweise.
+- `ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS` legt das gemeinsame Limit über alle
+  gRPC-Verbindungen fest (Standard 64, Obergrenze 128). Ist das Limit erreicht,
+  lehnt der Dienst einen neuen Stream mit `RESOURCE_EXHAUSTED` ab, bevor er
+  dessen Zustand anlegt. Ein beendeter oder abgebrochener Stream gibt seinen
+  Platz frei.
+- `ENGVOYEXT_PROC_STREAM_IDLE_TIMEOUT_MS` (Standard `30000`) begrenzt jedes
+  Warten auf Envoy. `ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS` (Standard `300000`)
+  setzt die Deadline ab Zulassung. Die frühere Deadline beendet den RPC mit
+  `DEADLINE_EXCEEDED` und gibt seinen Platz frei. Alle drei Einstellungen
+  erwarten positive Ganzzahlen.
 - Das Binary lauscht auf `ENGVOYEXT_PROC_LISTEN` (Standard `127.0.0.1:9903`,
   unverschlüsselt, ohne Authentifizierung), nimmt Nachrichten bis
   `ENGVOYEXT_PROC_MAX_MESSAGE_BYTES` an (Standard 4 MiB), nutzt TCP- und
   HTTP/2-Keepalive und beendet sich bei SIGTERM und SIGINT geordnet.
 
-Die übrigen neun Host-Profile (Apache, NGINX, HAProxy HTX, HAProxy
-SPOE/SPOP, Envoy ext_authz, Traefik native UDS, Traefik forwardAuth,
-lighttpd gepatcht, lighttpd stock/Sidecar) haben noch kein Rust-Crate.
+Die bisherigen Connector-Implementierungen in `../connectors/` sind die
+Verhaltensreferenz für ihren Ersatz in Rust. Die Migration umfasst alle zehn
+logischen Profile einschließlich der nativen Host-Module und separaten
+Dienste. Eine bisherige Implementierung wird entfernt, sobald der Rust-Ersatz
+gleichwertiges Verhalten im zugehörigen Host-Profil nachgewiesen hat.
 
-Die bestehenden C-, Go- und Python-Connectoren in `../connectors/` bleiben die
-Produktimplementierung. Sie werden erst entfernt, wenn ein Rust-Connector
-nachgewiesene Parität erreicht und die Entfernung ausdrücklich freigegeben ist.
+Für Envoys gRPC-Composite-Konfiguration den Loopback-Dienst mit
+`ENGVOYEXT_PROC_COMPOSITE=1` starten. Beide Filter verwenden den Listener der
+[Composite-Vorlage](../connectors/envoy/config/envoy-ext-authz-composite.yaml.in).
+Envoy erhält den einmalig verwendbaren Lease in den untypisierten
+Filtermetadaten. Dieselbe native Transaktion prüft anschließend die Antwort.
+Eine terminale Autorisierungsantwort verwendet einen eigenen Marker und
+hält keinen Response-Lease.
+
+## Traefik native UDS
+
+```sh
+TRAEFIK_ENGINE_SOCKET=/absolute/pfad/zum/privaten/engine.sock \
+TRAEFIK_ENGINE_RULES_FILE=/absolute/pfad/zu/modsecurity.conf \
+TRAEFIK_ENGINE_PHASE4_MODE=safe \
+  "$CARGO_TARGET_DIR/debug/traefik_engine_service"
+```
+
+Das [lokale Plugin](../connectors/traefik/config/traefik-native-middleware-dynamic.yaml)
+muss denselben Socket-Pfad und P4-Modus verwenden. Traefik und Engine müssen
+unter demselben Benutzer laufen. Das kanonische Socket-Verzeichnis muss
+diesem Benutzer gehören, Modus `0700` haben und unter geschützten
+Verzeichnissen liegen. Die Engine prüft den Peer und entfernt bei Ende nur
+ihren eigenen Socket. Die Hosttests verwendeten den Modus `safe`. Späte
+Strict-Eingriffe und die Parität bei strukturierten Ereignissen sowie der
+CLI brauchen weitere Nachweise.
 
 ## Bauen und testen
 
@@ -59,15 +106,66 @@ OUTPUT_ROOT=<absoluter Pfad außerhalb des Checkouts> make test-rust
 ```
 
 `make test-rust` führt `ci/tools/run-rust-tests.sh` aus: die rustfmt-Prüfung,
-die Workspace-Tests mit dem libModSecurity-Backend, clippy, sofern installiert
-(sonst als übersprungen gemeldet; `CLIPPY=require` macht es verpflichtend), und
-die Tests mit dem Mock-Backend. `MODE=engine` oder `MODE=mock` führt nur eine
+die Workspace-Tests mit dem libModSecurity-Backend, `cargo doc` mit Warnungen
+als Fehler, clippy, sofern installiert (sonst als übersprungen gemeldet;
+`CLIPPY=require` macht es verpflichtend), und die Tests mit dem Mock-Backend. `MODE=engine` oder `MODE=mock` führt nur eine
 Hälfte aus. Cargo schreibt seine Build-Ausgabe unterhalb von `OUTPUT_ROOT`.
 Cargo direkt aufzurufen funktioniert ebenfalls:
 
 ```sh
 CARGO_TARGET_DIR=<externes Build-Verzeichnis> cargo test --workspace
 ```
+
+Mit der SDK-Konfiguration von oben lassen sich alle Targets bauen und der
+Envoy-ext_proc-Dienst starten:
+
+```sh
+export MODSECURITY_INCLUDE_DIR=/absolute/path/to/sdk/include
+export MODSECURITY_LIB_DIR=/absolute/path/to/sdk/lib
+export CARGO_TARGET_DIR=/absolute/path/to/external-build
+cargo build --locked --workspace --all-targets
+ENGVOYEXT_PROC_RULES_FILE=/absolute/path/to/modsecurity.conf \
+  "$CARGO_TARGET_DIR/debug/engvoyext_proc"
+```
+
+`CARGO_TARGET_DIR` muss auf ein externes Verzeichnis zeigen. Der Workspace
+baut außerdem `haproxy_spop_request`, `lighttpd_stock_sidecar` und
+`traefik_engine_service`. Alle vier Binaries teilen die native
+Engine-Anbindung. Apache und NGINX liefern derzeit Rust-Bibliotheken.
+
+## Stock-lighttpd-Sidecar
+
+```sh
+LIGHTTPD_STOCK_LISTEN=127.0.0.1:8081 \
+LIGHTTPD_STOCK_UPSTREAM=127.0.0.1:8082 \
+LIGHTTPD_STOCK_RULES_FILE=/absolute/path/to/modsecurity.conf \
+  "$CARGO_TARGET_DIR/debug/lighttpd_stock_sidecar"
+```
+
+Der Sidecar nimmt HTTP/1.1 auf Loopback an und verbindet sich mit einem
+konfigurierten Loopback-Origin. Er puffert jeden Body bis 1 MiB und wertet
+P4 vor dem Senden der Antwort aus. HTTP-Upgrades und Trailer werden nicht
+unterstützt. Das bisherige Streaming, dateibasierte Puffern und die späten
+Host-Eingriffe brauchen weitere Portierung. Die Apache- und NGINX-Tests
+stellten die eingebauten Reverse-Proxys vor diesen Sidecar. Natives
+Modulladen, NGINX-Header-Synthese und NGINX-Protokollabbildung bleiben offen.
+
+## HAProxy-SPOE-Dienst für Requests
+
+```sh
+HAPROXY_SPOP_REQUEST_LISTEN=127.0.0.1:18190 \
+HAPROXY_SPOP_REQUEST_RULES_FILE=/absolute/path/to/modsecurity.conf \
+  "$CARGO_TARGET_DIR/debug/haproxy_spop_request"
+```
+
+SPOP 2.0 auf Loopback mit `check-request` und vollständigem Request-Sample
+mit fester Länge konfigurieren. Die
+[Framework-Request-Fixture](../modules/ModSecurity-test-Framework/connector_suite/adapters/haproxy/harness/i12_spop_host.py)
+enthält die Argumente. Das Frontend muss die Transaktion als gesperrt
+initialisieren und den ACK-Status sowie die Block-Variable auswerten, auch
+wenn der Agent ausfällt. Die Frame-Grenze muss zum HAProxy-Puffer passen. Der
+Host-Test prüfte Allow und regelbasierte Sperren in P1 und P2.
+Response-Companion und HTX-Callbacks werden getrennt portiert.
 
 Der Build-Adapter beachtet die Framework-Vertragsvariablen
 `MODSECURITY_INCLUDE_DIR` und `MODSECURITY_LIB_DIR`, versucht danach

@@ -16,7 +16,7 @@
 # skipped; require: fail when it is missing).
 #
 # engine: cargo fmt --check, cargo test --workspace (libModSecurity backend),
-#         clippy per CLIPPY
+#         cargo doc with warnings denied, clippy per CLIPPY
 # mock:   cargo test -p modsecurity-rs with the pure-Rust mock backend
 set -eu
 
@@ -53,6 +53,10 @@ if [ "$mode" != mock ]; then
     printf 'rust tests: engine backend (cargo test --workspace)\n'
     CARGO_TARGET_DIR="$output_root/rust-target" \
         cargo test --workspace --locked --manifest-path "$manifest"
+
+    printf 'rust tests: cargo doc (warnings denied)\n'
+    CARGO_TARGET_DIR="$output_root/rust-target" RUSTDOCFLAGS="-D warnings" \
+        cargo doc --workspace --no-deps --locked --manifest-path "$manifest"
 
     if [ "$clippy" != off ]; then
         if cargo clippy --version >/dev/null 2>&1; then

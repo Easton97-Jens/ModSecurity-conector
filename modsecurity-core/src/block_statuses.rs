@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/block_statuses.c` and its header.
 
 use crate::http_status;

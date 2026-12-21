@@ -2,51 +2,76 @@
 
 **Language:** English | [Deutsch](design.de.md)
 
-Status: current-boundary reference
+Status: current-boundary reference for the Rust port
 
 ## Authority and scope
 
-This note summarizes the current ownership boundary for `common/`. The binding
+This note summarizes the ownership boundary of the connector-neutral layer.
+That layer was the Common C library in `common/`. It is now being ported to
+the Rust crate [`modsecurity-core`](../../modsecurity-core). The binding
 product source is the [Repository concept](../../docs/repository-concept.md),
-and the current architectural source is [Architecture](../../docs/architecture.md).
-Connector guides define their host-specific build, configuration, lifecycle,
-compatibility, and evidence details. This note does not create a runtime,
-production-readiness, or capability-promotion claim.
+and the current architectural source is
+[Architecture](../../docs/architecture.md). This note does not create a
+runtime, production-readiness, or capability-promotion claim.
 
 The [shared transaction and phase contract](transaction-phase-contract.md)
-is the Common authority for source-derived P1--P4 meaning, bounded state,
-decision policy, and all ten logical connector identities.
+is the authority for source-derived P1--P4 meaning, bounded state, decision
+policy, and all ten logical connector identities. It binds the Rust port in
+the same way it bound the C implementation.
 
-## Host-neutral Common contract
+## What `common/` still contains
 
-`common/` is connector-neutral. It provides C-first contracts and
-implementations for neutral lifecycle support, configuration, limits,
-decisions, events, logging/redaction, and engine-facing helpers. It must not
-include or depend on host SDK types, host hooks, host filters, host object
-lifetimes, host configuration registration, or client-visible host actions.
+C files whose port to `modsecurity-core` is complete have been removed (last
+complete C revision `f6804b6f`). `common/` keeps only the units that are not
+fully ported yet, as templates for the port:
+
+- runtime core, `runtime/msconnector_runtime.c`: partly ported to
+  `modsecurity_core::runtime::connector_runtime`;
+- MRC1 response-companion transport,
+  `runtime/response_companion_transport.c`: not ported yet;
+- HTTP authorization service, `runtime/http_authorization_service.c`: not
+  ported yet.
+
+These files no longer build, because most of the C library they compiled
+against has been removed. A template is removed when its port is complete.
+
+## Host-neutral contract
+
+`common/` is connector-neutral, and so is `modsecurity-core`. The
+connector-neutral layer provides contracts and implementations for neutral
+lifecycle support, configuration, limits, decisions, events,
+logging/redaction, and engine-facing helpers. It must not include or depend on
+host SDK types, host hooks, host filters, host object lifetimes, host
+configuration registration, or client-visible host actions. `modsecurity-core`
+also stays independent of the libModSecurity binding: it drives the engine
+through the `Ops` trait.
 
 Host-specific mapping, callback registration, host-owned allocation, commit
-semantics, intervention materialization, build glue, and installation remain
-in `connectors/<name>/`. A Common type or helper is not evidence that every
-host implements a lifecycle phase or an intervention.
+semantics, intervention materialization, build glue, and installation belong
+to the host connectors: the Rust crates under `modsecurity-connectors/`, with
+the former connectors in `connectors/<name>/` as their templates. The `Ops`
+implementation over `modsecurity-rs` also belongs there. A core type or
+helper is not evidence that every host implements a lifecycle phase or an
+intervention.
 
 ## Ownership, data, and intervention boundary
 
-The host adapter owns requests, responses, buffers, and host objects. Common
+The host adapter owns requests, responses, buffers, and host objects. The core
 accepts validated bounded views or copies only for the corresponding call and
 must not retain a connector-owned full response body across callbacks. It owns
 only its documented neutral runtime, rules, copied configuration, and
 transaction metadata; connectors retain host cleanup and exactly-once lifecycle
 responsibilities.
 
-Common can represent a requested decision and payload-safe metadata. The host
-adapter determines whether and how that decision becomes an actual
+The core can represent a requested decision and payload-safe metadata. The
+host adapter determines whether and how that decision becomes an actual
 client-visible action, especially after response commitment.
 
 ## Selected product routes
 
 The selected product routes below identify ownership only. A route name,
-source contract, build, or documentation check is not runtime evidence.
+source contract, build, or documentation check is not runtime evidence. They
+are the routes of the template connectors; the Rust connectors take them over.
 
 | Connector | Selected product route | Compatibility material |
 | --- | --- | --- |
@@ -78,7 +103,8 @@ runtime-evidence claim.
 The Parent repository owns product contracts, connector seams, build wiring,
 and host-specific artifact production. `modules/ModSecurity-test-Framework/`
 owns reusable cases, runners, normalizers, schemas, and report generation.
-Do not place a second reusable case catalog or normalizer in `common/`.
+Do not place a second reusable case catalog or normalizer in `common/` or in
+`modsecurity-core`.
 
 [Testing and evidence](../../docs/testing-and-evidence.md) defines what each
 test layer can establish. Source, documentation, and contract checks protect
@@ -87,10 +113,9 @@ canonical run-scoped evidence.
 
 ## Historical material
 
-Earlier draft design and open-connector smoke material remains available
-through Git history. It is not a current route, build, runtime, or evidence
-guide. Preserve a legacy path only when the owning connector documentation
-labels it `compatibility_only` and keeps it separate from the selected route.
+The complete C library, earlier draft design, and open-connector smoke
+material remain available through Git history. They are not a current route,
+build, runtime, or evidence guide.
 
 ## Related references
 
@@ -98,4 +123,4 @@ labels it `compatibility_only` and keeps it separate from the selected route.
 - [Architecture](../../docs/architecture.md)
 - [ADR-003](../../docs/decisions/ADR-003-shared-p1-p4-lifecycle-semantics.md)
 - [Testing and evidence](../../docs/testing-and-evidence.md)
-- [Common source-tree guide](../README.md)
+- [`modsecurity-core`](../../modsecurity-core)

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/body_policy.c` and its header.
 //!
 //! Connector-neutral body support model; it does not imply that a particular

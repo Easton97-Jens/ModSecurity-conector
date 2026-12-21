@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Port of `common/src/origin.c` and `common/include/msconnector/origin.h`.
 //!
 //! Build-origin metadata: six borrowed strings describing where a component

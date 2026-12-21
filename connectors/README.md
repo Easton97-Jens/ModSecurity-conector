@@ -2,16 +2,24 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
+**Status:** template for the Rust rewrite. These connectors no longer build:
+most of the Common C library they compiled against has been ported to
+`modsecurity-core` and removed, together with the reader-facing connector
+guides in `docs/connectors/`. Links to removed documents remain as plain text;
+the documents are in the Git history (last complete C revision `f6804b6f`).
+The Rust crates live under [`modsecurity-connectors/`](../modsecurity-connectors).
+The rest of this page describes the C-era layout.
+
 ## Purpose and evidence boundary
 
 This directory contains the repository-owned integration layers for Apache,
 NGINX, HAProxy, Envoy, Traefik, and lighttpd. A connector tree combines its
 host-specific code, metadata, harness wiring, and local design notes with the
-connector-neutral interfaces in [Common](../common/README.md).
+connector-neutral interfaces in Common.
 
 The trees describe implementation and declared capabilities; they are not a
 substitute for a run. Current selected HTTP/1.1 core results belong to
-run-scoped evidence and [current reports](../reports/current/). Do not infer
+run-scoped evidence and current reports. Do not infer
 production readiness, complete CRS coverage, HTTP/2 or HTTP/3 verification, or
 strict verification for every connector from a source tree or a successful
 build.
@@ -26,7 +34,7 @@ build.
 | `<connector>/harness/` | Connector-local launch and observation wiring | The harness plus the root target that invokes it defines the runnable integration contract. |
 | `<connector>/capabilities.json` and `metadata.*` | Declared capability and connector metadata | These machine-readable files are authoritative declarations, not promotion evidence. |
 | `<connector>/ORIGIN.md` and `SOURCE_MAP.json` | Origin, license, and import provenance | Update them whenever imported or derived material changes. |
-| `<connector>/README.*`, `ORIGIN.md`, and `TODO.md` | Code-adjacent source, provenance, and work-tracking notes | Keep reader-facing architecture, configuration, lifecycle, limitations, and validation guidance in [docs/connectors](../docs/connectors/README.md). |
+| `<connector>/README.*`, `ORIGIN.md`, and `TODO.md` | Code-adjacent source, provenance, and work-tracking notes | Keep reader-facing architecture, configuration, lifecycle, limitations, and validation guidance in docs/connectors. |
 
 The root [Makefile](../Makefile) is authoritative for target names and their
 defaults. The Framework submodule owns the reusable case catalog and runner

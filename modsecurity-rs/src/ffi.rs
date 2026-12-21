@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Raw libmodsecurity v3 C API declarations (`engine` backend).
 //!
 //! Signatures are transcribed from the libModSecurity v3.0.18 headers. The

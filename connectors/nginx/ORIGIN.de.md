@@ -320,7 +320,7 @@ Upstream #366, #379 und die übrigen #411-Änderungen waren im Parent-Source
 bereits abgedeckt. Upstream-Dokumentation, CI-Workflows, `.oss-scanner`-Dateien
 und Test::Nginx-Dateien werden nicht importiert. Die connectorübergreifende
 Prüfung, die Befehle und die Vorher/Nachher-Laufzeitergebnisse stehen in
-[CR-20261128-nginx-upstream-access-and-response-headers](../../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.de.md).
+CR-20261128-nginx-upstream-access-and-response-headers.
 ## Upstream-Abgleich am 11. Dezember 2026
 
 Der Abgleich verwendet Upstream-`master` bei `e661e1231f110450a1df45e6fa258f2d2114b397`.
