@@ -10,33 +10,8 @@ static const msconnector_transaction_profile profiles[] = {
         MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 0, 1},
     {MSCONNECTOR_PROFILE_HAPROXY_HTX, "haproxy-htx", "haproxy", "htx-filter",
         MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 0, 1},
-    {MSCONNECTOR_PROFILE_HAPROXY_SPOE_SPOP, "haproxy-spoe-spop", "haproxy",
-        "spoe-spop-agent", MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 |
-        MSCONNECTOR_TRANSACTION_PHASE_MASK_P2,
-        MSCONNECTOR_TRANSACTION_PHASE_MASK_P3 |
-        MSCONNECTOR_TRANSACTION_PHASE_MASK_P4, 0, 1},
-    {MSCONNECTOR_PROFILE_ENVOY_EXT_AUTHZ, "envoy-ext-authz", "envoy", "ext_authz",
-        MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P2,
-        MSCONNECTOR_TRANSACTION_PHASE_MASK_P3 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P4, 1, 1},
-    {MSCONNECTOR_PROFILE_ENVOY_EXT_PROC, "envoy-ext-proc", "envoy", "ext_proc",
-        MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 1, 1},
-    {MSCONNECTOR_PROFILE_TRAEFIK_FORWARDAUTH, "traefik-forwardauth", "traefik",
-        "forwardAuth", MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P2,
-        MSCONNECTOR_TRANSACTION_PHASE_MASK_P3 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P4, 1, 1},
-    {MSCONNECTOR_PROFILE_TRAEFIK_NATIVE_UDS, "traefik-native-uds", "traefik",
-        "native-traefik-middleware", MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 1, 1},
-    {MSCONNECTOR_PROFILE_LIGHTTPD_STOCK, "lighttpd-stock", "lighttpd",
-        "stock-lighttpd-sidecar", MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL,
-        0U, 1, 1},
     {MSCONNECTOR_PROFILE_LIGHTTPD_PATCHED, "lighttpd-patched", "lighttpd",
         "patched-native-lighttpd", MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 1, 1}
-};
-
-static const msconnector_transaction_profile stock_native_translation = {
-    MSCONNECTOR_PROFILE_LIGHTTPD_STOCK,
-    "lighttpd-stock-native-translation", "lighttpd", "stock-lighttpd",
-    MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P3,
-    0U, 0, 1
 };
 
 static int equal_text(const char *left, const char *right) {
@@ -76,10 +51,6 @@ msconnector_profile_registry_find_route(const char *connector_id,
             equal_text(profiles[index].host_adapter_id, host_adapter_id)) {
             return &profiles[index];
         }
-    }
-    if (equal_text(stock_native_translation.connector_id, connector_id) &&
-        equal_text(stock_native_translation.host_adapter_id, host_adapter_id)) {
-        return &stock_native_translation;
     }
     return NULL;
 }

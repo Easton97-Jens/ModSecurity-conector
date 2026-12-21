@@ -1,5 +1,7 @@
 # Projekt-Versionspins
 
+**Aktueller Umfang:** Das Go-Versionsfeld und die Update-Werkzeuge bleiben für die Kompatibilität des historischen Lock-Schemas erhalten. Kein aktiver Connector oder CI-Job baut einen Go-Connector.
+
 **Sprache:** [English](version-pins.md) | Deutsch
 
 ## Kanonische Parent-Konfiguration

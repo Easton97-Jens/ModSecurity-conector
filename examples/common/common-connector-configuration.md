@@ -84,7 +84,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -139,7 +139,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -194,7 +194,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -249,7 +249,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -304,7 +304,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -359,7 +359,7 @@ Unknown keys, empty values, malformed assignments, zero, non-decimal values, and
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -414,7 +414,7 @@ Unknown keys, empty values, malformed assignments, zero, non-decimal values, and
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -469,7 +469,7 @@ Unknown keys, empty values, malformed assignments, zero, non-decimal values, and
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -524,7 +524,7 @@ Unknown keys, empty values, malformed assignments, zero, non-decimal values, and
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -579,7 +579,7 @@ Unknown keys, empty values, malformed assignments, zero, non-decimal values, and
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -634,7 +634,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -689,7 +689,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -744,7 +744,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -799,7 +799,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -854,7 +854,7 @@ Runtime configuration rejects zero, non-decimal values, values above the hard ca
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -909,7 +909,7 @@ Runtime configuration rejects zero, non-decimal values, values above the hard ca
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -964,7 +964,7 @@ Runtime configuration rejects non-decimal values and values outside 1000 through
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -1019,7 +1019,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -1074,7 +1074,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -1239,7 +1239,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -1294,7 +1294,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 
@@ -1349,7 +1349,7 @@ Unknown keys, empty values, malformed assignments, and key-specific invalid valu
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/msconnector-runtime.conf](../../examples/lighttpd/safe/msconnector-runtime.conf).
+Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf](../../examples/lighttpd/patched/safe/msconnector-runtime.conf).
 
 ### Safety and operations
 

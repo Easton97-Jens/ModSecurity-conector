@@ -1,4 +1,4 @@
-name: Reusable five-connector No-CRS profile
+name: Reusable four-native-connector No-CRS profile
 
 on:
   workflow_call:
@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@42f34b33aeec5751ebc6829edf23996f11f3d23f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@412e200b6950bdaa5b79e75a641415056f138f17
         with:
-          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
+          framework-revision: 412e200b6950bdaa5b79e75a641415056f138f17
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -45,7 +45,6 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.resolve-profile.outputs.matrix) }}
     env:
-      GOTOOLCHAIN: local
       ALLOW_RUNTIME_BUILDS: "1"
       ALLOW_RUNTIME_DOWNLOADS: "1"
       FIVE_CONNECTOR_PROFILE: ${{ inputs.profile }}
@@ -68,14 +67,14 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@42f34b33aeec5751ebc6829edf23996f11f3d23f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@412e200b6950bdaa5b79e75a641415056f138f17
         with:
-          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
+          framework-revision: 412e200b6950bdaa5b79e75a641415056f138f17
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
       contents: read
-    name: No-CRS / five-connector result aggregate
+    name: No-CRS / four-native-connector result aggregate
     if: always()
     needs:
       - no-crs
@@ -94,6 +93,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@42f34b33aeec5751ebc6829edf23996f11f3d23f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@412e200b6950bdaa5b79e75a641415056f138f17
         with:
-          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
+          framework-revision: 412e200b6950bdaa5b79e75a641415056f138f17

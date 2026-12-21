@@ -11,9 +11,6 @@ Compatibility entries are explicitly labelled and are not part of the selected c
 
 | Option | Layer | Type | Required | Default | Context | Short description |
 | --- | --- | --- | --- | --- | --- | --- |
-| [`--spool-capacity-bytes`](#spool-capacity-bytes) | Environment / runtime | integer | no | 268435456 | Stock lighttpd sidecar startup | Aggregate technical capacity of live request spools, including block rounding. |
-| [`--spool-directory`](#spool-directory) | Environment / runtime | path | no | validated private parent of --config | Stock lighttpd sidecar startup | Optional private request-spool directory; supply it when the configuration parent cannot provide suitable storage. |
-| [`--spool-free-reserve-bytes`](#spool-free-reserve-bytes) | Environment / runtime | integer | no | 67108864 | Stock lighttpd sidecar startup | Free filesystem space retained when admitting and preallocating a request spool. |
 | [`msconnector.config-file`](#msconnector-config-file) | Host / Connector | path | yes | none | T_CONFIG_SCOPE_SERVER | Path to the Common Runtime configuration used by the native plugin. |
 | [`msconnector.enabled`](#msconnector-enabled) | Host / Connector | lighttpd boolean | no | off | T_CONFIG_SCOPE_SERVER | Enables the native lighttpd plugin. |
 | [`msconnector.expose-host-transaction-id`](#msconnector-expose-host-transaction-id) | Host / Connector | lighttpd boolean | no | off | T_CONFIG_SCOPE_SERVER | Opt-in response-header evidence for the server-generated host transaction ID. |
@@ -28,13 +25,6 @@ Compatibility entries are explicitly labelled and are not part of the selected c
 | [`server.port`](#server-port) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
 | [`server.stream-response-body`](#server-stream-response-body) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
 | [`server.upload-dirs`](#server-upload-dirs) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
-| [`compatibility.accesslog.filename`](#compatibility-accesslog-filename) | Compatibility | lighttpd compatibility host field | no | not part of native mod_msconnector | lighttpd sidecar compatibility configuration | Compatibility-only lighttpd host field. |
-| [`compatibility.proxy.server`](#compatibility-proxy-server) | Compatibility | lighttpd compatibility host field | no | not part of native mod_msconnector | lighttpd sidecar compatibility configuration | Compatibility-only lighttpd host field. |
-| [`compatibility.server.document-root`](#compatibility-server-document-root) | Compatibility | lighttpd compatibility host field | no | not part of native mod_msconnector | lighttpd sidecar compatibility configuration | Compatibility-only lighttpd host field. |
-| [`compatibility.server.errorlog`](#compatibility-server-errorlog) | Compatibility | lighttpd compatibility host field | no | not part of native mod_msconnector | lighttpd sidecar compatibility configuration | Compatibility-only lighttpd host field. |
-| [`compatibility.server.modules`](#compatibility-server-modules) | Compatibility | lighttpd compatibility host field | no | not part of native mod_msconnector | lighttpd sidecar compatibility configuration | Compatibility-only lighttpd host field. |
-| [`compatibility.server.port`](#compatibility-server-port) | Compatibility | lighttpd compatibility host field | no | not part of native mod_msconnector | lighttpd sidecar compatibility configuration | Compatibility-only lighttpd host field. |
-| [`sidecar proxy`](#sidecar-proxy) | Compatibility | compatibility host setup | no | not a native connector option | Compatibility example | Compatibility-only sidecar proxy setup. |
 
 ## Layer separation
 
@@ -83,8 +73,6 @@ See [Engine reference](../common/modsecurity-directives.md).
 | Off / compatibility | [patched/off/lighttpd.conf](patched/off/lighttpd.conf) | Active starter configuration |
 | Safe full lifecycle | [patched/safe/lighttpd.conf](patched/safe/lighttpd.conf) | Selected bounded reference |
 | Strict | [patched/strict/lighttpd.conf](patched/strict/lighttpd.conf) | Parser-supported or explicitly optional boundary |
-| DetectionOnly | [detection-only/msconnector-runtime.conf](detection-only/msconnector-runtime.conf) | Engine evaluates/logs without disruptive action |
-| Disabled | [disabled/lighttpd.conf](disabled/lighttpd.conf) | Connector or engine path disabled |
 
 ## Configuration combinations
 
@@ -108,171 +96,6 @@ lighttpd -tt -f <config>
 Repository targets: `make check-config-lighttpd` and `make check-config-all-connectors`.
 
 ## Option details
-
-<a id="spool-capacity-bytes"></a>
-## `--spool-capacity-bytes`
-
-### Short description
-
-Aggregate technical capacity of live request spools, including block rounding.
-
-### Syntax
-
-```text
---spool-capacity-bytes 268435456
-```
-
-### Valid contexts
-
-- Stock lighttpd sidecar startup
-
-### Values
-
-| Type | Allowed values | Required |
-| --- | --- | --- |
-| integer | positive decimal byte count representable by size_t | no |
-
-### Default
-
-268435456
-
-Source: `SIDECAR_DEFAULT_SPOOL_CAPACITY`.
-
-### Inheritance and merge
-
-not applicable
-
-Merge: One startup value; no request-time override.
-
-### Phases and runtime effect
-
-Before native request-body ingestion; reservations remain until descriptor cleanup.
-
-Aggregate technical capacity of live request spools, including block rounding.
-
-### Validation and errors
-
-Checked block rounding, aggregate reservations and available-space checks precede real disk allocation; admission failures return HTTP 503.
-
-### Example
-
-Selected example value: `--spool-capacity-bytes 268435456`.
-
-Source-backed example: [examples/lighttpd/stock/safe/stock-sidecar.args](../../examples/lighttpd/stock/safe/stock-sidecar.args).
-
-### Safety and operations
-
-Technical storage admission is separate from engine inspection limits. Dedicated filesystems or quotas isolate unrelated writers; synchronous filesystem calls cannot be cancelled by socket deadlines.
-
-<a id="spool-directory"></a>
-## `--spool-directory`
-
-### Short description
-
-Optional private request-spool directory; supply it when the configuration parent cannot provide suitable storage.
-
-### Syntax
-
-```text
---spool-directory /var/lib/msconnector/lighttpd-stock/safe
-```
-
-### Valid contexts
-
-- Stock lighttpd sidecar startup
-
-### Values
-
-| Type | Allowed values | Required |
-| --- | --- | --- |
-| path | existing canonical writable directory, effective-UID-owned and mode 0700 | no |
-
-### Default
-
-validated private parent of --config
-
-Source: `sidecar_prepare_spool_directory`.
-
-### Inheritance and merge
-
-not applicable
-
-Merge: One startup value; no request-time override.
-
-### Phases and runtime effect
-
-P2 request ingestion and replay after native allow.
-
-Selects disk spool storage with bounded IO buffers; it sets no total-body limit or engine action.
-
-### Validation and errors
-
-Startup validates ancestors, pins no-follow directory descriptors and probes file creation; unsuitable storage requires an explicit private directory.
-
-### Example
-
-Selected example value: `--spool-directory /var/lib/msconnector/lighttpd-stock/safe`.
-
-Source-backed example: [examples/lighttpd/stock/safe/stock-sidecar.args](../../examples/lighttpd/stock/safe/stock-sidecar.args).
-
-### Safety and operations
-
-Request files are exclusively created as 0600 beneath the pinned private directory and immediately unlinked; no environment or public temporary-directory fallback.
-
-<a id="spool-free-reserve-bytes"></a>
-## `--spool-free-reserve-bytes`
-
-### Short description
-
-Free filesystem space retained when admitting and preallocating a request spool.
-
-### Syntax
-
-```text
---spool-free-reserve-bytes 67108864
-```
-
-### Valid contexts
-
-- Stock lighttpd sidecar startup
-
-### Values
-
-| Type | Allowed values | Required |
-| --- | --- | --- |
-| integer | positive decimal byte count representable by size_t | no |
-
-### Default
-
-67108864
-
-Source: `SIDECAR_DEFAULT_SPOOL_FREE_RESERVE`.
-
-### Inheritance and merge
-
-not applicable
-
-Merge: One startup value; no request-time override.
-
-### Phases and runtime effect
-
-Before native request-body ingestion; reservations remain until descriptor cleanup.
-
-Free filesystem space retained when admitting and preallocating a request spool.
-
-### Validation and errors
-
-Checked block rounding, aggregate reservations and available-space checks precede real disk allocation; admission failures return HTTP 503.
-
-### Example
-
-Selected example value: `--spool-free-reserve-bytes 67108864`.
-
-Source-backed example: [examples/lighttpd/stock/safe/stock-sidecar.args](../../examples/lighttpd/stock/safe/stock-sidecar.args).
-
-### Safety and operations
-
-Technical storage admission is separate from engine inspection limits. Dedicated filesystems or quotas isolate unrelated writers; synchronous filesystem calls cannot be cancelled by socket deadlines.
 
 <a id="msconnector-config-file"></a>
 ## `msconnector.config-file`
@@ -323,7 +146,7 @@ Required only when msconnector.enabled is true; missing, unreadable, or invalid 
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/off/lighttpd.conf](../../examples/lighttpd/off/lighttpd.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -378,7 +201,7 @@ When enabled, lighttpd validates the runtime file during set-defaults; validate 
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/off/lighttpd.conf](../../examples/lighttpd/off/lighttpd.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -488,7 +311,7 @@ The patched module rejects a missing/other gate value when request_body_mode=str
 
 Selected example value: `msconnector.request-body-gate = "pre-upstream"`.
 
-Source-backed example: [examples/lighttpd/safe/lighttpd-http1-identity.conf](../../examples/lighttpd/safe/lighttpd-http1-identity.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -543,7 +366,7 @@ lighttpd -tt -f <config>
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/lighttpd-http1-identity.conf](../../examples/lighttpd/safe/lighttpd-http1-identity.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -598,7 +421,7 @@ lighttpd -tt -f <config>
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/lighttpd-http1-identity.conf](../../examples/lighttpd/safe/lighttpd-http1-identity.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -653,7 +476,7 @@ lighttpd -tt -f <config>
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/lighttpd-http1-identity.conf](../../examples/lighttpd/safe/lighttpd-http1-identity.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -708,7 +531,7 @@ lighttpd -tt -f <config>
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/lighttpd-http1-identity.conf](../../examples/lighttpd/safe/lighttpd-http1-identity.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -763,7 +586,7 @@ lighttpd -tt -f <config>
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/lighttpd-http1-identity.conf](../../examples/lighttpd/safe/lighttpd-http1-identity.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -818,7 +641,7 @@ lighttpd -tt -f <config>
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/lighttpd-http1-identity.conf](../../examples/lighttpd/safe/lighttpd-http1-identity.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -873,7 +696,7 @@ lighttpd -tt -f <config>
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/lighttpd-http1-identity.conf](../../examples/lighttpd/safe/lighttpd-http1-identity.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -928,7 +751,7 @@ lighttpd -tt -f <config>
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/lighttpd-http1-identity.conf](../../examples/lighttpd/safe/lighttpd-http1-identity.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -983,7 +806,7 @@ lighttpd -tt -f <config>
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/lighttpd-http1-identity.conf](../../examples/lighttpd/safe/lighttpd-http1-identity.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
@@ -1038,393 +861,8 @@ lighttpd -tt -f <config>
 
 Selected value: use the syntax above and the source-backed file below.
 
-Source-backed example: [examples/lighttpd/safe/lighttpd-http1-identity.conf](../../examples/lighttpd/safe/lighttpd-http1-identity.conf).
+Source-backed example: [examples/lighttpd/patched/safe/lighttpd.conf](../../examples/lighttpd/patched/safe/lighttpd.conf).
 
 ### Safety and operations
 
 Network addresses, paths, and logging destinations must be selected and access-controlled by the operator.
-
-<a id="compatibility-accesslog-filename"></a>
-## `compatibility.accesslog.filename`
-
-### Short description
-
-Compatibility-only lighttpd host field.
-
-### Syntax
-
-```text
-accesslog.filename = <value>
-```
-
-### Valid contexts
-
-- lighttpd sidecar compatibility configuration
-
-### Values
-
-| Type | Allowed values | Required |
-| --- | --- | --- |
-| lighttpd compatibility host field | explicit compatibility example value | no |
-
-### Default
-
-not part of native mod_msconnector
-
-Source: `compatibility example`.
-
-### Inheritance and merge
-
-Host-defined compatibility behavior; not native plugin inheritance.
-
-Merge: Host-defined compatibility behavior; not part of mod_msconnector.
-
-### Phases and runtime effect
-
-No native connector lifecycle claim.
-
-Configures the retained sidecar compatibility example.
-
-### Validation and errors
-
-Validate as ordinary lighttpd proxy configuration.
-
-### Example
-
-Selected value: use the syntax above and the source-backed file below.
-
-Source-backed example: [examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf](../../examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf).
-
-### Safety and operations
-
-Compatibility-only host routing; do not represent it as native ModSecurity configuration.
-
-<a id="compatibility-proxy-server"></a>
-## `compatibility.proxy.server`
-
-### Short description
-
-Compatibility-only lighttpd host field.
-
-### Syntax
-
-```text
-proxy.server = <value>
-```
-
-### Valid contexts
-
-- lighttpd sidecar compatibility configuration
-
-### Values
-
-| Type | Allowed values | Required |
-| --- | --- | --- |
-| lighttpd compatibility host field | explicit compatibility example value | no |
-
-### Default
-
-not part of native mod_msconnector
-
-Source: `compatibility example`.
-
-### Inheritance and merge
-
-Host-defined compatibility behavior; not native plugin inheritance.
-
-Merge: Host-defined compatibility behavior; not part of mod_msconnector.
-
-### Phases and runtime effect
-
-No native connector lifecycle claim.
-
-Configures the retained sidecar compatibility example.
-
-### Validation and errors
-
-Validate as ordinary lighttpd proxy configuration.
-
-### Example
-
-Selected value: use the syntax above and the source-backed file below.
-
-Source-backed example: [examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf](../../examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf).
-
-### Safety and operations
-
-Compatibility-only host routing; do not represent it as native ModSecurity configuration.
-
-<a id="compatibility-server-document-root"></a>
-## `compatibility.server.document-root`
-
-### Short description
-
-Compatibility-only lighttpd host field.
-
-### Syntax
-
-```text
-server.document-root = <value>
-```
-
-### Valid contexts
-
-- lighttpd sidecar compatibility configuration
-
-### Values
-
-| Type | Allowed values | Required |
-| --- | --- | --- |
-| lighttpd compatibility host field | explicit compatibility example value | no |
-
-### Default
-
-not part of native mod_msconnector
-
-Source: `compatibility example`.
-
-### Inheritance and merge
-
-Host-defined compatibility behavior; not native plugin inheritance.
-
-Merge: Host-defined compatibility behavior; not part of mod_msconnector.
-
-### Phases and runtime effect
-
-No native connector lifecycle claim.
-
-Configures the retained sidecar compatibility example.
-
-### Validation and errors
-
-Validate as ordinary lighttpd proxy configuration.
-
-### Example
-
-Selected value: use the syntax above and the source-backed file below.
-
-Source-backed example: [examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf](../../examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf).
-
-### Safety and operations
-
-Compatibility-only host routing; do not represent it as native ModSecurity configuration.
-
-<a id="compatibility-server-errorlog"></a>
-## `compatibility.server.errorlog`
-
-### Short description
-
-Compatibility-only lighttpd host field.
-
-### Syntax
-
-```text
-server.errorlog = <value>
-```
-
-### Valid contexts
-
-- lighttpd sidecar compatibility configuration
-
-### Values
-
-| Type | Allowed values | Required |
-| --- | --- | --- |
-| lighttpd compatibility host field | explicit compatibility example value | no |
-
-### Default
-
-not part of native mod_msconnector
-
-Source: `compatibility example`.
-
-### Inheritance and merge
-
-Host-defined compatibility behavior; not native plugin inheritance.
-
-Merge: Host-defined compatibility behavior; not part of mod_msconnector.
-
-### Phases and runtime effect
-
-No native connector lifecycle claim.
-
-Configures the retained sidecar compatibility example.
-
-### Validation and errors
-
-Validate as ordinary lighttpd proxy configuration.
-
-### Example
-
-Selected value: use the syntax above and the source-backed file below.
-
-Source-backed example: [examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf](../../examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf).
-
-### Safety and operations
-
-Compatibility-only host routing; do not represent it as native ModSecurity configuration.
-
-<a id="compatibility-server-modules"></a>
-## `compatibility.server.modules`
-
-### Short description
-
-Compatibility-only lighttpd host field.
-
-### Syntax
-
-```text
-server.modules = <value>
-```
-
-### Valid contexts
-
-- lighttpd sidecar compatibility configuration
-
-### Values
-
-| Type | Allowed values | Required |
-| --- | --- | --- |
-| lighttpd compatibility host field | explicit compatibility example value | no |
-
-### Default
-
-not part of native mod_msconnector
-
-Source: `compatibility example`.
-
-### Inheritance and merge
-
-Host-defined compatibility behavior; not native plugin inheritance.
-
-Merge: Host-defined compatibility behavior; not part of mod_msconnector.
-
-### Phases and runtime effect
-
-No native connector lifecycle claim.
-
-Configures the retained sidecar compatibility example.
-
-### Validation and errors
-
-Validate as ordinary lighttpd proxy configuration.
-
-### Example
-
-Selected value: use the syntax above and the source-backed file below.
-
-Source-backed example: [examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf](../../examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf).
-
-### Safety and operations
-
-Compatibility-only host routing; do not represent it as native ModSecurity configuration.
-
-<a id="compatibility-server-port"></a>
-## `compatibility.server.port`
-
-### Short description
-
-Compatibility-only lighttpd host field.
-
-### Syntax
-
-```text
-server.port = <value>
-```
-
-### Valid contexts
-
-- lighttpd sidecar compatibility configuration
-
-### Values
-
-| Type | Allowed values | Required |
-| --- | --- | --- |
-| lighttpd compatibility host field | explicit compatibility example value | no |
-
-### Default
-
-not part of native mod_msconnector
-
-Source: `compatibility example`.
-
-### Inheritance and merge
-
-Host-defined compatibility behavior; not native plugin inheritance.
-
-Merge: Host-defined compatibility behavior; not part of mod_msconnector.
-
-### Phases and runtime effect
-
-No native connector lifecycle claim.
-
-Configures the retained sidecar compatibility example.
-
-### Validation and errors
-
-Validate as ordinary lighttpd proxy configuration.
-
-### Example
-
-Selected value: use the syntax above and the source-backed file below.
-
-Source-backed example: [examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf](../../examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf).
-
-### Safety and operations
-
-Compatibility-only host routing; do not represent it as native ModSecurity configuration.
-
-<a id="sidecar-proxy"></a>
-## `sidecar proxy`
-
-### Short description
-
-Compatibility-only sidecar proxy setup.
-
-### Syntax
-
-```text
-proxy.server = (...)
-```
-
-### Valid contexts
-
-- Compatibility example
-
-### Values
-
-| Type | Allowed values | Required |
-| --- | --- | --- |
-| compatibility host setup | ordinary lighttpd proxy fields | no |
-
-### Default
-
-not a native connector option
-
-Source: `compatibility example`.
-
-### Inheritance and merge
-
-not applicable to native plugin
-
-Merge: not part of mod_msconnector
-
-### Phases and runtime effect
-
-No native mod_msconnector lifecycle claim.
-
-Compatibility-only proxy routing.
-
-### Validation and errors
-
-Validate as ordinary lighttpd proxy configuration.
-
-### Example
-
-Selected value: use the syntax above and the source-backed file below.
-
-Source-backed example: [examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf](../../examples/lighttpd/compatibility-sidecar/lighttpd-sidecar-proxy.conf).
-
-### Safety and operations
-
-Do not treat a proxy endpoint as a configured native ModSecurity integration.

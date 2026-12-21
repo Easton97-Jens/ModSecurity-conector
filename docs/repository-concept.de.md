@@ -12,22 +12,14 @@ aktive Tests [Migration](migration.de.md),
 
 ## Verbindlichkeit, Geltungsbereich und Claim-Disziplin
 
-Dieses Dokument ist das verbindliche Zielkonzept für das Produkt-Monorepo. Es
-definiert, wie die sechs Connector-Produkte, ihre zehn logischen
-Connector-Profile, der gemeinsame Produktvertrag und das unabhängige
-Test-Framework zusammengehören. Es ergänzt, ersetzt aber nicht, die aktuelle
-[Architektur](architecture.de.md), die Connector-Guides,
-Konfigurationsreferenzen und Evidence-Berichte. Wenn diese Quellen einander
-widersprechen, sind relevanter Code, Tests, aktuelle Evidence und angenommene
-Entscheidungen abzugleichen; der Widerspruch ist sichtbar zu machen statt
-stillschweigend einen Claim zu wählen.
-
-Das Konzept umfasst Apache, NGINX, HAProxy, Envoy, Traefik und lighttpd. Ihre
-sechs Hostintegrationen tragen zehn getrennt bewertete logische Profile, wie
-sie der gemeinsame Transaktions- und Phasenvertrag benennt. Es ist kein Claim
-über Production Readiness, Production Hardening, CRS-Vollständigkeit,
-vollständiges HTTP/2/HTTP/3, vollständige Matrix oder Strict-Post-Commit-
-Enforcement.
+Dieses Dokument definiert das Zielkonzept für vier direkt integrierte
+C/C++-Connectoren: die Apache- und NGINX-Module, den in den Host einkompilierten
+HAProxy-HTX-Filter und das gepatchte lighttpd-Modul. Sie teilen den
+Produktvertrag und das unabhängige Test-Framework. Die aktuelle
+[Architektur](architecture.de.md), Connector-Guides und Laufzeitnachweise
+begrenzen Implementierung und Status. Dieses Konzept behauptet weder
+Produktionsreife noch CRS-Vollständigkeit, vollständige HTTP/2-/HTTP/3-Abdeckung
+oder einheitliches Strict-Verhalten nach Commit.
 
 ### Claim-Labels
 
@@ -57,21 +49,13 @@ hinaus.
 
 ## Produktvision und ausdrückliche Nichtziele
 
-Das Repository ist ein Produkt-Monorepo für libmodsecurity-basierte
-Connector-Produkte. Es löst das gemeinsame Produktproblem, einen gemeinsamen
-ModSecurity-Transaktionsvertrag auf sechs verschiedene HTTP-Server- oder
-Proxy-Host-APIs anzuwenden und dabei hostspezifische Hooks, Filter, Services,
-Middleware, Konfiguration, Build, Packaging, Installation und
-client-sichtbare Aktionen beim zuständigen Adapter zu halten. Eine Hostfamilie
-kann mehr als ein logisches Profil bereitstellen; Companion- und Observer-
-Routen bleiben in Source- und Evidence-Claims von ihrer direkten Hostroute
-getrennt.
-
-libmodsecurity stellt Rule Engine und transaktionsnahe Operationen bereit. Es
-stellt für dieses Repository kein Apache-Modul, NGINX-Modul, HAProxy-Filter,
-Envoy-External-Processor, Traefik-Middleware oder lighttpd-Modul bereit. Die
-Connector- und `common/`-Schichten mappen begrenzte Hostdaten auf die Engine und
-mappen eine Engine-Interventionsanforderung zurück auf eine Hostaktion.
+Das Produkt wendet einen gemeinsamen libModSecurity-Transaktionsvertrag auf
+vier Server- oder Proxy-Host-APIs an. Hostspezifische Hooks, Filter,
+Konfiguration, Build, Installation und client-sichtbare Aktionen gehören zu
+ihrem nativen Adapter. libModSecurity stellt Rule Engine und
+Transaktionsoperationen bereit; das Repository liefert die Hostintegrationen
+für Apache, NGINX, HAProxy HTX und gepatchtes lighttpd. Jedes ausgewählte
+Profil benötigt eigene Nachweise.
 
 Das Framework-Submodul besitzt die gesamte Testimplementierung einschließlich connector-spezifischer Tests, Fixtures, nativer Programme, Testadapter, Provisionierung, Auswahl, Orchestrierung, Nachweiswerkzeuge und Reports. Der Parent besitzt produktiven Code, Konfiguration, Build und Auslieferung sowie kleine Einstiege zum gepinnten Framework. Produktive Ereignisproduzenten bleiben Produktcode; Testerfassung und Normalisierung gehören ins Framework. Siehe [die explizite Testschnittstelle](test-ownership-migration.de.md).
 
@@ -111,40 +95,15 @@ Framework. Sämtliche Tests von Produkt-Build, Konfiguration, Artefakten, Pfaden
 
 ## Komponenten- und Abhängigkeitsmodell
 
-Das Ziel ist ein gemeinsamer Produktvertrag mit hostspezifischen Adaptern,
-nicht sechs unabhängige Produkte mit demselben Namen.
-
-```text
-                         +-------------------------------+
-                         | common/                       |
-                         | neutral types, lifecycle,      |
-                         | limits, decisions, redaction   |
-                         +---------------+---------------+
-                                         ^
-                                         |
-        +----------------+---------------+---------------+----------------+
-        |                |               |               |                |
- connectors/apache  connectors/nginx  connectors/haproxy connectors/envoy ...
-        |                |               |               |                |
-        +----------------+---------------+---------------+----------------+
-                                         |
-                              selected host API / service
-
- Parent product build, configuration, and productive event producers
-                                         |
-                                         v
- Framework all tests/adapters, capture, normalization, validation, and reports
-```
+Das Ziel ist ein gemeinsamer Vertrag mit vier hostspezifischen nativen Adaptern.
 
 | Komponente | Verantwortung | Zulässige Abhängigkeiten | Verbotene Kopplung |
 | --- | --- | --- | --- |
 | `common/` | Host-neutrale C-first-Contracts, Runtime-Unterstützung, Lifecycle-Phasen, Limits, Decision-/Event-Shapes, Logging/Redaction und Mapper-Contracts. | libmodsecurity-nahe neutrale Implementierung und Standard-C-Funktionen. | Host-SDK-Objekte, Host-Hooks, Filter-Registrierung, Server-ABI, Host-Buffer-Ownership oder hostspezifische Late-Action. |
-| `connectors/apache/` | Apache-Modul, APR-/Request-Pool-Handling, Hooks/Filter, Apache-Konfiguration, APXS-Build, Packaging-/Installationsinputs und Apache-Seam. | `common/`, libmodsecurity, Apache-/APR-APIs, Parent-Build/-Konfiguration. | Annahmen über NGINX-/HAProxy-/Envoy-/Traefik-/lighttpd-APIs oder einen duplizierten Shared Contract. |
+| `connectors/apache/` | Apache-Modul, APR-/Request-Pool-Handling, Hooks/Filter, Apache-Konfiguration, APXS-Build, Packaging-/Installationsinputs und Apache-Seam. | `common/`, libmodsecurity, Apache-/APR-APIs, Parent-Build/-Konfiguration. | Annahmen über NGINX-/HAProxy-/lighttpd-APIs oder einen duplizierten Shared Contract. |
 | `connectors/nginx/` | NGINX-HTTP-Modul, Request-/Location-Konfiguration, Filter-/Access-Wiring, NGINX-Pools, Build- und Installationsinputs. | `common/`, libmodsecurity, NGINX-APIs, Parent-Build/-Konfiguration. | Apache-Ausdruckssemantik, andere Host-SDKs oder gehaltene Host-Buffer in Common. |
-| `connectors/haproxy/` | Native HTX-Overlay/-Filter, HAProxy-Mapping, Konfiguration, Build-/Harness-Seam und getrenntes historisches SPOP-Material. | `common/`, libmodsecurity, HAProxy-HTX-APIs, Parent-Build/-Konfiguration. | `spoe-spop-agent` als nativen HTX-Produktpfad behandeln. |
-| `connectors/envoy/` | Envoy-`ext_proc`-Service, Protocol-Mapping, generiertes Host-Konfigurationsmaterial, Build-/Harness-Seam und `ext_authz`-Compatibility-Material. | `common/`, libmodsecurity, Envoy-/gRPC-/Go-Interfaces, Parent-Build/-Konfiguration. | `ext_authz` als Response-Phasen-Evidence für `ext_proc` behandeln. |
-| `connectors/traefik/` | Native Middleware, lokale UDS-Engine-Service-Client-/Server-Grenze, Traefik-Konfigurations-/Build-Seam und `forwardAuth`-Compatibility-Material. | `common/`, libmodsecurity, Go- und Traefik-Plugin-Interfaces, Parent-Build/-Konfiguration. | `forwardAuth` als Response-Phasen-Evidence für native Middleware behandeln. |
-| `connectors/lighttpd/` | Kanonisches traffic-owning Stock-Sidecar, separate gepatchte native lighttpd-Modul-/Mapper-Grenze, Konfigurations-/Build-Seam und behaltenes natives Stock-/Legacy-Kompatibilitätsmaterial. | `common/`, libmodsecurity, ausgewählte lighttpd-APIs, Parent-Build/-Konfiguration. | Stock-Sidecar- und patched-native-Evidence als austauschbar behandeln oder die native Stock-Übersetzung als Fallback behandeln. |
+| <code>connectors/haproxy/</code> | Nativer HTX-Overlay/-Filter, Mapping und Host-Build-Integration. | <code>common/</code>, libmodsecurity und HAProxy-HTX-APIs. | Annahmen über externe Agents oder Services im nativen Pfad. |
+| <code>connectors/lighttpd/</code> | Gepatchtes lighttpd-Modul, Mapper, Hostpatch und passender Build. | <code>common/</code>, libmodsecurity und ausgewählte lighttpd-APIs. | Einen Modul-Build als Laufzeitnachweis behandeln. |
 | `ci/` | Produktwartung, Build-/Auslieferungsunterstützung und kleine authentifizierte Framework-Einstiege. | Testorchestrierung, Fixtures, Collectors oder Testvalidatoren. | Produktcode und exakte gepinnte Framework-Schnittstellen. |
 | `config/` | Produktkonfiguration und Analyseeingaben. | Testauswahl/-Regeln/-Fixtures (Framework), Runtime-Secrets oder generierte Nachweise. | Produktkonfigurationswerkzeuge. |
 | Framework `connector_suite/` | Bisherige Parent-Tests, Testinfrastruktur, Inventar und connector-spezifische Adapter. | Produktive Runtime-Abhängigkeiten. | Explizite `TEST_ROOT`, `CONNECTOR_ROOT`, Revision, Profil und externe Ausgabeorte. |
@@ -212,16 +171,14 @@ Buffer, Wire-Semantik und Commit-Semantik der Response.
 | --- | --- | --- |
 | Apache | Request-/Output-Filter leihen APR-Buckets; P2 endet bei EOS; P4 hängt jeden Daten-Bucket genau einmal an, erhält Metadaten vor EOS und reicht dieses Präfix an den nächsten Filter weiter. Allein das terminale EOS-Fragment führt das eine P4-Finish aus. <code>r-&gt;sent_bodyct</code>/<code>eos_sent</code> sind für diesen Filter kein Commit-Nachweis. | <code>implemented</code>-Source-Contract und fokussierter Wiring-Test; aktuelle Native-Host-Evidence ist pending. |
 | NGINX | Der Host liefert den Request-Body zunächst vollständig; der Connector iteriert ihn, daher ist P2 kein End-to-End-Request-Streaming. Response-Chains nutzen Filter-/EOS-Handling. | `verified` Source-Contract; kein Request-Streaming behaupten. |
-| HAProxy | Native HTX leitet aktuelle Blocks weiter und finalisiert am HTTP-Ende. Das separate logische Profil <code>haproxy-spoe-spop</code> mappt P1/P2 über SPOP und P3/P4 über seinen verpflichtenden nativen HTX-Response-Companion. | `verified` Source-Contract; rohes SPOP allein ist keine Response-Phasen-Evidence. |
-| Envoy | <code>ext_proc</code> mappt einen gestreamten gRPC-Austausch; Request-/Response-EOS oder Trailer schließen die relevante Phase. Das separate Profil <code>envoy-ext-authz</code> koppelt request-only ext_authz an seinen verpflichtenden Response-Observer. | `verified` Source-Contract; direktes ext_authz allein ist keine ext_proc- oder Response-Phasen-Evidence. |
-| Traefik | Native Middleware und ihr lokaler UDS-Engine-Service halten eine Transaction pro Request; ResponseWriter-Commit begrenzt späte Action. Das separate Profil <code>traefik-forwardauth</code> koppelt request-only forwardAuth an seinen verpflichtenden Response-Observer. | `verified` Source-Contract; direktes forwardAuth allein ist keine Native-Middleware- oder Response-Phasen-Evidence. |
-| lighttpd | Kanonisches <code>lighttpd-stock</code> ist ein traffic-owning Sidecar mit einem begrenzten HTTP/1.1-Austausch; <code>lighttpd-patched</code> ist ein separater nativer Pfad, dessen Hooks geliehene Identity-Entity-Ranges und ein EOS erhalten. | Stock-Sidecar-Source-/Component-Evidence ist keine Native-Stock-Modul-Host-Evidence; patched-native-Evidence ist getrennt; breite Fault Tolerance ist <code>out_of_scope</code>. |
+| HAProxy | Natives HTX leitet aktuelle Blocks weiter und finalisiert am HTTP-Ende. | Quellvertrag; Laufzeitverhalten bleibt laufbezogen. |
+| lighttpd | Das gepatchte native Modul erhält geliehene Entity-Body-Ranges und ein EOS vom passenden Host. | Quellvertrag; gehostetes P1–P4-Verhalten braucht ausgewählte Laufzeitnachweise. |
 
 Für die aktuellen Quellen liegt kein Selected-Core-Lauf vor. Der Lauf vom
 2026-07-12 wurde als veraltet aus `reports/current/` entfernt; der
 [Berichtsindex](../reports/README.de.md#historische-artefakte) nennt die
 Revision, die ihn noch enthält. Ein neuer Lauf muss
-`make check-six-connector-core-completion` bestehen und seine Evidenz-Revision
+`make check-four-native-core-completion` bestehen und seine Evidenz-Revision
 festhalten, bevor ein Runtime-Label promotet wird. Der Selected Core bleibt auf
 die genannten HTTP/1.1-Pfade und Cases begrenzt. Er behauptet keine
 P4-Decisions pro Chunk, kein HTTP/2/HTTP/3, kein CRS, keinen vollständigen
@@ -244,8 +201,6 @@ hinaus zu behalten.
 | Engine/Runtime, Rules und Runtime-Konfigurationsstrings | `common/` Runtime | Connector-Setup/-Shutdown | Einmal für den konfigurierten Owner-Scope erstellen; Event-Datei, Engine, Rules und kopierte Konfiguration beim Runtime-Destroy schließen. |
 | Intervention und Redirect-URL | Host-Adapter besitzt Host-Materialisierung; Common-Decision trägt nur begrenzte Daten | Host-Action-Mapper | Redirect/Location vor Nutzung in die Host-Request-Lebensdauer kopieren; keine Caller-eigenen URL-Pointer behalten. |
 | Request-/Response-Body-Buffer | Host | Common-Append-Call | Begrenzte Views/Kopien nur für den Call übergeben und Zähler/Trunkierung verfolgen. Ein Connector darf keinen Cross-Callback-Full-Response-Buffer halten. Apache hält nur sein terminales EOS-Fragment während dieses Filteraufrufs, keine vollständige Response über Callbacks hinweg. |
-| Go-Request-State und CGo-Slices | Envoy-/Traefik-Service oder Middleware-Request-Scope | Common-/libmodsecurity-Bridge | Transiente Go-Slice-Daten bei Bedarf für einen CGo-Call kopieren; Stream-/Request-Map-State entfernen und Transaction bei EOF, Error oder normaler Completion finishen/destroyen. |
-| UDS-Listener, Connection und Service-Session | Traefik-Native-Service-Prozess | Middleware und Protocol pro Request | Socket-Berechtigungen und Lokalität beschränken; Connection/Session und serverseitige Transaction bei normalem Finish, Client-EOF, Protocol-Error oder Startup-Fehler schließen. |
 | Raw Evidence und Logs | Invocation-ausgewählter externer Evidence-/Log-Root | Parent-Producer und Framework-Consumer | Payload-frei, nach Connector/Profil/Run-ID begrenzt halten, Secrets redigieren und keine Runtime-Ausgabe committen. |
 
 Die Common-API weist Body-Append nach Finalisierung, Response-Body-Arbeit vor
@@ -264,16 +219,12 @@ Capability-Manifest darf kein Selected-Route-Support abgeleitet werden.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Apache | `native-httpd-module` | Kein separater benannter Alternativpfad ist ausgewählt; die veraltete Legacy-MIME-Direktive ist kein Gate-Bypass-Pfad. | Natives httpd-Modul mit Common-/libmodsecurity-Mapping. | P1--P4; P4 leitet jedes begrenzte Präfix vor EOS weiter und schließt einmal bei EOS ab. | Source-/Wiring-Evidence ist aktuell; Native-Host-Runtime-Evidence ist pending. | Eine EOS-only-P4-Action nach einem weitergereichten Präfix ist spät: Safe zeichnet log-only auf und Strict verwendet den aufgezeichneten Abort-Pfad; keines wird zu client-sichtbarer Runtime-Evidence promoted. Die Existenz eines H1/H2-Runners ist keine Evidence. | `build-apache`, `check-config-apache`, `start-smoke-apache`, `runtime-smoke-apache`, `full-lifecycle-apache`, `evidence-check-apache` |
 | NGINX | `native-nginx-http-module` | Kein separater benannter Alternativpfad ist ausgewählt; Apache-Syntax ist nicht kompatibel. | Natives NGINX-HTTP-Modul mit Common-/libmodsecurity-Mapping. | P1--P4; Host-vorbereiteter P2-Body und Filter-/EOS-P4. | Aktueller Report sagt `PASS`; hier `documented_not_runtime_verified`, ebenso Capability-Deklarationen. | Request-Body wird vom ausgewählten Adapter nicht End-to-End gestreamt; Strict-/Protocol-Claims bleiben getrennt. | `build-nginx`, `check-config-nginx`, `start-smoke-nginx`, `runtime-smoke-nginx`, `full-lifecycle-nginx`, `evidence-check-nginx` |
-| HAProxy | `native-htx-filter` / `haproxy-htx` | <code>haproxy-spoe-spop</code> ist ein separates logisches Companion-Profil; roher <code>spoe-spop-agent</code> allein ist request-only. | Nativer HTX-Filter und Common-/libmodsecurity-Mapping; der Companion besitzt für sein logisches Profil die Response-Grenze. | Direktes P1--P4 auf HTX/EOS; Companion-P3/P4 benötigen eigene Evidence. | Aktueller Report sagt `PASS`; hier `documented_not_runtime_verified`; jede logische Profil-Capability bleibt getrennt begrenzt. | Safe P4 ist `log_only`; Strict-Post-Commit-Action ist im Selected Guide `not_attempted`. | `build-haproxy`, `check-config-haproxy`, `start-smoke-haproxy`, `runtime-smoke-haproxy`, `full-lifecycle-haproxy-htx`, `evidence-check-haproxy` |
-| Envoy | `ext_proc` / `envoy-ext-proc` | <code>envoy-ext-authz</code> ist ein separates ext_authz-plus-Response-Observer-logisches Profil; direkter <code>http-ext-authz-service</code> ist request-only. | Gestreamter Envoy-External-Processor mappt gRPC-Messages auf Common/libmodsecurity; der Observer liefert die Companion-Response-Grenze. | Direktes P1--P4 über ausgewählte Stream-/EOS-Grenze; ext_authz-Response-Phasen benötigen Companion-Evidence. | Aktueller Report sagt `PASS`; hier `documented_not_runtime_verified`; jede logische Profil-Capability bleibt getrennt begrenzt. | Strict Reset/Cancellation wird nicht allein durch eine Service-Decision etabliert. | `build-envoy`, `check-config-envoy`, `start-smoke-envoy`, `runtime-smoke-envoy`, `full-lifecycle-envoy-ext-proc`, `evidence-check-envoy` |
-| Traefik | `native-middleware` / `traefik-native-uds` | <code>traefik-forwardauth</code> ist ein separates forwardAuth-plus-Response-Observer-logisches Profil; direkter <code>http-forwardauth-service</code> ist request-only. | Native Go-Middleware kommuniziert mit einem privaten UDS-Common-/libmodsecurity-Engine-Service; der Observer liefert die Companion-Response-Grenze. | Direktes P1--P4 mit ResponseWriter-/EOS-Grenze; forwardAuth-Response-Phasen benötigen Companion-Evidence. | Aktueller Report sagt `PASS`; hier `documented_not_runtime_verified`; jede logische Profil-Capability bleibt getrennt begrenzt. | Safe P4 ist `log_only`; nativer Strict-Abort bleibt getrennte Evidence-Arbeit. | `build-traefik`, `check-config-traefik`, `start-smoke-traefik`, `runtime-smoke-traefik`, `full-lifecycle-traefik-native`, `evidence-check-traefik` |
-| lighttpd | Kanonisches Stock <code>lighttpd-stock</code> / <code>stock-lighttpd-sidecar</code>; separates <code>lighttpd-patched</code> / <code>patched-native-lighttpd</code>. | Natives <code>stock-lighttpd</code> und die Legacy-Bridge sind <code>compatibility_only</code>; keines der logischen Profile ist Fallback des anderen. | Das Stock-Sidecar besitzt einen begrenzten HTTP/1.1-Austausch; das versionsgebundene gepatchte Modul mappt ausgewählte geliehene Entity-Ranges auf Common/libmodsecurity. | Stock-Sidecar besitzt P1--P4 in seiner Component-Grenze; gepatchtes natives P1--P4 benötigt separat ausgewählte HTTP/1-Identity-Range-Evidence. | Das aktuelle Hostfamilien-Target ist <code>full-lifecycle-lighttpd-patched</code>; es ist keine Stock-Sidecar- oder Native-Stock-Host-Evidence. | Compression, HTTP/2, nicht ausgewähltes Buffering und Strict-Client-Abort sind <code>out_of_scope</code>. | `build-lighttpd`, `check-config-lighttpd`, `start-smoke-lighttpd`, `runtime-smoke-lighttpd`, `full-lifecycle-lighttpd-patched`, `evidence-check-lighttpd` |
+| HAProxy | <code>native-htx-filter</code> / <code>haproxy-htx</code> | Keine | Nativer HTX-Filter und Common-/libmodsecurity-Mapping. | P1–P4 auf HTX/EOS, abhängig von Laufzeitnachweisen. | Der aktuelle Selected-Host-Status steht im Readiness-Bericht. | Späte Aktion bleibt host- und nachweisabhängig. | <code>build-haproxy</code>, <code>full-lifecycle-haproxy-htx</code> |
+| lighttpd | <code>lighttpd-patched</code> / <code>patched-native-lighttpd</code> | Keine | Gepatchtes Modul mappt geliehene Entity-Ranges auf Common/libmodsecurity. | P1–P4 im ausgewählten HTTP/1-Identity-Range-Scope, abhängig von Laufzeitnachweisen. | Der aktuelle Selected-Host-Status steht im Readiness-Bericht. | Compression, HTTP/2 und Strict-Client-Abort benötigen getrennte Nachweise. | <code>build-lighttpd</code>, <code>full-lifecycle-lighttpd-patched</code> |
 
-Das Root-Makefile behält Aliase wie `full-lifecycle-haproxy`,
-`full-lifecycle-envoy`, `full-lifecycle-traefik` und
-`full-lifecycle-lighttpd` für ihre ausgewählten Targets. Für Evidence und
-Dokumentation ist die explizite Target-Identität zu verwenden, damit eine
-Compatibility-Ausführung nicht als Full Lifecycle fehlklassifiziert wird.
+Das Root-Makefile behält native Lifecycle-Targets für die vier ausgewählten
+Hosts. Für Evidence und Dokumentation die explizite native Profilidentität
+verwenden.
 
 ## Konfigurationsvertrag und sicherheitsrelevante Defaults
 
@@ -298,7 +249,6 @@ implizit.
 | `SecRequestBodyLimit` / `SecRequestBodyLimitAction` / `SecRequestBodyNoFilesLimit` | Nur Engine-Regelkonfiguration; keine Connector-Option und kein Default. | Native libModSecurity wählt die Request-Inspektion und bewahrt tatsächliche DetectionOnly-Semantik; begrenzte Autorisierungshostprofile bleiben separat dokumentierte Einschränkungen. |
 | `default_block_status` und `default_error_status` | Common-Runtime-Defaults `403` und `500`. | Für eine disruptive native Intervention ohne Redirect-URL bleibt ein erlaubter Engine-Blockstatus erhalten; jeder andere Status wird auf einen erlaubten `default_block_status`, andernfalls `403`, gemappt. Eine nichtleere Redirect-URL behält einen 3xx-Status bei oder mappt jeden anderen Status auf `302`. Diese Kanonisierung ersetzt nicht die getrennte Common-Policy `invalid_engine_response` und beweist keine einheitliche fail-closed Response. |
 | `response_body_mode` und `phase4_mode` | Common-Runtime-Defaults `none` und `off`. | Standardmäßig wird kein P4-Input verarbeitet. `off` erhält native Interventions-/Fehlerbehandlung; explizit ausgewähltes `safe` oder `strict` steuert die unterstützte späte Aktion und keine Body-Größenlimits. Native Engine-Reject-Ergebnisse und echte Fehler bleiben Fehler. |
-| Envoy `failure_mode_allow` | Ausgewählte `ext_proc`-Templates setzen `failure_mode_allow: false`. | Ausgewählte Konfiguration dokumentiert fail-closed Processor-Erreichbarkeit; keine Evidence für jedes Envoy-Deployment. |
 | `rules_remote_key` / `rules_remote_url` und externe Downloads | Policy A: registrierte Konfigurationseingaben sind technisch deaktiviert. | Jede nicht leere Remote-Rule-Konfiguration wird vor Loader, Download, Origin-Fallback oder Secret-Weiterleitung abgelehnt; eine zukünftige Policy bräuchte separate Prüfung und Evidence. |
 
 Die gemeinsamen Source-Standards stehen in
@@ -352,7 +302,6 @@ Generatoren refreshen, niemals hand editieren.
 | Paths und Symlinks | Sichere externe Roots verwenden; Artefakt-/Config-Pfade validieren und Runtime-/Generated-Ausgabe nicht aus dem ausgewählten Root entweichen lassen. |
 | Downloads und Provenance | Explizite Workflows, deklarierte Source/Pins/Checksummen soweit bereitgestellt und keinen stillen System-Binary- oder Network-Fallback verwenden. |
 | Intervention-Ownership | Angeforderte Engine-Decision von bestätigter Host-Action trennen; Redirect-Daten in den Host-Owner kopieren; nach Commit kein client-sichtbares Ergebnis erfinden. |
-| UDS und Services | Traefik-artige lokale Sockets privat, berechtigungsbeschränkt, begrenzt und auf allen Connection-Outcomes bereinigt halten. |
 | TLS-Redirects und Header | Host-Validierung anwenden, bevor Redirect-/Location-Output gesetzt wird; Redirect-Tokens oder untrusted Header-Werte nicht ohne Sanitization loggen. |
 | Logging und Redaction | Events/Results payload-frei und begrenzt halten; Bodies, Cookies, Authorization, Credentials, private Schlüssel und geheime Konfiguration auslassen. |
 | CI und Workflows | Actions pinnen und Repository-Paths/-Contracts validieren; CI-Erfolg ist kein Host-Runtime-Security-Claim. |
@@ -375,13 +324,17 @@ ist diese Reihenfolge einzuhalten:
 6. Reproduzierbaren Build, Packaging/Installation und versionierte Konfiguration bereitstellen.
 7. Produktvertragstests und hostspezifische Testadapter im Framework ergänzen; produktives Hostverhalten bleibt im Parent.
 8. Framework-Adapter erstellen oder anpassen; Framework-Cases, Schemas, Runner und Normalizer wiederverwenden.
-9. Trust Boundaries, Limits, Redaction, Downloads, UDS-/Transport-Berechtigungen und Failure-Policy analysieren.
+9. Trust Boundaries, Limits, Redaction, Downloads und Transport-Berechtigungen und Failure-Policy analysieren.
 10. Vollständige englische und deutsche Produkt-, Connector-, Konfigurations-, Lifecycle- und Limitation-Dokumentation ergänzen.
 11. Erforderliche Source-/Contract-/Konfigurationschecks ausführen und bei einem Runtime-Claim abgegrenzte Runtime-Evidence erzeugen.
 12. Reports über ihren Generator erzeugen und frische kanonische Artefakte von stale Snapshots unterscheiden.
 13. Change Record und jeden betroffenen ADR aktualisieren und beide mit finalem Diff und tatsächlichen Checks abgleichen.
 
-## Aktuelle Abweichungen vom Zielkonzept
+## Historische Bewertung der Zielkonzept-Abweichungen
+
+Die folgenden Zeilen dokumentieren eine frühere Sechs-Host-Bewertung. Sie sind
+historische Beobachtungen und definieren nicht den aktuellen Bestand der vier
+nativen Integrationen.
 
 | Bereich | Gewünschter Zustand | Aktueller beobachteter Zustand | Abweichung | Empfohlene Folgeaufgabe | Priorität | Repository |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -402,7 +355,7 @@ ist diese Reihenfolge einzuhalten:
 | --- | --- |
 | supported | Eine Fähigkeit ist nur für den genannten Connector, das ausgewählte Profil, den dokumentierten Scope und die erforderliche Evidence-Stufe supported; niemals allein aus Source-Präsenz abgeleitet. |
 | selected profile | Die explizite Profil-/Target-Identität des Root-Lifecycle-Contracts für einen Connector, etwa `ext_proc` oder `native-htx-filter`. |
-| compatibility path | Ein getrennt beibehaltener alternativer, Legacy-, Beispiel- oder Migrationspfad, der ein ausgewähltes Profil nicht ersetzt. |
+| compatibility path | Ein historischer Alternativpfad, der kein ausgewähltes natives Profil ersetzt. |
 | experimental | Ein ausdrücklich als nicht stabil gelabelter Scope mit eigener Evidence und Limitationen; dieses Dokument labelt keinen Selected-Core-Pfad stillschweigend als experimental. |
 | runtime verified | Ein run-scoped Claim, gestützt durch erforderliche kanonische Host-Artefakte, ausgewähltes Profil, effektive Konfiguration, Rule-Input und Result-/Event-Validierung. |
 | not executed | Ein bewusst nicht ausgeführter Status; weder PASS noch FAIL oder unsupported. |

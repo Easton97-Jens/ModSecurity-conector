@@ -418,6 +418,7 @@ separate from these unit/component checks.
 
 - [Common design](design.md)
 - [Architecture](../../docs/architecture.md)
-- [Envoy connector guide](../../docs/connectors/envoy.md)
-- [Traefik connector guide](../../docs/connectors/traefik.md)
+- [Apache connector guide](../../docs/connectors/apache.md)
+- [NGINX connector guide](../../docs/connectors/nginx.md)
+- [HAProxy connector guide](../../docs/connectors/haproxy.md)
 - [lighttpd connector guide](../../docs/connectors/lighttpd.md)

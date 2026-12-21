@@ -2,6 +2,11 @@
 
 **Language:** English | [Deutsch](ci-security-tooling.de.md)
 
+> Current connector scope: Apache, NGINX, HAProxy HTX, and patched
+> lighttpd. Later sections about removed Go, Envoy, Traefik, HAProxy agent,
+> and stock/sidecar lighttpd paths document earlier contracts; they are not
+> active CI routes.
+
 ## Scope
 
 This document describes repository CI controls. It does not establish runtime
@@ -413,29 +418,15 @@ triaged before it becomes a blocking policy.
 
 ## CodeQL and Scorecard boundaries
 
-CodeQL analyzes Actions, each Go module through the newest stable Go release
-resolved by the trusted-base copy of the bounded Go updater, and a bounded
-C/C++ scope. The root <code>.go-version</code> remains the checked current
-selector and monotonic lower bound; it is not a PR-controlled CodeQL toolchain
-input. Before either Go job starts, the trusted base resolves and validates the
-official release metadata, then passes only the exact numeric result to pinned
-<code>actions/setup-go</code>. That scope runs
-<code>make check-common-helpers-c17</code> plus a bounded 15-second libFuzzer
-run for the Common HTTP header parser with C17, AddressSanitizer, and
-UndefinedBehaviorSanitizer. Each module's <code>go.mod</code> still owns its Go
-language baseline. At its bounded scheduled resolution, the updater selects
-the greatest stable numeric Go release and proposes it in a Draft PR after
-read-only candidate validation. It may change only the <code>go_version</code> field of the project lock,
-<code>.go-version</code> and the fixed, independently validated Envoy component bundle; it cannot alter
-arbitrary module or dependency files. The C/C++ result does not claim full
-connector coverage; expanding it requires reproducible builds for the selected
-connector scope.
+The active CodeQL workflow analyzes GitHub Actions and a bounded C/C++ scope.
+The C/C++ job checks the Common C17 helpers and the selected parser fuzz
+target under sanitizers. It does not claim complete connector coverage.
+Envoy/Traefik Go jobs and the Go release resolver were removed from the
+active workflow.
 
-Scorecard uses read-only permissions for same-repository pull requests and
-checks out the exact pull-request head. Fork pull requests are intentionally
-not analyzed by that job because their head is not a trusted same-repository
-ref. Default-branch Scorecard uploads SARIF with the separate
-`security-events: write` permission only.
+Scorecard keeps read-only permissions for same-repository pull requests and
+checks out their exact head. Default-branch SARIF upload has its separate
+security-events write permission.
 
 ## Sequential smoke report scope
 

@@ -21,8 +21,8 @@ sind von Live-Host-Evidence getrennt.
 Dies ist die aktuelle maßgebliche Architekturreferenz des Connector-Repositorys.
 Sie beschreibt die ausgewählten Hostpfade und ihre gemeinsamen Grenzen. Der
 [gemeinsame Transaktions- und Phasenvertrag](../common/docs/transaction-phase-contract.de.md)
-ordnet alle zehn logischen Connectorlösungen zu, ohne einen Quellpfad zu einem
-Laufzeitnachweis zu befördern. Sie behauptet keine Produktionsreife, keine Produktionshärtung, keine
+liefert die Phasenbegriffe für die vier verbleibenden nativen Integrationen,
+ohne Quellcode-Verdrahtung zu einem Laufzeitnachweis zu befördern. Sie behauptet keine Produktionsreife, keine Produktionshärtung, keine
 CRS-Verifikation, keine vollständige HTTP/2- oder HTTP/3-Abdeckung, keine
 vollständige Matrix und kein Strict-Verhalten für alle Connectoren.
 
@@ -40,25 +40,20 @@ Dokument hält die beabsichtigte Ownership- und Sicherheitsgrenze fest.
 
 ## Navigation nach Hostfamilie und logische Profile
 
-Die folgenden sechs Zeilen navigieren Hostfamilien; sie behaupten nicht, dass
-jede Familie nur ein logisches Profil besitzt. Der gemeinsame Transaktions- und
-Phasenvertrag definiert die zehn logischen Profilidentitäten und hält
-Companion-/Composite-Profile von direkten Hostrouten getrennt.
+Die vier verbleibenden Hostintegrationen kompilieren ein C/C++-Modul oder einen
+Filter in den ausgewählten Host-Build. Jede besitzt ein ausgewähltes natives Profil.
 
 | Hostintegration | Aktueller Kernpfad der Hostfamilie | Grenze für Response-Body |
 | --- | --- | --- |
 | Apache | Natives HTTPD-Modul | Progressive Weiterleitung vor EOS; das terminale EOS-Fragment wartet auf die abschließende P4-Entscheidung |
 | NGINX | Natives HTTP-Modul | Response-Filter und Request-/Subrequest-End-of-Stream |
 | HAProxy | Nativer HTX-Filter | HTX-End-of-Stream |
-| Envoy | Gestreamter <code>ext_proc</code>-Dienst | Stream-Abschluss im ausgewählten Service-Protokoll |
-| Traefik | Native Middleware mit lokalem UDS-Engine-Service | ResponseWriter-Commit-Grenze |
-| lighttpd | Kanonische logische Stock-Route <code>stock-lighttpd-sidecar</code>; separate gepatchte Native-Route <code>patched-native-lighttpd</code> | Das Stock-Sidecar besitzt begrenztes HTTP/1.1 P1--P4; die gepatchte Route besitzt Semantik für dekodiertes Entity-Body-EOS |
+| lighttpd | Gepatchtes natives Modul | Dekodiertes Entity-Body-EOS im passenden gepatchten Host |
 
 Jeder Connector-Guide dokumentiert seinen hostspezifischen Pfad, Lifecycle,
 Buildpfad, Grenzen, Kompatibilitätspfade, Betrieb und Validierung:
 [Apache](connectors/apache.de.md), [NGINX](connectors/nginx.de.md),
-[HAProxy](connectors/haproxy.de.md), [Envoy](connectors/envoy.de.md),
-[Traefik](connectors/traefik.de.md) und [lighttpd](connectors/lighttpd.de.md).
+[HAProxy](connectors/haproxy.de.md) und [lighttpd](connectors/lighttpd.de.md).
 
 ## Transaktionslebenszyklus
 
@@ -77,7 +72,7 @@ neutralen Typs oder Quellzweigs als unterstützt bewerben.
 
 Der [gemeinsame Transaktions- und Phasenvertrag](../common/docs/transaction-phase-contract.de.md)
 ist die maßgebliche Common-Zuordnung für P1--P4, begrenzten Zustand,
-Entscheidungen, Response-Companions und die zehn Lösungsidentitäten. Dieser
+Entscheidungen und die vier verbleibenden nativen Profilidentitäten. Dieser
 Architekturleitfaden unterscheidet weiterhin Quellkonfiguration von beobachtetem
 Hostverhalten.
 Seine dauerhafte Entscheidungsbegründung ist
@@ -87,7 +82,7 @@ Seine dauerhafte Entscheidungsbegründung ist
 
 Die Common-Schicht ist absichtlich C-first. Ihre öffentlichen Header modellieren
 Request, Response, Transaktion, Eingriff, Status, Fähigkeit, Origin, Logging,
-Limits und Konfiguration ohne Apache-, NGINX-, HAProxy-, Envoy-, Traefik- oder
+Limits und Konfiguration ohne Apache-, NGINX-, HAProxy- oder
 lighttpd-SDK-Header. Dünne C++-Wrapper begründen kein zweites Ownership-Modell
 und dürfen keine Host-ABI-Grenze überschreiten.
 

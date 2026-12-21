@@ -21,13 +21,11 @@ stamp that records the evidence revision and a core completion report.
 | Apache | `native-httpd-module` | NOT EXECUTED | NOT EXECUTED | Selected P1--P4 core only |
 | NGINX | `native-nginx-http-module` | NOT EXECUTED | NOT EXECUTED | Selected P1--P4 core only |
 | HAProxy | `native-htx-filter` | NOT EXECUTED | NOT EXECUTED | Selected P1--P4 core only |
-| Envoy | `ext_proc` | NOT EXECUTED | NOT EXECUTED | Selected P1--P4 core only |
-| Traefik | `native-traefik-middleware` | NOT EXECUTED | NOT EXECUTED | Selected P1--P4 core only |
 | lighttpd | `patched-native-lighttpd` | NOT EXECUTED | NOT EXECUTED | Selected P1--P4 core only |
 
-The selected core covers P1, P2, P3, P4 rule 1100301, Safe late action,
+The selected core target contract covers P1, P2, P3, P4 rule 1100301, Safe late action,
 first byte before EOS, no full response buffer, event privacy, and cleanup.
-`make check-six-connector-core-completion` validates the finalized artifacts
+`make check-four-native-core-completion` validates the finalized artifacts
 of a new run.
 
 ## Current technical boundaries

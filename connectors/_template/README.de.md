@@ -186,9 +186,9 @@ Spezial-Opt-in <code>ON_DEMAND_TESTS=1</code> erteilt weder Privilegien noch
 Framework-/MRTS-Schreibrechte; historische Nachweise behalten ihre Revision.
 Geschwisterprofile qualifizieren einander nicht.
 
-Jeder konkrete Connector muss den kanonischen
-[Neuer-Connector-Vertrag](../../docs/connectors/README.de.md#evidence-vertrag-für-neue-connectoren)
-und seinen flachen Guide unter `docs/connectors/` vervollständigen. Seine
+Jeder konkrete Connector muss dem
+[Build- und Nachweisguide](../../docs/connectors/README.de.md#build-und-nachweise)
+folgen und seinen flachen Guide unter `docs/connectors/` vervollständigen. Seine
 Prüfungsmatrix muss trennen:
 
 - Verfügbarkeit von Rahmenkoffern

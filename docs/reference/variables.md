@@ -10,7 +10,7 @@ capability is not evidence that a host run passed.
 ## Scope and claim boundary
 
 The repository has selected HTTP/1.1 core lifecycle routes for Apache, NGINX,
-HAProxy, Envoy, Traefik, and lighttpd. Their result is always run-specific and
+HAProxy, and patched lighttpd. Their result is always run-specific and
 must be read from the canonical evidence produced by the invoked target.
 
 This reference does **not** make a production, CRS, HTTP/2, HTTP/3, extended
@@ -32,11 +32,11 @@ specialist assessment, not normal automatic validation.
 
 ~~~sh
 make quick-check VERIFIED_RUN_PARENT="/srv/modsecurity-work"
-ON_DEMAND_TESTS=1 NO_CRS_RUN_ID="six-core-20260712T120000Z" make full-lifecycle-all-connectors
+ON_DEMAND_TESTS=1 NO_CRS_RUN_ID="native-core-20261220T120000Z" make full-lifecycle-all-connectors
 ~~~
 
 <code>/srv/modsecurity-work</code> is an absolute, writable runtime path
-outside the repository. <code>six-core-20260712T120000Z</code> is a
+outside the repository. <code>native-core-20261220T120000Z</code> is a
 filesystem-safe run identifier. Do not use <code>.</code>, the repository
 root, a home-directory path shared by unrelated jobs, secrets, usernames, or
 ticket text in either value.
@@ -64,7 +64,7 @@ brackets into a command unless a command explicitly expects literal brackets.
 |---|---|---|---|---|
 | <code>FRAMEWORK_ROOT</code> | All root targets that delegate to the Framework | Repository default: <code>modules/ModSecurity-test-Framework</code> | Locates the submodule runner and schemas | <code>make check-framework</code> |
 | <code>BUILD_ROOT</code> | Builds and runtime targets | Absolute writable path; <code>/srv/modsecurity-work/build</code> | Keeps generated host files outside the checkout | Target exits <code>77</code> when a required path is unsafe or absent |
-| <code>NO_CRS_RUN_ID</code> | Evidence checks and a reproducible canonical run | <code>six-core-20260712T120000Z</code> | Names one evidence, plan, log, and summary set | <code>make evidence-check-all-connectors</code> |
+| <code>NO_CRS_RUN_ID</code> | Evidence checks and a reproducible canonical run | <code>native-core-20261220T120000Z</code> | Names one evidence, plan, log, and summary set | <code>make evidence-check-all-connectors</code> |
 | <code>NO_CRS_RULES_FILE</code> | No-CRS baseline targets | Absolute existing rules file; default is the Framework baseline | Prevents an unspecified or different ruleset from being presented as the baseline | The runner verifies that the file exists |
 | <code>CONNECTOR_COMPONENT_CACHE</code> | Runtime preparation or reuse | Absolute cache path; <code>/srv/modsecurity-work/cache-v2/shared</code> | Holds reusable prepared components, separate from each run | <code>make runtime-components-inventory</code> |
 | Toolchain variables | Source builds and C checks | <code>CC=clang CFLAGS="-O2"</code> | Select compiler and flags without editing tracked files | <code>make check-common-helpers</code> |
@@ -103,9 +103,8 @@ or a target must supply the value.
 | <code>CACHE_ROOT</code>, <code>VERIFIED_COMPONENT_CACHE</code>, <code>CONNECTOR_COMPONENT_CACHE</code> | cache | no | <code>cache-v2</code> below the verified root; shared child | absolute directories | Reusable component cache, distinct from a run |
 | <code>VERIFIED_EVIDENCE_ROOT</code>, <code>EVIDENCE_ROOT</code>, <code>RUNTIME_EVIDENCE_ROOT</code> | evidence | no | derived below verified root | absolute directories | Canonical No-CRS and runtime-evidence parent paths |
 | <code>RUNTIME_RUN_ROOT</code>, <code>RUNTIME_LOG_ROOT</code> | runtime | no | derived below verified root | absolute directories | Raw run and per-run log parents |
-| <code>MSCONNECTOR_PRIVATE_SOCKET_ROOT</code> | Envoy/Traefik lifecycle internals | assigned by stage wrapper | unique private child of <code>RUNNER_TEMP</code> or <code>TMPDIR</code> | absolute owner-controlled directory, mode <code>0700</code>; encoded socket path below 108 bytes | Holds invocation-owned Unix sockets separately from long evidence paths; the wrapper verifies process termination before cleanup |
 | <code>VERIFIED_RUN_ID</code> | report run | no | supplied ID, generated UTC/commit ID, or existing manifest ID | filesystem-safe token | Identifies a verified report run |
-| <code>NO_CRS_CONNECTORS</code> | No-CRS selection | no | <code>apache nginx haproxy envoy traefik lighttpd</code> | space-separated connector names | Bounded connector set for aggregate targets |
+| <code>NO_CRS_CONNECTORS</code> | No-CRS selection | no | <code>apache nginx haproxy lighttpd</code> | space-separated connector names | Bounded connector set for aggregate targets |
 | <code>NO_CRS_RUN_ID</code> | No-CRS evidence | yes for evidence checks | none; runners may derive a UTC/commit value | 1–128 ASCII letters/digits plus <code>.</code>, <code>_</code>, <code>-</code>; starts alphanumeric | Canonical evidence namespace |
 | <code>NO_CRS_RULES_FILE</code> | No-CRS rules | no | Framework <code>tests/rules/no-crs-baseline.conf</code> | absolute existing file | Rule file used by the baseline |
 | <code>NO_CRS_ARTIFACT_PROFILE</code>, <code>FULL_LIFECYCLE_HOST_PROFILE</code>, <code>FULL_LIFECYCLE_EXECUTED_TARGET</code> | lifecycle internals | set by full-lifecycle targets | <code>generic</code>; profile/target empty | enumerated strings | Bind a run to its selected host profile |
@@ -132,13 +131,10 @@ or a target must supply the value.
 | <code>MRTS_NATIVE_TARGETS</code>, <code>MRTS_NATIVE_APACHE_PORT</code>, <code>MRTS_NATIVE_NGINX_BIN</code>, <code>MRTS_NATIVE_NGINX_MODULE_DIR</code>, <code>MRTS_NATIVE_NGINX_PORT</code>, <code>MRTS_NATIVE_BACKEND_PORT</code> | MRTS native | no | <code>apache2_ubuntu nginx-pr24</code>; ports <code>19080</code>–<code>19082</code> where defined | target list, executable/path, TCP ports | Controls optional native MRTS runs |
 | <code>APACHE_BIN</code>, <code>APACHECTL_BIN</code>, <code>APXS_BIN</code>, <code>NGINX_BIN</code> | host binaries | no | Framework-forwarded | executable or absolute executable path | Overrides discovered host executables |
 | <code>RESPONSE_BODY_PROBE_REPEAT</code>, <code>RESPONSE_BODY_PROBE_ROOT</code>, <code>RESPONSE_BODY_PROBE_CASE</code> | diagnostic probe | no | Framework-forwarded | positive count, absolute path, case ID | Controls a focused response-body diagnostic |
-| <code>DECISION_BACKEND</code>, <code>ENVOY_DECISION_BACKEND</code>, <code>TRAEFIK_DECISION_BACKEND</code>, <code>LIGHTTPD_DECISION_BACKEND</code> | compatibility path | no | Framework-forwarded | provider-defined backend name | Selects a supported decision backend; not a capability upgrade |
 | <code>CC</code>, <code>CXX</code>, <code>CPPFLAGS</code>, <code>CFLAGS</code>, <code>CXXFLAGS</code>, <code>LDFLAGS</code>, <code>LIBS</code>, <code>PKG_CONFIG_PATH</code>, <code>LD_LIBRARY_PATH</code>, <code>PATH</code> | inherited toolchain | no | shell/toolchain default | compiler commands, flags, path lists | Passed to source builds and dynamic loaders |
 | Apache harness variables | connector-local | direct use only | see [Apache details](#apache-direct-entrypoint-variables) | paths, ports, case selectors | Overrides a direct Apache harness |
 | NGINX harness variables | connector-local | direct use only | see [NGINX details](#nginx-direct-entrypoint-variables) | paths, ports, protocols, case selectors | Overrides a direct NGINX harness |
 | HAProxy harness variables | connector-local | direct use only | see [HAProxy details](#haproxy-direct-entrypoint-variables) | paths, ports, case selectors | Overrides a direct HAProxy harness |
-| Envoy harness variables | connector-local | direct use only | see [Envoy details](#envoy-direct-entrypoint-variables) | paths, ports, booleans | Overrides ext_proc/ext_authz helper entry points |
-| Traefik harness variables | connector-local | direct use only | see [Traefik details](#traefik-direct-entrypoint-variables) | paths, listen addresses, flags | Overrides native-middleware or compatibility helpers |
 | lighttpd harness variables | connector-local | direct use only | see [lighttpd details](#lighttpd-direct-entrypoint-variables) | paths, ports, modes | Overrides the patched host helper |
 
 The optional Apache cleanup status runner derives its fixed payload-free JSON
@@ -183,12 +179,12 @@ It is not a literal command value and does not alter that runtime default.
 | Property | <code>NO_CRS_RUN_ID</code> | <code>NO_CRS_CONNECTORS</code> | <code>NO_CRS_RULES_FILE</code> | <code>EVIDENCE_ROOT</code> |
 |---|---|---|---|---|
 | Purpose | Names one canonical run | Selects connectors for aggregate targets | Selects baseline rules | Parent of canonical No-CRS evidence |
-| Format | Safe token: letters/digits, <code>.</code>, <code>_</code>, <code>-</code>; maximum 128 characters | Space-separated subset of <code>apache nginx haproxy envoy traefik lighttpd</code> | Absolute existing file | Absolute writable directory |
+| Format | Safe token: letters/digits, <code>.</code>, <code>_</code>, <code>-</code>; maximum 128 characters | Space-separated subset of <code>apache nginx haproxy lighttpd</code> | Absolute existing file | Absolute writable directory |
 | Required | Yes for evidence checks and reproducible aggregate evidence | No | No | No |
-| Root default | Empty; the runner may derive a UTC/commit value | All six connector names | Framework <code>tests/rules/no-crs-baseline.conf</code> | <code>VERIFIED_EVIDENCE_ROOT/no-crs-evidence</code> |
+| Root default | Empty; the runner may derive a UTC/commit value | All four native connector names | Framework <code>tests/rules/no-crs-baseline.conf</code> | <code>VERIFIED_EVIDENCE_ROOT/no-crs-evidence</code> |
 | Set by | Caller, CI, or runner | Caller or Makefile | Caller or Makefile | Caller or Makefile |
 | Scope | One run, all its artifacts | One aggregate target | One baseline invocation | One or more evidence runs |
-| Example | <code>six-core-20260712T120000Z</code> | <code>apache nginx</code> | <code>/srv/rules/no-crs-baseline.conf</code> | <code>/srv/modsecurity-work/evidence/no-crs-evidence</code> |
+| Example | <code>native-core-20261220T120000Z</code> | <code>apache nginx</code> | <code>/srv/rules/no-crs-baseline.conf</code> | <code>/srv/modsecurity-work/evidence/no-crs-evidence</code> |
 | Effect | Selects the run directory used by validation | Limits aggregate loops; it does not manufacture omitted evidence | Changes rule input and therefore comparability | Selects evidence directories consumed by checks |
 | Safety | Never include credentials, user names, or issue text | Do not use unrecognised connector names | Review local rule content; rules are executable policy | Do not mix sensitive raw logs into canonical output |
 
@@ -353,41 +349,9 @@ infer them from shell source. They are not additional connector features.
 
 | Names | Purpose and format | Default / setter | Effect and safety |
 |---|---|---|---|
-| <code>HAPROXY_BIN</code>, <code>SPOA_RUNTIME_BIN</code>, <code>MODSECURITY_BINDING_DIR</code> | Absolute host executable, SPOA executable, and binding directory | Root/provider-derived under <code>BUILD_ROOT</code> | Selects the native HTX/SPOA runtime inputs; do not point at untrusted binaries |
+| <code>HAPROXY_BIN</code>, <code>MODSECURITY_BINDING_DIR</code> | Absolute host executable and binding directory | Root/provider-derived under <code>BUILD_ROOT</code> | Selects the native HTX runtime inputs; do not point at untrusted binaries |
 | <code>HAPROXY_SOURCE_ROOT</code>, <code>HAPROXY_DOWNLOAD_DIR</code>, <code>HAPROXY_SOURCE_DIR</code>, <code>HAPROXY_RUNTIME_BUILD_DIR</code>, <code>HAPROXY_RUNTIME_BUILD_WORKTREE</code>, <code>HAPROXY_RUNTIME_DIR</code> | Absolute source/build/runtime paths | Framework/provider-derived | Source and host layout; source presence alone is not runtime proof |
-| <code>HAPROXY_SPOA_PORT_OFFSET</code>, <code>HAPROXY_BACKEND_PORT_OFFSET</code>, <code>PORT</code>, <code>PORT_SEARCH_LIMIT</code>, <code>PORT_RETRY_LIMIT</code> | Port offsets and port search values | <code>12000</code>, <code>24000</code>, <code>18082</code>, <code>100</code>, <code>1</code> | Allocates loopback listeners for the direct harness |
 | <code>HAPROXY_HTX_SOURCE_DIR</code>, <code>HAPROXY_HTX_CANONICAL_RULES_FILE</code>, <code>HAPROXY_HTX_HOST_EVIDENCE_LOG_PATH</code>, <code>HAPROXY_HTX_BUILD_PROVENANCE</code> | Absolute HTX source/rules/evidence/provenance paths | Harness-derived or Framework baseline | Advanced HTX overlay input; preserve canonical rules and sanitized evidence |
-
-### Envoy direct entrypoint variables
-
-| Names | Purpose and format | Default / setter | Effect and safety |
-|---|---|---|---|
-| <code>ENVOY_BIN</code>, <code>EXT_PROC_BIN</code>, <code>SERVICE_BIN</code> | Absolute Envoy, ext_proc, or compatibility-service executable | Prepared-build-derived | Selects a trusted host/service binary |
-| <code>ENVOY_CONFIG</code>, <code>ENVOY_CONFIG_ROOT</code>, <code>EXT_PROC_CONFIG</code>, <code>EXT_PROC_RUNTIME_CONFIG</code>, <code>OUTPUT_CONFIG</code>, <code>TEMPLATE</code>, <code>VERSION_LOCK</code> | Absolute configuration/template paths | Harness-derived | Produces or consumes runtime configuration outside the checkout |
-| <code>LISTEN_ADDRESS</code>, <code>LISTEN_PORT</code>, <code>UPSTREAM_PORT</code>, <code>EXT_PROC_PORT</code>, <code>ADMIN_PORT</code> | Loopback address and TCP ports | <code>127.0.0.1</code>; <code>18080</code>, <code>18081</code>, <code>18083</code>, <code>19001</code> where defined | Controls the generated host topology; ports must be 1–65535 |
-| <code>EVENT_LOG_PATH</code>, <code>COMMON_EVENT_LOG_PATH</code>, <code>COMPLETION_LOG_PATH</code>, <code>FULL_LIFECYCLE_EVIDENCE_OUTPUT</code> | Absolute event/evidence files | Runtime-root-derived or empty | Writes raw/sanitized evidence inputs; never place body payloads or secrets in them |
-| <code>ENVOY_TRANSPORT_CANCEL_PROBE</code>, <code>ENVOY_PHASE4_BARRIER_TIMEOUT_SECONDS</code> | Boolean and positive timeout seconds | <code>0</code>, <code>10</code> | Opt-in diagnostic transport probe and barrier wait; non-promoting |
-
-### Traefik direct entrypoint variables
-
-| Names | Purpose and format | Default / setter | Effect and safety |
-|---|---|---|---|
-| <code>TRAEFIK_BIN</code>, <code>TRAEFIK_CONNECTOR_BIN</code>, <code>TRAEFIK_ENGINE_SERVICE_BIN</code> | Absolute executable paths | Prepared cache/build path | Selects trusted Traefik, connector, or engine service binary |
-| <code>TRAEFIK_NATIVE_RUNTIME_ROOT</code>, <code>TRAEFIK_RESULT_ROOT</code>, <code>TRAEFIK_LOG_ROOT</code>, <code>TRAEFIK_CONNECTOR_START_ROOT</code>, <code>TRAEFIK_ENGINE_SERVICE_BUILD_DIR</code> | Absolute runtime/build/output paths | Build-root-derived | Controls direct host output; must be absolute, writable, and outside the checkout |
-| <code>TRAEFIK_ENGINE_SOCKET_PARENT</code> | Existing private absolute parent directory for the native engine UDS child | Required explicit value; absent/invalid input fails closed | The selected parent must be current-user owned, exact-<code>0700</code>, outside the checkout, free of symlink components, and protected against cross-UID replacement through every ancestor. A group- or other-writable ancestor is allowed only when sticky and its next child entry belongs to the effective UID; broad roots and control characters are rejected. On Linux the C engine independently enforces the same contract, then self-probes the pathname with <code>SO_PEERCRED</code> before readiness and compares identity on both sides of that bounded capture, so a replacement in that pre-readiness window fails closed. It does not bind later middleware dials to the captured listener: <code>0700</code> separates UIDs, not hostile processes sharing the same UID. The runner removes only its unchanged empty child and never removes a caller-selected parent or socket path, but POSIX has no atomic conditional unlink/rmdir; neither cleanup nor live endpoint identity is same-UID race-proof. |
-| <code>TRAEFIK_ENGINE_SOCKET_TEST_PARENT</code> | Existing private parent for the focused engine-service runtime/self-test only | Required for this focused test | Must be absolute, current-user owned, exact-<code>0700</code>, canonical, non-symlinked, and protected from cross-UID ancestor replacement under the same sticky-directory rule. It has no public-writable default and does not configure a host probe. |
-| <code>TRAEFIK_CONNECTOR_CONFIG</code>, <code>TRAEFIK_CONNECTOR_TRAEFIK_CONFIG</code>, <code>TRAEFIK_CONFIG_ROOT</code> | Configuration file/template/root paths | Connector configuration defaults or runtime-root-derived | Selects the generated File Provider/connector config |
-| <code>TRAEFIK_CONNECTOR_LISTEN</code>, <code>TRAEFIK_START_LISTEN</code>, <code>TRAEFIK_START_UPSTREAM</code> | Loopback host:port values | <code>127.0.0.1:19090</code>, <code>127.0.0.1:19080</code>, <code>127.0.0.1:19091</code> | Direct start-smoke topology; only loopback addresses are accepted |
-| <code>TRAEFIK_ENGINE_SERVICE_CFLAGS</code>, <code>TRAEFIK_ENGINE_SERVICE_LDFLAGS</code>, <code>MSCONNECTOR_RULES_FILE</code> | Compiler/linker flags and absolute rules file | Empty; Framework baseline when a runner supplies it | Advanced direct build/rules input; preserve shell quoting and trusted paths |
-
-The central remaining-connector dispatcher carries
-TRAEFIK_ENGINE_SOCKET_PARENT as process-environment data. The native Make
-target preserves it with raw GNU Make value transport and export rather than a
-recipe shell assignment, so quotes, semicolons, and Make expressions are not
-evaluated before the runner validates it. No runtime or temporary root is used
-to derive a parent: CI and direct callers must create a sufficiently short
-protected parent explicitly, and its absence is a fail-closed BLOCKED
-prerequisite.
 
 ### lighttpd direct entrypoint variables
 
@@ -409,19 +373,18 @@ prerequisite.
 | <code>make check-framework</code> | Confirms that the Framework directory exists | <code>FRAMEWORK_ROOT</code> | Console diagnostic only | <code>0</code> means the directory exists; <code>77</code> means missing prerequisite |
 | <code>make prepare-runtime-components</code> | Prepares pinned reusable runtime components | Safe <code>BUILD_ROOT</code>, cache, Framework | Cache and invocation environment snapshot | Does not run every connector lifecycle |
 | <code>make quick-check</code> | Runs lint-oriented source, contract, documentation, and diff checks | Python, Framework, toolchain | Diagnostics only | Does not create all-host runtime evidence |
-| <code>make build-<connector></code> | Runs one connector build stage | <code>&lt;connector&gt;</code> is Apache, NGINX, HAProxy, Envoy, Traefik, or lighttpd | Connector-local build output | Build success is not a runtime or evidence claim |
+| <code>make build-<connector></code> | Runs one connector build stage | <code>&lt;connector&gt;</code> is Apache, NGINX, HAProxy, or lighttpd | Connector-local build output | Build success is not a runtime or evidence claim |
 | <code>make check-config-<connector></code> | Checks selected configuration loading | Prepared host and connector | Config-load diagnostics | Does not send runtime traffic |
 | <code>make runtime-smoke-<connector></code> | Runs a focused minimal runtime smoke where the target exists | Prepared host, safe runtime paths | Runtime-smoke artifacts | Compatibility smoke is not full-lifecycle evidence |
 | <code>make no-crs-baseline-<connector></code> | Runs only admitted No-CRS cases; extra generated selections fail before the host | Rules file, safe paths | Canonical candidate evidence for one connector | Result status remains evidence- and capability-dependent |
 | <code>ON_DEMAND_TESTS=1 make full-lifecycle-<connector></code> | Runs the selected full-lifecycle route for one connector | Generated profile/target identity plus the normal No-CRS inputs | Full-lifecycle candidate artifacts | Only matching target/profile identity may be validated |
-| <code>ON_DEMAND_TESTS=1 make full-lifecycle-all-connectors</code> | Runs the six selected routes | All component prerequisites, <code>NO_CRS_RUN_ID</code> recommended | One candidate run per selected connector | Does not make production, CRS, HTTP/2, HTTP/3, or strict-for-all claims |
+| <code>ON_DEMAND_TESTS=1 make full-lifecycle-all-connectors</code> | Runs the four selected native routes | All component prerequisites, <code>NO_CRS_RUN_ID</code> recommended | One candidate run per selected connector | Does not make production, CRS, HTTP/2, HTTP/3, or strict-for-all claims |
 | <code>make evidence-check-all-connectors</code> | Validates canonical evidence for one run | <code>NO_CRS_RUN_ID</code> or per-connector latest ID, <code>EVIDENCE_ROOT</code> | Validation diagnostics | Does not rerun hosts or convert missing evidence to PASS |
-| <code>make check-six-connector-core-completion</code> | Read-only compact acceptance check | <code>NO_CRS_RUN_ID</code> and finalized evidence | Aggregate diagnostics | <code>0</code> means that checker’s conditions passed, not that every catalog case or protocol passed |
+| <code>make check-four-native-core-completion</code> | Read-only compact acceptance check | <code>NO_CRS_RUN_ID</code> and finalized evidence | Aggregate diagnostics | <code>0</code> means that checker’s conditions passed, not that every catalog case or protocol passed |
 
 <code>&lt;connector&gt;</code> in the target table is a placeholder, not literal
 syntax. Allowed values are <code>apache</code>, <code>nginx</code>,
-<code>haproxy</code>, <code>envoy</code>, <code>traefik</code>, and
-<code>lighttpd</code>. For example, use
+<code>haproxy</code>, and <code>lighttpd</code>. For example, use
 <code>make build-nginx</code>, not <code>make build-&lt;connector&gt;</code>.
 
 Generic target names do not create active coverage for every connector. A
@@ -486,16 +449,7 @@ They are not OWASP CRS rule IDs.
 | Apache | <code>native-httpd-module</code> | <code>native-httpd-module</code> | Native Apache HTTP module; P1–P4 are run-specific and response-body evaluation may finish at EOS |
 | NGINX | <code>native-nginx-http-module</code> | <code>native-nginx-http-module</code> | Native NGINX HTTP module; P1–P4 are run-specific and must be evidenced |
 | HAProxy | <code>native-htx-filter</code> | <code>native-htx-filter</code> | Native HTX filter; body slices are incrementally passed and P4 finishes at HTX EOS |
-| Envoy | <code>ext_proc</code> | <code>ext_proc</code> | Streamed external processing bridge; strict post-commit reset remains separate/unexecuted until proven |
-| Traefik | <code>native-middleware</code> | <code>native-traefik-middleware</code> | Native middleware using a local UDS Common/libmodsecurity service; strict reset remains separate/unexecuted until proven |
 | lighttpd | <code>patched-native</code> | <code>patched-native-lighttpd</code> | Patched native lighttpd host/module; entity-body ranges are handled before transfer framing and P4 finishes at entity EOS |
-
-<code>ext_authz</code>, <code>forwardAuth</code>, and
-<code>spoe-spop-agent</code> can appear as compatibility or alternate
-integration terms in connector material. They must not be silently relabelled
-as the selected full-lifecycle route. See the [glossary](../reference/glossary.md)
-for concise definitions and [connector documentation](../connectors/README.md)
-for navigation.
 
 ## Related documentation
 

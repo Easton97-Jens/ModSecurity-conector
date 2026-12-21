@@ -1,7 +1,7 @@
 {
   "connector": "lighttpd",
-  "status": "partial_runtime_path",
-  "runtime_status": "minimal_runtime_smoke",
+  "status": "patched-native-source-available",
+  "runtime_status": "current patched-native host qualification pending",
   "primary_integration": "native_lighttpd_module",
   "upstream": {
     "selected": true,
@@ -15,7 +15,7 @@
   "repo_owned_files": [
     {
       "path": "connectors/lighttpd/capabilities.json",
-      "role": "canonical stock host-model and per-capability state declaration; the full-lifecycle profile uses a run-local patched-native overlay without promotion"
+      "role": "Repository-owned native module, metadata, or matched patched-host build dependency"
     },
     {
       "path": "connectors/lighttpd/module/mod_msconnector.c",
@@ -31,7 +31,7 @@
     },
     {
       "path": "connectors/lighttpd/build/build_module.sh",
-      "role": "C17 PIC compile/link path for stock or explicitly tagged patched mod_msconnector.so host headers"
+      "role": "Repository-owned native module, metadata, or matched patched-host build dependency"
     },
     {
       "path": "connectors/lighttpd/build/apply_core_patch.sh",
@@ -50,32 +50,8 @@
       "role": "local ABI extension for borrowed HTTP/1.x request-body and bounded pre-write output/EOS callbacks"
     },
     {
-      "path": "connectors/lighttpd/harness/prepare_native_smoke.sh",
-      "role": "temporary Common runtime and lighttpd native smoke configuration"
-    },
-    {
       "path": "connectors/lighttpd/config/lighttpd-native.conf",
       "role": "documented Common runtime configuration mapping for the native module"
-    },
-    {
-      "path": "connectors/lighttpd/harness/check_lighttpd_config.sh",
-      "role": "real lighttpd module/config load check"
-    },
-    {
-      "path": "connectors/lighttpd/harness/start_lighttpd_smoke.sh",
-      "role": "request-free real-process start, PID and clean-stop smoke"
-    },
-    {
-      "path": "connectors/lighttpd/harness/runtime_lighttpd_smoke.sh",
-      "role": "separate real-host baseline 200 and Phase-1 rule 403 smoke"
-    },
-    {
-      "path": "connectors/lighttpd/harness/check_patched_lifecycle_host.sh",
-      "role": "checks the staged patched binary/module identity, hook exports and real lighttpd -tt load"
-    },
-    {
-      "path": "connectors/lighttpd/harness/run_patched_lifecycle_smoke.sh",
-      "role": "isolated patched-host Phase-1 smoke selected through full-lifecycle-lighttpd-patched; not generic stock No-CRS, body, or Phase-4 evidence"
     },
     {
       "path": "connectors/lighttpd/metadata.c",
@@ -83,15 +59,7 @@
     },
     {
       "path": "connectors/lighttpd/Makefile",
-      "role": "separate bridge build/self-test and native build/config/start/runtime targets"
-    },
-    {
-      "path": "connectors/lighttpd/src/lighttpd_bridge.c",
-      "role": "retained legacy bridge-starter probe; not native runtime evidence"
-    },
-    {
-      "path": "connectors/lighttpd/harness/run_lighttpd_smoke.sh",
-      "role": "retained legacy framework sidecar entrypoint; separate evidence path"
+      "role": "Repository-owned native module, metadata, or matched patched-host build dependency"
     }
   ],
   "shared_dependencies": [
@@ -116,23 +84,13 @@
     "common/src/*.c",
     "common/rules/modsecurity_targeted_smoke.conf"
   ],
-  "verified_evidence": [
-    "C17 PIC shared-module compile and link with warnings as errors",
-    "real Framework-synchronized lighttpd config and module load",
-    "real request-free lighttpd start and clean stop",
-    "real lighttpd baseline OPTIONS-star HTTP 200",
-    "real Phase-1 rule 1000001 HTTP 403 through the native module",
-    "JSONL connector and rule metadata without body payload fields",
-    "isolated patched Framework-synchronized lighttpd core/module load and the same narrow Phase-1 host route without capability promotion"
-  ],
+  "verified_evidence": [],
   "unsupported_or_unverified": [
-    "request body mapping and Phase 2",
-    "response body mapping, Phase 4 and late intervention",
-    "redirect, drop and connection-abort semantics",
-    "native CRS evidence",
-    "production hardening and security verification",
-    "full runtime matrix"
+    "Current P1-P4 host behavior",
+    "Streaming and late-action behavior",
+    "Complete protocol coverage",
+    "Production readiness"
   ],
-  "verification_status": "partial_runtime_path",
-  "claim_boundary": "minimal_runtime_smoke applies only to the stock native request/response header path and Phase-1 deny; full-lifecycle-lighttpd-patched separately selects a matched patched host but remains non-promoted"
+  "verification_status": "current_host_evidence_required",
+  "claim_boundary": "Source and matched patched-host build are separate from current host runtime qualification"
 }

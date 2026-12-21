@@ -82,14 +82,10 @@ for syntax, defaults, contexts, merge rules, placeholders, and validation.
 | Apache | [Apache](../examples/apache/configuration-reference.md) |
 | NGINX | [NGINX](../examples/nginx/configuration-reference.md) |
 | HAProxy | [HAProxy](../examples/haproxy/configuration-reference.md) |
-| Envoy | [Envoy](../examples/envoy/configuration-reference.md) |
-| Traefik | [Traefik](../examples/traefik/configuration-reference.md) |
 | lighttpd | [lighttpd](../examples/lighttpd/configuration-reference.md) |
 
-Compatibility entries in those references are deliberately marked. They do not
-change the selected integration mode or establish support for another path.
-A response companion does not remove its authorization host's request buffer
-or protocol-sampling limitations.
+These references describe the four retained native integrations. Build and
+configuration validation remain specific to the selected host.
 
 ## Variables, placeholders, and validation
 
@@ -117,7 +113,7 @@ must not be documented as unregistered host directives.
 | <code>modsecurity_transaction_id</code> | Static-string semantics | Per-request complex-value semantics | The same name does not imply the same evaluation |
 | <code>modsecurity_transaction_id_expr</code> | Registered Apache expression directive | Not registered | Do not copy Apache expression syntax to NGINX |
 | Phase-4 mode and event logging | Host-specific registered controls | Host-specific registered controls | Removed connector body-size directives are not reintroduced by shared metadata |
-| HAProxy configuration | Separate native HTX host configuration | Not applicable | SPOE/SPOP is a separate sample/companion surface |
+| HAProxy configuration | Native HTX host configuration | Not applicable | The filter is compiled into the selected HAProxy host |
 
 Shared metadata stays connector-neutral. Host registration, merge behavior,
 lifetimes, hooks, filters, and actual runtime actions remain connector-owned.

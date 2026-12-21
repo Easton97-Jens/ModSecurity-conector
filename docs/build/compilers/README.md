@@ -24,8 +24,6 @@ own host and connector.
 | [Apache HTTP Server](apache.md) | `make build-apache` | `make full-lifecycle-apache` | `package-assisted source build` | `native-httpd-module` |
 | [NGINX](nginx.md) | `make build-nginx` | `make full-lifecycle-nginx` | `package-assisted source build` | `native-nginx-http-module` |
 | [HAProxy](haproxy.md) | `make build-haproxy` | `make full-lifecycle-haproxy-htx` | `package-assisted source build` | `native-htx-filter` |
-| [Envoy](envoy.md) | `make build-envoy` | `make full-lifecycle-envoy-ext-proc` | `package-assisted source build` | `ext_proc` |
-| [Traefik](traefik.md) | `make build-traefik` | `make full-lifecycle-traefik-native` | `package-assisted source build` | `native-middleware` |
 | [lighttpd](lighttpd.md) | `make build-lighttpd` | `make full-lifecycle-lighttpd-patched` | `selected profile not available package-only` | `patched-native` |
 
 ## Decision tree

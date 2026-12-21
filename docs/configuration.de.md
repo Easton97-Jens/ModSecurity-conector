@@ -90,14 +90,10 @@ Quellen für Syntax, Standards, Kontexte, Vererbung, Platzhalter und Validierung
 | Apache | [Apache](../examples/apache/configuration-reference.de.md) |
 | NGINX | [NGINX](../examples/nginx/configuration-reference.de.md) |
 | HAProxy | [HAProxy](../examples/haproxy/configuration-reference.de.md) |
-| Envoy | [Envoy](../examples/envoy/configuration-reference.de.md) |
-| Traefik | [Traefik](../examples/traefik/configuration-reference.de.md) |
 | lighttpd | [lighttpd](../examples/lighttpd/configuration-reference.de.md) |
 
-Kompatibilitätseinträge sind in diesen Referenzen bewusst gekennzeichnet. Sie
-ändern weder den gewählten Integrationsmodus noch begründen sie Unterstützung
-eines anderen Pfads. Ein Response-Companion entfernt keine Request-Buffer-
-oder Protokoll-Stichprobengrenzen seines Autorisierungs-Hosts.
+Diese Referenzen beschreiben die vier verbleibenden nativen Integrationen.
+Build und Konfigurationsprüfung bleiben auf den ausgewählten Host bezogen.
 
 ## Variablen, Platzhalter und Validierung
 
@@ -127,7 +123,7 @@ dargestellt werden.
 | <code>modsecurity_transaction_id</code> | Statische String-Semantik | Request-bezogene Complex-Value-Semantik | Gleicher Name bedeutet nicht gleiche Auswertung |
 | <code>modsecurity_transaction_id_expr</code> | Registrierte Apache-Ausdrucksdirektive | Nicht registriert | Apache-Ausdruckssyntax nicht nach NGINX kopieren |
 | Phase-4-Modus und Event-Logging | Hostspezifische registrierte Controls | Hostspezifische registrierte Controls | Entfernte Connector-Body-Größendirektiven werden durch gemeinsame Metadaten nicht wiedereingeführt |
-| HAProxy-Konfiguration | Getrennte native HTX-Hostkonfiguration | Nicht anwendbar | SPOE/SPOP bleibt eine getrennte Stichproben-/Companion-Oberfläche |
+| HAProxy-Konfiguration | Native HTX-Hostkonfiguration | Nicht anwendbar | Der Filter wird in den ausgewählten HAProxy-Host einkompiliert |
 
 Gemeinsame Metadaten bleiben connector-neutral. Hostregistrierung,
 Vererbungsverhalten, Lebensdauer, Hooks, Filter und tatsächliche

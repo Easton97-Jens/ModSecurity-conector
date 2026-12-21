@@ -2,7 +2,7 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
-This central reference separates four layers: host/connector configuration, Common Runtime, ModSecurity Engine, and example placeholders. The six connector references link here without presenting Common keys as unregistered host directives.
+This central reference separates four layers: host/connector configuration, Common Runtime, ModSecurity Engine, and example placeholders. The four native connector references link here without presenting Common keys as unregistered host directives.
 
 | Material | Layer | Purpose |
 | --- | --- | --- |
@@ -13,4 +13,4 @@ This central reference separates four layers: host/connector configuration, Comm
 
 ## Environment and runtime values
 
-`BUILD_ROOT`, `NO_CRS_RUN_ID`, `EVIDENCE_ROOT`, `CACHE_ROOT`, and connector-specific materializer inputs belong to runtime/CI, not host directives. The Envoy template materializer uses the explicitly documented `@...@` placeholders; generated files must remain outside the checkout.
+`BUILD_ROOT`, `NO_CRS_RUN_ID`, `EVIDENCE_ROOT`, `CACHE_ROOT`, and connector-specific materializer inputs belong to runtime/CI, not host directives. Generated files must remain outside the checkout.

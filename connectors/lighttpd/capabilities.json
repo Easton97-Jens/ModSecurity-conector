@@ -2,31 +2,14 @@
   "schema_version": 1,
   "connector": "lighttpd",
   "host_name": "lighttpd",
-  "integration_mode": "native-lighttpd-plugin",
-  "transaction_contract_profiles": ["lighttpd-stock", "lighttpd-patched"],
+  "integration_mode": "patched-native-lighttpd",
+  "transaction_contract_profiles": [
+    "lighttpd-patched"
+  ],
   "logical_routes": {
-    "lighttpd-stock": {
-      "integration_mode": "stock-lighttpd-sidecar",
-      "topology": "traffic-owning Common Runtime sidecar -> private unchanged Stock backend",
-      "binding": "literal 127.0.0.1 loopback only",
-      "transport": "bounded HTTP/1.1",
-      "phase_route": {"P1": "direct", "P2": "direct", "P3": "direct", "P4": "direct"},
-      "correlation": "none across processes; one bounded sidecar worker owns the complete exchange",
-      "event_payload": "metadata and counters only; no request or response body payloads",
-      "p4_streaming": {
-        "state": "implemented_not_asserted",
-        "reason": "The sidecar appends one bounded response chunk at a time, forwards it before the next read, and finishes P4 once at EOS. Its real HTTP/1.1 loopback component test is not native Stock-module host evidence."
-      },
-      "native_stock_route": "stock-lighttpd is an explicit noncanonical P1/P3 compatibility translation and never a fallback"
-    },
-    "lighttpd-stock-native-translation": {
-      "integration_mode": "stock-lighttpd",
-      "phase_route": {"P1": "direct", "P2": "unsupported", "P3": "direct", "P4": "unsupported"},
-      "status": "noncanonical compatibility translation; no silent fallback"
-    },
     "lighttpd-patched": {
       "integration_mode": "patched-native-lighttpd",
-      "status": "separate logical solution; not a Stock-route fallback"
+      "status": "native module built with the matched patched lighttpd core; runtime evidence is separate"
     }
   },
   "metadata_source": "connectors/lighttpd/metadata.c",
@@ -35,20 +18,14 @@
     "connectors/lighttpd/config/lighttpd-native.conf",
     "connectors/lighttpd/module/mod_msconnector.c",
     "connectors/lighttpd/src/lighttpd_modsecurity_mapper.c",
-    "connectors/lighttpd/harness/runtime_lighttpd_smoke.sh",
     "connectors/lighttpd/patches/0001-lighttpd-msconnector-stream-hooks.patch",
-    "connectors/lighttpd/build/build_patched_host.sh",
-    "connectors/lighttpd/harness/run_patched_lifecycle_smoke.sh",
-    "connectors/lighttpd/stock_sidecar/stock_sidecar.c",
-    "connectors/lighttpd/stock_sidecar/README.md",
-    "connectors/lighttpd/build/build_stock_sidecar.sh",
-    "connectors/lighttpd/tests/test_stock_sidecar_contract.py"
+    "connectors/lighttpd/build/build_module.sh",
+    "connectors/lighttpd/build/build_patched_host.sh"
   ],
   "host_model_constraints": [
-    "The stock native plugin requires both body modes to be none. The matched patched Framework-synchronized core/module pair accepts streaming request ranges and HTTP/1.1 identity response-entity ranges before transfer framing; this source/build contract has no canonical runtime promotion.",
-    "The response-header mapper is called from handle_response_start, but source wiring alone is not Phase-3 behavioral verification.",
-    "The legacy bridge and starter self-tests are separate from native mod_msconnector.so host-runtime evidence.",
-    "The canonical logical Stock profile lighttpd-stock selects stock-lighttpd-sidecar and owns P1--P4 within bounded HTTP/1.1 exchanges. The separate full-lifecycle-lighttpd-patched target selects the patched-native route. Matched streaming host/module source and an additive H1 abort export exist; bounded synchronized H1 diagnostics observed first-byte delivery, late Strict truncation and a healthy follow-up. These historical diagnostics do not promote the current source composition to canonical qualification. gzip/br and HTTP/2 remain outside the selected H1 contract."
+    "The selected route compiles a native module against the matched patched lighttpd core.",
+    "The patched request and HTTP/1 identity response entity hooks are source contracts; current host evidence is required for runtime claims.",
+    "gzip, brotli, HTTP/2, HTTP/3, and unrestricted post-commit behavior are outside the selected source claim."
   ],
   "capabilities": {
     "connection_metadata": {
@@ -60,8 +37,8 @@
       "reason": "The native URI-clean hook maps lighttpd request headers into Common Runtime; canonical header evidence is pending."
     },
     "request_body_buffered": {
-      "state": "not_implemented",
-      "reason": "The native module requires request_body_mode=none and supplies no request body to the mapper."
+      "state": "implemented_not_asserted",
+      "reason": "The patched native host and module expose this source path; current matching host evidence is required."
     },
     "request_body_streaming": {
       "state": "not_implemented",
@@ -84,8 +61,8 @@
       "reason": "The URI-clean hook starts the transaction and processes request headers; a fresh canonical Phase-1 result is pending."
     },
     "phase2": {
-      "state": "not_implemented",
-      "reason": "The stock module disables request bodies, and the selected capability profile has no promoted Phase-2 body result. The patched request-range source path is deliberately kept separate pending matching host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "The patched native host and module expose this source path; current matching host evidence is required."
     },
     "phase3": {
       "state": "implemented_not_asserted",
@@ -133,7 +110,7 @@
     },
     "abort_connection": {
       "state": "implemented_not_asserted",
-      "reason": "The patched-native H1 body hook calls http_chunk_msconnector_abort_response after committed Strict denial or native response-limit Reject and records abort_connection. This requires the matched patched host/module; the Stock native compatibility mapper has no such action. Canonical qualification remains pending."
+      "reason": "This declaration applies to the patched native module; current matching host evidence is required before a runtime claim."
     },
     "log_only": {
       "state": "implemented_not_asserted",
@@ -164,8 +141,8 @@
       "reason": "The native mapper supplies host endpoint and response-status metadata, but a canonical transport run is pending."
     },
     "request_body_incremental_ingest": {
-      "state": "not_implemented",
-      "reason": "The patched Framework-synchronized request callback supplies monotonic borrowed ranges, but the selected capability profile remains unpromoted without a matching canonical host result."
+      "state": "implemented_not_asserted",
+      "reason": "The patched native host and module expose this source path; current matching host evidence is required."
     },
     "response_body_incremental_ingest": {
       "state": "implemented_not_asserted",

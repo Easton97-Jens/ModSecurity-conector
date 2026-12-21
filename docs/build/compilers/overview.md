@@ -1,6 +1,6 @@
 <!-- Generated from scripts/generate_compiler_guides.py; do not edit directly. -->
 
-# Overview of the six compiler paths
+# Overview of the four native compiler paths
 
 **Language:** English | [Deutsch](overview.de.md)
 
@@ -11,8 +11,6 @@
 | [Apache HTTP Server](apache.md) | `prepare-runtime-components` | `build-apache` | `check-config-apache` | `full-lifecycle-apache` |
 | [NGINX](nginx.md) | `prepare-runtime-components` | `build-nginx` | `check-config-nginx` | `full-lifecycle-nginx` |
 | [HAProxy](haproxy.md) | `prepare-runtime-components` | `build-haproxy` | `check-config-haproxy` | `full-lifecycle-haproxy-htx` |
-| [Envoy](envoy.md) | `prepare-envoy-runtime` | `build-envoy` | `check-config-envoy` | `full-lifecycle-envoy-ext-proc` |
-| [Traefik](traefik.md) | `prepare-traefik-runtime` | `build-traefik` | `check-config-traefik` | `full-lifecycle-traefik-native` |
 | [lighttpd](lighttpd.md) | `prepare-lighttpd-runtime-build` | `build-lighttpd` | `check-config-lighttpd` | `full-lifecycle-lighttpd-patched` |
 
 Detailed guides contain complete commands, expected files, exit-code boundaries, and package checks. Before a run, execute `make runtime-components-inventory` and `make runtime-components-sources`; their prepared records are authoritative when pins change.

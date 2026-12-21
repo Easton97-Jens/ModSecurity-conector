@@ -3,152 +3,147 @@
   "connector": "haproxy",
   "host_name": "haproxy",
   "transaction_contract_profiles": [
-    "haproxy-htx",
-    "haproxy-spoe-spop"
+    "haproxy-htx"
   ],
   "integration_mode": "native-htx-filter",
   "metadata_source": "connectors/haproxy/metadata.c",
   "source_contract": [
     "connectors/haproxy/metadata.c",
-    "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
     "connectors/haproxy/src/haproxy_modsecurity_binding.c",
     "connectors/haproxy/src/haproxy_modsecurity_mapper.c",
-    "connectors/haproxy/harness/run_haproxy_smoke.sh",
     "connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c",
     "connectors/haproxy/htx-overlay/haproxy-makefile.patch",
-    "connectors/haproxy/harness/run_haproxy_htx_runtime.sh"
+    "connectors/haproxy/htx-overlay/build-overlay.sh"
   ],
   "host_model_constraints": [
-    "HAProxy and the repository-owned SPOP agent are separate processes; host and agent liveness and logs are distinct evidence.",
-    "Response phases run only when the HAProxy configuration sends the corresponding response notification to the agent.",
-    "The checked-in SPOE/SPOP configuration sends response headers only; the prior wait-for-body response sample is deliberately disabled because it is not a low-latency response stream.",
-    "Starter and binding self-tests are not HAProxy host-runtime evidence.",
-    "The full-lifecycle profile separately selects native-htx-filter through full-lifecycle-haproxy-htx: a patched Framework-synchronized HAProxy non-promoted path with real P1/P2/P3 response outcomes and P4 safe log_only evidence. Its one-block P2 probe returns 403 and records zero or one observed upstream requests without proving their ordering; that does not prove incremental request forwarding or a general host-buffering property. P4 Strict has no client-visible abort evidence and remains NOT EXECUTED."
+    "The selected connector is a native HTX filter compiled into a patched HAProxy host; the libModSecurity binding and Common source are linked into that host.",
+    "Request and response body slices are processed through HTX hooks; source availability alone is not current host runtime evidence.",
+    "A full response buffer, post-commit abort, HTTP/2, and other transport claims require their own current host evidence."
   ],
   "capabilities": {
     "connection_metadata": {
       "state": "implemented_not_asserted",
-      "reason": "The SPOP request message carries client and server endpoints into the libmodsecurity binding; canonical evidence is pending."
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "request_headers": {
       "state": "implemented_not_asserted",
-      "reason": "HAProxy request headers are encoded in the SPOP message and mapped into the transaction; canonical evidence is pending."
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "request_body_buffered": {
       "state": "implemented_not_asserted",
-      "reason": "SPOP admits only a verified complete, frame-representable request sample with explicit framing and matching native host total; unknown/chunked framing and unframed HTTP/2 are unsupported. Full request streaming belongs to the separate native HTX profile."
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "request_body_streaming": {
       "state": "not_implemented",
-      "reason": "The current SPOP message carries one frame-representable body sample rather than a streaming body protocol."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "response_headers": {
       "state": "implemented_not_asserted",
-      "reason": "An optional HAProxy response-check message maps response headers and the agent invokes Phase 3; canonical host evidence is pending."
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "response_body_buffered": {
-      "state": "not_implemented",
-      "reason": "The checked-in SPOE/SPOP host configuration deliberately does not send response bodies; the former wait-for-body sample was disabled because it violates the low-latency contract."
+      "state": "implemented_not_asserted",
+      "reason": "This legacy capability key denotes response body availability for Phase-4 evaluation; the native HTX route does not own a full-response buffer. Current host evidence is still required."
     },
     "response_body_streaming": {
       "state": "not_implemented",
-      "reason": "The checked-in SPOE/SPOP configuration has no wired native response-chunk callback or streaming transaction protocol. A separate HTX observer is selected only by the non-promoted full-lifecycle profile and does not change this SPOP capability state."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "phase1": {
       "state": "implemented_not_asserted",
-      "reason": "The request-check group executes connection, URI, and request-header processing in the agent; canonical evidence is pending."
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "phase2": {
       "state": "implemented_not_asserted",
-      "reason": "The agent validates complete request framing and typed sample totals before appending the sample and completing native P2 once; unsupported full-sample framing is not admitted. Complete canonical host acceptance remains pending."
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "phase3": {
       "state": "implemented_not_asserted",
-      "reason": "The optional response-check group invokes response-header processing; canonical host evidence is pending."
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "phase4": {
-      "state": "not_implemented",
-      "reason": "No native HAProxy response-body callback is wired into the checked-in SPOE/SPOP host configuration. The separate HTX observer is selected only by the non-promoted full-lifecycle profile and does not promote this SPOP capability."
+      "state": "implemented_not_asserted",
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "phase4_rule_evaluation": {
-      "state": "not_implemented",
-      "reason": "Without a native HAProxy response-body stream, Phase-4 rule evaluation must not be claimed from the disabled response sample."
+      "state": "implemented_not_asserted",
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "phase4_pre_commit_deny": {
       "state": "not_implemented",
-      "reason": "The current agent emits policy-derived pre-commit fields but the HAProxy host runner does not capture a client-visible Phase-4 deny and actual commitment timing, so this semantic capability is not implemented."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "late_intervention": {
-      "state": "not_implemented",
-      "reason": "The current SPOE/SPOP response decision path is modeled before response commitment and implements no post-commit late-intervention point."
+      "state": "implemented_not_asserted",
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "late_intervention_log_only": {
-      "state": "not_implemented",
-      "reason": "The current HAProxy/SPOA path has no post-commit log-only action or host-observed unchanged-visible-status result."
+      "state": "implemented_not_asserted",
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "late_intervention_abort": {
-      "state": "not_implemented",
-      "reason": "The current HAProxy/SPOA path implements no controlled post-commit abort_connection action and no host-observed connection-abort result."
+      "state": "implemented_not_asserted",
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "late_intervention_status_metadata": {
-      "state": "not_implemented",
-      "reason": "Current diagnostics are policy-derived and the host runner does not capture original and visible client statuses plus actual commitment timing, so semantic late-intervention status metadata is not implemented."
+      "state": "implemented_not_asserted",
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "deny": {
       "state": "implemented_not_asserted",
-      "reason": "The agent exports blocked/status variables and HAProxy maps them to explicit deny rules; canonical evidence is pending."
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "redirect": {
       "state": "implemented_not_asserted",
-      "reason": "The agent exports redirect URL/action variables and HAProxy has an explicit request redirect rule; canonical evidence is pending."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "drop": {
       "state": "not_implemented",
-      "reason": "Although the harness contains a silent-drop host rule, the libmodsecurity binding does not currently preserve a distinct drop action into agent variables."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "abort_connection": {
       "state": "not_implemented",
-      "reason": "The production binding does not expose a distinct abort-connection decision across SPOP."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "log_only": {
       "state": "implemented_not_asserted",
-      "reason": "Non-disruptive ModSecurity decisions leave the HAProxy request allowed; explicit log-only behavioral evidence is pending."
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "transaction_id": {
       "state": "implemented_not_asserted",
-      "reason": "HAProxy unique IDs are carried as request IDs into the transaction and decision log; canonical correlation evidence is pending."
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "event_jsonl": {
       "state": "implemented_not_asserted",
-      "reason": "The production SPOP agent writes bounded metadata-only decision JSONL; canonical event-field and payload-absence evidence is pending."
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "config_inline_rules": {
       "state": "not_implemented",
-      "reason": "Inline rules are used only by binding self-tests and are not exposed by the production HAProxy/SPOP configuration path."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "config_rules_file": {
       "state": "implemented_not_asserted",
-      "reason": "The production agent accepts a startup rules file and loads it into libmodsecurity; canonical config evidence is pending."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "config_remote_rules": {
       "state": "not_implemented",
       "reason": "Remote rule loading is disabled by the common security policy; only inline and local file rules are supported."
     },
     "transport_metadata": {
-      "state": "not_implemented",
-      "reason": "SPOP decision messages do not expose client-visible response commitment, stream lifecycle, or transport-outcome metadata."
+      "state": "implemented_not_asserted",
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "request_body_incremental_ingest": {
       "state": "not_implemented",
-      "reason": "The current SPOP request message carries one frame-representable req.body sample rather than incrementally ingested request chunks."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "response_body_incremental_ingest": {
-      "state": "not_implemented",
-      "reason": "No native HAProxy response-chunk callback is wired into the checked-in SPOP path. The separate full-lifecycle HTX observer handles borrowed body chunks/EOS in observer mode, but does not change this SPOP capability state."
+      "state": "implemented_not_asserted",
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "phase4_end_of_stream_evaluation": {
-      "state": "not_implemented",
-      "reason": "The checked-in host configuration has no response-body stream or end-of-stream signal for Phase-4 completion."
+      "state": "implemented_not_asserted",
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "content_type_scope": {
       "state": "not_implemented",
@@ -156,43 +151,43 @@
     },
     "header_limits": {
       "state": "not_implemented",
-      "reason": "No connector-local HAProxy/SPOP header-limit enforcement contract is implemented."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "request_body_limits": {
       "state": "configured_not_exercised",
-      "reason": "libModSecurity exclusively owns request inspection limits and actions. SPOP preserves native outcomes for verified complete frame-representable samples; native HTX is the separate streaming path. Full native-host limit evidence remains required."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "response_body_limits": {
       "state": "not_implemented",
       "reason": "libModSecurity exclusively owns response inspection limits and Reject/ProcessPartial through SecResponseBodyLimit and SecResponseBodyLimitAction; the connector forwards full chunks with checked counters. Fresh native-host limit evidence remains required."
     },
     "no_full_response_buffering": {
-      "state": "not_implemented",
-      "reason": "No native HAProxy response-body path exists yet to prove the required no-full-response-buffering contract."
+      "state": "implemented_not_asserted",
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "first_byte_before_response_end": {
-      "state": "not_implemented",
-      "reason": "No native HAProxy response-body path exists yet to observe a client first byte before upstream end of stream."
+      "state": "implemented_not_asserted",
+      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
     },
     "http1_content_length": {
       "state": "configured_not_exercised",
-      "reason": "HAProxy can proxy HTTP/1.1 responses, but no canonical SPOP host transport case covers Content-Length handling."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "http1_chunked": {
       "state": "configured_not_exercised",
-      "reason": "HAProxy can proxy chunked HTTP/1.1 responses, but no canonical SPOP host transport case covers them."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "keep_alive": {
       "state": "configured_not_exercised",
-      "reason": "No canonical sequential-request keep-alive run is attached to the HAProxy/SPOP path."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "parallel_requests": {
       "state": "not_implemented",
-      "reason": "The HAProxy/SPOP full-lifecycle catalog has no parallel-request evidence path."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "http2": {
       "state": "configured_not_exercised",
-      "reason": "HAProxy HTTP/2 transport behavior is not exercised by a canonical SPOP full-lifecycle case."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "http2_downstream": {
       "state": "not_implemented",
@@ -256,53 +251,53 @@
     },
     "client_abort": {
       "state": "not_implemented",
-      "reason": "No HAProxy/SPOP client-abort lifecycle case or host-observed outcome is implemented."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "upstream_abort": {
       "state": "not_implemented",
-      "reason": "No HAProxy/SPOP upstream-abort lifecycle case or host-observed outcome is implemented."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     },
     "response_body_decompression": {
       "state": "not_implemented",
-      "reason": "The checked-in SPOE/SPOP configuration has no response-body decompression contract."
+      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
     }
   },
   "evidence_stages": {
     "source_contract": {
       "status": "implemented_not_asserted",
-      "reason": "Agent, binding, mapper, metadata, and real-host harness sources are present; no canonical source-contract result is attached."
+      "reason": "The native HTX source and build route exist; a current result for this evidence stage has not been attached."
     },
     "compile": {
       "status": "implemented_not_asserted",
-      "reason": "The production SPOP agent and binding have compile targets; no current canonical compile result is attached."
+      "reason": "The native HTX source and build route exist; a current result for this evidence stage has not been attached."
     },
     "link": {
       "status": "implemented_not_asserted",
-      "reason": "The agent link path includes libmodsecurity and common sources; no current canonical link result is attached."
+      "reason": "The native HTX source and build route exist; a current result for this evidence stage has not been attached."
     },
     "config_load": {
       "status": "implemented_not_asserted",
-      "reason": "The harness runs a real HAProxy configuration check; no current canonical result is attached."
+      "reason": "The native HTX source and build route exist; a current result for this evidence stage has not been attached."
     },
     "start_smoke": {
       "status": "implemented_not_asserted",
-      "reason": "The harness can start HAProxy, agent, and backend without traffic; no current canonical result is attached."
+      "reason": "The native HTX source and build route exist; a current result for this evidence stage has not been attached."
     },
     "minimal_runtime_smoke": {
       "status": "implemented_not_asserted",
-      "reason": "A real HAProxy-to-agent request path exists; no current canonical minimal-runtime result is attached."
+      "reason": "The native HTX source and build route exist; a current result for this evidence stage has not been attached."
     },
     "no_crs_baseline": {
       "status": "supported_not_verified",
-      "reason": "The host and agent can consume shared no-CRS rules and cases, but no canonical baseline result is attached."
+      "reason": "The native HTX source and build route exist; a current result for this evidence stage has not been attached."
     },
     "crs_smoke": {
       "status": "supported_not_verified",
-      "reason": "Legacy limited CRS smoke wiring exists and is not baseline evidence."
+      "reason": "The native HTX source and build route exist; a current result for this evidence stage has not been attached."
     },
     "extended_matrix": {
       "status": "not_implemented",
-      "reason": "Extended-matrix verification is outside this canonical no-CRS declaration."
+      "reason": "The native HTX source and build route exist; a current result for this evidence stage has not been attached."
     }
   }
 }

@@ -3,12 +3,12 @@
 
 static const msconnector_haproxy_adapter_metadata haproxy_metadata = {
     {
-        "HAProxy repository SPOP agent",
+        "HAProxy native HTX filter",
         "repository-owned",
         "not applicable",
         "not applicable",
         "repository source",
-        "not selected"
+        "not separately declared"
     },
     {
         MSCONNECTOR_CAPABILITY_CONNECTION_METADATA |
@@ -19,15 +19,15 @@ static const msconnector_haproxy_adapter_metadata haproxy_metadata = {
             MSCONNECTOR_CAPABILITY_ERROR_LOG_ARTIFACTS |
             MSCONNECTOR_CAPABILITY_CUSTOM_TRANSACTION_ID,
         "haproxy",
-        "repository-spop-agent",
+        "native-htx-filter",
         "HAProxy",
-        "The selected HAProxy/SPOP compatibility path implements requests and optional response headers. The former wait-for-body response sample is disabled; the separate native HTX observer is selected only by the non-promoted full-lifecycle profile and is not wired into this SPOP path."
+        "The native HTX filter is compiled into a patched HAProxy host. Capability and intervention results require matching host evidence."
     },
     "haproxy",
     "HAProxy",
-    "repository-local-spop-agent",
+    "repository-local-native-htx-filter",
     "connectors/haproxy",
-    "HAProxy SPOE/SPOP notifications to a repository-owned libmodsecurity agent; starter self-tests are non-runtime",
+    "HAProxy native HTX filter linked to libModSecurity; source and build presence do not establish host runtime qualification",
     "implemented_not_asserted",
     "implemented_not_asserted",
     "requires_runtime_evidence"
