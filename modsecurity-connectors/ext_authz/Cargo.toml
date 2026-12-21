@@ -1,0 +1,23 @@
+[package]
+name = "modsecurity-connector-envoy-ext-authz"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "envoy-ext-authz"
+path = "src/main.rs"
+
+[dependencies]
+modsecurity-core = { path = "../../modsecurity-core" }
+modsecurity-rs = { path = "../../modsecurity-rs", features = ["engine"] }
+envoy-types = "0.8"
+tonic = "0.14"
+prost = "0.14"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
+log.workspace = true
+
+[lints]
+workspace = true
