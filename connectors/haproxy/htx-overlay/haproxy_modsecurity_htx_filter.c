@@ -976,30 +976,35 @@ static int haproxy_modsecurity_htx_apply_precommit_decision(
     return haproxy_modsecurity_htx_apply_precommit_deny(s, ctx, decision);
 }
 
-/* A Common/body/engine failure is not a Safe/log-only decision.  Before
- * response commitment HAProxy can still deliver a deterministic 503. */
+/* Before commitment the host can report a rejected URI or a technical error. */
 static int haproxy_modsecurity_htx_fail_closed_precommit(
     struct stream *s, struct haproxy_modsecurity_htx_filter_context *ctx,
     const char *stage)
 {
+    int status = 503;
+
     if (ctx != NULL) {
         ctx->lifecycle.fail_closed = 1;
         if (ctx->lifecycle.host_failure_applied) {
             return -1;
         }
         ctx->lifecycle.host_failure_applied = 1;
+        if (ctx->lifecycle.error.error_class == MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL &&
+            ctx->lifecycle.error.phase == 1 && ctx->lifecycle.error.status == 414) {
+            status = 414;
+        }
     }
     haproxy_modsecurity_htx_report_error(ctx);
     haproxy_modsecurity_htx_abort_context(ctx);
     if (!s || !s->txn) {
         return -1;
     }
-    ha_warning("modsecurity-htx: fail-closed %s; transaction_id=%s status=503\n",
+    ha_warning("modsecurity-htx: fail-closed %s; transaction_id=%s status=%d\n",
         stage != NULL ? stage : "phase", ctx != NULL && ctx->lifecycle.transaction_id[0] ?
-        ctx->lifecycle.transaction_id : "unavailable");
-    s->txn->status = 503;
+        ctx->lifecycle.transaction_id : "unavailable", status);
+    s->txn->status = (short)status;
     http_set_term_flags(s);
-    http_reply_and_close(s, 503, http_error_message(s));
+    http_reply_and_close(s, (short)status, http_error_message(s));
     return -1;
 }
 
@@ -1121,6 +1126,17 @@ static int haproxy_modsecurity_htx_capture_request_headers(
     if (!sl) {
         return -1;
     }
+    uri = htx_sl_req_uri(sl);
+    if (uri.len > HAPROXY_MODSECURITY_HTX_MAX_URI_BYTES) {
+        ctx->lifecycle.error = (haproxy_modsecurity_decision){
+            .disruptive = 1,
+            .status = 414,
+            .phase = 1,
+            .error_class = MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL,
+            .action = "error"
+        };
+        return -1;
+    }
     if (haproxy_modsecurity_htx_copy_headers(htx, &ctx->request.headers) != 0) {
         return -1;
     }
@@ -1130,7 +1146,6 @@ static int haproxy_modsecurity_htx_capture_request_headers(
         return -1;
     }
     method = htx_sl_req_meth(sl);
-    uri = htx_sl_req_uri(sl);
     ctx->request.method = haproxy_modsecurity_htx_dup_ist(method,
         HAPROXY_MODSECURITY_HTX_MAX_METHOD_BYTES);
     ctx->request.uri = haproxy_modsecurity_htx_dup_ist(uri,
@@ -1195,8 +1210,7 @@ static int haproxy_modsecurity_htx_begin_request(
     int rc;
 
     if (!ctx || !config || !config->engine || !ctx->request.method ||
-        !ctx->request.uri || !ctx->request.http_version[0] ||
-        haproxy_modsecurity_htx_set_transaction_id(s, ctx) != 0) {
+        !ctx->request.uri || !ctx->request.http_version[0]) {
         return -1;
     }
     memset(&request, 0, sizeof(request));
@@ -2178,7 +2192,8 @@ static int haproxy_modsecurity_htx_handle_request_headers(
         }
         return 1;
     }
-    if (haproxy_modsecurity_htx_capture_request_headers(filter, msg) != 0 ||
+    if (haproxy_modsecurity_htx_set_transaction_id(s, ctx) != 0 ||
+        haproxy_modsecurity_htx_capture_request_headers(filter, msg) != 0 ||
         haproxy_modsecurity_htx_begin_request(s, filter) != 0) {
         haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
             "request headers");

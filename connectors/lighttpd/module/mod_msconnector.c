@@ -1170,6 +1170,19 @@ REQUEST_FUNC(mod_msconnector_handle_uri_clean) {
             MSCONNECTOR_ERROR_HOST_API_FAILURE);
     }
 
+    if (ctx->request.uri != NULL &&
+        strlen(ctx->request.uri) >= MSCONNECTOR_TRANSACTION_CONTRACT_URI_SIZE) {
+        handler_t result;
+
+        log_error(r->conf.errh, __FILE__, __LINE__,
+            "msconnector request URI exceeds the canonical metadata limit");
+        ctx->technical_failed = 1;
+        if (r->write_queue.bytes_out > 0) return HANDLER_ERROR;
+        result = http_status_set_err(r, 414);
+        ctx->failure_response_selected = result != HANDLER_ERROR;
+        return result;
+    }
+
     msconnector_error_init(&runtime_error);
     msconnector_decision_init(&decision);
 #ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION

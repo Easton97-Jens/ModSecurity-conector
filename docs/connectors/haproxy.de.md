@@ -18,6 +18,14 @@ wählen. Dann `make -C connectors/haproxy build-htx-overlay` ausführen.
 Das Makefile baut das Binding-Archiv, prüft das Overlay und kompiliert den
 gepatchten Host. `check-htx-overlay` prüft nur das Quell-Overlay ohne Traffic.
 
+## Annahme der Request-URI
+
+Der native HTX-Filter akzeptiert eine Request-URI mit bis zu `8192` Byte.
+Eine längere URI erhält HTTP `414`, bevor der Filter den Request-Snapshot
+kopiert oder eine native Transaktion startet. Die konfigurierte Event-Ausgabe
+erfasst einen korrelierten Protokollfehler ohne die überlange URI.
+HAProxys eigene Parser- und Puffergrenzen können eine Anfrage früher abweisen.
+
 ## Laufzeitgrenze
 
 Der Quellcode stellt HTX-Request- und Response-Hooks für
