@@ -59,10 +59,22 @@ pub struct PollEvents {
     pub invalid: bool,
 }
 
+/// A non-consuming, nonblocking observation of a connected stream socket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SocketReadiness {
+    /// No pending bytes and the peer remains open.
+    Idle,
+    /// At least one byte is pending; its value is not exposed or consumed.
+    Data,
+    /// The peer ended its write side and no bytes remain.
+    PeerClosed,
+}
+
 pub use imp::{
     clear_nonblocking, close, connect_unix, effective_gid, effective_uid, fill_random,
     monotonic_ms, open_directory_at, open_private_append_at, open_start_directory,
-    peer_credentials, poll, send_no_signal, set_listen_backlog, unix_socket_nonblocking,
+    peer_credentials, poll, send_no_signal, set_listen_backlog, socket_readiness,
+    unix_socket_nonblocking,
 };
 
 #[cfg(target_os = "linux")]
@@ -169,6 +181,22 @@ mod imp {
             uid: credentials.uid.as_raw(),
             gid: credentials.gid.as_raw(),
         })
+    }
+
+    /// One `recv(MSG_PEEK | MSG_DONTWAIT)`, without reading payload into callers.
+    /// Interrupted/error calls remain errors, never an assertion of idle state.
+    pub fn socket_readiness(socket: BorrowedFd<'_>) -> io::Result<super::SocketReadiness> {
+        use rustix::net::RecvFlags;
+        let mut byte = [0u8; 1];
+        let result =
+            rustix::net::recv(socket, &mut byte[..], RecvFlags::PEEK | RecvFlags::DONTWAIT);
+        crate::memory::secure_zero(&mut byte);
+        match result {
+            Ok((0, 0)) => Ok(super::SocketReadiness::PeerClosed),
+            Ok(_) => Ok(super::SocketReadiness::Data),
+            Err(error) if error == Errno::AGAIN => Ok(super::SocketReadiness::Idle),
+            Err(error) => Err(error.into()),
+        }
     }
 
     /// One `send(socket, data, MSG_NOSIGNAL)`: a closed peer is `EPIPE`,
@@ -324,6 +352,11 @@ mod imp {
     }
 
     /// Unsupported.
+    pub fn socket_readiness(_socket: BorrowedFd<'_>) -> io::Result<super::SocketReadiness> {
+        unsupported()
+    }
+
+    /// Unsupported.
     pub fn send_no_signal(_socket: BorrowedFd<'_>, _data: &[u8]) -> io::Result<usize> {
         unsupported()
     }
@@ -396,6 +429,33 @@ mod tests {
         );
         assert_eq!(credentials.uid, effective_uid());
         assert_eq!(credentials.gid, effective_gid());
+    }
+
+    #[test]
+    fn socket_peek_distinguishes_idle_data_and_eof_without_consuming() {
+        use std::io::Write;
+        let (mut left, mut right) = UnixStream::pair().unwrap();
+        assert_eq!(
+            socket_readiness(left.as_fd()).unwrap(),
+            SocketReadiness::Idle
+        );
+        right.write_all(b"ab").unwrap();
+        assert_eq!(
+            socket_readiness(left.as_fd()).unwrap(),
+            SocketReadiness::Data
+        );
+        let mut bytes = [0; 2];
+        left.read_exact(&mut bytes).unwrap();
+        assert_eq!(bytes, *b"ab");
+        assert_eq!(
+            socket_readiness(left.as_fd()).unwrap(),
+            SocketReadiness::Idle
+        );
+        drop(right);
+        assert_eq!(
+            socket_readiness(left.as_fd()).unwrap(),
+            SocketReadiness::PeerClosed
+        );
     }
 
     #[test]

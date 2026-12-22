@@ -187,10 +187,34 @@ complete workspace all-target strict MSRV Clippy passed (315). Framework41 final
 guards passed (316), documentation (312) and unchanged inventory/archive checks
 (313/314). Parent EN/DE/link and Change Record checks passed (317/318).
 
+MTP1 component follow-up implements Traefik's actual private TrustedBinding on
+the native registry owner thread. A shared safe private Unix listener and
+payload-free MSG_PEEK readiness helper support128 bounded sessions,1s transfer
+deadlines,5s TTL, local UID/GID, single claim/completion/query and original-inode
+cleanup. The codec preserves exact MTP1 v1 framing, rejects unsupported positive
+reuse, bounds all IDs/frames and wipes secret storage. Standard token comparison
+directly names already-locked subtle2.6.1; no resolved dependency version changes.
+
+341 passed21 Traefik tests, including eight real-socket/native tests: partial
+peers/query deadlines, capacity/recovery, expiry, EOF, one-time lifecycle,
+P1/P2 denials, selector removal before native P1, original-handle confirmation
+followed by native P3/P4 and unpublished-reply revocation.338/339 passed the
+preceding20 on Stable/actualMSRV1.90;340 strict Core/Traefik Clippy passed.333
+compiled an invalid io::Result comparison, fixed334;335 missed the query encoder's
+Result, fixed336. Failed logs remain. This is a library integration; retained
+Go/C interoperability, complete forwardAuth controller/CLI and workers remain
+open. C/Go references and Framework gitlink/pins are unchanged.
+
+Final MTP1 validation:342 full Stable gate passed616 engine tests,two compile-fail
+doctests,18 mocks, five loaders, build/fmt/docs/strict Clippy and backend rejection.
+343 actualMSRV1.90 Framework gate passed616 unique engine tests plus two doctests
+with no failures/ignored/filtered cases.346 changed-package all-target strict
+MSRV Clippy passed.344 EN/DE/link and345 Change Record checks passed.
+
 ## Known limitations
 
 Apache has bounded scoped Prefork H1 integration. Full directory/regex/vhost combinations, directory-only rule configurations, .htaccess support and Worker/Event remain open; the latter two are rejected. Full Apache parity is open. Complete HTX/lighttpd/WASM and all external
-service profile acceptance, E4 controller/CLI/private-binding/workers, broad E3
+service profile acceptance, E4 controller/CLI/adoption/workers, broad E3
 adoption and full Framework C/Go migration remain open. Native NGINX still needs
 all supported configurations/versions, subrequests, compression, H2/H3, trailers,
 large bodies/limits, fault/cancel/timeout/timing parity, full Strict transport

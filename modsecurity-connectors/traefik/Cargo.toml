@@ -17,12 +17,13 @@ required-features = ["native-engine"]
 
 [features]
 default = ["native-engine"]
-native-engine = ["dep:modsecurity-core", "dep:modsecurity-connector-native-engine", "dep:tokio"]
+native-engine = ["dep:modsecurity-core", "dep:modsecurity-connector-native-engine", "dep:tokio", "dep:subtle"]
 
 [dependencies]
 modsecurity-connector-native-engine = { path = "../native-engine", optional = true }
 modsecurity-core = { path = "../../modsecurity-core", optional = true }
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "signal", "time"], optional = true }
+subtle = { version = "2.6.1", default-features = false, optional = true }
 
 [lints]
 workspace = true

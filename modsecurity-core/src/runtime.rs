@@ -12,6 +12,7 @@
 
 pub mod connector_runtime;
 pub mod http_authorization_service;
+pub mod private_unix;
 pub mod response_companion_client;
 pub mod response_companion_protocol;
 pub mod response_companion_transport;

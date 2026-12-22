@@ -19,15 +19,15 @@ at `/var/tmp/codex/ModSecurity-conector/worktrees/rust-migration-20261222`, bran
 `codex/rust-migration-20261222`, selected rewrite base
 `27fc0e59ffa14042a0fc8eac0930459797af3252`. Parent delivery is
 [Draft PR #580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580).
-Earlier prepared-API checkpoint d411a801 has successful exact-head Stable/MSRV CI.
-Directory/Location integration continues that PR; inspect the actual head.
+Published scoped Apache checkpoint4364f27f has successful exact-head Stable/MSRV
+CI. The MTP1 component continues that PR; inspect the actual head.
 Inspect actual Git/PR heads and the private delivery ledger before resuming.
 
 Framework at modules/ModSecurity-test-Framework is a separate repository,
 branch codex/rust-workspace-support-20261222, base
 `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3`,
 [Draft PR #307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307),
-published checkpoint c0e678b6; exact-head lint/test-common passed. Parent gitlink/index and revision pins stay at the
+published checkpoint421d470b; exact-head lint/test-common passed. Parent gitlink/index and revision pins stay at the
 original selected pin; do not stage the dirty submodule or update pins here.
 Use the dedicated Update-submodules workflow after separate Framework promotion.
 MRTS remains uninitialized/read-only. Both branches need target reconciliation
@@ -45,8 +45,10 @@ before integration; a public checkpoint does not grant merge authority.
   cancel/fail/timeout, P5/finalization/snapshots and live bounded companions.
   Leases retain reservation through cleanup outside the registry mutex.
 - MRC1 private listener/connections and authorization/parser/TCP/loopback APIs
-  are implemented components. Controller/CLI, actual private-binding backend,
-  bounded worker management, full service adoption/error/differential acceptance
+  are implemented components. Traefik MTP1 now supplies a real owner-driven
+  private TrustedBinding with128 sessions,1s I/O,5s TTL, peer checks and query-only
+  original-handle confirmation. Controller/CLI, bounded worker management,
+  retained Go/C interoperability, full service adoption/error/differential acceptance
   remain open. Five service ELFs compile and select the SDK; this is not all-host
   acceptance. Traefik Go middleware remains.
 - NativeOps now forbids unsafe code. LoadedEngine has no unchecked Send/Sync;
@@ -93,11 +95,12 @@ before integration; a public checkpoint does not grant merge authority.
 
 | Check | Result and boundary |
 | --- | --- |
-| Stable complete make test-rust, strict Clippy | Exit0 (310):598 engine tests, two compile-fail doctests, five service loader checks, fmt/docs/all-target build/Clippy,18 mock tests and two negative backend selections. |
-| MSRV1.90 Framework make rust-test | Exit0 (311):598 unique tests and two doctests, all nine doctest packages inventoried/executed. |
+| Stable complete make test-rust, strict Clippy | Exit0 (342):616 engine tests, two compile-fail doctests, five service loader checks, fmt/docs/all-target build/Clippy,18 mock tests and two negative backend selections. |
+| MSRV1.90 Framework make rust-test | Exit0 (343):616 unique tests and two doctests, all nine doctest packages inventoried/executed. |
 | MSRV1.90 strict all-target Clippy | Complete workspace passed (315). Invocation264 was blocked by the external target's read-only sandbox. |
 | Current native Runtime tests | Twelve passed (289), including prepared fragments, shared/weak ownership and trusted P1-P5/Safe observation. |
 | Prepared scope ownership | Fourteen Core lifecycle cases (285) and twelve real-engine Runtime cases (289) passed. Private source removal, event-file rotation, parent-first merging, shared hash predecessors and final owner release are exercised. |
+| MTP1 component |341 passes21 Traefik tests, including eight real private-socket/native Runtime cases. Final Stable342/actualMSRV343 and changed-package strict MSRVClippy346 passed. This is not forwardAuth host acceptance. |
 | Current direct C/Rust Runtime differential | Five cases equal, same SDK3.0.19 and retained exact C revision (230). This does not qualify every profile/error. |
 | Native NGINX1.28.3/1.30.4/1.31.8 | Published checkpoint passed all three (281/282/283); new Core passed 1.31.8 (297): 27 H1 cases,123 event hashes/links,26 cleanups, actual worker identities/reload and clean teardown. Bounded H1 only. |
 | Native Apache2.4.72 Prefork H1 | Scoped candidate passed (309):47 HTTP cases,203 events/44 cleanups over two private destinations, eight configuration rejections; actual unprivileged workers/reload, mappings, IfModule and explicit .htaccess guard. Clean teardown. |
@@ -129,8 +132,10 @@ global exported checkout paths can still point at an older repository location.
 All shell commands stay RTK-wrapped. Source bindings are checked before/after
 children: finish source edits before running a bound host/Framework invocation.
 
-Finish scoped Apache validation/delivery, then implement its remaining
-MPM/filter-mode/lifecycle and complete configuration parity. Continue the full original task:
+Scoped Apache checkpoint is published with exact-head CI green; published host
+receipts322/323 passed. Deliver the bounded MTP1 component, then integrate actual
+retained client interoperability, E4 controller/CLI and bounded workers. Continue
+Apache's remaining MPM/filter-mode/lifecycle/configuration parity and the full original task:
 all native/external profiles, E3/E4 management/service adoption, bounded multicore,
 remaining Framework C/Go, full host/protocol/differential/fault/fuzz/mutation/load/
 resource qualification, dependency catalogue and CI/documentation. Never stop

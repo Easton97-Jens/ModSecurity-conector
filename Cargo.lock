@@ -637,6 +637,7 @@ version = "0.1.0"
 dependencies = [
  "modsecurity-connector-native-engine",
  "modsecurity-core",
+ "subtle",
  "tokio",
 ]
 

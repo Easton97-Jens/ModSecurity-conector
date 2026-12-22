@@ -20,15 +20,15 @@ Originalcheckout bleibt mit Benutzeränderungen auf rust. Isolierter Worktree:
 `codex/rust-migration-20261222`, Rewrite-Basis
 `27fc0e59ffa14042a0fc8eac0930459797af3252`.
 [Parent-Entwurfs-PR580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580)
-hat Ziel rust. Der frühere API-Stand d411a801 hat grüne Stable-/MSRV-CI;
-die Directory-/Location-Fortsetzung wird im selben PR geliefert. Tatsächliche Git-/PR-Heads
+hat Ziel rust. Der veröffentlichte Apache-Scope-Stand4364f27f hat grüne Stable-/MSRV-CI;
+die MTP1-Komponente folgt im selben PR. Tatsächliche Git-/PR-Heads
 und privaten Lieferledger vor Fortsetzung abgleichen.
 
 Framework ist ein eigenes Repository unter modules/ModSecurity-test-Framework,
 Branch codex/rust-workspace-support-20261222, Basis
 `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3`.
 [Framework-Entwurfs-PR307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307)
-hat ebenfalls Ziel rust. Stand c0e678b6 hat grüne lint-/test-common-CI.
+hat ebenfalls Ziel rust. Stand421d470b hat grüne lint-/test-common-CI.
 Parent-Gitlink und Revisionspins bleiben gleich; schmutziges Submodul nicht
 stagen. Spätere Einbindung ausschließlich über Update-submodules. MRTS bleibt
 uninitialisiert und schreibgeschützt. Zielbranch-Abgleich bleibt vor Integration
@@ -47,8 +47,11 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
   P5/Finalisierung/Snapshots und begrenzte lebende Companion-Leases. Kapazität
   bleibt bis zum Cleanup außerhalb des Registry-Mutex reserviert.
 - MRC1-Listener/Verbindungen und Autorisierungs-/HTTP-/TCP-/Loopback-Komponenten
-  sind implementiert. E4-Controller/CLI, tatsächliches Private-Binding-Backend,
-  begrenzte Worker, vollständige Dienstübernahme/Fehler-/Differentialabnahme offen.
+  sind implementiert. Traefik-MTP1 liefert ein echtes besitzergetriebenes privates
+  TrustedBinding mit128 Sitzungen,1s I/O,5s TTL, Peer-Prüfung und ausschließlich
+  abfragegesteuerter Bestätigung des Original-Handles. E4-Controller/CLI, begrenzte
+  Worker, erhaltene Go-/C-Interoperabilität und vollständige Dienstübernahme/
+  Fehler-/Differentialabnahme bleiben offen.
   Fünf Service-ELFs sind kein All-Host-PASS; Traefik-Go bleibt vorhanden.
 - NativeOps verbietet unsafe, LoadedEngine hat keine ungeprüften Send-/Sync-
   Zusagen. Compile-fail-Doctests erhalten Threadbindung. Rc/Weak teilt nur auf
@@ -92,11 +95,12 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
 
 | Prüfung | Ergebnis und Grenze |
 | --- | --- |
-| Stable make test-rust mit strengem Clippy | Exit0 (310):598 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, fünf Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
-| MSRV1.90 Framework make rust-test | Exit0 (311):598 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. |
+| Stable make test-rust mit strengem Clippy | Exit0 (342):616 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, fünf Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
+| MSRV1.90 Framework make rust-test | Exit0 (343):616 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. |
 | MSRV-All-Target-Clippy | Kompletter Workspace bestanden (315).264 war im schreibgeschützten externen Target blockiert. |
 | Native Runtime | Zwölf echte Tests (289), einschließlich vorbereiteter Fragmente, Shared-/Weak-Besitz und vertrauenswürdiger P1–P5-/Safe-Beobachtung. |
 | Vorbereiteter Scope-Besitz |14 Core-Lebenszyklusfälle (285) und zwölf echte Runtime-Fälle (289) bestanden: entfernte Regelquelle, Event-Dateirotation, Parent-zuerst-Merge, gemeinsame Hash-Vorgänger und Freigabe des letzten Besitzers. |
+| MTP1-Komponente |341 besteht21 Traefik-Tests, darunter acht echte private Socket-/Runtime-Fälle. Finales Stable342/echtes MSRV343 und strenges MSRV-Clippy der geänderten Pakete346 bestanden. Keine ForwardAuth-Host-Abnahme. |
 | Direkter C-/Rust-Vergleich | Fünf gleiche SDK3.0.19-Fälle (230), vor Apache-Paket; keine vollständige Profil-/Fehlerabnahme. |
 | NGINX-H1 | Veröffentlichter Stand auf1.28.3/1.30.4/1.31.8 bestanden (281/282/283); neuer Core auf1.31.8 bestanden (297):27 Fälle/123 Ereignisse/26Cleanups, echte Worker/Reload und sauberer Abbau. Nur begrenztes H1. |
 | Apache2.4.72 Prefork H1 | Scope-Kandidat bestanden (309):47 HTTP-Fälle, acht Konfigurationsablehnungen,203 Ereignisse/44Cleanup über zwei private Ziele; echte unprivilegierte Worker/Reload, Mappings, IfModule und ausdrücklicher .htaccess-Guard. Sauberer Abbau. |
@@ -131,8 +135,11 @@ Outputs setzen; globale Checkout-Exporte können veraltet sein. Shell stets RTK.
 Gebundene Host-/Framework-Läufe erst nach Abschluss relevanter Quellenänderungen
 starten; Source-Bindings werden vor/nach Kindern geprüft.
 
-Apache-Scope-Zwischenlieferung abschließen, danach MPM-/Filtermodus-/Lifecycle-
-und vollständige Konfigurationsparität fortsetzen. Alle übrigen Native-/External-Profile, E3/E4-Verwaltung und
+Apache-Scope ist veröffentlicht, Exact-Head-CI grün; veröffentlichte Host-
+Receipts322/323 bestanden. Begrenzte MTP1-Komponente liefern, danach echte
+erhaltene Client-Interoperabilität, E4-Controller/CLI und begrenzte Worker integrieren.
+Apaches offene MPM-/Filtermodus-/Lifecycle-/Konfigurationsparität fortsetzen.
+Alle übrigen Native-/External-Profile, E3/E4-Verwaltung und
 Dienstübernahme, begrenzte Mehrkernarchitektur, restliches Framework-C/Go,
 Host-/Protokoll-/Differential-/Fehler-/Fuzz-/Mutations-/Last-/Ressourcenabnahme
 sowie vollständige CI/Dokumentation bleiben erforderlich. Nicht beim kompilierten

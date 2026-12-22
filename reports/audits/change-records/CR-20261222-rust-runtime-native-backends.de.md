@@ -193,10 +193,36 @@ vollständiges Workspace-/All-Target-MS‌RV-Clippy mit abgewiesenen Warnungen b
 unveränderte Inventar-/Archivprüfungen (313/314). Parent-EN/DE-/Link- und
 Change-Record-Prüfungen bestanden (317/318).
 
+Die MTP1-Fortsetzung implementiert Traefiks tatsächliches privates TrustedBinding
+auf dem Besitzerthread der nativen Registry. Gemeinsamer sicherer privater Unix-
+Listener und payloadfreie MSG_PEEK-Bereitschaftsprüfung ermöglichen128 begrenzte
+Sitzungen,1s Transferfristen,5s TTL, lokale UID/GID, einmaligen Claim/Abschluss/
+Query und ursprünglichen Inode-Cleanup. Der Codec erhält exaktes MTP1-v1-Framing,
+weist unbelegte positive Reuse-Aussagen ab, begrenzt Kennungen/Frames und löscht
+geheimen Speicher. Der Standard-Tokenvergleich benennt das bereits gebundene
+subtle2.6.1 direkt; keine aufgelöste Abhängigkeitsversion ändert sich.
+
+341 bestand21 Traefik-Tests, darunter acht echte Socket-/Native-Fälle: partielle
+Peers/Abfragefristen, Kapazität/Erholung, Ablauf, EOF, Einmal-Lifecycle,
+P1-/P2-Ablehnungen, Selektorentfernung vor nativem P1, Original-Handle-Bestätigung
+mit anschließendem nativem P3/P4 und Widerruf unveröffentlichter Replies.338/339
+bestanden die vorherigen20 auf Stable/echtem MSRV1.90;340 strenges Core-/Traefik-
+Clippy bestand.333 verglich io::Result ungültig, korrigiert334;335 übersah das
+Result des Query-Encoders, korrigiert336. Fehlgeschlagene Logs bleiben erhalten.
+Dies ist Bibliotheksintegration; erhaltene Go-/C-Interoperabilität, vollständiger
+ForwardAuth-Controller/CLI und Worker bleiben offen. C-/Go-Referenzen und
+Framework-Gitlink/Pins bleiben unverändert.
+
+Finale MTP1-Prüfung:342 Stable-Gesamtprüfung bestand616 Engine-Tests,zwei
+Compile-fail-Doctests,18 Mocks, fünf Loader, Build/Fmt/Docs/strenges Clippy und
+Backend-Ablehnung.343 echtes MSRV1.90-Framework bestand616 eindeutige Engine-Tests
+plus zwei Doctests ohne Fehler/ignorierte/gefilterte Fälle.346 All-Target-MSRV-
+Clippy der geänderten Pakete bestand.344 EN/DE/Links und345 Change Record bestanden.
+
 ## Bekannte Einschränkungen
 
 Apache ist im begrenzten Scoped-Prefork-H1 integriert. Vollständige Directory-/Regex-/VHost-Kombinationen, reine Directory-Regelkonfigurationen, .htaccess-Unterstützung und Worker/Event bleiben offen; Letztere werden abgewiesen. Vollständige Apache-Parität bleibt offen. Vollständiges HTX/lighttpd/WASM und alle externen
-Dienstprofil-Abnahmen, E4-Controller/CLI/Private-Binding/Worker, breite E3-Übernahme
+Dienstprofil-Abnahmen, E4-Controller/CLI/Übernahme/Worker, breite E3-Übernahme
 und komplette Framework-C-/Go-Migration offen. NGINX benötigt alle unterstützten
 Konfigurationen/Versionen, Subrequests, Kompression, H2/H3, Trailer, große Bodies/
 Limits, Fehler-/Cancel-/Timeout-/Timing-Parität, vollständige Strict-Metadaten,
