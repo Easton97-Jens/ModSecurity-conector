@@ -743,6 +743,12 @@ jobs:
                 }
 
 
+                $6 == "common/docs/design.md" ||
+                $6 == "common/docs/design.de.md" ||
+                $6 == "examples/common/common-connector-configuration.md" ||
+                $6 == "examples/common/common-connector-configuration.de.md" ||
+                $6 == "examples/common/modsecurity-directives.md" ||
+                $6 == "examples/common/modsecurity-directives.de.md" ||
                 $6 == "examples/apache/configuration-reference.md" ||
                 $6 == "examples/apache/configuration-reference.de.md" ||
                 $6 == "reports/connector-configuration-inventory.json" {
@@ -1341,7 +1347,7 @@ jobs:
           - Validation: the isolated read-only quick check passed.
           - Component pins: synchronized from the candidate's statically parsed ci/lib/common.sh and rechecked before staging.
           - MRTS: nested pin projected from the exact Framework commit; no independent Parent MRTS ancestry or release check.
-          - Changed paths: Framework gitlink, registered Parent product component-pin contracts, and the three source-backed generated Apache/inventory files sealed by the isolated validator.
+          - Changed paths: Framework gitlink, registered Parent product component-pin contracts, six Common documents independently derived from committed Parent bytes, and the three source-backed generated Apache/inventory files sealed by the isolated validator.
           - Merge: no automatic merge.
           EOF
 
