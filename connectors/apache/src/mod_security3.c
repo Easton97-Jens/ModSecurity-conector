@@ -1380,6 +1380,19 @@ static int apache_emit_phase1_intervention_event(msc_t *msr, request_rec *r,
 
 
 static int process_request_headers(request_rec *r, msc_t *msr) {
+    if (r->unparsed_uri != NULL &&
+        strlen(r->unparsed_uri) >= MSCONNECTOR_TRANSACTION_CONTRACT_URI_SIZE) {
+        (void)msc_apache_contract_fail(msr,
+            MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL);
+        apache_emit_contract_failure_event(msr, r,
+            MSCONNECTOR_PHASE_REQUEST_HEADERS,
+            MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL,
+            HTTP_REQUEST_URI_TOO_LARGE);
+        ap_log_rerror(APLOG_MARK, APLOG_INFO | APLOG_NOERRNO, 0, r,
+            "ModSecurity: request URI exceeds the canonical metadata limit");
+        return HTTP_REQUEST_URI_TOO_LARGE;
+    }
+
     /* P1 begins before URI processing because URI interventions are part of
      * the request-header phase. This binds a terminal URI intervention to
      * bounded request metadata rather than leaving a partial transaction. */

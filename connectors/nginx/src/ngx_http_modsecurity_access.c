@@ -175,6 +175,7 @@ ngx_http_modsecurity_request_error_cause(
         return MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT;
     }
     if (result == NGX_HTTP_BAD_REQUEST ||
+        result == NGX_HTTP_REQUEST_URI_TOO_LARGE ||
         result == NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE) {
         return MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL;
     }
@@ -635,6 +636,11 @@ ngx_http_modsecurity_process_request_headers(ngx_http_request_t *r,
     ngx_int_t budget_result;
     msconnector_nginx_intervention_disposition disposition;
 
+    if (r->unparsed_uri.len >= MSCONNECTOR_TRANSACTION_CONTRACT_URI_SIZE) {
+        ngx_log_error(NGX_LOG_INFO, r->connection->log, 0,
+            "ModSecurity: request URI exceeds the canonical metadata limit");
+        return NGX_HTTP_REQUEST_URI_TOO_LARGE;
+    }
     method = ngx_str_to_char(ngx_http_modsecurity_original_method(r), r->pool);
     uri = ngx_str_to_char(r->unparsed_uri, r->pool);
     if (method == (char *)-1 || method == NULL || uri == (char *)-1 || uri == NULL ||

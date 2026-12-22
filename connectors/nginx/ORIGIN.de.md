@@ -407,3 +407,12 @@ Zusätzlich ausgewählt: [#439](https://github.com/owasp-modsecurity/ModSecurity
 Early-Hints-Standard Drop und [#398](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/398)
 Ownership von Konfigurationsfehlern. Keine Upstream-Windows-CI, vollständige
 Suite oder Release-Versionsanhebung übernommen.
+
+## Upstream-Abgleich 2026-12-22
+
+Der Upstream-`master` bei `a09a58221eff802d6afd61665fa248cc20a74152`
+enthält PR #460 mit dem Merge `ffd7b66cad586e8eb54e8cd010f8c2a0b4a6aa21`.
+Die Parent-Übernahme erhält die nummerierten NGINX-Regex-Captures, wenn
+`modsecurity_transaction_id` eine Regex-basierte Variable auswertet.
+Die Importbasis und die Parent-Prüfung der Transaktions-ID gelten weiter.
+Die Herkunftsdatei dokumentiert diese einzelne Übernahme. [Upstream-PR #460](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/460)

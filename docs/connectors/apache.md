@@ -66,6 +66,11 @@ Apache-core-marked local ErrorDocument hop while the terminal output guard is
 matching immediate predecessor status/<code>REDIRECT_STATUS</code>; the guard
 rejects a second hop.
 
+The connector accepts up to 16,383 bytes of request URI in Common transaction
+metadata. When HTTPD accepts a request line beyond this URI limit, the
+connector returns `414` and omits the oversized URI from its protocol error
+event. HTTPD's `LimitRequestLine` can reject the request earlier.
+
 ## Build
 
 Use [the Apache compiler guide](../build/compilers/apache.md) for APXS,
