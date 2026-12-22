@@ -39,8 +39,8 @@ sudo dnf install gcc gcc-c++ make git autoconf automake libtool flex bison pkgco
 Once the required development packages are installed, the default path uses this verified, repository-documented release. It is a reproducibility baseline, not a claim about the latest or upstream-supported release. GPG tag verification requires a trusted maintainer key.
 
 ```sh
-MODSECURITY_REF="v3.0.18"
-MODSECURITY_COMMIT="98f35453fc7e555bf7e2a1ed663e4b908bbada55"
+MODSECURITY_REF="v3.0.19"
+MODSECURITY_COMMIT="3e7c72a5da28805b9b39b1f08da86eebe4b48aa1"
 git clone --branch "$MODSECURITY_REF" --single-branch https://github.com/owasp-modsecurity/ModSecurity.git ModSecurity
 cd ModSecurity
 git fetch --tags origin
@@ -60,8 +60,8 @@ sudo make install
 
 | Command | Meaning |
 | --- | --- |
-| `MODSECURITY_REF="v3.0.18"` | Selects the repository-documented immutable release tag. |
-| `MODSECURITY_COMMIT="98f35453fc7e555bf7e2a1ed663e4b908bbada55"` | Records the expected immutable commit for the selected release. |
+| `MODSECURITY_REF="v3.0.19"` | Selects the repository-documented immutable release tag. |
+| `MODSECURITY_COMMIT="3e7c72a5da28805b9b39b1f08da86eebe4b48aa1"` | Records the expected immutable commit for the selected release. |
 | `git clone --branch "$MODSECURITY_REF" --single-branch https://github.com/owasp-modsecurity/ModSecurity.git ModSecurity` | Downloads only the selected ModSecurity v3 release into the local source directory. |
 | `cd ModSecurity` | Changes into the downloaded directory. |
 | `git fetch --tags origin` | Fetches release tags before their signature is verified. |
@@ -104,8 +104,8 @@ This does not install system-wide and does not require `sudo`.
 Use this section for deliberately pinned or local development builds. A fixed release tag and expected commit make the input traceable. GPG tag verification requires a trusted maintainer key; for release archives, also verify the published SHA checksum before unpacking.
 
 ```sh
-MODSECURITY_REF="v3.0.18"
-MODSECURITY_COMMIT="98f35453fc7e555bf7e2a1ed663e4b908bbada55"
+MODSECURITY_REF="v3.0.19"
+MODSECURITY_COMMIT="3e7c72a5da28805b9b39b1f08da86eebe4b48aa1"
 git -C ModSecurity fetch --tags origin
 git -C ModSecurity checkout --detach "$MODSECURITY_REF"
 test "$(git -C ModSecurity rev-parse HEAD)" = "$MODSECURITY_COMMIT"
