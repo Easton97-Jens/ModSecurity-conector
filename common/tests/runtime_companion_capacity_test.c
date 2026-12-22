@@ -139,6 +139,33 @@ static msconnector_runtime_transaction *begin(msconnector_runtime *runtime, cons
     return transaction;
 }
 
+/* A request body with request_body_mode=none fails after the native
+ * transaction started. The decision must not point into that transaction. */
+static void failed_begin_returns_its_own_decision(msconnector_runtime *runtime) {
+    msconnector_runtime_transaction *transaction = NULL;
+    msconnector_request request;
+    msconnector_decision decision;
+    msconnector_error error;
+
+    memset(&request, 0, sizeof(request));
+    request.method = "POST";
+    request.uri = "/begin-failure";
+    request.http_version = "HTTP/1.1";
+    request.client.address = "127.0.0.1";
+    request.client.port = 12345;
+    request.server.address = "127.0.0.1";
+    request.server.port = 8080;
+    request.body.data = (const unsigned char *)"x";
+    request.body.size = 1U;
+    msconnector_decision_init(&decision);
+    REQUIRE(!msconnector_runtime_transaction_begin(runtime, &request,
+        "begin-failure", &transaction, &decision, &error));
+    REQUIRE(transaction == NULL);
+    REQUIRE(error.code == MSCONNECTOR_ERROR_UNSUPPORTED_PHASE);
+    REQUIRE(decision.kind == MSCONNECTOR_DECISION_KIND_ERROR);
+    REQUIRE(strcmp(decision.reason, "transaction begin failed") == 0);
+}
+
 static void hand_off(msconnector_runtime *runtime,
     msconnector_runtime_response_companion_registry *registry, const char *id,
     char handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE]) {
@@ -493,6 +520,7 @@ int main(int argc, char **argv) {
     REQUIRE(maximum >= MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY);
     runtime = create_runtime(argv[1], "");
     REQUIRE(!msconnector_runtime_response_companion_registry_stats(NULL, NULL));
+    failed_begin_returns_its_own_decision(runtime);
 
     /* Default limits. */
     msconnector_runtime_response_companion_registry_init(&registry);

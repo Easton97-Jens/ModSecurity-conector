@@ -2,6 +2,8 @@
 /* Regression checks for the Common value contracts: decisions, interventions,
  * mappers, limits, log text, JSON events and the integrity chain. */
 
+/* The checks are asserts, so no build may disable them. */
+#undef NDEBUG
 #include <assert.h>
 #include <limits.h>
 #include <stdint.h>
@@ -25,6 +27,7 @@
 #include "msconnector/request_helpers.h"
 #include "msconnector/resource_limits.h"
 #include "msconnector/rule_id.h"
+#include "msconnector/rule_loader.h"
 
 #define HEADER(name, value) {name, sizeof(name) - 1U, value, sizeof(value) - 1U}
 
@@ -317,6 +320,41 @@ static void chain_hashes_flags_as_booleans(void) {
     assert(msconnector_integrity_event_hash(&event, 0U) != expected);
 }
 
+/* A backend that fails and reports an error only when `userdata` is set. */
+static int reject_rules(void *userdata, void *rules_set, const char *rules,
+    msconnector_error *error) {
+    (void)rules_set;
+    (void)rules;
+    if (userdata != NULL) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_RULE_PARSE_FAILED,
+            "backend message", "backend");
+    }
+    return 0;
+}
+
+static void failed_rule_loads_report_an_error(void) {
+    msconnector_rule_loader_backend backend = {NULL, reject_rules, reject_rules, NULL};
+    msconnector_rule_loader loader;
+    msconnector_error error;
+    int reports = 1;
+
+    msconnector_rule_loader_init(&loader, NULL, &backend);
+    /* A stale error of an earlier call does not hide the failure. */
+    msconnector_error_set(&error, MSCONNECTOR_ERROR_IO, "stale", "earlier");
+    assert(!msconnector_rule_loader_add_inline(&loader, "SecRuleEngine On", &error));
+    assert(error.code == MSCONNECTOR_ERROR_RULE_LOAD_FAILED);
+    msconnector_error_init(&error);
+    assert(!msconnector_rule_loader_add_file(&loader, "/rules.conf", &error));
+    assert(error.code == MSCONNECTOR_ERROR_RULE_LOAD_FAILED);
+    assert(!msconnector_rule_loader_add_file(&loader, "/rules.conf", NULL));
+
+    backend.userdata = &reports;
+    msconnector_rule_loader_init(&loader, NULL, &backend);
+    assert(!msconnector_rule_loader_add_inline(&loader, "SecRuleEngine On", &error));
+    assert(error.code == MSCONNECTOR_ERROR_RULE_PARSE_FAILED);
+    assert(strcmp(error.message, "backend message") == 0);
+}
+
 int main(void) {
     decisions_match_their_status();
     mappers_fail_closed();
@@ -327,6 +365,7 @@ int main(void) {
     long_uris_keep_their_event();
     line_limit_covers_the_written_line();
     chain_hashes_flags_as_booleans();
+    failed_rule_loads_report_an_error();
     printf("common value contracts: PASS\n");
     return 0;
 }

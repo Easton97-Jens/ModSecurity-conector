@@ -98,6 +98,11 @@ int handle_decision(
     *terminal = 1;
     return 1;
 }
+static int abort_transaction_begin(
+    msconnector_runtime_transaction **transaction) {
+    msconnector_runtime_transaction_destroy(transaction);
+    return 0;
+}
 static void set_invalid_request_decision(
     const msconnector_runtime *runtime,
     msconnector_decision *decision,
@@ -264,7 +269,7 @@ static int begin_request_body_processing(
     return msconnector_runtime_transaction_append_request_body_chunk(
         transaction, request->body.data, request->body.size, error);
 }
-static int begin_native_transaction(
+static int run_native_begin(
     msconnector_runtime_transaction *transaction,
     const msconnector_request *request,
     msconnector_decision *decision,
@@ -312,6 +317,26 @@ static int begin_native_transaction(
         return 1;
     }
     return begin_request_body_processing(transaction, request, decision, error);
+}
+static int begin_native_transaction(
+    msconnector_runtime_transaction *transaction,
+    const msconnector_request *request,
+    msconnector_decision *decision,
+    msconnector_error *error) {
+    msconnector_error_code code = MSCONNECTOR_ERROR_INTERNAL;
+
+    if (run_native_begin(transaction, request, decision, error)) {
+        return 1;
+    }
+    /* The caller destroys the native transaction, so discard decision text
+     * that was borrowed from it. */
+    if (error != NULL && error->code != MSCONNECTOR_ERROR_NONE) {
+        code = error->code;
+    }
+    msconnector_decision_set_error(decision,
+        msconnector_runtime_error_http_status(transaction->runtime, code),
+        "transaction begin failed");
+    return 0;
 }
 static int valid_trusted_provenance_text(const char *value) {
     if (value == NULL || value[0] == '\0') return 0;
@@ -381,16 +406,7 @@ static int transaction_begin_internal(
     }
     *out = transaction;
     if (!begin_native_transaction(transaction, request, decision, error)) {
-        msconnector_error_code code = error != NULL &&
-            error->code != MSCONNECTOR_ERROR_NONE ? error->code :
-            MSCONNECTOR_ERROR_INTERNAL;
-
-        /* Discard decision text borrowed from the native transaction. */
-        msconnector_decision_set_error(decision,
-            msconnector_runtime_error_http_status(runtime, code),
-            "transaction begin failed");
-        msconnector_runtime_transaction_destroy(out);
-        return 0;
+        return abort_transaction_begin(out);
     }
     return 1;
 }
