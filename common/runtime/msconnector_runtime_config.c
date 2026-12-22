@@ -2,15 +2,20 @@
 /* Common runtime module: runtime configuration file: parser, defaults and validation. */
 #include "msconnector_runtime_internal.h"
 
+/* Configuration whitespace is ASCII and independent of the process locale. */
+static int config_space(unsigned char byte) {
+    return byte == ' ' || byte == '\t' || byte == '\n' ||
+        byte == '\r' || byte == '\f' || byte == '\v';
+}
 static char *trim_left(char *value) {
-    while (*value != '\0' && isspace((unsigned char)*value)) {
+    while (*value != '\0' && config_space((unsigned char)*value)) {
         ++value;
     }
     return value;
 }
 static void trim_right(char *value) {
     size_t size = strlen(value);
-    while (size > 0U && isspace((unsigned char)value[size - 1U])) {
+    while (size > 0U && config_space((unsigned char)value[size - 1U])) {
         value[--size] = '\0';
     }
 }
@@ -18,7 +23,6 @@ static int copy_config_value(
     char *destination,
     size_t destination_size,
     const char *value,
-    const char *key,
     char *error,
     size_t error_len) {
     size_t size;
@@ -28,9 +32,7 @@ static int copy_config_value(
     }
     size = strlen(value);
     if (size >= destination_size) {
-        if (error != NULL && error_len > 0U) {
-            (void)snprintf(error, error_len, "configuration value too long: %s", key);
-        }
+        set_text_error(error, error_len, "configuration value too long");
         return 0;
     }
     memcpy(destination, value, size + 1U);
@@ -121,7 +123,7 @@ static int assign_owned_config_value(
     } else {
         return -1;
     }
-    if (!copy_config_value(destination, destination_size, value, key, error, error_len)) {
+    if (!copy_config_value(destination, destination_size, value, error, error_len)) {
         return 0;
     }
     if (config_value != NULL) {
@@ -281,12 +283,10 @@ static int assign_config_value(
     if (strcmp(key, "request_body_limit") == 0 ||
         strcmp(key, "response_body_limit") == 0 ||
         strcmp(key, "body_limit_action") == 0) {
-        if (error != NULL && error_len > 0U) {
-            (void)snprintf(error, error_len,
-                "unknown configuration key: %s was removed; configure native "
-                "SecRequestBodyLimit/SecRequestBodyLimitAction or "
-                "SecResponseBodyLimit/SecResponseBodyLimitAction in engine rules", key);
-        }
+        set_text_error(error, error_len,
+            "unknown configuration key: connector body limits were removed; configure native "
+            "SecRequestBodyLimit/SecRequestBodyLimitAction or "
+            "SecResponseBodyLimit/SecResponseBodyLimitAction in engine rules");
         return 0;
     }
     result = assign_boolean_config_value(runtime, key, value, error, error_len);
@@ -314,9 +314,7 @@ static int assign_config_value(
     if (result >= 0) {
         return result;
     }
-    if (error != NULL && error_len > 0U) {
-        (void)snprintf(error, error_len, "unknown configuration key: %s", key);
-    }
+    set_text_error(error, error_len, "unknown configuration key");
     return 0;
 }
 static void runtime_defaults(msconnector_runtime *runtime) {
@@ -483,7 +481,7 @@ int load_runtime_config(
     }
     runtime_defaults(runtime);
     if (!copy_config_value(runtime->connector_name, sizeof(runtime->connector_name),
-            connector_name, "connector_name", error, error_len)) {
+            connector_name, error, error_len)) {
         return 0;
     }
     file = fopen(config_path, "r");

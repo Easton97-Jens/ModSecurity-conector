@@ -1,4 +1,4 @@
-# Remove retired connector maintenance and documentation paths
+# Retire obsolete connector paths and harden native C configuration
 
 **Language:** English | [Deutsch](CR-20261222-native-connector-cleanup.de.md)
 
@@ -22,6 +22,8 @@ Remove retired-only maintenance and documentation paths; preserve native C/C++ p
 
 Delete the Envoy-only Go component updater and its removed-module coupling from generic language maintenance. Limit generator registries and workflow projections to retained hosts. Remove the unused Traefik provenance error label while keeping the bounded unknown-source fallback. Correct current EN/DE Common guides and contracts; preserve shared native transaction, companion and resource controls.
 
+The Common runtime configuration parser now classifies the six ASCII whitespace bytes explicitly and emits fixed diagnostics instead of copying configuration keys into error text. This addresses four older findings in the native lighttpd Sonar project while retaining all configuration rejection and size checks.
+
 ## Changed files
 
 Parent maintenance policies/tools, guide and repository-inventory generators, Sonar architecture projection, Common runtime/unit test and three EN/DE Common documentation pairs. The prerequisite synchronizer changes belong to PR #582; this dependent diff adds only its own paired Change Record. No Framework gitlink or dependency pin is changed.
@@ -29,6 +31,8 @@ Parent maintenance policies/tools, guide and repository-inventory generators, So
 ## Commands executed
 
 Built official libModSecurity 3.0.19, commit 3e7c72a5da28805b9b39b1f08da86eebe4b48aa1, with its pinned submodules. Built all four native routes and verified their dynamic library resolution. Common unit runner MODE=all passed three tests in plain and ASan/UBSan/leak-detection modes with C17, -Wall -Wextra -Werror -Wconversion; parser31 cases passed per mode. Candidate Framework admission and focused maintenance tests were validated separately. Final syntax, record and diff checks are recorded in the PR check results.
+
+The new public-runtime configuration regression fails the original parser on a control-character key. After the fix, the complete Common MODE=all run passes all three tests in plain and ASan/UBSan/leak modes against libModSecurity 3.0.19. It additionally checks valid whitespace, all 128 high-byte key prefixes, diagnostic isolation and null/one-byte error buffers. Eight Framework Common-source tests passed.
 
 ## Security impact
 
@@ -52,4 +56,4 @@ No full CRS, H2/H3, historical I12 or lighttpd P2–P4 campaign was run. Those r
 
 ## Final diff and review status
 
-The change is delivered from an isolated topic worktree as a dependent Draft PR. Original checkout, master, MRTS and Framework gitlink remain unchanged. Current-head CI and separate integration authorization are required before merging.
+The change is delivered from an isolated topic worktree as a dependent Draft PR. The user authorized Framework #309, the dedicated Update submodules workflow and Parent #582/#585 integration after green mandatory checks. Parent #582 has merged. Original worktree and MRTS remain preserved; current-head CI and Quality Gates are still mandatory.
