@@ -18,6 +18,14 @@ the binding archive, checks the overlay, and compiles the patched host.
 `make -C connectors/haproxy check-htx-overlay` checks the source overlay
 without running host traffic.
 
+## Request URI admission
+
+The native HTX filter accepts a request URI of up to `8192` bytes. A longer
+URI receives HTTP `414` before the filter copies its request snapshot or
+starts a native transaction. The configured event sink records a correlated
+protocol error without retaining the oversized URI. HAProxy's own parser
+and buffer limits can reject a request earlier.
+
 ## Runtime boundary
 
 The source exposes HTX request and response hooks for ModSecurity

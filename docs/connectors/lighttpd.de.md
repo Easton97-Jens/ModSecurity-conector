@@ -20,6 +20,15 @@ außerhalb des Checkouts
 Konfigurationsladen. `runtime-smoke-lighttpd-patched` ist ein getrennt
 freigegebener echter Host-Smoke.
 
+## Annahme der Request-URI
+
+Das Modul akzeptiert eine gemappte Request-URI mit bis zu `16383` Byte in
+den Common-Transaktionsmetadaten. Eine längere URI erhält HTTP `414`, bevor
+eine native Transaktion startet. Das Modul erhält einen terminalen
+Request-Kontext, damit spätere Callbacks die Prüfung nicht neu starten oder
+die Antwort ersetzen. Lighttpds eigene Request-Feldgrenze kann eine Anfrage
+früher abweisen.
+
 ## Laufzeitgrenze
 
 Ein passender Build und `lighttpd -tt` belegen noch nicht P1–P4,
