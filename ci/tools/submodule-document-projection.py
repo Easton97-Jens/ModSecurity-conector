@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import secrets
 import stat
+import subprocess
 import sys
 
 
@@ -20,6 +21,15 @@ PATHS = (
     "examples/apache/configuration-reference.de.md",
     "reports/connector-configuration-inventory.json",
 )
+DESIGN_PATHS = ("common/docs/design.md", "common/docs/design.de.md")
+DESIGN_LIMIT = 65536
+NATIVE_ROUTES = {
+    "Apache": "native-httpd-module",
+    "NGINX": "native-nginx-http-module",
+    "HAProxy": "native-htx-filter",
+    "lighttpd": "patched-native-lighttpd",
+}
+RETIRED_ROUTES = {"Envoy": "ext_proc", "Traefik": "native-traefik-middleware"}
 MANIFEST = "manifest.json"
 MAX_FILE_SIZE = 4 * 1024 * 1024
 MAX_MANIFEST_SIZE = 16384
@@ -58,7 +68,7 @@ def open_directory(path: Path) -> int:
 
 
 def open_parent(root: int, relative: str, *, create: bool = False) -> tuple[int, str]:
-    require(relative in (*PATHS, MANIFEST), "unregistered document path")
+    require(relative in (*PATHS, *DESIGN_PATHS, MANIFEST), "unregistered document path")
     parts = relative.split("/")
     descriptor = os.dup(root)
     try:
@@ -253,39 +263,124 @@ def admitted_documents(artifact_root: Path, parent_sha: str, candidate_sha: str,
         os.close(source)
 
 
-def apply(artifact_root: Path, repo_root: Path, parent_sha: str, candidate_sha: str, run_id: str) -> None:
-    documents = admitted_documents(artifact_root, parent_sha, candidate_sha, run_id)
+def _file_identity(metadata: os.stat_result) -> tuple[int, ...]:
+    return tuple(getattr(metadata, field) for field in (
+        "st_dev", "st_ino", "st_mode", "st_nlink", "st_size", "st_mtime_ns", "st_ctime_ns"))
+
+
+def _replace_document(target: int, relative: str, data: bytes, expected: bytes | None) -> None:
+    parent, name = open_parent(target, relative)
+    temporary = ".submodule-document-" + secrets.token_hex(16)
+    descriptor = -1
+    try:
+        existing = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        regular_file(existing, MAX_FILE_SIZE)
+        if expected is not None:
+            require(read_file(target, relative) == expected, "destination content changed before publication")
+        require(_file_identity(existing) == _file_identity(os.stat(name, dir_fd=parent, follow_symlinks=False)),
+                "destination changed before publication")
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644, dir_fd=parent)
+        with os.fdopen(descriptor, "wb", closefd=False) as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(descriptor)
+        current = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        require(_file_identity(existing) == _file_identity(current), "destination changed during publication")
+        os.replace(temporary, name, src_dir_fd=parent, dst_dir_fd=parent)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+        try:
+            os.unlink(temporary, dir_fd=parent)
+        except FileNotFoundError:
+            pass
+        os.close(parent)
+
+
+def _publish_documents(repo_root: Path, documents: dict[str, bytes],
+                       expected: dict[str, bytes] | None = None) -> None:
+    require(set(documents) in (set(PATHS), set(DESIGN_PATHS)), "unregistered document set")
     target = open_directory(repo_root)
     try:
-        # Admit all existing destinations before changing any of them.
-        for relative in PATHS:
-            read_file(target, relative)
+        for relative in documents:
+            current = read_file(target, relative)
+            if expected is not None:
+                require(current == expected[relative], "destination content changed before publication")
         for relative, data in documents.items():
-            parent, name = open_parent(target, relative)
-            temporary = ".submodule-document-" + secrets.token_hex(16)
-            descriptor = -1
-            try:
-                existing = os.stat(name, dir_fd=parent, follow_symlinks=False)
-                regular_file(existing, MAX_FILE_SIZE)
-                descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644, dir_fd=parent)
-                with os.fdopen(descriptor, "wb", closefd=False) as stream:
-                    stream.write(data)
-                    stream.flush()
-                    os.fsync(descriptor)
-                current = os.stat(name, dir_fd=parent, follow_symlinks=False)
-                require((existing.st_dev, existing.st_ino, existing.st_mode, existing.st_nlink, existing.st_size, existing.st_mtime_ns, existing.st_ctime_ns)
-                        == (current.st_dev, current.st_ino, current.st_mode, current.st_nlink, current.st_size, current.st_mtime_ns, current.st_ctime_ns), "destination changed during publication")
-                os.replace(temporary, name, src_dir_fd=parent, dst_dir_fd=parent)
-            finally:
-                if descriptor >= 0:
-                    os.close(descriptor)
-                try:
-                    os.unlink(temporary, dir_fd=parent)
-                except FileNotFoundError:
-                    pass
-                os.close(parent)
+            _replace_document(target, relative, data, None if expected is None else expected[relative])
     finally:
         os.close(target)
+
+
+def apply(artifact_root: Path, repo_root: Path, parent_sha: str, candidate_sha: str, run_id: str) -> None:
+    documents = admitted_documents(artifact_root, parent_sha, candidate_sha, run_id)
+    _publish_documents(repo_root, documents)
+
+
+def _route_row(line: str) -> tuple[str, str] | None:
+    if not line.startswith("|"):
+        return None
+    cells = line.split("|", 3)
+    if len(cells) != 4:
+        return None
+    route = cells[2].strip()
+    tick = chr(96)
+    if len(route) < 3 or not route.startswith(tick) or not route.endswith(tick):
+        return None
+    value = route[1:-1]
+    if tick in value:
+        return None
+    return cells[1].strip(), value
+
+
+def project_route_rows(data: bytes) -> bytes:
+    require(len(data) <= DESIGN_LIMIT, "design document size limit exceeded")
+    lines = data.decode("utf-8").splitlines(keepends=True)
+    parsed = [_route_row(line) for line in lines]
+    rows = [row for row in parsed if row is not None]
+    routes = dict(rows)
+    require(len(routes) == len(rows), "duplicate selected-route row")
+    require(routes in (NATIVE_ROUTES, NATIVE_ROUTES | RETIRED_ROUTES),
+            "unrecognized selected-route contract")
+    return "".join(line for line, row in zip(lines, parsed, strict=True)
+                   if row is None or row[0] not in RETIRED_ROUTES).encode("utf-8")
+
+
+def _parent_design_blob(repo_root: Path, parent_sha: str, relative: str) -> bytes:
+    if SHA1.fullmatch(parent_sha) is None or relative not in DESIGN_PATHS:
+        raise ValueError("unregistered Parent design reference")
+    reference = parent_sha + ":" + relative
+    metadata = subprocess.check_output(
+        ["git", "ls-tree", parent_sha, "--", relative], cwd=repo_root,
+        stderr=subprocess.DEVNULL).decode("ascii").split()
+    require(len(metadata) == 4 and metadata[0:2] == ["100644", "blob"]
+            and metadata[3] == relative, "invalid committed design document mode")
+    size = subprocess.check_output(
+        ["git", "cat-file", "-s", reference], cwd=repo_root,
+        stderr=subprocess.DEVNULL).strip()
+    require(size.isdigit() and int(size) <= DESIGN_LIMIT, "design document size limit exceeded")
+    return subprocess.check_output(
+        ["git", "show", reference], cwd=repo_root, stderr=subprocess.DEVNULL)
+
+
+def project_common_routes(repo_root: Path, parent_sha: str) -> None:
+    require(SHA1.fullmatch(parent_sha) is not None, "invalid Parent revision")
+    target = open_directory(repo_root)
+    try:
+        actual_root = subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"], cwd=repo_root,
+            stderr=subprocess.DEVNULL).decode("utf-8").rstrip("\n")
+        require(actual_root == os.fspath(repo_root), "Parent root must be the exact repository root")
+        current = {relative: read_file(target, relative, DESIGN_LIMIT) for relative in DESIGN_PATHS}
+        baseline = {relative: _parent_design_blob(repo_root, parent_sha, relative) for relative in DESIGN_PATHS}
+        projected = {relative: project_route_rows(data) for relative, data in baseline.items()}
+        for relative in DESIGN_PATHS:
+            require(current[relative] in (baseline[relative], projected[relative]),
+                    "design document differs from the committed projection")
+    finally:
+        os.close(target)
+    if projected != current:
+        _publish_documents(repo_root, projected, current)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -298,13 +393,18 @@ def main(argv: list[str] | None = None) -> int:
         subparser.add_argument("--candidate-sha", required=True)
         subparser.add_argument("--run-id", required=True)
         subparser.add_argument("--projection-root" if command == "seal" else "--repo-root", type=Path, required=True)
+    routes = commands.add_parser("project-common-routes")
+    routes.add_argument("--repo-root", type=Path, required=True)
+    routes.add_argument("--parent-sha", required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == "seal":
+        if args.command == "project-common-routes":
+            project_common_routes(args.repo_root, args.parent_sha)
+        elif args.command == "seal":
             seal(args.projection_root, args.artifact_root, args.parent_sha, args.candidate_sha, args.run_id)
         else:
             apply(args.artifact_root, args.repo_root, args.parent_sha, args.candidate_sha, args.run_id)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"submodule document projection: FAIL: {error}", file=sys.stderr)
         return 1
     print(f"submodule document projection: {args.command} PASS")
