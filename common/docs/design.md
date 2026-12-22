@@ -53,8 +53,6 @@ source contract, build, or documentation check is not runtime evidence.
 | Apache | `native-httpd-module` | No selected compatibility route |
 | NGINX | `native-nginx-http-module` | No selected compatibility route |
 | HAProxy | `native-htx-filter` | `spoe-spop-agent` is `compatibility_only` |
-| Envoy | `ext_proc` | `ext_authz` is `compatibility_only` |
-| Traefik | `native-traefik-middleware` | `forwardAuth` is `compatibility_only` |
 | lighttpd | `patched-native-lighttpd` | canonical Stock logical route is `stock-lighttpd-sidecar`; native `stock-lighttpd` is an explicit P1/P3 `compatibility_only` translation |
 
 `compatibility_only` is a promotion/evidence designation, not an exemption from

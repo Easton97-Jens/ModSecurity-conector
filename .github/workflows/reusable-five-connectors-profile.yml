@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@412e200b6950bdaa5b79e75a641415056f138f17
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@c8a56db5ead33bf7e00fdef61e46c768286ab8b9
         with:
-          framework-revision: 412e200b6950bdaa5b79e75a641415056f138f17
+          framework-revision: c8a56db5ead33bf7e00fdef61e46c768286ab8b9
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -67,9 +67,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@412e200b6950bdaa5b79e75a641415056f138f17
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@c8a56db5ead33bf7e00fdef61e46c768286ab8b9
         with:
-          framework-revision: 412e200b6950bdaa5b79e75a641415056f138f17
+          framework-revision: c8a56db5ead33bf7e00fdef61e46c768286ab8b9
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -93,6 +93,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@412e200b6950bdaa5b79e75a641415056f138f17
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@c8a56db5ead33bf7e00fdef61e46c768286ab8b9
         with:
-          framework-revision: 412e200b6950bdaa5b79e75a641415056f138f17
+          framework-revision: c8a56db5ead33bf7e00fdef61e46c768286ab8b9

@@ -22,9 +22,9 @@ Dies ist die vollständige aktuelle `key=value`-Parseroberfläche von `common/ru
 | [`phase4_mode`](#phase4-mode) | Common Runtime | Aufzählung | nein | off | Common-Runtime-key=value-Datei | Speichert die späte P4-Policy. Common allein besitzt keine Host-Abbruchprimitive. |
 | [`request_body_mode`](#request-body-mode) | Common Runtime | Aufzählung | nein | buffered | Common-Runtime-key=value-Datei | Wählt den Common-Modus zur Request-Body-Verarbeitung; ein bestimmter Host unterstützt möglicherweise nur eine Teilmenge. |
 | [`response_body_mode`](#response-body-mode) | Common Runtime | Aufzählung | nein | none | Common-Runtime-key=value-Datei | Wählt den Common-Modus zur Response-Body-Verarbeitung; ein bestimmter Host unterstützt möglicherweise nur eine Teilmenge. |
-| [`response_companion_pending_limit`](#response-companion-pending-limit) | Common Runtime | positive dezimale Anzahl | nein | 64 | Common-Runtime-key=value-Datei | Begrenzt nicht abgeholte Response-Companion-Übergaben der Dienste Envoy ext_authz und Traefik ForwardAuth. |
-| [`response_companion_total_limit`](#response-companion-total-limit) | Common Runtime | positive dezimale Anzahl | nein | 128 | Common-Runtime-key=value-Datei | Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der Dienste Envoy ext_authz und Traefik ForwardAuth. |
-| [`response_companion_ttl`](#response-companion-ttl) | Common Runtime | positive dezimale Millisekundenanzahl | nein | 30000 | Common-Runtime-key=value-Datei | Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der Dienste Envoy ext_authz und Traefik ForwardAuth abholbar bleibt. |
+| [`response_companion_pending_limit`](#response-companion-pending-limit) | Common Runtime | positive dezimale Anzahl | nein | 64 | Common-Runtime-key=value-Datei | Begrenzt nicht abgeholte Response-Companion-Übergaben der gemeinsamen C-HTTP-Autorisierungsdienste. |
+| [`response_companion_total_limit`](#response-companion-total-limit) | Common Runtime | positive dezimale Anzahl | nein | 128 | Common-Runtime-key=value-Datei | Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der gemeinsamen C-HTTP-Autorisierungsdienste. |
+| [`response_companion_ttl`](#response-companion-ttl) | Common Runtime | positive dezimale Millisekundenanzahl | nein | 30000 | Common-Runtime-key=value-Datei | Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der gemeinsamen C-HTTP-Autorisierungsdienste abholbar bleibt. |
 | [`rules_file`](#rules-file) | Common Runtime | Pfad | nein | none | Common-Runtime-key=value-Datei | Lädt Regeln aus einer lokalen Datei. |
 | [`rules_inline`](#rules-inline) | Common Runtime | Zeichenkette | nein | none | Common-Runtime-key=value-Datei | Fügt eine Inline-Regelkonfiguration hinzu. |
 | [`rules_remote_key`](#rules-remote-key) | Common Runtime | registrierte, aber stets abgewiesene Runtime-Einstellung | nein | kein verwendbarer Wert | Common-Runtime-key=value-Datei | Policy A weist Remote-Rule-Konfiguration ab, bevor ein Regellader- oder Netzwerkvorgang stattfindet. |
@@ -810,7 +810,7 @@ Limits begrenzen den Ressourcenverbrauch. Wählt den Common-Modus zur Response-B
 
 ### Kurzbeschreibung
 
-Begrenzt nicht abgeholte Response-Companion-Übergaben der Dienste Envoy ext_authz und Traefik ForwardAuth.
+Begrenzt nicht abgeholte Response-Companion-Übergaben der gemeinsamen C-HTTP-Autorisierungsdienste.
 
 ### Syntax
 
@@ -844,7 +844,7 @@ Zusammenführung: Wenn ein Host msconnector_config verwendet, überschreiben Ska
 
 P1–P4-Relevanz: Gilt zwischen der P1/P2-Autorisierungsentscheidung und dem P3/P4-Response-Companion, der die Transaktion abholt.
 
-Begrenzt nicht abgeholte Response-Companion-Übergaben der Dienste Envoy ext_authz und Traefik ForwardAuth.
+Begrenzt nicht abgeholte Response-Companion-Übergaben der gemeinsamen C-HTTP-Autorisierungsdienste.
 
 ### Validierung und Fehler
 
@@ -865,7 +865,7 @@ Die harte Obergrenze von 1024 begrenzt den Registry-Speicher; eine Übergabe jen
 
 ### Kurzbeschreibung
 
-Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der Dienste Envoy ext_authz und Traefik ForwardAuth.
+Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der gemeinsamen C-HTTP-Autorisierungsdienste.
 
 ### Syntax
 
@@ -899,7 +899,7 @@ Zusammenführung: Wenn ein Host msconnector_config verwendet, überschreiben Ska
 
 P1–P4-Relevanz: Gilt zwischen der P1/P2-Autorisierungsentscheidung und dem P3/P4-Response-Companion, der die Transaktion abholt.
 
-Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der Dienste Envoy ext_authz und Traefik ForwardAuth.
+Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der gemeinsamen C-HTTP-Autorisierungsdienste.
 
 ### Validierung und Fehler
 
@@ -920,7 +920,7 @@ Die harte Obergrenze von 1024 begrenzt den Registry-Speicher; eine Übergabe jen
 
 ### Kurzbeschreibung
 
-Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der Dienste Envoy ext_authz und Traefik ForwardAuth abholbar bleibt.
+Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der gemeinsamen C-HTTP-Autorisierungsdienste abholbar bleibt.
 
 ### Syntax
 
@@ -954,7 +954,7 @@ Zusammenführung: Wenn ein Host msconnector_config verwendet, überschreiben Ska
 
 P1–P4-Relevanz: Gilt zwischen der P1/P2-Autorisierungsentscheidung und dem P3/P4-Response-Companion, der die Transaktion abholt.
 
-Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der Dienste Envoy ext_authz und Traefik ForwardAuth abholbar bleibt.
+Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der gemeinsamen C-HTTP-Autorisierungsdienste abholbar bleibt.
 
 ### Validierung und Fehler
 
