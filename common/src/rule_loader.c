@@ -5,6 +5,13 @@
 
 static int empty(const char *value) { return value == 0 || value[0] == '\0'; }
 static int fail_error(msconnector_error *error, msconnector_error_code code, const char *message) { msconnector_error_set(error, code, message, "rule_loader"); return 0; }
+static void set_backend_failure(msconnector_error *error) {
+    if (error != NULL && error->code == MSCONNECTOR_ERROR_NONE) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_RULE_LOAD_FAILED,
+            msconnector_error_default_message(MSCONNECTOR_ERROR_RULE_LOAD_FAILED),
+            "rule_loader");
+    }
+}
 void msconnector_rule_loader_init(msconnector_rule_loader *loader, void *rules_set, const msconnector_rule_loader_backend *backend) {
     if (loader == 0) { return; }
     loader->rules_set = rules_set; msconnector_rule_load_stats_init(&loader->stats);
@@ -14,14 +21,22 @@ int msconnector_rule_loader_add_inline(msconnector_rule_loader *loader, const ch
     if (loader == 0) { return fail_error(error, MSCONNECTOR_ERROR_INTERNAL, "rule loader is required"); }
     if (empty(rules)) { return fail_error(error, MSCONNECTOR_ERROR_INVALID_CONFIG, "inline rules are required"); }
     if (loader->backend.add_inline == 0) { return fail_error(error, MSCONNECTOR_ERROR_UNSUPPORTED_CAPABILITY, "inline rule loading is unsupported"); }
-    if (!loader->backend.add_inline(loader->backend.userdata, loader->rules_set, rules, error)) { return 0; }
+    msconnector_error_init(error);
+    if (!loader->backend.add_inline(loader->backend.userdata, loader->rules_set, rules, error)) {
+        set_backend_failure(error);
+        return 0;
+    }
     msconnector_rule_load_stats_add_inline(&loader->stats, 1); return 1;
 }
 int msconnector_rule_loader_add_file(msconnector_rule_loader *loader, const char *path, msconnector_error *error) {
     if (loader == 0) { return fail_error(error, MSCONNECTOR_ERROR_INTERNAL, "rule loader is required"); }
     if (empty(path) || msconnector_path_has_parent_reference(path)) { return fail_error(error, MSCONNECTOR_ERROR_INVALID_CONFIG, "valid rule file path is required"); }
     if (loader->backend.add_file == 0) { return fail_error(error, MSCONNECTOR_ERROR_UNSUPPORTED_CAPABILITY, "file rule loading is unsupported"); }
-    if (!loader->backend.add_file(loader->backend.userdata, loader->rules_set, path, error)) { return 0; }
+    msconnector_error_init(error);
+    if (!loader->backend.add_file(loader->backend.userdata, loader->rules_set, path, error)) {
+        set_backend_failure(error);
+        return 0;
+    }
     msconnector_rule_load_stats_add_file(&loader->stats, 1); return 1;
 }
 int msconnector_rule_loader_add_remote(const msconnector_rule_loader *loader, const char *key, const char *url, msconnector_error *error) {
