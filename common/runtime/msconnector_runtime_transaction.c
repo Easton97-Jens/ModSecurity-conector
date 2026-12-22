@@ -98,11 +98,6 @@ int handle_decision(
     *terminal = 1;
     return 1;
 }
-static int abort_transaction_begin(
-    msconnector_runtime_transaction **transaction) {
-    msconnector_runtime_transaction_destroy(transaction);
-    return 0;
-}
 static void set_invalid_request_decision(
     const msconnector_runtime *runtime,
     msconnector_decision *decision,
@@ -386,7 +381,16 @@ static int transaction_begin_internal(
     }
     *out = transaction;
     if (!begin_native_transaction(transaction, request, decision, error)) {
-        return abort_transaction_begin(out);
+        msconnector_error_code code = error != NULL &&
+            error->code != MSCONNECTOR_ERROR_NONE ? error->code :
+            MSCONNECTOR_ERROR_INTERNAL;
+
+        /* Discard decision text borrowed from the native transaction. */
+        msconnector_decision_set_error(decision,
+            msconnector_runtime_error_http_status(runtime, code),
+            "transaction begin failed");
+        msconnector_runtime_transaction_destroy(out);
+        return 0;
     }
     return 1;
 }

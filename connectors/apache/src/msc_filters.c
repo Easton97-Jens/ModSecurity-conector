@@ -799,7 +799,14 @@ static msconnector_error_code apache_log_intervention_event(msc_t *msr, request_
     event.decision.reason = input->reason;
     apache_intervention_set_http(&event, msr, r, input);
     event.request.method = r->method;
-    event.request.uri = r->unparsed_uri;
+    if (input->phase == MSCONNECTOR_PHASE_REQUEST_HEADERS &&
+        msr->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL &&
+        event.http.http_status == HTTP_REQUEST_URI_TOO_LARGE) {
+        /* Keep the protocol error event within the URI serialization bound. */
+        event.flags.truncated = 1;
+    } else {
+        event.request.uri = r->unparsed_uri;
+    }
     event.body.content_type = apache_intervention_content_type(r, input->phase);
     event.body.bytes_seen = apache_intervention_body_bytes_seen(msr,
         input->phase);
