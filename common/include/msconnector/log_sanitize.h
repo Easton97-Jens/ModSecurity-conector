@@ -11,11 +11,11 @@ static inline size_t msconnector_log_utf8_length(const unsigned char *src, size_
     const unsigned char lead = src[0];
     unsigned char low = 0x80U;
     unsigned char high = 0xBFU;
-    size_t length;
+    size_t length = 2U;
 
     if (lead < 0x80U) { return 1U; }
     if (lead < 0xC2U || lead > 0xF4U) { return 0U; }
-    length = lead < 0xE0U ? 2U : lead < 0xF0U ? 3U : 4U;
+    if (lead >= 0xE0U) { length = lead < 0xF0U ? 3U : 4U; }
     if (length > remaining) { return 0U; }
     if (lead == 0xE0U) { low = 0xA0U; }
     if (lead == 0xEDU) { high = 0x9FU; }
@@ -49,10 +49,12 @@ static inline int msconnector_log_character_is_unsafe(const unsigned char *src, 
  * so the result is as long as the input. Returns the untruncated length. */
 static inline size_t msconnector_log_copy_text(const char *src, size_t src_size, char *dst, size_t dst_size, int *truncated)
 {
-    const size_t kept = src == 0 || dst == 0 || dst_size == 0U ? 0U
-        : src_size < dst_size ? src_size : dst_size - 1U;
+    size_t kept = 0U;
     size_t index = 0U;
 
+    if (src != 0 && dst != 0 && dst_size > 0U) {
+        kept = src_size < dst_size ? src_size : dst_size - 1U;
+    }
     if (truncated != 0) { *truncated = 0; }
     if (dst != 0 && dst_size > 0U) { dst[kept] = '\0'; }
     if (src == 0) { return 0U; }

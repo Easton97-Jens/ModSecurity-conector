@@ -84,10 +84,10 @@ int msconnector_modsecurity_engine_create_rules(msconnector_modsecurity_engine *
 void msconnector_modsecurity_engine_destroy_rules(msconnector_modsecurity_engine *engine);
 /* Number of transactions between a successful init and their cleanup. */
 unsigned long msconnector_modsecurity_engine_live_transactions(
-    msconnector_modsecurity_engine *engine);
+    const msconnector_modsecurity_engine *engine);
 /* True once cleanup has released everything. No transaction accesses the
  * engine any more, so its owner may free the structure. */
-int msconnector_modsecurity_engine_is_closed(msconnector_modsecurity_engine *engine);
+int msconnector_modsecurity_engine_is_closed(const msconnector_modsecurity_engine *engine);
 int msconnector_modsecurity_transaction_init(msconnector_modsecurity_transaction *tx, msconnector_modsecurity_engine *engine, const char *transaction_id, msconnector_error *error);
 void msconnector_modsecurity_transaction_bind_contract(
     msconnector_modsecurity_transaction *tx,

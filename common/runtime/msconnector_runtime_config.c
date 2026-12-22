@@ -471,10 +471,14 @@ static int parse_runtime_config_line(
  * without notice. Read the line byte by byte and report the NUL instead. */
 static int read_config_line(FILE *file, char *line, size_t line_size, int *has_nul) {
     size_t length = 0U;
-    int value = 0;
 
     *has_nul = 0;
-    while (length + 1U < line_size && (value = getc(file)) != EOF) {
+    while (length + 1U < line_size) {
+        const int value = getc(file);
+
+        if (value == EOF) {
+            break;
+        }
         if (value == 0) {
             *has_nul = 1;
         }

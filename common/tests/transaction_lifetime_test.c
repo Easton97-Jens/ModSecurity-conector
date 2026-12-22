@@ -34,13 +34,13 @@ typedef struct engine_probe {
 } engine_probe;
 
 static int probe_init(void *userdata, msconnector_error *error) {
-    (void)error;
+    msconnector_error_init(error);
     ++((engine_probe *)userdata)->inits;
     return 1;
 }
 static void probe_cleanup(void *userdata) { ++((engine_probe *)userdata)->cleanups; }
 static void *probe_create_rules(void *userdata, msconnector_error *error) {
-    (void)error;
+    msconnector_error_init(error);
     ++((engine_probe *)userdata)->rules_created;
     return userdata;
 }
@@ -52,7 +52,7 @@ static void *probe_new_transaction(void *userdata, void *rules, const char *id,
     msconnector_error *error) {
     (void)rules;
     (void)id;
-    (void)error;
+    msconnector_error_init(error);
     return userdata;
 }
 static void probe_free_transaction(void *userdata, void *transaction) {
@@ -70,13 +70,13 @@ static int probe_response(void *userdata, void *transaction,
     (void)userdata;
     (void)transaction;
     (void)response;
-    (void)decision;
-    (void)error;
+    msconnector_decision_init(decision);
+    msconnector_error_init(error);
     return 1;
 }
 static int probe_logging(void *userdata, void *transaction, msconnector_error *error) {
     (void)transaction;
-    (void)error;
+    msconnector_error_init(error);
     ++((engine_probe *)userdata)->logged;
     return 1;
 }

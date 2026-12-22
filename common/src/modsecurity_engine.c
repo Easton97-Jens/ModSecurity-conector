@@ -280,12 +280,12 @@ void msconnector_modsecurity_engine_init(
 }
 
 unsigned long msconnector_modsecurity_engine_live_transactions(
-    msconnector_modsecurity_engine *engine)
+    const msconnector_modsecurity_engine *engine)
 {
     return engine == 0 ? 0UL : atomic_load(&engine->usage) / ENGINE_ONE_TRANSACTION;
 }
 
-int msconnector_modsecurity_engine_is_closed(msconnector_modsecurity_engine *engine)
+int msconnector_modsecurity_engine_is_closed(const msconnector_modsecurity_engine *engine)
 {
     return engine != 0 && (atomic_load(&engine->usage) & ENGINE_CLOSED) != 0UL;
 }
