@@ -361,5 +361,201 @@ class CommonDesignProjectionTests(unittest.TestCase):
                 TOOL.project_common_document(relative, data)
 
 
+class PublisherRawDiffTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        workflow = TOOL_PATH.parents[2] / ".github/workflows/update-submodules.yml"
+        lines = workflow.read_text(encoding="utf-8").splitlines()
+        starts = [
+            i
+            for i, line in enumerate(lines)
+            if line.strip() == "require_expected_update_raw() {"
+        ]
+        if len(starts) != 1:
+            raise AssertionError("expected exactly one actual publisher raw-diff guard")
+        start = starts[0]
+        indent = lines[start][: -len(lines[start].lstrip())]
+        end = next(i for i in range(start + 1, len(lines)) if lines[i] == indent + "}")
+        function = "\n".join(line[len(indent) :] for line in lines[start : end + 1])
+        cls.directory = tempfile.TemporaryDirectory(
+            prefix="publisher-raw-guard-", dir=os.environ["RUNNER_TEMP"]
+        )
+        cls.addClassCleanup(cls.directory.cleanup)
+        cls.script = Path(cls.directory.name).resolve() / "guard.sh"
+        cls.script.write_text(
+            function + '\nrequire_expected_update_raw "$TEST_RAW"\n', encoding="utf-8"
+        )
+
+    @staticmethod
+    def record(
+        path: str,
+        *,
+        old_mode: str = "100644",
+        new_mode: str = "100644",
+        status: str = "M",
+    ) -> str:
+        return f":{old_mode} {new_mode} {'a' * 40} {'b' * 40} {status}\t{path}"
+
+    def gitlink(self) -> str:
+        return self.record(
+            "modules/ModSecurity-test-Framework", old_mode="160000", new_mode="160000"
+        )
+
+    def run_guard(self, records: list[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", "-e", "-u", "-o", "pipefail", str(self.script)],
+            env={
+                **os.environ,
+                "SUBMODULE_PATH": "modules/ModSecurity-test-Framework",
+                "TEST_RAW": "\n".join(records),
+                "BASH_ENV": "/dev/null",
+            },
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+
+    def test_complete_common_document_transition_is_admitted(self) -> None:
+        paths = (
+            *TOOL.COMMON_PATHS,
+            *TOOL.PATHS,
+            ".github/workflows/test-nginx.yml",
+            "ci/tooling/project-versions.lock.json",
+        )
+        result = self.run_guard([self.gitlink(), *(self.record(p) for p in paths)])
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_each_registered_document_and_gitlink_only_transition_is_admitted(
+        self,
+    ) -> None:
+        self.assertEqual(self.run_guard([self.gitlink()]).returncode, 0)
+        for path in (*TOOL.COMMON_PATHS, *TOOL.PATHS):
+            with self.subTest(path=path):
+                result = self.run_guard([self.gitlink(), self.record(path)])
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_registered_documents_reject_executable_symlink_and_mode_changes(
+        self,
+    ) -> None:
+        for path in (*TOOL.COMMON_PATHS, *TOOL.PATHS):
+            for old, new in (
+                ("100755", "100755"),
+                ("120000", "120000"),
+                ("100644", "100755"),
+                ("100755", "100644"),
+            ):
+                with self.subTest(path=path, old=old, new=new):
+                    result = self.run_guard(
+                        [self.gitlink(), self.record(path, old_mode=old, new_mode=new)]
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+
+    def test_registered_documents_reject_add_delete_type_and_rename_status(
+        self,
+    ) -> None:
+        for path in (*TOOL.COMMON_PATHS, *TOOL.PATHS):
+            for status in ("A", "D", "T", "R100"):
+                with self.subTest(path=path, status=status):
+                    result = self.run_guard(
+                        [self.gitlink(), self.record(path, status=status)]
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+
+    def test_unknown_paths_and_the_updater_itself_are_rejected(self) -> None:
+        for path in (
+            "common/docs/other.md",
+            "examples/common/other.md",
+            "common/docs/design.md.extra",
+            "ci/tools/unregistered.py",
+            ".github/workflows/update-submodules.yml",
+        ):
+            with self.subTest(path=path):
+                result = self.run_guard([self.gitlink(), self.record(path)])
+                self.assertNotEqual(result.returncode, 0)
+
+    def test_missing_duplicate_and_foreign_gitlinks_are_rejected(self) -> None:
+        document = self.record(TOOL.COMMON_PATHS[0])
+        foreign = self.record(
+            "modules/unregistered", old_mode="160000", new_mode="160000"
+        )
+        for records in (
+            [document],
+            [self.gitlink(), self.gitlink(), document],
+            [self.gitlink(), foreign, document],
+        ):
+            with self.subTest(records=records):
+                self.assertNotEqual(self.run_guard(records).returncode, 0)
+
+    def test_actual_staged_and_committed_git_raw_records_are_admitted(self) -> None:
+        with tempfile.TemporaryDirectory(
+            prefix="publisher-raw-git-", dir=os.environ["RUNNER_TEMP"]
+        ) as temporary:
+            root = Path(temporary).resolve()
+
+            def git(*args: str) -> str:
+                return subprocess.check_output(
+                    ["git", *args], cwd=root, stderr=subprocess.DEVNULL, text=True
+                ).strip()
+
+            def commit(message: str) -> str:
+                git(
+                    "-c",
+                    "user.name=Publisher test",
+                    "-c",
+                    "user.email=publisher@example.invalid",
+                    "commit",
+                    "-qm",
+                    message,
+                )
+                return git("rev-parse", "HEAD")
+
+            paths = (
+                *TOOL.COMMON_PATHS,
+                *TOOL.PATHS,
+                ".github/workflows/test-nginx.yml",
+                "ci/tooling/project-versions.lock.json",
+            )
+            git("init", "-q")
+            for relative in paths:
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("before\n", encoding="utf-8")
+            git("add", "--", *paths)
+            git(
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                "160000," + "a" * 40 + ",modules/ModSecurity-test-Framework",
+            )
+            base = commit("baseline")
+            for relative in paths:
+                (root / relative).write_text("after\n", encoding="utf-8")
+            git("add", "--", *paths)
+            git(
+                "update-index",
+                "--cacheinfo",
+                "160000," + "b" * 40 + ",modules/ModSecurity-test-Framework",
+            )
+            staged = git(
+                "diff", "--cached", "--raw", "--no-abbrev", "--no-renames", base
+            )
+            result = self.run_guard(staged.splitlines())
+            self.assertEqual(result.returncode, 0, result.stderr)
+            current = commit("verified transition")
+            historical = git(
+                "diff-tree",
+                "--no-commit-id",
+                "--raw",
+                "--no-abbrev",
+                "--no-renames",
+                "-r",
+                base,
+                current,
+            )
+            result = self.run_guard(historical.splitlines())
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
