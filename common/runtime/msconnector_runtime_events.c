@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Common runtime module: event metadata and the JSONL decision, terminal and cleanup events. */
 #include "msconnector_runtime_internal.h"
+#include "msconnector/json_escape.h"
 
 static int utc_calendar_time(time_t now, struct tm *utc) {
     if (utc == NULL) {
@@ -26,71 +27,50 @@ static void timestamp_now(char *buffer, size_t size) {
     }
     (void)strftime(buffer, size, "%Y-%m-%dT%H:%M:%SZ", &utc);
 }
-static size_t event_escape_size(unsigned char value) {
-    if (value == '"' || value == '\\' || value == '\n' ||
-        value == '\r' || value == '\t') {
-        return 2U;
-    }
-    return value < 0x20U ? 6U : 1U;
-}
 /*
  * The common event serializer has fixed-size escaped metadata fields. Bound
  * dynamic request metadata before hashing so the integrity hash describes
  * exactly the value that is written, and preserve any shortening through the
  * event's truncated flag.
  */
-static int copy_event_metadata(
-    const char *source,
-    char *destination,
-    size_t destination_size) {
-    size_t source_index = 0U;
-    size_t destination_index = 0U;
-    size_t escaped_size = 0U;
-    if (destination == NULL || destination_size == 0U) {
-        return source != NULL && source[0] != '\0';
-    }
-    destination[0] = '\0';
-    if (source == NULL) {
-        return 0;
-    }
-    while (source[source_index] != '\0') {
-        size_t next_size = event_escape_size((unsigned char)source[source_index]);
-        if (destination_index + 1U >= destination_size ||
-            next_size > destination_size - 1U - escaped_size) {
-            break;
-        }
-        destination[destination_index++] = source[source_index++];
-        escaped_size += next_size;
-    }
-    destination[destination_index] = '\0';
-    return source[source_index] != '\0';
-}
 static int copy_event_metadata_slice(
     const char *source,
     size_t source_size,
     char *destination,
     size_t destination_size) {
-    size_t source_index = 0U;
-    size_t destination_index = 0U;
-    size_t escaped_size = 0U;
+    size_t text_size = 0U;
+    size_t kept;
     if (destination == NULL || destination_size == 0U) {
         return source != NULL && source_size > 0U;
     }
     destination[0] = '\0';
-    if (source == NULL || source_size == 0U) {
+    if (source == NULL) {
         return 0;
     }
-    while (source_index < source_size && source[source_index] != '\0') {
-        size_t next_size = event_escape_size((unsigned char)source[source_index]);
-        if (destination_index + 1U >= destination_size ||
-            next_size > destination_size - 1U - escaped_size) {
-            break;
-        }
-        destination[destination_index++] = source[source_index++];
-        escaped_size += next_size;
+    while (text_size < source_size && source[text_size] != '\0') {
+        ++text_size;
     }
-    destination[destination_index] = '\0';
-    return source_index != source_size;
+    kept = msconnector_json_escaped_prefix_n(source, text_size,
+        destination_size - 1U);
+    memcpy(destination, source, kept);
+    destination[kept] = '\0';
+    return kept != source_size;
+}
+static int copy_event_metadata(
+    const char *source,
+    char *destination,
+    size_t destination_size) {
+    return copy_event_metadata_slice(source,
+        source == NULL ? 0U : strlen(source), destination, destination_size);
+}
+static int copy_event_uri(
+    const char *source,
+    char *destination,
+    size_t destination_size) {
+    int truncated = 0;
+    (void)msconnector_event_uri_bound(source, destination, destination_size,
+        &truncated);
+    return truncated;
 }
 void record_request_event_metadata(
     msconnector_runtime_transaction *transaction,
@@ -101,7 +81,7 @@ void record_request_event_metadata(
     transaction->metadata.truncated |= copy_event_metadata(
         request->method, transaction->metadata.request_method,
         sizeof(transaction->metadata.request_method));
-    transaction->metadata.truncated |= copy_event_metadata(request->uri,
+    transaction->metadata.truncated |= copy_event_uri(request->uri,
         transaction->metadata.request_uri,
         sizeof(transaction->metadata.request_uri));
     transaction->metadata.truncated |= copy_event_metadata(

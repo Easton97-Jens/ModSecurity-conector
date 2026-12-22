@@ -25,6 +25,7 @@ typedef struct msconnector_request_mapper_contract {
     msconnector_mapper_requirement server_endpoint;
     msconnector_mapper_requirement headers;
     msconnector_mapper_requirement request_body;
+    /* Largest accepted header count. 0 accepts no headers. */
     size_t max_header_count;
 } msconnector_request_mapper_contract;
 
