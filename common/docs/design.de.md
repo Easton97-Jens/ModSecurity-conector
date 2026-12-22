@@ -57,8 +57,6 @@ Runtime-Evidence.
 | Apache | `native-httpd-module` | Keine ausgewählte Kompatibilitätsroute |
 | NGINX | `native-nginx-http-module` | Keine ausgewählte Kompatibilitätsroute |
 | HAProxy | `native-htx-filter` | `spoe-spop-agent` ist `compatibility_only` |
-| Envoy | `ext_proc` | `ext_authz` ist `compatibility_only` |
-| Traefik | `native-traefik-middleware` | `forwardAuth` ist `compatibility_only` |
 | lighttpd | `patched-native-lighttpd` | kanonische Stock-Route ist `stock-lighttpd-sidecar`; native `stock-lighttpd` ist eine ausdrückliche P1/P3-Übersetzung (`compatibility_only`) |
 
 `compatibility_only` bezeichnet Promotion/Evidence, keine Ausnahme vom
