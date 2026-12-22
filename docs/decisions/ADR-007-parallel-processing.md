@@ -103,3 +103,9 @@ remain open requirements, not existing PASS results.
 
 The local migration plan/progress record and paired architecture/connector
 documentation track the current implementation and remaining validation.
+
+Apache update: the native candidate uses Prefork's separate processes with
+thread-affine Rc/self_cell state. Two actual unprivileged workers, parallel H1
+requests, replacement/drain and cleanup have been observed. Worker/Event remain
+explicit startup rejections. This bounded package is not threaded-MPM, load or
+project-wide multicore acceptance.

@@ -28,7 +28,7 @@ These are interim profile states, not all-protocol or production certification.
 
 | Profile | Interim state | Observed boundary and remaining work |
 | --- | --- | --- |
-| Apache native | STUB | Safe helpers compile; actual module descriptor, APR/hooks/filters and MPM acceptance remain open. |
+| Apache native | PARTIALLY_IMPLEMENTED | Actual descriptor, APR pools/replay/filters and bounded Prefork H1 verified. Directory/Location and Worker/Event remain rejected; full acceptance open. |
 | NGINX native | FUNCTIONALLY_INTEGRATED | Real DSO, configuration, async body, P1-P5/pools/workers and bounded H1 evidence. Complete version/protocol/error/limit/differential/load acceptance remains open. |
 | HAProxy HTX | PARTIALLY_IMPLEMENTED | Mapping compiles; native filter registration/lifecycle remain open. |
 | HAProxy SPOP/SPOE | COMPILED | Rust agent and real-engine contracts exist; full actual HAProxy host parity remains open. |
@@ -53,8 +53,7 @@ These are interim profile states, not all-protocol or production certification.
   processing and loopback admission. Controller/CLI, actual private-binding
   backend, bounded workers and full production service adoption remain open.
 - NGINX: complete the remaining acceptance dimensions in its [crate guide](modsecurity-connectors/nginx/README.md).
-  Keep each source/build ABI tuple separate. Apache is the next major native
-  implementation package; HAProxy HTX and lighttpd native remain independent.
+  Keep each source/build ABI tuple separate. Apache retains remaining directory/MPM acceptance; HAProxy HTX and lighttpd native remain independent.
 - Traefik: evaluate actual Rust WASM host communication/body support, replace
   project Go adapters, and retain the external native engine. Envoy native
   dynamic-module experiments remain separate from its required gRPC profiles.
@@ -69,6 +68,8 @@ These are interim profile states, not all-protocol or production certification.
   num_enum declarations were removed; a listed candidate is not an implemented
   integration. Complete the remaining version/license/MSRV/advisory/API/resource
   evaluations and relevant QA tooling.
+
+Apache: The [crate guide](modsecurity-connectors/apache/README.md) records the native Prefork package and remaining MPM/scope boundaries. The explicit current SDK is httpd 2.4.72 with APR 1.7.6, APR-util 1.6.6, PCRE2 10.50 and Expat 2.11.0. The availability audit covered20 host/SDK entries,217 Rust names,six Python names,15 Go names and33 CI entries. Availability is not qualified upgrade approval; MRTS metadata was unavailable and Sonar was waived.
 
 ## Validation and release criteria
 

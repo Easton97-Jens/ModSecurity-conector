@@ -35,14 +35,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install libModSecurity and native NGINX build prerequisites
+      - name: Install libModSecurity and native host build prerequisites
         run: |
           set -eu
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes \
             build-essential pkg-config libpcre2-dev libyajl-dev libxml2-dev \
             libcurl4-openssl-dev libmaxminddb-dev libfuzzy-dev \
-            libclang-dev libssl-dev zlib1g-dev
+            libclang-dev libssl-dev zlib1g-dev apache2-dev
 
       - name: Build the pinned libModSecurity release
         run: |

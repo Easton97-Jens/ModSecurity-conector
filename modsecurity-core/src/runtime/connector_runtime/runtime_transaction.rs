@@ -1260,9 +1260,10 @@ impl<'r, O: RuntimeOps + 'r> RuntimeTransaction<'r, O> {
         populate_event_response_state(&mut event, &self.progress, metadata, &self.provenance);
         if let Some(action) = host_action {
             event.decision.actual_action = Some(decision_action::name(action.actual_action));
-            if action.visible_http_status != 0 {
-                event.http.visible_http_status = action.visible_http_status;
-            }
+            // A transport-only observation deliberately carries zero. The
+            // prepared response status is not proof that its status line was
+            // visible through the downstream host buffers.
+            event.http.visible_http_status = action.visible_http_status;
             event.http.transport_result = Some(action.transport_result);
             event.flags.connection_aborted = i32::from(action.connection_aborted);
             event.protocol.stream_reset =
@@ -3682,6 +3683,11 @@ mod tests {
                 .count(),
             1
         );
+        let reset = events
+            .iter()
+            .find(|line| field(line, "actual_action") == Some("stream_reset"))
+            .unwrap();
+        assert!(reset.contains("\"visible_http_status\":0"));
         assert_chained(&events);
     }
 

@@ -19,14 +19,14 @@ at `/var/tmp/codex/ModSecurity-conector/worktrees/rust-migration-20261222`, bran
 `codex/rust-migration-20261222`, selected rewrite base
 `27fc0e59ffa14042a0fc8eac0930459797af3252`. Parent delivery is
 [Draft PR #580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580).
-Previous SDK checkpoint was 135c629; current native follow-up continues that PR.
+Published native NGINX checkpoint is6cf4ae2c; its exact-head Rust CI passed. Apache follow-up continues that PR.
 Inspect actual Git/PR heads and the private delivery ledger before resuming.
 
 Framework at modules/ModSecurity-test-Framework is a separate repository,
 branch codex/rust-workspace-support-20261222, base
 `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3`,
 [Draft PR #307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307),
-previous checkpoint b518a9c. Parent gitlink/index and revision pins stay at the
+published checkpoint cdb3fc81; exact-head lint/test-common passed. Parent gitlink/index and revision pins stay at the
 original selected pin; do not stage the dirty submodule or update pins here.
 Use the dedicated Update-submodules workflow after separate Framework promotion.
 MRTS remains uninitialized/read-only. Both branches need target reconciliation
@@ -63,12 +63,19 @@ before integration; a public checkpoint does not grant merge authority.
   complete transport-action metadata remains open. Synchronous budget is
   post-return, not a hard interruption, with legacy timing parity still open.
 - Official ngx0.5.1 plus nginx-sys Git commit
-  1070e741708843c0b1c8fa740df7abf4e0c89e3f uses bindgen0.73.2 for canonical1.31.8
-  layout. Targets are isolated by ABI. Vendored CI host is1.30.4. self_cell1.3.0
+  1070e741708843c0b1c8fa740df7abf4e0c89e3f uses bindgen 0.73.2 for canonical1.31.8
+  layout. Targets are isolated by ABI. Vendored CI host is1.30.4. self_cell 1.3.0
   supplies owner/dependent lifetimes; no manual bitfield offsets are used.
-- Apache retains a clearly documented scaffold. Actual module/hooks/filters/APR
-  and Prefork/Worker/Event integration are the next major native package.
-  HAProxy HTX/lighttpd native and Rust WASM replacement remain open.
+- Apache now has a real security3_module descriptor, APXS-generated bindings,
+  server/vhost policies, private master preparation, Prefork/APR request ownership,
+  body spool/replay and progressive P3/P4 filters. P1 starts in fixups, matching
+  the retained route. Worker/Event and Directory/Location are explicitly refused.
+  Complete Apache acceptance remains open.
+- Separate unchanged official SDK: httpd 2.4.72, APR 1.7.6, APR-util 1.6.6,
+  PCRE2 10.50, Expat 2.11.0; official digests verified before external build (248).
+- Core preserves an explicit zero status in transport-only host outcomes; a
+  prepared response status is not proof of a transmitted status line. Native
+  HAProxy HTX/lighttpd and Rust-WASM replacement remain open.
 - Framework root/legacy discovery, nextest0.9.154 schema2 receipts, exact
   source/inventory/test identities, isolated streams, doctest annotation support
   and process supervision are implemented. The native NGINX CLI is separate
@@ -79,13 +86,14 @@ before integration; a public checkpoint does not grant merge authority.
 
 | Check | Result and boundary |
 | --- | --- |
-| Stable complete make test-rust, strict Clippy | Exit0 (225): 592 engine tests, two compile-fail doctests, five service loader checks, fmt/docs/all-target build/Clippy, 18 mock tests and two negative backend selections. |
-| MSRV1.90 Framework make rust-test | Exit0 (223): 592 unique tests and two doctests, all nine doctest packages inventoried/executed. |
-| MSRV1.90 complete strict all-target Clippy | Exit0 (228). |
+| Stable complete make test-rust, strict Clippy | Exit0 (269): 594 engine tests, two compile-fail doctests, five service loader checks, fmt/docs/all-target build/Clippy, 18 mock tests and two negative backend selections. |
+| MSRV1.90 Framework make rust-test | Exit0 (270): 594 unique tests and two doctests, all nine doctest packages inventoried/executed. |
+| MSRV1.90 complete strict all-target Clippy | Exit0 (266); first invocation264 was blocked by the separate buildroot's read-only sandbox. |
 | Current native Runtime tests | Eleven passed (229), including shared/weak ownership and trusted P1-P5/Safe observation. |
 | Current direct C/Rust Runtime differential | Five cases equal, same SDK3.0.19 and retained exact C revision (230). This does not qualify every profile/error. |
 | Native NGINX1.28.3/1.30.4/1.31.8 | 27 H1 cases each (226/224/227), 123 event hashes/links and26 cleanups per run, actual worker identities/reload and clean teardown. Bounded H1 only. |
-| Framework regressions | 42 focused cases (222), six existing Common/lighttpd event cases (221), standalone CI receipt/native guards (231), all exit0. |
+| Native Apache2.4.72 Prefork H1 | 28 HTTP cases,131 events/27 cleanups, six explicit configuration rejections (268); two unprivileged initial/reloaded workers, actual module/engine mappings, legacy IfModule identity and clean teardown. |
+| Framework regressions | 41 current unique focused cases (265); 42 historical focused cases (222), six existing Common/lighttpd event cases (221), standalone CI receipt/native guards (231), all exit0. |
 | Current cargo-audit | Exit0, fresh database, deny warnings (215);60 new package/MSRV/license metadata inspected. |
 | Older HTTP differential | 290 parser/metadata cases equal (139), before current host package. |
 | Older mutation | Broad response/registry:39 misses/28 unviable (047). Focused deadlines:10 caught/1 unviable (132). No full mutation PASS. |
@@ -113,10 +121,24 @@ global exported checkout paths can still point at an older repository location.
 All shell commands stay RTK-wrapped. Source bindings are checked before/after
 children: finish source edits before running a bound host/Framework invocation.
 
-Finish native checkpoint delivery/CI reconciliation, then implement Apache's
-actual ABI/pool/hooks/filter/MPM lifecycle. Continue the full original task:
+Finish Apache checkpoint validation/delivery, then implement its remaining
+directory-policy/MPM/lifecycle dimensions. Continue the full original task:
 all native/external profiles, E3/E4 management/service adoption, bounded multicore,
 remaining Framework C/Go, full host/protocol/differential/fault/fuzz/mutation/load/
 resource qualification, dependency catalogue and CI/documentation. Never stop
 at a compiled module or this bounded NGINX checkpoint or declare the overall
 goal complete while those requirements remain open.
+
+Version availability audit:20 host/SDK entries,217 Rust names (137 selected,
+31 selected names with newer releases),6 Python names,15 Go names and33 CI
+entries. Task-local versions/version-review.* holds the bilingual audit. No
+blind pin/system upgrades. MRTS metadata unavailable; Sonar waived. The audit
+is complete with explicit exceptions; upgrade qualification remains separate.
+
+The shared native-helper extraction initially dropped the NGINX tempfile import:
+262 failed before starting the host, retained as a failed invocation.263 reran
+all27 canonical NGINX cases successfully, including actual module/SDK mappings.
+259 included duplicated imported unittest classes;265 runs41 unique cases.
+The current native Apache source preserves the historical IfModule identifier;
+full Stable gate269 and28-case/six-rejection host268 passed after that correction.
+No code-quality or host guard was disabled.

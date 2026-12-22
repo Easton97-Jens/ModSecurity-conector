@@ -556,9 +556,12 @@ dependencies = [
 name = "modsecurity-connector-apache"
 version = "0.1.0"
 dependencies = [
+ "bindgen",
  "libc",
  "modsecurity-connector-native-engine",
  "modsecurity-core",
+ "self_cell",
+ "zeroize",
 ]
 
 [[package]]

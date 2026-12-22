@@ -37,7 +37,7 @@ Experimente ersetzen sie erst nach nachgewiesener Gleichwertigkeit.
 
 | Profil | Verbindliches Ziel | Aktuelle Grenze |
 | --- | --- | --- |
-| Apache | Native Rust-cdylib; echtes Modul, Hooks, Input-/Output-Filter, APR-Besitz und MPM/Reload | Natives Gerüst; Host-Abnahme offen |
+| Apache | Native Rust-cdylib; echtes Modul, Hooks, Input-/Output-Filter, APR-Besitz und MPM/Reload | Echtes Modul/APR/Filter, begrenztes Prefork-H1; Directory/Location und Worker/Event offen |
 | NGINX | Natives dynamisches Rust-Modul; Konfiguration, Access/Header/Body/Log, Pools und Worker | Offizielle ngx-Bindings, echter Deskriptor/Filter, asynchroner Body und Pool-/Worker-Lifecycle; begrenzte H1-Nachweise. Volle Versions-/Protokoll-/Fehler-/Differentialabnahme offen |
 | HAProxy HTX | Nativer Rust-Filter gegen passendes internes HAProxy-ABI/Build | Mapping vorhanden; Filterintegration offen |
 | HAProxy SPOE/SPOP | Externer Rust-SPOP-Agent | Dienst baut; frische vollständige Host-Parität offen |
@@ -139,3 +139,11 @@ Obige Abnahmedimensionen pro tatsächlicher Host-/Profil-/Artefaktkombination pr
 ## Betroffene Dokumentation
 
 Zweisprachige Architektur-/Connector-Dokumentation, lokale Migration und [aktueller Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).
+
+Apache-Nachtrag 2026-12-22: apache-rs 0.0.4 wurde anhand seines aktuellen
+Buildscripts evaluiert: feste /usr/include/apache2- und APR-Pfade sowie
+bindgen 0.69.4 passen nicht zur expliziten externen SDK-Auswahl. Deshalb erzeugt
+bindgen 0.73.2 Deklarationen direkt aus den APXS-Headern. APR-Lebenszeiten bleiben
+beim Host; ein Pool-Cleanup besitzt jeden Rust-Kontext. Eigenständige apr/apr-sys-
+Owner werden nicht zusätzlich eingeführt. Begrenztes Prefork-H1 ist beobachtet;
+Thread-MPMs und Directory-Policies werden bis zum jeweiligen Port abgewiesen.

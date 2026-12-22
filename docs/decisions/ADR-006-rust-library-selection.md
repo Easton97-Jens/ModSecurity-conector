@@ -145,3 +145,11 @@ New dependencies require supply-chain/license review. OS randomness, fixed-size 
 ## Affected documentation
 
 Paired architecture/connector documentation, migration progress and [the current Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.md).
+
+Apache directly uses bindgen 0.73.2 for selected APXS/APR headers and
+self_cell 1.3.0 for request/Runtime ownership. Both are already resolved;
+Cargo.lock adds only existing direct dependency references to the Apache entry.
+zeroize 1.9.2 erases bounded spool scratch. No second APR pool owner or handwritten
+structure offsets are introduced. A separate official-registry audit covers
+managed package availability; newer releases do not prove MSRV/ABI/release
+compatibility.

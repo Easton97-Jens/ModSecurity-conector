@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! # modsecurity-connector-apache
 //!
-//! Safe mapping/configuration helpers and the retained native Apache scaffold.
-//! The current exported function returns a null sentinel; it is not an Apache
-//! module data descriptor and cannot establish successful `LoadModule` support.
-//! Hook/filter/APR-pool and MPM integration remain unfinished. The native engine
-//! bridge accesses the external engine exclusively through `modsecurity-rs`.
+//! Native Apache module and safe Common mapping helpers. The native boundary
+//! uses declarations generated from the selected APXS SDK. Host/profile
+//! qualification is separate from compilation and configuration acceptance.
+//! The external engine is accessed exclusively through `modsecurity-rs`.
 
 mod config;
 mod ctx;
+#[cfg(not(test))]
 mod ffi;
 /// Borrowed header conversion and Common resource-budget helpers for adapters.
 pub mod headers;
@@ -33,13 +33,3 @@ pub type ApacheConn = *mut std::ffi::c_void;
 
 /// Opaque handle to an Apache `apr_pool_t`.
 pub type ApachePool = *mut std::ffi::c_void;
-
-/// The single exported symbol Apache resolves via `LoadModule`.
-///
-/// # Safety
-/// Callers must treat the returned pointer as an `*const module` and must
-/// not mutate it. The module is registered once at Apache start.
-#[no_mangle]
-pub extern "C" fn security3_module() -> *mut std::ffi::c_void {
-    unsafe { ffi::module_ptr() }
-}

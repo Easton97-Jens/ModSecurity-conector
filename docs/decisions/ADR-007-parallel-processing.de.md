@@ -105,3 +105,9 @@ offene Anforderungen, keine bestehenden PASS-Ergebnisse.
 
 Lokaler Migrationsplan, Fortschrittsprotokoll und zweisprachige Architektur-/
 Connector-Dokumentation verfolgen Implementierung und ausstehende Validierung.
+
+Apache-Nachtrag: Der native Kandidat verwendet Preforks getrennte Prozesse,
+jeweils mit threadgebundenem Rc-/self_cell-Zustand. Zwei echte unprivilegierte
+Worker, parallele H1-Anfragen, Austausch/Drain und Cleanup wurden beobachtet.
+Worker/Event werden noch ausdrücklich beim Start abgewiesen. Dieses begrenzte
+Paket ist keine Thread-MPM-, Last- oder projektweite Mehrkern-Abnahme.

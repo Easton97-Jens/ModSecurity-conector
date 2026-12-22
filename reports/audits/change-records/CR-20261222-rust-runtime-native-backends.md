@@ -17,7 +17,7 @@ Rust migration remains unfinished.
 
 Complete shared Runtime/companion ownership and byte-preserving authorization,
 select the requested current official engine SDK, and replace the NGINX sentinel
-scaffold with an actual native module. Preserve legacy references and distinguish
+scaffold with an actual native module, then implement the Apache Prefork native candidate. Preserve legacy references and distinguish
 implemented components from complete all-profile acceptance.
 
 ## Acceptance criteria
@@ -57,8 +57,8 @@ bookkeeping; exact legacy timing/large-body parity remains open.
 
 Core configuration/runtime/response/registry and authorization/transport pieces;
 NativeOps and real-engine tests; NGINX descriptor/directives/request/filters/pool/
-worker lifecycle and paired crate guide; narrow Apache ownership/helper cleanup
-with its scaffold status explicit; SDK/link metadata, pinned dependencies and
+worker lifecycle and paired crate guide; actual Apache descriptor/APXS/APR bindings, server/vhost policies, Prefork/pool
+ownership, body spool/replay and progressive filters; SDK/link metadata, pinned dependencies and
 build prerequisites; paired architecture/ADRs/handoff/roadmap and this single
 Change Record pair. Historical root verification text is qualified and redacted,
 with missing German companions supplied. Framework CLI/receipts are a separate
@@ -111,9 +111,33 @@ logging/cleanups, two actual unprivileged initial/reloaded workers, unchanged
 source/artifact/input bindings and clean master/group/projection teardown. Common
 event hashes/links are same-host consistency evidence, not authentication.
 
+Apache update: unchanged official httpd2.4.72, APR1.7.6, APR-util1.6.6,
+PCRE2 10.50 and Expat2.11.0 were built externally from digest-checked archives
+(248). Bindgen0.73.2 reads selected APXS/APR headers; self_cell/Rc/Weak retain
+native ownership. P1 starts in fixups, matching the retained route. Private APR
+files replay inspected bodies unchanged to the handler. P4 preserves progressive
+prefixes and evaluates at EOS. Intentional abort retains its rule cause; an
+explicitly unknown visible status remains zero in the host event. The existing
+Rust API regression was strengthened without changing C code.
+
+The complete Stable gate with CLIPPY=require passed594 engine tests,two doctests,
+18 mock tests, build/fmt/docs/loader and negative backends (257). Apache H1
+passed28 HTTP cases and six configuration rejections (258), with131 checked
+events/27logging/cleanups, actual65534 workers before/after reload and clean
+teardown. File-backed replay preserved32,014 bytes. Progressive chunked Safe
+completed normally; Strict/Off withheld the terminal framing. Further follow-up
+guards receive fresh invocation evidence before delivery.
+
+The requested availability audit covers20 host/SDK entries,217 Rust names,
+six Python names,15 Go names and33 CI entries;31 selected Rust names have newer
+releases. Availability is not complete upgrade qualification. MSRV1.90 stays;
+immutable/historical/CI pins are not blindly replaced. MRTS metadata was
+unavailable; Sonar was waived. Structured primary metadata and a bilingual
+review remain in the private task run.
+
 ## Known limitations
 
-Apache remains a native scaffold. Complete HTX/lighttpd/WASM and all external
+Apache has bounded Prefork H1 integration. Directory/Location and Worker/Event remain rejected; full Apache parity is open. Complete HTX/lighttpd/WASM and all external
 service profile acceptance, E4 controller/CLI/private-binding/workers, broad E3
 adoption and full Framework C/Go migration remain open. Native NGINX still needs
 all supported configurations/versions, subrequests, compression, H2/H3, trailers,
@@ -143,7 +167,7 @@ base rust; Framework Draft PR #307 is independent. Earlier rewrite-base removals
 and target-branch divergence require reconciliation before integration. Parent
 Framework gitlink and revision pins remain unchanged. No merge or production
 release is authorized. The local execution contract retains every unfinished
-full-migration criterion; Apache native implementation is the next major package.
+full-migration criterion; remaining Apache scope/MPM dimensions and other native profiles continue next.
 
 Final checkpoint review: Parent bilingual/path/link and Change Record checks
 passed (237/238). Framework documentation, inventory and archive checks passed
@@ -151,3 +175,10 @@ passed (237/238). Framework documentation, inventory and archive checks passed
 default selection/membership stayed unchanged. Additional archive entries are
 on-demand guards. The user's follow-up requests a complete fresh version audit;
 newer available hosts are evaluated separately from this tested checkpoint.
+
+Current Apache closeout: complete Stable gate269 and actual MSRV1.90 Framework
+gate270 passed, each594 unique engine tests and two doctests; Stable additionally
+18 mock tests. Apache268 passed28 HTTP/six rejection cases with131events/27
+cleanups, actual mappings and the legacy IfModule name. NGINX263 passed27 cases
+after the restored helper import.41 unique Framework regressions265 passed.
+MSRV Clippy266 passed;264 was blocked only by the read-only external buildroot.

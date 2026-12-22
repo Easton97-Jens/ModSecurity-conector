@@ -30,7 +30,7 @@ Dies sind Zwischenstände pro Profil ohne vollständige Protokoll-/Produktionsfr
 
 | Profil | Zwischenstand | Nachweisgrenze und verbleibende Arbeit |
 | --- | --- | --- |
-| Apache nativ | STUB | Sichere Helfer kompilieren; echter Moduldeskriptor, APR/Hooks/Filter und MPM-Abnahme offen. |
+| Apache nativ | PARTIALLY_IMPLEMENTED | Echtes Modul, APR-Pools/Replay/Filter und begrenztes Prefork-H1 geprüft. Directory/Location und Worker/Event werden noch abgewiesen; vollständige Abnahme offen. |
 | NGINX nativ | FUNCTIONALLY_INTEGRATED | Echtes DSO, Konfiguration, asynchroner Body, P1-P5/Pools/Worker und begrenzte H1-Nachweise. Vollständige Versions-/Protokoll-/Fehler-/Limit-/Differential-/Lastabnahme offen. |
 | HAProxy HTX | PARTIALLY_IMPLEMENTED | Mapping kompiliert; native Filterregistrierung/Lifecycle offen. |
 | HAProxy SPOP/SPOE | COMPILED | Rust-Agent und echte Engine-Verträge vorhanden; vollständige reale HAProxy-Parität offen. |
@@ -55,8 +55,7 @@ Dies sind Zwischenstände pro Profil ohne vollständige Protokoll-/Produktionsfr
   Verarbeitung und Loopback-Zulassung. Controller/CLI, echtes Private-Binding-
   Backend, begrenzte Worker und vollständige Dienstübernahme offen.
 - NGINX: verbleibende Abnahmedimensionen des [Crate-Leitfadens](modsecurity-connectors/nginx/README.de.md)
-  abschließen. Quell-/Build-ABI-Stände trennen. Apache ist das nächste größere
-  native Implementierungspaket; HAProxy HTX und lighttpd nativ bleiben getrennt.
+  abschließen. Quell-/Build-ABI-Stände trennen. Bei Apache bleiben Verzeichnis-/MPM-Abnahme offen; HAProxy HTX und lighttpd nativ bleiben getrennt.
 - Traefik: tatsächliche Rust-WASM-Host-Kommunikation/Bodies prüfen, eigene Go-
   Adapter ersetzen und externe native Engine erhalten. Native Envoy-Dynamic-
   Module bleiben separate Experimente neben erforderlichen gRPC-Profilen.
@@ -94,3 +93,5 @@ Aktuelles SDK ist das unveränderte offizielle GitHub-Release libModSecurity
 v3.0.19; das API-Minimum bleibt 3.0.18. Die ursprünglichen Quellinventare enthalten
 weiter 133 Parent- und 146 Framework-C-/C++-/Go-Pfade zur Klassifikation und
 Paritätsverfolgung. Diese Restarbeit wird nicht als abgeschlossen ausgegeben.
+
+Apache: Der [Crate-Leitfaden](modsecurity-connectors/apache/README.de.md) hält das native Prefork-Paket und die offenen MPM-/Scope-Grenzen fest. Aktuelles explizites SDK ist httpd 2.4.72 mit APR 1.7.6, APR-util 1.6.6, PCRE2 10.50 und Expat 2.11.0. Der Versionsabgleich erfasste 20 Host-/SDK-Einträge, 217 Rust-Namen, sechs Python-Namen, 15 Go-Namen und 33 CI-Einträge. Verfügbarkeit ist keine getestete Upgrade-Freigabe; MRTS-Metadaten waren nicht abrufbar, Sonar war ausgenommen.

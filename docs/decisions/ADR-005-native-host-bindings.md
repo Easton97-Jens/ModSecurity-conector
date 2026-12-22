@@ -37,7 +37,7 @@ experiments do not replace them without demonstrated equivalence.
 
 | Profile | Required target | Current boundary |
 | --- | --- | --- |
-| Apache | Native Rust cdylib; real module, hooks, input/output filters, APR ownership and MPM/reload support | Native scaffold; host acceptance open |
+| Apache | Native Rust cdylib; real module, hooks, input/output filters, APR ownership and MPM/reload support | Real descriptor/APR/filters and bounded Prefork H1; Directory/Location and Worker/Event remain open |
 | NGINX | Native Rust dynamic module; configuration, access/header/body/log hooks, pools and worker lifecycle | Official ngx bindings, actual descriptor/filters, async body and pool/worker lifecycle; bounded H1 host evidence. Full version/protocol/error/differential acceptance open |
 | HAProxy HTX | Native Rust filter against the matching HAProxy internal ABI/build | Mapping exists; filter integration open |
 | HAProxy SPOE/SPOP | External Rust SPOP agent | Service builds; fresh all-phase host parity open |
@@ -140,3 +140,12 @@ Apply the acceptance dimensions above to each real host/profile/artifact pair. K
 ## Affected documentation
 
 Paired architecture/connector documentation, local migration records and [the current Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.md).
+
+Apache update2026-12-22: apache-rs 0.0.4 was evaluated against its current
+[build script](https://github.com/studersi/apache-rs/blob/master/build.rs): fixed
+system include paths and bindgen 0.69.4 do not fit explicit external SDK
+selection. Bindgen0.73.2 instead generates declarations directly from the
+selected APXS headers. APR remains host-owned, with one cleanup owning each
+Rust allocation; independent apr/apr-sys pool owners are not added. Bounded
+Prefork H1 is observed; threaded MPMs and directory policies remain rejected
+until their own implementations and acceptance.

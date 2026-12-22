@@ -57,8 +57,8 @@ Verwaltung; exakte bisherige Timing-/Großbody-Parität bleibt offen.
 
 Core-Konfiguration/Runtime/Response/Registry und Autorisierungs-/Transportkomponenten;
 NativeOps und echte Engine-Tests; NGINX-Deskriptor/Direktiven/Request/Filter/Pool-/
-Worker-Lifecycle und zweisprachiger Crate-Leitfaden; kleiner Apache-Besitz-/Helfer-
-Abgleich mit klarem Gerüststatus; SDK-/Linkmetadaten, gebundene Abhängigkeiten und
+Worker-Lifecycle und zweisprachiger Crate-Leitfaden; echter Apache-Deskriptor mit APXS-/APR-Bindings, Server-/VHost-Policy,
+Prefork-/Pool-Besitz, Body-Spool/Replay und progressiven Filtern; SDK-/Linkmetadaten, gebundene Abhängigkeiten und
 Buildvoraussetzungen; zweisprachige Architektur/ADRs/Handoff/Roadmap und dieses
 eine Change-Record-Paar. Historischer Root-Bericht wird eingeordnet/bereinigt,
 fehlende deutsche Begleiter ergänzt. Framework-CLI/Receipts werden separat
@@ -112,9 +112,33 @@ Logging-/Cleanups, zwei echte unprivilegierte Worker vor/nach Reload, unverände
 Quell-/Artefakt-/Eingabebindungen und sauberer Master-/Gruppen-/Projektionsabbau.
 Common-Hashes/-Vorgänger prüfen lokale Konsistenz ohne Authentifizierungswirkung.
 
+Apache-Nachtrag: Offizielles unverändertes httpd2.4.72, APR1.7.6, APR-util1.6.6,
+PCRE2 10.50 und Expat2.11.0 extern aus digestgeprüften Archiven gebaut (248).
+Bindgen0.73.2 liest gewählte APXS-/APR-Header, self_cell/Rc/Weak erhalten native
+Besitzer. P1 startet passend zum Referenzpfad in Fixups; private APR-Dateien geben
+inspizierte Bodies unverändert an Handler weiter. P4 erhält progressive Präfixe
+und wertet an EOS aus. Absichtlicher Abbruch erhält seine Regelursache; explizit
+unbekannter sichtbarer Status bleibt im Host-Ereignis null. Dafür wurde die
+bestehende Rust-API-Regressionsprüfung ergänzt, ohne C-Code zu ändern.
+
+Stable-Gesamtprüfung mit CLIPPY=require bestand594 Engine-Tests, zwei Doctests,
+18 Mock-Tests sowie Build/Fmt/Docs/Loader und negative Backends (257). Apache-H1
+bestand28 HTTP-Fälle und sechs Konfigurationsablehnungen (258), mit131 geprüften
+Ereignissen/27Logging-/Cleanups, echten65534-Workern vor/nach Reload und sauberem
+Abbau. Dateibasiertes Replay erhielt32.014 Bytes. Progressive Chunked-Safe-
+Antworten endeten normal, Strict/Off fehlte der terminale Abschluss. Nachgezogene
+zusätzliche Prüfungen erhalten eigene frische Laufnachweise vor Lieferung.
+
+Der angeforderte Versionsabgleich erfasste20 Host-/SDK-Einträge,217 Rust-Namen,
+6 Python-Namen,15 Go-Namen und33 CI-Einträge;31 ausgewählte Rust-Namen haben
+neuere Releases. Das ist Verfügbarkeit, keine vollständige Upgrade-Abnahme.
+MSRV1.90 bleibt, Expat-/Historien-/CI-Pins werden nicht blind ersetzt. MRTS-
+Metadaten waren nicht abrufbar, Sonar war ausgenommen. Private strukturierte
+Quellen und zweisprachiger Prüfstand liegen im Task-Run.
+
 ## Bekannte Einschränkungen
 
-Apache bleibt natives Gerüst. Vollständiges HTX/lighttpd/WASM und alle externen
+Apache ist im begrenzten Prefork-H1 integriert. Directory/Location und Worker/Event werden noch abgewiesen; vollständige Apache-Parität bleibt offen. Vollständiges HTX/lighttpd/WASM und alle externen
 Dienstprofil-Abnahmen, E4-Controller/CLI/Private-Binding/Worker, breite E3-Übernahme
 und komplette Framework-C-/Go-Migration offen. NGINX benötigt alle unterstützten
 Konfigurationen/Versionen, Subrequests, Kompression, H2/H3, Trailer, große Bodies/
@@ -144,7 +168,7 @@ mit Basis rust fort; Framework-PR #307 bleibt separat. Frühere Rewrite-Basis-
 Entfernungen und Zielbranch-Divergenz müssen vor Integration abgeglichen werden.
 Parent-Framework-Gitlink und Revisionspins bleiben gleich. Kein Merge oder
 Produktionsrelease autorisiert. Der lokale Ausführungsvertrag hält alle offenen
-Gesamtanforderungen fest; Apache nativ ist das nächste größere Arbeitspaket.
+Gesamtanforderungen fest; Apache-Scope-/MPM-Restarbeit und die übrigen nativen Profile folgen weiter.
 
 Abschlussreview des Zwischenstands: Parent-EN/DE-/Pfad-/Link- und Change-Record-
 Prüfungen bestanden (237/238). Framework-Dokumentation/Inventar/Archiv bestanden
@@ -152,3 +176,11 @@ Prüfungen bestanden (237/238). Framework-Dokumentation/Inventar/Archiv bestande
 auswahl/Mitgliedschaft blieben gleich. Neue Archiveinträge sind On-Demand-Guards.
 Der Folgeauftrag verlangt einen vollständigen frischen Versionsabgleich; neuere
 verfügbare Hosts werden getrennt von diesem geprüften Zwischenstand bewertet.
+
+Aktueller Apache-Abschlussstand: Stable-Gesamtprüfung269 und echte MSRV1.90-
+Framework-Abnahme270 bestanden, jeweils594 eindeutige Engine-Tests und zwei
+Doctests; Stable zusätzlich18 Mock-Tests. Apache268 bestand28 HTTP-/sechs
+Ablehnungsfälle mit131Ereignissen/27Cleanup, echten Mappings und historischem
+IfModule-Namen. NGINX263 bestand27 Fälle nach korrigiertem Helferimport.
+41 eindeutige Framework-Regressionen265 bestanden. MSRV-Clippy266 bestand;
+264 war ausschließlich im schreibgeschützten Buildroot blockiert.

@@ -148,3 +148,11 @@ Neue Abhängigkeiten benötigen Supply-Chain-/Lizenzprüfung. OS-Zufall, Verglei
 ## Betroffene Dokumentation
 
 Zweisprachige Architektur-/Connector-Dokumentation, Migrationsfortschritt und [aktueller Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).
+
+Apache nutzt bindgen 0.73.2 direkt für die ausgewählten APXS-/APR-Header und
+self_cell 1.3.0 für Request-/Runtime-Besitz. Beide Pakete sind bereits gebunden;
+Cargo.lock fügt dem Apache-Eintrag lediglich vorhandene direkte Abhängigkeiten
+hinzu. zeroize 1.9.2 löscht den begrenzten Spool-Scratch. Es gibt keinen zweiten
+APR-Pool-Owner und keine handgeschriebenen Struktur-Offsets. Aktuelle Versionen
+aller verwalteten Pakete wurden separat gegen offizielle Register geprüft;
+neuere Releases sind kein automatischer MSRV-/ABI-/Freigabenachweis.
