@@ -46,6 +46,8 @@ Build libmodsecurity first with the shared guide. Then install the selected host
 ```sh
 command -v git cc c++ make
 export CONNECTOR_ROOT="$(git rev-parse --show-toplevel)"
+export CONNECTOR_REVISION="$(git -C "$CONNECTOR_ROOT" rev-parse HEAD)"
+export TEST_ROOT="$CONNECTOR_ROOT/modules/ModSecurity-test-Framework"
 test -f "$CONNECTOR_ROOT/Makefile"
 ```
 
@@ -347,6 +349,8 @@ If `apxs -q` points at different headers or a different module directory than th
 | Variable/placeholder | Meaning |
 | --- | --- |
 | CONNECTOR_ROOT | Git top level of this checkout; connector scripts are called from it. |
+| CONNECTOR_REVISION | Exact commit of this checkout; the materialization step requires it. |
+| TEST_ROOT | Framework checkout that provides the materialization step. |
 | RULES_FILE | Local test-rule file, not a CRS rule file. |
 | MODSECURITY_PREFIX | libmodsecurity installation prefix. The official simple-build default is /usr/local/modsecurity. |
 | MODSECURITY_INCLUDE_DIR | libmodsecurity header directory selected from MODSECURITY_PREFIX. |
