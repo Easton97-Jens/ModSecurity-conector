@@ -20,7 +20,7 @@ Originalcheckout bleibt mit Benutzeränderungen auf rust. Isolierter Worktree:
 `codex/rust-migration-20261222`, Rewrite-Basis
 `27fc0e59ffa14042a0fc8eac0930459797af3252`.
 [Parent-Entwurfs-PR580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580)
-hat Ziel rust. Vorheriger veröffentlichter NGINX-Stand6cf4ae2c hatte grüne CI;
+hat Ziel rust. Der veröffentlichte Apache-Stand 428bf66f hat grüne Stable-/MSRV-CI;
 die Apache-Fortsetzung wird im selben PR geliefert. Tatsächliche Git-/PR-Heads
 und privaten Lieferledger vor Fortsetzung abgleichen.
 
@@ -28,7 +28,7 @@ Framework ist ein eigenes Repository unter modules/ModSecurity-test-Framework,
 Branch codex/rust-workspace-support-20261222, Basis
 `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3`.
 [Framework-Entwurfs-PR307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307)
-hat ebenfalls Ziel rust. Vorheriger Standcdb3fc81 hatte grüne lint-/test-common-CI.
+hat ebenfalls Ziel rust. Stand c0e678b6 hat grüne lint-/test-common-CI.
 Parent-Gitlink und Revisionspins bleiben gleich; schmutziges Submodul nicht
 stagen. Spätere Einbindung ausschließlich über Update-submodules. MRTS bleibt
 uninitialisiert und schreibgeschützt. Zielbranch-Abgleich bleibt vor Integration
@@ -75,6 +75,12 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
   PCRE2 10.50 und Expat 2.11.0, vor externem Build digestgeprüft (248).
   Rein transportbezogene Host-Ausgänge erhalten ausdrücklich Status0; ein
   vorbereiteter Status beweist keine übertragene Statuszeile.
+- Core kann ein validiertes, vorab geöffnetes Event-Ziel mit seiner Vorgänger-
+  kette für ein separat besessenes Ruleset verwenden. NativeOps bereitet lokale
+  Regeln im besitzenden Thread vor und mergt wiederverwendbare Fragmente ohne
+  erneutes Dateiöffnen. Deaktivierte Runtimes starten keine Engine und übernehmen
+  keinen Event-Deskriptor. Diese API bereitet die noch offenen Directory-/
+  Location-Hooks vor; sie integriert diese Hooks noch nicht.
 - Framework: Root-/Legacy-Erkennung, nextest0.9.154-Schema2-Receipts,
   Inventar-/Quellen-/Testidentitäten, getrennte Streams, bekannte Doctest-
   Annotationen und Prozessaufsicht. Gemeinsame native Source-/HTTP-/Lifecycle-
@@ -85,13 +91,14 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
 
 | Prüfung | Ergebnis und Grenze |
 | --- | --- |
-| Stable make test-rust mit strengem Clippy | Exit0 (269):594 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, fünf Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
-| MSRV1.90 Framework make rust-test | Exit0 (270):594 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. Einschließlich finaler IfModule-Fortsetzung. |
-| MSRV-All-Target-Clippy | Exit0 (266).264 war durch schreibgeschützten separaten Buildroot blockiert, kein Codefehler. |
-| Native Runtime | Elf echte Tests (229), auch in aktueller Gesamtprüfung; keine Vollprofil-Abnahme. |
+| Stable make test-rust mit strengem Clippy | Exit0 (291):598 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, fünf Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
+| MSRV1.90 Framework make rust-test | Exit0 (294):598 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. |
+| MSRV-All-Target-Clippy | Geänderte Core-/Native-Pakete bestanden (298); früherer kompletter Workspace bestand (266).264 war im schreibgeschützten externen Target blockiert. |
+| Native Runtime | Zwölf echte Tests (289), einschließlich vorbereiteter Fragmente, Shared-/Weak-Besitz und vertrauenswürdiger P1–P5-/Safe-Beobachtung. |
+| Vorbereiteter Scope-Besitz |14 Core-Lebenszyklusfälle (285) und zwölf echte Runtime-Fälle (289) bestanden: entfernte Regelquelle, Event-Dateirotation, Parent-zuerst-Merge, gemeinsame Hash-Vorgänger und Freigabe des letzten Besitzers. |
 | Direkter C-/Rust-Vergleich | Fünf gleiche SDK3.0.19-Fälle (230), vor Apache-Paket; keine vollständige Profil-/Fehlerabnahme. |
-| NGINX-H1 | Drei Versionen1.28.3/1.30.4/1.31.8 mit je27 Fällen/123 Ereignissen/26Cleanups geprüft (243–245). Gemeinsame Helfer auf1.31.8 erneut mit27 Fällen und echten Mappings geprüft (263). |
-| Apache2.4.72 Prefork H1 |28 HTTP-Fälle, sechs Ablehnungsfälle,131 Ereignisse/27Cleanup (268); echte65534-Worker vor/nach Reload, Modul-/Engine-Mappings, IfModule und sauberer Abbau. |
+| NGINX-H1 | Veröffentlichter Stand auf1.28.3/1.30.4/1.31.8 bestanden (281/282/283); neuer Core auf1.31.8 bestanden (297):27 Fälle/123 Ereignisse/26Cleanups, echte Worker/Reload und sauberer Abbau. Nur begrenztes H1. |
+| Apache2.4.72 Prefork H1 | Neuer Core bestanden (296):28 HTTP-Fälle, sechs Ablehnungsfälle,131 Ereignisse/27Cleanup; echte65534-Worker vor/nach Reload, Modul-/Engine-Mappings, IfModule und sauberer Abbau. |
 | Framework-Regressionen |41 eindeutige aktuelle Fälle (265); historische42 Fälle (222), sechs Common-/lighttpd-Fälle (221). |
 | Cargo-Audit | Frische Datenbank, abgewiesene Warnungen, Exit0 (215); Apache nutzt bereits gebundene Pakete. |
 | Historischer HTTP-Vergleich | 290 Parser-/Metadatenfälle gleich (139), vor dem nativen Paket. |

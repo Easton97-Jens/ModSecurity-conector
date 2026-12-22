@@ -136,6 +136,33 @@ MSRV1.90 bleibt, Expat-/Historien-/CI-Pins werden nicht blind ersetzt. MRTS-
 Metadaten waren nicht abrufbar, Sonar war ausgenommen. Private strukturierte
 Quellen und zweisprachiger Prüfstand liegen im Task-Run.
 
+Vorbereiteter Scope-Besitz ergänzt wiederverwendbare NativeOps-Regelfragmente
+und Core-Start mit einem vorab geöffneten Event-Ziel. Die Quelle behält ihre
+geparsten Regeln; Request-Rulesets teilen die Engine im besitzenden Thread und
+erhalten die Parent-zuerst-Mergereihenfolge. Event-Klone halten Deskriptor und
+Vorgängerkette bis zum letzten Besitzer. Ziele müssen übereinstimmen; deaktivierte
+Runtimes initialisieren weder Engine noch übernehmen sie einen Deskriptor.
+Gewöhnlicher Start lädt weiterhin Regeln vor dem Öffnen der Event-Datei.
+14 Core-Lebenszyklusfälle bestanden (285), zwölf echte Engine-Runtime-Fälle
+bestanden (289), ebenso fokussiertes All-Target-Clippy mit abgewiesenen Warnungen
+(288). Der native Test entfernt die private Regelquelle und rotiert die Event-
+Datei vor wiederholtem Runtime-Start; Entscheidungen, Regelreihenfolge, Cleanup
+und Hash-Links bleiben gültig. Diese Komponente integriert die Apache-Directory-/
+Location-Hooks noch nicht.
+
+Aktuelle Komponentenvalidierung: Stable make test-rust mit CLIPPY=require bestand
+(291), einschließlich598 Engine-Tests,zwei Doctests und18 Mock-Tests. Echte
+MSRV1.90-Framework-Prüfung make rust-test bestand598 eindeutige Tests und zwei
+Doctests (294); Core-/Native-All-Target-Clippy mit abgewiesenen Warnungen bestand
+(298). Apache296 bestand28 HTTP-/sechs Ablehnungsfälle,131 Ereignisse/27Cleanup;
+NGINX1.31.8 bestand27 HTTP-Fälle,123 Ereignisse/26Cleanup (297). Beide prüften
+reale Identitäten, Mappings, Reload und vollständigen Abbau.290 scheiterte bei
+zwei bestehenden chown-Tests im eingeschränkten UID-Namespace;291 nutzte den
+autorisierten Host-Kontext.295 ließ das erforderliche native Profil aus und
+stoppte vor Hoststart;296 setzte es ausdrücklich. Native Zwischenläufe286/287
+erwarteten Provenienz-Cleanup ohne vertrauenswürdige Provenienz;289 korrigierte
+den Testaufruf.
+
 ## Bekannte Einschränkungen
 
 Apache ist im begrenzten Prefork-H1 integriert. Directory/Location und Worker/Event werden noch abgewiesen; vollständige Apache-Parität bleibt offen. Vollständiges HTX/lighttpd/WASM und alle externen

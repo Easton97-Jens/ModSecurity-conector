@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -20,6 +21,7 @@ use modsecurity_core::{
     request::Request,
     response::Response,
     rule_id::{self, Extraction},
+    rule_loader::{Backend, RuleLoader},
     runtime::connector_runtime::RuntimeOps,
 };
 use modsecurity_rs::{BodyAppend, Engine as NativeEngine, RuleSet, Transaction};
@@ -118,6 +120,56 @@ pub struct NativeOpsWeak {
     connector: &'static str,
 }
 
+/// Rules parsed on the engine's owner thread before a host drops privileges.
+/// A request can merge them without reopening configuration files. The rules
+/// are destroyed before their engine owner, including the last process lease.
+pub struct PreparedRules {
+    rules: RefCell<RuleSet>,
+    owner: NativeOps,
+}
+
+struct PreparedBackend<'a>(&'a mut RuleSet);
+
+impl Backend for PreparedBackend<'_> {
+    fn add_inline(&mut self, rules: &str) -> Result<(), Error> {
+        self.0.add_plain(rules).map_err(|error| {
+            Error::with(
+                ErrorCode::RuleParseFailed,
+                error.to_string(),
+                "libmodsecurity",
+            )
+        })
+    }
+
+    fn add_file(&mut self, path: &str) -> Result<(), Error> {
+        self.0.add_file(path).map_err(|error| {
+            Error::with(
+                ErrorCode::RuleLoadFailed,
+                error.to_string(),
+                "libmodsecurity",
+            )
+        })
+    }
+}
+
+impl PreparedRules {
+    /// Validate and add one inline source during host configuration.
+    ///
+    /// # Errors
+    /// Common validation or the native rule parser refused the source.
+    pub fn add_inline(&mut self, rules: &str) -> Result<(), Error> {
+        RuleLoader::new(PreparedBackend(self.rules.get_mut())).add_inline(Some(rules))
+    }
+
+    /// Validate and load a local file during host configuration.
+    ///
+    /// # Errors
+    /// Common path validation or the native file/rule loader failed.
+    pub fn add_file(&mut self, path: &str) -> Result<(), Error> {
+        RuleLoader::new(PreparedBackend(self.rules.get_mut())).add_file(Some(path))
+    }
+}
+
 impl NativeOpsWeak {
     /// Borrow an instance still owned by a live configuration/session.
     #[must_use]
@@ -170,6 +222,50 @@ impl NativeOps {
             ),
             connector: self.connector,
         })
+    }
+
+    /// Initialize this process's engine if needed and create an independent
+    /// prepared ruleset. All handles retain their existing thread affinity.
+    ///
+    /// # Errors
+    /// Engine initialization, process reservation or ruleset allocation failed.
+    pub fn prepare_rules(&mut self) -> Result<PreparedRules, String> {
+        let mut error = Error::new(ErrorCode::None);
+        if self.init(&mut error) == 0 {
+            return Err(error
+                .message
+                .unwrap_or_else(|| "engine initialization failed".into()));
+        }
+        Ok(PreparedRules {
+            rules: RefCell::new(RuleSet::new().map_err(|error| error.to_string())?),
+            owner: self.share().map_err(str::to_owned)?,
+        })
+    }
+
+    /// Merge an already parsed source into a request-owned ruleset. The source
+    /// retains its rules and may be reused by subsequent scopes. A live borrow
+    /// or a source from another native instance is refused.
+    ///
+    /// # Errors
+    /// Engine identity, source borrowing or native ruleset merging failed.
+    pub fn merge_prepared_rules(
+        &self,
+        destination: &mut RuleSet,
+        source: &PreparedRules,
+    ) -> Result<(), String> {
+        let (Some(engine), Some(owner)) = (&self.engine, &source.owner.engine) else {
+            return Err("prepared rules require an initialized engine".into());
+        };
+        if !Rc::ptr_eq(engine, owner) {
+            return Err("prepared rules belong to a different engine".into());
+        }
+        let mut rules = source
+            .rules
+            .try_borrow_mut()
+            .map_err(|_| "prepared rules are already borrowed".to_owned())?;
+        destination
+            .merge_from(&mut rules)
+            .map_err(|error| error.to_string())
     }
 }
 

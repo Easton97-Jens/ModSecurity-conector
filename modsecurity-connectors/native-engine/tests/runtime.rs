@@ -953,3 +953,152 @@ fn native_trusted_trace_preserves_allow_phases_and_safe_rule_eligibility() {
         1
     );
 }
+
+#[test]
+fn prepared_scopes_keep_private_rules_and_rotated_event_descriptor_alive() {
+    use modsecurity_core::runtime::connector_runtime::{PreparedEvents, RuntimeConfig};
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let scratch = Scratch::new();
+    let source = scratch.0.join("private-rules.conf");
+    fs::write(
+        &source,
+        "SecRuleEngine On\nSecRule REQUEST_HEADERS:X-Parent \"@streq hit\" \"id:99201,phase:1,deny,status:403\"\n",
+    )
+    .unwrap();
+    let event_path = scratch.0.join("events.jsonl");
+    let moved_path = scratch.0.join("rotated.jsonl");
+    let configuration = || {
+        RuntimeConfig::from_pairs(
+            "apache",
+            &[
+                ("enabled", "on"),
+                ("rules_file", source.to_str().unwrap()),
+                ("event_path", event_path.to_str().unwrap()),
+            ],
+        )
+        .unwrap()
+    };
+    let mut events = PreparedEvents::open(&configuration()).unwrap();
+    let mut owner = NativeOps::new("apache");
+    let mut parent = owner.prepare_rules().unwrap();
+    parent.add_file(source.to_str().unwrap()).unwrap();
+    let mut child = owner.prepare_rules().unwrap();
+    child
+        .add_inline(
+            "SecRule REQUEST_HEADERS:X-Child \"@streq hit\" \"id:99202,phase:1,deny,status:406\"\n",
+        )
+        .unwrap();
+    let weak = owner.downgrade().unwrap();
+    drop(owner);
+    assert!(weak.upgrade().is_some());
+    fs::remove_file(&source).unwrap();
+    fs::rename(&event_path, &moved_path).unwrap();
+    for pass in 0..2 {
+        let mut runtime = Runtime::from_prepared_rules(
+            configuration(),
+            |_| weak.upgrade().unwrap(),
+            |ops, rules, _| {
+                ops.merge_prepared_rules(rules, &parent)?;
+                ops.merge_prepared_rules(rules, &child)
+            },
+            &events,
+        )
+        .unwrap();
+        assert!(runtime.set_transaction_profile(Profile {
+            profile_id: 1,
+            profile_name: Some("apache"),
+            connector_id: Some("apache"),
+            host_adapter_id: Some("native-httpd-module"),
+            direct_phase_mask: PHASE_MASK_ALL,
+            companion_phase_mask: 0,
+            strict_post_commit_action: 1,
+            private_default_binding: 0,
+        }));
+        // A runtime owner may disappear while its event destination survives.
+        events = runtime.prepared_events();
+        for (parent_hit, child_hit, rule, status) in [
+            (true, false, "99201", 403),
+            (false, true, "99202", 406),
+            (true, true, "99201", 403),
+        ] {
+            let headers = [
+                Header {
+                    name: b"Host",
+                    value: Some(b"example.test"),
+                },
+                Header {
+                    name: b"X-Parent",
+                    value: Some(if parent_hit { b"hit" } else { b"no" }),
+                },
+                Header {
+                    name: b"X-Child",
+                    value: Some(if child_hit { b"hit" } else { b"no" }),
+                },
+            ];
+            let request = Request {
+                method: Some("GET"),
+                uri: Some(b"/prepared"),
+                http_version: Some(b"HTTP/1.1"),
+                hostname: Some(b"example.test"),
+                headers: &headers,
+                client: Endpoint {
+                    address: Some("127.0.0.1"),
+                    port: 12345,
+                },
+                server: Endpoint {
+                    address: Some("127.0.0.1"),
+                    port: 8080,
+                },
+                ..Request::new()
+            };
+            let mut decision = OwnedDecision::new();
+            let mut tx = runtime
+                .transaction_begin_request_stream_with_trusted_run_id(
+                    &request,
+                    Some(&format!("prepared-{pass}-{rule}")),
+                    "prepared-scope-test",
+                    &mut decision,
+                )
+                .unwrap();
+            assert_eq!(decision.view().kind, DecisionKind::Deny);
+            assert_eq!(decision.view().rule_id, Some(rule));
+            assert_eq!(decision.view().http_status, status);
+            tx.finish().unwrap();
+            assert!(
+                tx.finalize_and_snapshot()
+                    .unwrap()
+                    .contract
+                    .cleanup_complete
+            );
+        }
+    }
+    assert!(!source.exists() && !event_path.exists());
+    let lines = fs::read_to_string(&moved_path).unwrap();
+    assert_eq!(
+        lines.matches("\"event\":\"transaction_cleanup\"").count(),
+        6
+    );
+    let number = |line: &str, field| -> u64 {
+        line.split_once(&format!("\"{field}\":"))
+            .unwrap()
+            .1
+            .split(|c: char| !c.is_ascii_digit())
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap()
+    };
+    let mut previous = 0;
+    for line in lines.lines() {
+        assert_eq!(number(line, "previous_event_hash"), previous);
+        previous = number(line, "event_hash");
+        assert_ne!(previous, 0);
+    }
+    drop(events);
+    drop(parent);
+    assert!(weak.upgrade().is_some());
+    drop(child);
+    assert!(weak.upgrade().is_none());
+}

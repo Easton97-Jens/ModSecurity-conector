@@ -135,6 +135,30 @@ immutable/historical/CI pins are not blindly replaced. MRTS metadata was
 unavailable; Sonar was waived. Structured primary metadata and a bilingual
 review remain in the private task run.
 
+Prepared scope ownership adds reusable NativeOps rule fragments and Core startup
+with an already opened event destination. The source retains its parsed rules;
+request rulesets share the same owner-thread engine and preserve parent-first
+merge order. Event clones retain the descriptor and predecessor chain until the
+last owner drops. Destinations must match; disabled runtimes neither initialize
+the engine nor attach a descriptor. Ordinary startup still loads rules before
+opening its event file. Fourteen Core lifecycle cases passed (285), twelve actual
+engine Runtime cases passed (289), and focused all-target strict Clippy passed
+(288). The native test removes the private rule source and rotates the event file
+before repeated runtime creation; decisions, rule order, cleanup and hash links
+remain valid. This component does not implement Apache Directory/Location hooks.
+
+Current component validation: Stable complete make test-rust with CLIPPY=require
+passed (291), including598 engine tests,two doctests and18 mock tests. Actual
+MSRV1.90 Framework make rust-test passed598 unique tests and two doctests (294);
+changed Core/Native all-target strict Clippy passed (298). Apache296 passed28
+HTTP/six configuration rejections,131 events/27 cleanups; NGINX1.31.8 passed27
+HTTP cases,123 events/26 cleanups (297). Both observed host identity, mappings,
+reload and complete teardown. Earlier290 failed two existing chown tests in the
+restricted UID namespace;291 used the authorized host context. Invocation295
+omitted the required native profile and stopped before host start;296 selected
+the required profile. Native intermediate286/287 expected provenance-only
+cleanup without supplying trusted provenance;289 corrected the test invocation.
+
 ## Known limitations
 
 Apache has bounded Prefork H1 integration. Directory/Location and Worker/Event remain rejected; full Apache parity is open. Complete HTX/lighttpd/WASM and all external

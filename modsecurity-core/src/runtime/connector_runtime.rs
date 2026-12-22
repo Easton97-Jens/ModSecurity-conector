@@ -73,7 +73,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::body_policy::{BodyMode, BodyPolicy};
 use crate::config::{self, Config};
@@ -885,6 +885,81 @@ struct EventSink {
     previous_event_hash: u64,
 }
 
+impl Drop for EventSink {
+    fn drop(&mut self) {
+        if let Some(file) = self.file.take() {
+            if let Err(error) = os::close(file) {
+                eprintln!(
+                    "msconnector warning: closing the event log failed: {}",
+                    strerror(&error)
+                );
+            }
+        }
+    }
+}
+
+/// A validated event destination prepared before a native host drops privileges.
+/// Clones retain the same descriptor, mutex and predecessor chain. This handle
+/// contains no engine or transaction and cannot change its destination.
+#[derive(Clone, Debug)]
+pub struct PreparedEvents {
+    connector: String,
+    path: Option<String>,
+    sink: Arc<Mutex<EventSink>>,
+}
+
+impl PreparedEvents {
+    /// Validate the complete configuration and open its private event file only
+    /// when enabled. Uses the ordinary ownership/mode/no-symlink checks.
+    ///
+    /// # Errors
+    /// Configuration validation or private file opening failed.
+    pub fn open(configuration: &RuntimeConfig) -> Result<Self, String> {
+        configuration.validate()?;
+        let mut sink = EventSink::default();
+        if configuration.settings.enable == BoolOption::On {
+            if let Some(path) = configuration
+                .owned
+                .event_path
+                .as_deref()
+                .filter(|path| !path.is_empty())
+            {
+                sink.file = Some(event_jsonl::open_private_event_file(path).map_err(|error| {
+                    format!("cannot open event_path {path}: {}", strerror(&error))
+                })?);
+            }
+        }
+        Ok(Self {
+            connector: configuration.connector_name.clone(),
+            path: configuration.owned.event_path.clone(),
+            sink: Arc::new(Mutex::new(sink)),
+        })
+    }
+
+    fn validate_for(&self, configuration: &RuntimeConfig) -> Result<(), String> {
+        if self.connector != configuration.connector_name
+            || self.path != configuration.owned.event_path
+        {
+            return Err("prepared events do not match the runtime destination".into());
+        }
+        let sink = self
+            .sink
+            .lock()
+            .map_err(|_| "prepared event synchronization failed".to_owned())?;
+        if configuration.settings.enable == BoolOption::On
+            && configuration
+                .owned
+                .event_path
+                .as_deref()
+                .is_some_and(|path| !path.is_empty())
+            && sink.file.is_none()
+        {
+            return Err("enabled runtime requires an opened prepared event file".into());
+        }
+        Ok(())
+    }
+}
+
 /// `struct msconnector_runtime`: the loaded configuration, the started
 /// engine with its rules, the event sink and the per-process transaction
 /// counter.
@@ -898,7 +973,7 @@ pub struct Runtime<O: RuntimeOps> {
     profile: Option<Profile<'static>>,
     /// `None` for a disabled connector: C never starts an engine for it.
     engine: Option<Engine<O>>,
-    events: Mutex<EventSink>,
+    events: Arc<Mutex<EventSink>>,
     transaction_counter: AtomicU64,
 }
 
@@ -932,13 +1007,64 @@ impl<O: RuntimeOps> Runtime<O> {
     where
         F: FnOnce(&RuntimeConfig) -> O,
     {
+        let mut runtime =
+            Self::start_with_rules(configuration, make_ops, |ops, rules_set, configuration| {
+                RuleLoader::new(EngineRules { ops, rules_set })
+                    .load_config(Some(&configuration.config()))
+                    .map_err(|error| error_text(&error))
+            })?;
+        // Preserve the ordinary startup order: do not touch the event path
+        // until engine initialization and configured rule loading succeeded.
+        if runtime.configuration.settings.enable == BoolOption::On {
+            runtime.events = PreparedEvents::open(&runtime.configuration)?.sink;
+        }
+        Ok(runtime)
+    }
+
+    /// Start a native scope using caller-prepared rules and an already opened
+    /// event destination. The loader populates a newly owned ruleset; it does
+    /// not borrow request data or transfer native handles between threads.
+    /// Disabled configurations invoke neither the factory nor the loader and
+    /// do not attach the event descriptor.
+    ///
+    /// # Errors
+    /// Invalid configuration, destination mismatch/missing file, engine/ruleset
+    /// initialization, or the supplied loader failed. No event path is reopened.
+    pub fn from_prepared_rules<F, L>(
+        configuration: RuntimeConfig,
+        make_ops: F,
+        load_rules: L,
+        events: &PreparedEvents,
+    ) -> Result<Self, String>
+    where
+        F: FnOnce(&RuntimeConfig) -> O,
+        L: FnOnce(&O, &mut O::RulesSet, &RuntimeConfig) -> Result<(), String>,
+    {
+        configuration.validate()?;
+        events.validate_for(&configuration)?;
+        let mut runtime = Self::start_with_rules(configuration, make_ops, load_rules)?;
+        if runtime.configuration.settings.enable == BoolOption::On {
+            runtime.events = Arc::clone(&events.sink);
+        }
+        Ok(runtime)
+    }
+
+    fn start_with_rules<F, L>(
+        configuration: RuntimeConfig,
+        make_ops: F,
+        load_rules: L,
+    ) -> Result<Self, String>
+    where
+        F: FnOnce(&RuntimeConfig) -> O,
+        L: FnOnce(&O, &mut O::RulesSet, &RuntimeConfig) -> Result<(), String>,
+    {
         configuration.validate()?;
         let mut runtime = Self {
             configuration,
             integration_mode: String::new(),
             profile: None,
             engine: None,
-            events: Mutex::new(EventSink::default()),
+            events: Arc::new(Mutex::new(EventSink::default())),
             transaction_counter: AtomicU64::new(0),
         };
         if runtime.configuration.settings.enable != BoolOption::On {
@@ -955,25 +1081,7 @@ impl<O: RuntimeOps> Runtime<O> {
         let (ops, Some(rules_set)) = engine.ops_and_rules_set_mut() else {
             return Err("engine rules are not initialized".to_owned());
         };
-        let mut loader = RuleLoader::new(EngineRules { ops, rules_set });
-        loader
-            .load_config(Some(&runtime.configuration.config()))
-            .map_err(|error| error_text(&error))?;
-        if let Some(path) = runtime
-            .configuration
-            .owned
-            .event_path
-            .as_deref()
-            .filter(|path| !path.is_empty())
-        {
-            let file = event_jsonl::open_private_event_file(path)
-                .map_err(|error| format!("cannot open event_path {path}: {}", strerror(&error)))?;
-            runtime
-                .events
-                .get_mut()
-                .unwrap_or_else(PoisonError::into_inner)
-                .file = Some(file);
-        }
+        load_rules(ops, rules_set, &runtime.configuration)?;
         Ok(runtime)
     }
 
@@ -1064,6 +1172,17 @@ impl<O: RuntimeOps> Runtime<O> {
             .file
             .is_some()
     }
+
+    /// Retain this runtime's validated event destination and integrity chain
+    /// for another native scope without reopening its private file.
+    #[must_use]
+    pub fn prepared_events(&self) -> PreparedEvents {
+        PreparedEvents {
+            connector: self.configuration.connector_name.clone(),
+            path: self.configuration.owned.event_path.clone(),
+            sink: Arc::clone(&self.events),
+        }
+    }
 }
 
 impl<O: RuntimeOps> Drop for Runtime<O> {
@@ -1071,20 +1190,7 @@ impl<O: RuntimeOps> Drop for Runtime<O> {
         if let Some(engine) = self.engine.as_mut() {
             engine.cleanup();
         }
-        let sink = self
-            .events
-            .get_mut()
-            .unwrap_or_else(PoisonError::into_inner);
-        if let Some(file) = sink.file.take() {
-            if let Err(error) = os::close(file) {
-                // Drop has no error channel; keep a lost close of the event
-                // log visible instead of discarding it silently.
-                eprintln!(
-                    "msconnector warning: closing the event log failed: {}",
-                    strerror(&error)
-                );
-            }
-        }
+        // The last runtime/prepared handle closes its event destination.
     }
 }
 
@@ -2112,6 +2218,102 @@ mod tests {
             assert_eq!(status.mode() & 0o777, 0o600);
             drop(runtime);
             assert!(fs::symlink_metadata(&event_path).is_ok());
+        }
+
+        #[test]
+        fn prepared_events_reject_a_different_destination_before_startup() {
+            let scratch = Scratch::new();
+            let path = scratch.path("prepared.jsonl");
+            let configuration = RuntimeConfig::from_pairs(
+                "apache",
+                &[
+                    ("enabled", "on"),
+                    ("rules_inline", "SecRuleEngine On"),
+                    ("event_path", &path),
+                ],
+            )
+            .unwrap();
+            let events = PreparedEvents::open(&configuration).unwrap();
+            for (connector, destination) in [
+                ("nginx", path.clone()),
+                ("apache", scratch.path("different.jsonl")),
+            ] {
+                let other = RuntimeConfig::from_pairs(
+                    connector,
+                    &[
+                        ("enabled", "on"),
+                        ("rules_inline", "SecRuleEngine On"),
+                        ("event_path", &destination),
+                    ],
+                )
+                .unwrap();
+                let result = Runtime::<TestOps>::from_prepared_rules(
+                    other,
+                    |_| panic!("a mismatched destination must not start an engine"),
+                    |_, _, _| panic!("a mismatched destination must not load rules"),
+                    &events,
+                );
+                assert_eq!(
+                    result.err().as_deref(),
+                    Some("prepared events do not match the runtime destination")
+                );
+                if destination != path {
+                    assert!(!Path::new(&destination).exists());
+                }
+            }
+        }
+
+        #[test]
+        fn disabled_prepared_runtime_does_not_attach_an_open_descriptor() {
+            let scratch = Scratch::new();
+            let path = scratch.path("prepared.jsonl");
+            let configuration = |enabled| {
+                RuntimeConfig::from_pairs(
+                    "apache",
+                    &[
+                        ("enabled", enabled),
+                        ("rules_inline", "SecRuleEngine On"),
+                        ("event_path", &path),
+                    ],
+                )
+                .unwrap()
+            };
+            let events = PreparedEvents::open(&configuration("on")).unwrap();
+            let runtime = Runtime::<TestOps>::from_prepared_rules(
+                configuration("off"),
+                |_| panic!("a disabled runtime must not start an engine"),
+                |_, _, _| panic!("a disabled runtime must not load rules"),
+                &events,
+            )
+            .unwrap();
+            assert!(runtime.engine().is_none());
+            assert!(!runtime.has_event_file());
+
+            let unopened = PreparedEvents::open(&configuration("off")).unwrap();
+            let result = Runtime::<TestOps>::from_prepared_rules(
+                configuration("on"),
+                |_| panic!("an unopened destination must not start an engine"),
+                |_, _, _| panic!("an unopened destination must not load rules"),
+                &unopened,
+            );
+            assert_eq!(
+                result.err().as_deref(),
+                Some("enabled runtime requires an opened prepared event file")
+            );
+        }
+
+        #[test]
+        fn failed_rule_startup_does_not_create_the_event_destination() {
+            let scratch = Scratch::new();
+            let path = scratch.path("never-opened.jsonl");
+            let (runtime, calls) = create(
+                &scratch,
+                &format!("enabled=on\nrules_inline=invalid\nevent_path={path}\n"),
+                "inline",
+            );
+            assert!(runtime.is_err());
+            assert_eq!(taken(&calls).last().map(String::as_str), Some("cleanup"));
+            assert!(!Path::new(&path).exists());
         }
 
         #[test]
