@@ -59,6 +59,33 @@ ist lizenzkompatibel; der implementierte Pfad besteht Rust-1.90-Prüfungen und
 290 C-Parser-/Metadaten-Vergleichsfälle. Performance und vollständige
 Kandidatenevaluierung bleiben offen.
 
+## Auswahl nativer NGINX-Abhängigkeiten
+
+Tatsächliche Imports verwenden offizielles `ngx` 0.5.1 (Apache-2.0, angegebenes
+MSRV 1.81), `nginx-sys` mit offiziellem Commit
+`1070e741708843c0b1c8fa740df7abf4e0c89e3f` (Apache-2.0, angegebenes MSRV 1.85)
+und dessen `nginx-src` 1.30.0+1.30.4 (Apache-2.0 AND BSD-2-Clause, angegebenes
+MSRV 1.85). Die Git-Quelle ist gebunden, weil ihr Generator bindgen 0.73.2 das
+beobachtete Bitfeld-Layout des kanonischen NGINX 1.31.8 korrigiert; keine eigenen
+Offsets ersetzen das ABI. Die veröffentlichte ngx-API bleibt erhalten.
+
+`self_cell` 1.3.0 bindet die besessene Runtime-Referenz an eine geliehene Request-
+Transaktion ohne Lifetime-Transmute oder geleakte Engine. Metadaten bieten
+Apache-2.0 OR GPL-2.0-only; ausgewählt wird Apache-2.0. Kein Cargo-MSRV ist
+angegeben; Workspace-MSRV muss durch tatsächliche Builds/Tests belegt werden.
+Vorhandenes zeroize löscht begrenzte Datei-Lesepuffer. Native Host-Ausführung
+nutzt die NGINX-Event-Loop ohne zusätzliche asynchrone Runtime.
+
+Die Lockdatei ergänzt 60 aufgelöste Pakete einschließlich Build-time-bindgen/clang
+und Download-/Build-Abhängigkeiten der Vendored-Quellen. Neue Paketmanifeste und
+angegebene MSRVs wurden geprüft; bestehendes libc 0.2.191 bleibt erhalten.
+`cargo-audit` mit frischer Datenbank und abgewiesenen Warnungen bestand (215).
+Das bestätigt keine unveröffentlichten Fehler, sämtliche Lizenzen, Performance
+oder alle Host-Versionen/ABIs. Zweisprachiger NGINX-Crate-Leitfaden und Change
+Record halten tatsächliche Laufzeitgrenzen fest. Weitere NGINX-Konfigurations-/
+Parser-/Discovery-Crates bleiben Kandidaten für Verwaltungswerkzeuge; das native
+Modul überlässt Konfigurationsgrammatik und -prüfung derzeit dem echten Host.
+
 ## Alternativen
 
 Automatische Übernahme aller Kandidaten fügt Abhängigkeiten ohne Bedarfsnachweis hinzu. Pauschale Ablehnung anhand alter MSRV, transitiver Präsenz oder Artefakttyp ist ebenfalls unbelegt. Gegen einen konkreten Vertrag auswählen und verifizieren.
@@ -97,9 +124,13 @@ den Lauf mit Warnungen als Fehler und frisch abgerufener RustSec-Datenbank
 (keine bekannten Schwachstellen/Warnungen). Dies zertifiziert weder lokalen
 Code noch unveröffentlichte Fehler.
 
-cargo-deny, cargo-geiger, cargo-nextest, cargo-llvm-cov, cargo-fuzz,
-proptest, arbitrary, insta, loom, trybuild, criterion und testcontainers sind
-noch bedarfsgerecht zu bewerten/einzusetzen. Bestehende CI-Scanner bleiben aktiv.
+Framework verwendet task-lokales cargo-nextest 0.9.154 mit vollständigem
+Inventar, eindeutigen Testergebnissen und separat inventarisierten Rustdoc-Tests.
+Exakte bekannte Compile-fail-/Should-panic-Pretty-Zusätze werden vorhandenen
+Quellidentitäten zugeordnet; fremde, fehlende und doppelte Ergebnisse bleiben
+Fehler. cargo-deny, cargo-geiger, cargo-llvm-cov, cargo-fuzz, proptest, arbitrary,
+insta, loom, trybuild, criterion und testcontainers sind noch bedarfsgerecht zu
+bewerten/einzusetzen. Bestehende CI-Scanner bleiben aktiv.
 Dieser ADR behauptet weder unimplementierte CI-Jobs noch historische Testzahlen
 als aktuelle Validierung.
 

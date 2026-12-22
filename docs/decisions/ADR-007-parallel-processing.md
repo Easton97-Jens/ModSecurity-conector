@@ -40,9 +40,14 @@ on an unmeasured assertion that rule evaluation was not CPU-bound.
 - The native bridge retains a process-ownership reservation until native engine
   cleanup completes. This is separate from transaction synchronization and does
   not certify unrelated code using the low-level FFI directly.
-- `LoadedEngine` still contains existing unsafe Send/Sync assertions. Their
-  upstream-example rationale is insufficient as a complete safety argument;
-  they require a separate API/lifetime review and are not an accepted proof.
+- `LoadedEngine` no longer has unchecked Send/Sync assertions. Compile-fail
+  doctests preserve its thread affinity. NativeOps shares an Rc-owned instance
+  only on the owning thread and holds the process reservation through final
+  engine cleanup; distinct rulesets remain separately owned.
+- Native NGINX uses the host's forked workers and event loop. Rc/self_cell bind
+  each request to its Runtime, and weak references support reload generations.
+  Two actual workers, parallel H1 requests and replacement/drain are exercised
+  by the bounded host lane; broad load/MPM/all-profile qualification remains open.
 - Core Runtime methods require exclusive mutable transaction access and enforce
   phase transitions. Companion sessions own live transactions. Registry locks
   protect admission/ownership metadata; native callbacks and cleanup run outside

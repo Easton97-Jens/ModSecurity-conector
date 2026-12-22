@@ -1,190 +1,271 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Thin, audited FFI layer between NGINX and the Rust connector.
-//!
-//! All `extern "C"` functions live here. `unsafe` is confined to this module
-//! and is limited to FFI pointer handling across the NGINX/Rust boundary. The
-//! engine logic itself stays in safe Rust via `modsecurity-connector-native-engine`.
+//! NGINX ABI boundary. Configuration/request pools and callback arguments are
+//! owned by NGINX. Every borrowed pointer is used only on the owning event loop.
+//! No Rust reference is retained across a call that can reenter a host callback.
 
-use crate::{NgxConf, NgxModule, NgxRequest};
-use libc::c_char;
-use libc::c_int;
-use modsecurity_connector_native_engine::LoadedEngine;
+use crate::{
+    config::{NgxLocConf, NgxMainConf, RuleSource},
+    INTEGRATION_MODE,
+};
+use modsecurity_connector_native_engine::{NativeOps, NativeOpsWeak};
+use modsecurity_core::{
+    runtime::connector_runtime::Runtime,
+    transaction_contract::{Profile, PHASE_MASK_ALL},
+};
+use ngx::{
+    core::{Pool, NGX_CONF_ERROR, NGX_CONF_OK},
+    ffi::*,
+    http::{HttpModule, HttpModuleLocationConf, HttpModuleMainConf},
+};
+use std::{
+    cell::RefCell,
+    ffi::{c_char, c_void},
+    panic::{catch_unwind, AssertUnwindSafe},
+    ptr,
+    rc::Rc,
+};
 
-/// NGINX return codes.
-pub const NGX_OK: c_int = 0;
-pub const NGX_ERROR: c_int = -1;
-pub const NGX_AGAIN: c_int = -2;
-pub const NGX_BUSY: c_int = -3;
-pub const NGX_DONE: c_int = -4;
-pub const NGX_DECLINED: c_int = -5;
-pub const NGX_HTTP_INTERNAL_SERVER_ERROR: c_int = 500;
+mod request;
+mod response;
+mod settings;
 
-/// Global engine owner for this process. NGINX workers each load the module
-/// independently, so one engine per worker process is correct.
-static ENGINE: std::sync::OnceLock<LoadedEngine> = std::sync::OnceLock::new();
-
-/// Path to the ModSecurity rules file, from the environment at load time.
-const ENGINE_RULES_FILE_ENV: &str = "MODSECURITY_RULES_FILE";
-
-/// Ensures the engine is loaded exactly once.
-fn engine() -> &'static LoadedEngine {
-    ENGINE.get_or_init(|| {
-        let rules_file =
-            std::env::var(ENGINE_RULES_FILE_ENV).expect("MODSECURITY_RULES_FILE must be set");
-        LoadedEngine::load("nginx", &rules_file).expect("failed to load engine")
-    })
+struct Module;
+// SAFETY: this module's create/lookup callbacks allocate exactly these owned
+// Rust types in NGINX pools, and register their destructors using ngx::Pool.
+unsafe impl HttpModuleMainConf for Module {
+    type MainConf = NgxMainConf;
+}
+unsafe impl HttpModuleLocationConf for Module {
+    type LocationConf = NgxLocConf;
 }
 
-/// Exports the `ngx_module_t` pointer NGINX resolves via `load_module`.
-///
-/// # Safety
-/// The caller must treat the result as an opaque `*const ngx_module_t`.
-#[no_mangle]
-pub unsafe extern "C" fn module_ptr() -> NgxModule {
-    // The module struct is defined by NGINX at load time; we return a stable
-    // sentinel pointer that NGINX uses to identify this module. The real
-    // `ngx_module_t` is built by NGINX from the exported hook symbols.
-    std::ptr::null_mut()
+const PROFILE: Profile<'static> = Profile {
+    profile_id: 2,
+    profile_name: Some("nginx"),
+    connector_id: Some("nginx"),
+    host_adapter_id: Some("native-nginx-http-module"),
+    direct_phase_mask: PHASE_MASK_ALL,
+    companion_phase_mask: 0,
+    strict_post_commit_action: 1,
+    private_default_binding: 0,
+};
+
+thread_local! {
+    static WORKER: RefCell<Option<Worker>> = const { RefCell::new(None) };
+    static RELOAD_ENGINE: RefCell<Option<NativeOpsWeak>> = const { RefCell::new(None) };
+}
+struct Worker {
+    runtimes: Vec<Rc<Runtime<NativeOps>>>,
+    next_request: u64,
 }
 
-/// `ngx_http_modsecurity_init` — NGINX post-configuration hook.
-///
-/// # Safety
-/// `cf` is an opaque NGINX configuration pointer owned by NGINX.
-#[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_init(cf: NgxConf) -> c_int {
-    let _ = cf;
-    // Engine is loaded lazily via the `ENGINE` static above.
-    NGX_OK
-}
-
-/// `ngx_http_modsecurity_create_main_conf` — create NGINX main configuration.
-///
-/// # Safety
-/// `cf` is an opaque NGINX configuration pointer owned by NGINX.
-#[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_create_main_conf(
-    _cf: NgxConf,
-) -> *mut std::ffi::c_void {
-    Box::into_raw(Box::new(crate::config::NgxMainConf::default())) as *mut std::ffi::c_void
-}
-
-/// `ngx_http_modsecurity_init_main_conf` — initialize NGINX main configuration.
-///
-/// # Safety
-/// `cf` and `conf` are opaque NGINX pointers owned by NGINX.
-#[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_init_main_conf(
-    _cf: NgxConf,
-    conf: *mut std::ffi::c_void,
-) -> *mut c_char {
-    if conf.is_null() {
-        return std::ptr::null_mut();
+impl HttpModule for Module {
+    fn module() -> &'static ngx_module_t {
+        // SAFETY: NGINX assigns module indexes during single-threaded startup;
+        // subsequent callbacks borrow the descriptor without mutating it.
+        unsafe { &*ptr::addr_of!(ngx_http_modsecurity_module) }
     }
-    let _main_conf = unsafe { Box::from_raw(conf as *mut crate::config::NgxMainConf) };
-    // Configuration is intentionally leaked back to NGINX ownership.
-    Box::into_raw(_main_conf) as *mut c_char
-}
-
-/// `ngx_http_modsecurity_create_conf` — create NGINX location configuration.
-///
-/// # Safety
-/// `cf` is an opaque NGINX configuration pointer owned by NGINX.
-#[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_create_conf(
-    _cf: NgxConf,
-    _path: *mut c_char,
-) -> *mut std::ffi::c_void {
-    Box::into_raw(Box::new(crate::config::NgxLocConf::default())) as *mut std::ffi::c_void
-}
-
-/// `ngx_http_modsecurity_merge_conf` — merge parent/child NGINX location config.
-///
-/// # Safety
-/// `cf`, `prev`, and `child` are opaque NGINX pointers owned by NGINX.
-#[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_merge_conf(
-    _cf: NgxConf,
-    prev: *mut std::ffi::c_void,
-    child: *mut std::ffi::c_void,
-) -> *mut c_char {
-    if prev.is_null() || child.is_null() {
-        return std::ptr::null_mut();
+    unsafe extern "C" fn create_main_conf(cf: *mut ngx_conf_t) -> *mut c_void {
+        if cf.is_null() {
+            return ptr::null_mut();
+        }
+        // SAFETY: configuration callbacks receive a live configuration pool.
+        unsafe {
+            Pool::from_ngx_pool((*cf).pool)
+                .allocate(NgxMainConf::default())
+                .cast()
+        }
     }
-    let _prev = unsafe { Box::from_raw(prev as *mut crate::config::NgxLocConf) };
-    let _child = unsafe { Box::from_raw(child as *mut crate::config::NgxLocConf) };
-    Box::into_raw(_child) as *mut c_char
-}
-
-/// `ngx_http_modsecurity_access_handler` — NGINX access phase (P1/P2 decision).
-///
-/// # Safety
-/// `r` is an opaque NGINX request pointer owned by NGINX.
-#[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_access_handler(r: NgxRequest) -> c_int {
-    let _ = r;
-    // Delegate to the request context; engine decision is made in P1/P2.
-    NGX_DECLINED
-}
-
-/// `ngx_http_modsecurity_header_filter` — NGINX output header filter (P3).
-///
-/// # Safety
-/// `r` is an opaque NGINX request pointer owned by NGINX.
-#[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_header_filter(r: NgxRequest) -> c_int {
-    let _ = r;
-    NGX_OK
-}
-
-/// `ngx_http_modsecurity_body_filter` — NGINX output body filter (P4).
-///
-/// # Safety
-/// `r` is an opaque NGINX request pointer owned by NGINX.
-/// `in` is an opaque NGINX buffer chain pointer owned by NGINX.
-#[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_body_filter(
-    _r: NgxRequest,
-    _in: *mut std::ffi::c_void,
-) -> c_int {
-    NGX_OK
-}
-
-/// `ngx_http_modsecurity_log_handler` — NGINX log phase.
-///
-/// # Safety
-/// `r` is an opaque NGINX request pointer owned by NGINX.
-#[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_log_handler(r: NgxRequest) -> c_int {
-    let _ = r;
-    NGX_OK
-}
-
-/// `ngx_http_modsecurity_cleanup_instance` — per-request cleanup.
-///
-/// # Safety
-/// `data` is an opaque pointer owned by NGINX.
-#[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_cleanup_instance(data: *mut std::ffi::c_void) {
-    if !data.is_null() {
-        unsafe { drop(Box::from_raw(data as *mut crate::ctx::NgxRequestCtx)) };
+    unsafe extern "C" fn create_loc_conf(cf: *mut ngx_conf_t) -> *mut c_void {
+        if cf.is_null() {
+            return ptr::null_mut();
+        }
+        unsafe {
+            Pool::from_ngx_pool((*cf).pool)
+                .allocate(NgxLocConf::default())
+                .cast()
+        }
+    }
+    unsafe extern "C" fn postconfiguration(cf: *mut ngx_conf_t) -> ngx_int_t {
+        catch_unwind(AssertUnwindSafe(|| unsafe { postconfiguration(cf) }))
+            .unwrap_or(NGX_ERROR as _)
     }
 }
 
-/// `ngx_http_modsecurity_cleanup_rules` — rule set cleanup at worker shutdown.
-///
-/// # Safety
-/// `data` is an opaque pointer owned by NGINX.
+static HTTP_CONTEXT: ngx_http_module_t = ngx_http_module_t {
+    preconfiguration: None,
+    postconfiguration: Some(Module::postconfiguration),
+    create_main_conf: Some(Module::create_main_conf),
+    init_main_conf: None,
+    create_srv_conf: None,
+    merge_srv_conf: None,
+    create_loc_conf: Some(Module::create_loc_conf),
+    merge_loc_conf: Some(settings::merge),
+};
+
+#[used]
+#[cfg_attr(not(test), no_mangle)]
+#[allow(non_upper_case_globals)] // The NGINX loader's ABI symbol.
+pub static mut ngx_http_modsecurity_module: ngx_module_t = ngx_module_t {
+    ctx: &raw const HTTP_CONTEXT as _,
+    commands: &raw mut settings::COMMANDS as _,
+    type_: NGX_HTTP_MODULE as _,
+    init_process: Some(init_worker),
+    exit_process: Some(exit_worker),
+    ..ngx_module_t::default()
+};
+
+// Official ngx export-table pattern, with explicit filter ordering. Placing
+// inspection after the copy/headers filters and before gzip/chunking preserves
+// prepared headers and plaintext body bytes. Host load tests verify this order.
+#[cfg(all(feature = "export-modules", not(test)))]
 #[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_cleanup_rules(_data: *mut std::ffi::c_void) {
-    // Engine cleanup is handled by `LoadedEngine::Drop` when the process ends.
+#[allow(non_upper_case_globals)]
+pub static mut ngx_modules: [*const ngx_module_t; 2] =
+    [ptr::addr_of!(ngx_http_modsecurity_module), ptr::null()];
+#[cfg(all(feature = "export-modules", not(test)))]
+#[no_mangle]
+#[allow(non_upper_case_globals)]
+pub static mut ngx_module_names: [*const c_char; 2] =
+    [c"ngx_http_modsecurity_module".as_ptr(), ptr::null()];
+#[cfg(all(feature = "export-modules", not(test)))]
+#[no_mangle]
+#[allow(non_upper_case_globals)]
+pub static mut ngx_module_order: [*const c_char; 9] = [
+    c"ngx_http_chunked_filter_module".as_ptr(),
+    c"ngx_http_v2_filter_module".as_ptr(),
+    c"ngx_http_range_header_filter_module".as_ptr(),
+    c"ngx_http_gzip_filter_module".as_ptr(),
+    c"ngx_http_modsecurity_module".as_ptr(),
+    c"ngx_http_postpone_filter_module".as_ptr(),
+    c"ngx_http_ssi_filter_module".as_ptr(),
+    c"ngx_http_copy_filter_module".as_ptr(),
+    ptr::null(),
+];
+
+unsafe fn postconfiguration(cf: *mut ngx_conf_t) -> ngx_int_t {
+    if cf.is_null() {
+        return NGX_ERROR as _;
+    }
+    let Some(main) = Module::main_conf_mut(unsafe { &mut *cf }) else {
+        return NGX_ERROR as _;
+    };
+    // Rules and private event files are loaded/opened by the master before
+    // setuid/fork. Workers inherit independent process state and never need
+    // permission to reopen private rules or evidence paths.
+    let prepared = (|| -> Result<Vec<Rc<Runtime<NativeOps>>>, String> {
+        let mut prepared = Vec::new();
+        let mut shared =
+            RELOAD_ENGINE.with(|slot| slot.borrow().as_ref().and_then(NativeOpsWeak::upgrade));
+        for location in &main.locations {
+            let configuration = location.runtime_configuration()?;
+            let ops = shared
+                .as_ref()
+                .map(NativeOps::share)
+                .transpose()
+                .map_err(str::to_owned)?
+                .unwrap_or_else(|| NativeOps::new("nginx"));
+            let mut runtime = Runtime::from_configuration(configuration, |_| ops)?;
+            if !runtime.set_event_integration_mode(INTEGRATION_MODE)
+                || !runtime.set_transaction_profile(PROFILE)
+            {
+                return Err("invalid native NGINX profile".into());
+            }
+            if let Some(engine) = runtime.engine() {
+                let rules = engine.rules_set().ok_or("missing native ruleset")?;
+                for source in location.rules.iter().skip(1) {
+                    match source {
+                        RuleSource::Inline(value) => rules.add_plain(value),
+                        RuleSource::File(value) => rules.add_file(value),
+                    }
+                    .map_err(|error| error.to_string())?;
+                }
+                if shared.is_none() {
+                    shared = Some(engine.ops().share().map_err(str::to_owned)?);
+                }
+            }
+            prepared.push(Rc::new(runtime));
+        }
+        if let Some(shared) = shared {
+            let seed = shared.downgrade().map_err(str::to_owned)?;
+            RELOAD_ENGINE.with(|slot| *slot.borrow_mut() = Some(seed));
+        }
+        Ok(prepared)
+    })();
+    let Ok(prepared) = prepared else {
+        ngx::ngx_conf_log_error!(NGX_LOG_EMERG, cf, "ModSecurity native configuration failed");
+        return NGX_ERROR as _;
+    };
+    main.runtimes = prepared;
+    // SAFETY: cf.ctx is the current HTTP context; phase arrays and filter
+    // pointers are mutated only during NGINX's configuration stage.
+    unsafe {
+        let context = (*cf).ctx.cast::<ngx_http_conf_ctx_t>();
+        let core = (*(*context).main_conf.add(ngx_http_core_module.ctx_index))
+            .cast::<ngx_http_core_main_conf_t>();
+        for (phase, callback) in [
+            (
+                ngx_http_phases_NGX_HTTP_PREACCESS_PHASE,
+                request::access as unsafe extern "C" fn(_) -> _,
+            ),
+            (
+                ngx_http_phases_NGX_HTTP_LOG_PHASE,
+                request::log as unsafe extern "C" fn(_) -> _,
+            ),
+        ] {
+            let slot = ngx_array_push(&mut (*core).phases[phase as usize].handlers)
+                .cast::<ngx_http_handler_pt>();
+            if slot.is_null() {
+                return NGX_ERROR as _;
+            }
+            *slot = Some(callback);
+        }
+        response::install();
+    }
+    NGX_OK as _
 }
 
-/// `ngx_http_modsecurity_cleanup_phase4_log` — phase-4 log file cleanup.
-///
-/// # Safety
-/// `data` is an opaque pointer owned by NGINX.
-#[no_mangle]
-pub unsafe extern "C" fn ngx_http_modsecurity_cleanup_phase4_log(_data: *mut std::ffi::c_void) {
-    // NGINX owns the log file; nothing to free on the Rust side.
+unsafe fn cycle_main(cycle: &mut ngx_cycle_t) -> Option<&mut NgxMainConf> {
+    if cycle.conf_ctx.is_null() {
+        return None;
+    }
+    // SAFETY: NGINX owns the HTTP context and its main-conf array for this
+    // cycle. The returned borrow is confined to the calling lifecycle hook.
+    unsafe {
+        let http = (*cycle.conf_ctx.add(ngx_http_module.index)).cast::<ngx_http_conf_ctx_t>();
+        if http.is_null() {
+            return None;
+        }
+        (*(*http).main_conf.add(Module::module().ctx_index))
+            .cast::<NgxMainConf>()
+            .as_mut()
+    }
+}
+unsafe extern "C" fn init_worker(cycle: *mut ngx_cycle_t) -> ngx_int_t {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(cycle) = (unsafe { cycle.as_mut() }) else {
+            return NGX_ERROR as _;
+        };
+        let Some(main) = (unsafe { cycle_main(cycle) }) else {
+            return NGX_OK as _;
+        };
+        let runtimes = std::mem::take(&mut main.runtimes);
+        WORKER.with(|slot| {
+            let mut slot = slot.borrow_mut();
+            if slot.is_some() {
+                return NGX_ERROR as _;
+            }
+            *slot = Some(Worker {
+                runtimes,
+                next_request: 0,
+            });
+            NGX_OK as _
+        })
+    }))
+    .unwrap_or(NGX_ERROR as _)
+}
+unsafe extern "C" fn exit_worker(_cycle: *mut ngx_cycle_t) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        WORKER.with(|slot| drop(slot.borrow_mut().take()))
+    }));
 }

@@ -58,6 +58,33 @@ license is compatible; the implemented path passes Rust 1.90 checks and 290 C
 parser/metadata comparison cases. Performance and complete candidate evaluation
 remain open.
 
+## Native NGINX dependency selection
+
+Actual imports use official `ngx` 0.5.1 (Apache-2.0, declared MSRV 1.81),
+`nginx-sys` at official commit `1070e741708843c0b1c8fa740df7abf4e0c89e3f`
+(Apache-2.0, declared MSRV 1.85) and that revision's `nginx-src`
+1.30.0+1.30.4 (Apache-2.0 AND BSD-2-Clause, declared MSRV 1.85). The Git source
+is pinned because its bindgen 0.73.2 generator fixes the observed canonical
+NGINX 1.31.8 bitfield layout; no handwritten offsets are substituted. The
+published ngx API stays unchanged.
+
+`self_cell` 1.3.0 binds the owning Runtime reference to a borrowing request
+transaction without a lifetime transmute or leaked engine. Its metadata offers
+Apache-2.0 OR GPL-2.0-only; the Apache-2.0 option is selected. It declares no
+Cargo MSRV; workspace MSRV must be demonstrated by the actual build/tests.
+Existing zeroize wipes bounded file-read scratch buffers. Native host execution
+uses the NGINX event loop rather than adding an async runtime.
+
+The lockfile adds 60 resolved packages, including build-time bindgen/clang and
+vendored-source download/build dependencies. New package manifests and declared
+MSRVs were inspected; existing libc 0.2.191 was retained. `cargo-audit` with a
+fresh database and denied warnings passed (215). This does not certify
+unpublished flaws, all licenses, performance or all host-version ABIs. The
+paired NGINX crate guide and Change Record retain actual runtime boundaries.
+Additional NGINX configuration/parser/discovery crates remain candidates for
+management tooling; the native module currently delegates configuration grammar
+and validation to the actual host.
+
 ## Alternatives
 
 Automatic adoption adds dependencies without proving need. Blanket rejection by old MSRV, transitive presence or artifact type is also unsupported. Select against a concrete contract and verify it.
@@ -95,9 +122,12 @@ cargo-audit 0.23.0 is installed task-locally. The current lockfile passed with
 warnings denied and a freshly fetched RustSec database (no known vulnerabilities
 or warnings). This does not certify local code or unpublished flaws.
 
-cargo-deny, cargo-geiger, cargo-nextest, cargo-llvm-cov, cargo-fuzz,
-proptest, arbitrary, insta, loom, trybuild, criterion and testcontainers remain
-to be assessed/applied where they add required evidence. Existing CI scanners
+Framework uses task-local cargo-nextest 0.9.154 with complete inventory-bound
+unique test terminals and separately inventoried rustdoc tests. Exact known
+compile-fail/should-panic Pretty annotations map back to listed source identities;
+unknown, missing and duplicate results remain errors. cargo-deny, cargo-geiger,
+cargo-llvm-cov, cargo-fuzz, proptest, arbitrary, insta, loom, trybuild, criterion
+and testcontainers remain to be assessed/applied where they add required evidence. Existing CI scanners
 remain enabled. No unimplemented CI job or historical test count is claimed as
 current validation by this ADR.
 

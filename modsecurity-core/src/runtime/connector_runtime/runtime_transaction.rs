@@ -1765,7 +1765,10 @@ fn header_bytes(request: &Request<'_>) -> usize {
 }
 
 /// C `valid_trusted_provenance_text`.
-fn valid_trusted_provenance_text(value: &str) -> bool {
+/// Validate a bounded launcher/host-supplied provenance token before startup.
+/// This validator does not make client-supplied metadata trusted.
+#[must_use]
+pub fn valid_trusted_provenance_text(value: &str) -> bool {
     !value.is_empty()
         && value.len() < PROVENANCE_TEXT_SIZE
         && value

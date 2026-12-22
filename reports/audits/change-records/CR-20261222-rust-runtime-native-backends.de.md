@@ -2,7 +2,8 @@
 
 **Sprache:** [English](CR-20261222-rust-runtime-native-backends.md) | Deutsch
 
-Zwischenstand für den vom Nutzer verlangten Draft-PR mit Ziel `rust`; die vollständige Rust-Migration bleibt offen.
+Implementierungszwischenstand für Entwurfs-PR #580 mit Ziel rust. Die vollständige
+Rust-Migration bleibt offen.
 
 ## Identität
 
@@ -14,57 +15,140 @@ Zwischenstand für den vom Nutzer verlangten Draft-PR mit Ziel `rust`; die volls
 
 ## Motivation und Problemstellung
 
-Den gemeinsamen Runtime-Response-Lebenszyklus vervollständigen und ungenutzte Registry-Platzhalter durch den Besitz lebender nativer Transaktionen ersetzen. Backend-Auswahl und finales SDK-Linken explizit halten. Dies ist ein Migrationspaket, keine Abnahme aller zehn Host-Profile.
+Gemeinsamen Runtime-/Companion-Besitz und byteerhaltende Autorisierung vervollständigen,
+gewünschtes aktuelles offizielles Engine-SDK auswählen und das NGINX-Sentinel-
+Gerüst durch ein echtes natives Modul ersetzen. Referenzen erhalten und
+implementierte Komponenten von vollständiger All-Profil-Abnahme unterscheiden.
 
 ## Akzeptanzkriterien
 
-Geordnete P3/P4/EOS-Verarbeitung, monotone Commit-Zustände, getrennte Engine-/Host-Ergebnisse, begrenzte Companion-Zulassung, einmaliger Claim, Ablauf und einmaliges Cleanup müssen beobachtbar sein. Native und Mock-Builds bleiben getrennt. Echte Allow-/P1–P4-Entscheidungen müssen zur erhaltenen C-Referenz passen. Workspace-/Host-Prüfungen bleiben eigene Kriterien.
+Geordnete Phasen/EOS und monotones Commitment, getrennte Engine-/beobachtete
+Host-Ausgänge, begrenzte lebende Companion-Zulassung, einmaliger Cleanup und
+explizite Backend-/SDK-Auswahl. NGINX muss einen echten Deskriptor laden, Host-
+Konfiguration/Pools/Worker nutzen, asynchrone Bodies/echte Response-Filter ausführen
+und quell-/artefaktgebundene H1-/Lifecycle-Nachweise halten. Gesamtmigration bleibt
+ein eigenes Ziel.
 
 ## Implementierungsentscheidung und Begründung
 
-Bestehende generische Core-Runtime und NativeOps verwenden. Beanspruchte Transaktionen gehen an RAII-Sitzungen; Kapazität bleibt bis nach nativem Cleanup außerhalb des Mutex reserviert. MRC1 und HTTP-Autorisierung verwenden dieselben Live-Leases und sichere gemeinsame Deadline-I/O. URI-/Host-/Versionsbytes durch Parser, Mapper, Contract, Events und FFI erhalten. Loopback-Zulassung begrenzen und Antwortbesitz bis zum vollständigen Schreiben halten. OS-Zufall, zeroize und subtle nutzen. SDK-Pfade als Cargo-Metadaten weiterreichen und finale Artefakte verlinken. Referenzen für Host-Parität erhalten.
+Generische Core-Runtime/NativeOps für native Module und Dienstkomponenten verwenden.
+Lebende RAII-Leases halten Kapazität bis zum nativen Cleanup; MRC1/Autorisierung
+erhalten begrenzte I/O/Zulassung und byteerhaltende Metadaten. Besessene native
+Konfiguration nutzt dieselben Parserprüfungen und denselben Startpfad.
+
+Offizielles ngx 0.5.1 und nginx-sys-Commit
+`1070e741708843c0b1c8fa740df7abf4e0c89e3f` liefern echte NGINX-ABI-Deklarationen.
+Bindgen 0.73.2 bildet das kanonische 1.31.8-Bitfeldlayout ab. Getrennte ABI-Targets
+verhindern Cache-Übernahme zwischen Host-Konfigurationen. Rc/Weak und self_cell
+halten Engine/Transaktion auf dem Besitzerthread/-prozess; ungeprüfte LoadedEngine-
+Send/Sync-Implementierungen werden entfernt und durch Compile-fail-Doctests geschützt.
+NativeOps verbietet eigenen Unsafe-Code; Host-Pointer bleiben in der NGINX-FFI.
+
+Der Master öffnet private Regeln/Ereignisse vor Fork und Rechtewechsel. Request-
+Pool-Cleanup besitzt einen Kontext über interne Redirects hinweg; asynchrone
+Body-Callbacks gleichen Host-Lebenszeiten aus. Filter führen P3/P4 mit EOS/Commit-
+Beobachtung aus. Phase4Off erhält konfigurierte Engine-Body-Inspektion. Safe nutzt
+die exakte Core-Prüfung und erfasst akzeptierte Host-Ausgabe ohne Wiederöffnung
+terminaler Engine-Phasen. Strict-Trunkierung bleibt von unbeobachteten Transport-
+Aktionen getrennt. Das synchrone Budget gilt nach Rückkehr einschließlich Core-
+Verwaltung; exakte bisherige Timing-/Großbody-Parität bleibt offen.
 
 ## Geänderte Dateien
 
-Core-Runtime/Response/Registry, Rohmetadatensichten, HTTP-Parser/TCP/Listener und gemeinsame Socket-I/O; NativeOps und native Integrationstests; FFI-Backend-/Build-Metadaten und gelöschte temporäre C-Strings; gemeinsame Buildunterstützung; Rust-Testrunner; MSRV-Pin/Lockfile; Envoy-Antwortbesitz und begrenzte Clippy-Korrekturen; zweisprachige Architektur-/Connector-/ADR-Dokumentation. Framework-Workspace-Erkennung ist eine separate Repository-Änderung. MRTS und Parent-Gitlink sind unverändert. Lokale C-Befund- und Mapping-Dateien werden ignoriert.
+Core-Konfiguration/Runtime/Response/Registry und Autorisierungs-/Transportkomponenten;
+NativeOps und echte Engine-Tests; NGINX-Deskriptor/Direktiven/Request/Filter/Pool-/
+Worker-Lifecycle und zweisprachiger Crate-Leitfaden; kleiner Apache-Besitz-/Helfer-
+Abgleich mit klarem Gerüststatus; SDK-/Linkmetadaten, gebundene Abhängigkeiten und
+Buildvoraussetzungen; zweisprachige Architektur/ADRs/Handoff/Roadmap und dieses
+eine Change-Record-Paar. Historischer Root-Bericht wird eingeordnet/bereinigt,
+fehlende deutsche Begleiter ergänzt. Framework-CLI/Receipts werden separat
+geliefert; Parent-Gitlink/Revisionspins und MRTS bleiben unverändert.
 
 ## Ausgeführte Befehle
 
-Laufwurzel: `/var/tmp/codex/ModSecurity-conector/runs/rust-migration-20261222`; exakte Befehle/Umgebung/Exit-Codes in validation.jsonl und nummerierten Logs. Vollständiges make test-rust bestand Build, fünf finale Dienst-Linkage-Prüfungen, 585 Tests (0 failed/ignored) und Docs mit Warnungen als Fehler; danach Apache-/NGINX-Gerüst-Clippy fehlgeschlagen (135, Exit 2). Alle acht Dienst-/Core-/FFI-Crates bestanden striktes All-Targets-Clippy unter Stable und Rust 1.90 (133/134). Neun native Runtime-/MRC1-/HTTP-Tests bestanden (136). C-/Rust-Vergleich: fünf gleiche Runtime-Fälle (137), zusätzlich 290 gleiche HTTP-Head-/Metadatenfälle (139). Separate Mock-Gates bestanden (140). Aktueller cargo-audit mit deny warnings ohne bekannte Schwachstellen/Warnungen (138). Breite Response-/Registry-Mutation behält 39 übersehene Fälle (047); Cleanup erkannte 10/10 (078). Deadline-Mutation mit allen Core-Tests: 9 erkannt, 1 nicht baubar, 1 Timeout (127); deterministische Clock-/Poll-Tests erkennen alle 10 baubaren Mutationen, 1 nicht baubar (132). Keine vollständige Migration oder Host-Abnahme abgeleitet.
+Exakte RTK-Befehle, Umgebungen und nummerierte Logs stehen im privaten Task-Ledger.
+Aktuelles Stable-make-test-rust mit CLIPPY=require bestand (225): All-Target-
+Build, fünf finale Service-Loader-Prüfungen, 592 Engine-Tests, zwei Compile-fail-
+Doctests, warnungsfreie Docs/Fmt/Clippy, 18 Mock-Tests und beide negativen Backend-
+Auswahlen. MSRV-1.90-Framework-make-rust-test bestand 592 Tests und beide Doctests
+über alle neun gelisteten Pakete (223); vollständiges striktes All-Target-Clippy
+auf MSRV bestand (228).
+
+Elf aktuelle Native-Tests mit Vergleichsreceipts bestanden (229). Fünf echte
+C-/Rust-Runtime-Fälle stimmten mit SDK 3.0.19 und exakter erhaltener C-Revision
+überein (230), einschließlich Entscheidung/Status/Regel/Body-Zählern und Cleanup.
+Früherer HTTP-Parser-/Metadatenvergleich bestand 290 Fälle (139); er liegt vor
+diesem Host-Paket und qualifiziert nicht jedes Profil/jeden Fehlerpfad.
+
+Neue Lockdatei bestand cargo-audit mit abgewiesenen Warnungen/frischer Datenbank
+(215); 60 neue Pakete und Lizenz-/MSRV-Metadaten wurden geprüft. 42 gezielte
+Framework-Tests bestanden (222), außerdem sechs bestehende Common-/lighttpd-
+Nachweisregressionen (221). CI-Receipt-/Native-Guards bestanden ohne Parent-
+Auswahl (231).
 
 ## Security-Auswirkung
 
-Core verbietet eigenes unsafe. FFI-RwLock und native Versionsverweigerung erhalten; keine unbelegten Send/Sync-Zusicherungen. Der aktuelle Nutzer verlangt ausdrücklich den Upload des gesamten Rust-Code-/Dokumentationsstands. C-Befunde bleiben ausschließlich in der ignorierten lokalen Datei; Rohbefunde und sensible Logs werden nicht aufgenommen.
+FFI-RwLock, Versionsverweigerung, private IPC, begrenzte Zustände und sämtliche
+CI-Kontrollen erhalten. Ungeprüfte Thread-Traits entfernen, native Handles nicht
+zwischen Threads übertragen. C-Befunde bleiben in der ignorierten lokalen
+0600-Datei; kein neuer C-Befundbericht in dieser Lieferung. Konkrete übernommene
+Berichtsdetails werden aus aktueller Dokumentation entfernt; normale Git-Historie
+wird nicht umgeschrieben. Rohe Logs/Payloads, lokale Pläne und Befunde bleiben
+ausgeschlossen.
 
 ## Runtime-Evidence
 
-Das SDK ist das per SHA-256 geprüfte Release libModSecurity 3.0.18. Native Bibliothekstests prüfen echte Regelentscheidungen und Cleanup. C-Referenz: `f6804b6f6ac5c472fcde09735faa4cbafbc8a87d`; ihre Runtime-C-Datei ist bytegleich mit der erhaltenen Runtime dieses Branches. Verglichen wurden Entscheidung, Status, Regel-ID, Body-Zähler und finales Cleanup. Keine neue native Host-Abnahme wird beansprucht.
+Unverändertes offizielles GitHub-libModSecurity v3.0.19, Commit
+`3e7c72a5da28805b9b39b1f08da86eebe4b48aa1`, Archiv-SHA-256
+`4e8f62b55980e8fc922750878105be7720a8f3286faafa57a2bf8c3f5a68dc81`.
+Wrapper meldet 3.0.19; alle 39 nativen Symbole sind vorhanden. API-Minimum bleibt
+3.0.18; System-3.0.14 bleibt unverändert und wird abgewiesen.
+
+Aktuelle native NGINX-Läufe mit 1.28.3 / 1.30.4 / 1.31.8 bestanden jeweils 27
+H1-Fälle (226/224/227): Allow/P1-P4, Standard-Off-Inspektion, Safe/Strict, HEAD,
+dateibasierter asynchroner Request, Keepalive, Off-Override, Redirect/interner
+Redirect, parallele Requests und Reload. Jeweils 123 geprüfte Ereignisse, 26
+Logging-/Cleanups, zwei echte unprivilegierte Worker vor/nach Reload, unveränderte
+Quell-/Artefakt-/Eingabebindungen und sauberer Master-/Gruppen-/Projektionsabbau.
+Common-Hashes/-Vorgänger prüfen lokale Konsistenz ohne Authentifizierungswirkung.
 
 ## Bekannte Einschränkungen
 
-Vollständige MRC1-Differential-/Fehlerprüfung und Dienstübernahme, HTTP-Controller/CLI/Private-Binding-Implementierung, begrenzte Worker, native Host-ABIs, Traefik-Go-Ersatz, Framework-/CI-Anpassung und Abnahme aller Profile bleiben offen. HTTP-Parser, TCP-Verarbeitung und Listener-Zulassung sind implementierte Komponenten, kein fertiger Server. Byte-Parität weiterer Felder/Protokolle bleibt zu prüfen. Die Basis entfernte bereits Common-C-Header/-Quellen; exakte Referenz bleibt extern erhalten.
+Apache bleibt natives Gerüst. Vollständiges HTX/lighttpd/WASM und alle externen
+Dienstprofil-Abnahmen, E4-Controller/CLI/Private-Binding/Worker, breite E3-Übernahme
+und komplette Framework-C-/Go-Migration offen. NGINX benötigt alle unterstützten
+Konfigurationen/Versionen, Subrequests, Kompression, H2/H3, Trailer, große Bodies/
+Limits, Fehler-/Cancel-/Timeout-/Timing-Parität, vollständige Strict-Metadaten,
+Differential-, Sanitizer-/Fuzz-/Last- und Langzeitspeicher-Abnahme.
 
 ## Verbleibende Risiken
 
-Bestehende native Host-Gerüste und Send/Sync-Zusicherungen von LoadedEngine benötigen weiterhin Prüfung. Bibliothekstest, ELF-Laufzeitpfad oder kompilierte DSO belegen weder natives Modulladen noch alle Protokolle, späte Host-Aktionen oder Produktionsreife.
+Projektweite begrenzte Mehrkernarchitektur offen. Historische breite Response-/
+Registry-Mutation hielt 39 Misses und 28 unviable Fälle (047); gezielte Deadline-
+Mutation fing zehn viable Fälle mit einem unviable (132). Das ist kein projektweiter
+Mutations-PASS. Begrenztes H1 belegt keine Produktionsreife. Erhaltene C-/Go-
+Implementierungen werden in diesem Paket nicht entfernt.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Profilübergreifende Host-/Protokoll-/Differential-, Fuzz-, Last-, Sanitizer-, Release- und GitHub-Prüfung bleiben unvollständig. Mutationsläufe sind mit übersehenen Fällen und begrenztem Umfang dokumentiert. Lokales Sonar setzte der aktuelle Nutzer aus; CI-Gates bleiben aktiv. Aktuelle Change-Record-Archivprüfung bestanden (156). Zweisprachigkeitsprüfung scheitert weiter an zwei geerbten Root-Dokumenten ohne deutsche Begleiter (153); frühere Linkprüfung scheiterte am geerbten Report-Verzeichnislink in connectors/README.de.md (150). Der Link wurde in beiden Sprachen korrigiert und die Linkprüfung bestand (176). Die zwei geerbten Begleiter-Lücken bleiben offen; der Draft-PR ist nicht vollständig qualifiziert.
+Vollständige All-Profil-Host-/Protokoll-/Differential-/Fehler-/Fuzz-/Last-/Sanitizer-/
+Release-Qualifikation bleibt erforderlich. Lokales Sonar wurde vom aktuellen
+Nutzer ausgenommen; unabhängige CI-Gates bleiben aktiv. Aktuelle Dokumentation,
+generierte Bindungen und Exact-Head-CI werden separat bei Lieferung geprüft;
+vorherige CI-Ergebnisse qualifizieren diesen Commit nicht.
 
 ## Finaler Diff- und Review-Status
 
-Snapshot im isolierten Worktree auf `codex/rust-migration-20261222` für einen Draft-PR mit Ziel `rust` vorbereitet. Kein Merge ist autorisiert. Die ausgewählte öffentliche Rewrite-Basis weicht von `rust` ab, einschließlich älterer Entfernungen; Basisabgleich und vollständige Abnahme bleiben vor Integration erforderlich. Parent und Framework werden getrennt geliefert, ohne Parent-Gitlink-Änderung. Der lokale Ausführungsplan erfasst sämtliche offenen Anforderungen des Gesamtauftrags.
+Normale Commits/Pushes auf codex/rust-migration-20261222 setzen Entwurfs-PR #580
+mit Basis rust fort; Framework-PR #307 bleibt separat. Frühere Rewrite-Basis-
+Entfernungen und Zielbranch-Divergenz müssen vor Integration abgeglichen werden.
+Parent-Framework-Gitlink und Revisionspins bleiben gleich. Kein Merge oder
+Produktionsrelease autorisiert. Der lokale Ausführungsvertrag hält alle offenen
+Gesamtanforderungen fest; Apache nativ ist das nächste größere Arbeitspaket.
 
-Der Nutzer verlangt die neueste offizielle GitHub-Engine. Die Fortsetzung pinnt
-SDK 3.0.19 und Archiv-SHA-256
-`4e8f62b55980e8fc922750878105be7720a8f3286faafa57a2bf8c3f5a68dc81`.
-Unverändertes Upstream-configure/build/install bestanden (160). Der Wrapper meldet
-3.0.19 zur Laufzeit; 39 deklarierte FFI-Symbole werden exportiert. Dreißig FFI-/
-Runtime-Tests bestanden (162); fünf direkte C-/Rust-Fälle mit identischem SDK
-stimmten überein (164). Vollständiges make bestand erneut 585 Tests, finale
-Loaderprüfungen, Build/fmt/docs, bleibt aber Exit 2 wegen bestehender Apache-/
-NGINX-Gerüste (163). Alle acht Dienst-/Core-/FFI-Crates bestanden mit diesem SDK
-striktes Clippy unter Stable und Rust 1.90 (169/170). CI-Engine-Pin und Push-Trigger
-erfassen nun die verlangte Rust-Arbeit; kein Gate und keine Berechtigung wurden
-abgeschwächt. API-Mindestgrenze 3.0.18 ist vom Validierungs-SDK 3.0.19 getrennt.
+Abschlussreview des Zwischenstands: Parent-EN/DE-/Pfad-/Link- und Change-Record-
+Prüfungen bestanden (237/238). Framework-Dokumentation/Inventar/Archiv bestanden
+(239/236/240); nur ein bestehender Inventar-Quelldigest änderte sich, Standard-
+auswahl/Mitgliedschaft blieben gleich. Neue Archiveinträge sind On-Demand-Guards.
+Der Folgeauftrag verlangt einen vollständigen frischen Versionsabgleich; neuere
+verfügbare Hosts werden getrennt von diesem geprüften Zwischenstand bewertet.

@@ -13,7 +13,7 @@ implements this in Rust as three layers:
 | --- | --- | --- |
 | Engine binding | `modsecurity-rs` | Safe FFI to libModSecurity ≥ 3.0.18: engine, rule set and transaction handles with RAII, a lock that orders process-wide engine state, and a pure-Rust mock backend for tests |
 | Connector-neutral core | `modsecurity-core` | Common contracts, JSONL events, MRC1 client/server and private listener, generic Runtime with live companion sessions, request authorization, bounded HTTP parsing/TCP connections and loopback admission. CLI/controller, workers and service/host adoption remain open |
-| Host connectors | `modsecurity-connectors/*` | Rust services and partial native host adapters. Apache/NGINX module registration and filters remain scaffolds. The C/Go connectors in `connectors/` remain behavioral references; legacy build paths still need migration |
+| Host connectors | `modsecurity-connectors/*` | Rust services and partial native host adapters. NGINX now has actual module registration and filters with bounded H1 host evidence; Apache remains a scaffold. The C/Go connectors in `connectors/` remain behavioral references; legacy build paths still need migration |
 
 ## Connector-neutral core
 
@@ -74,9 +74,12 @@ rule IDs, body counters and cleanup. It does not qualify every host profile.
 ## Security boundaries
 
 - Native code: `modsecurity-rs` owns the libModSecurity FFI. Core enforces
-  `#![forbid(unsafe_code)]` and uses `zeroize` for memory clearing. Native host
-  ABI work and existing `LoadedEngine` Send/Sync assertions require separate
-  review; scaffold exports are not evidence of loaded native modules.
+  `#![forbid(unsafe_code)]` and uses `zeroize` for memory clearing. The native
+  bridge also forbids unsafe code; unchecked `LoadedEngine` Send/Sync assertions
+  are removed. Official NGINX bindings isolate the necessary host ABI boundary;
+  per-worker Rc/self_cell ownership retains transactions through pool cleanup.
+  See the [native NGINX guide](../modsecurity-connectors/nginx/README.md) for
+  exact build/directive semantics and the remaining acceptance scope.
 - Input: parsers check bounds and fail closed. Input that C would silently
   truncate at a NUL byte is rejected.
 - Sensitive data: log messages and body snippets pass `log_sanitize` and

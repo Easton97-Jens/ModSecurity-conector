@@ -14,7 +14,7 @@ Schichten um:
 | --- | --- | --- |
 | Engine-Anbindung | `modsecurity-rs` | Sichere FFI zu libModSecurity ≥ 3.0.18: Handles für Engine, Regelsatz und Transaktion mit RAII, eine Sperre für prozessweiten Engine-Zustand und ein Mock-Backend in reinem Rust für Tests |
 | Connector-neutraler Kern | `modsecurity-core` | Common-Verträge, JSONL-Events, MRC1-Client/-Server mit privatem Listener, generische Runtime mit Live-Companion-Sitzungen, Request-Autorisierung, begrenzter HTTP-Parser/TCP-Verbindungen und Loopback-Zulassung. CLI/Controller, Worker und Übernahme durch Dienste/Hosts bleiben offen |
-| Host-Connectoren | `modsecurity-connectors/*` | Rust-Dienste und teilweise native Host-Adapter. Apache-/NGINX-Modulregistrierung und Filter bleiben Gerüste. Die C-/Go-Connectoren in `connectors/` bleiben Verhaltensreferenzen; bisherige Build-Pfade müssen weiter migriert werden |
+| Host-Connectoren | `modsecurity-connectors/*` | Rust-Dienste und teilweise native Host-Adapter. NGINX besitzt echte Modulregistrierung/Filter mit begrenzten H1-Host-Nachweisen; Apache bleibt ein Gerüst. Die C-/Go-Connectoren in `connectors/` bleiben Verhaltensreferenzen; bisherige Build-Pfade müssen weiter migriert werden |
 
 ## Connector-neutraler Kern
 
@@ -81,9 +81,12 @@ Status, Regel-ID, Body-Zählern und Cleanup. Das qualifiziert nicht jedes Host-P
 ## Sicherheitsgrenzen
 
 - Nativer Code: `modsecurity-rs` besitzt die libModSecurity-FFI. Core erzwingt
-  `#![forbid(unsafe_code)]` und verwendet `zeroize` für Speicherlöschung. Native
-  Host-ABI-Arbeit und bestehende Send/Sync-Zusicherungen von `LoadedEngine`
-  brauchen eine getrennte Prüfung; Gerüst-Exports belegen kein geladenes Modul.
+  `#![forbid(unsafe_code)]` und verwendet `zeroize` für Speicherlöschung. Auch
+  die Native-Bridge verbietet Unsafe-Code; ungeprüfte Send/Sync-Zusicherungen von
+  `LoadedEngine` wurden entfernt. Offizielle NGINX-Bindings kapseln das nötige
+  Host-ABI; Rc/self_cell je Worker halten Transaktionen bis zum Pool-Cleanup.
+  Der [native NGINX-Leitfaden](../modsecurity-connectors/nginx/README.de.md)
+  beschreibt Build-/Direktivenverträge und ausstehende Abnahmedimensionen.
 - Eingaben: Parser prüfen Grenzen und schlagen geschlossen fehl. Eingaben, die
   C an einem NUL-Byte still kürzen würde, werden abgelehnt.
 - Sensible Daten: Lognachrichten und Body-Ausschnitte laufen durch

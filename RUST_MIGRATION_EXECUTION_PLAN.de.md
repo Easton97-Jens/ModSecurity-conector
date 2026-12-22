@@ -1,0 +1,96 @@
+# Ausführungsroadmap der Rust-Migration
+
+**Sprache:** [English](RUST_MIGRATION_EXECUTION_PLAN.md) | Deutsch
+
+Aktualisiert am 2026-12-22. **Die Gesamtmigration bleibt unvollständig.** Diese
+versionierte Roadmap ersetzt unbelegte Abschluss-/Abhängigkeitsbehauptungen der
+übernommenen Checkliste vom 2026-12-21. Der detaillierte Ausführungsvertrag bleibt
+lokal; aktuelle Nachweise stehen im [Change Record](reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).
+
+## Ziel und Grenzen
+
+Alle projekteigenen C-/C++-/Go-Implementierungen der zehn Profile, gemeinsamen
+Runtime, Verwaltungswerkzeuge und des separaten Frameworks durch gleichwertiges
+Rust ersetzen. Externe libModSecurity sowie unveränderte Drittanbieterhosts/-
+bibliotheken behalten ihre Sprache. Engine-Zugriffe erfolgen ausschließlich über
+`modsecurity-rs`. Generierte ABI-Deklarationen sind zulässig. Referenzen bis zur
+vollständigen Abnahme des jeweiligen Rust-Ersatzes erhalten; ein Build genügt
+nicht zum Entfernen.
+
+Sicherheitskontrollen, Verhalten, Tests, CI und Benutzeränderungen erhalten.
+Sicheres Rust außerhalb geprüfter FFI-Grenzen, eindeutigen Besitz, geordnete
+P1-P5 je Transaktion und begrenzte Ressourcen verwenden. C-Befunde ausschließlich
+in der ignorierten lokalen Datei halten. Zwischenstände nur in Entwurfs-PRs mit
+Ziel `rust` veröffentlichen; Merge und Master-Integration benötigen eigene
+Autorisierung.
+
+## Nachweisbezogener Reifegrad
+
+Dies sind Zwischenstände pro Profil ohne vollständige Protokoll-/Produktionsfreigabe.
+
+| Profil | Zwischenstand | Nachweisgrenze und verbleibende Arbeit |
+| --- | --- | --- |
+| Apache nativ | STUB | Sichere Helfer kompilieren; echter Moduldeskriptor, APR/Hooks/Filter und MPM-Abnahme offen. |
+| NGINX nativ | FUNCTIONALLY_INTEGRATED | Echtes DSO, Konfiguration, asynchroner Body, P1-P5/Pools/Worker und begrenzte H1-Nachweise. Vollständige Versions-/Protokoll-/Fehler-/Limit-/Differential-/Lastabnahme offen. |
+| HAProxy HTX | PARTIALLY_IMPLEMENTED | Mapping kompiliert; native Filterregistrierung/Lifecycle offen. |
+| HAProxy SPOP/SPOE | COMPILED | Rust-Agent und echte Engine-Verträge vorhanden; vollständige reale HAProxy-Parität offen. |
+| Envoy ext_proc | COMPILED | Rust-gRPC-Dienst-/Engine-Tests; vollständige frische Envoy-Abnahme offen. |
+| Envoy ext_authz | COMPILED | gRPC-Autorisierungs-/Composite-Komponenten; gemeinsame HTTP-Verwaltung und volle Host-Parität offen. |
+| Traefik native UDS | PARTIALLY_IMPLEMENTED | Rust-MSE1-Engine-Dienst kompiliert; Go-Middleware-Ersatz und Host-Qualifikation offen. |
+| Traefik forwardAuth | PARTIALLY_IMPLEMENTED | Gemeinsame Autorisierungs-/Parser-/Transport-Komponenten vorhanden; vollständige Host-Middleware-/Response-Integration offen. |
+| lighttpd patched | PARTIALLY_IMPLEMENTED | Mapping kompiliert; echtes natives Plugin offen. |
+| lighttpd stock | COMPILED | Rust-Sidecar-Dienst kompiliert; frische vollständige Host-Parität offen. |
+
+## Implementierte Pakete und nächste Meilensteine
+
+- Gemeinsame Runtime: besessene Konfiguration, nativer Engine-Besitz, geordnete
+  Phasen, Streaming/EOS, Response-Commitment, Engine-/beobachtete Host-Ausgänge,
+  Cancel/Fail/Timeout, Logging, Finalisierung und Snapshots. Breite Fehler-/
+  Differential- und Mutationsqualifikation offen.
+- E2e/E3: lebende begrenzte Companion-Registry, einmalige Leases, Ablauf und
+  Cleanup-Reservierungen, MRC1-Verbindung/-Listener und private IPC. Übernahme in
+  alle Dienste, vollständige Protokoll-Differential-/Fehlerabnahme und Controller-
+  Integration offen.
+- E4: Autorisierungspipeline, byteerhaltender HTTP-Parser, deadline-begrenzte TCP-
+  Verarbeitung und Loopback-Zulassung. Controller/CLI, echtes Private-Binding-
+  Backend, begrenzte Worker und vollständige Dienstübernahme offen.
+- NGINX: verbleibende Abnahmedimensionen des [Crate-Leitfadens](modsecurity-connectors/nginx/README.de.md)
+  abschließen. Quell-/Build-ABI-Stände trennen. Apache ist das nächste größere
+  native Implementierungspaket; HAProxy HTX und lighttpd nativ bleiben getrennt.
+- Traefik: tatsächliche Rust-WASM-Host-Kommunikation/Bodies prüfen, eigene Go-
+  Adapter ersetzen und externe native Engine erhalten. Native Envoy-Dynamic-
+  Module bleiben separate Experimente neben erforderlichen gRPC-Profilen.
+- Parallelität: threadgebundene native Handles und prozessweiten RwLock erhalten.
+  NGINX nutzt Host-Worker; externe Dienste benötigen konfigurierbare begrenzte
+  Engine-Worker, Zulassung/Queues, Backpressure, Überlastschutz, Drain und Reload.
+- Framework: Root-Workspace-Erkennung und echte inventargebundene Receipts sind
+  implementiert. Native Host-Nachweise bleiben vom Standardinventar getrennt.
+  Eigene C-/Go-Helfer, Verwaltung/Paketierung/Deployment und CI fertig migrieren.
+  Separat liefern; Parent-Gitlink nur über eigenen Workflow aktualisieren.
+- Abhängigkeiten: konkrete Bedarfe gemäß ADR-005/006/007 auswählen. Unbenutzte
+  thiserror-/num_enum-Deklarationen wurden entfernt; ein Katalogeintrag ist keine
+  implementierte Integration. Offene Versions-/Lizenz-/MSRV-/Advisory-/API-/
+  Ressourcenevaluierung und relevante QA-Werkzeuge vervollständigen.
+
+## Prüfung und Abschlusskriterien
+
+Repository-eigenes `make test-rust` mit externem `OUTPUT_ROOT`, ausgewähltem
+vorhandenem SDK und strengem Clippy verwenden. Backend-Trennung samt negativen
+Kombinationen, MSRV 1.90 und Stable, finale ELF-/Loader-Pfade, Dokumentation und
+alle erforderlichen Features prüfen. Nötige Host-FFI nur gegen passende Quellen/
+generierte Header bauen; tatsächliches Laden und Laufzeitverhalten belegen.
+
+Zum Abschluss gehören alle zehn echten Host-Profile, anwendbares H1/H2/H3,
+geordnete Phasen, Payload-/Limit-/Redirect-Verhalten, Fehler, Cancel/Timeout,
+Audit, Reload, Shutdown und Cleanup. Erhaltene C-/Go-Differentialvergleiche,
+relevante Fuzz-/Property-/Mutations-/Sanitizer-Tests, reproduzierbare Last-/Worker-/
+Ressourcen-/Latenzmessungen sowie offene CI-/Framework-Migration abschließen.
+Kein aktiver Build darf von alten eigenen Implementierungen abhängen. Dokumentation
+und erfolgreich gepushte Zwischenstände müssen dem genauen geprüften Stand
+entsprechen. Ein Build, Zwischen-PR oder einzelne Welle erfüllt das Gesamtziel
+nicht.
+
+Aktuelles SDK ist das unveränderte offizielle GitHub-Release libModSecurity
+v3.0.19; das API-Minimum bleibt 3.0.18. Die ursprünglichen Quellinventare enthalten
+weiter 133 Parent- und 146 Framework-C-/C++-/Go-Pfade zur Klassifikation und
+Paritätsverfolgung. Diese Restarbeit wird nicht als abgeschlossen ausgegeben.

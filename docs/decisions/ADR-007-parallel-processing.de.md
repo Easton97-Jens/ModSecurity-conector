@@ -38,10 +38,14 @@ verwarf Rayon anhand einer unbelegten Aussage zur CPU-Last der Regelauswertung.
 - Die native Anbindung hält eine Prozessbesitz-Reservierung bis zum Ende des
   nativen Engine-Cleanup. Dies ist von der Transaktionssynchronisierung getrennt
   und zertifiziert keine fremde direkte Nutzung der unteren FFI.
-- `LoadedEngine` enthält weiterhin bestehende Unsafe-Send/Sync-Zusicherungen.
-  Das Upstream-Beispiel genügt nicht als vollständiger Sicherheitsnachweis;
-  API und Lebenszeiten brauchen einen getrennten Review. Die Zusicherungen
-  gelten nicht als abgenommener Nachweis.
+- `LoadedEngine` besitzt keine ungeprüften Send/Sync-Zusicherungen mehr.
+  Compile-fail-Doctests erhalten die Thread-Bindung. NativeOps teilt ein Rc-
+  besessenes Exemplar nur auf dem Besitzerthread und hält die Prozessreservierung
+  bis zum letzten Engine-Cleanup; Regelsätze bleiben getrennt besessen.
+- Natives NGINX nutzt geforkte Host-Worker und deren Event-Loop. Rc/self_cell
+  binden Requests an ihre Runtime; Weak-Referenzen unterstützen Reload-Generationen.
+  Zwei echte Worker, parallele H1-Requests und Wechsel/Drain werden in der
+  begrenzten Host-Lane geprüft; breite Last-/MPM-/All-Profil-Abnahme bleibt offen.
 - Core-Runtime-Methoden verlangen exklusiven veränderlichen Transaktionszugriff
   und prüfen Phasenübergänge. Companion-Sitzungen besitzen lebende Transaktionen.
   Registry-Sperren schützen Zulassungs-/Besitzmetadaten; native Callbacks und

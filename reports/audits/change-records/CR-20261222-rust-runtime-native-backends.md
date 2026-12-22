@@ -2,7 +2,8 @@
 
 **Language:** English | [Deutsch](CR-20261222-rust-runtime-native-backends.de.md)
 
-Interim review record for the user-requested Draft PR targeting `rust`; the full Rust migration remains incomplete.
+Interim implementation record for Draft PR #580 targeting rust. The complete
+Rust migration remains unfinished.
 
 ## Identity
 
@@ -14,56 +15,139 @@ Interim review record for the user-requested Draft PR targeting `rust`; the full
 
 ## Motivation and problem statement
 
-Complete the shared Runtime response lifecycle and replace the unused companion-registry placeholders with ownership of live native transactions. Keep backend selection and final SDK linking explicit. This is one migration package, not acceptance of all ten host profiles.
+Complete shared Runtime/companion ownership and byte-preserving authorization,
+select the requested current official engine SDK, and replace the NGINX sentinel
+scaffold with an actual native module. Preserve legacy references and distinguish
+implemented components from complete all-profile acceptance.
 
 ## Acceptance criteria
 
-Ordered P3/P4/EOS, monotonic commitment, distinct engine/host outcomes, bounded companion admission, single claim, expiry and exactly-once cleanup must be observable. Native and mock builds must be separate. Real-engine Allow/P1–P4 decisions must match the retained C reference. Required workspace/host checks remain independent criteria.
+Ordered phases/EOS and monotonic commitment, distinct engine/observed host outcomes,
+bounded live companion admission, exactly-once cleanup and explicit backend/SDK
+selection. Native NGINX must load a real descriptor, use host configuration/pools/
+workers, process asynchronous request bodies and real response filters, and retain
+source/artifact-bound H1/lifecycle evidence. Full migration remains a separate goal.
 
 ## Implementation decision and rationale
 
-Use the existing generic Core Runtime and NativeOps. Move claimed transactions into RAII sessions; keep capacity reserved through native cleanup outside the mutex. MRC1 and HTTP authorization use those live leases and shared safe deadline I/O. Preserve raw URI/Host/version bytes through parser, mapper, contract, events and FFI. Bound loopback listener admission and keep reply ownership until a complete write. Use OS randomness, zeroize and subtle. Forward SDK paths as Cargo metadata and link final artifacts. Retain legacy references for host parity.
+Reuse generic Core Runtime/NativeOps for native modules and service components.
+Live RAII leases keep capacity through native cleanup; MRC1 and authorization
+retain bounded I/O/admission and byte-preserved metadata. Owned native configuration
+uses the same parser validation and startup path.
+
+Official ngx 0.5.1 plus nginx-sys commit
+`1070e741708843c0b1c8fa740df7abf4e0c89e3f` supplies actual NGINX ABI declarations.
+Bindgen 0.73.2 handles the canonical 1.31.8 bitfield layout. Separate ABI targets
+prevent cache reuse across host configurations. Rc/Weak and self_cell keep native
+engines/transactions on their owner thread/process; unchecked LoadedEngine
+Send/Sync implementations are removed and protected by compile-fail doctests.
+NativeOps itself now forbids unsafe code; host-pointer operations remain in the
+NGINX FFI boundary.
+
+The master opens private rules/event outputs before workers fork/drop privileges.
+Request pool cleanup owns one context across internal redirects; asynchronous
+body callbacks balance host lifetime. Filters drive P3/P4 and observe EOS/commit.
+Phase4Off keeps configured engine body inspection. Safe continuation uses the
+exact Core guard and records accepted host output without reopening terminal
+engine phases. Strict client truncation is retained separately from unobserved
+transport actions. The synchronous budget remains post-return and includes Core
+bookkeeping; exact legacy timing/large-body parity remains open.
 
 ## Changed files
 
-Core runtime/response/registry, raw metadata views, HTTP parser/TCP/listener and shared socket I/O; NativeOps and native integration tests; FFI backend/build metadata and erased temporary C strings; shared connector build support; Rust test runner; MSRV pin/lockfile; Envoy reply ownership and narrow Clippy fixes; paired architecture/connector/ADR documentation. Framework workspace recognition is a separate repository change. MRTS and the Parent gitlink are unchanged. Local C-finding and mapping files are ignored.
+Core configuration/runtime/response/registry and authorization/transport pieces;
+NativeOps and real-engine tests; NGINX descriptor/directives/request/filters/pool/
+worker lifecycle and paired crate guide; narrow Apache ownership/helper cleanup
+with its scaffold status explicit; SDK/link metadata, pinned dependencies and
+build prerequisites; paired architecture/ADRs/handoff/roadmap and this single
+Change Record pair. Historical root verification text is qualified and redacted,
+with missing German companions supplied. Framework CLI/receipts are a separate
+repository delivery; Parent gitlink/revision pins and MRTS remain unchanged.
 
 ## Commands executed
 
-Run root: `/var/tmp/codex/ModSecurity-conector/runs/rust-migration-20261222`; exact commands/environment/exits are in validation.jsonl and numbered logs. Full make test-rust passed build, five final service linkage checks, 585 tests (0 failed/ignored) and warning-denied docs, then failed Apache/NGINX scaffold Clippy (135, exit 2). All eight service/Core/FFI crates passed strict all-target Clippy on Stable and Rust 1.90 (133/134). Nine native Runtime/MRC1/HTTP tests passed (136). Direct C/Rust comparison: five equal Runtime cases (137), plus 290 equal HTTP head/metadata cases (139). Separate mock gates passed (140). Current cargo-audit with deny warnings found no known vulnerabilities or warnings (138). Broad response/registry mutation retains 39 misses (047); cleanup caught 10/10 (078). Deadline mutation with all Core tests had 9 caught, 1 unviable, 1 timeout (127); deterministic clock/poll tests caught all 10 viable mutations, 1 unviable (132). No full migration or host acceptance is inferred.
+Exact RTK commands, environments and numbered logs remain in the private task
+ledger. Current Stable make test-rust with CLIPPY=require passed (225): all-target
+build, five final service loader checks, 592 engine tests, two compile-fail
+doctests, warning-denied docs/fmt/Clippy, 18 mock tests and both negative backend
+selection checks. MSRV 1.90 Framework make rust-test passed 592 tests and both
+doctests across all nine listed packages (223); complete MSRV all-target strict
+Clippy passed (228).
+
+Eleven current native tests passed with emitted comparison receipts (229).
+Five real C/Rust Runtime cases matched with SDK 3.0.19 and retained exact C
+revision (230), including decision/status/rule/body counts and final cleanup.
+The earlier HTTP parser/metadata comparison matched 290 cases (139); it predates
+this host package and does not qualify every profile/error path.
+
+The new lockfile passed cargo-audit with denied warnings and a fresh database
+(215); 60 new resolved packages and their license/MSRV metadata were inspected.
+Framework focused tests passed 42 cases (222), plus six existing Common/lighttpd
+evidence regressions (221). Its CI receipt/native guards also passed without
+Parent selection (231).
 
 ## Security impact
 
-Core forbids its own unsafe code. Preserve the FFI RwLock and native version refusal; do not make unsupported Send/Sync claims. The current user explicitly requests upload of the entire Rust code/documentation snapshot. C findings remain exclusively in the ignored local file; no raw findings or sensitive logs are included.
+Preserve the FFI RwLock, native version refusal, private IPC, bounded state and
+all existing CI controls. Remove unchecked thread traits without transferring
+native handles between threads. C findings stay in the ignored 0600 local file;
+no new C finding report is included. Concrete inherited report details are removed
+from the current document; ordinary Git history is not rewritten. Raw runtime
+logs/payloads, local plans and findings are excluded from delivery.
 
 ## Runtime evidence
 
-The SDK is the SHA-256-checked libModSecurity 3.0.18 release. Native library tests cover real rule decisions and cleanup. The C reference is `f6804b6f6ac5c472fcde09735faa4cbafbc8a87d`; its runtime C file is byte-identical to this branch's retained runtime. Compared outputs include decision, status, rule ID, body counters and final cleanup. No fresh native host acceptance is claimed.
+Use unmodified official GitHub libModSecurity v3.0.19, commit
+`3e7c72a5da28805b9b39b1f08da86eebe4b48aa1`, archive SHA-256
+`4e8f62b55980e8fc922750878105be7720a8f3286faafa57a2bf8c3f5a68dc81`.
+The wrapper reports 3.0.19; all 39 declared native symbols are present. API
+minimum remains 3.0.18; older system 3.0.14 stays unchanged/refused.
+
+Current native NGINX 1.28.3 / 1.30.4 / 1.31.8 runs passed 27 H1 cases each
+(226/224/227), including Allow/P1-P4, default-Off inspection, Safe/Strict, HEAD,
+file-backed async request, keepalive, off-override, redirect, internal redirect,
+parallel requests and reload. Each has 123 verified events, 26 successful
+logging/cleanups, two actual unprivileged initial/reloaded workers, unchanged
+source/artifact/input bindings and clean master/group/projection teardown. Common
+event hashes/links are same-host consistency evidence, not authentication.
 
 ## Known limitations
 
-Full MRC1 differential/error qualification and service adoption, HTTP controller/CLI/private-binding implementation, bounded workers, complete native host ABIs, Traefik Go replacement, Framework/CI adaptation and all-profile acceptance remain open. HTTP parsing, TCP processing and listener admission are implemented components, not a finished server. Byte parity of additional fields/protocols still needs review. The base already removed Common C headers/sources; the exact reference is retained externally.
+Apache remains a native scaffold. Complete HTX/lighttpd/WASM and all external
+service profile acceptance, E4 controller/CLI/private-binding/workers, broad E3
+adoption and full Framework C/Go migration remain open. Native NGINX still needs
+all supported configurations/versions, subrequests, compression, H2/H3, trailers,
+large bodies/limits, fault/cancel/timeout/timing parity, full Strict transport
+metadata, differential, sanitizer/fuzz/load and long-duration memory acceptance.
 
 ## Remaining risks
 
-Existing native host scaffolds and LoadedEngine Send/Sync assertions still need review. A library test, ELF runtime path or compiled DSO cannot establish native module loading, all protocol modes, late host actions or production readiness.
+The project-wide bounded multicore architecture is unfinished. Historical broad
+response/registry mutation retained 39 misses and 28 unviable cases (047);
+focused deadline mutations caught 10 viable cases with one unviable (132), which
+is not a whole-project mutation PASS. A bounded H1 result does not imply
+production readiness. Retained C/Go implementations are not retired here.
 
 ## Checks not run and rationale
 
-All-profile host/protocol/differential, fuzz, load, sanitizer, release and GitHub current-head qualification remain incomplete. Mutation runs are recorded with their misses and limited scope. Local Sonar was waived by the current user; CI gates remain enabled. The current Change Record archive check passed (156). Bilingual checks still fail on two inherited root documents lacking German companions (153), and the earlier link check failed on an inherited connectors/README.de.md report-directory link (150). That link was corrected in both languages and the link check passed (176). The two inherited companion gaps remain open; the Draft PR is not fully qualified.
+Full all-profile host/protocol/differential/fault/fuzz/load/sanitizer/release
+qualification remains required. Local Sonar was waived by the current user;
+independent CI gates remain enabled. Current documentation/generated evidence
+and exact-head CI are checked separately during delivery; previous checkpoint
+CI results do not qualify this commit.
 
 ## Final diff and review status
 
-Snapshot prepared in the isolated worktree on `codex/rust-migration-20261222` for a Draft PR targeting `rust`. No merge is authorized. The selected public rewrite base diverges from `rust`, including older removals; base reconciliation and full acceptance remain required before integration. Parent and Framework are delivered separately without changing the Parent gitlink. The local execution plan tracks every outstanding full-migration requirement.
+Normal commits/pushes on codex/rust-migration-20261222 continue Draft PR #580 with
+base rust; Framework Draft PR #307 is independent. Earlier rewrite-base removals
+and target-branch divergence require reconciliation before integration. Parent
+Framework gitlink and revision pins remain unchanged. No merge or production
+release is authorized. The local execution contract retains every unfinished
+full-migration criterion; Apache native implementation is the next major package.
 
-The user requested the latest official GitHub engine. The follow-up pins SDK
-3.0.19 and archive SHA-256
-`4e8f62b55980e8fc922750878105be7720a8f3286faafa57a2bf8c3f5a68dc81`.
-Unmodified upstream configure/build/install passed (160). The wrapper reports
-3.0.19 at runtime; 39 declared FFI symbols are exported. Thirty FFI/Runtime tests
-passed (162); five direct C/Rust cases with the same SDK matched (164). Full make
-again passed 585 tests, final loader checks, build/fmt/docs, but remains exit 2
-for existing Apache/NGINX scaffolds (163). All eight service/Core/FFI crates passed
-strict Clippy with this SDK on Stable and Rust 1.90 (169/170). CI's pinned engine
-and push triggers now cover the requested Rust work; no gate or permission was
-weakened. The API minimum 3.0.18 is distinct from the validation SDK 3.0.19.
+Final checkpoint review: Parent bilingual/path/link and Change Record checks
+passed (237/238). Framework documentation, inventory and archive checks passed
+(239/236/240); only one existing active-inventory source digest changed and
+default selection/membership stayed unchanged. Additional archive entries are
+on-demand guards. The user's follow-up requests a complete fresh version audit;
+newer available hosts are evaluated separately from this tested checkpoint.

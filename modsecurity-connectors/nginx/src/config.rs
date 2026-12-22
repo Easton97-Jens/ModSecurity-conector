@@ -1,28 +1,163 @@
 // SPDX-License-Identifier: Apache-2.0
-//! NGINX main and location configuration structures.
+//! Owned NGINX scope configuration. No request or configuration-pool borrows.
+#![forbid(unsafe_code)]
 
-/// NGINX main configuration (one per process).
-#[derive(Debug, Default, Clone)]
-pub struct NgxMainConf {
-    /// Whether the ModSecurity engine is enabled globally.
-    pub enable: bool,
-    /// Path to the rules file (from `modsecurity_rules_file` directive).
-    pub rules_file: Option<String>,
-    /// Whether to use the NGINX error log for ModSecurity messages.
-    pub use_error_log: bool,
+use modsecurity_core::{options::Phase4Mode, runtime::connector_runtime::RuntimeConfig};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RuleSource {
+    Inline(String),
+    File(String),
 }
 
-/// NGINX location configuration (one per location block).
-#[derive(Debug, Default, Clone)]
+/// Effective policies are interned during configuration, before workers fork.
+#[derive(Default)]
+#[cfg(not(test))]
+pub struct NgxMainConf {
+    pub(crate) locations: Vec<NgxLocConf>,
+    pub(crate) runtimes: Vec<
+        std::rc::Rc<
+            modsecurity_core::runtime::connector_runtime::Runtime<
+                modsecurity_connector_native_engine::NativeOps,
+            >,
+        >,
+    >,
+}
+
+/// Optional scalars distinguish explicit `off` from an inherited value.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct NgxLocConf {
-    /// Whether the ModSecurity engine is enabled for this location.
-    pub enable: bool,
-    /// Path to the rules file for this location (overrides main config).
-    pub rules_file: Option<String>,
-    /// Phase-4 mode: 0 = off, 1 = on, 2 = detection_only.
-    pub phase4_mode: u32,
-    /// Engine call budget in milliseconds (0 = disabled).
-    pub engine_call_budget_ms: u32,
-    /// Path to the phase-4 audit log file.
+    pub enable: Option<bool>,
+    pub use_error_log: Option<bool>,
+    pub rules: Vec<RuleSource>,
+    pub transaction_id: Option<String>,
+    /// Optional trusted orchestration identity, supplied by host configuration.
+    pub event_run_id: Option<String>,
+    pub phase4_mode: Option<Phase4Mode>,
+    pub engine_call_budget_ms: Option<u32>,
     pub phase4_log_path: Option<String>,
+    #[cfg(not(test))]
+    pub(crate) runtime_id: Option<usize>,
+}
+
+impl NgxLocConf {
+    pub(crate) fn inherit(&mut self, parent: &Self) {
+        self.enable = self.enable.or(parent.enable);
+        self.use_error_log = self.use_error_log.or(parent.use_error_log);
+        self.phase4_mode = self.phase4_mode.or(parent.phase4_mode);
+        self.engine_call_budget_ms = self.engine_call_budget_ms.or(parent.engine_call_budget_ms);
+        if self.transaction_id.is_none() {
+            self.transaction_id.clone_from(&parent.transaction_id);
+        }
+        if self.event_run_id.is_none() {
+            self.event_run_id.clone_from(&parent.event_run_id);
+        }
+        if self.phase4_log_path.is_none() {
+            self.phase4_log_path.clone_from(&parent.phase4_log_path);
+        }
+        let mut sources = parent.rules.clone();
+        sources.append(&mut self.rules);
+        self.rules = sources;
+    }
+
+    pub(crate) fn runtime_configuration(&self) -> Result<RuntimeConfig, String> {
+        if self.event_run_id.as_deref().is_some_and(|id| {
+            !modsecurity_core::runtime::connector_runtime::valid_trusted_provenance_text(id)
+        }) {
+            return Err("invalid trusted event run identity".to_owned());
+        }
+        let enabled = self.enable == Some(true);
+        let mode = match self.phase4_mode.unwrap_or(Phase4Mode::Off) {
+            Phase4Mode::Safe => "safe",
+            Phase4Mode::Strict => "strict",
+            Phase4Mode::Off | Phase4Mode::Unset => "off",
+        };
+        let mut pairs = vec![
+            ("enabled", if enabled { "on" } else { "off" }),
+            (
+                "use_error_log",
+                if self.use_error_log == Some(false) {
+                    "off"
+                } else {
+                    "on"
+                },
+            ),
+            ("request_body_mode", "streaming"),
+            // Phase-4 "off" selects legacy late handling; it does not disable
+            // inspection configured by SecResponseBodyAccess/MimeType.
+            ("response_body_mode", "streaming"),
+            ("phase4_mode", mode),
+        ];
+        if let Some(source) = self.rules.first() {
+            pairs.push(match source {
+                RuleSource::Inline(value) => ("rules_inline", value),
+                RuleSource::File(value) => ("rules_file", value),
+            });
+        }
+        if let Some(value) = self.phase4_log_path.as_deref() {
+            pairs.push(("event_path", value));
+        }
+        if let Some(value) = self.transaction_id.as_deref() {
+            pairs.push(("transaction_id", value));
+        }
+        RuntimeConfig::from_pairs("nginx", &pairs)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explicit_off_survives_parent_on_and_rules_keep_parent_first() {
+        let parent = NgxLocConf {
+            enable: Some(true),
+            use_error_log: Some(true),
+            phase4_mode: Some(Phase4Mode::Strict),
+            rules: vec![RuleSource::File("parent.conf".into())],
+            ..Default::default()
+        };
+        let mut child = NgxLocConf {
+            enable: Some(false),
+            use_error_log: Some(false),
+            rules: vec![RuleSource::Inline("SecRuleEngine On".into())],
+            ..Default::default()
+        };
+        child.inherit(&parent);
+        assert_eq!(child.enable, Some(false));
+        assert_eq!(child.use_error_log, Some(false));
+        assert_eq!(child.phase4_mode, Some(Phase4Mode::Strict));
+        assert_eq!(child.rules[0], parent.rules[0]);
+        assert_eq!(child.rules.len(), 2);
+    }
+
+    #[test]
+    fn default_phase4_off_keeps_engine_response_body_inspection_enabled() {
+        let location = NgxLocConf {
+            enable: Some(true),
+            rules: vec![RuleSource::Inline("SecRuleEngine On".into())],
+            ..Default::default()
+        };
+        let configuration = location.runtime_configuration().unwrap();
+        assert_eq!(
+            configuration.response_body_mode(),
+            modsecurity_core::body_policy::BodyMode::Streaming
+        );
+        assert_eq!(configuration.snapshot().phase4_mode, Phase4Mode::Off);
+    }
+
+    #[test]
+    fn enabled_scope_requires_rules_and_reuses_core_validation() {
+        let mut location = NgxLocConf {
+            enable: Some(true),
+            ..Default::default()
+        };
+        assert!(location.runtime_configuration().is_err());
+        location
+            .rules
+            .push(RuleSource::Inline("SecRuleEngine On".into()));
+        assert!(location.runtime_configuration().unwrap().snapshot().enabled);
+        location.transaction_id = Some("bad\0id".into());
+        assert!(location.runtime_configuration().is_err());
+    }
 }

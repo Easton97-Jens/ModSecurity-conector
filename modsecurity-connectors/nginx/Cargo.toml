@@ -11,6 +11,13 @@ build = "../build-support/native-link.rs"
 modsecurity-core = { path = "../../modsecurity-core" }
 modsecurity-connector-native-engine = { path = "../native-engine" }
 libc = "0.2"
+ngx = { version = "0.5.1", features = ["vendored"] }
+self_cell = "1.3.0"
+zeroize = "1.8"
+
+[features]
+default = ["export-modules"]
+export-modules = []
 
 [lib]
 crate-type = ["cdylib", "rlib"]

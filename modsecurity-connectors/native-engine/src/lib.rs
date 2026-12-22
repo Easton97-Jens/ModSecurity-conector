@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Binding of the Core streaming phase callbacks to the safe engine wrapper.
 //!
-//! This crate sits at the FFI boundary to libModSecurity (via `modsecurity-rs`)
-//! and therefore contains a bounded `unsafe` exception: the `Send`/`Sync`
-//! implementations for [`LoadedEngine`] are required because NGINX worker
-//! processes each load the module independently and never share this value
-//! across threads. All engine access is serialized by `modsecurity-rs`'s
-//! process-wide `RwLock`. This is the only `unsafe` in this crate and is
-//! audited as part of the FFI boundary.
+//! Engine/rules/transactions stay on their owner thread. NGINX workers use
+//! separate processes; configurations within one worker may share the same
+//! native instance through `Rc`. No engine is transferred between threads.
 
-#![allow(unsafe_code)]
+#![forbid(unsafe_code)]
 
+use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use modsecurity_core::{
@@ -49,17 +46,20 @@ impl Drop for ProcessOwner {
 
 /// One native engine and its loaded rules, owned by a single process.
 ///
-/// NGINX loads this module once per worker process, so a process-wide engine
-/// is correct. The struct is `Send + Sync` because NGINX worker processes are
-/// separate OS processes and never share this value across threads; the
-/// `modsecurity-rs` FFI layer serializes all engine access through its own
-/// process-wide `RwLock`.
+/// This owner is neither `Send` nor `Sync`; create it inside the thread that
+/// runs the native sessions.
+///
+/// ```compile_fail
+/// fn require_send<T: Send>() {}
+/// require_send::<modsecurity_connector_native_engine::LoadedEngine>();
+/// ```
+/// ```compile_fail
+/// fn require_sync<T: Sync>() {}
+/// require_sync::<modsecurity_connector_native_engine::LoadedEngine>();
+/// ```
 pub struct LoadedEngine {
     engine: Engine<NativeOps>,
 }
-
-unsafe impl Send for LoadedEngine {}
-unsafe impl Sync for LoadedEngine {}
 
 impl LoadedEngine {
     /// Loads a rule file with an audit identity specific to the host connector.
@@ -101,9 +101,32 @@ impl Drop for LoadedEngine {
 
 /// Native implementation of the Core streaming phase callbacks.
 pub struct NativeOps {
-    engine: Option<NativeEngine>,
-    owner: Option<ProcessOwner>,
+    engine: Option<Rc<NativeInstance>>,
     connector: &'static str,
+}
+
+/// Field order destroys the engine before releasing process ownership.
+struct NativeInstance {
+    engine: NativeEngine,
+    _owner: ProcessOwner,
+}
+
+/// A non-owning, thread-local seed for overlapping native-host config cycles.
+/// An expired seed cannot resurrect an engine or its process reservation.
+pub struct NativeOpsWeak {
+    engine: Weak<NativeInstance>,
+    connector: &'static str,
+}
+
+impl NativeOpsWeak {
+    /// Borrow an instance still owned by a live configuration/session.
+    #[must_use]
+    pub fn upgrade(&self) -> Option<NativeOps> {
+        Some(NativeOps {
+            engine: Some(self.engine.upgrade()?),
+            connector: self.connector,
+        })
+    }
 }
 
 impl NativeOps {
@@ -113,9 +136,40 @@ impl NativeOps {
     pub fn new(connector: &'static str) -> Self {
         Self {
             engine: None,
-            owner: None,
             connector,
         }
+    }
+
+    /// Share the initialized instance on this thread while retaining a
+    /// separate ruleset in each Core engine. The last owner releases the
+    /// native engine and only then its process-ownership reservation.
+    ///
+    /// # Errors
+    /// The source callbacks have not been initialized.
+    pub fn share(&self) -> Result<Self, &'static str> {
+        Ok(Self {
+            engine: Some(Rc::clone(
+                self.engine
+                    .as_ref()
+                    .ok_or("native engine is uninitialized")?,
+            )),
+            connector: self.connector,
+        })
+    }
+
+    /// Retain reload identity without extending native-engine lifetime.
+    ///
+    /// # Errors
+    /// This instance has not been initialized.
+    pub fn downgrade(&self) -> Result<NativeOpsWeak, &'static str> {
+        Ok(NativeOpsWeak {
+            engine: Rc::downgrade(
+                self.engine
+                    .as_ref()
+                    .ok_or("native engine is uninitialized")?,
+            ),
+            connector: self.connector,
+        })
     }
 }
 
@@ -167,7 +221,10 @@ impl NativeTransaction<'_> {
     fn decision(&mut self, phase: Phase, at_append: bool) -> Result<OwnedDecision, &'static str> {
         let native = self.inner.intervention();
         if !native.reported || !native.disruptive {
-            return Ok(OwnedDecision::new());
+            return Ok(OwnedDecision::from(decision::Decision {
+                phase,
+                ..decision::Decision::new()
+            }));
         }
         if native.pause {
             return Err("engine pause is unsupported by the connector");
@@ -294,6 +351,9 @@ impl Ops for NativeOps {
     }
 
     fn init(&mut self, error: &mut Error) -> i32 {
+        if self.engine.is_some() {
+            return 1;
+        }
         let owner = match ProcessOwner::claim() {
             Ok(owner) => owner,
             Err(cause) => return failure(error, cause),
@@ -313,14 +373,15 @@ impl Ops for NativeOps {
             return failure(error, cause.to_string());
         }
         log::info!("{} loaded {identity}", self.connector);
-        self.engine = Some(engine);
-        self.owner = Some(owner);
+        self.engine = Some(Rc::new(NativeInstance {
+            engine,
+            _owner: owner,
+        }));
         1
     }
 
     fn cleanup(&mut self) {
         self.engine = None;
-        self.owner = None;
     }
 
     fn create_rules_set(&mut self, error: &mut Error) -> Option<RuleSet> {
@@ -335,10 +396,11 @@ impl Ops for NativeOps {
         id: Option<&str>,
         error: &mut Error,
     ) -> Option<NativeTransaction<'r>> {
-        let Some(engine) = self.engine.as_ref() else {
+        let Some(instance) = self.engine.as_ref() else {
             failure(error, "native engine is uninitialized");
             return None;
         };
+        let engine = &instance.engine;
         let inner = match id {
             Some(id) => Transaction::new_with_id(engine, rules, id),
             None => Transaction::new(engine, rules),

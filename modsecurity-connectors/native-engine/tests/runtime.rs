@@ -743,3 +743,213 @@ fn native_tcp_authorization_preserves_decisions_and_original_response_transactio
         assert_eq!(registry.stats().unwrap().occupied, 0);
     }
 }
+
+#[test]
+fn shared_native_instance_keeps_rules_separate_and_releases_last_owner() {
+    use modsecurity_core::runtime::connector_runtime::RuntimeConfig;
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let configuration = |marker: &str, id: u32| {
+        let rules = format!("SecRuleEngine On\nSecRule REQUEST_HEADERS:X-Scope \"@streq {marker}\" \"id:{id},phase:1,deny,status:403\"\n");
+        RuntimeConfig::from_pairs("nginx", &[("enabled", "on"), ("rules_inline", &rules)]).unwrap()
+    };
+    let first =
+        Runtime::from_configuration(configuration("alpha", 99101), |_| NativeOps::new("nginx"))
+            .unwrap();
+    let weak = first.engine().unwrap().ops().downgrade().unwrap();
+    let mut second =
+        Runtime::from_configuration(configuration("beta", 99102), |_| weak.upgrade().unwrap())
+            .unwrap();
+    assert!(second.set_transaction_profile(Profile {
+        profile_id: 2,
+        profile_name: Some("nginx"),
+        connector_id: Some("nginx"),
+        host_adapter_id: Some("native-nginx-http-module"),
+        direct_phase_mask: PHASE_MASK_ALL,
+        companion_phase_mask: 0,
+        strict_post_commit_action: 1,
+        private_default_binding: 0,
+    }));
+    drop(first);
+    assert!(weak.upgrade().is_some());
+    let scratch = Scratch::new();
+    let rules = scratch.0.join("rules.conf");
+    fs::write(&rules, RULES).unwrap();
+    assert!(LoadedEngine::load("conflicting-owner", rules.to_str().unwrap()).is_err());
+    for (marker, expected) in [
+        (b"alpha".as_slice(), DecisionKind::Allow),
+        (b"beta".as_slice(), DecisionKind::Deny),
+    ] {
+        let headers = [
+            Header {
+                name: b"Host",
+                value: Some(b"example.test"),
+            },
+            Header {
+                name: b"X-Scope",
+                value: Some(marker),
+            },
+        ];
+        let request = Request {
+            method: Some("GET"),
+            uri: Some(b"/"),
+            http_version: Some(b"HTTP/1.1"),
+            hostname: Some(b"example.test"),
+            headers: &headers,
+            client: Endpoint {
+                address: Some("127.0.0.1"),
+                port: 12345,
+            },
+            server: Endpoint {
+                address: Some("127.0.0.1"),
+                port: 8080,
+            },
+            ..Request::new()
+        };
+        let mut decision = OwnedDecision::new();
+        let mut tx = second
+            .transaction_begin(
+                &request,
+                Some(if marker == b"alpha" {
+                    "shared-alpha"
+                } else {
+                    "shared-beta"
+                }),
+                &mut decision,
+            )
+            .unwrap();
+        assert_eq!(decision.view().kind, expected);
+        if expected == DecisionKind::Allow {
+            tx.cancel(false).unwrap();
+        }
+        tx.finish().unwrap();
+    }
+    drop(second);
+    assert!(weak.upgrade().is_none());
+    drop(LoadedEngine::load("next-owner", rules.to_str().unwrap()).unwrap());
+}
+
+#[test]
+fn native_trusted_trace_preserves_allow_phases_and_safe_rule_eligibility() {
+    use modsecurity_core::{phase::Phase, runtime::connector_runtime::RuntimeConfig};
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let scratch = Scratch::new();
+    let rules = scratch.0.join("rules.conf");
+    fs::write(&rules, RULES).unwrap();
+    let events = scratch.0.join("events.jsonl");
+    let configuration = RuntimeConfig::from_pairs(
+        "nginx",
+        &[
+            ("enabled", "on"),
+            ("rules_file", rules.to_str().unwrap()),
+            ("request_body_mode", "streaming"),
+            ("response_body_mode", "streaming"),
+            ("phase4_mode", "safe"),
+            ("event_path", events.to_str().unwrap()),
+        ],
+    )
+    .unwrap();
+    let mut runtime =
+        Runtime::from_configuration(configuration, |_| NativeOps::new("nginx")).unwrap();
+    assert!(runtime.set_transaction_profile(Profile {
+        profile_id: 2,
+        profile_name: Some("nginx"),
+        connector_id: Some("nginx"),
+        host_adapter_id: Some("native-nginx-http-module"),
+        direct_phase_mask: PHASE_MASK_ALL,
+        companion_phase_mask: 0,
+        strict_post_commit_action: 1,
+        private_default_binding: 0,
+    }));
+    let headers = [Header {
+        name: b"Host",
+        value: Some(b"example.test"),
+    }];
+    let request = Request {
+        method: Some("GET"),
+        uri: Some(b"/trace"),
+        http_version: Some(b"HTTP/1.1"),
+        hostname: Some(b"example.test"),
+        headers: &headers,
+        client: Endpoint {
+            address: Some("127.0.0.1"),
+            port: 12345,
+        },
+        server: Endpoint {
+            address: Some("127.0.0.1"),
+            port: 8080,
+        },
+        ..Request::new()
+    };
+    let mut decision = OwnedDecision::new();
+    let mut tx = runtime
+        .transaction_begin_request_stream_with_trusted_run_id(
+            &request,
+            Some("native-trace-1"),
+            "native-trace",
+            &mut decision,
+        )
+        .unwrap();
+    assert_eq!(decision.view().phase, Phase::RequestHeaders);
+    tx.finish_request_body(&mut decision).unwrap();
+    assert_eq!(decision.view().phase, Phase::RequestBody);
+    let headers = [Header {
+        name: b"Content-Type",
+        value: Some(b"text/plain"),
+    }];
+    tx.process_response_headers(
+        &Response {
+            status: 200,
+            http_version: Some(b"HTTP/1.1"),
+            headers: &headers,
+            body: Bytes::EMPTY,
+        },
+        &mut decision,
+    )
+    .unwrap();
+    assert_eq!(decision.view().phase, Phase::ResponseHeaders);
+    assert!(tx
+        .record_safe_response_continuation(&decision.view(), 200, true)
+        .is_err());
+    tx.set_response_commit_state(true, false).unwrap();
+    tx.append_response_body_chunk(b"rust-phase-4").unwrap();
+    tx.finish_response_body(&mut decision).unwrap();
+    assert_eq!(decision.view().phase, Phase::ResponseBody);
+    assert!(tx.can_continue_committed_safe_response(&decision.view()));
+    let mut unrelated = decision.view();
+    unrelated.rule_id = Some("991999");
+    assert!(tx
+        .record_safe_response_continuation(&unrelated, 200, true)
+        .is_err());
+    tx.record_safe_response_continuation(&decision.view(), 200, true)
+        .unwrap();
+    assert!(tx
+        .record_safe_response_continuation(&decision.view(), 200, true)
+        .is_err());
+    tx.finish().unwrap();
+    assert!(tx
+        .record_safe_response_continuation(&decision.view(), 200, true)
+        .is_err());
+    let snapshot = tx.finalize_and_snapshot().unwrap();
+    assert!(snapshot.contract.cleanup_complete && snapshot.response_body_started);
+    let lines = fs::read_to_string(events).unwrap();
+    for phase in [
+        "request_headers",
+        "request_body",
+        "response_headers",
+        "response_body",
+        "logging",
+    ] {
+        assert!(
+            lines.contains(&format!("\"phase\":\"{phase}\"")),
+            "missing {phase}"
+        );
+    }
+    assert_eq!(
+        lines.matches("\"event\":\"transaction_cleanup\"").count(),
+        1
+    );
+}

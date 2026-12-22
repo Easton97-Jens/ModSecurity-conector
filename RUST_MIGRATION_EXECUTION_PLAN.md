@@ -1,179 +1,93 @@
-# Rust-Migration - Detaillierter Ausführungsplan
+# Rust migration execution roadmap
 
-**Erstellt:** 2026-12-21
-**Aktualisiert:** 2026-12-21
-**Ziel:** Vollständige Ersetzung aller projekteigenen C/C++/Go-Implementierungen durch Rust (außer libModSecurity als externe Engine über modsecurity-rs)
+**Language:** English | [Deutsch](RUST_MIGRATION_EXECUTION_PLAN.de.md)
 
-## Reifegrad-Modell
+Updated 2026-12-22. **The complete migration remains unfinished.** This versioned
+roadmap replaces the inherited 2026-12-21 checklist's unsupported completion and
+dependency claims. The detailed living execution contract is local; current
+run evidence is summarized in the [Change Record](reports/audits/change-records/CR-20261222-rust-runtime-native-backends.md).
 
-Jeder Connector wird nach folgenden Stufen bewertet:
-1. **COMPILED** - Der Crate baut erfolgreich (cargo build --package <crate> --lib)
-2. **HOST_LOADED** - Der Crate kann vom Host geladen werden (load_module/LoadModule/etc. funktioniert)
-3. **FUNCTIONALLY_INTEGRATED** - Der Rust-Code ist in den Host-Regelpfad eingebunden (Requests werden durch den Rust-Engine verarbeitet)
-4. **FULLY_TESTED** - Host-Akzeptanztests bestehen: Allow/Deny, Audit, P1-P4, Body-Limits, Timeout, Cancellation
-5. **PRODUCTION_READY** - Vollständig produktionsreif, Altcode entfernt
+## Goal and constraints
 
-## Aktueller Stand (Stand 2026-12-21)
+Replace all project-owned C/C++/Go implementations with equivalent Rust across
+ten profiles, shared runtime, management tools and the separate Framework.
+External libModSecurity and unchanged third-party hosts/libraries retain their
+languages. Engine access goes exclusively through `modsecurity-rs`. Generated
+ABI declarations are allowed. Keep reference implementations until their exact
+Rust replacement passes full acceptance; do not retire them from a build alone.
 
-| Connector | Profil | COMPILED | HOST_LOADED | FUNCTIONALLY_INTEGRATED | FULLY_TESTED | PRODUCTION_READY |
-|-----------|--------|----------|-------------|------------------------|--------------|------------------|
-| NGINX | native-httpd-module | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Apache | native-httpd-module | ✅ | ❌ | ❌ | ❌ | ❌ |
-| HAProxy | HTX | ✅ | ❌ | Teilweise (HTX Mapper) | ❌ | ❌ |
-| HAProxy | SPOP/SPOE | ✅ | ❌ | Teilweise (SPOP Codec) | ❌ | ❌ |
-| lighttpd | patched | ✅ | ❌ | ❌ | ❌ | ❌ |
-| lighttpd | stock | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Traefik | native UDS | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Traefik | forwardAuth | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Envoy | ext_proc | ✅ | ❌ | Teilweise | ❌ | ❌ |
-| Envoy | ext_authz | ❌ (PoC nur) | ❌ | ❌ | ❌ | ❌ |
+Preserve security controls, behavior, tests, CI and user changes. Use safe Rust
+outside reviewed FFI boundaries, explicit ownership, ordered per-transaction
+P1-P5 and bounded resources. Preserve private C findings only in the ignored
+local file. Publish reviewable checkpoints only to Draft PRs targeting `rust`;
+merge and master integration require separate authority.
 
-## Meilensteine und Aufgaben
+## Evidence-scoped maturity
 
-### M1: Bibliotheksevaluierung (abgeschlossen - ADR-006)
-- ✅ thiserror (v2) als Workspace-Dependency aufgenommen
-- ✅ num_enum (v0.7) als Workspace-Dependency aufgenommen
-- ✅ Security-Crates (secrecy, subtle, getrandom, tempfile, ipnet) als optionale Ergänzung dokumentiert
-- ✅ QA-Crates (cargo-audit, cargo-deny, cargo-geiger, cargo-nextest, cargo-llvm-cov) für CI dokumentiert
-- ⏳ envoy_extproc_sdk und ext-proc-http-bridge erneut bewerten (MSRV > 1.90 nicht als Ablehnungsgrund)
-- ⏳ apache-rs, apr, apr-sys erneut als Abhängigkeiten für natives Apache-Modul prüfen
+These are interim profile states, not all-protocol or production certification.
 
-### M2: Connector-Crates funktional vervollständigen (Hauptarbeit)
+| Profile | Interim state | Observed boundary and remaining work |
+| --- | --- | --- |
+| Apache native | STUB | Safe helpers compile; actual module descriptor, APR/hooks/filters and MPM acceptance remain open. |
+| NGINX native | FUNCTIONALLY_INTEGRATED | Real DSO, configuration, async body, P1-P5/pools/workers and bounded H1 evidence. Complete version/protocol/error/limit/differential/load acceptance remains open. |
+| HAProxy HTX | PARTIALLY_IMPLEMENTED | Mapping compiles; native filter registration/lifecycle remain open. |
+| HAProxy SPOP/SPOE | COMPILED | Rust agent and real-engine contracts exist; full actual HAProxy host parity remains open. |
+| Envoy ext_proc | COMPILED | Rust gRPC service/engine tests; full fresh Envoy acceptance remains open. |
+| Envoy ext_authz | COMPILED | gRPC authorization/composite pieces; complete shared HTTP management and host parity remain open. |
+| Traefik native UDS | PARTIALLY_IMPLEMENTED | Rust MSE1 engine service compiles; Go middleware replacement and host qualification remain open. |
+| Traefik forwardAuth | PARTIALLY_IMPLEMENTED | Shared authorization/parser/transport pieces exist; full host middleware/response integration remains open. |
+| lighttpd patched | PARTIALLY_IMPLEMENTED | Mapping compiles; actual native plugin remains open. |
+| lighttpd stock | COMPILED | Rust sidecar service compiles; fresh complete host parity remains open. |
 
-#### M2a: NGINX nativ (COMPILED → FUNCTIONALLY_INTEGRATED)
-- [ ] request_head Mapping vervollständigen (URI, Host, Methode, Header, Body-Länge)
-- [ ] response_head Mapping vervollständigen (Status, Header, Body-Länge)
-- [ ] P1 (Request Headers) - Engine-Aufruf in access_handler
-- [ ] P2 (Request Body) - Body-Chunks an Engine übergeben
-- [ ] P3 (Response Headers) - Engine-Aufruf in header_filter
-- [ ] P4 (Response Body) - Body-Chunks an Engine übergeben
-- [ ] P5 (Logging) - Audit-Event schreiben
-- [ ] Intervention-Behandlung (Allow/Deny/Redirect)
-- [ ] Host-Akzeptanztest mit echtem NGINX
+## Implemented packages and next milestones
 
-#### M2b: Apache nativ (COMPILED → FUNCTIONALLY_INTEGRATED)
-- [ ] request_head Mapping (unparsed_uri, Host, Header)
-- [ ] response_head Mapping
-- [ ] P1-P5 Implementierung in Apache Hooks
-- [ ] Intervention-Behandlung
-- [ ] Host-Akzeptanztest mit echtem Apache
+- Shared Runtime: owned configuration, native engine ownership, ordered phases,
+  streaming/EOS, response commitment, engine/observed host outcomes, cancel/fail/
+  timeout, logging, finalization and snapshots. Broad fault/differential and
+  mutation qualification remains open.
+- E2e/E3: live bounded companion registry, single-claim leases, expiry and cleanup
+  reservations, MRC1 connection/listener and private IPC. All-service adoption,
+  complete protocol differential/error acceptance and controller integration
+  remain open.
+- E4: authorization pipeline, byte-preserving HTTP parsing, deadline-bounded TCP
+  processing and loopback admission. Controller/CLI, actual private-binding
+  backend, bounded workers and full production service adoption remain open.
+- NGINX: complete the remaining acceptance dimensions in its [crate guide](modsecurity-connectors/nginx/README.md).
+  Keep each source/build ABI tuple separate. Apache is the next major native
+  implementation package; HAProxy HTX and lighttpd native remain independent.
+- Traefik: evaluate actual Rust WASM host communication/body support, replace
+  project Go adapters, and retain the external native engine. Envoy native
+  dynamic-module experiments remain separate from its required gRPC profiles.
+- Parallelism: retain thread-affine native handles and the process-wide RwLock.
+  NGINX uses host workers; external services still need configurable bounded
+  engine workers, admission/queues, backpressure, overload, drain and reload.
+- Framework: root workspace discovery and real inventory-bound test receipts
+  are implemented. Native host evidence remains separate from default inventory.
+  Port remaining owned C/Go helpers, management/package/deployment paths and CI.
+  Deliver separately; update Parent gitlink only through its dedicated workflow.
+- Dependencies: select concrete needs using ADR-005/006/007. Unused thiserror/
+  num_enum declarations were removed; a listed candidate is not an implemented
+  integration. Complete the remaining version/license/MSRV/advisory/API/resource
+  evaluations and relevant QA tooling.
 
-#### M2c: HAProxy HTX (COMPILED → FUNCTIONALLY_INTEGRATED)
-- [ ] HTX Filter-Registrierung vervollständigen
-- [ ] HTX Header-Mapping in Request/Response
-- [ ] Engine-Integration in HTX Filter-Callbacks
-- [ ] Intervention-Behandlung
-- [ ] Host-Akzeptanztest mit echtem HAProxy
+## Validation and release criteria
 
-#### M2d: HAProxy SPOP (COMPILED → FUNCTIONALLY_INTEGRATED)
-- [ ] SPOP Session-Dispatcher
-- [ ] SPOP Frame-Codec (bereits implementiert in spop.rs)
-- [ ] Engine-Integration in SPOP Agent
-- [ ] Intervention-Behandlung
-- [ ] Host-Akzeptanztest mit echtem HAProxy
+Use repository-native `make test-rust` with an external `OUTPUT_ROOT`, the
+selected existing SDK and strict Clippy. Verify both backend selections and
+negative combinations, MSRV 1.90 and Stable, final ELF/loader paths, docs and
+all required feature combinations. Compile only the necessary host FFI against
+matching source/generated headers; verify actual loading and runtime behavior.
 
-#### M2e: lighttpd patched (COMPILED → HOST_LOADED)
-- [ ] lighttpd Plugin-Handler implementieren
-- [ ] Request/Response Mapping
-- [ ] Engine-Integration
-- [ ] Host-Akzeptanztest
+Completion requires all ten real-host profiles, applicable H1/H2/H3, ordered
+phases, payload/limit/redirect behavior, faults, cancel/timeouts, audit, reload,
+shutdown and cleanup. Complete retained C/Go differential comparisons, relevant
+fuzz/property/mutation/sanitizer checks, reproducible load/worker/resource/latency
+measurements and remaining CI/Framework migration. No active build may depend on
+old project implementations. Documentation and successfully pushed checkpoints
+must match the exact tested state. A compilation, interim PR or individual wave
+is not the complete outcome.
 
-#### M2f: lighttpd stock (COMPILED → HOST_LOADED)
-- [ ] Sidecar Binary vervollständigen
-- [ ] HTTP/1.1 Proxy zu lighttpd Origin
-- [ ] Engine-Integration im Sidecar
-- [ ] Host-Akzeptanztest
-
-#### M2g: Traefik native UDS (COMPILED → FUNCTIONALLY_INTEGRATED)
-- [ ] MSE1 Frame-Codec (bereits in engine_wire.rs)
-- [ ] UDS Session-Management
-- [ ] Engine-Integration
-- [ ] Host-Akzeptanztest
-
-#### M2h: Traefik forwardAuth (❌ → FUNCTIONALLY_INTEGRATED)
-- [ ] HTTP forwardAuth Endpunkt implementieren
-- [ ] Engine-Integration
-- [ ] Host-Akzeptanztest
-
-#### M2i: Envoy ext_proc (COMPILED → FUNCTIONALLY_INTEGRATED)
-- [ ] gRPC Stream-Verarbeitung vervollständigen
-- [ ] Engine-Integration in alle Phasen
-- [ ] Intervention-Behandlung
-- [ ] Host-Akzeptanztest
-
-#### M2j: Envoy ext_authz (❌ → FUNCTIONALLY_INTEGRATED)
-- [ ] gRPC ext_authz Service implementieren
-- [ ] Engine-Integration
-- [ ] Allow/Deny Entscheidung
-- [ ] Host-Akzeptanztest
-
-### M3: Common Runtime vervollständigen (E2d2, E2e)
-- [ ] Response Companion Registry (E2d2) - registry.rs existiert, muss vervollständigt werden
-- [ ] HTTP Authorization Service (E4) - common/runtime/http_authorization_service.c portieren
-- [ ] Response Companion Transport (E3) - common/runtime/response_companion_transport.c portieren
-
-### M4: Host-Akzeptanztests (alle Profile)
-- [ ] Allow-Test (Request wird durchgelassen)
-- [ ] Deny-Test (Request wird mit 403 blockiert)
-- [ ] Audit-Treffer verifizieren (Regel-ID im Audit-Log)
-- [ ] P1-P4 Phasen-Verifizierung (je nach Profil)
-- [ ] Body-Limit-Test
-- [ ] Timeout-Test
-- [ ] Cancellation-Test
-- [ ] HTTP/1.1, HTTP/2, HTTP/3 (je nach Profil unterstützt)
-
-### M5: Altcode entfernen (nach erfolgreichem Ersatz)
-- [ ] common/runtime/*.c/*.h entfernen (nach E2d2, E2e, E3 Verifikation)
-- [ ] connectors/*/*.c/*.h entfernen (nach jeweiligem Profil-Abnahme)
-- [ ] connectors/*/*.go entfernen (nach jeweiligem Profil-Abnahme)
-- [ ] connectors/profile_registry.c/.h entfernen
-- [ ] Veraltete Build-Ziele und CI-Konfiguration bereinigen
-
-### M6: Bibliotheksevaluierung (MSRV 1.90)
-- [ ] envoy_extproc_sdk erneut bewerten (nicht wegen MSRV ablehnen)
-- [ ] ext-proc-http-bridge erneut bewerten
-- [ ] apache-rs, apr, apr-sys erneut als Abhängigkeiten für natives Apache-Modul prüfen
-- [ ] ADR-006 aktualisieren
-
-### M7: Parallelverarbeitung (ADR-007)
-- [ ] tokio für asynchrone Netzwerkverarbeitung in externen Diensten
-- [ ] std::thread für begrenzte Engine-Worker-Pools
-- [ ] Worker-Anzahl konfigurierbar (Umgebungsvariable, Default: CPU-Kerne, Max 64)
-- [ ] Keine unbeschränkten Thread-Pools oder Warteschlangen
-
-### M8: Vollständige Tests
-- [ ] Unit-Tests (alle Crates)
-- [ ] Integrationstests (alle Connector-Crates)
-- [ ] Host-Akzeptanztests (alle Profile)
-- [ ] Differentialtests (C vs Rust)
-- [ ] Mutationstests
-- [ ] Lasttests / Benchmarks (1, 2, 4, 8, 16 Worker)
-- [ ] Parallelitätstests
-
-### M9: Abschlussprüfung
-- [ ] 0 verbleibende projekteigene .c/.h/.cc/.cpp/.go-Dateien (außer libModSecurity)
-- [ ] cargo build --workspace --all-targets --release erfolgreich
-- [ ] cargo test --workspace erfolgreich
-- [ ] cargo clippy --all-targets erfolgreich
-- [ ] cargo fmt --check erfolgreich
-- [ ] Doku EN/DE aktuell
-- [ ] Change Record erstellt
-
-## Risiken und Abhängigkeiten
-
-- Framework-Pin libModSecurity v3.0.17 → v3.0.18 (Framework-Repo, eigener PR)
-- Native Host-Bindings erfordern Host-Build-Tools (apxs, NGINX-Modul-Build, HAProxy-Staticlib, lighttpd-Modul-Build)
-- `unsafe` an FFI-Grenzen pro Connector ist dokumentierte Ausnahme (ADR-004)
-- Jedes Profil muss eigenständig gebaut werden können
-
-## Validierungsbefehle
-
-```sh
-P=/var/tmp/codex/ModSecurity-conector/libmodsecurity-v3.0.18/prefix
-MODSECURITY_INCLUDE_DIR=$P/include MODSECURITY_LIB_DIR=$P/lib \
-cargo build --offline --locked --workspace --all-targets --release
-MODSECURITY_INCLUDE_DIR=$P/include MODSECURITY_LIB_DIR=$P/lib \
-cargo test --offline --locked --workspace
-cargo clippy --all-targets
-cargo fmt --check
-```
+The current SDK is the unmodified official GitHub libModSecurity v3.0.19 release;
+its API minimum remains 3.0.18. Original source inventories still retain 133
+Parent and 146 Framework C/C++/Go paths for classification and parity tracking.
+No claim is made that this remaining work is complete.

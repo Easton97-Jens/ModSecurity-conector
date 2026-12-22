@@ -38,7 +38,7 @@ experiments do not replace them without demonstrated equivalence.
 | Profile | Required target | Current boundary |
 | --- | --- | --- |
 | Apache | Native Rust cdylib; real module, hooks, input/output filters, APR ownership and MPM/reload support | Native scaffold; host acceptance open |
-| NGINX | Native Rust dynamic module; configuration, access/header/body/log hooks, pools and worker lifecycle | Native scaffold; host acceptance open |
+| NGINX | Native Rust dynamic module; configuration, access/header/body/log hooks, pools and worker lifecycle | Official ngx bindings, actual descriptor/filters, async body and pool/worker lifecycle; bounded H1 host evidence. Full version/protocol/error/differential acceptance open |
 | HAProxy HTX | Native Rust filter against the matching HAProxy internal ABI/build | Mapping exists; filter integration open |
 | HAProxy SPOE/SPOP | External Rust SPOP agent | Service builds; fresh all-phase host parity open |
 | Envoy ext_proc | External Rust gRPC processing service | Native engine service tests exist; fresh Envoy acceptance open |
@@ -55,8 +55,9 @@ traits or force Tokio into a native host event loop. See ADR-007.
 
 ## Primary-reference review
 
-These observations support the next implementation steps; they do not select a
-dependency version or certify maintenance, advisories, resource use or safety.
+NGINX now selects ngx 0.5.1 and the official nginx-sys generator update pinned
+in Cargo.toml; see its paired crate guide. Other observations support further
+evaluation and do not certify every candidate or host/profile acceptance.
 
 - [apache-rs](https://github.com/studersi/apache-rs) supplies Apache FFI and
   loadable module examples; rejecting it for not itself being a cdylib was

@@ -19,6 +19,15 @@ pub struct HostAction<'a> {
 }
 
 impl<O: RuntimeOps> RuntimeTransaction<'_, O> {
+    /// Whether this exact completed P4 rule decision permits Safe-mode
+    /// continuation after commitment. This reuses the event/contract guard;
+    /// a mode flag alone cannot authorize ignoring a technical error, a
+    /// body-limit rejection, missing rule identity or an incomplete phase.
+    #[must_use]
+    pub fn can_continue_committed_safe_response(&self, decision: &Decision<'_>) -> bool {
+        self.optional_safe_rule_decision(decision)
+    }
+
     /// Process P3 after the request phases, validating metadata and limits.
     ///
     /// # Errors
@@ -484,6 +493,45 @@ impl<O: RuntimeOps> RuntimeTransaction<'_, O> {
         }
         self.completion.host_action_event_emitted = true;
         Ok(())
+    }
+
+    /// Record a Safe-mode continuation after the host accepted the output.
+    ///
+    /// The exact completed, committed P4 rule decision must qualify for Safe
+    /// continuation. Only the observed body flag advances; the terminal engine
+    /// contract and its phase history remain frozen. This does not claim client
+    /// delivery or acknowledgement.
+    ///
+    /// # Errors
+    /// A technical/limit/Strict decision, unfinished phase, invalid metadata,
+    /// reversed body state, repeated outcome, or transaction already finishing.
+    pub fn record_safe_response_continuation(
+        &mut self,
+        decision: &Decision<'_>,
+        visible_http_status: i32,
+        body_started: bool,
+    ) -> Result<(), Error> {
+        if self.completion.finish_attempted
+            || self.completion.finished
+            || self.completion.host_action_event_emitted
+            || !self.optional_safe_rule_decision(decision)
+            || (self.progress.response_body_started && !body_started)
+        {
+            return Err(runtime_error(
+                ErrorCode::HostApiFailure,
+                "host continuation requires the unrecorded committed Safe P4 rule decision",
+            ));
+        }
+        let action = HostAction {
+            actual_action: DecisionAction::LogOnly,
+            visible_http_status,
+            transport_result: "log_only",
+            connection_aborted: false,
+        };
+        validate_host_action(action)?;
+        self.progress.response_body_started = body_started;
+        self.modsecurity.state.response_body_started = body_started;
+        self.record_host_action(decision, action)
     }
 
     /// Record a host outcome for a typed technical failure.

@@ -38,7 +38,7 @@ Experimente ersetzen sie erst nach nachgewiesener Gleichwertigkeit.
 | Profil | Verbindliches Ziel | Aktuelle Grenze |
 | --- | --- | --- |
 | Apache | Native Rust-cdylib; echtes Modul, Hooks, Input-/Output-Filter, APR-Besitz und MPM/Reload | Natives Gerüst; Host-Abnahme offen |
-| NGINX | Natives dynamisches Rust-Modul; Konfiguration, Access/Header/Body/Log, Pools und Worker | Natives Gerüst; Host-Abnahme offen |
+| NGINX | Natives dynamisches Rust-Modul; Konfiguration, Access/Header/Body/Log, Pools und Worker | Offizielle ngx-Bindings, echter Deskriptor/Filter, asynchroner Body und Pool-/Worker-Lifecycle; begrenzte H1-Nachweise. Volle Versions-/Protokoll-/Fehler-/Differentialabnahme offen |
 | HAProxy HTX | Nativer Rust-Filter gegen passendes internes HAProxy-ABI/Build | Mapping vorhanden; Filterintegration offen |
 | HAProxy SPOE/SPOP | Externer Rust-SPOP-Agent | Dienst baut; frische vollständige Host-Parität offen |
 | Envoy ext_proc | Externer Rust-gRPC-Verarbeitungsdienst | Native Engine-Diensttests vorhanden; frische Envoy-Abnahme offen |
@@ -56,8 +56,10 @@ Event-Loops. Siehe ADR-007.
 
 ## Prüfung der Primärreferenzen
 
-Diese Beobachtungen stützen nächste Implementierungsschritte, wählen aber keine
-Dependency-Version und bestätigen keine Wartung, Advisories, Ressourcen oder Sicherheit.
+NGINX verwendet jetzt ngx 0.5.1 und die in Cargo.toml gebundene offizielle
+nginx-sys-Generatoraktualisierung; siehe zweisprachigen Crate-Leitfaden. Weitere
+Beobachtungen stützen die Evaluierung und bestätigen nicht jeden Kandidaten oder
+die vollständige Host-/Profilabnahme.
 
 - [apache-rs](https://github.com/studersi/apache-rs) liefert Apache-FFI und
   ladbare Modulbeispiele; Ablehnung wegen fehlender eigener cdylib war falsch.

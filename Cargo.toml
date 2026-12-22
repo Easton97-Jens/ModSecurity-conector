@@ -26,6 +26,11 @@ authors = ["Easton97-Jens"]
 [workspace.dependencies]
 log = "0.4"
 
+# Official upstream generator update required by the canonical NGINX ABI.
+# Pin the complete source identity; keep host source/config selection explicit.
+[patch.crates-io]
+nginx-sys = { git = "https://github.com/nginx/ngx-rust", rev = "1070e741708843c0b1c8fa740df7abf4e0c89e3f" }
+
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "warn"
 

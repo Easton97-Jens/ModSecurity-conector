@@ -1,28 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! # modsecurity-connector-apache
 //!
-//! Apache httpd adapter for the Rust migration — **native in-host module**.
-//!
-//! This crate builds as a `cdylib` that Apache loads via `LoadModule`. It
-//! exports the `security3_module` symbol and all Apache hook callbacks
-//! through a thin, audited FFI layer (`ffi` module). The engine integration
-//! goes through [`modsecurity_connector_native_engine`]
-//! (`LoadedEngine` / `NativeOps`), which in turn calls libModSecurity via
-//! `modsecurity-rs` (the only crate owning `unsafe` at the FFI boundary).
-//!
-//! Mapping decision: Apache request/response heads are mapped through the
-//! ported Common contracts (`modsecurity_core::generic_mapper`,
-//! `request_mapper_contract`, `response_mapper_contract`). APR-specific
-//! header synthesis, hook registration and object lifetimes live here.
-//!
-//! The APR types (`request_rec`, `conn_rec`, `apr_pool_t`, `apr_table_t`)
-//! are treated as opaque pointers (`*mut c_void`) in this crate; the FFI
-//! layer only passes them through. No C shim is required.
+//! Safe mapping/configuration helpers and the retained native Apache scaffold.
+//! The current exported function returns a null sentinel; it is not an Apache
+//! module data descriptor and cannot establish successful `LoadModule` support.
+//! Hook/filter/APR-pool and MPM integration remain unfinished. The native engine
+//! bridge accesses the external engine exclusively through `modsecurity-rs`.
 
 mod config;
 mod ctx;
 mod ffi;
-mod headers;
+/// Borrowed header conversion and Common resource-budget helpers for adapters.
+pub mod headers;
 mod mapping;
 
 pub use config::{ApacheLocConf, ApacheMainConf};

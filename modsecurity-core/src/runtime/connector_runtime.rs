@@ -95,8 +95,9 @@ use crate::transaction_contract::{self, Profile};
 mod runtime_transaction;
 
 pub use runtime_transaction::{
-    BodyProgress, CompanionRegistry, CompanionSession, CompanionStats, HostAction, ResponseHandle,
-    RuntimeTransaction, TransactionSnapshot, TrustedProvenance, PROVENANCE_TEXT_SIZE,
+    valid_trusted_provenance_text, BodyProgress, CompanionRegistry, CompanionSession,
+    CompanionStats, HostAction, ResponseHandle, RuntimeTransaction, TransactionSnapshot,
+    TrustedProvenance, PROVENANCE_TEXT_SIZE,
 };
 
 /// `RUNTIME_PATH_SIZE`: the C path buffer, including its NUL.
@@ -290,6 +291,30 @@ pub struct RuntimeConfigSnapshot {
 }
 
 impl RuntimeConfig {
+    /// Build a native host configuration using the same bounded values and
+    /// validation as the file parser. Values are owned; no host-pool borrow
+    /// survives this call.
+    ///
+    /// # Errors
+    /// Invalid connector identity, empty/NUL-bearing entries, unknown keys,
+    /// invalid values, or a configuration rejected by the normal validator.
+    pub fn from_pairs(connector_name: &str, values: &[(&str, &str)]) -> Result<Self, String> {
+        if connector_name.is_empty() || connector_name.contains('\0') {
+            return Err("connector name is required".to_owned());
+        }
+        let name = bounded_value(connector_name, RUNTIME_NAME_SIZE, "connector_name")?;
+        let mut runtime = Self::defaults(name);
+        for &(key, value) in values {
+            if key.is_empty() || value.is_empty() || key.contains('\0') || value.contains('\0') {
+                return Err("invalid configuration entry".to_owned());
+            }
+            runtime.assign(key, value)?;
+        }
+        config::apply_defaults(&mut runtime.settings);
+        runtime.validate()?;
+        Ok(runtime)
+    }
+
     /// `runtime_defaults`: an unset configuration, buffered request bodies,
     /// no response bodies, the limit ceilings, the companion defaults and
     /// the `x-request-id` transaction-id header.
@@ -895,6 +920,19 @@ impl<O: RuntimeOps> Runtime<O> {
         F: FnOnce(&RuntimeConfig) -> O,
     {
         let configuration = RuntimeConfig::load(connector_name, config_path)?;
+        Self::from_configuration(configuration, make_ops)
+    }
+
+    /// Start a runtime from an already validated, owned native-host config.
+    ///
+    /// # Errors
+    /// Engine initialization, rule loading or event-file setup failed, as for
+    /// [`Self::create`]. The configuration is revalidated before startup.
+    pub fn from_configuration<F>(configuration: RuntimeConfig, make_ops: F) -> Result<Self, String>
+    where
+        F: FnOnce(&RuntimeConfig) -> O,
+    {
+        configuration.validate()?;
         let mut runtime = Self {
             configuration,
             integration_mode: String::new(),
@@ -1236,6 +1274,49 @@ mod tests {
         fn load(content: &[u8]) -> Result<RuntimeConfig, String> {
             let file = ConfigFile::new(content);
             RuntimeConfig::load("test", file.path())
+        }
+
+        #[test]
+        fn native_owned_values_match_the_file_parser_and_outlive_inputs() {
+            let pairs = vec![
+                ("enabled".to_owned(), "on".to_owned()),
+                ("rules_inline".to_owned(), "SecRuleEngine On".to_owned()),
+                ("request_body_mode".to_owned(), "streaming".to_owned()),
+                ("response_body_mode".to_owned(), "streaming".to_owned()),
+                ("phase4_mode".to_owned(), "safe".to_owned()),
+                ("transaction_id".to_owned(), "native-host-id".to_owned()),
+            ];
+            let native = RuntimeConfig::from_pairs(
+                "test",
+                &pairs
+                    .iter()
+                    .map(|(key, value)| (key.as_str(), value.as_str()))
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap();
+            let text = pairs
+                .iter()
+                .map(|(key, value)| format!("{key}={value}\n"))
+                .collect::<String>();
+            drop(pairs);
+            assert_eq!(native, load(text.as_bytes()).unwrap());
+            assert_eq!(native.config().transaction_id, Some("native-host-id"));
+        }
+
+        #[test]
+        fn native_values_cannot_skip_file_parser_guards() {
+            for entries in [
+                vec![("enabled", "on")],
+                vec![("rules_remote_url", "https://example.invalid/rules")],
+                vec![("unknown", "on")],
+                vec![("enabled", "")],
+                vec![("enabled", "on\0off")],
+                vec![("enabled\0", "off")],
+            ] {
+                assert!(RuntimeConfig::from_pairs("test", &entries).is_err());
+            }
+            assert!(RuntimeConfig::from_pairs("", &[]).is_err());
+            assert!(RuntimeConfig::from_pairs("test\0other", &[]).is_err());
         }
 
         fn error(content: &[u8]) -> String {
