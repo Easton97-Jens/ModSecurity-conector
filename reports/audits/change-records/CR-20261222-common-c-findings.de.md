@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261222-common-c-findings |
 | Datum (UTC) | 2026-12-22 |
-| Basis-Revision | `8a42a3b54c38c73fb5b95d16039f5d1cb74de020` |
+| Basis-Revision | `6f060187840c7e09ce9ecdc418aefef30f15d6e0` |
 
 ## Motivation und Problemstellung
 
@@ -16,11 +16,12 @@ Ein Vergleich des Common-C-Codes mit seiner Rust-Portierung ergab eine Liste von
 
 ## Akzeptanzkriterien
 
-- Jeder Befund ist korrigiert, war auf `master` bereits korrigiert oder steht mit Begründung unter den bekannten Einschränkungen.
+- Jeder Befund ist korrigiert oder steht mit Begründung unter den bekannten Einschränkungen.
 - Ein Event mit langer URI wird mit gekürzter, gekennzeichneter URI geschrieben statt verworfen, und die Integritätskette hasht denselben Text.
 - Regelsatz und native Engine überleben jede Transaktion, die sie verwendet, auch wenn Threads während des Herunterfahrens Transaktionen beenden.
 - Widersprüchliche Entscheidungen, Header mit eingebettetem NUL-Byte und mehr als 256 Header werden abgelehnt.
-- Die Common-Unit-Tests bestehen als optimierter Build und mit ASan/UBSan. Die Module für NGINX und Apache bauen ohne Projektwarnungen.
+- Die Common-Unit-Tests bestehen als optimierter Build und mit ASan/UBSan. Die Komponenten aller Connectoren bauen ohne Projektwarnungen.
+- `ModSecurity-conectoren` behält jeden Connector. Die Änderung löscht keine Datei und bringt keinen Commit von `master` mit.
 - Kein aktiver Testfall verliert gegenüber der Basisrevision sein Ergebnis.
 
 ## Implementierungsentscheidung und Begründung
@@ -35,16 +36,17 @@ Ein Vergleich des Common-C-Codes mit seiner Rust-Portierung ergab eine Liste von
 
 **Verträge und Hilfsfunktionen (K3, K4, K6–K9, K18, K21–K27, K29, W2, W4–W6, W8, W12, W14, W16).** Mapper und Metadatenaufrufe schreiben alles oder nichts. Zu frühes Logging schlägt fehl, ohne die Transaktion zu beenden. Companion-Phasen brauchen einen gebundenen Vertrag. Die Korrelations-Registry trennt Connector und Host und gibt nie den Eintrag einer neueren Transaktion frei. Speicherbuchhaltung und Event-Sequenz stoppen bei einem Fehler, statt überzulaufen. Direktiveneinträge sind unveränderlich. Kommentare nennen jetzt ungenutzte Felder, geliehene Zeiger und Callback-Regeln.
 
-**Auf `master` bereits durch #578 korrigiert:** S4, S7 und W20.
+**Laden von Regeln und Entscheidungstext (S4, S7, W20).** Ein gescheitertes Laden von Regeln meldet immer einen Fehler, auch wenn das Backend keinen setzt. Ein gescheiterter Transaktionsstart liefert eine eigene Meldung statt eines Zeigers auf Text der zerstörten nativen Transaktion. `master` enthält dieselbe Korrektur aus #578; dieser Branch hängt nicht davon ab.
 
-**TODO-Listen.** Die Einträge von Apache und NGINX zu Lizenz, Build-Strategie, Capability-Flags und Filterreihenfolge sind erledigt. Die Apache-Compiler-Anleitung exportiert jetzt `CONNECTOR_REVISION` und `TEST_ROOT`; ohne sie scheitert ihr Materialisierungsschritt. Zwei Statusangaben zur Ablehnung in Phase 4 entsprachen einem älteren Stand und sind korrigiert. Die Listen für HAProxy, lighttpd und die Vorlage enthalten nur Punkte, die einen Host-Lauf brauchen, und bleiben unverändert.
+**TODO-Listen.** Die Einträge von Apache und NGINX zu Lizenz, Build-Strategie, Capability-Flags und Filterreihenfolge sind erledigt. Die Apache-Compiler-Anleitung exportiert jetzt `CONNECTOR_REVISION` und `TEST_ROOT`; ohne sie scheitert ihr Materialisierungsschritt. Zwei Statusangaben zur Ablehnung in Phase 4 entsprachen einem älteren Stand und sind korrigiert. Für HAProxy und Traefik dokumentieren die Herkunftsdateien jetzt Upstream-Quelle, Lizenz und Integrations-API; die zugehörigen Punkte sind erledigt. Die übrigen Punkte dieser Listen und alle offenen Punkte für Envoy, lighttpd und die Vorlage brauchen einen Host-Lauf, Build-Protokolle oder einen konkreten neuen Connector.
 
 ## Geänderte Dateien
 
 - Common-Quellen und -Header in `common/src/`, `common/include/msconnector/` und `common/runtime/`.
 - `connectors/apache/src/mod_security3.c`, `connectors/nginx/src/ngx_http_modsecurity_event_uri.h`, `connectors/lighttpd/module/mod_msconnector.c`, `connectors/lighttpd/src/lighttpd_modsecurity_mapper.c`.
-- Neue Tests `common/tests/common_contract_test.c` und `common/tests/transaction_lifetime_test.c`, eingetragen in `common/tests/run-unit-tests.sh`.
-- `connectors/apache/TODO.md`, `connectors/nginx/TODO.md`, `connectors/nginx/README.md` und `docs/build/compilers/apache.md`, jeweils mit deutscher Fassung.
+- Neue Tests `common/tests/common_contract_test.c` und `common/tests/transaction_lifetime_test.c`, eingetragen in `common/tests/run-unit-tests.sh`. `common/tests/runtime_companion_capacity_test.c` prüft zusätzlich einen gescheiterten Transaktionsstart.
+- `TODO.md` von Apache, NGINX, HAProxy und Traefik, `ORIGIN.md` von HAProxy und Traefik, `connectors/nginx/README.md` und `docs/build/compilers/apache.md`, jeweils mit deutscher Fassung.
+- `connectors/traefik/SOURCE_MAP.json` und `scripts/generate_compiler_guides.py`, der Generator der Compiler-Anleitungen.
 - Dieses Change-Record-Paar.
 
 ## Ausgeführte Befehle
@@ -54,9 +56,12 @@ Ein Vergleich des Common-C-Codes mit seiner Rust-Portierung ergab eine Liste von
 | `common/tests/run-unit-tests.sh` mit `MODE=plain` und `MODE=asan` gegen libModSecurity 3.0.18 | Exit-Code 0 |
 | `transaction_lifetime_test` mit ThreadSanitizer | Exit-Code 0, keine Meldung |
 | `check-common-helpers.sh` | Exit-Code 0 |
-| Prüfskripte des Repositorys für Common, Connectoren und Dokumentation (44 Skripte) | 38 bestehen; 3 schlagen auf der Basisrevision ebenso fehl (Layout generierter Berichte, Go-Versionsvertrag, Timeout-Fixture des Autorisierungsdienstes); 3 sind mangels lokaler Host-Header oder Downloads blockiert |
-| Framework-Testmodule, die den Connector-Checkout verwenden (155 Module, 1418 Tests) | 279 fehlgeschlagene Fälle, Basisrevision 277; der Unterschied sind die zwei archivierten Fälle unten |
-| Dynamisches Modul für NGINX 1.31.8 und Modul für Apache 2.4.66, gebaut gegen libModSecurity 3.0.18 | Exit-Code 0, keine Projektwarnungen, keine offenen Common-Symbole |
+| Prüfskripte des Repositorys für Common, Connectoren und Dokumentation (44 Skripte) | 36 bestehen; 5 schlagen auf der Basisrevision ebenso fehl; 3 sind mangels lokaler Host-Header oder Downloads blockiert |
+| 155 Testmodule des gepinnten Frameworks `412e200b` | zwei fehlgeschlagene Fälle mehr als auf der Basisrevision: die archivierten Fälle unten |
+| 263 Testmodule des Frameworks `42f34b33`, des letzten Stands mit Tests für alle Connectoren (3496 Tests) | dieselben zwei zusätzlichen Fälle |
+| 7 native Selbsttests und 4 Go-Module mit Framework `42f34b33` (HAProxy, Envoy, Traefik, lighttpd) | Exit-Code 0 |
+| Build-Skripte der Komponenten von Envoy, Traefik, HAProxy und lighttpd | Exit-Code 0, keine Warnungen |
+| HAProxy 3.2.28 mit HTX-Overlay, dynamisches Modul für NGINX 1.31.8 und Modul für Apache 2.4.66, gebaut gegen libModSecurity 3.0.18 | Exit-Code 0, keine neuen Warnungen, keine offenen Common-Symbole |
 
 ## Security-Auswirkung
 
@@ -88,12 +93,15 @@ Es wurde keine Runtime-Evidence erhoben oder beansprucht. Kein Webserver hat mit
 
 ## Verbleibende Risiken
 
-Draft #564 bearbeitet dieselben TODO-Dateien und muss mit dieser Änderung zusammengeführt werden. Die Lebensdauerregel ist mit einer Mock-Engine und Threads belegt, nicht während eines Server-Reloads.
+Der seit #581 auf `ModSecurity-conectoren` gepinnte Framework-Stand testet nur die vier nativen Connectoren. CI-Prüfungen schlagen auf diesem Branch deshalb unabhängig von dieser Änderung fehl, und die CI deckt Envoy und Traefik nicht ab. Die lokalen Läufe gegen `42f34b33` schließen diese Lücke nur für diese Änderung.
+
+Draft #564 bearbeitet dieselben TODO-Dateien auf `master`. Ein späterer Merge zwischen den beiden Branches muss beide Fassungen zusammenführen. Die Lebensdauerregel ist mit einer Mock-Engine und Threads belegt, nicht während eines Server-Reloads.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
 - Host- und Runtime-Kampagnen: Sie brauchen eine eigene Freigabe.
-- Lokaler Sonar-Secrets-Scan: Der Scanner-Host war nicht erreichbar. Der Diff wurde von Hand auf Zugangsdaten geprüft, und die CI führt einen eigenen Secret-Scan aus.
+- Lokaler Sonar-Secrets-Scan: Der Scanner-Host war nicht erreichbar. Der Diff wurde von Hand auf Zugangsdaten geprüft.
+- Secret-Scan, CodeQL und OSV in der CI: Diese Workflows laufen nur für Pull Requests gegen `master`, nicht gegen `ModSecurity-conectoren`.
 - Die Fuzzing-Skripte für Header und Parser waren nicht Teil des lokalen Laufs.
 
 ## Finaler Diff- und Review-Status

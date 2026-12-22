@@ -349,8 +349,6 @@ Wenn `apxs -q` auf andere Header oder ein anderes Modulverzeichnis als das laufe
 | Variable/Platzhalter | Bedeutung |
 | --- | --- |
 | CONNECTOR_ROOT | Git-Top-Level dieses Repository-Checkouts; die Connector-Skripte werden von dort aus aufgerufen. |
-| CONNECTOR_REVISION | Exakter Commit dieses Checkouts; der Materialisierungsschritt verlangt ihn. |
-| TEST_ROOT | Framework-Checkout, das den Materialisierungsschritt bereitstellt. |
 | RULES_FILE | Lokale Testregeldatei; keine CRS-Regeldatei. |
 | MODSECURITY_PREFIX | Installationsprefix von libmodsecurity. Der offizielle Standard des einfachen Builds ist /usr/local/modsecurity. |
 | MODSECURITY_INCLUDE_DIR | Aus MODSECURITY_PREFIX ausgewähltes Headerverzeichnis von libmodsecurity. |
@@ -359,6 +357,8 @@ Wenn `apxs -q` auf andere Header oder ein anderes Modulverzeichnis als das laufe
 | run_id | Eindeutige Kennung eines repository-gesteuerten Full-Lifecycle-Laufs. |
 | NO_CRS_RUN_ID | Exportierte Full-Lifecycle-Kennung für den nachfolgenden Make-Aufruf; sie hält Evidence und Laufzeitdaten getrennt. |
 | LD_LIBRARY_PATH | Nur für einen dokumentierten lokalen Modul- oder Servicecheck verwendeter Prozess-Loaderpfad; nicht global setzen. |
+| CONNECTOR_REVISION | Exakter Commit dieses Checkouts; der Materialisierungsschritt verlangt ihn. |
+| TEST_ROOT | Framework-Checkout, das den Materialisierungsschritt bereitstellt. |
 | APXS | APXS desselben Hosts, der das Modul lädt. |
 | CONNECTOR_BUILD_DIR | Externer materialisierter Autotools-Worktree für den Repository-Apache-Adapter. |
 | HTTPD_BIN | httpd-Executable, das beim Configure ausdrücklich mit APXS gepaart wird. |

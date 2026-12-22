@@ -52,9 +52,17 @@ late-action, or full-response-body evidence.
 
 ## Upstream Selection
 
-- HAProxy upstream source: not selected.
-- HAProxy integration API/header set: not selected.
-- SPOE/SPOA protocol dependency: not selected.
+- HAProxy upstream source for the native HTX overlay: the release and SHA-256 in
+  [version-contract.json](htx-overlay/version-contract.json). The SPOP path
+  builds no HAProxy source.
+- HAProxy integration API: the filter API of that release (`haproxy/filters.h`)
+  with its HTX, stream, channel, connection, proxy, sample, and variable
+  headers. `htx-overlay/haproxy_modsecurity_htx_filter.c` lists the exact set.
+- HAProxy license: GPL version 2, with LGPL for the exportable include files and
+  an OpenSSL exception, as stated in the
+  [upstream license file](https://github.com/haproxy/haproxy/blob/master/LICENSE).
+  The repository-owned sources are [Apache-2.0](../../LICENSE).
+- SPOE/SPOA protocol dependency: none. The repository owns the SPOP parser.
 - SPOP frame implementation: request-side runtime subset only.
 - ModSecurity/libmodsecurity binding for HAProxy: live enforcement verified for
   shared request-side YAML cases in No-CRS and With-CRS runs.

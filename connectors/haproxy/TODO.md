@@ -38,9 +38,10 @@ Global gate definitions are consolidated in
 - [x] `SOURCE_MAP.json` added for the current repo-authored starter
 - [x] `metadata.c` and `metadata.h` added
 - [x] local SPOA agent starter source documented
-- [ ] upstream HAProxy source selected and documented
-- [ ] upstream HAProxy integration headers/API documented
-- [ ] productive-source license documented
+- [x] upstream HAProxy source selected and documented in
+      [ORIGIN.md](ORIGIN.md#upstream-selection)
+- [x] upstream HAProxy integration headers/API documented there
+- [x] productive-source license documented there
 
 ## Phase 2: Build
 
@@ -51,11 +52,10 @@ Global gate definitions are consolidated in
 - [x] local SPOA agent starter self-test documented
 - [x] shared include/source paths documented
 - [x] starter artifact path documented
-- [ ] SPOP parser/library selected
-- [ ] productive HAProxy adapter build approach documented
-- [ ] productive include paths documented
-- [ ] productive library paths documented
-- [ ] productive adapter artifact path documented
+- [x] SPOP parser selected: repository-owned runtime modules, no library
+- [x] native HTX adapter build approach, include paths, library paths, and
+      artifact path documented in sections 5, 7, and 9 of the
+      [compile guide](../../docs/build/compilers/haproxy.md)
 - [ ] productive adapter build logs documented
 
 ## Phase 3: Harness

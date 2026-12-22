@@ -8,7 +8,7 @@
 | --- | --- |
 | Change ID | CR-20261222-common-c-findings |
 | Date (UTC) | 2026-12-22 |
-| Base revision | `8a42a3b54c38c73fb5b95d16039f5d1cb74de020` |
+| Base revision | `6f060187840c7e09ce9ecdc418aefef30f15d6e0` |
 
 ## Motivation and problem statement
 
@@ -16,11 +16,12 @@ A comparison of the Common C code with its Rust port produced a list of security
 
 ## Acceptance criteria
 
-- Each finding is corrected, was already corrected on `master`, or is listed under known limitations with the reason.
+- Each finding is corrected or is listed under known limitations with the reason.
 - An event with a long URI is written with a shortened, marked URI instead of being dropped, and the integrity chain hashes the same text.
 - Rules set and native engine outlive every transaction that uses them, also when threads end transactions during shutdown.
 - Contradictory decisions, headers with an embedded NUL byte and more than 256 headers fail closed.
-- The Common unit tests pass as an optimized build and with ASan/UBSan. The NGINX and Apache modules build without project warnings.
+- The Common unit tests pass as an optimized build and with ASan/UBSan. The components of all connectors build without project warnings.
+- `ModSecurity-conectoren` keeps every connector. The change deletes no file and brings in no commit from `master`.
 - No active test case loses its result compared with the base revision.
 
 ## Implementation decision and rationale
@@ -35,16 +36,17 @@ A comparison of the Common C code with its Rust port produced a list of security
 
 **Contracts and helpers (K3, K4, K6–K9, K18, K21–K27, K29, W2, W4–W6, W8, W12, W14, W16).** Mappers and metadata calls write everything or nothing. Logging before completion fails without ending the transaction. Companion phases need a bound contract. The correlation registry separates connector and host and never releases the entry of a newer transaction. Allocator accounting and the event sequence stop at an error instead of wrapping. Directive entries are immutable. Comments now state unused fields, borrowed pointers and callback rules.
 
-**Already corrected on `master` by #578:** S4, S7 and W20.
+**Rule loading and decision text (S4, S7, W20).** A failed rule load always reports an error, even when the backend sets none. A failed transaction start returns its own message instead of a pointer to text of the destroyed native transaction. `master` contains the same correction from #578; this branch does not depend on it.
 
-**TODO lists.** Apache and NGINX entries for licence, build strategy, capability flags and filter order are complete. The Apache compiler guide now exports `CONNECTOR_REVISION` and `TEST_ROOT`; its materialization step fails without them. Two status notes on phase 4 denial matched an older revision and are corrected. The HAProxy, lighttpd and template lists contain only items that need a host run, so they are unchanged.
+**TODO lists.** Apache and NGINX entries for licence, build strategy, capability flags and filter order are complete. The Apache compiler guide now exports `CONNECTOR_REVISION` and `TEST_ROOT`; its materialization step fails without them. Two status notes on phase 4 denial matched an older revision and are corrected. For HAProxy and Traefik, the origin files now document upstream source, license and integration API, and the matching items are closed. The remaining items of these lists and all open items for Envoy, lighttpd and the template need a host run, build logs or a concrete new connector.
 
 ## Changed files
 
 - Common sources and headers in `common/src/`, `common/include/msconnector/` and `common/runtime/`.
 - `connectors/apache/src/mod_security3.c`, `connectors/nginx/src/ngx_http_modsecurity_event_uri.h`, `connectors/lighttpd/module/mod_msconnector.c`, `connectors/lighttpd/src/lighttpd_modsecurity_mapper.c`.
-- New tests `common/tests/common_contract_test.c` and `common/tests/transaction_lifetime_test.c`, registered in `common/tests/run-unit-tests.sh`.
-- `connectors/apache/TODO.md`, `connectors/nginx/TODO.md`, `connectors/nginx/README.md` and `docs/build/compilers/apache.md`, each with its German version.
+- New tests `common/tests/common_contract_test.c` and `common/tests/transaction_lifetime_test.c`, registered in `common/tests/run-unit-tests.sh`. `common/tests/runtime_companion_capacity_test.c` additionally covers a failed transaction start.
+- `TODO.md` of Apache, NGINX, HAProxy and Traefik, `ORIGIN.md` of HAProxy and Traefik, `connectors/nginx/README.md` and `docs/build/compilers/apache.md`, each with its German version.
+- `connectors/traefik/SOURCE_MAP.json` and `scripts/generate_compiler_guides.py`, the generator of the compiler guides.
 - This Change Record pair.
 
 ## Commands executed
@@ -54,9 +56,12 @@ A comparison of the Common C code with its Rust port produced a list of security
 | `common/tests/run-unit-tests.sh` with `MODE=plain` and `MODE=asan` against libModSecurity 3.0.18 | exit 0 |
 | `transaction_lifetime_test` with ThreadSanitizer | exit 0, no report |
 | `check-common-helpers.sh` | exit 0 |
-| Repository check scripts for Common, connectors and documentation (44 scripts) | 38 pass; 3 fail in the same way on the base revision (generated report layout, Go version contract, authorization service timeout fixture); 3 are blocked by missing local host headers or downloads |
-| Framework test modules that use the Connector checkout (155 modules, 1418 tests) | 279 failing cases, base revision 277; the difference is the two archived cases below |
-| NGINX 1.31.8 dynamic module and Apache 2.4.66 module, built against libModSecurity 3.0.18 | exit 0, no project warnings, no undefined Common symbols |
+| Repository check scripts for Common, connectors and documentation (44 scripts) | 36 pass; 5 fail in the same way on the base revision; 3 are blocked by missing local host headers or downloads |
+| 155 test modules of the pinned Framework `412e200b` | two failing cases more than on the base revision: the archived cases below |
+| 263 test modules of Framework `42f34b33`, the last revision that tests all connectors (3496 tests) | the same two additional cases |
+| 7 native self-tests and 4 Go modules with Framework `42f34b33` (HAProxy, Envoy, Traefik, lighttpd) | exit 0 |
+| Build scripts of the Envoy, Traefik, HAProxy and lighttpd components | exit 0, no warnings |
+| HAProxy 3.2.28 with the HTX overlay, NGINX 1.31.8 dynamic module and Apache 2.4.66 module, built against libModSecurity 3.0.18 | exit 0, no new warnings, no undefined Common symbols |
 
 ## Security impact
 
@@ -88,12 +93,15 @@ No runtime evidence was collected or claimed. No web server handled a request wi
 
 ## Remaining risks
 
-Draft #564 edits the same TODO files and needs a merge with this change. The lifetime rule is proven with a mock engine and threads, not during a server reload.
+The Framework revision pinned on `ModSecurity-conectoren` since #581 tests only the four native connectors. CI checks therefore fail on this branch independently of this change, and CI does not cover Envoy and Traefik. The local runs against `42f34b33` fill that gap for this change only.
+
+Draft #564 edits the same TODO files on `master`. A later merge between the two branches has to combine both versions. The lifetime rule is proven with a mock engine and threads, not during a server reload.
 
 ## Checks not run and rationale
 
 - Host and runtime campaigns: they need a separate authorization.
-- Local Sonar secrets scan: the scanner host was not reachable. The diff was reviewed for credentials by hand, and CI runs its own secret scan.
+- Local Sonar secrets scan: the scanner host was not reachable. The diff was reviewed for credentials by hand.
+- CI secret scan, CodeQL and OSV: these workflows run only for pull requests against `master`, not against `ModSecurity-conectoren`.
 - Header and parser fuzzing scripts were not part of the local run.
 
 ## Final diff and review status
