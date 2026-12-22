@@ -36,7 +36,18 @@ int msconnector_request_mapper_contract_validate(const msconnector_request_mappe
     return 1;
 }
 
+/* Returns the message for the first filled field that is unsupported, or 0. */
+static const char *find_unsupported_field(const msconnector_request_mapper_contract *contract, const msconnector_request *request) {
+    if (unexpected_string(contract->http_version, request->http_version)) { return "http_version unsupported"; }
+    if (unexpected_string(contract->hostname, request->hostname)) { return "hostname unsupported"; }
+    if (unexpected_string(contract->client_endpoint, request->client.address)) { return "client endpoint unsupported"; }
+    if (unexpected_string(contract->server_endpoint, request->server.address)) { return "server endpoint unsupported"; }
+    return 0;
+}
+
 int msconnector_request_mapper_validate_output(const msconnector_request_mapper_contract *contract, const msconnector_request *request, char *error, size_t error_len) {
+    const char *unsupported;
+
     if (!msconnector_request_mapper_contract_validate(contract, error, error_len)) { return 0; }
     if (request == 0) { set_error(error, error_len, "missing request"); return 0; }
     if (contract->method == MSCONNECTOR_MAPPER_REQUIRED && missing_string(request->method)) { set_error(error, error_len, "missing method"); return 0; }
@@ -46,10 +57,8 @@ int msconnector_request_mapper_validate_output(const msconnector_request_mapper_
     if (contract->client_endpoint == MSCONNECTOR_MAPPER_REQUIRED && missing_string(request->client.address)) { set_error(error, error_len, "missing client endpoint"); return 0; }
     if (contract->server_endpoint == MSCONNECTOR_MAPPER_REQUIRED && missing_string(request->server.address)) { set_error(error, error_len, "missing server endpoint"); return 0; }
     if (contract->headers == MSCONNECTOR_MAPPER_REQUIRED && request->header_count > 0U && request->headers == 0) { set_error(error, error_len, "missing headers"); return 0; }
-    if (unexpected_string(contract->http_version, request->http_version)) { set_error(error, error_len, "http_version unsupported"); return 0; }
-    if (unexpected_string(contract->hostname, request->hostname)) { set_error(error, error_len, "hostname unsupported"); return 0; }
-    if (unexpected_string(contract->client_endpoint, request->client.address)) { set_error(error, error_len, "client endpoint unsupported"); return 0; }
-    if (unexpected_string(contract->server_endpoint, request->server.address)) { set_error(error, error_len, "server endpoint unsupported"); return 0; }
+    unsupported = find_unsupported_field(contract, request);
+    if (unsupported != 0) { set_error(error, error_len, unsupported); return 0; }
     if (request->header_count > contract->max_header_count) { set_error(error, error_len, "too many headers"); return 0; }
     if (!msconnector_headers_are_nul_free(request->headers, request->header_count)) { set_error(error, error_len, "header contains a NUL byte"); return 0; }
     if (contract->request_body == MSCONNECTOR_MAPPER_UNSUPPORTED && request->body.size > 0U) { set_error(error, error_len, "body unsupported"); return 0; }
