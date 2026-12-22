@@ -211,6 +211,26 @@ doctests,18 mocks, five loaders, build/fmt/docs/strict Clippy and backend reject
 with no failures/ignored/filtered cases.346 changed-package all-target strict
 MSRV Clippy passed.344 EN/DE/link and345 Change Record checks passed.
 
+Actual cross-implementation follow-up is separately published in Framework814fd954.
+Published-pair Stable389 and actualMSRV390 against Parent6014 passed the unchanged
+Go observer's private reservation/confirmation and MRC1 writer:4 authorizations,
+2 MRC1 sessions,16 verified Common events,4 normal P5 cleanups, actual P1/P2 rules
+and Safe-P4 log_only/body13. No pending/private leases, endpoints, peer or runtime
+projection survived. Source/projection/artifact identities and the explicit SDK
+loader were checked through teardown;26 resolved package identities match the
+Parent lock. Framework49 guards375, fixture Clippy379/380, formatting384,
+documentation388, archive383 and Python/workflow contracts387 passed. Initial385
+lacked local yaml; reviewed helper386 installed canonical purePython6.0.3 solely
+in the existing Framework venv, without source pin/system changes.
+
+The Go outer writer is httptest's recorder, with real authorization TCP/private
+UDS/native Runtime. Actual Traefik host/physical-client late actions, direct C
+interop, full E4 controller/CLI and bounded workers remain required. The temporary
+Go test bridge is retained reference and must retire at full Rust acceptance;
+the dated146 Framework baseline gains one such file. Parent gitlink/pins/MRTS
+stay unchanged. This Parent follow-up updates only paired guide/handoff/current
+Change Record; it preserves the Rust identities validated in389/390.
+
 ## Known limitations
 
 Apache has bounded scoped Prefork H1 integration. Full directory/regex/vhost combinations, directory-only rule configurations, .htaccess support and Worker/Event remain open; the latter two are rejected. Full Apache parity is open. Complete HTX/lighttpd/WASM and all external

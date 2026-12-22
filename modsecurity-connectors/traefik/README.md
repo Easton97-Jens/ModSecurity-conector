@@ -44,5 +44,19 @@ modsecurity-connector-traefik --locked` and strict all-target Clippy. Real socke
 tests cover one-time use, independent partial input, query/read deadlines,
 capacity, expiry and shutdown. A real Runtime test covers private-header removal,
 P1/P2 denials, original-handle confirmation/P3/P4 and unwritten-reply revocation.
-These are component tests. Actual retained Go/C interoperability, complete
-forwardAuth/controller scheduling and all-profile host acceptance remain open.
+These are component tests. Framework814fd954 adds the explicit
+`traefik-rust-mtp1-peer` lane using the unchanged actual Go observer against
+this binding, loopback HTTP authorization, private MRC1 and the original native
+Runtime. Published-pair runs389/390 against Parent6014ebb4 passed on Stable and
+Rust1.90: four authorizations, two MRC1 sessions, sixteen Common event checks and
+four normal cleanups. P1/P2 denials and committed Safe-P4 agree with actual rules
+and thirteen inspected bytes. Source/projection/artifact identities and the
+explicit SDK loader are checked through teardown; resolved packages match the
+Parent lock. See the [versioned Framework guide](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/814fd9549c065d2a14fa4e47fa30893343788cbf/connector_native_tests/README.md).
+
+The Go outer writer uses an httptest recorder. Actual Traefik-host/physical-client
+late actions, direct retained C interoperability, full forwardAuth controller/CLI,
+bounded worker scheduling and all-profile acceptance remain open. The small Go
+compatibility-test bridge is a retained reference and must retire at final full
+Rust acceptance. Parent gitlink/pins are unchanged; Framework integration uses
+the dedicated submodule-update workflow.

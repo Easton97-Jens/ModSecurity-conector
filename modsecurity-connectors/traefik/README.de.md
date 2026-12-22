@@ -48,5 +48,20 @@ Warnungen ausführen. Echte Socket-Tests prüfen Einmalnutzung, unabhängige
 unvollständige Eingaben, Abfrage-/Lesefristen, Kapazität, Ablauf und Shutdown.
 Ein realer Runtime-Test prüft private Header-Entfernung, P1-/P2-Ablehnungen,
 Bestätigung des ursprünglichen Handles/P3/P4 und Widerruf ungeschriebener Replies.
-Dies sind Komponententests. Echte erhaltene Go-/C-Interoperabilität, vollständiges
-ForwardAuth-/Controller-Scheduling und All-Profil-Host-Abnahme bleiben offen.
+Dies sind Komponententests. Framework814fd954 ergänzt die ausdrückliche Lane
+`traefik-rust-mtp1-peer` mit unverändertem tatsächlichem Go-Observer gegen dieses
+Binding, Loopback-HTTP-Autorisierung, privates MRC1 und ursprüngliche native
+Runtime. Veröffentlichte Paar-Läufe389/390 gegen Parent6014ebb4 bestanden auf
+Stable und Rust1.90: vier Autorisierungen, zwei MRC1-Sitzungen, sechzehn Common-
+Event-Prüfungen und vier normale Cleanups. P1-/P2-Ablehnungen und committed
+Safe-P4 stimmen mit echten Regeln und dreizehn inspizierten Byte überein.
+Quellen-/Projektions-/Artefaktidentität und expliziter SDK-Loader werden bis zum
+Abbau geprüft; aufgelöste Pakete entsprechen dem Parent-Lock. Siehe die
+[versionierte Framework-Anleitung](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/814fd9549c065d2a14fa4e47fa30893343788cbf/connector_native_tests/README.de.md).
+
+Der äußere Go-Writer nutzt den httptest-Recorder. Echter Traefik-Host/physische
+späte Client-Aktion, direkte erhaltene C-Interoperabilität, vollständiger
+ForwardAuth-Controller/CLI, begrenztes Worker-Scheduling und All-Profil-Abnahme
+bleiben offen. Die kleine Go-Kompatibilitätstestbrücke ist erhaltene Referenz und
+muss bei voller Rust-Abnahme entfernt werden. Parent-Gitlink/Pins bleiben gleich;
+Framework-Integration erfolgt über den eigenen Submodul-Update-Workflow.

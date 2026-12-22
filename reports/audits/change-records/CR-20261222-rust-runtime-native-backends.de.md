@@ -219,6 +219,28 @@ Backend-Ablehnung.343 echtes MSRV1.90-Framework bestand616 eindeutige Engine-Tes
 plus zwei Doctests ohne Fehler/ignorierte/gefilterte Fälle.346 All-Target-MSRV-
 Clippy der geänderten Pakete bestand.344 EN/DE/Links und345 Change Record bestanden.
 
+Echte Cross-Implementierungs-Fortsetzung ist separat in Framework814fd954
+veröffentlicht. Veröffentlichtes Paar Stable389/echtes MSRV390 gegen Parent6014
+bestand private Reservierung/Bestätigung und MRC1-Writer des unveränderten
+Go-Observers:4 Autorisierungen,2 MRC1-Sitzungen,16 geprüfte Common-Ereignisse,
+4 normale P5-Cleanups, echte P1-/P2-Regeln und Safe-P4-log_only/Body13. Keine
+ausstehenden/privaten Leases, Endpunkte, Peers oder Runtime-Projektionen blieben.
+Quellen-/Projektions-/Artefaktidentität und expliziter SDK-Loader wurden bis zum
+Abbau geprüft;26 aufgelöste Paketidentitäten entsprechen dem Parent-Lock.
+Framework49 Guards375, Fixture-Clippy379/380, Formatierung384, Dokumentation388,
+Archiv383 und Python-/Workflow-Verträge387 bestanden.385 fehlte lokal yaml;
+geprüfter Helfer386 installierte kanonisches reines Python6.0.3 ausschließlich
+in die bestehende Framework-venv, ohne Quellpin-/Systemänderung.
+
+Der äußere Go-Writer ist httptests Recorder; Autorisierungs-TCP/private UDS und
+native Runtime sind real. Echter Traefik-Host/physische späte Client-Aktion,
+direkte C-Interop, voller E4-Controller/CLI und begrenzte Worker bleiben nötig.
+Die temporäre Go-Testbrücke ist erhaltene Referenz und muss bei voller Rust-
+Abnahme entfernt werden; die datierte146-Framework-Basis erhält eine solche Datei.
+Parent-Gitlink/Pins/MRTS bleiben gleich. Dieser Parent-Nachtrag ändert nur gepaarte
+Anleitung/Übergabe/aktuellen Change Record und erhält die Rust-Identitäten der
+Läufe389/390.
+
 ## Bekannte Einschränkungen
 
 Apache ist im begrenzten Scoped-Prefork-H1 integriert. Vollständige Directory-/Regex-/VHost-Kombinationen, reine Directory-Regelkonfigurationen, .htaccess-Unterstützung und Worker/Event bleiben offen; Letztere werden abgewiesen. Vollständige Apache-Parität bleibt offen. Vollständiges HTX/lighttpd/WASM und alle externen
