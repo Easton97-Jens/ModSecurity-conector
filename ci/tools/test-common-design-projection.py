@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Parent-only Common design projection regressions; RUNNER_TEMP is required."""
 
 from __future__ import annotations
