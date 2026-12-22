@@ -42,7 +42,7 @@ Native Pfad-/Worker-Identität, geschlossene Eingabeparser, Herkunftsnachweise, 
 
 Tatsächlicher begrenzter HTTP/1-Verkehr mit Parent bc8eab70 und offiziellem Framework 68ff91f6 nutzte die neu gebaute Bibliothek: Apache 2.4.66 und NGINX 1.31.11 Allow/P1/P2; HAProxy 3.2.28 HTX kompakte P1–P4-/Safe-Prüfung mit Barrier-/First-Byte-Kontrollen; gepatchtes lighttpd 1.4.85 eigenständige P1-Allow/Block-/Konfigurations-/Cleanup-Prüfung. Alle task-eigenen Hosts wurden beendet. Der installierte Apache-Testhost unterscheidet sich vom konfigurierten httpd-Quell-Pin 2.4.72.
 
-Der normale master-Merge belässt Common- und Connector-Quellen bytegleich zum getesteten Parent. Das übernommene Framework c8a56db5 ergänzt gegenüber dem getesteten Framework ausschließlich zwei Entwicklungs-Abhängigkeitsdeklarationen; ausführbare Quellen und kanonische CI-Locks sind unverändert. Der Lauf des endgültigen committeten Paars wird getrennt nachgewiesen.
+Der normale master-Merge führt keine Änderungen an den Connector-Quellen ein. Die feste Diagnose für die entfernte Body-Policy behält den etablierten Generator-Marker 'was removed' und den Hinweis zur Migration auf native Regeln. Das übernommene Framework c8a56db5 ergänzt gegenüber dem getesteten Framework ausschließlich zwei Entwicklungs-Abhängigkeitsdeklarationen; ausführbare Quellen und kanonische CI-Locks sind unverändert. Der Lauf des endgültigen committeten Paars wird getrennt nachgewiesen.
 
 ## Bekannte Einschränkungen
 

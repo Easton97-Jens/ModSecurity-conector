@@ -42,7 +42,7 @@ Native path/worker authority, closed input parsing, provenance, redaction, resou
 
 Actual bounded HTTP/1 traffic with Parent bc8eab70 and official Framework 68ff91f6 used the newly built library: Apache 2.4.66 and NGINX 1.31.11 Allow/P1/P2; HAProxy 3.2.28 HTX compact P1–P4/Safe with barrier/first-byte checks; patched lighttpd 1.4.85 standalone P1 Allow/Block/configuration/cleanup. Each task-owned host was stopped. The installed Apache test host differs from configured httpd source pin 2.4.72.
 
-The ordinary master merge leaves Common and connector source bytes identical to that tested Parent. The adopted Framework c8a56db5 adds only two development requirement declarations to the tested Framework; executable source and canonical CI locks are unchanged. Final committed-pair execution is recorded separately.
+The ordinary master merge introduces no connector source changes. The fixed retired-body-policy diagnostic preserves the generator's established 'was removed' marker and native-rule migration guidance. The adopted Framework c8a56db5 adds only two development requirement declarations to the tested Framework; executable source and canonical CI locks are unchanged. Final committed-pair execution is recorded separately.
 
 ## Known limitations
 

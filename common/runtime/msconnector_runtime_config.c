@@ -284,7 +284,7 @@ static int assign_config_value(
         strcmp(key, "response_body_limit") == 0 ||
         strcmp(key, "body_limit_action") == 0) {
         set_text_error(error, error_len,
-            "unknown configuration key: connector body limits were removed; configure native "
+            "unknown configuration key: connector body-limit configuration was removed; configure native "
             "SecRequestBodyLimit/SecRequestBodyLimitAction or "
             "SecResponseBodyLimit/SecResponseBodyLimitAction in engine rules");
         return 0;
