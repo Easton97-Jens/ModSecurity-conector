@@ -35,6 +35,8 @@ typedef enum msconnector_error_code {
     MSCONNECTOR_ERROR_INTERNAL
 } msconnector_error_code;
 
+/* `message` and `source` are borrowed and never copied. Pass string literals or
+ * other text that outlives the error, never a stack buffer. */
 typedef struct msconnector_error { msconnector_error_code code; const char *message; const char *source; } msconnector_error;
 
 void msconnector_error_init(msconnector_error *error);

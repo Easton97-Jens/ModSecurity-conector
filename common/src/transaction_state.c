@@ -7,6 +7,9 @@
 
 #include <ctype.h>
 #include <inttypes.h>
+#if !defined(_WIN32)
+#include <sched.h>
+#endif
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
@@ -94,6 +97,18 @@ static int copy_text(char *out, size_t out_size, const char *value, int required
     }
     out[index] = '\0';
     return required == 0 || index > 0U;
+}
+
+static int text_fits(size_t out_size, const char *value, int required) {
+    if (text_is_empty(value)) {
+        return !required;
+    }
+    for (size_t index = 0U; index < out_size; ++index) {
+        if (value[index] == '\0') {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 /*
@@ -556,11 +571,10 @@ int msconnector_transaction_contract_record_request_metadata(
     }
     if (!contract_mutable(contract) || header_count > MSCONNECTOR_MAX_HEADER_COUNT ||
         header_bytes > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES ||
-        !copy_text(contract->request_method, sizeof(contract->request_method), method, 1) ||
-        !copy_text(contract->request_uri, sizeof(contract->request_uri), uri, 1) ||
-        !copy_text(contract->request_content_type,
-            sizeof(contract->request_content_type), content_type, 0)) {
-        if (contract != NULL && contract_mutable(contract) &&
+        !text_fits(sizeof(contract->request_method), method, 1) ||
+        !text_fits(sizeof(contract->request_uri), uri, 1) ||
+        !text_fits(sizeof(contract->request_content_type), content_type, 0)) {
+        if (contract_mutable(contract) &&
             (header_count > MSCONNECTOR_MAX_HEADER_COUNT ||
              header_bytes > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES)) {
             (void)msconnector_transaction_contract_fail(contract,
@@ -570,6 +584,11 @@ int msconnector_transaction_contract_record_request_metadata(
             MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_CLEANUP :
             MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
     }
+    (void)copy_text(contract->request_method, sizeof(contract->request_method),
+        method, 1);
+    (void)copy_text(contract->request_uri, sizeof(contract->request_uri), uri, 1);
+    (void)copy_text(contract->request_content_type,
+        sizeof(contract->request_content_type), content_type, 0);
     contract->request_header_count = header_count;
     contract->request_header_bytes = header_bytes;
     return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
@@ -587,9 +606,8 @@ int msconnector_transaction_contract_record_response_metadata(
     if (!contract_mutable(contract) || status < 100 || status > 599 ||
         header_count > MSCONNECTOR_MAX_HEADER_COUNT ||
         header_bytes > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES ||
-        !copy_text(contract->response_content_type,
-            sizeof(contract->response_content_type), content_type, 0)) {
-        if (contract != NULL && contract_mutable(contract) &&
+        !text_fits(sizeof(contract->response_content_type), content_type, 0)) {
+        if (contract_mutable(contract) &&
             (header_count > MSCONNECTOR_MAX_HEADER_COUNT ||
              header_bytes > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES)) {
             (void)msconnector_transaction_contract_fail(contract,
@@ -599,6 +617,8 @@ int msconnector_transaction_contract_record_response_metadata(
             MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_CLEANUP :
             MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
     }
+    (void)copy_text(contract->response_content_type,
+        sizeof(contract->response_content_type), content_type, 0);
     contract->response_status = status;
     contract->response_header_count = header_count;
     contract->response_header_bytes = header_bytes;
@@ -891,9 +911,10 @@ int msconnector_transaction_contract_record_decision(
         contract->completed_at_ms = now_ms;
         return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
     }
-    if (!copy_text(contract->rule_id, sizeof(contract->rule_id), rule_id, 0)) {
+    if (!text_fits(sizeof(contract->rule_id), rule_id, 0)) {
         return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
     }
+    (void)copy_text(contract->rule_id, sizeof(contract->rule_id), rule_id, 0);
     contract->engine_decision = kind;
     contract->action = policy.host_action;
     contract->error_class = error_for_decision(kind);
@@ -1122,6 +1143,17 @@ int msconnector_transaction_contract_finish_request_authorization(
     return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
 }
 
+int msconnector_transaction_contract_can_finish(
+    const msconnector_transaction_contract *contract) {
+    if (!contract_is_initialized(contract) || contract_is_cleaned(contract)) {
+        return 0;
+    }
+    return contract->status == MSCONNECTOR_TRANSACTION_STATUS_TERMINAL ||
+        (contract->status != MSCONNECTOR_TRANSACTION_STATUS_HANDED_OFF &&
+         contract->active_phase < 0 &&
+         contract->completed_phase_mask == MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL);
+}
+
 int msconnector_transaction_contract_finish(msconnector_transaction_contract *contract,
     uint64_t now_ms) {
     if (!contract_is_initialized(contract)) {
@@ -1202,6 +1234,12 @@ msconnector_transaction_decision_kind_from_engine(const msconnector_decision *de
     if (decision->status == MSCONNECTOR_STATUS_ERROR) {
         return MSCONNECTOR_TRANSACTION_DECISION_CONNECTOR_ERROR;
     }
+    if (decision->status != MSCONNECTOR_STATUS_OK &&
+        (decision->kind == MSCONNECTOR_DECISION_KIND_ALLOW ||
+         decision->kind == MSCONNECTOR_DECISION_KIND_LOG_ONLY)) {
+        /* A blocked or unsupported result must never turn into a pass. */
+        return MSCONNECTOR_TRANSACTION_DECISION_INVALID_ENGINE_RESPONSE;
+    }
     switch (decision->kind) {
     case MSCONNECTOR_DECISION_KIND_ALLOW:
         return MSCONNECTOR_TRANSACTION_DECISION_ALLOW;
@@ -1225,16 +1263,59 @@ msconnector_transaction_decision_kind_from_engine(const msconnector_decision *de
 
 static void correlation_registry_lock(
     msconnector_transaction_correlation_registry *registry) {
+    unsigned int attempts = 0U;
+
     while (atomic_flag_test_and_set_explicit(&registry->lock,
             memory_order_acquire)) {
-        /* Fixed-capacity registry operations are short and never invoke host
-         * callbacks, so a small local spin is sufficient here. */
+        /* Registry operations are short and never invoke host callbacks. Yield
+         * after a few attempts so a preempted holder can run. */
+        if (++attempts >= 64U) {
+            attempts = 0U;
+#if !defined(_WIN32)
+            (void)sched_yield();
+#endif
+        }
     }
 }
 
 static void correlation_registry_unlock(
     msconnector_transaction_correlation_registry *registry) {
     atomic_flag_clear_explicit(&registry->lock, memory_order_release);
+}
+
+/* Find the entry of exactly this connector, host and transaction ID. `foreign`
+ * reports an entry with the same ID that belongs to another connector or host. */
+static msconnector_transaction_correlation_entry *correlation_registry_find_locked(
+    msconnector_transaction_correlation_registry *registry,
+    const char *transaction_id,
+    const char *connector_id,
+    const char *host_id,
+    int *foreign) {
+    *foreign = 0;
+    for (size_t index = 0U; index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY;
+         ++index) {
+        msconnector_transaction_correlation_entry *entry = &registry->entries[index];
+        if (!entry->occupied ||
+            !same_text(entry->transaction.transaction_id, transaction_id)) {
+            continue;
+        }
+        if (same_text(entry->transaction.connector_id, connector_id) &&
+            same_text(entry->transaction.host_id, host_id)) {
+            return entry;
+        }
+        *foreign = 1;
+    }
+    return NULL;
+}
+
+static void correlation_entry_discard_locked(
+    msconnector_transaction_correlation_entry *entry,
+    msconnector_transaction_error_class error_class,
+    uint64_t now_ms) {
+    (void)msconnector_transaction_contract_fail(&entry->transaction, error_class,
+        now_ms);
+    (void)msconnector_transaction_contract_cleanup(&entry->transaction, now_ms);
+    memset(entry, 0, sizeof(*entry));
 }
 
 static size_t correlation_registry_expire_locked(
@@ -1246,10 +1327,8 @@ static size_t correlation_registry_expire_locked(
          ++index) {
         msconnector_transaction_correlation_entry *entry = &registry->entries[index];
         if (entry->occupied && entry->expires_at_ms <= now_ms) {
-            (void)msconnector_transaction_contract_fail(&entry->transaction,
+            correlation_entry_discard_locked(entry,
                 MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED, now_ms);
-            (void)msconnector_transaction_contract_cleanup(&entry->transaction, now_ms);
-            memset(entry, 0, sizeof(*entry));
             ++expired;
         }
     }
@@ -1283,7 +1362,8 @@ int msconnector_transaction_correlation_register_request(
     const msconnector_transaction_contract *transaction,
     uint64_t now_ms,
     uint64_t ttl_ms) {
-    size_t free_index = MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY;
+    size_t free_index = 0U;
+    int foreign;
 
     if (registry == NULL || transaction == NULL || ttl_ms == 0U ||
         transaction->completed_phase_mask !=
@@ -1297,19 +1377,14 @@ int msconnector_transaction_correlation_register_request(
     }
     correlation_registry_lock(registry);
     (void)correlation_registry_expire_locked(registry, now_ms);
-    for (size_t index = 0U;
-         index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY; ++index) {
-        const msconnector_transaction_correlation_entry *entry =
-            &registry->entries[index];
-        if (!entry->occupied && free_index == MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY) {
-            free_index = index;
-            continue;
-        }
-        if (entry->occupied && same_text(entry->transaction.transaction_id,
-                transaction->transaction_id)) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_DUPLICATE_PHASE;
-        }
+    if (correlation_registry_find_locked(registry, transaction->transaction_id,
+            transaction->connector_id, transaction->host_id, &foreign) != NULL) {
+        correlation_registry_unlock(registry);
+        return MSCONNECTOR_TRANSACTION_TRANSITION_DUPLICATE_PHASE;
+    }
+    while (free_index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY &&
+        registry->entries[free_index].occupied) {
+        ++free_index;
     }
     if (free_index == MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY) {
         correlation_registry_unlock(registry);
@@ -1329,6 +1404,10 @@ int msconnector_transaction_correlation_claim_response(
     const char *host_id,
     uint64_t now_ms,
     msconnector_transaction_contract *out) {
+    msconnector_transaction_correlation_entry *entry;
+    int foreign;
+    int result;
+
     if (out != NULL) {
         memset(out, 0, sizeof(*out));
     }
@@ -1337,51 +1416,37 @@ int msconnector_transaction_correlation_claim_response(
         return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
     }
     correlation_registry_lock(registry);
-    for (size_t index = 0U; index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY;
-         ++index) {
-        msconnector_transaction_correlation_entry *entry = &registry->entries[index];
-        if (!entry->occupied || !same_text(entry->transaction.transaction_id, transaction_id)) {
-            continue;
+    entry = correlation_registry_find_locked(registry, transaction_id,
+        connector_id, host_id, &foreign);
+    if (entry == NULL) {
+        if (!foreign) {
+            (void)correlation_registry_expire_locked(registry, now_ms);
         }
-        if (entry->expires_at_ms <= now_ms) {
-            const int failure_result = msconnector_transaction_contract_fail(&entry->transaction,
-                MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED, now_ms);
-            const int cleanup_result = msconnector_transaction_contract_cleanup(&entry->transaction, now_ms);
-            if (failure_result == MSCONNECTOR_TRANSACTION_TRANSITION_INVALID ||
-                cleanup_result == MSCONNECTOR_TRANSACTION_TRANSITION_INVALID) {
-                correlation_registry_unlock(registry);
-                return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-            }
-            memset(entry, 0, sizeof(*entry));
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_EXPIRED;
-        }
-        {
-            if (entry->transaction.companion_phase_mask == 0U ||
-            !same_text(entry->transaction.connector_id, connector_id) ||
-                !same_text(entry->transaction.host_id, host_id)) {
-                correlation_registry_unlock(registry);
-                return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH;
-            }
-        }
-        if (entry->claimed) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_DUPLICATE_PHASE;
-        }
+        result = foreign ? MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH :
+            MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
+    } else if (entry->expires_at_ms <= now_ms) {
+        correlation_entry_discard_locked(entry,
+            MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED, now_ms);
+        result = MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_EXPIRED;
+    } else if (entry->claimed) {
+        result = MSCONNECTOR_TRANSACTION_TRANSITION_DUPLICATE_PHASE;
+    } else {
         entry->claimed = 1;
         *out = entry->transaction;
-        correlation_registry_unlock(registry);
-        return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
+        result = MSCONNECTOR_TRANSACTION_TRANSITION_OK;
     }
-    (void)correlation_registry_expire_locked(registry, now_ms);
     correlation_registry_unlock(registry);
-    return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
+    return result;
 }
 
 int msconnector_transaction_correlation_release(
     msconnector_transaction_correlation_registry *registry,
     msconnector_transaction_contract *transaction,
     uint64_t now_ms) {
+    msconnector_transaction_correlation_entry *entry;
+    int foreign;
+    int result;
+
     if (registry == NULL || transaction == NULL ||
         text_is_empty(transaction->transaction_id) ||
         text_is_empty(transaction->connector_id) ||
@@ -1389,38 +1454,28 @@ int msconnector_transaction_correlation_release(
         return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
     }
     correlation_registry_lock(registry);
-    for (size_t index = 0U; index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY;
-         ++index) {
-        msconnector_transaction_correlation_entry *entry = &registry->entries[index];
-        int cleanup_result;
-        if (!entry->occupied || !same_text(entry->transaction.transaction_id,
-                transaction->transaction_id)) {
-            continue;
-        }
-        if (!same_text(entry->transaction.connector_id, transaction->connector_id) ||
-            !same_text(entry->transaction.host_id, transaction->host_id)) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH;
-        }
-        if (entry->expires_at_ms <= now_ms) {
-            (void)msconnector_transaction_contract_fail(&entry->transaction,
-                MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED, now_ms);
-            (void)msconnector_transaction_contract_cleanup(&entry->transaction, now_ms);
-            memset(entry, 0, sizeof(*entry));
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_EXPIRED;
-        }
-        if (!entry->claimed || !msconnector_transaction_contract_is_terminal(transaction)) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_PREMATURE_CLEANUP;
-        }
-        cleanup_result = msconnector_transaction_contract_cleanup(transaction, now_ms);
+    entry = correlation_registry_find_locked(registry, transaction->transaction_id,
+        transaction->connector_id, transaction->host_id, &foreign);
+    if (entry == NULL) {
+        result = foreign ? MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH :
+            MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
+    } else if (!same_text(entry->transaction.canonical_transaction_id,
+            transaction->canonical_transaction_id)) {
+        /* The host reused the ID after this transaction's entry had expired. */
+        result = MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
+    } else if (entry->expires_at_ms <= now_ms) {
+        correlation_entry_discard_locked(entry,
+            MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED, now_ms);
+        result = MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_EXPIRED;
+    } else if (!entry->claimed ||
+        !msconnector_transaction_contract_is_terminal(transaction)) {
+        result = MSCONNECTOR_TRANSACTION_TRANSITION_PREMATURE_CLEANUP;
+    } else {
+        result = msconnector_transaction_contract_cleanup(transaction, now_ms);
         memset(entry, 0, sizeof(*entry));
-        correlation_registry_unlock(registry);
-        return cleanup_result;
     }
     correlation_registry_unlock(registry);
-    return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
+    return result;
 }
 
 int msconnector_transaction_correlation_revoke_request(
@@ -1429,36 +1484,29 @@ int msconnector_transaction_correlation_revoke_request(
     const char *connector_id,
     const char *host_id,
     uint64_t now_ms) {
+    msconnector_transaction_correlation_entry *entry;
+    int foreign;
+    int result;
+
     if (registry == NULL || text_is_empty(transaction_id) ||
         text_is_empty(connector_id) || text_is_empty(host_id)) {
         return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
     }
     correlation_registry_lock(registry);
-    for (size_t index = 0U; index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY;
-         ++index) {
-        msconnector_transaction_correlation_entry *entry = &registry->entries[index];
-        if (!entry->occupied || !same_text(entry->transaction.transaction_id,
-                transaction_id)) {
-            continue;
-        }
-        if (!same_text(entry->transaction.connector_id, connector_id) ||
-            !same_text(entry->transaction.host_id, host_id)) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH;
-        }
-        if (entry->claimed) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_PREMATURE_CLEANUP;
-        }
-        (void)msconnector_transaction_contract_fail(&entry->transaction,
+    entry = correlation_registry_find_locked(registry, transaction_id,
+        connector_id, host_id, &foreign);
+    if (entry == NULL) {
+        result = foreign ? MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH :
+            MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
+    } else if (entry->claimed) {
+        result = MSCONNECTOR_TRANSACTION_TRANSITION_PREMATURE_CLEANUP;
+    } else {
+        correlation_entry_discard_locked(entry,
             MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR, now_ms);
-        (void)msconnector_transaction_contract_cleanup(&entry->transaction, now_ms);
-        memset(entry, 0, sizeof(*entry));
-        correlation_registry_unlock(registry);
-        return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
+        result = MSCONNECTOR_TRANSACTION_TRANSITION_OK;
     }
     correlation_registry_unlock(registry);
-    return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
+    return result;
 }
 
 static int set_phase_flag(msconnector_transaction_state *state,
@@ -1557,7 +1605,8 @@ int msconnector_transaction_state_mark_phase(
         return 0;
     }
     if (phase == MSCONNECTOR_PHASE_LOGGING) {
-        if (msconnector_transaction_contract_finish(&state->contract, 0U) !=
+        if (!msconnector_transaction_contract_can_finish(&state->contract) ||
+            msconnector_transaction_contract_finish(&state->contract, 0U) !=
             MSCONNECTOR_TRANSACTION_TRANSITION_OK) {
             return 0;
         }

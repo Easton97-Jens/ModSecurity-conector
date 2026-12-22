@@ -16,12 +16,40 @@ static void set_mapper_error(char *error, size_t error_len, const char *message)
     }
 }
 
+/* Fill a scratch structure; the caller publishes it only after validation. */
+static void fill_request(msconnector_request *out, const msconnector_generic_request_source *src) {
+    msconnector_request_init(out);
+    out->method = src->method;
+    out->uri = src->uri;
+    out->http_version = src->http_version;
+    /* A server endpoint is not a client-supplied authority. Preserve a
+     * missing hostname so the connector contract can reject or represent it
+     * explicitly instead of silently changing host-based rule semantics. */
+    out->hostname = src->hostname;
+    out->client = src->client;
+    out->server = src->server;
+    out->headers = src->headers;
+    out->header_count = src->header_count;
+    out->body = src->body;
+}
+
+static void fill_response(msconnector_response *out, const msconnector_generic_response_source *src) {
+    msconnector_response_init(out);
+    out->status = src->status;
+    out->http_version = src->http_version;
+    out->headers = src->headers;
+    out->header_count = src->header_count;
+    out->body = src->body;
+}
+
 int msconnector_generic_map_request(
         const msconnector_generic_request_source *src,
         const msconnector_request_mapper_contract *contract,
         msconnector_request *out,
         char *error,
         size_t error_len) {
+    msconnector_request mapped;
+
     if (src == 0 || out == 0) {
         set_mapper_error(error, error_len, "missing request mapper input");
         return 0;
@@ -36,21 +64,13 @@ int msconnector_generic_map_request(
         return 0;
     }
 
-    msconnector_request_init(out);
-    out->method = src->method;
-    out->uri = src->uri;
-    out->http_version = src->http_version;
-    /* A server endpoint is not a client-supplied authority. Preserve a
-     * missing hostname so the connector contract can reject or represent it
-     * explicitly instead of silently changing host-based rule semantics. */
-    out->hostname = src->hostname;
-    out->client = src->client;
-    out->server = src->server;
-    out->headers = src->headers;
-    out->header_count = src->header_count;
-    out->body = src->body;
-
-    return msconnector_request_mapper_validate_output(contract, out, error, error_len);
+    fill_request(&mapped, src);
+    /* Publish only a complete mapping. A rejected source leaves out as it was. */
+    if (!msconnector_request_mapper_validate_output(contract, &mapped, error, error_len)) {
+        return 0;
+    }
+    *out = mapped;
+    return 1;
 }
 
 int msconnector_generic_map_response(
@@ -59,6 +79,8 @@ int msconnector_generic_map_response(
         msconnector_response *out,
         char *error,
         size_t error_len) {
+    msconnector_response mapped;
+
     if (src == 0 || out == 0) {
         set_mapper_error(error, error_len, "missing response mapper input");
         return 0;
@@ -73,12 +95,11 @@ int msconnector_generic_map_response(
         return 0;
     }
 
-    msconnector_response_init(out);
-    out->status = src->status;
-    out->http_version = src->http_version;
-    out->headers = src->headers;
-    out->header_count = src->header_count;
-    out->body = src->body;
-
-    return msconnector_response_mapper_validate_output(contract, out, error, error_len);
+    fill_response(&mapped, src);
+    /* Publish only a complete mapping. A rejected source leaves out as it was. */
+    if (!msconnector_response_mapper_validate_output(contract, &mapped, error, error_len)) {
+        return 0;
+    }
+    *out = mapped;
+    return 1;
 }
