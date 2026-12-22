@@ -2548,11 +2548,18 @@ mod tests {
 
     fn assert_chained(events: &[String]) {
         let mut previous = "0";
-        for (index, line) in events.iter().enumerate() {
+        // The destination hash chain is shared; sequence numbers belong to
+        // each transaction, including when owner work interleaves them.
+        let mut sequences = std::collections::BTreeMap::<&str, usize>::new();
+        for line in events {
+            let sequence = sequences
+                .entry(field(line, "transaction_id").expect("transaction identity"))
+                .or_default();
+            *sequence += 1;
             assert_eq!(field(line, "previous_event_hash"), Some(previous), "{line}");
             assert_eq!(
                 field(line, "sequence"),
-                Some(&*(index + 1).to_string()),
+                Some(sequence.to_string().as_str()),
                 "{line}"
             );
             previous = field(line, "event_hash").expect("event hash");
@@ -4406,6 +4413,301 @@ mod tests {
         session.cancel(false).unwrap();
         assert_eq!(registry.stats().unwrap().occupied, 0);
         assert!(session.snapshot().is_err());
+    }
+
+    #[test]
+    fn authorization_incremental_sessions_interleave_without_mixing_native_bodies() {
+        use crate::runtime::http_authorization_service::Service;
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let service = Service::new(&runtime, &registry, None, None).unwrap();
+        let mut first = service.begin(&request(&[], b""), 32_769);
+        first.append(&[b'a'; 16_384]).unwrap();
+        assert_eq!(first.remaining(), 16_385);
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+
+        let mut second = service.begin(&request(&[], b""), 3);
+        second.append(b"two").unwrap();
+        let reply = second.finish();
+        assert_eq!(reply.status(), 200);
+        let handle = ResponseHandle::try_from(reply.response_handle().unwrap()).unwrap();
+        reply.write_with(|_| Ok(())).unwrap();
+        let mut observer = registry.claim_handle(&handle).unwrap();
+        assert_eq!(observer.snapshot().unwrap().request_body.bytes_retained, 3);
+        observer.cancel(false).unwrap();
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+
+        first.append(&[b'b'; 16_384]).unwrap();
+        first.append(b"c").unwrap();
+        let reply = first.finish();
+        assert_eq!(reply.status(), 200);
+        let handle = ResponseHandle::try_from(reply.response_handle().unwrap()).unwrap();
+        reply.write_with(|_| Ok(())).unwrap();
+        let mut observer = registry.claim_handle(&handle).unwrap();
+        let body = observer.snapshot().unwrap().request_body;
+        assert_eq!(body.bytes_seen, 32_769);
+        assert_eq!(body.bytes_retained, 32_769);
+        assert!(body.finished);
+        observer.cancel(false).unwrap();
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        let calls = ops(&runtime).calls.borrow();
+        assert_eq!(
+            calls.iter().filter(|call| *call == "finish body").count(),
+            2
+        );
+        assert_eq!(calls.iter().filter(|call| *call == "free").count(), 2);
+        assert_chained(&scratch.events());
+    }
+
+    #[test]
+    fn authorization_incremental_invalid_chunks_cleanup_immediately_and_keep_the_first_error() {
+        use crate::runtime::http_authorization_service::Service;
+        for (declared, chunk) in [
+            (1, vec![]),
+            (1, vec![b'x'; 2]),
+            (u64::MAX, vec![b'x'; 16_385]),
+        ] {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            let registry = CompanionRegistry::new();
+            let service = Service::new(&runtime, &registry, None, None).unwrap();
+            let mut session = service.begin(&request(&[], b""), declared);
+            assert_eq!(
+                session.append(&chunk).unwrap_err().code,
+                ErrorCode::HostApiFailure
+            );
+            assert_eq!(session.remaining(), 0);
+            assert_eq!(
+                ops(&runtime)
+                    .calls
+                    .borrow()
+                    .iter()
+                    .filter(|call| *call == "free")
+                    .count(),
+                1
+            );
+            assert_eq!(session.append(b"x").unwrap_err().code, ErrorCode::Internal);
+            let reply = session.abort(Error::new(ErrorCode::Timeout));
+            assert_eq!(reply.error_code(), ErrorCode::HostApiFailure);
+            assert_eq!(reply.status(), 400);
+            assert!(reply.response_handle().is_none());
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+            let calls = ops(&runtime).calls.borrow();
+            assert!(!calls
+                .iter()
+                .any(|call| call == "append" || call == "finish body"));
+            assert_eq!(calls.iter().filter(|call| *call == "free").count(), 1);
+        }
+    }
+
+    #[test]
+    fn authorization_incremental_incomplete_failed_and_abandoned_bodies_cleanup_once() {
+        use crate::runtime::http_authorization_service::Service;
+        for mode in 0..5 {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            let registry = CompanionRegistry::new();
+            let service = Service::new(&runtime, &registry, None, None).unwrap();
+            let mut session = service.begin(&request(&[], b""), u64::MAX);
+            session.append(b"partial").unwrap();
+            if mode == 0 {
+                drop(session);
+            } else {
+                let reply = match mode {
+                    1 => session.finish(),
+                    2 => session.abort(Error::new(ErrorCode::Timeout)),
+                    3 => session.abort(Error::new(ErrorCode::Io)),
+                    _ => session.abort(Error::new(ErrorCode::None)),
+                };
+                assert_eq!(reply.status(), if mode == 2 { 408 } else { 400 });
+                assert!(reply.response_handle().is_none());
+                assert_ne!(reply.error_code(), ErrorCode::None);
+            }
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+            let calls = ops(&runtime).calls.borrow();
+            assert!(!calls.iter().any(|call| call == "finish body"));
+            assert_eq!(calls.iter().filter(|call| *call == "free").count(), 1);
+        }
+    }
+
+    #[test]
+    fn authorization_incremental_native_append_and_eos_errors_do_not_create_handles() {
+        use crate::runtime::http_authorization_service::Service;
+        for callback in [Callback::AppendRequestBody, Callback::FinishRequestBody] {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            ops(&runtime).on(callback, Step::Fail);
+            let registry = CompanionRegistry::new();
+            let service = Service::new(&runtime, &registry, None, None).unwrap();
+            let mut session = service.begin(&request(&[], b""), 1);
+            let appended = session.append(b"x");
+            assert_eq!(appended.is_err(), callback == Callback::AppendRequestBody);
+            let reply = session.finish();
+            assert_eq!(reply.error_code(), ErrorCode::ModsecurityFailure);
+            assert!(reply.status() >= 400);
+            assert!(reply.response_handle().is_none());
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+            assert_eq!(
+                ops(&runtime)
+                    .calls
+                    .borrow()
+                    .iter()
+                    .filter(|call| *call == "free")
+                    .count(),
+                1
+            );
+        }
+    }
+
+    #[test]
+    fn authorization_incremental_body_none_allows_empty_but_rejects_an_entity_after_p1() {
+        use crate::runtime::http_authorization_service::Service;
+        let scratch = Scratch::new();
+        let mut runtime = runtime(
+            &scratch,
+            &format!("{ENABLED}\nrequest_body_mode=none"),
+            false,
+        );
+        assert!(runtime.set_transaction_profile(Profile {
+            direct_phase_mask: transaction_contract::PHASE_MASK_P1
+                | transaction_contract::PHASE_MASK_P2,
+            companion_phase_mask: transaction_contract::PHASE_MASK_P3
+                | transaction_contract::PHASE_MASK_P4,
+            ..PROFILE
+        }));
+        let registry = CompanionRegistry::new();
+        let service = Service::new(&runtime, &registry, None, None).unwrap();
+        let empty = service.begin(&request(&[], b""), 0).finish();
+        assert_eq!(empty.status(), 200);
+        assert!(empty.response_handle().is_some());
+        drop(empty);
+        let nonempty = service.begin(&request(&[], b""), 1);
+        assert_eq!(nonempty.remaining(), 0);
+        let reply = nonempty.finish();
+        assert_eq!(reply.error_code(), ErrorCode::UnsupportedPhase);
+        assert!(reply.response_handle().is_none());
+        ops(&runtime).on(Callback::ProcessRequestHeaders, Step::Block("9006"));
+        let denied = service.begin(&request(&[], b""), u64::MAX).finish();
+        assert_eq!(denied.status(), 403);
+        assert_eq!(denied.error_code(), ErrorCode::None);
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        let calls = ops(&runtime).calls.borrow();
+        assert!(!calls.iter().any(|call| call == "append"));
+        // Body mode none finishes P2 inside native request begin. Each
+        // non-disruptive P1 does this once; the P1 denial does not run P2.
+        assert_eq!(
+            calls.iter().filter(|call| *call == "finish body").count(),
+            2
+        );
+        assert_eq!(calls.iter().filter(|call| *call == "free").count(), 3);
+    }
+
+    #[test]
+    fn authorization_incremental_completion_keeps_each_original_private_head() {
+        use crate::runtime::http_authorization_service::{Attestation, Service, TrustedBinding};
+        use std::cell::Cell;
+        #[derive(Default)]
+        struct Binding {
+            claims: Cell<usize>,
+            completed: RefCell<Vec<(Vec<u8>, Vec<u8>)>>,
+        }
+        impl TrustedBinding for Binding {
+            fn token_header(&self) -> &'static str {
+                "x-private-binding"
+            }
+            fn claim(&self, _: &Request<'_>) -> Result<Attestation, Error> {
+                self.claims.set(self.claims.get() + 1);
+                Ok(Attestation {
+                    run_id: zeroize::Zeroizing::new("owner-run".to_owned()),
+                    transport_case_id: zeroize::Zeroizing::new(format!(
+                        "case-{}",
+                        self.claims.get()
+                    )),
+                    connection_id: zeroize::Zeroizing::new(format!(
+                        "connection-{}",
+                        self.claims.get()
+                    )),
+                    connection_reused: false,
+                })
+            }
+            fn complete(
+                &self,
+                request: &Request<'_>,
+                status: i32,
+                handle: Option<&str>,
+            ) -> Result<(), Error> {
+                assert_eq!(status, 200);
+                assert!(handle.is_some());
+                self.completed.borrow_mut().push((
+                    request.uri.unwrap().to_vec(),
+                    request.headers[0].value.unwrap().to_vec(),
+                ));
+                Ok(())
+            }
+        }
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let binding = Binding::default();
+        let service = Service::new(&runtime, &registry, Some(&binding), None).unwrap();
+        let first_headers = [Header {
+            name: b"X-Private-Binding",
+            value: Some(b"first"),
+        }];
+        let second_headers = [Header {
+            name: b"x-private-binding",
+            value: Some(b"second"),
+        }];
+        let first_request = Request {
+            uri: Some(b"/first\xff"),
+            ..request(&first_headers, b"")
+        };
+        let second_request = Request {
+            uri: Some(b"/second\x80"),
+            ..request(&second_headers, b"")
+        };
+        let mut first = service.begin(&first_request, 2);
+        first.append(b"a").unwrap();
+        let mut second = service.begin(&second_request, 1);
+        second.append(b"b").unwrap();
+        assert!(binding.completed.borrow().is_empty());
+        let second_reply = second.finish();
+        assert_eq!(
+            *binding.completed.borrow(),
+            [(b"/second\x80".to_vec(), b"second".to_vec())]
+        );
+        first.append(b"c").unwrap();
+        let first_reply = first.finish();
+        assert_eq!(
+            *binding.completed.borrow(),
+            [
+                (b"/second\x80".to_vec(), b"second".to_vec()),
+                (b"/first\xff".to_vec(), b"first".to_vec()),
+            ]
+        );
+        let abandoned = service.begin(&first_request, 1);
+        drop(abandoned);
+        assert_eq!(binding.claims.get(), 3);
+        assert_eq!(binding.completed.borrow().len(), 2);
+        assert!(!ops(&runtime)
+            .observed_request_headers
+            .borrow()
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(b"x-private-binding")));
+        drop(first_reply);
+        drop(second_reply);
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        assert_eq!(
+            ops(&runtime)
+                .calls
+                .borrow()
+                .iter()
+                .filter(|call| *call == "free")
+                .count(),
+            3
+        );
+        assert_chained(&scratch.events());
     }
 
     #[test]

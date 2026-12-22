@@ -303,3 +303,42 @@ cases;398 strict changed-package all-target MSRVClippy passes.399 actual Go peer
 regression passes4HTTP/2MRC1/16Common hashes/4normal cleanup with all identity/
 SDK/lease/socket/peer/projection checks. No full controller/CLI, asynchronous body
 or multicore worker acceptance is claimed by this API. Original goal stays open.
+
+**E4 incremental authorization input**
+
+Service::begin now returns an owner-affine Authorization borrowing the original
+immutable request head. It performs native start/private claim/header stripping
+without body reads. Bounded append accepts1..=16KiB within the exact entity,
+returning owner control between chunks. finish consumes the session, completes
+P2 and the same original binding, then hands off the original native transaction.
+Body-none uses Runtime's existing begin/EOS policy. Invalid/native append
+immediately cleans and retains its first error; incomplete finish fails400,
+abort keeps408/400 and drop cleans without attesting a nonexistent HTTP reply.
+Buffered/streaming entrypoints delegate to this path. No new dependency,
+metadata/body copy, protocol/profile or unchecked Send/Sync is introduced.
+
+411 passes25 Core and3 native authorization cases. Six new Core tests cover
+interleaved entities, bounded/exact input, incomplete/failed/abandoned bodies,
+native append/EOS errors, body-none policy and completion against each original
+private head, including raw URI bytes. The new real SDK case interleaves an
+actual P2 deny with an allowed transaction continuing its own P3/P4 and checks
+four native cleanup receipts. Its provenance is owner-controlled test context,
+not an HTTP authentication substitute. Event hash links belong to the shared
+destination; sequence counters belong to each transaction.
+
+407/408 failed a cleanup fixture lacking trusted provenance;409 failed a test's
+transitive-crate reference, corrected through its existing conversion API without
+adding dependencies.410 exposed test assumptions about global sequence numbers
+and body-none EOS; fixtures now follow the checked-in contracts. Failed records
+are retained.412 complete Stable gate passes624engine+2compile-fail docs+18mocks,
+all-target/five loaders/fmt/docs/strictClippy/negative backends.413 actualMSRV
+Framework gate passes624unique+2docs with no failed/ignored/filtered cases;
+414 strict changed-package MSRVClippy passes.415 real retained Go regression
+passes4HTTP/2MRC1/16events/4normal cleanup with source/projection/artifact/SDK and
+lease/endpoint/process cleanup checks. Native SDK remains unmodified3.0.19.
+
+Prepared-output b6ff8929 has green exact-head CI51155825620 and published-pair
+Go proof404. Current body increment still needs its separate normal delivery/CI.
+The TCP adapter remains synchronous; these APIs do not yet implement the required
+async HTTP/MRC1 controller/CLI, bounded network scheduling or multicore workers.
+Full original migration/host/parity/fault/fuzz/mutation/load acceptance stays open.

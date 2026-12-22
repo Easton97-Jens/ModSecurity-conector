@@ -2,8 +2,9 @@
 //! Request authorization and reply ownership from http_authorization_service.c.
 //!
 //! This is the Runtime-backed authorization pipeline with a bounded HTTP head
-//! parser, owner-thread TCP adapter and bounded loopback listener API. Controller/
-//! CLI integration, worker scheduling and shutdown orchestration remain open.
+//! parser, cooperative body sessions, owner-thread TCP adapter and bounded
+//! loopback listener API. Controller/CLI integration, worker scheduling and
+//! shutdown orchestration remain open.
 //! A successful authorization keeps the original live
 //! transaction in the response registry. The reply owns an unclaimed handle
 //! until its complete authorization response has been written successfully.
@@ -11,22 +12,19 @@
 use super::connector_runtime::{
     error_http_status, CompanionRegistry, ResponseHandle, Runtime, RuntimeOps, TrustedProvenance,
 };
-use crate::body_policy::BodyMode;
-use crate::decision::{Decision, OwnedDecision};
+use crate::decision::Decision;
 use crate::decision_action::{self, DecisionAction};
 use crate::error::{Error, ErrorCode};
-use crate::headers::Header;
 use crate::http_status;
-use crate::limits::MAX_HEADER_COUNT;
 use crate::request::{Bytes, Request};
-use crate::transaction_contract::{
-    ErrorClass, PHASE_MASK_P1, PHASE_MASK_P2, PHASE_MASK_P3, PHASE_MASK_P4,
-};
+use crate::transaction_contract::{PHASE_MASK_P1, PHASE_MASK_P2, PHASE_MASK_P3, PHASE_MASK_P4};
 use std::fmt::Write;
 use zeroize::Zeroizing;
 
+mod incremental;
 pub mod request_head;
 pub mod tcp;
+pub use incremental::Authorization;
 
 const SOURCE: &str = "http_authorization_service";
 const RESPONSE_SIZE: usize = 2048;
@@ -170,138 +168,27 @@ impl<'s, 'r, O: RuntimeOps> Service<'s, 'r, O> {
         body_size: u64,
         mut read: impl FnMut(&mut [u8]) -> Result<usize, Error>,
     ) -> Reply<'s, 'r, O> {
-        if request.body.size() != 0 || request.headers.len() > MAX_HEADER_COUNT {
-            return self.failure(ErrorCode::HostApiFailure, Some(400));
-        }
-        let attestation = match self.binding {
-            Some(binding) => match binding.claim(request) {
-                Ok(attestation) => Some(attestation),
-                Err(failure) => return self.failure(nonzero(failure.code), None),
-            },
-            None => None,
-        };
-        let filtered: Vec<_> = request
-            .headers
-            .iter()
-            .filter(|header| {
-                !self.binding.is_some_and(|binding| {
-                    header
-                        .name
-                        .eq_ignore_ascii_case(binding.token_header().as_bytes())
-                })
-            })
-            .map(|header| Header {
-                name: header.name,
-                value: header.value,
-            })
-            .collect();
-        let mapped = Request {
-            headers: &filtered,
-            ..*request
-        };
-        let mut reply = self.evaluate(&mapped, body_size, &mut read, attestation.as_ref());
-        if attestation.is_some() {
-            if let Some(binding) = self.binding {
-                if let Err(failure) =
-                    binding.complete(request, reply.status, reply.response_handle())
-                {
-                    // Dropping the unpublished reply revokes its pending lease.
-                    drop(reply);
-                    reply = self.failure(nonzero(failure.code), None);
+        let mut authorization = self.begin(request, body_size);
+        let mut scratch = Zeroizing::new([0u8; BODY_CHUNK]);
+        while authorization.remaining() != 0 {
+            let capacity = usize::try_from(authorization.remaining().min(BODY_CHUNK as u64))
+                .expect("bounded body chunk");
+            let size = match read(&mut scratch[..capacity]) {
+                Ok(size) if size != 0 && size <= capacity => size,
+                result => {
+                    return authorization.abort(result.err().unwrap_or_else(|| {
+                        error(
+                            ErrorCode::HostApiFailure,
+                            "authorization body reader failed",
+                        )
+                    }));
                 }
+            };
+            if authorization.append(&scratch[..size]).is_err() {
+                break;
             }
         }
-        reply
-    }
-
-    fn evaluate(
-        &self,
-        request: &Request<'_>,
-        body_size: u64,
-        read: &mut impl FnMut(&mut [u8]) -> Result<usize, Error>,
-        attestation: Option<&Attestation>,
-    ) -> Reply<'s, 'r, O> {
-        let mut decision = OwnedDecision::new();
-        let begun = if let Some(attestation) = attestation {
-            self.runtime
-                .transaction_begin_request_stream_with_trusted_provenance(
-                    request,
-                    None,
-                    &attestation.view(),
-                    &mut decision,
-                )
-        } else {
-            self.runtime
-                .transaction_begin_request_stream(request, None, &mut decision)
-        };
-        let mut transaction = match begun {
-            Ok(transaction) => transaction,
-            Err(failure) => return self.failure(nonzero(failure.code), None),
-        };
-        if !decision_action::is_disruptive(decision_action::from_decision(Some(&decision.view()))) {
-            let no_body = self.runtime.configuration().request_body_mode() == BodyMode::None;
-            if no_body && body_size != 0 {
-                let _ = transaction.fail(ErrorClass::Connector);
-                return self.failure(ErrorCode::UnsupportedPhase, None);
-            }
-            let mut remaining = body_size;
-            let mut scratch = Zeroizing::new([0u8; BODY_CHUNK]);
-            while remaining != 0 {
-                let capacity =
-                    usize::try_from(remaining.min(BODY_CHUNK as u64)).expect("bounded body chunk");
-                let size = match read(&mut scratch[..capacity]) {
-                    Ok(size) if size != 0 && size <= capacity => size,
-                    result => {
-                        let _ = transaction.fail(ErrorClass::Protocol);
-                        let code = result
-                            .err()
-                            .map_or(ErrorCode::HostApiFailure, |failure| nonzero(failure.code));
-                        return self.failure(
-                            code,
-                            Some(if code == ErrorCode::Timeout { 408 } else { 400 }),
-                        );
-                    }
-                };
-                if let Err(failure) = transaction.append_request_body_chunk(&scratch[..size]) {
-                    return self.failure(nonzero(failure.code), None);
-                }
-                remaining -= size as u64;
-            }
-            if !no_body {
-                if let Err(failure) = transaction.finish_request_body(&mut decision) {
-                    return self.failure(nonzero(failure.code), None);
-                }
-            }
-        }
-        let mut reply = match Reply::from_decision(&decision.view(), self.terminal_marker) {
-            Ok(reply) => reply,
-            Err(failure) => {
-                let _ = transaction.fail(ErrorClass::Connector);
-                return self.failure(failure.code, None);
-            }
-        };
-        if matches!(
-            decision_action::from_decision(Some(&decision.view())),
-            DecisionAction::Allow | DecisionAction::LogOnly
-        ) {
-            match self.registry.handoff(
-                transaction,
-                self.runtime.configuration().response_companion_ttl_ms(),
-            ) {
-                Ok(handle) => {
-                    reply.pending = Some(PendingReply {
-                        registry: self.registry,
-                        handle,
-                        published: false,
-                    });
-                    reply.terminal_marker = None;
-                }
-                Err(failure) => return self.failure(nonzero(failure.code), None),
-            }
-        } else if let Err(failure) = transaction.finalize_and_snapshot() {
-            return self.failure(nonzero(failure.code), None);
-        }
-        reply
+        authorization.finish()
     }
 
     fn failure(&self, code: ErrorCode, status: Option<i32>) -> Reply<'s, 'r, O> {

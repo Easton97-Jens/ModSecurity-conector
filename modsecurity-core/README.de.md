@@ -7,6 +7,36 @@ RuntimeOps liefert den tatsächlichen Engine-Adapter. HTTP-Autorisierung verlang
 eine ausdrücklich gewählte P1-/P2-Route mit Companion-P3/P4 und begrenzter Registry.
 Profil und vertrauenswürdige Provenienz werden vom Adapter gewählt.
 
+## Inkrementelle Autorisierungseingabe
+
+`Service::begin(&request_head, declared_length)` startet den tatsächlichen
+Runtime-Request ohne Body-Lesen. P1-Ablehnung oder Fehler liegt sofort vor;
+`remaining()` ist null. Andernfalls kann der Besitzer die Autorisierung pausieren
+und zwischen Stücken einen weiteren Request bearbeiten, einen privaten Peer
+pollen oder Registry-Einträge ablaufen lassen. Der unveränderliche ursprüngliche
+Head bleibt bis zum Abschluss geborgt, einschließlich privatem Selektor; natives
+P1 erhält dieselben bereinigten Header wie bisher. Rohmetadaten einschließlich
+nicht-UTF-8-URI-Bytes bleiben ohne zusätzliche Kopie erhalten.
+
+`Authorization::append(&chunk)` akzeptiert 1..=16 KiB, höchstens die noch
+ausstehende deklarierte Länge. Native Limits und Body-Policy gelten weiter;
+die Sitzung ergänzt keinen Body-Puffer. Ungültiges oder fehlgeschlagenes Append
+räumt nativen Zustand sofort auf und behält den ersten Fehler. Spätere Appends
+ersetzen dieses Ergebnis nicht. Bei Restlänge null `finish()` aufrufen: Es
+verbraucht die Sitzung, beendet P2 und bestätigt das ursprüngliche private Binding,
+bevor es die Response-Lease derselben nativen Transaktion zurückgibt. Im Body-
+Modus none beendet Runtime P2 bereits beim Request-Start; leere Entity ist
+zulässig, eine deklarierte Entity wird abgelehnt.
+
+Vorzeitiges `finish()` scheitert mit400. `abort(error)` erhält die Lesefehler-
+Zuordnung (Timeout408, sonst400); Drop einer unfertigen Sitzung räumt ihre native
+Transaktion auf, ohne einen HTTP-Reply zu bestätigen. Fehler beim privaten
+Abschluss widerruft die unveröffentlichte Lease. Bestehende `authorize_stream`
+und `authorize_buffered` delegieren an denselben Pfad. Der aktuelle TCP-Adapter
+treibt ihn weiterhin synchron; verschachtelte native Sitzungen erzeugen keinen
+Netzwerk-Scheduler oder zusätzlichen CPU-Worker. Nativen Zustand auf seinem
+Besitzer halten und Transportqueues/Fristen begrenzen.
+
 ## Besitz der Autorisierungsausgabe
 
 `runtime::http_authorization_service` trennt Antwortdaten von der nativen Lease.
@@ -51,8 +81,16 @@ und erhaltene Go-Peer-Tests prüfen Kompatibilität; exakte Befehle/Ergebnisse
 stehen im gepaarten
 [Change Record](../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).
 
-Body-Reader und TCP-Dienst-API arbeiten derzeit synchron. Vorbereitete Ausgabe
-allein implementiert keinen Controller, keine CLI, keinen inkrementellen Body-
-Scheduler und keinen Mehrkern-Workerpool. Dies bleibt erforderliche E4-Arbeit
+Sechs Core-Fälle prüfen verschachtelte Bodies, Eingabegrenzen, unvollständige/
+fehlgeschlagene/verworfene Eingabe, native Append-/EOS-Fehler, Body-none-Policy
+und Abschluss jedes ursprünglichen privaten Heads. Der echte Engine-Fall
+verschachtelt eine P2-Ablehnung mit einem erlaubten Request, der eigenes P3/P4
+fortsetzt, und prüft vier Cleanup-Receipts mit besitzerkontrollierter Fixture-
+Provenienz. Event-Hashlinks gehören zum gemeinsamen Ziel; Sequenzzähler gehören
+jeweils einer Transaktion.
+
+Body-Reader und TCP-Dienst-API arbeiten derzeit synchron. Inkrementelle Sitzungs-
+und Ausgabe-APIs allein implementieren keinen Controller, keine CLI, keinen
+Netzwerk-Scheduler und keinen Mehrkern-Workerpool. Dies bleibt erforderliche E4-Arbeit
 neben voller Profil-/Host-/Paritäts-/Protokoll-/Fehler-/Fuzz-/Mutations-/Lastabnahme.
 Siehe [Übergabe](../docs/AI-HANDOFF.de.md).

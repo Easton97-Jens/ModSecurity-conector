@@ -540,6 +540,154 @@ fn native_authorization_preserves_p1_p2_and_hands_allow_to_the_original_companio
 }
 
 #[test]
+fn native_incremental_authorization_interleaves_real_p2_and_original_companion_state() {
+    use modsecurity_core::runtime::{
+        connector_runtime::ResponseHandle,
+        http_authorization_service::{Attestation, Service, TrustedBinding},
+    };
+    // Owner-controlled fixture identity enables native cleanup receipts; these
+    // identifiers are never obtained from the HTTP request under test.
+    struct FixtureBinding(std::cell::Cell<usize>);
+    impl TrustedBinding for FixtureBinding {
+        fn token_header(&self) -> &'static str {
+            "x-fixture-private"
+        }
+        fn claim(&self, _: &Request<'_>) -> Result<Attestation, modsecurity_core::error::Error> {
+            self.0.set(self.0.get() + 1);
+            Ok(Attestation {
+                run_id: "native-incremental".to_owned().into(),
+                transport_case_id: format!("case-{}", self.0.get()).into(),
+                connection_id: format!("connection-{}", self.0.get()).into(),
+                connection_reused: false,
+            })
+        }
+    }
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let scratch = Scratch::new();
+    let rules = scratch.0.join("rules.conf");
+    fs::write(&rules, RULES).unwrap();
+    let config = scratch.0.join("runtime.conf");
+    let events = scratch.0.join("events.jsonl");
+    fs::write(
+        &config,
+        format!(
+            "enabled=on\nrules_file={}\nevent_path={}\n",
+            rules.display(),
+            events.display()
+        ),
+    )
+    .unwrap();
+    let mut runtime = Runtime::create("rust-runtime-test", config.to_str().unwrap(), |_| {
+        NativeOps::new("rust-runtime-test")
+    })
+    .unwrap();
+    assert!(runtime.set_transaction_profile(Profile {
+        profile_id: 7,
+        profile_name: Some("test"),
+        connector_id: Some("test"),
+        host_adapter_id: Some("test-adapter"),
+        direct_phase_mask: transaction_contract::PHASE_MASK_P1
+            | transaction_contract::PHASE_MASK_P2,
+        companion_phase_mask: transaction_contract::PHASE_MASK_P3
+            | transaction_contract::PHASE_MASK_P4,
+        strict_post_commit_action: 0,
+        private_default_binding: 0,
+    }));
+    let registry = CompanionRegistry::new();
+    let binding = FixtureBinding(std::cell::Cell::new(0));
+    let service = Service::new(&runtime, &registry, Some(&binding), None).unwrap();
+    let headers = [Header {
+        name: b"Content-Type",
+        value: Some(b"application/x-www-form-urlencoded"),
+    }];
+    let request = Request {
+        method: Some("POST"),
+        uri: Some(b"/interleaved"),
+        http_version: Some(b"HTTP/1.1"),
+        hostname: Some(b"example.test"),
+        client: Endpoint {
+            address: Some("192.0.2.1"),
+            port: 12345,
+        },
+        server: Endpoint {
+            address: Some("192.0.2.2"),
+            port: 80,
+        },
+        headers: &headers,
+        body: Bytes::EMPTY,
+    };
+    let body = b"marker=rust-phase-2";
+    let mut slow = service.begin(&request, body.len() as u64);
+    slow.append(&body[..7]).unwrap();
+    assert_eq!(slow.remaining(), (body.len() - 7) as u64);
+    let reply = service.authorize_buffered(&Request {
+        body: Bytes::Present(b"marker=ordinary"),
+        ..request
+    });
+    assert_eq!(reply.status(), 200);
+    let handle = ResponseHandle::try_from(reply.response_handle().unwrap()).unwrap();
+    reply.write_with(|_| Ok(())).unwrap();
+    let mut observer = registry.claim_handle(&handle).unwrap();
+    assert_eq!(observer.snapshot().unwrap().request_body.bytes_seen, 15);
+    for chunk in body[7..].chunks(3) {
+        slow.append(chunk).unwrap();
+    }
+    let denied = slow.finish();
+    assert_eq!(denied.status(), 403);
+    assert_eq!(
+        denied.error_code(),
+        modsecurity_core::error::ErrorCode::None
+    );
+    assert!(denied.response_handle().is_none());
+    let mut decision = OwnedDecision::new();
+    let response_headers = [Header {
+        name: b"Content-Type",
+        value: Some(b"text/plain"),
+    }];
+    observer
+        .process_response_headers(
+            &Response {
+                status: 200,
+                http_version: Some(b"HTTP/1.1"),
+                headers: &response_headers,
+                body: Bytes::EMPTY,
+            },
+            &mut decision,
+        )
+        .unwrap();
+    observer
+        .append_response_body_chunk(b"rust-phase-4")
+        .unwrap();
+    observer.finish_response_body(&mut decision).unwrap();
+    assert_eq!(decision.view().kind, DecisionKind::Deny);
+    assert_eq!(decision.view().rule_id, Some("9004"));
+    observer.release().unwrap();
+    assert_eq!(registry.stats().unwrap().occupied, 0);
+    let mut abandoned = service.begin(&request, 8);
+    abandoned.append(b"part").unwrap();
+    drop(abandoned);
+    let next = service.authorize_buffered(&Request {
+        body: Bytes::Present(b"marker=ordinary"),
+        ..request
+    });
+    assert_eq!(next.status(), 200);
+    drop(next);
+    assert_eq!(registry.stats().unwrap().occupied, 0);
+    let events = fs::read_to_string(events).unwrap();
+    assert!(events.contains("\"rule_id\":\"9002\""));
+    assert!(events.contains("\"rule_id\":\"9004\""));
+    assert_eq!(
+        events
+            .lines()
+            .filter(|line| line.contains("\"event\":\"transaction_cleanup\""))
+            .count(),
+        4
+    );
+}
+
+#[test]
 fn native_prepared_http_write_keeps_its_lease_on_the_owner_until_acknowledged() {
     use modsecurity_core::{
         memory,

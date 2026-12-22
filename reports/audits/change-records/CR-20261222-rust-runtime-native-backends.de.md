@@ -316,3 +316,44 @@ Clippy geänderter Pakete besteht.399 echte Go-Peer-Regression besteht4HTTP/
 2MRC1/16Common-Hashes/4normale Cleanups mit allen Identitäts-/SDK-/Lease-/Socket-/
 Peer-/Projektionsprüfungen. Kein voller Controller/CLI, asynchroner Body oder
 Mehrkern-Worker gilt durch diese API als abgenommen. Gesamtziel bleibt offen.
+
+**E4 inkrementelle Autorisierungseingabe**
+
+Service::begin liefert jetzt eine besitzergebundene Authorization, die den
+unveränderlichen ursprünglichen Request-Head borgt. Nativer Start/privater Claim/
+Headerbereinigung erfolgen ohne Body-Lesen. Begrenztes append akzeptiert1..=16KiB
+innerhalb der exakten Entity und gibt zwischen Stücken Besitzerkontrolle zurück.
+finish verbraucht die Sitzung, beendet P2 und dasselbe ursprüngliche Binding und
+übergibt dieselbe native Transaktion. Body-none nutzt vorhandene Runtime-Start-/
+EOS-Policy. Ungültiges/nativ fehlgeschlagenes Append räumt sofort auf und behält
+den ersten Fehler; unvollständiges finish scheitert400, abort erhält408/400 und
+Drop räumt ohne Bestätigung eines nicht existierenden HTTP-Replies auf. Buffered/
+Streaming-Einstiege delegieren an diesen Pfad. Keine neue Abhängigkeit, Metadaten-/
+Body-Kopie, Protokoll-/Profiländerung oder ungeprüfte Send-/Sync-Zusage.
+
+411 besteht25 Core- und3 native Autorisierungsfälle. Sechs neue Core-Tests prüfen
+verschachtelte Entities, begrenzte/exakte Eingabe, unvollständige/fehlgeschlagene/
+verworfene Bodies, native Append-/EOS-Fehler, Body-none-Policy und Abschluss jedes
+ursprünglichen privaten Heads einschließlich Roh-URI. Neuer echter SDK-Fall
+verschachtelt echte P2-Ablehnung mit erlaubter Transaktion, die eigenes P3/P4
+fortsetzt, und prüft vier native Cleanup-Receipts. Provenienz stammt vom Test-
+Besitzer; kein Ersatz für HTTP-Authentifizierung. Event-Hashlinks gehören zum
+gemeinsamen Ziel, Sequenzzähler jeweils einer Transaktion.
+
+407/408 scheiterten an Cleanup-Fixture ohne vertrauenswürdige Provenienz;409 an
+transitiver Crate-Referenz im Test, korrigiert über vorhandene Konvertierungs-API
+ohne neue Abhängigkeit.410 zeigte Testannahmen zu globalen Sequenznummern und
+Body-none-EOS; Fixtures folgen nun eingecheckten Verträgen. Fehlversuche bleiben
+erhalten.412 Stable-Gesamtprüfung besteht624Engine+2Compile-fail-Docs+18Mocks,
+All-Target/fünf Loader/Fmt/Docs/strengesClippy/negative Backends.413 echte MSRV-
+Framework-Prüfung besteht624eindeutige+2Docs ohne Fehler/ignorierte/gefilterte
+Fälle;414 strenges MSRV-Clippy geänderter Pakete besteht.415 echte erhaltene
+Go-Regression besteht4HTTP/2MRC1/16Events/4normale Cleanups mit Quellen-/Projektions-/
+Artefakt-/SDK- und Lease-/Endpunkt-/Prozess-Cleanup-Prüfungen. Natives SDK bleibt
+unverändert3.0.19.
+
+Ausgabeinkrement b6ff8929 hat grüne Exact-Head-CI51155825620 und veröffentlichten
+Go-Paarnachweis404. Body-Inkrement benötigt eigene reguläre Lieferung/CI.
+TCP-Adapter bleibt synchron; diese APIs implementieren noch keinen erforderlichen
+asynchronen HTTP/MRC1-Controller/CLI, begrenzte Netzwerkplanung oder Mehrkern-
+Worker. Gesamtmigration/Host-/Paritäts-/Fehler-/Fuzz-/Mutations-/Lastabnahme offen.

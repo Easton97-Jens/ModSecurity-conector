@@ -97,10 +97,10 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
 
 | Prüfung | Ergebnis und Grenze |
 | --- | --- |
-| Stable make test-rust mit strengem Clippy | Exit0 (396):617 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, fünf Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
-| MSRV1.90 Framework make rust-test | Exit0 (397):617 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. |
+| Stable make test-rust mit strengem Clippy | Exit0 (412):624 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, fünf Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
+| MSRV1.90 Framework make rust-test | Exit0 (413):624 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. |
 | MSRV-All-Target-Clippy | Kompletter Workspace bestanden (315).264 war im schreibgeschützten externen Target blockiert. |
-| Native Runtime | Dreizehn echte Tests (396), einschließlich vorbereiteter Fragmente, Shared-/Weak-Besitz, P1–P5/Safe und echter I/O-Thread-Schreibbestätigung. |
+| Native Runtime | Vierzehn echte Tests (412), einschließlich vorbereiteter Fragmente, Shared-/Weak-Besitz, P1–P5/Safe, echter I/O-Thread-Schreibbestätigung und verschachteltem Request-Body-/P3-P4-Besitz. |
 | Vorbereiteter Scope-Besitz |14 Core-Lebenszyklusfälle (285) und zwölf echte Runtime-Fälle (289) bestanden: entfernte Regelquelle, Event-Dateirotation, Parent-zuerst-Merge, gemeinsame Hash-Vorgänger und Freigabe des letzten Besitzers. |
 | MTP1-Komponente |341 besteht21 Traefik-Tests, darunter acht echte private Socket-/Runtime-Fälle. Finales Stable342/echtes MSRV343 und strenges MSRV-Clippy der geänderten Pakete346 bestanden. Keine ForwardAuth-Host-Abnahme. |
 | Echter Go-/Rust-MTP1-Peer | Veröffentlichtes Paar Parent6014/Framework814 bestand389/390 Stable/echtes MSRV:4 Autorisierungen,2 MRC1-Sitzungen,16 Common-Ereignisse,4 normale Cleanups, echte Regeln/Safe-Body13, keine Leases/Endpunkte/Peers/Projektion.49 Framework-Guards375 und Fixture-Clippy379/380 bestanden. Äußerer Writer ist httptest; volle Traefik-Host-Abnahme bleibt offen. |
@@ -142,8 +142,10 @@ starten; Source-Bindings werden vor/nach Kindern geprüft.
 
 Apache-Scope ist veröffentlicht, Exact-Head-CI grün; veröffentlichte Host-
 Receipts322/323 bestanden. MTP1-Code6014 und Framework-Interoperabilität814 sind
-veröffentlicht. Aktuelle CI und Dokumentationslieferung abschließen, danach
-echten E4-Controller/CLI, begrenzte Worker und vollständige Dienstübernahme umsetzen.
+veröffentlicht. Ausgabeinkrement b6ff8929 hat grüne Exact-Head-CI51155825620 und
+veröffentlichten Peer-Paarnachweis404. Die inkrementelle Body-API ist in diesem
+Inkrement implementiert; als Nächstes echten E4-Controller/CLI, begrenzte Worker
+und vollständige Dienstübernahme umsetzen.
 Apaches offene MPM-/Filtermodus-/Lifecycle-/Konfigurationsparität fortsetzen.
 Alle übrigen Native-/External-Profile, E3/E4-Verwaltung und
 Dienstübernahme, begrenzte Mehrkernarchitektur, restliches Framework-C/Go,
@@ -162,6 +164,29 @@ Abhängigkeiten, ungeprüften Send-/Sync-Zusagen, Wire-/Profiländerungen.395 ec
 Native-Test besteht Aufgabe/Fehler/bestätigtes TCP-I/O und Observer-Besitz.
 396 Stable-Gesamtprüfung PASS617Engine+2Doctests+18Mocks,397 echtes MSRV PASS617+2,
 398 strenges MSRV-Clippy geänderter Pakete PASS,399 echter Go-Peer PASS4/2/16/4.
-Dies ist eine Ausgabebesitz-API; Body-Lesen/TCP-Dienst bleiben synchron. Nächste
-Pflicht: inkrementelle Body-Sitzungen und realer begrenzter asynchroner Controller/
-CLI/Worker-Übernahme. Siehe gepaarte Core-Crate-Anleitung. Gesamtziel bleibt offen.
+Dies ist eine Ausgabebesitz-API; Body-Lesen/TCP-Dienst bleiben synchron. Das folgende
+Inkrement ergänzt Body-Sitzungen; realer begrenzter asynchroner Controller/CLI/
+Worker-Übernahme bleibt Pflicht. Siehe gepaarte Core-Crate-Anleitung. Gesamtziel bleibt offen.
+
+E4-Eingabeinkrement: Service::begin liefert eine besitzergebundene Authorization,
+die den unveränderlichen ursprünglichen Request-Head borgt. append akzeptiert
+1..=16KiB innerhalb der exakten deklarierten Entity; finish verbraucht die Sitzung,
+führt P2 aus und bestätigt vor nativem Handoff dasselbe private Binding. Runtime-
+Body-none-Start-/EOS-Policy bleibt erhalten. Ungültiges/fehlgeschlagenes Append
+räumt nativen Zustand sofort auf und behält den ersten Fehler. Vorzeitiges finish
+scheitert400; abort erhält408/400; Drop räumt ohne HTTP-Reply-Bestätigung auf.
+Bestehende Buffered-/Streaming-APIs nutzen diese eine Pipeline. Keine Metadaten-/
+Body-Kopie, Abhängigkeit, Protokoll- oder ungeprüfte Thread-Zusage kommt hinzu.
+
+411 besteht25 Core- und3 native Autorisierungsfälle; sechs neue Core-Fälle und
+ein echter SDK-Fall prüfen kooperative Bodies, ursprüngliche private Selektoren/
+Roh-URI, native Append-/EOS-Fehler, Eingabegrenzen, Timeout/Aufgabe und vier
+Cleanup-Receipts.407/408 fehlte Fixture-Provenienz für Cleanup;409 benannte eine
+transitive Crate;410 nahm globale Event-Sequenz/andere Body-none-EOS-Regeln an.
+Fixtures folgen nun aktuellen Verträgen; Fehler bleiben dokumentiert.412 volle
+Stable-Prüfung PASS624Engine+2Docs+18Mocks;413 echtes MSRV PASS624+2Docs, Receipt
+rust-test-7u7fdzgc;414 strenges MSRV-Clippy geänderter Pakete PASS;415 echter Go-
+Peer PASS4HTTP/2MRC1/16Events/4normale Cleanups mit allen Identitäts-/Artefakt-/
+SDK-Prüfungen. TCP-I/O treibt die Sitzung weiterhin synchron. Als Nächstes
+begrenzte Netzwerkplanung, realer HTTP/MRC1-Controller/CLI, Shutdown und Mehrkern-
+Besitz. Vollständiger ursprünglicher Auftrag bleibt offen.

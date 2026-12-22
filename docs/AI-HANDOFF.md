@@ -98,10 +98,10 @@ before integration; a public checkpoint does not grant merge authority.
 
 | Check | Result and boundary |
 | --- | --- |
-| Stable complete make test-rust, strict Clippy | Exit0 (396):617 engine tests, two compile-fail doctests, five service loader checks, fmt/docs/all-target build/Clippy,18 mock tests and two negative backend selections. |
-| MSRV1.90 Framework make rust-test | Exit0 (397):617 unique tests and two doctests, all nine doctest packages inventoried/executed. |
+| Stable complete make test-rust, strict Clippy | Exit0 (412):624 engine tests, two compile-fail doctests, five service loader checks, fmt/docs/all-target build/Clippy,18 mock tests and two negative backend selections. |
+| MSRV1.90 Framework make rust-test | Exit0 (413):624 unique tests and two doctests, all nine doctest packages inventoried/executed. |
 | MSRV1.90 strict all-target Clippy | Complete workspace passed (315). Invocation264 was blocked by the external target's read-only sandbox. |
-| Current native Runtime tests | Thirteen passed (396), including prepared fragments, shared/weak ownership, trusted P1-P5/Safe and real I/O-thread reply acknowledgement. |
+| Current native Runtime tests | Fourteen passed (412), including prepared fragments, shared/weak ownership, trusted P1-P5/Safe, real I/O-thread reply acknowledgement and interleaved request-body/P3-P4 ownership. |
 | Prepared scope ownership | Fourteen Core lifecycle cases (285) and twelve real-engine Runtime cases (289) passed. Private source removal, event-file rotation, parent-first merging, shared hash predecessors and final owner release are exercised. |
 | MTP1 component |341 passes21 Traefik tests, including eight real private-socket/native Runtime cases. Final Stable342/actualMSRV343 and changed-package strict MSRVClippy346 passed. This is not forwardAuth host acceptance. |
 | Actual Go/Rust MTP1 peer | Published Parent6014/Framework814 pair passed389/390 Stable/actualMSRV:4 authorizations,2 MRC1 sessions,16 Common events,4 normal cleanups, actual rules/Safe-body13, no leases/endpoints/peer/projection.49 Framework guards375 and fixture Clippy379/380 passed. Outer writer is httptest; complete Traefik-host acceptance remains open. |
@@ -140,8 +140,10 @@ children: finish source edits before running a bound host/Framework invocation.
 
 Scoped Apache checkpoint is published with exact-head CI green; published host
 receipts322/323 passed. MTP1 code6014 and Framework interoperability814 are
-published; collect current CI and complete documentation delivery, then implement
-actual E4 controller/CLI, bounded workers and full service adoption. Continue
+published; prepared output b6ff8929 has green exact-head CI51155825620 and
+published-pair peer proof404. The incremental body API is implemented in this
+increment; next implement actual E4 controller/CLI, bounded workers and full
+service adoption. Continue
 Apache's remaining MPM/filter-mode/lifecycle/configuration parity and the full original task:
 all native/external profiles, E3/E4 management/service adoption, bounded multicore,
 remaining Framework C/Go, full host/protocol/differential/fault/fuzz/mutation/load/
@@ -174,5 +176,28 @@ passes abandoned/failed/acknowledged TCP I/O and claimed-observer ownership.
 396 complete Stable PASS617engine+2docs+18mocks,397 actualMSRV PASS617+2docs,
 398 changed-package strict MSRVClippy PASS,399 actual Go peer PASS4/2/16/4.
 This is an output ownership API; body reads/TCP service remain synchronous.
-Next incremental body sessions and actual bounded async controller/CLI/worker
-adoption remain required. See the paired Core crate guide. Full goal unfinished.
+The following increment adds body sessions; actual bounded async controller/CLI/
+worker adoption remains required. See the paired Core crate guide. Full goal unfinished.
+
+E4 incremental-input increment: Service::begin returns an owner-affine
+Authorization borrowing the immutable original request head. append accepts
+1..=16KiB within the exact declared entity; finish consumes the session, runs
+P2 and completes that same private binding before native handoff. Runtime's
+existing body-none begin/EOS policy remains unchanged. Invalid/failed append
+immediately cleans native state and retains the first failure. Premature finish
+fails400; abort preserves408/400; drop cleans without attesting an HTTP reply.
+Existing buffered/streaming APIs use this one pipeline. No metadata/body copy,
+dependency, protocol or unchecked thread trait is added.
+
+411 passes25 Core and3 native authorization cases; six new Core cases and one
+actual SDK case cover cooperative bodies, original private selectors/raw URI,
+native append/EOS errors, input bounds, timeout/abandonment and four cleanup
+receipts. Initial407/408 lacked fixture provenance for cleanup;409 fixture
+named a transitive crate;410 assumed global event sequence/body-none EOS rules.
+Fixtures now follow current contracts; failures remain recorded.412 complete
+Stable gate PASS624engine+2docs+18mocks;413 actualMSRV PASS624+2docs, receipt
+rust-test-7u7fdzgc;414 strict changed-package MSRVClippy PASS;415 actual Go peer
+PASS4HTTP/2MRC1/16events/4normal cleanup with all identity/artifact/SDK guards.
+TCP I/O still drives the session synchronously. Next implement bounded network
+scheduling, real HTTP/MRC1 controller/CLI, shutdown and multicore ownership.
+Full original migration remains unfinished.
