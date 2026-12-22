@@ -138,7 +138,7 @@ int msconnector_event_write_jsonl_line(const msconnector_event *event, char *dst
         if (truncated != 0) { *truncated = 1; }
         return 0;
     }
-    if (!msconnector_event_bound_uri(event, &bounded, uri, sizeof(uri)) ||
+    if (!msconnector_event_copy_with_bounded_uri(event, &bounded, uri, sizeof(uri)) ||
         !msconnector_event_protocol_view(&bounded, &canonical)) {
         return 0;
     }

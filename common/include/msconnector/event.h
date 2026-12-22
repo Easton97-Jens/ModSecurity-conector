@@ -220,7 +220,7 @@ int msconnector_event_write_json_ex(
     int *truncated);
 int msconnector_event_write_json(const msconnector_event *event, char *dst, size_t dst_size);
 /* True when every field except the URI can be written without loss. The URI is
- * the one field that may be shortened, see msconnector_event_bound_uri(). */
+ * the one field that may be shortened, see msconnector_event_copy_with_bounded_uri(). */
 int msconnector_event_is_serializable(const msconnector_event *event);
 
 /* A connection ID of an HTTP/3 or QUIC event is only published when it is a
@@ -252,7 +252,7 @@ int msconnector_event_uri_bound(
 /* Copy `source` to `projected` with the bounded URI stored in `uri`. A
  * shortened URI is recorded in flags.truncated and a redacted query in
  * flags.redacted. Applying the projection again changes nothing. */
-int msconnector_event_bound_uri(
+int msconnector_event_copy_with_bounded_uri(
     const msconnector_event *source,
     msconnector_event *projected,
     char *uri,
