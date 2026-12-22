@@ -52,7 +52,7 @@ Rust1.90: four authorizations, two MRC1 sessions, sixteen Common event checks an
 four normal cleanups. P1/P2 denials and committed Safe-P4 agree with actual rules
 and thirteen inspected bytes. Source/projection/artifact identities and the
 explicit SDK loader are checked through teardown; resolved packages match the
-Parent lock. See the [versioned Framework guide](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/814fd9549c065d2a14fa4e47fa30893343788cbf/connector_native_tests/README.md).
+Parent lock. See the [versioned Framework guide](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/213fa8bfc3e8c04bd0bdb286f85e6fb63a13a453/connector_native_tests/README.md).
 
 The Go outer writer uses an httptest recorder. Actual Traefik-host/physical-client
 late actions, direct retained C interoperability, full controller parity,

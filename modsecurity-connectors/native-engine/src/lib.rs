@@ -338,10 +338,14 @@ impl NativeTransaction<'_> {
             url,
             log.as_deref(),
         );
+        // Retained native_decision uses one fixed public explanation for every
+        // disruptive rule/limit. The native log remains a separate input for
+        // rule identity and limit classification; never copy it into reason.
+        let reason = Some("ModSecurity rule requested an intervention");
         if intervention::is_request_body_limit_rejection(phase, Some(&intervention)) {
             return Ok(OwnedDecision::from(decision::Decision::request_body_limit(
                 native.status,
-                None,
+                reason,
             )));
         }
         let mut id = [0; MAX_RULE_ID_LENGTH + 1];
@@ -363,14 +367,14 @@ impl NativeTransaction<'_> {
             i32::from(!at_append),
         ) {
             return Ok(OwnedDecision::from(
-                decision::Decision::response_body_limit(None),
+                decision::Decision::response_body_limit(reason),
             ));
         }
         Ok(OwnedDecision::from(decision::from_intervention(
             Some(&intervention),
             phase,
             rule,
-            None,
+            reason,
         )))
     }
 

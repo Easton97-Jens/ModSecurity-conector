@@ -413,3 +413,47 @@ besteht ebenfalls. Parent-/Framework-Dokumentation, generierte Verfügbarkeit
 und Exact-Head-Lieferung/CI folgen. Volle Mehrkern-/Prozess-/Reload-, Startup-/
 Config-/C-Differential-, sämtliche Host-/Protokoll-/Fehler-/Fuzz-/Mutations-/Last-/
 Ressourcen- und Kein-eigenes-C/Go-Abnahme bleibt unerfüllt.
+
+
+**Parität der nativen Interventionsbegründung**
+
+Die echte native Bridge erhält nun die feste öffentliche Begründung der
+Referenz: "ModSecurity rule requested an intervention" bei disruptiven Regel-/
+Limitentscheidungen. Native Logs bleiben separate Eingaben für Regelidentität/
+Klassifikation; ihre Inhalte ersetzen diesen Text nicht. Allow bleibt gleich.
+Bestehende echte SDK-Runtime-Fälle prüfen den Text für P1-P4 und sein Fehlen
+bei Allow.454 besteht,455 volles Stable besteht640 Tests mit Engine-Backend,
+2 Compile-fail-Doctests und18 Mocks samt Build/Fmt/Clippy/Docs/sechs Loadern und
+negativen Backend-Prüfungen.456 echtes MSRV besteht640 eindeutige Tests+2 Docs,
+Receipt rust-test-rocp_i1r;459 strenges MSRV-Clippy des geänderten Pakets besteht.
+
+457 Stable und463 echtes MSRV bestehen Produktprogramm/unveränderten Go-Peer/
+Lifecycle;464 der bisherige Bibliotheksmodus besteht mit verstärktem Validator.
+462 alle51 gezielten Framework-Guards bestehen. Fehlende, leere oder ersetzte
+native Begründung wird jetzt in P1/P2/P4 abgewiesen; keine neue Testdefinition
+oder Standardauswahl wurde ergänzt.461 erneuerte nur die Archiv-Quellidentität;
+9285 On-Demand-Definitionen und100 Standardfälle bleiben gleich.
+
+460 vergleicht vier echte HTTP-/Native-Lifecycle-Fälle mit unveränderter C-
+Referenz f6804b6f. Beide ursprünglichen Common-Ereignisketten bestehen. Nach
+Prüfung/Normalisierung flüchtiger Transaktions-/Korrelations-IDs, Zeiten und
+geprüfter Kettenwerte stimmen sämtliche Ereignisfelder überein. Die native
+Begründung wird vollständig verglichen. Dieser begrenzte Vergleich nutzt
+externen C-Stop und Rust-Kontingentdrain; er qualifiziert keine CLI-/Startup-/
+Kontingent-/Host-/Lastparität. Keine C-/Referenzimplementierung wurde geändert.
+
+Framework446 führte die Lint-Rezeptur bis zur nur lesenden Response-Body-
+Berichtsprüfung aus; diese wies den externen OUTPUT_ROOT des Tasks zurück.458
+setzte diese Eingabe auf bestehende Framework-Berichte und bestand alle8
+verbleibenden unveränderten Rezeptbefehle einschließlich Dokumentation.
+Build-/Cache-/Laufdaten blieben extern. Keine Quelle oder Prüfkontrolle wurde
+für ein Bestehen verändert. Dokumentiert wird Präfix plus korrigierter Rest,
+kein einzelner erfolgreicher vollständiger lokaler Lauf. Vollständige CI des
+aktuellen Commits bleibt eine separate Anforderung.
+
+Veröffentlichter asynchroner Controller ab51d985 hat erfolgreiche Exact-Head-
+CI51180502614. Folgende Begründungskorrektur und gepaarte Framework-Lieferung
+haben eigene Quellbindungen und noch ausstehende Lieferung/CI des aktuellen
+Commits. Gesamtmigration bleibt offen: Mehrkern-/Prozessworker, Reload, alle
+Hosts/Protokolle, volle Differential-/Fehler-/Fuzz-/Mutations-/Lastabnahme und
+Entfernung eigenen C/Go stehen weiterhin aus.

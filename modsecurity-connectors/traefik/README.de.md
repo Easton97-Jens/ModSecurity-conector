@@ -57,7 +57,7 @@ Event-Prüfungen und vier normale Cleanups. P1-/P2-Ablehnungen und committed
 Safe-P4 stimmen mit echten Regeln und dreizehn inspizierten Byte überein.
 Quellen-/Projektions-/Artefaktidentität und expliziter SDK-Loader werden bis zum
 Abbau geprüft; aufgelöste Pakete entsprechen dem Parent-Lock. Siehe die
-[versionierte Framework-Anleitung](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/814fd9549c065d2a14fa4e47fa30893343788cbf/connector_native_tests/README.de.md).
+[versionierte Framework-Anleitung](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/213fa8bfc3e8c04bd0bdb286f85e6fb63a13a453/connector_native_tests/README.de.md).
 
 Der äußere Go-Writer nutzt den httptest-Recorder. Echter Traefik-Host/physische
 späte Client-Aktion, direkte erhaltene C-Interoperabilität, vollständige

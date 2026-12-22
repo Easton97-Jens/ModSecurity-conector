@@ -166,6 +166,12 @@ fn run(phase: Option<u8>) {
             decision.view().rule_id,
             Some(format!("900{phase}").as_str())
         );
+        assert_eq!(
+            decision.view().reason,
+            Some("ModSecurity rule requested an intervention")
+        );
+    } else {
+        assert_eq!(decision.view().reason, None);
     }
     let snapshot = transaction.finalize_and_snapshot().unwrap();
     assert!(snapshot.finished && snapshot.contract.cleanup_complete);

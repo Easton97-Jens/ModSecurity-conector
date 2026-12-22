@@ -99,8 +99,8 @@ before integration; a public checkpoint does not grant merge authority.
 
 | Check | Result and boundary |
 | --- | --- |
-| Stable complete make test-rust, strict Clippy | Exit0 (436):640 engine tests, two compile-fail doctests, six service loader checks, fmt/docs/all-target build/Clippy,18 mock tests and two negative backend selections. |
-| MSRV1.90 Framework make rust-test | Exit0 (434):640 unique tests and two doctests, all nine doctest packages inventoried/executed. |
+| Stable complete make test-rust, strict Clippy | Exit0 (455):640 engine tests, two compile-fail doctests, six service loader checks, fmt/docs/all-target build/Clippy,18 mock tests and two negative backend selections. |
+| MSRV1.90 Framework make rust-test | Exit0 (456):640 unique tests and two doctests, all nine doctest packages inventoried/executed. |
 | MSRV1.90 strict all-target Clippy | Complete workspace passed (315). Invocation264 was blocked by the external target's read-only sandbox. |
 | Current native Runtime tests | Fourteen passed (436), including prepared fragments, shared/weak ownership, trusted P1-P5/Safe, real I/O-thread reply acknowledgement and interleaved request-body/P3-P4 ownership. |
 | Prepared scope ownership | Fourteen Core lifecycle cases (285) and twelve real-engine Runtime cases (289) passed. Private source removal, event-file rotation, parent-first merging, shared hash predecessors and final owner release are exercised. |
@@ -256,3 +256,44 @@ from protocol constants; corresponding actualMSRV440 also passes.
 Parent/Framework docs, generated availability and exact-head delivery/CI follow.
 Full multicore/process/reload, startup/config/C differential, every host/protocol/
 fault/fuzz/mutation/load/resource and no-owned-C/Go acceptance remain unfinished.
+
+
+**Native intervention explanation parity**
+
+The actual native bridge now preserves the retained fixed public explanation,
+"ModSecurity rule requested an intervention", for disruptive rule/limit
+decisions. Native logs remain separate inputs for rule identity/classification;
+their contents are not substituted for this explanation. Allow stays unchanged.
+Existing actual-SDK Runtime cases now assert the explanation for P1-P4 and its
+absence for Allow.454 passes,455 complete Stable passes640 engine-backend tests,
+2 compile-fail doctests and18 mocks with all build/fmt/Clippy/docs/six-loader and
+negative-backend checks.456 actualMSRV passes640 unique tests+2 doctests, receipt
+rust-test-rocp_i1r;459 changed-package strict MSRVClippy passes.
+
+457 Stable and463 actualMSRV product CLI/unchanged Go/lifecycle receipts pass;
+464 the existing library-fixture mode passes with the strengthened outcome
+validator.462 all51 focused Framework guards pass. They now reject a missing,
+empty or substituted native explanation in P1/P2/P4; no new test definition or
+default case was added.461 regenerated only the archive source identity;9285
+on-demand definitions and the100-case default remain unchanged.
+
+460 compares four actual HTTP/native lifecycle cases against unmodified C
+reference f6804b6f. Both original Common event chains verify. All event fields
+match after validating/normalizing volatile transaction/correlation IDs, times
+and verified chain values. The native explanation is compared without omission.
+This bounded comparison uses external C stop and Rust quota drain; it does not
+qualify CLI/startup/quota/host/load parity. No C/reference implementation changed.
+
+Framework446 ran the lint recipe through the read-only response-body report
+check, which rejected the task's external OUTPUT_ROOT.458 corrected that input
+to the existing Framework report root and passed all8 remaining unchanged recipe
+commands, including documentation. Build/cache/runtime roots stayed external.
+No source or validation control was changed to obtain this result. This is
+recorded as prefix plus corrected remainder, not a single successful full local
+invocation. Current-head complete CI remains a separate requirement.
+
+Published async controller ab51d985 has successful exact-head CI51180502614.
+The following reason correction and paired Framework delivery have their own
+source bindings and pending exact-head delivery/CI. The full migration remains
+unfinished, including multicore/process workers, reload, every host/protocol,
+full differential/fault/fuzz/mutation/load acceptance and C/Go retirement.
