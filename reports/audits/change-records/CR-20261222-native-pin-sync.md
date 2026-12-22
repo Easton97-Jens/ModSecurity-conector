@@ -53,4 +53,3 @@ No new host matrix was run for this updater-only prerequisite. Live latest-libra
 ## Final diff and review status
 
 Reviewed the three source diffs and explicit five-file staged set. Uploaded as PR #582. The first CI attempt identified the record format; this revision supplies the required bilingual sections and identity table. Current-head revalidation remains pending.
-

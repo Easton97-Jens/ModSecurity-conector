@@ -53,4 +53,3 @@ Für diese reine Updater-Voraussetzung wurde keine neue Hostmatrix ausgeführt. 
 ## Finaler Diff- und Review-Status
 
 Die drei Quelldiffs und die ausdrücklich erfassten fünf Dateien wurden geprüft. Als PR #582 hochgeladen. Der erste CI-Lauf meldete das Recordformat; diese Revision ergänzt die geforderten zweisprachigen Abschnitte und die Identitätstabelle. Erneute Prüfungen des aktuellen Heads stehen aus.
-
