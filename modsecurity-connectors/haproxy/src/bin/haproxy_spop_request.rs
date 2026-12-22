@@ -176,9 +176,9 @@ fn evaluate(engine: &LoadedEngine, input: &OwnedRequest) -> io::Result<Diagnosti
         .collect();
     let view = Request {
         method: Some(&input.method),
-        uri: Some(&input.uri),
-        http_version: Some(&input.http_version),
-        hostname: input.host.as_deref(),
+        uri: Some(input.uri.as_bytes()),
+        http_version: Some(input.http_version.as_bytes()),
+        hostname: input.host.as_deref().map(str::as_bytes),
         client: Endpoint {
             address: Some(&client),
             port: input.client.port().into(),

@@ -33,6 +33,7 @@ use std::ffi::{CStr, CString};
 use std::marker::PhantomData;
 use std::os::raw::{c_char, c_int};
 use std::sync::{PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use zeroize::Zeroizing;
 
 use crate::intervention::Intervention;
 use crate::{ffi, Error};
@@ -352,10 +353,27 @@ impl<'engine> Transaction<'engine> {
         method: &str,
         http_version: &str,
     ) -> Result<(), Error> {
-        let uri = cstring(uri)?;
-        let method = cstring(method)?;
-        let http_version = cstring(http_version)?;
+        self.process_uri_bytes(uri.as_bytes(), method.as_bytes(), http_version.as_bytes())
+    }
+
+    /// Byte-preserving `msc_process_uri`, including non-UTF-8 request targets.
+    /// All temporary NUL-terminated copies are wiped after the synchronous call.
+    ///
+    /// # Errors
+    /// Interior NUL or a native transaction failure.
+    pub fn process_uri_bytes(
+        &mut self,
+        uri: &[u8],
+        method: &[u8],
+        http_version: &[u8],
+    ) -> Result<(), Error> {
+        let uri = cbytes(uri)?;
+        let method = cbytes(method)?;
+        let http_version = cbytes(http_version)?;
         let _guard = shared();
+        // SAFETY: this exclusive transaction borrow owns a live native handle;
+        // all pointers are owned NUL-terminated copies valid for this entire
+        // synchronous API call. libModSecurity copies the metadata it retains.
         let rc = unsafe {
             ffi::msc_process_uri(
                 self.ptr,
@@ -459,8 +477,22 @@ impl<'engine> Transaction<'engine> {
     /// # Errors
     /// [`Error::Transaction`] when the C API reports failure.
     pub fn process_response_headers(&mut self, code: i32, protocol: &str) -> Result<(), Error> {
-        let protocol = cstring(protocol)?;
+        self.process_response_headers_bytes(code, protocol.as_bytes())
+    }
+
+    /// Byte-valued equivalent of [`Self::process_response_headers`].
+    ///
+    /// # Errors
+    /// Interior NUL or a native transaction failure.
+    pub fn process_response_headers_bytes(
+        &mut self,
+        code: i32,
+        protocol: &[u8],
+    ) -> Result<(), Error> {
+        let protocol = cbytes(protocol)?;
         let _guard = shared();
+        // SAFETY: live exclusively borrowed transaction and owned terminated
+        // protocol copy remain valid until this synchronous call returns.
         let rc = unsafe { ffi::msc_process_response_headers(self.ptr, code, protocol.as_ptr()) };
         check_transaction_rc(rc, "process_response_headers")
     }
@@ -538,8 +570,19 @@ impl<'engine> Transaction<'engine> {
     /// [`Error::Transaction`] when the C API reports failure,
     /// [`Error::InvalidInput`] for an interior NUL.
     pub fn set_request_hostname(&mut self, hostname: &str) -> Result<(), Error> {
-        let hostname = cstring(hostname)?;
+        self.set_request_hostname_bytes(hostname.as_bytes())
+    }
+
+    /// Byte-valued equivalent of [`Self::set_request_hostname`], without
+    /// converting or replacing obs-text bytes.
+    ///
+    /// # Errors
+    /// Interior NUL or a native transaction failure.
+    pub fn set_request_hostname_bytes(&mut self, hostname: &[u8]) -> Result<(), Error> {
+        let hostname = cbytes(hostname)?;
         let _guard = shared();
+        // SAFETY: live exclusively borrowed transaction and owned terminated
+        // hostname copy; the native API copies it before returning.
         let rc = unsafe { ffi::msc_set_request_hostname(self.ptr, hostname.as_ptr().cast::<u8>()) };
         check_transaction_rc(rc, "set_request_hostname")
     }
@@ -655,8 +698,19 @@ fn rules_error(code: i32, error: *const c_char) -> Error {
     Error::RulesSet { code, message }
 }
 
-fn cstring(value: &str) -> Result<CString, Error> {
-    CString::new(value.as_bytes()).map_err(|_| Error::InvalidInput("interior NUL byte"))
+fn cstring(value: &str) -> Result<Zeroizing<CString>, Error> {
+    cbytes(value.as_bytes())
+}
+
+fn cbytes(value: &[u8]) -> Result<Zeroizing<CString>, Error> {
+    // Validate before allocating: NulError would otherwise own an unwiped copy
+    // of rejected private metadata.
+    if value.contains(&0) {
+        return Err(Error::InvalidInput("interior NUL byte"));
+    }
+    CString::new(value)
+        .map(Zeroizing::new)
+        .map_err(|_| Error::InvalidInput("interior NUL byte"))
 }
 
 /// # Safety
@@ -676,6 +730,13 @@ unsafe fn owned_string(ptr: *const c_char) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_metadata_copy_preserves_bytes_and_rejects_nul_before_allocating() {
+        assert_eq!(cbytes(b"/raw-\xff").unwrap().as_bytes(), b"/raw-\xff");
+        assert_eq!(cbytes(b"").unwrap().as_bytes_with_nul(), b"\0");
+        assert!(matches!(cbytes(b"/bad\0tail"), Err(Error::InvalidInput(_))));
+    }
 
     #[test]
     fn only_one_is_a_successful_transaction_call() {

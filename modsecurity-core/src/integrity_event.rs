@@ -100,7 +100,7 @@ pub fn hash(event: Option<&Event<'_>>, previous_hash: u64) -> u64 {
     let provenance_valid = event::transport_provenance_is_valid(Some(&view));
     let provenance = |value| if provenance_valid { value } else { None };
     let mut safe_uri = [0u8; event::URI_SAFE_BUFFER_SIZE];
-    let uri = event::uri_redact_query_ex(r.uri, &mut safe_uri);
+    let uri = event::uri_redact_query_bytes(r.uri, &mut safe_uri);
 
     for value in [
         m.timestamp,
@@ -244,10 +244,10 @@ mod tests {
         event.flags.eos_seen = 2;
         assert_ne!(hash(Some(&event), 0), one, "C hashes the raw int value");
         event.flags.eos_seen = 1;
-        event.request.uri = Some("/a?b");
+        event.request.uri = Some(b"/a?b");
         let redacted = hash(Some(&event), 0);
         event.flags.redacted = 1;
-        event.request.uri = Some("/a?c");
+        event.request.uri = Some(b"/a?c");
         assert_eq!(hash(Some(&event), 0), redacted);
     }
 

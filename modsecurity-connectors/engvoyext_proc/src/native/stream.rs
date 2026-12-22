@@ -171,9 +171,9 @@ impl<'a> Stream<'a> {
         let native_headers = metadata::ordinary_headers(map, Some(head.hostname))?;
         let request = Request {
             method: Some(head.method),
-            uri: Some(head.target),
-            http_version: Some(transport.protocol),
-            hostname: Some(head.hostname),
+            uri: Some(head.target.as_bytes()),
+            http_version: Some(transport.protocol.as_bytes()),
+            hostname: Some(head.hostname.as_bytes()),
             client: transport.client,
             server: transport.server,
             headers: &native_headers,
@@ -217,7 +217,7 @@ impl<'a> Stream<'a> {
         let native_headers = metadata::ordinary_headers(map, None)?;
         let response = Response {
             status: metadata::response_status(map)?,
-            http_version: Some(&self.http_version),
+            http_version: Some(self.http_version.as_bytes()),
             headers: &native_headers,
             body: Bytes::EMPTY,
         };
@@ -335,7 +335,7 @@ impl<'a> Stream<'a> {
             )
         };
         set_transaction_id(&mut response, id);
-        Reply::Send(response)
+        Reply::send(response)
     }
 }
 

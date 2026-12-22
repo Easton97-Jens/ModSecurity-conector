@@ -55,9 +55,9 @@ impl ApacheRequestCtx {
     /// the resolved HTTP version — all supplied by Apache during the hook.
     pub fn build_request<'a>(
         method: Option<&'a str>,
-        uri: Option<&'a str>,
-        http_version: Option<&'a str>,
-        hostname: Option<&'a str>,
+        uri: Option<&'a [u8]>,
+        http_version: Option<&'a [u8]>,
+        hostname: Option<&'a [u8]>,
         headers: &'a [Header<'a>],
     ) -> Request<'a> {
         Request {
@@ -74,7 +74,7 @@ impl ApacheRequestCtx {
     /// Builds a Common `Response` from Apache response metadata.
     pub fn build_response<'a>(
         status: i32,
-        http_version: Option<&'a str>,
+        http_version: Option<&'a [u8]>,
         headers: &'a [Header<'a>],
     ) -> Response<'a> {
         Response {

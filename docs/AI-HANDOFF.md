@@ -2,118 +2,109 @@
 
 **Language:** English | [Deutsch](AI-HANDOFF.de.md)
 
-## Snapshot and goal
+## Active task and checkout
 
-Snapshot **2026-12-20 UTC** (Codex). The goal is to replace the Parent's
-legacy connector implementations with Rust across all ten host profiles.
-The Rust connectors use libModSecurity **v3.0.18** as the external engine.
-The working plan is the local, git-ignored
-`RUST_MIGRATION_PLAN.local.md`; the detailed execution log is in the local
-`RUST_MIGRATION_PROGRESS.md`.
+Snapshot **2026-12-22 UTC**. The requested outcome is the complete replacement
+of project-owned C/C++/Go with equivalent Rust across all ten profiles and the
+Framework. External libModSecurity remains unchanged and is accessed only through
+modsecurity-rs. **The overall task is incomplete.** Preserve legacy references
+until the matching Rust profile has passed its full acceptance.
 
-Parent branch: `rewrite-rust-connector`. Framework pin: `1fdfcf41`
-(`easton97-jens-framework-rust-inventory`), which provisions libModSecurity
-**v3.0.17**. No pull request exists; no merge is authorized.
+The original checkout remains on `rust`; its user changes were preserved. Current
+implementation is isolated at
+`/var/tmp/codex/ModSecurity-conector/worktrees/rust-migration-20261222`, branch
+`codex/rust-migration-20261222`, selected base
+`27fc0e59ffa14042a0fc8eac0930459797af3252` from `rewrite-rust-connector`.
+The current user requests publication of the complete interim code/documentation
+state as Draft PRs targeting `rust`. These snapshots are not merge or production
+approval. C findings and raw evidence remain local and excluded from delivery.
 
-## Relevant components
+Living contract: `.codex/plans/rust-migration.md`. Local progress, retained
+historical plan and remaining-file mapping are `RUST_MIGRATION_PROGRESS.md`,
+`RUST_MIGRATION_PLAN.local.md` and `RUST_C_MAPPING.local.md`.
+Private logs, SDK, toolchains and evidence are under
+`/var/tmp/codex/ModSecurity-conector/runs/rust-migration-20261222` (the run root).
+Do not treat historical host results in the previous handoff as fresh evidence.
 
-- `modsecurity-rs`: FFI to libModSecurity v3.0.18 (C API superset of 3.0.14;
-  adds `msc_get_rules_messages_size`/`_rule_ids`). `build.rs` refuses headers
-  older than 3.0.18 and records `MODSECURITY_LIB_DIR` as rpath. RAII types
-  `Engine`, `RuleSet`, `Transaction`; one process-wide `RwLock` orders all
-  calls; mock backend behind the `mock` feature.
-- `modsecurity-core`: Common waves A–D and runtime through E2d1 are recorded
-  in the migration log. Shared work required by the connector ports is tracked
-  in the plan.
-- `modsecurity-connectors`: All six crates build against the current workspace
-  and libModSecurity 3.0.18 SDK. Envoy ext_proc loads real rules and drives P1–P4
-  in the `STREAMED` profile. HAProxy has a runnable request-only SPOP service and
-  a minimal Allow/Deny PoC (`modsecurity-connector-haproxy`) using modsecurity-core
-  request structures and the modsecurity-rs mock engine.
-  The bounded stock lighttpd sidecar evaluates P1–P4 before returning the
-  response. The Native Engine crate shares the existing safe FFI binding
-  across the connector binaries. Apache and NGINX passed HTTP tests through
-  the sidecar. Their native host callbacks are pending, as are HAProxy HTX
-  and patched lighttpd. Traefik has a Rust MSE1 engine service for the
-  existing Go host plugin. The Envoy gRPC composite path carries one native
-  transaction across ext_authz and response-only ext_proc. Traefik
-  forwardAuth and Envoy's separate HTTP/MRC1 service remain open.
-- The connector crates forbid `unsafe` code. Existing Core memory clearing and
-  the libModSecurity FFI and mock still contain `unsafe` and are tracked in the plan.
-- `make test-rust` → `ci/tools/run-rust-tests.sh`.
+## Current implementation
 
-The code in `connectors/` serves as the behavioral reference. Each legacy
-implementation is retired after the matching Rust profile demonstrates parity.
+- Workspace/toolchain MSRV is 1.90. Stable 1.100.1 is unchanged; 1.90.0 is
+  installed task-locally. Cargo cache/build output stays outside source.
+- Native and mock backends are mutually exclusive. Production HAProxy no longer
+  enables the mock demonstration. Negative backend-selection checks remain active.
+- SDK 3.0.18 was built externally from the digest-verified upstream release;
+  the system SDK 3.0.14 remains unchanged and is correctly refused by the FFI.
+- Cargo link metadata reaches final binaries, cdylibs and native test artifacts;
+  dependency rpath alone is not inherited. See corrected ADR-004.
+- Core forbids its own unsafe code. Shared Runtime implements ordered request
+  and response phases, streaming/EOS, commit state, separate observed host
+  outcomes, cancellation/failure, logging, finalization and snapshots.
+- CompanionRegistry owns live transactions, with separate pending/total limits,
+  one-use opaque handles, preclaim, TTL and shutdown. Callbacks/cleanup run outside
+  the mutex. Reservations persist through actual native cleanup.
+- MRC1 server Connection uses live leases and the existing deadline-bounded
+  FrameStream. Listener checks a private canonical directory/ancestors, creates
+  a 0600 socket, self-probes kernel credentials, bounds connection admission and
+  removes only its original inode. It creates no native engine threads.
+- NativeOps implements RuntimeOps and retains its process ownership reservation
+  until engine cleanup. Existing LoadedEngine Send/Sync assertions still require
+  review; no project-wide safe multi-core worker architecture is certified.
+- The E4 authorization pipeline is integrated: real P1/P2, streaming, private
+  trusted-binding provenance and reply RAII/revocation on write failure. Its
+  bounded HTTP head parser preserves bytes and passes 290 C-reference cases.
+  Core/contract/events/FFI/MRC1 preserve URI, hostname and version bytes; temporary
+  FFI C strings are wiped. TCP processing and a bounded loopback listener API
+  now use actual endpoints, absolute deadlines and RAII admission. Controller/
+  CLI, private-binding implementation and workers remain open. Existing host/service
+  adapters do not yet all use the shared Runtime/MRC1 APIs. Apache/NGINX are
+  native scaffolds, not accepted host modules. Traefik Go adapters remain.
 
-## Decisions and findings
+## Observed validation
 
-- **Baseline v3.0.18.** It fixes more than 15 security advisories and changes
-  behaviour: phase 4 runs for every response, unset body limits get defaults
-  with action `Reject`, phase 2 runs with `SecRequestBodyAccess Off`. Built
-  locally from the release tarball (SHA-256 verified) into
-  `/var/tmp/codex/ModSecurity-conector/libmodsecurity-v3.0.18/prefix`.
-- **Process-wide engine state.** Parallel rule loading crashed (SIGSEGV);
-  loading rules with `SecDebugLog` while transactions run crashed too
-  (SIGSEGV in 3 of 3 runs without the read lock). The `RwLock` fixes both;
-  tests pin both cases. `msc_cleanup` tears down GeoIP, libxml2 and curl for
-  the whole process: keep one engine per process.
-- **Return codes.** Transaction calls: only 1 is success. Body appends:
-  1 accepted, 0 means the `ProcessPartial` limit was reached (not an error).
-  Rules calls: only negative is an error.
-- **Engine semantics pinned by tests.** Deny needs `SecRuleEngine On`; the
-  third `msc_process_uri` parameter is the method; an intervention is
-  reported once; redirect URLs keep their exact bytes.
-- **ext_proc.** Header values arrive in `raw_value`. The native entry point
-  requires `ENGVOYEXT_PROC_RULES_FILE` and uses one engine owner thread.
-  Observed messages get no answer. Before response headers pass, Envoy
-  applies normalized block decisions. P4 uses the legacy `off` policy and
-  logs late interventions.
-- Independent reviews (FFI, ext_proc, port fidelity) and differential checks
-  of every ported module against the C code back these points.
+All results refer to local changes and the run root's numbered logs.
 
-## Executed checks and limitations
-
-| Scope | Result and boundary |
+| Check | Result and boundary |
 | --- | --- |
-| `cargo build --offline --locked --workspace --all-targets` and `cargo build --offline --locked --workspace --release` | Passed against libModSecurity 3.0.18. Runnable binaries for Envoy, HAProxy SPOP request-only, stock lighttpd sidecar and Traefik native UDS. |
-| `cargo test --offline --locked --workspace --exclude modsecurity-core` | 41 connector and 20 FFI tests passed, including startup with valid and invalid rules. |
-| Local Envoy 1.40.2, HTTP/1.1 over TLS | P1, P2 and P3 returned 403. The allowed request and follow-up returned 200. Native audit rule 1004 matched in P4. |
-| Local lighttpd 1.4.82, Apache 2.4.66 and NGINX 1.28.3, HTTP/1.1 sidecar | 18 cases passed. P1–P4 denied on each route, normal and follow-up requests passed. Native audit and origin access were verified per case. |
-| Local HAProxy 3.2.25, SPOP 2.0 without response phases | Both request-phase denies returned 403 and stayed off the origin. Allow and follow-up returned 200. |
-| Local Envoy gRPC composite and Traefik native UDS | HTTP/1.1, HTTP/2 and HTTP/3 passed in the tested profiles with separate P1/P2/P3 blocks and P4 audit. |
-| NGINX sidecar front, Apache sidecar front and HAProxy SPOP | NGINX and HAProxy passed HTTP/2 and HTTP/3 in addition to prior HTTP/1.1. Apache passed HTTP/2 in addition to prior HTTP/1.1. The installed Apache had no HTTP/3 module. |
-| `cargo test --offline --locked --package modsecurity-core` | 453 passed. Two ownership-change fixtures failed at `chown` with `EINVAL` in the mapped-user sandbox. |
-| SDK-free `cargo test --offline --locked` for all six connector crates | 32 passed on Rust 1.93.1, including loopback gRPC. |
-| `cargo build --package modsecurity-connector-haproxy` + `cargo test --package modsecurity-connector-haproxy` | Builds the cdylib/staticlib/rlib and 5 tests pass (Allow/Deny PoC, HTX mapping, SPOP codec). Requires mock backend due to installed libModSecurity 3.0.14 < 3.0.18. |
-| Wire comparison against C | 4,096 SPOP and 8 MSE1 frames matched byte for byte. |
-| Earlier `make test-rust` against v3.0.18 | passed: fmt; ext_proc 17, core 116, engine 17; mock 10 |
-| Build against 3.0.14 headers | refused by the version gate (intended) |
-| Race test with the read lock removed | SIGSEGV 3/3 (the test detects the race) |
-| Differential checks C ↔ Rust (wave A) | 0 unintended differences |
-| `cargo clippy` | not run: not installed (no rustup) |
-| Parent doc checks via `make` | blocked by the Python 3.15.2 pin. Diagnostic runs on 3.15.3 reached both Framework checkers, which rejected the checkout. The targeted check of local links and technical literals in the updated documentation pairs passed. |
-| CI on the branch | red since `bd3de150` (two deleted report files the Framework inventory needs); not caused by the Rust commits |
+| Current workspace tests, approved host context | **585 passed, 0 failed, 0 ignored** (135 test step). Ordinary sandbox cannot run two unchanged chown fixtures; do not weaken them. |
+| Current all-target workspace build | Exit 0 (135 build step), five final service linkage checks passed. Does not prove host loading. |
+| Current workspace docs | Exit 0 with warnings denied (135 docs step). |
+| Current fmt | Exit 0 (135 fmt step). |
+| All eight service/Core/FFI crates, all-target Clippy | Exit 0 with warnings denied, Stable (133) and MSRV 1.90 (134). Apache/NGINX scaffolds are separate open failures. |
+| Full repository-native make test-rust | Last full invocation exit 2 (135): Apache/NGINX scaffolds fail strict Clippy. Build/linkage/tests/docs passed; no warnings suppressed. |
+| Separate current mock gate | Exit 0 (140), including expected rejection of mixed and absent backends. |
+| Native Runtime and MRC1/HTTP | Nine tests passed (136); includes raw metadata and real TCP authorization with the original response transaction. |
+| HTTP head differential | 290/290 parser/metadata cases equal (139); not complete HTTP service parity. |
+| Cargo dependency audit | Exit 0, no known vulnerabilities or warnings (138, cargo-audit 0.23.0, fresh database, deny warnings). |
+| Direct C/Rust Runtime differential | Five cases equal (137), same rules and SDK. Exact C reference and source fingerprints retained. Not all profiles/errors. |
+| Deadline mutations | Full Core suite: 9 caught, 1 unviable, 1 timeout, exit 3 (127). Focused deterministic clock/poll tests: 10 caught, 1 unviable, exit 0 (132). |
+| Response/registry mutation | 297 checked: 230 caught, 39 missed, 28 unviable; exit 2 (047). Before E3/latest cleanup; no mutation PASS. |
+| Listener / cleanup reservation | Three listener cases (063), 52 lifecycle cases (065), concurrent cleanup-reservation test (068) passed. |
 
-## Open work
+## Ownership and open work
 
-1. Raise the Framework libModSecurity pin from v3.0.17 to v3.0.18
-   (Framework repository); until then the Framework provisioning does not
-   satisfy the Rust build.
-2. Verify further Envoy body modes, host protocols, error cases and late
-   host actions. Convert host-specific inputs and integrate the safe
-   mappers and codecs into the remaining native and service entrypoints. The
-   plan tracks shared response, authorization and finalization work separately.
-3. Validate the local Rust CI workflow with MSRV and stable. The Envoy binary
-   carries its Linux SDK runpath. The general downstream-binary runpath and
-   `zeroize` decision remain open.
-4. Before a pull request: keep the Framework gitlink and pins out of the
-   diff (`update-submodules` workflow).
+Framework work starts at `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3` on
+branch `codex/rust-workspace-support-20261222`. Root/legacy Rust workspace
+recognition is implemented; 12 focused layout/adapter tests passed (145).
+MRTS is uninitialized/read-only. Parent inventory has 133 remaining C/C++/Go
+paths; Framework has 146. Detailed classification/parity is still required.
+No Parent gitlink or Framework revision pin was changed.
 
-## Repository-derived start, build and test commands
+Active next package: real stable Framework test receipts. The runner now selects
+the root or legacy Rust workspace, retaining exact checkout/revision guards.
+Its existing parser still expects synthetic Cargo test events not emitted by
+Stable/MSRV (141/142). Nextest 0.9.154 produced real structured events for one
+Core test on both Stable and Rust 1.90 (146/147); adapter integration and doctest
+accounting remain open. Its plan is `.codex/plans/rust-workspace-support.md`
+inside Framework. Exact Python 3.15.2 and the task-local nextest tool are
+provisioned outside source; system Python and Rust remain unchanged.
 
-```sh
-P=/var/tmp/codex/ModSecurity-conector/libmodsecurity-v3.0.18/prefix
-MODSECURITY_INCLUDE_DIR=$P/include MODSECURITY_LIB_DIR=$P/lib \
-OUTPUT_ROOT=/var/tmp/codex/ModSecurity-conector rtk make test-rust
-rtk bypass git diff --check
-```
+Then complete E4 controller/CLI/private binding, E3/E4 service/differential evidence,
+then complete native host APIs, Rust WASM replacement, reviewed bounded workers,
+Framework/CI migration and all-profile host/fuzz/mutation/load acceptance.
+ADRs 004–007 reflect current boundaries. ADR-005 corrects earlier candidate assertions against primary upstream references; complete version/license/MSRV/security evaluation remains open.
+
+Full requirements and exact next commands are maintained in the local execution
+plan and run ledger `validation.jsonl`. Use RTK for all shell commands, explicit
+task-local SDK/Cargo roots, and repository-native commands. No merge is authorized.
+Keep C findings only in the local `C_CODE_FINDINGS.local.md`, as the latest user
+instruction requires; never include that file in commits or pull requests.

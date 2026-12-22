@@ -1,4 +1,4 @@
-# ADR-005: Native Host-Bindings für Connector-Profile
+# ADR-005: Native Host-Bindings und getrennte Dienstprofile
 
 **Sprache:** [English](ADR-005-native-host-bindings.md) | Deutsch
 
@@ -10,181 +10,130 @@ ADR-005
 
 accepted
 
-## Date
+## Datum
 
-2026-12-21
+2026-12-22
 
-## Context
+## Kontext
 
-Die Rust-Migration ersetzt allen projekteigenen C/C++/Go-Code (außer der
-externen libModSecurity-Engine) durch Rust. Für jedes der zehn logischen Host-
-Profile muss die Migration entscheiden, wie der Rust-Connector ausgeführt wird:
+Angenommen ist die Zieltopologie; Host-Implementierung und vollständige Evaluierung bleiben offen.
 
-1. **Nativer In-Host-Modul** (vom Host über C-ABI geladen, z. B. Apache-Modul,
-   NGINX-Modul, HAProxy-HTX-Filter, lighttpd-gepatchtes Modul), oder
-2. **Externer Dienst/Sidecar** (getrennte Rust-Binary, die über UDS/TCP/gRPC
-   mit dem Host kommuniziert, z. B. lighttpd-Stock-Sidecar, Traefik-Engine-
-   Dienst, HAProxy-SPOP-Agent), oder
-3. **Hybrid** (nativer Host-Einstieg, der an einen externen Rust-Dienst
-   delegiert), oder
-4. **WASM-Plugin** (Rust als WASM kompiliert, vom Host über eine WASM-Runtime
-   gehostet, z. B. Traefik-native Middleware via http-wasm).
+Eigenen Connector-Code durch Rust ersetzen; externe Hosts und libModSecurity
+bleiben erhalten. Native Integration wird bevorzugt, wenn die tatsächliche
+Host-API erforderliches Request-/Response-Verhalten sicher erhalten kann. Eine
+gebaute cdylib belegt weder Registrierung/Filter noch Lifecycle/Host-Abnahme.
 
-Die C-Referenzimplementierungen leben in `connectors/<host>/src/` und stellen
-die Host-API-Oberfläche, Hooks/Filter/Middleware, Host-Konfiguration,
-Objekt-Lebenszeiten und Host-Aktionen bereit, die der Rust-Ersatz abbilden
-muss.
+Frühere Abhängigkeitsentscheidungen sind durch aktuelle Manifeste nicht belegt.
+Ein Binding muss insbesondere nicht selbst eine cdylib sein; Vergleiche mit
+MSRV 1.88 sind bei Workspace 1.90 veraltet. Lizenzbezeichner genau prüfen:
+[BSL-1.0 bezeichnet die Boost Software License](https://spdx.org/licenses/BSL-1.0.html),
+daher wird die frühere pauschale Nicht-Open-Source-Ablehnung anhand dieses
+Bezeichners zurückgenommen. Kein vollständiger Lizenz-/Sicherheitsaudit bestätigt.
 
 ## Entscheidung
 
-Jedes logische Profil wird unabhängig nach seiner tatsächlichen Host-Topologie
-migriert. Native In-Host-Module werden bevorzugt, wo sie alle erforderlichen
-Funktionen zuverlässig und sicher abbilden können:
+Die zehn Pflichtprofile bleiben getrennt. Zusätzliche Lua-/Hub-/native Envoy-
+Experimente ersetzen sie erst nach nachgewiesener Gleichwertigkeit.
 
-| Profil | Ansatz | Rust-Artifact | Host-Integration |
-|---|---|---|---|
-| Apache | nativer In-Host-Modul (cdylib) | `cdylib` + C-ABI-Exporte | Apache `module`-Struktur, Request-/Response-Hooks, Cleanup, geladen via `LoadModule` |
-| NGINX | nativer In-Host-Modul (cdylib) | `cdylib` + C-ABI-Exporte | NGINX `ngx_module_t`, Access-/Header-/Body-Filter, Logging, geladen via `load_module` |
-| HAProxy HTX | nativer In-Host-Filter | Staticlib im HAProxy-Build | HTX-Filter-Registrierung, Header-Map, Frontend-Status. **Keine Crate verfügbar** — erfordert projekteigene C-ABI-FFI-Bindings gegen HAProxy-interne HTX-API (analog zu `modsecurity-rs` für libModSecurity). |
-| HAProxy SPOP/SPOE | externer Agent-Dienst | Rust-Binary | SPOP/SPOE-Frame-Codec über Unix-Socket (Kompatibilitätsprofil). Verwendet `spop`-Crate für SPOP 2.0-Frame-Encoding/-Decoding. |
-| HAProxy dynamisches Modul (Lua) | externes dynamisches Modul via haproxy-api + mlua | Rust-Shared-Library geladen via HAProxy Lua-API | Verwendet `haproxy-api`-Crate. **Vorsicht:** letzte Aktualisierung Juli 2025, Wartungsstand vor Produktivnutzung erneut prüfen. |
-| HAProxy SPOA Hub Plugin | externes dynamisches Modul via haproxy-spoa-hub-plugin-api | Rust-Shared-Library geladen via haproxy-spoa-hub | Verwendet `haproxy-spoa-hub-plugin-api`-Crate. `abi_stable` für FFI-Grenze — `unsafe` an FFI-Grenze, muss geauditet werden. |
-| HAProxy PROXY-Protokoll | externer Dienst/Sidecar | Rust-Binary | Verwendet `proxy-header`-Crate für PROXY v1/v2-Header-Parsing. Client-IP/Port-Extraktion vor der libModSecurity-Auswertung. |
-| Envoy ext_proc | externer gRPC-Dienst | Rust-Binary (tonic) | ext_proc gRPC, eine Transaktion pro Stream |
-| Envoy ext_authz | externer gRPC-Dienst | Rust-Binary (tonic) | ext_authz gRQ, Allow/Deny pro Request |
-| Envoy nativer HTTP-Filter | nativer In-Host-Modul | Rust Dynamic Module via Envoy Dynamic Modules SDK | Envoy-Filterkette-Registrierung, decode/encode Header/Body |
-| Traefik native UDS | WASM-Middleware + externer Engine-Dienst | Rust → WASM (http-wasm) + Rust-Binary | Traefik WASM-Plugin, MSE1-Frame-Codec über UDS, Peer-Cred-Prüfung |
-| Traefik forwardAuth | externer HTTP-Dienst | Rust-Binary | HTTP forwardAuth-Endpunkt |
-| lighttpd patched | nativer In-Host-Modul | `cdylib` + C-ABI-Exporte | lighttpd-Plugin-Handler, Request-/Response-Mapping |
-| lighttpd stock | externer Sidecar | Rust-Binary | HTTP/1.1-Sidecar-Proxy zum lighttpd-Origin |
+| Profil | Verbindliches Ziel | Aktuelle Grenze |
+| --- | --- | --- |
+| Apache | Native Rust-cdylib; echtes Modul, Hooks, Input-/Output-Filter, APR-Besitz und MPM/Reload | Natives Gerüst; Host-Abnahme offen |
+| NGINX | Natives dynamisches Rust-Modul; Konfiguration, Access/Header/Body/Log, Pools und Worker | Natives Gerüst; Host-Abnahme offen |
+| HAProxy HTX | Nativer Rust-Filter gegen passendes internes HAProxy-ABI/Build | Mapping vorhanden; Filterintegration offen |
+| HAProxy SPOE/SPOP | Externer Rust-SPOP-Agent | Dienst baut; frische vollständige Host-Parität offen |
+| Envoy ext_proc | Externer Rust-gRPC-Verarbeitungsdienst | Native Engine-Diensttests vorhanden; frische Envoy-Abnahme offen |
+| Envoy ext_authz | Rust-Autorisierung mit Response-Companion-/Composite-Integration | Composite-Pfad vorhanden; gemeinsamer HTTP-Dienst/E4 offen |
+| Traefik native UDS | Rust-Ersatz der Go-Middleware plus externe native Engine | Rust-MSE1-Dienst baut; Go-Middleware nicht ersetzt |
+| Traefik forwardAuth | Rust-HTTP-Autorisierung mit erhaltener Response-Inspektion | E4/Host-Ersatz offen |
+| lighttpd patched | Natives Rust-Plugin gegen ausgewählten gepatchten Host | Mapping vorhanden; Plugin-Hooks offen |
+| lighttpd stock | Externer Rust-Sidecar für unveränderten Host | Dienst baut; frische vollständige Abnahme offen |
 
-## HAProxy Crate-Evaluierung
+Engine-Zugriffe bleiben hinter modsecurity-rs. Core bleibt sicheres Rust;
+notwendige Host-ABI-Operationen benötigen eine schmale geprüfte FFI-Grenze mit
+Pointer-/Längenprüfung, expliziten Lebenszeiten und ohne Unwinding über C.
+Keine ungeprüften Thread-Traits und kein erzwungenes Tokio in nativen Host-
+Event-Loops. Siehe ADR-007.
 
-Eine projekteigene Evaluierung von 11 HAProxy-bezogenen Rust-Crates wurde durchgeführt (ADR-005-Evaluierung). Die folgenden Crates wurden ausgewählt:
+## Prüfung der Primärreferenzen
 
-| Use Case | Crate | Version | Lizenz | Zweck |
-|---|---|---|---|---|
-| PROXY-Protokoll v1/v2 | `proxy-header` | 0.1.3 | MIT | PROXY-Header-Parsing für Client-IP/Port-Extraktion |
-| SPOP/SPOE-Agent-Protokoll | `spop` | 0.15.0 | BSD-3-Clause | SPOP 2.0-Frame-Encoding/-Decoding für SPOA-Agent |
-| HAProxy Lua API | `haproxy-api` | 0.9.0 | MIT | Dynamisches Rust-Modul via HAProxy Lua-API (Wartung: letzte Aktualisierung Juli 2025, vor Produktivnutzung erneut prüfen) |
-| SPOA Hub Plugin API | `haproxy-spoa-hub-plugin-api` | 0.8.0 | Apache-2.0 | Dynamisch ladbares ModSecurity-Plugin für haproxy-spoa-hub |
+Diese Beobachtungen stützen nächste Implementierungsschritte, wählen aber keine
+Dependency-Version und bestätigen keine Wartung, Advisories, Ressourcen oder Sicherheit.
 
-### Explizit abgelehnte Crates
+- [apache-rs](https://github.com/studersi/apache-rs) liefert Apache-FFI und
+  ladbare Modulbeispiele; Ablehnung wegen fehlender eigener cdylib war falsch.
+  [apr-rs](https://github.com/jelmer/apr-rs) liefert APR-Pool-/I/O-Abstraktionen.
+  Vor Auswahl prüfen, wie Wrapper Host-Pools leihen und prozessweiten APR-
+  Lifecycle unangetastet lassen.
+- [ngx-rust](https://github.com/nginx/ngx-rust) ist bevorzugte NGINX-Referenz.
+  Beispiele bauen dynamische Module; optionale Async-Unterstützung verwendet
+  die NGINX-Event-Loop. Vendored Builds helfen CI, Deployment benötigt passende
+  Quellen/Konfiguration/Patches. Der [nginx-acme-Build](https://github.com/nginx/nginx-acme#building)
+  zeigt Cargo-/NGINX-Buildintegration. Das ist keine WAF-Filterimplementierung
+  oder ABI-Garantie für alle Versionen.
+- [haproxy-api](https://github.com/khvzak/haproxy-api-rs) stellt die HAProxy-
+  Lua-API mit Filterbeispielen bereit. Der Async-Pfad startet Tokio und muss
+  ausdrücklich bewertet werden. [spop](https://github.com/nbari/spop) implementiert
+  SPOP-Parsing; Vergleichskandidat für den vorhandenen Codec, keine aktuell
+  übernommene Abhängigkeit. PROXY-Parser liefern Verbindungsmetadaten statt SPOE.
+- Die [GitLab-Seite des SPOA-Hub](https://gitlab.com/haproxy-haptic/haproxy-spoa-hub)
+  ist ein lesender Mirror mit Verweis auf das aktive GitHub-Projekt. Ein Hub-
+  Plugin lädt der externe Hub, nicht HAProxy direkt. Lua, HTX und Hub bleiben
+  in Tests und Status getrennt.
+- Envoys [offizielles Rust-Dynamic-Module-Beispiel](https://www.envoyproxy.io/docs/envoy/latest/start/sandboxes/dynamic-mod-rust)
+  verwendet das SDK aus dem Envoy-Repository und verlangt ein passendes ABI.
+  Die [HTTP-Filter-Dokumentation](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/dynamic_modules/v3/dynamic_modules.proto)
+  beschränkt den Einsatz auf vertrauenswürdige Upstream-/Downstream-Peers.
+  Das Profil bleibt experimentell; externe gRPC-Routen bleiben Produktionsziel.
+- [Traefiks WASM-Beispiel](https://github.com/traefik/plugindemowasm) und
+  [http-wasm-guest](https://github.com/blndfsk/http-wasm-guest) belegen einen zu
+  evaluierenden Rust-Guest-Pfad. Host-ABI, Chunk-/Body-Verhalten und tatsächliches
+  ausgehendes HTTP/UDS vor einem Ersatz prüfen. Der WASM-Guest kann die native
+  Engine nicht linken; vorhandenes hostseitiges MSE1/UDS belegt keine Guest-I/O.
+- lighttpd benötigt passende Plugin-Hooks/-Strukturen und Lifecycle-Prüfung.
+  bindgen ist Deklarationskandidat; rustix/Hyper/http-body dienen tatsächlichem
+  OS-/Proxy-Bedarf, ersetzen native Hooks nicht automatisch.
 
-| Crate | Grund |
-|---|---|
-| `ha_proxy_protocol` | BSL-1.0-Lizenz (nicht OSI-Open-Source, nicht Apache-2.0-kompatibel), MSRV 1.91 > Workspace-MSRV 1.88 |
-| `haprox-rs` | Multi-Lizenz inkl. EUPL-1.2 (Copyleft), yankte Versionen |
-| `haproxy-config` | Seit April 2023 unverändert (verlassen), keine HAProxy 2.4+ bedingten Blöcke |
-| `haproxy-stats` | Seit April 2022 unverändert (verlassen) |
-| `haproxy-stats-socket` | Seit April 2022 unverändert, hängt von `haproxy-stats` ab |
-| `libev-haproxy` | Neu (Dez 2026), nur 4 Downloads, führt `libev` C-Abhängigkeit ein, die nicht im Projekt-Stack ist |
+## Offener Kandidatenkatalog
 
-### Native HTX-Integration
+Vor Annahme/Ablehnung konkrete Version, Lizenztext, MSRV, Wartung,
+Abhängigkeiten, Advisories und benötigtes API-Verhalten prüfen (ADR-006):
 
-**Keine Crate verfügbar.** Die HAProxy-HTX-API ist eine interne C-API. Ein nativer HTX-Filter in Rust erfordert projekteigene C-ABI-FFI-Bindings gegen HAProxy-interne HTX-API (HTX-Blöcke, Header-Maps, Frontend-Status). Dies ist analog zu dem, was `modsecurity-rs` für libModSecurity tut, und muss als dünne, geauditierte FFI-Schicht pro Connector-Crate entwickelt werden.
-
-### Neue transitive Abhängigkeiten (sicherheitsrelevant)
-
-| Crate | Via | Sicherheitsprüfung erforderlich |
-|---|---|---|
-| `mlua` | `haproxy-api` | Ja — Lua C-API FFI-Grenze |
-| `abi_stable` | `haproxy-spoa-hub-plugin-api` | Ja — kritisch für Shared-Library-FFI-Grenze |
-
-Beide sind derzeit nicht in `Cargo.lock` vorhanden. Gemäß ADR-006 ("Keine zusätzlichen Crates ohne nachgewiesenen Nutzen") ist der Nutzen nachgewiesen (Use Cases 2 und 4), beide benötigen jedoch eine Supply-Chain-/Lizenzprüfung vor Aufnahme.
-
-- **Native Module bevorzugt.** Wo ein Host native Module unterstützt
-  (Apache, NGINX, HAProxy HTX, lighttpd gepatcht, Envoy via Dynamic Modules
-  SDK), wird der Rust-Connector als natives Modul implementiert. Der Host-Build
-  muss mit echtem Allow/Deny, vollständiger P1–P4-Phasenabdeckung,
-  Audit-Verifikation und Regressionstests verifiziert werden.
-- **Kein eigenes `unsafe` in projekteigenen Connector-Crates.** Native
-  Host-Bindings, die `unsafe` erfordern (C-ABI-`extern "C"`-Exporte, Roh-
-  Pointer-Behandlung über die Host-Grenze hinweg), liegen in einer dünnen,
-  geprüften FFI-Schicht pro Connector-Crate und werden als begrenzte Ausnahme
-  dokumentiert. Die Engine-Aufrufe erfolgen über `modsecurity-rs` (das sein
-  eigenes `unsafe` besitzt).
-- **Ein Engine-Besitzer pro Prozess und Connector-Identität** für die
-  Audit-Ausgabe, konsistent mit dem prozessweiten `RwLock` von `modsecurity-rs`.
-- **C-Referenzverhalten wird erhalten.** Jeder Rust-Port wird vor der Entfernung
-  des C-Codes differentiell gegen die C-Implementierung getestet.
-- **Sidecar- und gepatchte-native-Routen sind separate Produkte/Evidence-Pfade.**
-  Ein Sidecar, der HTTP/1.1 weiterleitet, qualifiziert keinen nativen H2/H3-
-  Connector.
-- **Envoy ext_proc und ext_authz bleiben als Produktionsprofile** bis der
-  native Envoy-HTTP-Filter über das Dynamic Modules SDK hinreichend qualifiziert
-  ist.
-- **Ersetzung des Traefik Go-Adapters.** Der vorhandene Go-Host-Adapter wird
-  erst nach erfolgreicher Verifikation durch eine Rust-WASM-Middleware plus
-  externen Rust-Engine-Dienst ersetzt (HTTP/UDS-Kommunikation, Allow/Deny,
-  P1–P4, Audit).
+- Apache: apache-rs, apr, apr-sys, bindgen, misc-conf.
+- NGINX: ngx, nginx-sys, nginx-src, nginx-config, nginx-lint-parser,
+  nginx-discovery, rsnx.
+- HAProxy: haproxy-api, haproxy-config, haproxy-protocol,
+  haproxy-spoa-hub-plugin-api, spop, libev-haproxy, haproxy-stats,
+  haproxy-stats-socket, ha_proxy_protocol, haprox-rs, proxy-header,
+  haproxy-brotli, haproxy-geoip2, mlua, ppp.
+- Envoy: envoy_extproc_sdk, envoy_http, envoy-types, chio-envoy-ext-authz,
+  ext-proc-http-bridge, envoy-dynamic-modules-rust-sdk, envoy-grpc-ext-proc,
+  envoy-ext-proc-stubs, envoy-dummy-stats, evoxy-abi, xds-api, xfcc-parser,
+  proxy-wasm, envoy-sdk und offizielles revisionsgebundenes SDK.
+- Traefik: http-wasm-guest und tatsächliche Host-Kommunikations-APIs.
+- lighttpd: bindgen, rustix, hyper, hyper-util, pingora-proxy, http-body,
+  http-body-util.
 
 ## Alternativen
 
-- **Alle Connectoren als externe Dienste:** Abgelehnt. Apache, NGINX und
-  lighttpd gepatcht erwarten In-Host-Module via C-ABI; ein externer Dienst kann
-  die Request-Verarbeitung nicht an den richtigen Hook-Punkten abfangen, ohne
-  den Host zu ändern.
-- **Alle Connectoren als native Module:** Abgelehnt. HAProxy SPOP, Traefik
-  forwardAuth und Envoy ext_proc/ext_authz sind als externe Dienste konzipiert;
-  sie in den Host-Build zu zwingen, erschwert Bereitstellung und Versionierung.
-- **Traefik-native Middleware in Rust via WASM:** Angenommen als Zielpfad.
-  Die Machbarkeit muss mit einem funktionierenden WASM-Plugin nachgewiesen
-  werden, bevor der Go-Host-Adapter ersetzt wird.
+Ein Sidecar für alle Profile änderte native Topologien; native Module für alle Profile änderten externe Dienstrouten. Alle Kandidaten hinzuzufügen belegt kein API-Verhalten. Gegen den konkreten Host-Vertrag evaluieren.
 
 ## Konsequenzen
 
-- Positiv: Jedes Profil behält seine tatsächliche Host-Integration; keine
-  Host-Änderungen sind erforderlich, um den Rust-Connector zu übernehmen.
-- Positiv: Die C-ABI-Grenze ist dünn und pro Connector geprüft; die Engine-
-  Logik bleibt in sicherem Rust via `modsecurity-rs`.
-- Negativ: Jedes native Modul benötigt eigene Host-ABI-Bindings und Build-
-  Integration (Apache `apxs`, NGINX-Modul-Build, HAProxy-Staticlib, lighttpd-
-  Modul-Build, Envoy Dynamic Modules SDK), was die Build-Matrix-Komplexität
-  erhöht.
-- Negativ: `unsafe` bleibt an der FFI-Grenze pro Connector; dies ist eine
-  bewusste, dokumentierte Ausnahme, keine allgemeine Erlaubnis.
+Jedes Profil benötigt echten Host, Konfiguration/Start, Allow/Deny und unterstützte
+Redirect-/Phasenfunktionen, Streaming/Limits/Spätaktionen, Audit-Korrelation,
+Cancel/Timeout, Parallelität, Reload/Shutdown und Cleanup. H1/H2/H3 sind getrennte
+Dimensionen. Exakte Referenzen für Differentialtests erhalten; C/Go nicht nach
+einem Build entfernen. Bibliotheks-/Socket-Tests ersetzen keine Host-Abnahme.
+Vollständige Evaluierung und Abnahme aller Profile bleiben offen.
 
 ## Sicherheitsauswirkung
 
-- Die C-ABI-Grenze ist eine Trust-Grenze: vom Host bereitgestellte Pointer,
-  Puffergrößen und Header-Werte werden validiert, bevor sie an den Rust-Kern
-  übergeben werden.
-- Peer-Cred-Prüfungen (UDS-Socket-Besitz) werden für Sidecar- und UDS-Dienst-
-  Profile beibehalten.
-- Ein Engine-Besitzer pro Prozess verhindert Zustandsleckage zwischen
-  Connectoren durch libModSecuritys prozessweiten Zustand (GeoIP, libxml2,
-  curl-Teardown).
-- Restrisiko: FFI-Fehler an der Host-Grenze (dangling Pointer, Pufferüberläufe
-  in hostbereitgestellten Puffern) werden nicht durch Rusts Typsystem erkannt;
-  jede Binding benötigt negative Tests für fehlerhafte Host-Eingaben.
-- Envoy Dynamic Modules SDK: ABI-Kompatibilität und Sicherheitsbeschränkungen
-  für untrusted traffic müssen geprüft werden, bevor der native Filter in die
-  Produktion befördert wird.
+Private IPC, begrenzte Zustände und explizite native Lebenszeiten erhalten. Host-Pointer, Unwinding, Thread-Affinität und Teardown vor Freigabe prüfen. Die dokumentierte Vertrauensgrenze experimenteller Envoy-Module bleibt bestehen.
 
-## Test- und Evidence-Auswirkung
+## Test- und Nachweiswirkung
 
-- Jedes Profil benötigt: Build-Prüfung, Config-Load-Prüfung, Unit/Contract-
-  Tests, Host-Smoke-Test (Allow + Deny von außen), Audit-Treffer-Verifikation,
-  P1–P4-Phase-Evidence (wo das Profil diese Phasen ausführt) und
-  Differentialvergleich gegen die C-Referenz.
-- Sidecar- und gepatchte-native-Evidence werden pro Profil getrennt gehalten.
-- Kein Profil gilt als "ersetzt", bis sein Rust-Einstieg nachweislich in den
-  Host eingebunden ist und der alte C-Einstieg entfernt ist.
-- Envoy-nativer Filter: zusätzliche ABI-Kompatibilitäts- und Sicherheitsprüfung
-  erforderlich vor Produktionsfreigabe.
+Obige Abnahmedimensionen pro tatsächlicher Host-/Profil-/Artefaktkombination prüfen. Build-, Konfigurations-, Bibliotheks-, Protokoll- und Host-Nachweise trennen.
 
 ## Betroffene Dokumentation
 
-- `RUST_MIGRATION_PLAN.local.md` — pro-Profil-Ansatz und -Status vermerken.
-- `RUST_MIGRATION_PROGRESS.md` — pro-Profil Adapter, Runtime-Binding und
-  Host-Abnahme getrennt verfolgen.
-- Connector-Dokumentation unter `connectors/<host>/README.md` / `.de.md` — die
-  Rust-Integrationsmethode aktualisieren.
-- `docs/architecture.md` / `.de.md` — die per-Profil-Topologie-Tabelle
-  widerspiegeln.
-
----
-
-*Dieser ADR wurde angenommen und leitet die Implementierung der nativen
-Host-Bindings für alle Connector-Profile.*
+Zweisprachige Architektur-/Connector-Dokumentation, lokale Migration und [aktueller Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).

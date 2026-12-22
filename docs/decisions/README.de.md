@@ -79,18 +79,17 @@ YYYY-MM-DD
 <paths that must be updated>
 ~~~
 
-## Empfohlene erste ADRs
+## Vorhandene Records
 
-Dies sind nur Empfehlungen. Sie gelten nicht als angenommene Entscheidungen,
-bevor ihre eigenen ADR-Dateien geprüft und angenommen sind.
+Status `accepted` beschreibt die Entscheidung, keine vollständige Implementierung oder Runtime-Abnahme. Die jeweiligen Records nennen offene Nachweise. ADR-001/002 wurden nicht angelegt; neue IDs dürfen vorhandene Records nicht überschreiben.
 
-| Vorgeschlagene ID | Festzuhaltende Entscheidung | Warum sie dauerhaft sein sollte |
+| ID | Entscheidung | Implementierungsgrenze |
 | --- | --- | --- |
-| `ADR-001` | Parent-Produkt-Monorepo und unabhängiges Framework-Repository | Fixiert die Produkt-/Test-Ownership-Grenze. |
-| `ADR-002` | Host-neutraler `common/`-Vertrag | Verhindert Server-/Proxy-SDK-Kopplung in Shared Code. |
-| `ADR-003` | Geteilte P1--P4-Lifecycle-Semantik | Hält die beobachtbare Phasenbedeutung über Adapter hinweg konsistent. |
-| `ADR-004` | Connector-Selbstständigkeit für Build, Packaging und Installation | Definiert, was für ein host-spezifisches Produkt vorhanden sein muss. |
-| `ADR-005` | Parent-Produktvertragstests gegenüber wiederverwendbaren Framework-Tests | Macht künftige Testablage und Evidence-Ownership überprüfbar. |
+| [ADR-003](ADR-003-shared-p1-p4-lifecycle-semantics.de.md) | Gemeinsame P1–P4-Semantik | Eigenständige Profil-/Host-Abnahme bleibt erforderlich. |
+| [ADR-004](ADR-004-rpath-and-zeroize.de.md) | Finale SDK-Verlinkung und sichere Speicherlöschung | ELF-/Laufzeitprüfung pro Artefakt; keine Host-Abnahme daraus. |
+| [ADR-005](ADR-005-native-host-bindings.de.md) | Native Host- und getrennte Dienstprofile | Zieltopologie; native ABIs und vollständige Evaluierung offen. |
+| [ADR-006](ADR-006-rust-library-selection.de.md) | Bibliotheken für konkrete Anforderungen | Auswahlregel; vollständiger Kandidaten-/QA-Audit offen. |
+| [ADR-007](ADR-007-parallel-processing.de.md) | Geordnete Transaktionen und begrenzte Parallelität | Mehrkern-Worker und FFI-Nachweis offen. |
 
 ## Evidence-Grenze
 

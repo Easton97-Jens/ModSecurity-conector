@@ -1,4 +1,4 @@
-# ADR-006: Projektweite Rust-Bibliotheksauswahl für gemeinsame Funktionalitäten
+# ADR-006: Rust-Bibliotheken für konkrete Anforderungen
 
 **Sprache:** [English](ADR-006-rust-library-selection.md) | Deutsch
 
@@ -10,97 +10,110 @@ ADR-006
 
 accepted
 
-## Date
+## Datum
 
-2026-12-21
+2026-12-22
 
-## Context
+## Kontext
 
-Die Rust-Migration benötigt gemeinsame Rust-Bibliotheken für alle Connector-Profile. Eine projekteigene Evaluierung der folgenden Crate-Gruppen wurde durchgeführt:
+Angenommen ist die Auswahlregel; Kandidatenevaluierung und projektweite QA bleiben unvollständig.
 
-- **Runtime**: bytes, http, bitflags, num_enum, thiserror, scopeguard, smallvec, memchr
-- **Sicherheit**: zeroize, secrecy, subtle, getrandom, cap-std, tempfile, ipnet
-- **Transport**: rustix, socket2, tokio, tokio-util, hyper, hyper-util, http-body, http-body-util, httparse, tower, rustls
-- **FFI**: bindgen, cbindgen, libloading, static_assertions, trybuild
-- **Framework/Konfiguration**: serde, serde_json, toml, schemars, jsonschema, clap, tracing, tracing-subscriber, metrics, metrics-exporter-prometheus, arc-swap
-- **Qualitätssicherung**: cargo-audit, cargo-deny, cargo-geiger, cargo-nextest, cargo-llvm-cov, cargo-mutants, cargo-fuzz, proptest, arbitrary, insta, loom, criterion, testcontainers
+Die Migration benötigt sichere gemeinsame Runtime, native Host-Bindings,
+Transport und Verifikation. Eine Crate wird für einen tatsächlichen Aufrufer und
+geprüften Vertrag ausgewählt, nicht allein wegen ihrer Nennung im Katalog.
+Die Workspace-MS​​RV ist Rust 1.90.
 
-Der aktuelle `Cargo.lock` enthält bereits (direkt oder transitiv): bytes, http, bitflags, smallvec, memchr, zeroize, rustix, socket2, tokio, tokio-util, hyper, hyper-util, http-body, http-body-util, httparse, tower, tracing.
+Der bisherige ADR behauptete ungenutzte thiserror-/num_enum-Integrationen,
+verwarf Host-Bindings wegen einer nicht selbst erzeugten cdylib und behandelte
+transitive Abhängigkeiten als ausreichend für künftige direkte Imports. Diese
+Schlüsse belegten keine Eignung und werden hier ersetzt. Host-Entscheidungen
+gehören in ADR-005 und benötigen vor einem Ersatz frische Nachweise.
 
 ## Entscheidung
 
-Die folgenden Crates werden als direkte Workspace-Abhängigkeiten aufgenommen, da sie konkreten funktionalen Nutzen bieten und keine redundanten Abstraktionen einführen:
+Bestehende Abhängigkeiten für implementierte Aufrufer erhalten. Jede importierende
+Crate deklariert ihre direkte Abhängigkeit; ein Cargo.lock-Eintrag allein ist
+weder Annahme- noch Ablehnungsgrund. Ungenutzte Deklarationen entfernen.
+Drittanbieter erben nicht die Core-Einschränkung forbid(unsafe_code).
 
-| Crate | Version | Kategorie | Begründung |
-|---|---|---|---|
-| `thiserror` | 2 | Runtime | Strukturierte Bibliotheks-Fehler-Typen mit `#[source]`-Chains für alle Fehlerpfade (FFI-Return-Codes, Body-Limits, Audit-Ereignisse, Host-Aktionen). Ersetzt den aktuellen `String`-basierten Fehler-Rückgabewert in `modsecurity-core` und `modsecurity-rs`. |
-| `num-enum` | 0.7 | Runtime | Numerische Enum-Konvertierung (`From`/`TryFrom`) für C-kompatible Discriminanten bei Phasen P1–P4 (`Phase`), Entscheidungen (`DecisionKind`) und Fehlercodes (`ErrorCode`). Ersetzt manuelle `from_raw()` Implementierungen. |
+| Bibliothek / Mechanismus | Implementierter Bedarf und Entscheidung |
+| --- | --- |
+| zeroize 1.9.2 | Sichere Lösch-Wrapper löschen Companion-Handles, Zufallsbyte-Puffer, kanonische IDs und temporäre FFI-CString-Kopien bei Drop. modsecurity-rs deklariert es direkt mit std für CString. Beliebige Kopien, Engine-Allokationen und CPU-Register sind davon nicht erfasst. |
+| httparse 1.10.1 | Direkte Core-Abhängigkeit für geliehene HTTP-Autorisierungsheader. Bereits transitiv gelockt, kein weiteres aufgelöstes Paket. Strikter CRLF-Wrapper und eigene C-kompatible Request-Zeilenprüfung erhalten den Dienstvertrag. URI-/Host-/Versionsbytes bleiben unverändert. |
+| subtle 2.6.1, Default-Features deaktiviert | Neue direkte Core-Abhängigkeit für ConstantTimeEq über zwei validierte Companion-Handles fester Länge. Diese Feature-Auswahl hat keine transitiven Pakete. Kein Timing-Nachweis für gesamte Registry oder Transport. |
+| rustix / bestehendes os-Modul | Bestehende sichere Linux-OS-Schnittstelle einschließlich OS-Zufall für opake Handles. Keine zweite Zufallsquellenimplementierung. |
+| std-Besitz / Drop / Mutex / Atomics | Live-Transaktionsleases, begrenzte Registry-Metadaten, Cleanup und native Besitzerreservierung. Native Callbacks laufen außerhalb des Registry-Mutex. |
+| thiserror / num_enum | Ungenutzte Deklarationen entfernt. Typisierte Fehlercodes und Konvertierungen bleiben; keine Source-Chain-/Derive-Migration behauptet. Bei konkretem Nutzen erneut prüfen. |
+| bytes / http / Tokio / Hyper-Familie / tonic / envoy-types | Bestehende Dienst-Crates verwenden sie. Ihre Präsenz belegt keine Host-Abnahme oder vollständige Integration der gemeinsamen Runtime. |
 
-Die folgenden Security-Crates werden als empfohlene Ergänzungen bei konkretem Bedarf dokumentiert (nicht automatisch als direkte Dependency aufgenommen, da aktuell nicht im Code verwendet):
+Die versionierte [subtle-API](https://docs.rs/subtle/2.6.1/subtle/trait.ConstantTimeEq.html)
+definiert die Vergleichsoperation; der Handle-Typ erzwingt gleiche feste Längen.
+Die [zeroize-Dokumentation](https://docs.rs/zeroize/1.9.2/zeroize/) beschreibt
+Löschvertrag und Grenzen. Lokale Cache-Manifeste nennen BSD-3-Clause für subtle
+und Apache-2.0 OR MIT für zeroize; beide bauen mit MSRV 1.90. Ein erfolgreicher
+Build ersetzt keinen Advisory- oder Abhängigkeitsaudit.
 
-| Crate | Kategorie | Begründung (bei Bedarf) |
-|---|---|---|
-| `secrecy` | Sicherheit | `Secret<T>`-Wrapper verhindert, dass Geheimdaten (Passwörter, API-Keys, Regeln) in `Debug`-Ausgaben, Logs oder Panik-Meldungen landen. Baut auf `zeroize` auf. |
-| `subtle` | Sicherheit | Konstante-Zeit-Vergleiche (`ConstantTimeEq`, `Choice`) für timing-attack-resistente Vergleiche von Secrets und Regel-Identifikatoren. |
-| `getrandom` | Sicherheit | Einzige sinnvolle Abstraktion für kryptografisch sichere Zufallszahlen (Nonces, Token, Salts). |
-| `tempfile` | Sicherheit | Sichere temporäre Dateien/Verzeichnisse mit automatischer Aufräumung via `Drop`; vermeidet Symlink-/Race-Angriffe. |
-| `ipnet` | Sicherheit | IPv4/IPv6-Netzwerkadressen und CIDR-Blöcke für IP-Regeln, Whitelists/Blacklists, ModSecurity `SecRule` IP-Operatoren. |
-
-Alle übrigen Crates aus dem Evaluationskatalog werden **nicht** als Runtime-Dependency aufgenommen:
-
-| Kategorie | Crates | Begründung |
-|---|---|---|
-| Runtime | `bytes`, `http`, `bitflags`, `smallvec`, `memchr` | Bereits transitiv im Lockfile vorhanden; keine direkte Dependency nötig. |
-| Runtime | `scopeguard` | Rust `Drop` deckt RAII-Cleanup ab; Crate im Wartungsmodus. |
-| Transport | `rustls` | TLS wird vom Host bereitgestellt; kein Connector baut eigene TLS-Verbindungen auf. |
-| FFI | `bindgen`, `cbindgen`, `libloading`, `static_assertions`, `trybuild` | Manuelle FFI-Bindings in `modsecurity-rs` bevorzugt; Build-Zeit-Linking mit `rpath` reicht. |
-| Framework | `serde`, `serde_json`, `toml`, `schemars`, `jsonschema`, `clap`, `tracing-subscriber`, `metrics`, `metrics-exporter-prometheus`, `arc-swap` | Kein funktionaler Nutzen bei bestehendem Code (eigener JSONL-Writer, manuelles Config-Parsing, `log` für Logging, Audit-Events als Metriken, keine CLI, Config einmalig geladen). |
-| Apache | `apache-rs`, `apr`, `apr-sys`, `misc-conf` | Keine crate bietet ein natives Apache-Modul (cdylib). `apache-rs` vernachlässigt (letzte Aktivität 2024). `apr`/`apr-sys` aktiv aber rohe FFI-Bindings ohne cdylib. `misc-conf` vernachlässigt. |
-| HAProxy | `haproxy-brotli`, `haproxy-geoip2`, `mlua`, `ppp` | Kein zusätzlicher Nutzen gegenüber den bereits ausgewählten Crates (`proxy-header`, `spop`, `haproxy-api`, `haproxy-spoa-hub-plugin-api`). |
-| Traefik/Envoy | `http-wasm-guest`, `proxy-wasm`, `envoy-sdk` | Kein zwingender Bedarf. `http-wasm-guest` aktiv aber nicht erforderlich für aktuelle Architektur. |
-| Lighttpd/Infra | `bindgen`, `pingora-proxy`, `modsecurity`, `modsecurity-sys`, `libmodsecurity3-rs` | Kein Mehrwert gegenüber bestehenden Lösungen (`rustix` für POSIX, eigene FFI-Bindings in `modsecurity-rs`). |
-
-**QA-Crates für CI hinzufügen** (nur CI, keine Runtime-Abhängigkeit):
-- `cargo-audit`: Sicherheits-Scan von Abhängigkeiten (CI)
-- `cargo-deny`: Lizenz- und Sicherheits-Richtlinien (CI)
-- `cargo-geiger`: Unsicherer Code-Scan (CI)
-- `cargo-nextest`: Schnellerer Test-Runner (CI)
-- `cargo-llvm-cov`: Code-Coverage (CI)
-
-Nicht für CI aufgenommen: `cargo-mutants` (zu rechenintensiv bei bestehendem differentiellen Test), `cargo-fuzz` (benötigt Nightly, separater Job), `proptest` (neues Test-Paradigma ohne Bedarf), `arbitrary` (nur mit cargo-fuzz), `insta` (byte-genaue C-Referenz-Vergleiche existieren), `loom` (gezielte Concurrency-Tests optional), `criterion` (separater Benchmark-Job optional), `testcontainers` (Integrationstests mit echten Hosts werden manuell durchgeführt).
+Die [versionierte httparse-Header-API](https://docs.rs/httparse/1.10.1/httparse/fn.parse_headers.html)
+wird ohne ihren strengeren Request-Zeilenparser verwendet. MIT OR Apache-2.0
+ist lizenzkompatibel; der implementierte Pfad besteht Rust-1.90-Prüfungen und
+290 C-Parser-/Metadaten-Vergleichsfälle. Performance und vollständige
+Kandidatenevaluierung bleiben offen.
 
 ## Alternativen
 
-- **Alle geforderten Crates als Runtime-Dependency hinzufügen**: Abgelehnt. Würde redundante Abhängigkeiten, unnötige Abstraktionen und doppelte Implementierungen einführen.
-- **serde für JSON-Events**: Abgelehnt. Der eigene Writer garantiert byte-exakte C-Kompatibilität, die `serde_json` nicht bietet.
-- **Keine neuen Runtime-Abhängigkeiten**: Überarbeitet. `thiserror` und `num-enum` bieten konkreten Nutzen für strukturierte Fehlerbehandlung und numerische Enum-Konvertierung bei C-kompatiblen Discriminanten.
+Automatische Übernahme aller Kandidaten fügt Abhängigkeiten ohne Bedarfsnachweis hinzu. Pauschale Ablehnung anhand alter MSRV, transitiver Präsenz oder Artefakttyp ist ebenfalls unbelegt. Gegen einen konkreten Vertrag auswählen und verifizieren.
+
+## Offene Evaluierung
+
+Folgende Kandidaten gelten ohne konkrete Bewertung weder als verworfen noch angenommen:
+
+- Runtime: bitflags, scopeguard, smallvec, memchr, nom, winnow sowie weitere
+  bytes-/http-Nutzung; Sicherheit: secrecy, getrandom, tempfile, cap-std, ipnet.
+- Transport: socket2, tokio-util, http-body, http-body-util, tower,
+  rustls und weitere rustix-/Hyper-Nutzung. TLS-Eignung folgt dem tatsächlichen
+  Listener-/Peer-Vertrag, keiner pauschalen Zuständigkeit aller Hosts für TLS.
+- FFI: bindgen, cbindgen, libloading, static_assertions, trybuild. Generierte
+  Deklarationen sind zulässig; jede FFI benötigt ABI-, Pointer-, Unwind- und
+  Lebenszeitprüfung. Andere ModSecurity-Wrapper bleiben Vergleichsreferenzen;
+  Engine-Zugriffe erfolgen ausschließlich über modsecurity-rs.
+- Konfiguration/Framework: serde, serde_json, toml, schemars, jsonschema, clap,
+  tracing, tracing-subscriber, metrics und metrics-exporter-prometheus. Ein
+  manueller Writer/Parser ist nicht automatisch sicherer, schneller oder bytegleich.
+- Parallelität: Rayon, crossbeam/channel, parking_lot, dashmap, arc-swap und loom
+  benötigen die Besitz- und Messarbeit aus ADR-007.
+
+Pro Kandidat Version/Revision, Wartungsbeleg, Lizenz, MSRV, Abhängigkeitskosten,
+Advisories, benötigte Features und gemessene Ressourcenwirkung festhalten.
+Eine vollständige Evaluierung dieses Katalogs wird nicht behauptet.
+
+## Test- und Nachweiswirkung
+
+cargo-mutants 27.1.0 ist tasklokal installiert und prüft neuen Response-/Registry-Code.
+Ein fertiger Lauf muss erkannte, übersehene, nicht baubare und abgebrochene
+Mutationen zählen; Installation und saubere Baseline sind kein Mutations-PASS.
+
+cargo-audit 0.23.0 ist tasklokal installiert. Das aktuelle Lockfile besteht
+den Lauf mit Warnungen als Fehler und frisch abgerufener RustSec-Datenbank
+(keine bekannten Schwachstellen/Warnungen). Dies zertifiziert weder lokalen
+Code noch unveröffentlichte Fehler.
+
+cargo-deny, cargo-geiger, cargo-nextest, cargo-llvm-cov, cargo-fuzz,
+proptest, arbitrary, insta, loom, trybuild, criterion und testcontainers sind
+noch bedarfsgerecht zu bewerten/einzusetzen. Bestehende CI-Scanner bleiben aktiv.
+Dieser ADR behauptet weder unimplementierte CI-Jobs noch historische Testzahlen
+als aktuelle Validierung.
 
 ## Konsequenzen
 
-- Positiv: `thiserror` liefert typsichere Fehler mit Source-Chains; `num-enum` reduziert Boilerplate bei numerischen Enum-Konvertierungen. Beide passen zur `forbid(unsafe_code)`-Richtlinie.
-- Positiv: Bestehende Abhängigkeiten (tokio, hyper, rustix, zeroize, etc.) bleiben unverändert.
-- Negativ: Zwei neue Runtime-Abhängigkeiten (`thiserror`, `num-enum`) vergrößern die Supply-Chain-Angriffsfläche geringfügig; beide sind MIT/Apache-2.0 lizenziert und aktiv gewartet.
-- Negativ: QA-Crates müssen separat in die CI aufgenommen werden (kein Cargo.toml-Eintrag).
+Abhängigkeiten folgen konkreter Implementierung und expliziter Prüfung. Core
+bleibt sicheres Rust; externe Engine und notwendige Host-FFI sind eigene Grenzen.
+Zweisprachige Architektur-/Connector-Dokumentation und lokaler Fortschrittsstand
+müssen Implementierung, Build-, Runtime- und Host-Nachweise unterscheiden.
 
 ## Sicherheitsauswirkung
 
-- `thiserror` und `num-enum` bringen kein eigenes `unsafe` mit und passen zur `forbid(unsafe_code)`-Richtlinie der Connector-Crates.
-- Beide Crates sind MIT/Apache-2.0 lizenziert, kompatibel zur Workspace-Lizenz `Apache-2.0`.
-- OSV-Scan (bereits in CI) deckt vorhandene Abhängigkeiten ab; `cargo-audit` ergänzt dies in CI.
-
-## Test- und Evidence-Auswirkung
-
-- Alle 516 Tests bestehen mit bestehenden Abhängigkeiten.
-- Nach Hinzufügen von `thiserror` und `num-enum` muss `cargo build --locked --workspace --all-targets` und `cargo test --locked --workspace` erneut erfolgreich durchlaufen.
-- QA-Crates in CI liefern zusätzliche Sicherheits- und Qualitätssignale.
+Neue Abhängigkeiten benötigen Supply-Chain-/Lizenzprüfung. OS-Zufall, Vergleich fester Längen und Löschung dienen begrenzter Capability-Verarbeitung; sie zertifizieren nicht gesamten Transport oder native FFI.
 
 ## Betroffene Dokumentation
 
-- `RUST_MIGRATION_PLAN.local.md` — Bibliotheksauswahl dokumentiert.
-- `RUST_MIGRATION_PROGRESS.md` — Status aktualisiert.
-- `.github/workflows/` — QA-Crates in CI-Workflows einbinden.
-- `modsecurity-core/Cargo.toml` — `thiserror` und `num-enum` als direkte Dependencies hinzugefügt.
-
----
-
-*Die Bibliotheksauswahl ist dokumentiert und leitet die Implementierung aller Connector-Profile.*
+Zweisprachige Architektur-/Connector-Dokumentation, Migrationsfortschritt und [aktueller Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).

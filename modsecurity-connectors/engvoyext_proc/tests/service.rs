@@ -55,7 +55,7 @@ fn body_chunk(request_side: bool, bytes: &[u8], end_of_stream: bool) -> Processi
 
 fn sent(reply: Reply) -> ProcessingResponse {
     match reply {
-        Reply::Send(response) => response,
+        Reply::Send(response) => *response,
         other => panic!("expected a response, got {other:?}"),
     }
 }

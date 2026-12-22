@@ -1,4 +1,4 @@
-# ADR-004: rpath (R6) and zeroize for memory security
+# ADR-004: SDK runtime paths (R6) and secure memory clearing
 
 **Language:** English | [Deutsch](ADR-004-rpath-and-zeroize.de.md)
 
@@ -8,117 +8,80 @@ ADR-004
 
 ## Status
 
-accepted
+accepted; corrected against the implementation on 2026-12-22
 
 ## Date
 
-2026-12-21
+2026-12-22
 
 ## Context
 
-Two open decisions from the Rust migration plan (RUST_MIGRATION_PLAN.local.md)
-remained unresolved:
+The FFI requires libModSecurity 3.0.18 or newer. An installed library with the
+same SONAME can be older than the build SDK. Linking does not prove which
+library a final executable loads.
 
-1. **R6 (rpath for dependent binaries):** `modsecurity-rs/build.rs` records
-   `MODSECURITY_LIB_DIR` as a runtime search path (`-Wl,-rpath`) so connector
-   binaries load the libModSecurity they were linked against instead of an
-   older system copy (e.g. the system-installed 3.0.14). The open question was
-   whether dependent binaries (the connector binaries that link `modsecurity-rs`
-   and `modsecurity-core`) also need their own rpath, or whether the rpath set
-   by `modsecurity-rs`'s build script propagates to them.
-
-2. **zeroize for `memory.rs`:** `modsecurity-core/src/memory.rs` implements
-   `secure_zero` with `core::ptr::write_volatile` inside an `unsafe` block, to
-   prevent the compiler from eliding the zeroing of secrets. The open question
-   was whether to replace this with the `zeroize` crate, and whether that
-   conflicts with the "no `unsafe` in project-owned Rust" rule (Decision 7).
+The previous decision incorrectly stated that dependency `rustc-link-arg`
+directives propagate to final connector artifacts. It also contradicted the
+implementation of `memory.rs`, which already uses the safe `zeroize` API.
 
 ## Decision
 
-**R6:** The rpath set by `modsecurity-rs/build.rs` via
-`cargo:rustc-link-arg=-Wl,-rpath,{dir}` applies to the final binary/executable
-that links `modsecurity-rs` (directly or through `modsecurity-core`).
-Consequently:
-
-- Connector binaries (`engvoyext_proc`, `lighttpd_stock_sidecar`,
-  `haproxy_spop_request`, `traefik_engine_service`, …) inherit the rpath from
-  `modsecurity-rs` and do **not** need a separate rpath directive.
-- Crates that produce only libraries (Apache, NGINX, HAProxy, lighttpd native,
-  Traefik native middleware) do not link a final executable and therefore do
-  not need rpath at all.
-- The rpath points at `MODSECURITY_LIB_DIR` (the Framework-provisioned
-  libModSecurity SDK prefix `lib/`). No additional rpath entries are added for
-  dependent binaries.
-
-**zeroize:** `secure_zero` in `memory.rs` uses the [`zeroize`] crate
-(v1.9.2) instead of a hand-rolled `write_volatile` loop. The project-owned
-`unsafe` block has been removed; `zeroize::Zeroize::zeroize` is the standard
-safe Rust abstraction for secure memory zeroing and is implemented with
-`write_volatile` internally. `memory.rs` now compiles under `#![forbid(unsafe_code)]`
-without exceptions.
-
-Reasons:
-- The `zeroize` crate provides `Zeroize::zeroize` for `[u8]`, eliminating the
-  need for project-owned `unsafe` in `memory.rs`.
-- `zeroize` is audited and widely used for secret memory handling; it offers
-  the same security property as the previous `write_volatile` loop.
-- A compiler fence (`SeqCst`) is retained after the zeroing to prevent
-  reordering of later code before the zeroing stores.
+- `modsecurity-rs` declares `links = "modsecurity"` and exports the selected
+  SDK paths through `cargo::metadata=runtime_paths=...`. Explicit
+  `MODSECURITY_LIB_DIR` and pkg-config `-L` selections use the same paths for
+  linking and metadata. System-default discovery does not invent an SDK path.
+- `native-engine` forwards those paths through
+  `links = "msconnector_native_engine"`; its own test artifacts also receive
+  Linux runtime-path arguments.
+- Connector packages use
+  `modsecurity-connectors/build-support/native-link.rs`. It reads
+  `DEP_MSCONNECTOR_NATIVE_ENGINE_RUNTIME_PATHS`, or
+  `DEP_MODSECURITY_RUNTIME_PATHS` for direct FFI consumers, and emits each
+  final Linux artifact's link arguments. Executables, tests and `cdylib`
+  artifacts need this treatment; library dependencies do not guarantee it.
+- Verify final ELF `RUNPATH`/`RPATH`, `NEEDED`, loader resolution and actual
+  engine identity separately. `NativeOps` refuses loaded versions before
+  3.0.18. A runtime path neither qualifies a host ABI nor prevents loader
+  environment overrides.
+- `secure_zero(&mut [u8])` uses `zeroize::Zeroize` and the existing
+  `compiler_fence(Ordering::SeqCst)`. Response capabilities use `Zeroizing`
+  storage. Core enforces `#![forbid(unsafe_code)]`; its dependencies own their
+  separately maintained implementation boundaries.
 
 ## Alternatives
 
-- **Hand-rolled `write_volatile` loop:** Rejected. Requires project-owned
-  `unsafe`, which contradicts the goal of zero project-owned `unsafe` in
-  `modsecurity-core`.
-- **zeroize crate:** Accepted. Same `write_volatile` primitive internally, but
-  through a safe, audited public API.
-- **Remove `secure_zero` entirely:** Rejected. The C `msconnector_secure_zero`
-  exists to prevent secret leakage through compiler optimizations; removing it
-  would weaken the memory-sanitization contract of the ported code.
+Relying on dependency link arguments was rejected: new native Runtime tests
+initially loaded the older system library and the identity check refused it.
+Adding the missing final-artifact paths fixed that failure. A global
+`LD_LIBRARY_PATH` does not replace the artifact contract. Removing memory
+clearing or returning to hand-written volatile stores is unnecessary.
 
 ## Consequences
 
-- Positive: Connector binaries load the correct libModSecurity (3.0.18) from
-  the SDK prefix, not the older system copy. No redundant rpath entries.
-- Positive: `secure_zero` remains a single auditable `unsafe` function with
-  tests proving every byte is cleared.
-- Negative: `memory.rs` contains `unsafe` and is excluded from the
-  `#![forbid(unsafe_code)]` guarantee; this is documented as a deliberate,
-  bounded exception.
-- Negative: Dependent binaries must be built with the same `MODSECURITY_LIB_DIR`
-  value that `modsecurity-rs` used, otherwise the rpath points at a missing
-  directory.
+The selected SDK prefix must remain available at runtime. Packaging or
+relocation needs its own loader-path contract and verification. Linux results
+do not establish support on other platforms. External FFI/host modules retain
+their separately reviewed unsafe boundaries.
 
 ## Security impact
 
-- `secure_zero` prevents compiler elision of secret memory clearing, which is
-  a real risk for authentication tokens, rule IDs and audit data held in
-  `MemoryBudget`-tracked buffers.
-- The rpath guarantees the process loads the audited libModSecurity 3.0.18,
-  avoiding a silent downgrade to the system's 3.0.14 with different security
-  properties (e.g. phase-4 semantics, body-limit defaults).
-- Residual risk: if `MODSECURITY_LIB_DIR` is misconfigured, the build fails
-  loudly (version gate) rather than silently linking an older library.
+Version refusal and memory clearing remain active. Runtime paths explicitly
+bind final artifacts to the selected SDK directory under normal loader
+resolution. Compilation and this ADR do not certify every dependency, host
+integration or runtime behavior.
 
 ## Test and evidence impact
 
-- `memory.rs` tests (`secure_zero_clears_every_byte`, `free_saturates_at_zero`,
-  `alloc_never_overflows`) cover the zeroing and budget accounting.
-- The build test (`cargo build --workspace --all-targets --locked`) with
-  `MODSECURITY_LIB_DIR` set verifies the rpath is emitted and the binary links
-  against the SDK prefix.
-- No runtime evidence claim is made beyond the build/link layer.
+The local 2026-12-22 run checked the pinned SDK archive's SHA-256 and built
+libModSecurity 3.0.18. All five service binaries had the SDK `RUNPATH` and
+`NEEDED libmodsecurity.so.3`. Five new native Runtime cases passed after the
+test-artifact path was corrected: Allow and P1–P4 rule decisions, including
+finalization/cleanup. They also matched the retained C reference for the
+compared decisions, statuses, rule IDs and payload-free counters. These are
+library/runtime results, not native host acceptance.
 
 ## Affected documentation
 
-- `RUST_MIGRATION_PLAN.local.md` — record R6 as resolved (no separate rpath for
-  dependent binaries).
-- `RUST_MIGRATION_PROGRESS.md` — record zeroize as resolved (keep `unsafe`
-  `write_volatile`).
-- `modsecurity-core/src/memory.rs` — document the `unsafe` exception rationale.
-- `modsecurity-rs/build.rs` — document rpath propagation to dependent binaries.
-
----
-
-*Entscheidung wird im RUST_MIGRATION_PLAN.local.md und
-RUST_MIGRATION_PROGRESS.md als aufgelöst vermerkt.*
+The implementation owners are `modsecurity-rs/build.rs`, connector build
+scripts and `memory.rs`. The local migration plan/progress record retains
+exact commands, failures and scoped results.

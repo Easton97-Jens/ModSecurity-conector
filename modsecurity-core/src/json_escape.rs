@@ -135,13 +135,7 @@ fn valid_utf8_sequence_size(value: &[u8]) -> usize {
                 0
             }
         }
-        Some(0xf0..=0xf4) => {
-            if valid_utf8_four_byte_sequence(value) {
-                4
-            } else {
-                0
-            }
-        }
+        Some(0xf0..=0xf4) if valid_utf8_four_byte_sequence(value) => 4,
         _ => 0,
     }
 }

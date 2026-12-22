@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
+build = "../build-support/native-link.rs"
 
 [lib]
 crate-type = ["cdylib", "staticlib", "rlib"]
@@ -15,13 +16,15 @@ path = "src/bin/haproxy_spop_request.rs"
 required-features = ["native-engine"]
 
 [features]
-default = []
+default = ["native-engine"]
 native-engine = ["dep:modsecurity-connector-native-engine"]
+# Demonstration fixtures only. Never combine with native-engine.
+mock = ["dep:modsecurity-rs", "modsecurity-rs/mock"]
 
 [dependencies]
 modsecurity-connector-native-engine = { path = "../native-engine", optional = true }
 modsecurity-core = { path = "../../modsecurity-core" }
-modsecurity-rs = { path = "../../modsecurity-rs", features = ["mock"] }
+modsecurity-rs = { path = "../../modsecurity-rs", default-features = false, optional = true }
 
 [lints]
 workspace = true

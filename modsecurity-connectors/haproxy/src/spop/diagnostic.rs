@@ -514,21 +514,6 @@ fn origin_target<'a>(target: &'a str, host: Option<&str>) -> io::Result<&'a str>
     Ok(path)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn maps_ha_proxy_absolute_target_only_for_the_sampled_host() {
-        assert_eq!(
-            origin_target("https://proxy.test/probe?q=1", Some("PROXY.TEST")).unwrap(),
-            "/probe?q=1"
-        );
-        assert_eq!(origin_target("/probe?q=1", None).unwrap(), "/probe?q=1");
-        assert!(origin_target("https://proxy.test/probe", Some("different.test")).is_err());
-    }
-}
-
 fn push_key(out: &mut Vec<u8>, value: &[u8]) {
     push_varint(out, value.len() as u64);
     out.extend_from_slice(value);
@@ -579,4 +564,19 @@ fn ack_payload(decision: DiagnosticDecision) -> io::Result<Vec<u8>> {
         push_typed_string(&mut out, b"");
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maps_ha_proxy_absolute_target_only_for_the_sampled_host() {
+        assert_eq!(
+            origin_target("https://proxy.test/probe?q=1", Some("PROXY.TEST")).unwrap(),
+            "/probe?q=1"
+        );
+        assert_eq!(origin_target("/probe?q=1", None).unwrap(), "/probe?q=1");
+        assert!(origin_target("https://proxy.test/probe", Some("different.test")).is_err());
+    }
 }

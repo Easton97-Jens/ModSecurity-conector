@@ -161,9 +161,9 @@ impl<'a> Session<'a> {
         let id = resolved.value_str().ok_or(ResultCode::Protocol)?;
         let request = Request {
             method: Some(input.method),
-            uri: Some(input.uri),
-            http_version: Some(input.http_version),
-            hostname: (!input.hostname.is_empty()).then_some(input.hostname),
+            uri: Some(input.uri.as_bytes()),
+            http_version: Some(input.http_version.as_bytes()),
+            hostname: (!input.hostname.is_empty()).then_some(input.hostname.as_bytes()),
             client: endpoint(input.client_address, input.client_port, false)?,
             server: endpoint(input.server_address, input.server_port, true)?,
             headers: &input.headers,
@@ -204,7 +204,7 @@ impl<'a> Session<'a> {
         let input = payload::parse_response_headers(data).map_err(|_| ResultCode::State)?;
         let response = Response {
             status: input.status.into(),
-            http_version: Some(input.http_version),
+            http_version: Some(input.http_version.as_bytes()),
             headers: &input.headers,
             body: Default::default(),
         };

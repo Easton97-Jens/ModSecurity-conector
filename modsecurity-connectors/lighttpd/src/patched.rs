@@ -15,11 +15,11 @@ pub struct RequestHead<'a> {
     /// Value of `http_method_buf(request->http_method)`.
     pub method: &'a str,
     /// Request target as supplied by lighttpd.
-    pub target: Option<&'a str>,
+    pub target: Option<&'a [u8]>,
     /// Value of `http_version_buf(request->http_version)`.
     pub http_version: &'a str,
     /// Request authority from `request_st.http_host`.
-    pub http_host: Option<&'a str>,
+    pub http_host: Option<&'a [u8]>,
     /// Client address supplied by lighttpd.
     pub client_address: Option<&'a str>,
     /// Client port if the native address is available.
@@ -43,7 +43,7 @@ pub fn map_request_head<'a>(
     let source = Request {
         method: Some(head.method),
         uri: head.target,
-        http_version: Some(head.http_version),
+        http_version: Some(head.http_version.as_bytes()),
         hostname: head.http_host,
         client: Endpoint {
             address: head.client_address,
@@ -73,9 +73,9 @@ mod tests {
         }];
         let head = RequestHead {
             method: "POST",
-            target: Some("/a%2Fb?x=1"),
+            target: Some(b"/a%2Fb?x=1"),
             http_version: "HTTP/1.1",
-            http_host: Some("example.test"),
+            http_host: Some(b"example.test"),
             client_address: Some("192.0.2.1"),
             client_port: None,
             server_name: Some("listener.test"),
@@ -88,7 +88,7 @@ mod tests {
         };
         let mapped = map_request_head(head, &contract).unwrap();
         assert_eq!(mapped.uri, head.target);
-        assert_eq!(mapped.hostname, Some("example.test"));
+        assert_eq!(mapped.hostname, Some(b"example.test".as_slice()));
         assert_eq!(mapped.server.address, Some("listener.test"));
         assert_eq!(mapped.server.port, 443);
         assert_eq!(mapped.client.port, 0);

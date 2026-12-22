@@ -6,8 +6,10 @@
 //! reused here, not duplicated.
 //!
 //! Mapping decisions:
-//! - C's nullable `const char *` fields map to `Option<&str>` (`None` is C
-//!   `NULL`).
+//! - Nullable method/endpoint strings map to `Option<&str>`. URI, HTTP
+//!   version and hostname map to `Option<&[u8]>`: the C API accepts raw
+//!   non-UTF-8 metadata and an adapter must not normalize or replace it.
+//!   `None` represents C `NULL` in both cases.
 //! - C's `headers` pointer plus `header_count` maps to a slice. A slice is
 //!   never NULL, so the C state "`header_count > 0` with `headers == NULL`"
 //!   has no counterpart; an adapter that converts a C request in that state
@@ -85,12 +87,12 @@ pub struct Endpoint<'a> {
 pub struct Request<'a> {
     /// C `method`.
     pub method: Option<&'a str>,
-    /// C `uri`.
-    pub uri: Option<&'a str>,
-    /// C `http_version`.
-    pub http_version: Option<&'a str>,
-    /// C `hostname`.
-    pub hostname: Option<&'a str>,
+    /// C `uri`, without a UTF-8 restriction or a terminating NUL.
+    pub uri: Option<&'a [u8]>,
+    /// C `http_version`, without a UTF-8 restriction or a terminating NUL.
+    pub http_version: Option<&'a [u8]>,
+    /// C `hostname`, without a UTF-8 restriction or a terminating NUL.
+    pub hostname: Option<&'a [u8]>,
     /// C `client`.
     pub client: Endpoint<'a>,
     /// C `server`.
@@ -139,7 +141,12 @@ impl Default for Request<'_> {
 /// which C reads as `""`. A NUL after the first byte changes nothing, as in
 /// C, which only inspects `value[0]`.
 pub(crate) fn missing_string(value: Option<&str>) -> bool {
-    value.is_none_or(|value| value.as_bytes().first().is_none_or(|&byte| byte == 0))
+    missing_bytes(value.map(str::as_bytes))
+}
+
+/// Byte-valued equivalent of `missing_string`, without interpreting UTF-8.
+pub(crate) fn missing_bytes(value: Option<&[u8]>) -> bool {
+    value.is_none_or(|value| value.first().is_none_or(|&byte| byte == 0))
 }
 
 #[cfg(test)]

@@ -42,6 +42,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use zeroize::Zeroize;
 
 use crate::decision::{self, Decision};
 use crate::decision_action::DecisionAction;
@@ -515,6 +516,19 @@ fn copy_text(out: &mut String, size: usize, value: Option<&str>, required: bool)
     true
 }
 
+/// Byte-valued equivalent of copy_text for an unmodified native URI.
+fn copy_uri(out: &mut Vec<u8>, size: usize, value: Option<&[u8]>) -> bool {
+    let Some(value) = value.filter(|value| !value.is_empty() && !value.contains(&0)) else {
+        return false;
+    };
+    out.zeroize();
+    if value.len() >= size {
+        return false;
+    }
+    out.extend_from_slice(value);
+    true
+}
+
 /// `phase_index`: the P1..P4 position of `phase`.
 const fn phase_index(phase: Phase) -> Option<usize> {
     match phase {
@@ -670,8 +684,8 @@ pub struct Contract {
     pub host_id: String,
     /// Request method.
     pub request_method: String,
-    /// Request URI.
-    pub request_uri: String,
+    /// Request URI as unmodified bytes, with no UTF-8 restriction.
+    pub request_uri: Vec<u8>,
     /// Request content type (may be empty).
     pub request_content_type: String,
     /// Request header count.
@@ -742,7 +756,7 @@ impl Default for Contract {
             connector_id: String::new(),
             host_id: String::new(),
             request_method: String::new(),
-            request_uri: String::new(),
+            request_uri: Vec::new(),
             request_content_type: String::new(),
             request_header_count: 0,
             request_header_bytes: 0,
@@ -973,6 +987,25 @@ impl Contract {
         header_count: usize,
         header_bytes: usize,
     ) -> Transition {
+        self.record_request_metadata_bytes(
+            method,
+            uri.map(str::as_bytes),
+            content_type,
+            header_count,
+            header_bytes,
+        )
+    }
+
+    /// Byte-preserving request metadata, with the same order, bounds, partial
+    /// writes and lifecycle checks as [`Self::record_request_metadata`].
+    pub fn record_request_metadata_bytes(
+        &mut self,
+        method: Option<&str>,
+        uri: Option<&[u8]>,
+        content_type: Option<&str>,
+        header_count: usize,
+        header_bytes: usize,
+    ) -> Transition {
         if !self.is_initialized() {
             return Transition::Invalid;
         }
@@ -980,7 +1013,7 @@ impl Contract {
         if !self.is_mutable()
             || over_limit
             || !copy_text(&mut self.request_method, METHOD_SIZE, method, true)
-            || !copy_text(&mut self.request_uri, URI_SIZE, uri, true)
+            || !copy_uri(&mut self.request_uri, URI_SIZE, uri)
             || !copy_text(
                 &mut self.request_content_type,
                 CONTENT_TYPE_SIZE,
@@ -1514,16 +1547,25 @@ fn copy_canonical_transaction_id(out: &mut String, value: Option<&str>) -> bool 
 /// `make_canonical_transaction_id`: `txc-<now_ms>-<sequence>`, both as 16
 /// hex digits; fails (clearing `out`) once the sequence is exhausted.
 fn make_canonical_transaction_id(out: &mut String, now_ms: u64) -> bool {
-    match CANONICAL_SEQUENCE.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |sequence| {
-        sequence.checked_add(1)
-    }) {
-        Ok(sequence) => {
-            *out = format!("txc-{now_ms:016x}-{sequence:016x}");
-            true
-        }
-        Err(_) => {
+    // compare_exchange_weak works on both the MSRV and newer toolchains where
+    // fetch_update has been renamed; keep overflow rejection and uniqueness.
+    let mut sequence = CANONICAL_SEQUENCE.load(Ordering::Relaxed);
+    loop {
+        let Some(next) = sequence.checked_add(1) else {
             out.clear();
-            false
+            return false;
+        };
+        match CANONICAL_SEQUENCE.compare_exchange_weak(
+            sequence,
+            next,
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        ) {
+            Ok(_) => {
+                *out = format!("txc-{now_ms:016x}-{sequence:016x}");
+                return true;
+            }
+            Err(current) => sequence = current,
         }
     }
 }
@@ -2097,9 +2139,9 @@ mod tests {
         assert_eq!(
             (
                 contract.request_method.as_str(),
-                contract.request_uri.as_str()
+                contract.request_uri.as_slice()
             ),
-            ("POST", "")
+            ("POST", b"".as_slice())
         );
         assert!(!contract.is_terminal());
         assert_eq!(
@@ -2145,7 +2187,7 @@ mod tests {
             Transition::AfterTerminal
         );
 
-        for rule_id in [None, Some(""), Some("\0x"), Some("94\01")] {
+        for rule_id in [None, Some(""), Some("\0x"), Some("94\x001")] {
             let mut contract = admitted(None, Mode::Safe);
             assert_eq!(contract.begin_phase(PHASE_P1, 1), Transition::Ok);
             assert_eq!(
@@ -2319,7 +2361,7 @@ mod tests {
             contract.record_request_metadata(Some("GET"), Some("/a\0b"), None, 0, 0),
             Transition::Invalid
         );
-        assert_eq!(contract.request_uri, "");
+        assert!(contract.request_uri.is_empty());
         let mut contract = Contract::default();
         assert_eq!(
             contract.init(None, Some("t"), Some("a\0b"), None, Mode::Safe, 1),

@@ -34,7 +34,7 @@
 //! The C `"missing headers"` error (`headers == NULL` with `header_count >
 //! 0`) cannot occur: the headers are a slice (see [`crate::request`]).
 
-use crate::request::{missing_string, Request};
+use crate::request::{missing_bytes, missing_string, Request};
 
 const MISSING_CONTRACT: &str = "missing contract";
 const INVALID_REQUIREMENT: &str = "invalid requirement";
@@ -249,13 +249,13 @@ pub fn validate_output_raw(
     if required(contract.method) && missing_string(request.method) {
         return Err(MISSING_METHOD);
     }
-    if required(contract.uri) && missing_string(request.uri) {
+    if required(contract.uri) && missing_bytes(request.uri) {
         return Err(MISSING_URI);
     }
-    if required(contract.http_version) && missing_string(request.http_version) {
+    if required(contract.http_version) && missing_bytes(request.http_version) {
         return Err(MISSING_HTTP_VERSION);
     }
-    if required(contract.hostname) && missing_string(request.hostname) {
+    if required(contract.hostname) && missing_bytes(request.hostname) {
         return Err(MISSING_HOSTNAME);
     }
     if required(contract.client_endpoint) && missing_string(request.client.address) {
@@ -292,9 +292,9 @@ mod tests {
     fn full_request<'a>(headers: &'a [Header<'a>]) -> Request<'a> {
         Request {
             method: Some("POST"),
-            uri: Some("/submit"),
-            http_version: Some("1.1"),
-            hostname: Some("example.test"),
+            uri: Some(b"/submit"),
+            http_version: Some(b"1.1"),
+            hostname: Some(b"example.test"),
             client: Endpoint {
                 address: Some("192.0.2.1"),
                 port: 40000,
@@ -417,11 +417,15 @@ mod tests {
             hostname: MapperRequirement::Required,
             ..contract
         };
-        let cases: [(fn(&mut Request<'static>, Option<&'static str>), &str); 6] = [
+        type Setter = fn(&mut Request<'static>, Option<&'static str>);
+        let cases: [(Setter, &str); 6] = [
             (|r, v| r.method = v, "missing method"),
-            (|r, v| r.uri = v, "missing uri"),
-            (|r, v| r.http_version = v, "missing http_version"),
-            (|r, v| r.hostname = v, "missing hostname"),
+            (|r, v| r.uri = v.map(str::as_bytes), "missing uri"),
+            (
+                |r, v| r.http_version = v.map(str::as_bytes),
+                "missing http_version",
+            ),
+            (|r, v| r.hostname = v.map(str::as_bytes), "missing hostname"),
             (|r, v| r.client.address = v, "missing client endpoint"),
             (|r, v| r.server.address = v, "missing server endpoint"),
         ];
@@ -457,7 +461,7 @@ mod tests {
         );
         let bare = Request {
             method: Some("GET"),
-            uri: Some("/"),
+            uri: Some(b"/"),
             ..Request::new()
         };
         assert_eq!(validate_output(Some(&lenient), Some(&bare)), Ok(()));

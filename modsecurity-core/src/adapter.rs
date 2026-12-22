@@ -204,7 +204,8 @@ mod tests {
 
     #[test]
     fn each_phase_maps_to_its_callback() {
-        let setters: [(Phase, fn(&mut Adapter<State>)); 6] = [
+        type Setter = fn(&mut Adapter<State>);
+        let setters: [(Phase, Setter); 6] = [
             (Phase::Connection, |a| a.process_connection = Some(phase)),
             (Phase::RequestHeaders, |a| {
                 a.process_request_headers = Some(phase)

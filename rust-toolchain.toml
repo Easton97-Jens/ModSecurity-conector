@@ -1,5 +1,5 @@
 [toolchain]
 # Minimum supported Rust version of the workspace (see `rust-version` in the
 # root Cargo.toml). Applies where rustup is installed.
-channel = "1.88"
+channel = "1.90"
 components = ["rustc", "cargo", "clippy", "rustfmt"]

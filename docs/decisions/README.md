@@ -73,18 +73,17 @@ YYYY-MM-DD
 <paths that must be updated>
 ~~~
 
-## Candidate first ADRs
+## Existing records
 
-These are recommendations only. Do not treat them as accepted decisions until
-their own ADR files are reviewed and accepted.
+Status `accepted` records a decision, not a complete implementation or Runtime acceptance. Each record identifies remaining evidence. ADR-001/002 have not been created; new IDs must not overwrite existing records.
 
-| Suggested ID | Decision to capture | Why it should be durable |
+| ID | Decision | Implementation boundary |
 | --- | --- | --- |
-| `ADR-001` | Parent product monorepo and independent Framework repository | Fixes the product/test ownership boundary. |
-| `ADR-002` | Host-neutral `common/` contract | Prevents server/proxy SDK coupling in shared code. |
-| `ADR-003` | Shared P1--P4 lifecycle semantics | Keeps observable phase meaning consistent across adapters. |
-| `ADR-004` | Connector self-sufficiency for build, packaging, and installation | Defines what must exist for a host-specific product. |
-| `ADR-005` | Parent product-contract tests versus reusable Framework tests | Makes future test placement and evidence ownership reviewable. |
+| [ADR-003](ADR-003-shared-p1-p4-lifecycle-semantics.md) | Shared P1–P4 semantics | Independent profile/host acceptance remains required. |
+| [ADR-004](ADR-004-rpath-and-zeroize.md) | Final SDK linking and secure erasure | Inspect each final ELF/runtime artifact; no inferred host acceptance. |
+| [ADR-005](ADR-005-native-host-bindings.md) | Native host and distinct service profiles | Target topology; native ABIs and full evaluation remain open. |
+| [ADR-006](ADR-006-rust-library-selection.md) | Libraries selected for actual requirements | Selection rule; complete candidate/QA audit remains open. |
+| [ADR-007](ADR-007-parallel-processing.md) | Ordered transactions and bounded parallelism | Multi-core workers and FFI evidence remain open. |
 
 ## Evidence boundary
 

@@ -11,6 +11,7 @@
 //! (`LoadedEngine` / `NativeOps`), which calls libModSecurity via `modsecurity-rs`.
 
 pub mod htx;
+#[cfg(feature = "mock")]
 pub mod poc;
 pub mod spop;
 

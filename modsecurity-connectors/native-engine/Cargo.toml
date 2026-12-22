@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
+links = "msconnector_native_engine"
 
 [dependencies]
 log.workspace = true

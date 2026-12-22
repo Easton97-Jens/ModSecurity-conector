@@ -1,4 +1,4 @@
-# ADR-007: Projektweite Architektur für sichere Parallelverarbeitung
+# ADR-007: Geordnete Transaktionen und begrenzte Parallelverarbeitung
 
 **Sprache:** [English](ADR-007-parallel-processing.md) | Deutsch
 
@@ -12,153 +12,92 @@ accepted
 
 ## Date
 
-2026-12-21
+2026-12-22
 
 ## Context
 
-Die Rust-Migration benötigt eine Architektur für sichere Parallelverarbeitung
-über mehrere CPU-Kerne, die die folgenden Anforderungen erfüllt:
+Unabhängige Transaktionen sollen mehrere CPU-Kerne nutzen, während P1–P5 je
+Transaktion strikt geordnet bleiben. Native Host-Event-Loops und Worker-Modelle
+bleiben maßgeblich. Externe Dienste benötigen begrenzte Zulassung, Warteschlangen,
+Worker, Speicher und Lebenszeiten.
 
-1. Mehrere unabhängige ModSecurity-Transaktionen sollen sicher parallel
-   verarbeitet werden.
-2. Die Reihenfolge der ModSecurity-Phasen P1 bis P5 innerhalb einer einzelnen
-   Transaktion bleibt erhalten.
-3. Die vorhandenen Worker- und Thread-Modelle der nativen Apache-, NGINX-,
-   HAProxy-, Envoy- und lighttpd-Module werden verwendet.
-4. Für externe Rust-Dienste werden begrenzte Engine-Worker-Pools und
-   asynchrone Netzwerkverarbeitung implementiert.
-5. Der prozessweite RwLock in modsecurity-rs wird auf unnötige Serialisierung
-   und Lock-Contention geprüft; notwendige Sicherheitsmechanismen bleiben
-   erhalten.
-6. Keine unbeschränkten Thread-Pools oder Warteschlangen; Worker-Anzahl und
-   Ressourcenlimits sind konfigurierbar.
-7. Keine ungeprüfte Implementierung von unsafe Send oder unsafe Sync für
-   native Engine- und Host-Handles.
+Der frühere Text vermischte ein SharedEngine-Zielmodell mit implementierten
+Send/Sync-Garantien und beschrieb den RwLock als Serialisierung aller Aufrufe.
+Er behauptete einen noch nicht implementierten konfigurierbaren Worker-Pool und
+verwarf Rayon anhand einer unbelegten Aussage zur CPU-Last der Regelauswertung.
 
-Der aktuelle Stand (RUST_MIGRATION_PLAN.local.md, Dokumentation vom
-2026-12-18) sieht bereits vor:
+## Aktuelle Implementierung
 
-- Ein `SharedEngine` (Engine + eingefrorener RuleSet) als `Send + Sync`
-- `Transaction` als `Send`, nicht `Sync` (eine Transaktion pro Stream, nie
-  gleichzeitig benutzt)
-- Ein prozessweiter RwLock in modsecurity-rs, der alle Engine-Aufrufe
-  serialisiert
-- libModSecurity v3.0.18 unterstützt das Muster „eine Engine + ein RuleSet,
-  geteilt von mehreren Threads, jeder Thread erzeugt eigene Transaktionen“
+- Engine, RuleSet und Transaction in `modsecurity-rs` sind `!Send`/`!Sync`.
+  Anlegen, Ändern und Cleanup von Engine/Regeln nehmen die prozessweite Schreibsperre;
+  Transaktionsaufrufe nehmen die Lesesperre. Diese serialisiert unabhängige
+  Transaktionsaufrufe nicht grundsätzlich.
+- Aktuelle externe Dienste halten native Handles auf einem Besitzerthread.
+  Tokio übernimmt asynchrone Netzwerkverarbeitung; das liefert allein keine
+  parallele native Engine-Auswertung auf mehreren CPU-Kernen.
+- Die native Anbindung hält eine Prozessbesitz-Reservierung bis zum Ende des
+  nativen Engine-Cleanup. Dies ist von der Transaktionssynchronisierung getrennt
+  und zertifiziert keine fremde direkte Nutzung der unteren FFI.
+- `LoadedEngine` enthält weiterhin bestehende Unsafe-Send/Sync-Zusicherungen.
+  Das Upstream-Beispiel genügt nicht als vollständiger Sicherheitsnachweis;
+  API und Lebenszeiten brauchen einen getrennten Review. Die Zusicherungen
+  gelten nicht als abgenommener Nachweis.
+- Core-Runtime-Methoden verlangen exklusiven veränderlichen Transaktionszugriff
+  und prüfen Phasenübergänge. Companion-Sitzungen besitzen lebende Transaktionen.
+  Registry-Sperren schützen Zulassungs-/Besitzmetadaten; native Callbacks und
+  Cleanup laufen außerhalb. Pending und aktive Reservierungen teilen ein
+  begrenztes Gesamtbudget.
 
 ## Entscheidung
 
-### Threading-Modell
+RwLock und expliziten Besitz erhalten. Schutz nicht für höheren Durchsatz
+entfernen. Vor dem Teilen von Engine-Zustand zwischen Worker-Threads ist eine
+geprüfte FFI-Abstraktion mit eingefrorenen Regeln, eindeutigen Lebenszeit-/Teardown-
+Garantien und ohne ungeprüfte Send/Sync-Zusicherungen erforderlich. Jede Transaktion
+behält einen Besitzer und sequenzielle Phasen. Tokio nicht in native Host-Module
+erzwingen.
 
-Das Projekt verwendet **keine** der evaluierten Crates (rayon, crossbeam,
-crossbeam-channel, parking_lot, dashmap, arc-swap) als neue
-Runtime-Abhängigkeit. Stattdessen:
+Für externe Dienste einen konfigurierbaren begrenzten Engine-Worker-Pool,
+begrenzte Warteschlangen, Backpressure, Überlastverweigerung und deterministischen
+Abbruch, Drain und Shutdown implementieren. Standards aus CPU-/Speicherangebot
+und Messungen ableiten; diese ADR bewirbt keine unimplementierte Umgebungsoption.
 
-- **tokio** (bereits vorhanden) für asynchrone Netzwerkverarbeitung in
-  externen Diensten (Envoy ext_proc/ext_authz, Traefik forwardAuth,
-  lighttpd stock sidecar).
-- **std::thread** (keine externe Crate) für begrenzte Engine-Worker-Pools,
-  wobei die Worker-Anzahl über Umgebungsvariablen konfigurierbar ist.
-- **std::sync::Mutex** / **std::sync::RwLock** (kein parking_lot, kein
-  dashmap) für Synchronisation, da die Contention durch den prozessweiten
-  RwLock in modsecurity-rs ohnehin dominiert wird.
-
-### Send/Sync-Garantien
-
-- `Engine`, `RuleSet` und `Transaction` in modsecurity-rs bleiben `!Send` /
-  `!Sync` (kein `unsafe Send` / `unsafe Sync`).
-- Ein `SharedEngine`-Wrapper (Engine + eingefrorener RuleSet) wird als
-  `Send + Sync` implementiert, mit dokumentierter Begründung:
-  - libModSecurity v3.0.18 unterstützt das Teilen einer Engine über mehrere
-    Threads (Upstream-Beispiel `examples/multithread`).
-  - `@pm`-Operatorzustand ist pro-Auswertung, Suchbaum wird nur gelesen.
-  - Prozessweite Zustände (Rule-Parser, Shared-Files-Map, msc_cleanup)
-    werden durch den prozessweiten RwLock in modsecurity-rs serialisiert.
-- `Transaction` ist `Send`, nicht `Sync`: eine Transaktion pro Stream,
-  nie gleichzeitig benutzt.
-
-### Transaktionsverarbeitung
-
-- Jede Connector-Instanz (Apache Worker, NGINX Worker, HAProxy Prozess,
-  Envoy Worker, lighttpd Prozess) hat genau **eine** Engine pro Prozess.
-- Transaktionen werden pro Request/Connection erstellt und nach Finish/Cleanup
-  freigegeben.
-- Die Phasen P1–P5 werden strikt sequenziell innerhalb einer Transaktion
-  verarbeitet (zustandsbasierte Zustandsmaschine in
-  `modsecurity-core::runtime::connector_runtime`).
-- Parallele Verarbeitung erfolgt auf Transaktions-Ebene, nicht auf
-  Phasen-Ebene: mehrere Transaktionen können parallel in verschiedenen
-  Phasen sein, solange jede einzelne Transaktion die Phasenordnung einhält.
-
-### Worker-Pools und Ressourcenlimits
-
-- Für externe Rust-Dienste (Envoy, Traefik, lighttpd stock) wird ein
-  begrenzter Worker-Pool mit konfigurierbarer Größe (Umgebungsvariable,
-  Default: Anzahl CPU-Kerne, Maximum 64) verwendet.
-- Keine unbeschränkten Warteschlangen; Backpressure wird über
-  tokio-Semaphore (bereits in `engvoyext_proc/src/server.rs` implementiert)
-  realisiert.
-- Timeout und Cancellation über tokio::signal / tokio::time.
-
-### Begutachtete Crates
-
-| Crate | Entscheidung | Begründung |
-|---|---|---|
-| tokio | bereits vorhanden | Asynchrone Netzwerkverarbeitung für externe Dienste |
-| rayon | nicht benötigt | CPU-bound Parallelisierung nicht erforderlich (Engine ist I/O- und Regel-Limitiert) |
-| crossbeam | nicht benötigt | std::sync::Mutex/RwLock ausreichend |
-| crossbeam-channel | nicht benötigt | tokio-mpsc für async Kanäle |
-| parking_lot | nicht benötigt | std::sync::Mutex ausreichend, Contention durch RwLock dominiert |
-| dashmap | nicht benötigt | Keine hochkonkurrenten Maps benötigt |
-| arc-swap | nicht benötigt | Konfiguration wird einmal geladen |
-| loom | für CI | Concurrency-Testing in CI (keine Runtime-Abhängigkeit) |
+Tokio für geeignete asynchrone I/O verwenden. Rayon einsetzen, wenn ein konkreter
+unabhängiger CPU-Schritt davon profitiert. crossbeam, parking_lot, dashmap,
+arc-swap und weitere Synchronisationsbibliotheken benötigen einen konkreten
+Bedarf und Messungen. Eine dominierende Sperre ist bisher nicht nachgewiesen.
 
 ## Alternativen
 
-- **rayon für CPU-bound Parallelisierung**: Abgelehnt. Die Engine ist nicht
-  CPU-bound (Regel-Evaluierung, Body-Inspektion), sondern I/O- und
-  Regel-Limitiert. rayon würde unnötige Komplexität einführen.
-- **parking_lot/dashmap**: Abgelehnt. std::sync::Mutex/RwLock sind
-  ausreichend; die Contention wird durch den prozessweiten RwLock in
-  modsecurity-rs dominiert, nicht durch interne Maps.
-- **arc-swap für Konfiguration**: Abgelehnt. Konfiguration wird einmal beim
-  Start geladen und nie zur Laufzeit geändert.
+Unbegrenzte Task-/Thread-Erzeugung, parallele Phasen derselben Transaktion,
+geleakte `'static`-Engines, entfernte Synchronisation und ungeprüfte Thread-Traits
+werden verworfen. Eine neue Abhängigkeit oder Pool-Dokumentation implementiert
+keinen Worker-Pool.
 
 ## Konsequenzen
 
-- Positiv: Keine neuen Runtime-Abhängigkeiten für Parallelisierung.
-- Positiv: Bestehendes threading-Modell (tokio + std::thread) bleibt erhalten.
-- Positiv: Phasenordnung P1–P5 pro Transaktion ist durch Zustandsmaschine
-  garantiert.
-- Positiv: Keine unsicheren unsafe Send/Sync-Implementierungen.
-- Negativ: Die Engine-Parallelisierung ist durch den prozessweiten RwLock
-  in modsecurity-rs serialisiert; dies ist jedoch notwendig für
-  libModSecuritys prozessweiten Zustand.
+Der aktuelle Code erfüllt die projektweite Mehrkernarchitektur noch nicht
+vollständig. Native MPM-/Worker-Kompatibilität, Audit-Verhalten, Collections,
+Body-Parser, Reload-Generationen und Teardown unter Last bleiben zu prüfen.
 
 ## Sicherheitsauswirkung
 
-- Der prozessweite RwLock verhindert Race Conditions bei paralleler
-  Engine-Nutzung.
-- Eine Engine pro Prozess verhindert Zustandsleckage zwischen Connectoren.
-- Keine unsicheren Thread-Handles durch `unsafe Send`/`Sync`.
+Eine verwaltete native Engine über alle abhängigen Regeln/Transaktionen erhalten.
+Ablauf, Abbruch und Besitzfreigabe dürfen nicht mit aktiven Callbacks konkurrieren.
+Unbekannte Capability oder erschöpfte Kapazität dürfen kein Allow werden.
+Payloadfreie Diagnosen und beobachtete Host-Ergebnisse bleiben von Regelabsichten
+getrennt.
 
 ## Test- und Evidence-Auswirkung
 
-- Concurrency-Tests mit `loom` in CI (keine Runtime-Abhängigkeit).
-- Benchmarks mit 1, 2, 4, 8, 16 Workern (soweit Hardware erlaubt).
-- Messung: Requests pro Sekunde, CPU-Auslastung, RAM-Verbrauch, Latenz
-  p50/p95/p99, Lock-Wartezeiten, Überlastverhalten.
-- Differentialtests gegen C-Referenz bleiben unverändert.
+Aktuelle gezielte Tests prüfen Runtime-Phasen, einmalige Leases, Pending-/Gesamtgrenzen,
+Ablauf vor/nach einer Operation, Abbruch und Shutdown. Native Tests prüfen echte
+P1–P4-Entscheidungen und Companion-Wiederverwendung. Das belegt weder Mehrkern-
+Durchsatz noch sämtliche Host-Integrationen. Loom, gemessene Sperrkonkurrenz,
+Worker-Benchmarks, p50/p95/p99, Überlast- und Langzeit-Speichertests bleiben
+offene Anforderungen, keine bestehenden PASS-Ergebnisse.
 
 ## Betroffene Dokumentation
 
-- `RUST_MIGRATION_PLAN.local.md` — Parallelisierungs-Architektur dokumentiert.
-- `RUST_MIGRATION_PROGRESS.md` — Status aktualisiert.
-- `modsecurity-rs/src/lib.rs` — Send/Sync-Garantien dokumentiert.
-- `modsecurity-core/src/runtime/connector_runtime.rs` — Phasenordnung
-  dokumentiert.
-
----
-
-*Die Parallelisierungs-Architektur ist dokumentiert und leitet die
-Implementierung aller Connector-Profile.*
+Lokaler Migrationsplan, Fortschrittsprotokoll und zweisprachige Architektur-/
+Connector-Dokumentation verfolgen Implementierung und ausstehende Validierung.

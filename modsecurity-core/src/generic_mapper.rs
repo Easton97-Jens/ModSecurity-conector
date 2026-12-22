@@ -128,8 +128,8 @@ mod tests {
     fn source() -> RequestSource<'static> {
         RequestSource {
             method: Some("GET"),
-            uri: Some("/"),
-            http_version: Some("HTTP/1.1"),
+            uri: Some(b"/"),
+            http_version: Some(b"HTTP/1.1"),
             hostname: None,
             client: Endpoint {
                 address: Some("192.0.2.1"),
@@ -201,7 +201,7 @@ mod tests {
     fn response_mapping() {
         let source = ResponseSource {
             status: 200,
-            http_version: Some("HTTP/1.1"),
+            http_version: Some(b"HTTP/1.1"),
             headers: &HEADERS,
             body: Bytes::Present(b"ok"),
         };

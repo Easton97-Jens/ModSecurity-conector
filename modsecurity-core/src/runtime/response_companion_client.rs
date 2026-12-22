@@ -38,7 +38,6 @@
 //! Intended deviation from C: an HTTP version containing NUL is rejected
 //! (crate NUL policy; C would send the bytes before the NUL).
 
-use std::io::{ErrorKind, Read};
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
@@ -51,6 +50,8 @@ use super::response_companion_protocol::{
     OPCODE_RESPONSE_EOS, OPCODE_RESPONSE_HEADERS, OPCODE_RESULT, PROTOCOL_VERSION, RESULT_ERROR,
     RESULT_OK, RESULT_RESPONSE_BODY_LIMIT, SOCKET_SIZE,
 };
+pub use super::socket_io::IoResult;
+use super::socket_io::{self, wait as wait_fd};
 use crate::decision::DecisionKind;
 use crate::decision_action::DecisionAction;
 use crate::error::{Error, ErrorCode};
@@ -65,19 +66,6 @@ pub const SOURCE: &str = "response_companion_client";
 /// Fixed part of a RESULT payload: request opcode, code, kind, flags,
 /// status, error code, redirect size, rule id size (C literal `12U`).
 const RESULT_FIXED_SIZE: usize = 12;
-
-/// `mrc1_io_result`: outcome of one deadline-bounded transfer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum IoResult {
-    /// `MRC1_IO_RESULT_OK`: every byte moved.
-    Ok,
-    /// `MRC1_IO_RESULT_TIMEOUT`: the deadline passed first.
-    Timeout,
-    /// `MRC1_IO_RESULT_PEER_CLOSED`: the peer closed its side.
-    PeerClosed,
-    /// `MRC1_IO_RESULT_ERROR`: any other failure (including no deadline).
-    Error,
-}
 
 /// The byte stream under a [`Client`]: C's nonblocking socket with
 /// `wait_fd`, `send`/`recv` and `SO_PEERCRED`.
@@ -96,45 +84,6 @@ pub trait FrameStream {
     fn peer_identity(&self) -> Option<(u32, u32)>;
 }
 
-/// C `wait_fd`: wait until `stream` is ready for `interest` before
-/// `deadline_ms`.
-///
-/// No deadline or an unavailable clock is an error; `EINTR` repeats the
-/// `poll` with the same timeout. `POLLERR`/`POLLNVAL` is an error, the
-/// requested event is ready, `POLLHUP` alone means the peer closed.
-fn wait_fd(stream: &UnixStream, interest: Interest, deadline_ms: u64) -> IoResult {
-    if deadline_ms == 0 {
-        return IoResult::Error;
-    }
-    let current = now_ms();
-    if current == 0 {
-        return IoResult::Error;
-    }
-    if current >= deadline_ms {
-        return IoResult::Timeout;
-    }
-    let timeout = i32::try_from(deadline_ms - current).unwrap_or(i32::MAX);
-    let events = loop {
-        match os::poll(stream.as_fd(), interest, timeout) {
-            Ok(events) => break events,
-            Err(error) if error.kind() == ErrorKind::Interrupted => {}
-            Err(_) => return IoResult::Error,
-        }
-    };
-    let Some(events) = events else {
-        return IoResult::Timeout;
-    };
-    if events.error || events.invalid {
-        IoResult::Error
-    } else if events.requested {
-        IoResult::Ok
-    } else if events.hangup {
-        IoResult::PeerClosed
-    } else {
-        IoResult::Error
-    }
-}
-
 /// Puts `stream` into nonblocking mode before a transfer of `size` bytes,
 /// as C creates its socket with `SOCK_NONBLOCK`: an adopted blocking stream
 /// could otherwise block past the deadline after `poll`.
@@ -148,21 +97,7 @@ impl FrameStream for UnixStream {
         if !ensure_nonblocking(self, data.len()) {
             return IoResult::Error;
         }
-        let mut offset = 0;
-        while offset < data.len() {
-            let ready = wait_fd(self, Interest::Write, deadline_ms);
-            if ready != IoResult::Ok {
-                return ready;
-            }
-            match os::send_no_signal(self.as_fd(), &data[offset..]) {
-                Ok(0) => return IoResult::PeerClosed,
-                Ok(written) => offset += written,
-                Err(error)
-                    if matches!(error.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock) => {}
-                Err(_) => return IoResult::Error,
-            }
-        }
-        IoResult::Ok
+        socket_io::send_all(self, data, deadline_ms)
     }
 
     /// C `read_all`.
@@ -170,21 +105,7 @@ impl FrameStream for UnixStream {
         if !ensure_nonblocking(self, data.len()) {
             return IoResult::Error;
         }
-        let mut offset = 0;
-        while offset < data.len() {
-            let ready = wait_fd(self, Interest::Read, deadline_ms);
-            if ready != IoResult::Ok {
-                return ready;
-            }
-            match self.read(&mut data[offset..]) {
-                Ok(0) => return IoResult::PeerClosed,
-                Ok(received) => offset += received,
-                Err(error)
-                    if matches!(error.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock) => {}
-                Err(_) => return IoResult::Error,
-            }
-        }
-        IoResult::Ok
+        socket_io::receive_exact(self, data, deadline_ms)
     }
 
     /// `SO_PEERCRED`; `None` when it cannot be read.
@@ -824,7 +745,7 @@ impl<S: FrameStream> Client<S> {
             );
             return false;
         }
-        let version = response.http_version.unwrap_or("").as_bytes();
+        let version = response.http_version.unwrap_or_default();
         let version_size = bounded_string_size(version, MAX_HTTP_VERSION_SIZE);
         if version_size == 0
             || version_size > MAX_HTTP_VERSION_SIZE
@@ -1073,8 +994,8 @@ impl<S: FrameStream> Client<S> {
         let state = self.state;
         if !self.is_open()
             || !state.claimed
-            || (!state.response_eos
-                && !(state.response_headers
+            || !(state.response_eos
+                || (state.response_headers
                     && !state.committed
                     && state.outcome_recorded
                     && state.precommit_terminal_outcome))
@@ -1340,6 +1261,7 @@ mod tests {
     mod unix_socket {
         use super::*;
         use rustix::net::{AddressFamily, SocketAddrUnix, SocketType};
+        use std::io::{ErrorKind, Read};
         use std::os::unix::fs::DirBuilderExt;
         use std::os::unix::net::UnixListener;
         use std::path::PathBuf;
@@ -1512,7 +1434,7 @@ mod tests {
         ];
         let response = Response {
             status: 200,
-            http_version: Some("HTTP/1.1"),
+            http_version: Some(b"HTTP/1.1"),
             headers: &headers,
             ..Response::new()
         };
@@ -1689,19 +1611,19 @@ mod tests {
         assert!(client.claim(HANDLE, &mut result, Some(&mut error)));
         let mut response = Response {
             status: 99,
-            http_version: Some("HTTP/1.1"),
+            http_version: Some(b"HTTP/1.1"),
             ..Response::new()
         };
         assert!(!client.response_headers(&response, &mut result, Some(&mut error)));
         assert_eq!(error.code, ErrorCode::PhaseSequence);
         response.status = 200;
-        response.http_version = Some("HTTP/1.1\0x");
+        response.http_version = Some(b"HTTP/1.1\0x");
         assert!(!client.response_headers(&response, &mut result, Some(&mut error)));
         assert_eq!(
             error.message.as_deref(),
             Some("MRC1 response version is invalid")
         );
-        response.http_version = Some("HTTP/1.1");
+        response.http_version = Some(b"HTTP/1.1");
         for header in [
             Header {
                 name: b":status",
@@ -1750,7 +1672,7 @@ mod tests {
         assert!(client.claim(HANDLE, &mut result, None));
         let response = Response {
             status: 200,
-            http_version: Some("HTTP/2"),
+            http_version: Some(b"HTTP/2"),
             ..Response::new()
         };
         assert!(client.response_headers(&response, &mut result, None));
@@ -1777,7 +1699,7 @@ mod tests {
         let mut result = CompanionResult::default();
         let response = Response {
             status: 200,
-            http_version: Some("HTTP/1.1"),
+            http_version: Some(b"HTTP/1.1"),
             ..Response::new()
         };
         assert!(client.claim(HANDLE, &mut result, None));

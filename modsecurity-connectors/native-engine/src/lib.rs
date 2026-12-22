@@ -11,7 +11,7 @@
 
 #![allow(unsafe_code)]
 
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use modsecurity_core::{
     decision::{self, OwnedDecision},
@@ -23,10 +23,29 @@ use modsecurity_core::{
     request::Request,
     response::Response,
     rule_id::{self, Extraction},
+    runtime::connector_runtime::RuntimeOps,
 };
-use modsecurity_rs::{Engine as NativeEngine, RuleSet, Transaction};
+use modsecurity_rs::{BodyAppend, Engine as NativeEngine, RuleSet, Transaction};
 
-static ENGINE_OWNER: OnceLock<Arc<Mutex<()>>> = OnceLock::new();
+static ENGINE_OWNED: AtomicBool = AtomicBool::new(false);
+
+/// Held until the native engine has been cleaned up, including startup errors.
+struct ProcessOwner;
+
+impl ProcessOwner {
+    fn claim() -> Result<Self, &'static str> {
+        ENGINE_OWNED
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .map(|_| Self)
+            .map_err(|_| "a connector ModSecurity engine already owns this process")
+    }
+}
+
+impl Drop for ProcessOwner {
+    fn drop(&mut self) {
+        ENGINE_OWNED.store(false, Ordering::Release);
+    }
+}
 
 /// One native engine and its loaded rules, owned by a single process.
 ///
@@ -37,7 +56,6 @@ static ENGINE_OWNER: OnceLock<Arc<Mutex<()>>> = OnceLock::new();
 /// process-wide `RwLock`.
 pub struct LoadedEngine {
     engine: Engine<NativeOps>,
-    _owner: Arc<Mutex<()>>,
 }
 
 unsafe impl Send for LoadedEngine {}
@@ -50,24 +68,8 @@ impl LoadedEngine {
     /// Fails if another engine already owns this process, the native library is
     /// incompatible, initialization fails, or the rules cannot be loaded.
     pub fn load(connector: &'static str, rules_file: &str) -> Result<Self, String> {
-        let owner = ENGINE_OWNER
-            .get_or_init(|| Arc::new(Mutex::new(())))
-            .clone();
-        // Claim exclusive ownership for this process.
-        let _guard = owner
-            .try_lock()
-            .map_err(|_| "a connector ModSecurity engine already owns this process")?;
-        // Intentionally drop the guard after claiming: the `Arc` held by
-        // `LoadedEngine` is the proof of ownership, and the process-wide
-        // `RwLock` in `modsecurity-rs` serializes engine access.
-        drop(_guard);
-
         let mut loaded = Self {
-            engine: Engine::new(NativeOps {
-                engine: None,
-                connector,
-            }),
-            _owner: owner,
+            engine: Engine::new(NativeOps::new(connector)),
         };
         let mut error = Error::new(ErrorCode::None);
         if !loaded.engine.start(Some(&mut error)) || !loaded.engine.create_rules(Some(&mut error)) {
@@ -100,13 +102,28 @@ impl Drop for LoadedEngine {
 /// Native implementation of the Core streaming phase callbacks.
 pub struct NativeOps {
     engine: Option<NativeEngine>,
+    owner: Option<ProcessOwner>,
     connector: &'static str,
+}
+
+impl NativeOps {
+    /// Create callbacks for the shared Core runtime. Initialization claims
+    /// process ownership; cleanup releases it after the engine is destroyed.
+    #[must_use]
+    pub fn new(connector: &'static str) -> Self {
+        Self {
+            engine: None,
+            owner: None,
+            connector,
+        }
+    }
 }
 
 /// Native transaction held by the Core phase controller.
 pub struct NativeTransaction<'a> {
     inner: Transaction<'a>,
     pending_append: Option<OwnedDecision>,
+    request_partial_observed: bool,
 }
 
 fn failure(error: &mut Error, message: impl AsRef<str>) -> i32 {
@@ -222,8 +239,12 @@ impl NativeTransaction<'_> {
         } else {
             (Phase::RequestBody, self.inner.append_request_body(data))
         };
-        if let Err(cause) = appended {
-            return failure(error, cause.to_string());
+        match appended {
+            Err(cause) => return failure(error, cause.to_string()),
+            Ok(BodyAppend::LimitReachedProcessPartial) if !response => {
+                self.request_partial_observed = true
+            }
+            Ok(_) => {}
         }
         // A body Reject can accompany a successful append. Preserve the
         // one-shot decision for the Core finish callback.
@@ -273,12 +294,16 @@ impl Ops for NativeOps {
     }
 
     fn init(&mut self, error: &mut Error) -> i32 {
+        let owner = match ProcessOwner::claim() {
+            Ok(owner) => owner,
+            Err(cause) => return failure(error, cause),
+        };
         let engine = match NativeEngine::new() {
             Ok(engine) => engine,
             Err(cause) => return failure(error, cause.to_string()),
         };
         let identity = engine.who_am_i().unwrap_or_default();
-        if !engine_version(&identity).is_some_and(|version| version >= (3, 0, 18)) {
+        if engine_version(&identity).is_none_or(|version| version < (3, 0, 18)) {
             return failure(
                 error,
                 "loaded libModSecurity is not version 3.0.18 or newer",
@@ -289,11 +314,13 @@ impl Ops for NativeOps {
         }
         log::info!("{} loaded {identity}", self.connector);
         self.engine = Some(engine);
+        self.owner = Some(owner);
         1
     }
 
     fn cleanup(&mut self) {
         self.engine = None;
+        self.owner = None;
     }
 
     fn create_rules_set(&mut self, error: &mut Error) -> Option<RuleSet> {
@@ -321,6 +348,7 @@ impl Ops for NativeOps {
         Some(NativeTransaction {
             inner,
             pending_append: None,
+            request_partial_observed: false,
         })
     }
 
@@ -353,12 +381,12 @@ impl Ops for NativeOps {
                 server,
                 request.server.port,
             )?;
-            transaction.inner.process_uri(
+            transaction.inner.process_uri_bytes(
                 uri,
-                method,
-                version.strip_prefix("HTTP/").unwrap_or(version),
+                method.as_bytes(),
+                version.strip_prefix(b"HTTP/").unwrap_or(version),
             )?;
-            transaction.inner.set_request_hostname(hostname)
+            transaction.inner.set_request_hostname_bytes(hostname)
         })();
         if result(operation, error) == 0 {
             return 0;
@@ -430,9 +458,10 @@ impl Ops for NativeOps {
                     .inner
                     .add_response_header(header.name, header.value.unwrap_or_default())?;
             }
-            transaction
-                .inner
-                .process_response_headers(*status, version.strip_prefix("HTTP/").unwrap_or(version))
+            transaction.inner.process_response_headers_bytes(
+                *status,
+                version.strip_prefix(b"HTTP/").unwrap_or(version),
+            )
         })();
         if result(operation, error) == 0 {
             return 0;
@@ -460,5 +489,23 @@ impl Ops for NativeOps {
 
     fn process_logging(&self, transaction: &mut Self::Transaction<'_>, error: &mut Error) -> i32 {
         result(transaction.inner.process_logging(), error)
+    }
+}
+
+impl RuntimeOps for NativeOps {
+    fn rules_add_inline(&self, rules_set: &mut RuleSet, rules: &str) -> bool {
+        rules_set.add_plain(rules).is_ok()
+    }
+
+    fn rules_add_file(&self, rules_set: &mut RuleSet, path: &str) -> bool {
+        rules_set.add_file(path).is_ok()
+    }
+
+    fn request_body_length(&self, transaction: &NativeTransaction<'_>) -> usize {
+        transaction.inner.request_body_length()
+    }
+
+    fn request_partial_observed(&self, transaction: &NativeTransaction<'_>) -> bool {
+        transaction.request_partial_observed
     }
 }

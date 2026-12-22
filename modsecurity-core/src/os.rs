@@ -62,7 +62,7 @@ pub struct PollEvents {
 pub use imp::{
     clear_nonblocking, close, connect_unix, effective_gid, effective_uid, fill_random,
     monotonic_ms, open_directory_at, open_private_append_at, open_start_directory,
-    peer_credentials, poll, send_no_signal, unix_socket_nonblocking,
+    peer_credentials, poll, send_no_signal, set_listen_backlog, unix_socket_nonblocking,
 };
 
 #[cfg(target_os = "linux")]
@@ -91,6 +91,11 @@ mod imp {
     #[must_use]
     pub fn effective_gid() -> u32 {
         rustix::process::getegid().as_raw()
+    }
+
+    /// Set the bounded listen queue on an already bound Unix listener.
+    pub fn set_listen_backlog(descriptor: BorrowedFd<'_>, backlog: i32) -> io::Result<()> {
+        Ok(rustix::net::listen(descriptor, backlog)?)
     }
 
     /// `open("/")` when `absolute`, else `open(".")`, with
@@ -279,6 +284,11 @@ mod imp {
     #[must_use]
     pub fn effective_gid() -> u32 {
         u32::MAX
+    }
+
+    /// Unsupported.
+    pub fn set_listen_backlog(_descriptor: BorrowedFd<'_>, _backlog: i32) -> io::Result<()> {
+        unsupported()
     }
 
     /// Unsupported.

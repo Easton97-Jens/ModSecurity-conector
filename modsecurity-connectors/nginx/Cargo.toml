@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
+build = "../build-support/native-link.rs"
 
 [dependencies]
 modsecurity-core = { path = "../../modsecurity-core" }

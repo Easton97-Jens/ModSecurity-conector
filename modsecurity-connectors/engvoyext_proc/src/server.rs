@@ -302,7 +302,7 @@ impl ExternalProcessor for ExtProcProcessor {
                                 response.response,
                                 Some(processing_response::Response::ImmediateResponse(_))
                             );
-                        return Some((Ok(response), (!terminal).then_some(context)));
+                        return Some((Ok(*response), (!terminal).then_some(context)));
                     }
                     Reply::Reject(reason) => {
                         log::warn!("engvoyext_proc: ending stream: {reason}");

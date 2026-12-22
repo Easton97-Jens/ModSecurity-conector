@@ -25,13 +25,12 @@ use modsecurity_core::{
 /// failed Common mapping contract.
 pub fn map_request_head<'a>(
     source: Request<'a>,
-    unparsed_uri: &'a str,
+    unparsed_uri: &'a [u8],
     contract: &RequestMapperContract,
 ) -> Result<Request<'a>, &'static str> {
     let hostname = find_first(source.headers, "Host")
         .and_then(|header| header.value)
         .filter(|value| !value.is_empty() && !value.contains(&0))
-        .and_then(|value| std::str::from_utf8(value).ok())
         .ok_or("missing or invalid Host header")?;
     if !headers_ok(source.headers, Some(&ResourceLimits::new())) {
         return Err("NGINX request headers exceed resource limits");
@@ -68,7 +67,7 @@ pub fn map_response_head<'a>(
     };
     let source = Response {
         status,
-        http_version: Some(http_version),
+        http_version: Some(http_version.as_bytes()),
         headers,
         body: Bytes::EMPTY,
     };

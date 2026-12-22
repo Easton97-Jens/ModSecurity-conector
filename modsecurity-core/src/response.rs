@@ -14,8 +14,8 @@ use crate::request::Bytes;
 pub struct Response<'a> {
     /// C `status`; `0` means "not set yet" to the response validator.
     pub status: i32,
-    /// C `http_version`; `None` is C `NULL`.
-    pub http_version: Option<&'a str>,
+    /// C `http_version`; raw bytes without a terminating NUL. None is C NULL.
+    pub http_version: Option<&'a [u8]>,
     /// C `headers`/`header_count`.
     pub headers: &'a [Header<'a>],
     /// C `body`.

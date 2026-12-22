@@ -21,10 +21,7 @@ pub enum PocDecision {
     /// The request is allowed (no disruptive intervention).
     Allow,
     /// The request is denied with the given HTTP status and rule id.
-    Deny {
-        status: u16,
-        rule_id: u32,
-    },
+    Deny { status: u16, rule_id: u32 },
 }
 
 /// Evaluates one request through ModSecurity P1 (request headers).
@@ -48,9 +45,9 @@ pub fn evaluate_request(block: bool) -> Result<PocDecision, Box<dyn std::error::
     // --- Request view (modsecurity-core) ---------------------------------
     let view = Request {
         method: Some("GET"),
-        uri: Some("/"),
-        http_version: Some("1.1"),
-        hostname: Some("example.com"),
+        uri: Some(b"/"),
+        http_version: Some(b"1.1"),
+        hostname: Some(b"example.com"),
         client: Endpoint {
             address: Some("192.0.2.1"),
             port: 12345,
@@ -74,9 +71,13 @@ pub fn evaluate_request(block: bool) -> Result<PocDecision, Box<dyn std::error::
         view.server.address.unwrap(),
         view.server.port,
     )?;
-    txn.process_uri(view.uri.unwrap(), view.method.unwrap(), view.http_version.unwrap())?;
+    txn.process_uri_bytes(
+        view.uri.unwrap(),
+        view.method.unwrap().as_bytes(),
+        view.http_version.unwrap(),
+    )?;
     if let Some(hostname) = view.hostname {
-        txn.set_request_hostname(hostname)?;
+        txn.set_request_hostname_bytes(hostname)?;
     }
     for header in view.headers {
         txn.add_request_header(header.name, header.value.unwrap_or_default())?;
@@ -88,11 +89,7 @@ pub fn evaluate_request(block: bool) -> Result<PocDecision, Box<dyn std::error::
     if intervention.reported && intervention.disruptive {
         Ok(PocDecision::Deny {
             status: intervention.status as u16,
-            rule_id: txn
-                .logged_rule_ids()
-                .first()
-                .copied()
-                .unwrap_or(0) as u32,
+            rule_id: txn.logged_rule_ids().first().copied().unwrap_or(0) as u32,
         })
     } else {
         Ok(PocDecision::Allow)

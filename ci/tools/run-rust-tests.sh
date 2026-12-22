@@ -15,9 +15,10 @@
 # (default auto: run clippy when it is installed, otherwise report it as
 # skipped; require: fail when it is missing).
 #
-# engine: cargo fmt --check, cargo test --workspace (libModSecurity backend),
-#         cargo doc with warnings denied, clippy per CLIPPY
-# mock:   cargo test -p modsecurity-rs with the pure-Rust mock backend
+# engine: cargo fmt --check, all-target build, final ELF/loader inspection,
+#         cargo test --workspace (libModSecurity backend), cargo doc with
+#         warnings denied, clippy per CLIPPY
+# mock:   FFI and HAProxy demonstration tests with the pure-Rust mock backend
 set -eu
 
 script_dir=$(CDPATH='' cd "$(dirname "$0")" && pwd)
@@ -45,10 +46,39 @@ command -v cargo >/dev/null 2>&1 || blocked "cargo is not installed"
 
 manifest="$repo_root/Cargo.toml"
 
+# Assert the reason for rejection as well as the exit status. A missing SDK,
+# registry failure or compiler error must not masquerade as backend isolation.
+reject_backend_selection() {
+    backend_features=$1
+    expected_error=$2
+    selection_log="$output_root/rust-backend-${backend_features:-none}.log"
+    if CARGO_TARGET_DIR="$output_root/rust-target-mock" \
+        cargo check -p modsecurity-rs --no-default-features \
+        --features "$backend_features" --locked --manifest-path "$manifest" \
+        >"$selection_log" 2>&1; then
+        fail "invalid backend selection succeeded: ${backend_features:-none}"
+    else
+        selection_status=$?
+    fi
+    if ! grep -F "$expected_error" "$selection_log" >/dev/null; then
+        cat "$selection_log" >&2
+        fail "backend selection failed for an unexpected reason: ${backend_features:-none}"
+    fi
+    printf 'rust tests: backend selection %s rejected (exit %s, expected)\n' \
+        "${backend_features:-none}" "$selection_status"
+}
+
 if [ "$mode" != mock ]; then
     cargo fmt --version >/dev/null 2>&1 || blocked "rustfmt is not installed"
     printf 'rust tests: cargo fmt --check\n'
     cargo fmt --all --manifest-path "$manifest" -- --check
+
+    printf 'rust tests: engine backend (cargo build --workspace --all-targets)\n'
+    CARGO_TARGET_DIR="$output_root/rust-target" \
+        cargo build --workspace --all-targets --locked --manifest-path "$manifest"
+
+    printf 'rust tests: final service ELF and loader selection\n'
+    sh "$script_dir/check-rust-linkage.sh" "$output_root/rust-target/debug"
 
     printf 'rust tests: engine backend (cargo test --workspace)\n'
     CARGO_TARGET_DIR="$output_root/rust-target" \
@@ -72,10 +102,15 @@ if [ "$mode" != mock ]; then
 fi
 
 if [ "$mode" != engine ]; then
-    printf 'rust tests: mock backend (cargo test -p modsecurity-rs)\n'
+    printf 'rust tests: mock backend (FFI and HAProxy fixtures)\n'
     CARGO_TARGET_DIR="$output_root/rust-target-mock" \
-        cargo test -p modsecurity-rs --no-default-features --features mock --locked \
+        cargo test -p modsecurity-rs -p modsecurity-connector-haproxy \
+        --no-default-features --features mock --locked \
         --manifest-path "$manifest"
+
+    reject_backend_selection engine,mock \
+        'backend features `engine` and `mock` are mutually exclusive'
+    reject_backend_selection '' 'select a backend feature: `engine` or `mock`'
 fi
 
 printf 'rust tests: PASS (mode %s)\n' "$mode"

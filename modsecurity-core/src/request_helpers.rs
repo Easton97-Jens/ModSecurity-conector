@@ -21,7 +21,7 @@
 //! [`header_is_valid`] rejects.
 
 use crate::headers::{self, Header, ParsedContentLength};
-use crate::request::{missing_string, Request};
+use crate::request::{missing_bytes, missing_string, Request};
 use crate::resource_limits::{self, ResourceLimits};
 
 /// `msconnector_header_is_valid` (`header_validation_internal.h`): the name
@@ -48,7 +48,7 @@ pub fn validate(request: Option<&Request>) -> bool {
     let Some(request) = request else {
         return false;
     };
-    if missing_string(request.method) || missing_string(request.uri) {
+    if missing_string(request.method) || missing_bytes(request.uri) {
         return false;
     }
     if !request.headers.iter().all(header_is_valid) {
@@ -107,9 +107,9 @@ mod tests {
     fn request<'a>(headers: &'a [Header<'a>]) -> Request<'a> {
         Request {
             method: Some("GET"),
-            uri: Some("/"),
-            http_version: Some("1.1"),
-            hostname: Some("example.test"),
+            uri: Some(b"/"),
+            http_version: Some(b"1.1"),
+            hostname: Some(b"example.test"),
             client: Endpoint {
                 address: Some("192.0.2.1"),
                 port: 50000,
@@ -165,14 +165,14 @@ mod tests {
                 ..request(&[])
             })));
             assert!(!validate(Some(&Request {
-                uri: method,
+                uri: method.map(str::as_bytes),
                 ..request(&[])
             })));
         }
         // C reads only the first byte: a later NUL keeps the value present.
         assert!(validate(Some(&Request {
             method: Some("GET\0x"),
-            uri: Some("/\0x"),
+            uri: Some(b"/\0x"),
             ..request(&[])
         })));
 

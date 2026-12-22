@@ -6,23 +6,47 @@ Die Rust-Migration umfasst zehn Host-Profile. Das Root-`Cargo.toml` führt die
 Connector-Crates als Workspace-Member. Die Tabelle erfasst den Stand der
 Rust-Adapter und die Voraussetzungen für die Host-Anbindung.
 
+Die unten genannten Host-Läufe sind historische Ergebnisse der Übergabe vom
+2026-12-20, keine neue Abnahme späterer Änderungen. Native Apache-/NGINX-Exports
+bleiben Gerüste; eine kompilierte `cdylib` belegt kein ladbares Host-Modul.
+Das separate Crate `ext_authz` ist ein experimenteller Prototyp und ersetzt
+weder den Composite-Dienst noch einen Nachweis der Produktionsreife.
+
 | Crate | Host-Profil | Aktueller Stand |
 | --- | --- | --- |
-| `engvoyext_proc` | Envoy ext_proc (gRPC) | Lauffähiges `STREAMED`-Profil mit libModSecurity. Lokale Läufe mit Envoy 1.40.2 prüften P1–P4 über HTTP/1.1, HTTP/2 und HTTP/3. Vollständige Host-Parität offen. |
-| `engvoyext_proc` | Envoy ext_authz (gRPC-Composite) | P1/P2 über die Autorisierung, P3/P4 über einen Response-ext_proc-Stream mit derselben Rust-Transaktion. HTTP/1.1, HTTP/2 und HTTP/3 lokal geprüft. Der separate HTTP/MRC1-Dienst ist offen. |
-| `apache` | Apache-httpd-Modul | Request- und Response-Head-Abbildung. APR-Konvertierung und Modul-Callbacks offen. Stock-httpd bestand zusätzlich den separaten HTTP-Sidecar-Test. |
+| `engvoyext_proc` | Envoy ext_proc (gRPC) | Native gRPC-Diensttests bestanden. Frische Envoy-Host-/Protokollparität bleibt offen. |
+| `engvoyext_proc` | Envoy ext_authz (gRPC-Composite) | P1/P2-Autorisierung, danach Response-ext_proc auf derselben Rust-Transaktion. Frische Envoy-Host-Abnahme und separate HTTP-/MRC1-Dienstübernahme bleiben offen. |
+| `apache` | Apache-httpd-Modul | Request-/Response-Head-Abbildung. APR-Konvertierung und native Modul-Callbacks bleiben offen. |
 | `haproxy` | HAProxy HTX | Request- und Response-Head-Abbildung. Native HTX-Callbacks offen. |
 | `haproxy` | HAProxy SPOE/SPOP | Das Binary `haproxy_spop_request` setzt P1 und P2 im reinen Request-Profil durch. Der Response-Companion des Produktionsprofils bleibt offen. |
 | `lighttpd` | lighttpd gepatcht | Abbildung des nativen Request-Heads. Callbacks des gepatchten Moduls offen. |
-| `lighttpd` | lighttpd stock/Sidecar | Das Binary `lighttpd_stock_sidecar` führt P1–P4 für ein begrenztes HTTP/1.1-Profil mit echtem Stock-lighttpd als Origin aus. |
-| `nginx` | NGINX-HTTP-Modul | Response-Head-Abbildung. Native Request-Konvertierung und Filter offen. Stock-NGINX bestand zusätzlich den separaten HTTP-Sidecar-Test. |
-| `traefik` | Traefik native UDS | Startbarer Rust-MSE1-Engine-Dienst. Traefik 3.7.17 mit dem vorhandenen lokalen Go-Plugin bestand HTTP/1.1, HTTP/2 und HTTP/3. |
-| `traefik` | Traefik forwardAuth | Benötigt den gemeinsamen HTTP-Autorisierungsdienst und die Response-Companion-Anbindung. |
+| `lighttpd` | lighttpd stock/Sidecar | Binary implementiert begrenzt gepufferte HTTP/1.1-Verarbeitung P1–P4. Frische lighttpd-Host-Abnahme bleibt offen. |
+| `nginx` | NGINX-HTTP-Modul | Request-/Response-Head-Abbildung. Native Konvertierung, Modulregistrierung und Filter bleiben offen. |
+| `traefik` | Traefik native UDS | Rust-MSE1-Dienst baut; bisherige Go-Middleware bleibt erhalten. Frische Traefik-Host-Abnahme ist offen. |
+| `traefik` | Traefik forwardAuth | Core-Autorisierung/HTTP/TCP vorhanden; Controller/CLI, Private-Binding und Response-Companion-Dienstübernahme bleiben offen. |
 
-Jedes Connector-Crate und das Binary `engvoyext_proc` verbieten `unsafe`-Code.
-Im Workspace gibt es noch bestehendes `unsafe` bei der Core-Speicherlöschung
-und im libModSecurity-FFI-Crate einschließlich Mock. Diese Stellen sind eigene
-Migrationspunkte.
+Core erzwingt `#![forbid(unsafe_code)]` und verwendet `zeroize` für Speicherlöschung.
+libModSecurity-FFI, bestehende Host-ABI-Gerüste und Send/Sync-Zusicherungen von
+`LoadedEngine` bilden getrennte Prüfgrenzen. Es wird nicht behauptet, dass
+workspaceweit jeder Connector unsafe-frei oder vollständig integriert sei.
+
+## Gemeinsame Runtime
+
+`NativeOps` implementiert `RuntimeOps` und `Ops`. Die generische Core-Runtime
+bietet P1–P4-Verarbeitung, Streaming/EOS, Response-Commit, beobachtete Host-Aktionen,
+Abbruch, Timeout, Logging, Finalisierung und Snapshots. Die Live-Companion-Registry
+behält dieselbe Transaktion über den Request-/Response-Handoff mit getrennten
+Pending-/Gesamtgrenzen, einmaligen Capabilities, Preclaim, TTL und Shutdown.
+Engine-Callbacks und Cleanup laufen außerhalb des Registry-Mutex. MRC1-
+Serververbindungen und ein privater Listener verwenden nun diese Live-Leases,
+mit Peer-Prüfung, begrenzten Frames/Deadlines, Verbindungsaufnahme und
+inodenbezogenem Cleanup. Die gemeinsame Request-Autorisierung verwendet echte
+P1/P2 und behält Antwortbesitz bis zum vollständigen Schreiben, mit Rücknahme
+bei Fehler. Der begrenzte HTTP-Parser erhält URI-/Host-/Versionsbytes;
+Loopback-TCP-Adapter/-Listener verwenden echte Endpunkte, absolute I/O-Deadlines
+und begrenzte Zulassung. Controller/CLI, Adapterübernahme, begrenzte Mehrkern-
+Worker und vollständige Host-Abnahme bleiben offen. Historische Hostberichte
+zertifizieren diese lokalen Änderungen nicht.
 
 ## Envoy ext_proc
 
@@ -80,8 +104,8 @@ hält keinen Response-Lease.
 ## Traefik native UDS
 
 ```sh
-TRAEFIK_ENGINE_SOCKET=/absolute/pfad/zum/privaten/engine.sock \
-TRAEFIK_ENGINE_RULES_FILE=/absolute/pfad/zu/modsecurity.conf \
+TRAEFIK_ENGINE_SOCKET=/absolute/path/to/private/engine.sock \
+TRAEFIK_ENGINE_RULES_FILE=/absolute/path/to/modsecurity.conf \
 TRAEFIK_ENGINE_PHASE4_MODE=safe \
   "$CARGO_TARGET_DIR/debug/traefik_engine_service"
 ```
@@ -102,18 +126,20 @@ verweigert ältere Versionen. Den Build auf einen v3.0.18-Build zeigen lassen:
 
 ```sh
 MODSECURITY_INCLUDE_DIR=<prefix>/include MODSECURITY_LIB_DIR=<prefix>/lib \
-OUTPUT_ROOT=<absoluter Pfad außerhalb des Checkouts> make test-rust
+OUTPUT_ROOT=<absolute path outside the checkout> make test-rust
 ```
 
 `make test-rust` führt `ci/tools/run-rust-tests.sh` aus: die rustfmt-Prüfung,
 die Workspace-Tests mit dem libModSecurity-Backend, `cargo doc` mit Warnungen
 als Fehler, clippy, sofern installiert (sonst als übersprungen gemeldet;
-`CLIPPY=require` macht es verpflichtend), und die Tests mit dem Mock-Backend. `MODE=engine` oder `MODE=mock` führt nur eine
+`CLIPPY=require` macht es verpflichtend), und die Tests mit dem Mock-Backend.
+Die Mock-Hälfte umfasst FFI und HAProxy-Demonstration sowie die erwartete
+Ablehnung gemischter oder fehlender Backends. `MODE=engine` oder `MODE=mock` führt nur eine
 Hälfte aus. Cargo schreibt seine Build-Ausgabe unterhalb von `OUTPUT_ROOT`.
 Cargo direkt aufzurufen funktioniert ebenfalls:
 
 ```sh
-CARGO_TARGET_DIR=<externes Build-Verzeichnis> cargo test --workspace
+CARGO_TARGET_DIR=<external build root> cargo test --workspace --locked
 ```
 
 Mit der SDK-Konfiguration von oben lassen sich alle Targets bauen und der
@@ -175,5 +201,10 @@ sodass die Binaries die Bibliothek laden, gegen die sie gelinkt wurden. Ohne
 SDK wird der Wrapper mit dem Mock-Backend getestet:
 
 ```sh
-cargo test -p modsecurity-rs --no-default-features --features mock
+cargo test -p modsecurity-rs -p modsecurity-connector-haproxy --no-default-features --features mock --locked
 ```
+
+`engine` und `mock` schließen sich aus. Nicht über `--all-features` kombinieren;
+jedes Backend getrennt bauen/testen. Finale Linux-Artefakte erhalten SDK-
+Laufzeitpfade über Cargo-Metadaten und eigene Buildskripte
+([ADR-004](../docs/decisions/ADR-004-rpath-and-zeroize.de.md)).

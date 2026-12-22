@@ -27,7 +27,7 @@ pub fn map_request_head<'a>(
         _ => return Err("unsupported HTX request version"),
     };
     let mapped = Request {
-        http_version: Some(version),
+        http_version: Some(version.as_bytes()),
         body: Bytes::EMPTY,
         ..source
     };
@@ -64,7 +64,7 @@ mod tests {
     fn request_uses_bare_version_and_response_preserves_the_host_value() {
         let request = Request {
             method: Some("GET"),
-            uri: Some("/"),
+            uri: Some(b"/"),
             client: Endpoint {
                 address: Some("192.0.2.1"),
                 port: 40000,
@@ -82,17 +82,17 @@ mod tests {
         ] {
             let mapped =
                 map_request_head(request, htx.as_bytes(), &RequestMapperContract::new()).unwrap();
-            assert_eq!(mapped.http_version, Some(bare));
+            assert_eq!(mapped.http_version, Some(bare.as_bytes()));
         }
         let response = Response {
             status: 0,
-            http_version: Some("HTTP/2.0"),
+            http_version: Some(b"HTTP/2.0"),
             headers: &[],
             body: Bytes::Present(b"streamed later"),
         };
         let mapped = map_response_head(response, &ResponseMapperContract::new()).unwrap();
         assert_eq!(mapped.status, 200);
-        assert_eq!(mapped.http_version, Some("HTTP/2.0"));
+        assert_eq!(mapped.http_version, Some(b"HTTP/2.0".as_slice()));
         assert_eq!(mapped.body, Bytes::EMPTY);
     }
 }

@@ -13,8 +13,8 @@ Schichten um:
 | Schicht | Crate | Aufgabe |
 | --- | --- | --- |
 | Engine-Anbindung | `modsecurity-rs` | Sichere FFI zu libModSecurity ≥ 3.0.18: Handles für Engine, Regelsatz und Transaktion mit RAII, eine Sperre für prozessweiten Engine-Zustand und ein Mock-Backend in reinem Rust für Tests |
-| Connector-neutraler Kern | `modsecurity-core` | Port der Common-C-Schicht, mit dem C-Verhalten als Portierungsvertrag. `common/` enthält die noch nicht vollständig portierten C-Einheiten (Runtime-Kern, MRC1-Transport und -Client, HTTP-Authorization-Service, JSONL-Event-Writer) als Vorlagen |
-| Host-Connectoren | `modsecurity-connectors/*` | Ein Crate je Host-Integration: das Envoy-ext_proc-Gerüst (`engvoyext_proc`) und Gerüste für Apache, NGINX, HAProxy, lighttpd und Traefik. Die früheren C/Go-Connectoren in `connectors/` sind ihre Vorlagen; sie bauen nicht mehr |
+| Connector-neutraler Kern | `modsecurity-core` | Common-Verträge, JSONL-Events, MRC1-Client/-Server mit privatem Listener, generische Runtime mit Live-Companion-Sitzungen, Request-Autorisierung, begrenzter HTTP-Parser/TCP-Verbindungen und Loopback-Zulassung. CLI/Controller, Worker und Übernahme durch Dienste/Hosts bleiben offen |
+| Host-Connectoren | `modsecurity-connectors/*` | Rust-Dienste und teilweise native Host-Adapter. Apache-/NGINX-Modulregistrierung und Filter bleiben Gerüste. Die C-/Go-Connectoren in `connectors/` bleiben Verhaltensreferenzen; bisherige Build-Pfade müssen weiter migriert werden |
 
 ## Connector-neutraler Kern
 
@@ -33,22 +33,38 @@ libModSecurity nicht. Die Hauptbereiche:
   Korrelations-Registry und der Legacy-Phasenzustand;
 - Engine-Hülle (`modsecurity_engine`): führt eine Transaktion über den Trait
   `Ops` durch die Phasen;
-- Runtime (`runtime`): die Teile der früheren Runtime ohne native Anbindung,
-  derzeit das MRC1-Response-Companion-Protokoll und der Client.
+- Runtime (`runtime`): MRC1-Protokoll/-Client/-Server und generische Connector-Runtime
+  mit Konfiguration, geordneten Phasen, Response-Commit, beobachteten Host-Aktionen,
+  Abbruch, Finalisierung und begrenzter Live-Companion-Registry.
+- Autorisierungspipeline: streamt P1/P2 über dieselbe Runtime, entfernt den
+  beanspruchten privaten Binding-Token vor nativem P1 und übergibt nur erlaubte
+  lebende Transaktionen an den Companion. Eine ungeschriebene/fehlgeschlagene
+  Antwort nimmt die unbeanspruchte Capability zurück. Byteerhaltender HTTP-Head-
+  Parser und deadline-begrenzter TCP-Adapter nutzen dieselbe Runtime. Loopback-
+  Zulassung hält Reservierungen bis zum Ende der Socket-Verarbeitung;
+  Controller/CLI und begrenzte Worker-Integration bleiben offen.
+- Metadaten: URI-, Host- und HTTP-Versionsbytes erreichen die native Engine
+  unverändert. Event-Query-Redaktion erfolgt vor JSON-Escaping. Temporäre
+  FFI-C-Strings werden gelöscht.
 
 ## Engine-Anbindung
 
 `Ops` ist der Trait der Engine-Operationen der Engine-Hülle: Regeln anlegen,
 Transaktion anlegen und verarbeiten, Intervention lesen, loggen.
-Host-Connectoren sprechen direkt mit libModSecurity: Jedes Connector-Crate
-implementiert `Ops` über `modsecurity-rs`. `modsecurity-core` bleibt so
-unabhängig von der Engine und wird mit Mock-Implementierungen von `Ops`
-getestet.
+Host-Connectoren erreichen libModSecurity über die gemeinsame `native-engine`-
+Anbindung und `modsecurity-rs`. `NativeOps` implementiert `Ops` und `RuntimeOps`;
+dieselbe generische Runtime wird mit geskripteten Callbacks und mit der echten
+Bibliothek getestet. Bestehende Adapter müssen die Runtime-Operationen noch
+vollständig übernehmen; eine getestete Callback-API belegt keine vollständige
+Host-Integration.
 
 Eine `Transaction` leiht ihre `Engine`; Regeln können also nicht ersetzt und die
 Engine nicht aufgeräumt werden, solange eine Transaktion lebt. libModSecurity
 unterstützt eine Engine und einen Regelsatz, die sich viele Threads mit jeweils
-eigenen Transaktionen teilen; die Connector-Crates folgen diesem Modell.
+eigenen Transaktionen teilen. Aktuelle externe Dienste halten native Handles
+auf einem Besitzerthread. Eine nachgewiesene begrenzte Mehrkern-Worker-Architektur
+bleibt erforderlich; allein aus dem Upstream-Beispiel folgt kein Durchsatz-
+oder Send/Sync-Nachweis.
 
 ## Verhaltenserhalt
 
@@ -58,23 +74,27 @@ beschrieben; crate-weit gilt: Eingaben, die C an einem NUL-Byte still kürzen
 würde, werden abgelehnt. Die Ports wurden mit Differentialtests gegen die
 C-Implementierung des Stands `f6804b6f` verglichen (siehe
 [Tests und Nachweise](testing-and-evidence.de.md)).
+Der Runtime-Vergleich vom 2026-12-22 erhielt genau diese C-Revision und verglich
+fünf Fälle mit echter Engine: Allow und P1–P4-Deny einschließlich Entscheidung,
+Status, Regel-ID, Body-Zählern und Cleanup. Das qualifiziert nicht jedes Host-Profil.
 
 ## Sicherheitsgrenzen
 
-- Nativer Code: `modsecurity-rs` ist das einzige Crate, das C aufruft. Seine
-  `unsafe`-Blöcke kapseln die libModSecurity-Aufrufe hinter sicheren Typen, die
-  die nativen Handles besitzen. `modsecurity-core` ruft kein C auf; sein
-  einziger `unsafe`-Block ist der volatile Schreibzugriff in
-  `memory::secure_zero`, der Puffer mit sensiblen Daten löscht. Die
-  Gerüst-Crates enthalten keinen Code.
+- Nativer Code: `modsecurity-rs` besitzt die libModSecurity-FFI. Core erzwingt
+  `#![forbid(unsafe_code)]` und verwendet `zeroize` für Speicherlöschung. Native
+  Host-ABI-Arbeit und bestehende Send/Sync-Zusicherungen von `LoadedEngine`
+  brauchen eine getrennte Prüfung; Gerüst-Exports belegen kein geladenes Modul.
 - Eingaben: Parser prüfen Grenzen und schlagen geschlossen fehl. Eingaben, die
   C an einem NUL-Byte still kürzen würde, werden abgelehnt.
 - Sensible Daten: Lognachrichten und Body-Ausschnitte laufen durch
   `log_sanitize` und `redaction`, bevor sie in ein Event gelangen.
-- Offene Lücken: Das symlink-sichere Öffnen einer privaten Event-Datei und die
-  MRC1-Prüfung der Peer-Credentials sind noch nicht portiert. Der Rust-Code
-  schlägt dort geschlossen fehl: Er bietet keine solche Öffnungsfunktion an, und
-  `Client::open` lehnt die Verbindung ab.
+- Companion-Besitz: Opake einmalig beanspruchbare Handles, Pending-/Gesamtgrenzen
+  und TTL schützen lebende Transaktionen. Registry-Sperren umfassen Besitzmetadaten;
+  native Callbacks und Cleanup laufen außerhalb. Session-Drop gibt die Reservierung
+  nach nativem Cleanup frei. MRC1-Verbindungen prüfen Peer-Credentials und begrenzen
+  I/O vollständiger Frames; der private Listener begrenzt aufgenommene Verbindungen
+  und erhält ersetzte Pfade beim Cleanup. Diese APIs erzeugen keine Worker-Threads.
+  Übernahme durch Dienste/Hosts und vollständige Host-Abnahme bleiben offen.
 - Ausgaben: Builds und Tests schreiben außerhalb des Checkouts (`OUTPUT_ROOT`).
 
 ## Repository-Grenzen

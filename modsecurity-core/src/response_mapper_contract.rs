@@ -29,7 +29,7 @@
 //! The C `"missing headers"` error (`headers == NULL` with `header_count >
 //! 0`) cannot occur: the headers are a slice (see [`crate::request`]).
 
-use crate::request::missing_string;
+use crate::request::missing_bytes;
 use crate::request_mapper_contract::MapperRequirement;
 use crate::response::Response;
 
@@ -186,7 +186,7 @@ pub fn validate_output_raw(
     if required(contract.status) && !valid_status(response.status) {
         return Err(INVALID_STATUS);
     }
-    if required(contract.http_version) && missing_string(response.http_version) {
+    if required(contract.http_version) && missing_bytes(response.http_version) {
         return Err(MISSING_HTTP_VERSION);
     }
     // C "missing headers" (headers == NULL, header_count > 0) cannot occur.
@@ -215,7 +215,7 @@ mod tests {
     fn response<'a>(status: i32, headers: &'a [Header<'a>]) -> Response<'a> {
         Response {
             status,
-            http_version: Some("1.1"),
+            http_version: Some(b"1.1"),
             headers,
             body: Bytes::Present(b"body"),
         }
@@ -330,7 +330,7 @@ mod tests {
         };
         for missing in [None, Some(""), Some("\0"), Some("\0x")] {
             let resp = Response {
-                http_version: missing,
+                http_version: missing.map(str::as_bytes),
                 ..response(200, &[])
             };
             assert_eq!(
@@ -347,7 +347,7 @@ mod tests {
             );
         }
         let resp = Response {
-            http_version: Some("2\0x"),
+            http_version: Some(b"2\0x"),
             ..response(200, &[])
         };
         assert_eq!(

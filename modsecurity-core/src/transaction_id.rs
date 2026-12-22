@@ -121,7 +121,7 @@ fn validate_slice(value: &[u8]) -> bool {
         // C checks `ch < 32 || ch == 127 || ch > 126` over `unsigned char`:
         // every byte at or above 127 is rejected, which also keeps multi-byte
         // UTF-8 sequences out of transaction ids.
-        if ch < 32 || ch >= 127 {
+        if !(32..127).contains(&ch) {
             return false;
         }
     }

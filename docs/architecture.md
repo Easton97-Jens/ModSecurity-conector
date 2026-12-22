@@ -12,8 +12,8 @@ implements this in Rust as three layers:
 | Layer | Crate | Responsibility |
 | --- | --- | --- |
 | Engine binding | `modsecurity-rs` | Safe FFI to libModSecurity ≥ 3.0.18: engine, rule set and transaction handles with RAII, a lock that orders process-wide engine state, and a pure-Rust mock backend for tests |
-| Connector-neutral core | `modsecurity-core` | Port of the Common C layer, with the C behavior as the porting contract. `common/` keeps the C units that are not fully ported yet (runtime core, MRC1 transport and client, HTTP authorization service, JSONL event writer) as templates |
-| Host connectors | `modsecurity-connectors/*` | One crate per host integration: the Envoy ext_proc skeleton (`engvoyext_proc`) and scaffolds for Apache, NGINX, HAProxy, lighttpd and Traefik. The former C/Go connectors in `connectors/` are their templates; they no longer build |
+| Connector-neutral core | `modsecurity-core` | Common contracts, JSONL events, MRC1 client/server and private listener, generic Runtime with live companion sessions, request authorization, bounded HTTP parsing/TCP connections and loopback admission. CLI/controller, workers and service/host adoption remain open |
+| Host connectors | `modsecurity-connectors/*` | Rust services and partial native host adapters. Apache/NGINX module registration and filters remain scaffolds. The C/Go connectors in `connectors/` remain behavioral references; legacy build paths still need migration |
 
 ## Connector-neutral core
 
@@ -31,21 +31,34 @@ libModSecurity. Its main areas:
   correlation registry and the legacy phase state;
 - engine wrapper (`modsecurity_engine`): drives a transaction through the
   phases over the `Ops` trait;
-- runtime (`runtime`): the parts of the former runtime that need no native
-  binding, currently the MRC1 response-companion protocol and client.
+- runtime (`runtime`): MRC1 protocol/client/server and the generic connector runtime,
+  including configuration, ordered phases, response commit state, observed host
+  actions, cancellation, finalization and a bounded live companion registry.
+- authorization pipeline: streams P1/P2 through that Runtime, strips a claimed
+  private binding token before native P1, and transfers only allowed live
+  transactions to the companion. An unwritten/failed reply revokes its unclaimed
+  capability. A byte-preserving HTTP head parser and deadline-bounded TCP adapter
+  use the same Runtime. Loopback admission retains reservations through socket
+  processing; controller/CLI and bounded worker integration remain open.
+- metadata: URI, hostname and HTTP-version bytes reach the native engine unchanged.
+  Event query redaction precedes JSON escaping. Temporary FFI C strings are wiped.
 
 ## Engine binding
 
 `Ops` is the engine-operation trait of the engine wrapper: create rules, create
 and process a transaction, read the intervention, log. Host connectors talk to
-libModSecurity directly: each connector crate implements `Ops` over
-`modsecurity-rs`. `modsecurity-core` therefore stays engine-agnostic and is
-tested with mock implementations of `Ops`.
+libModSecurity through the shared `native-engine` bridge and `modsecurity-rs`.
+`NativeOps` implements both `Ops` and `RuntimeOps`; the same generic Runtime
+is tested with scripted callbacks and with the real library. Existing adapters
+still need to adopt all Runtime operations; a tested callback API does not
+establish complete host integration.
 
 A `Transaction` borrows its `Engine`, so rules cannot be replaced or the engine
 cleaned up while a transaction is alive. Upstream libModSecurity supports one
-engine and one rule set shared by many threads, each with its own transactions;
-the connector crates follow that model.
+engine and one rule set shared by many threads, each with its own transactions.
+Current external services keep native handles on an owner thread. A proven,
+bounded multi-core worker architecture remains required; no throughput or
+Send/Sync claim follows from the upstream example alone.
 
 ## Behavior preservation
 
@@ -54,21 +67,27 @@ C implementation are deliberate and documented in the module documentation; the
 crate-wide rule is that input which C would silently truncate at a NUL byte is
 rejected. Ports were compared with the C implementation of revision `f6804b6f`
 by differential tests (see [Testing and evidence](testing-and-evidence.md)).
+The 2026-12-22 Runtime comparison retained that exact C revision and compared
+five real-engine cases: Allow and P1–P4 Deny, including decisions, statuses,
+rule IDs, body counters and cleanup. It does not qualify every host profile.
 
 ## Security boundaries
 
-- Native code: `modsecurity-rs` is the only crate that calls C. Its `unsafe`
-  blocks wrap the libModSecurity calls behind safe types that own the native
-  handles. `modsecurity-core` calls no C; its only `unsafe` block is the
-  volatile write in `memory::secure_zero`, which clears buffers that held
-  sensitive data. The scaffold crates contain no code.
+- Native code: `modsecurity-rs` owns the libModSecurity FFI. Core enforces
+  `#![forbid(unsafe_code)]` and uses `zeroize` for memory clearing. Native host
+  ABI work and existing `LoadedEngine` Send/Sync assertions require separate
+  review; scaffold exports are not evidence of loaded native modules.
 - Input: parsers check bounds and fail closed. Input that C would silently
   truncate at a NUL byte is rejected.
 - Sensitive data: log messages and body snippets pass `log_sanitize` and
   `redaction` before they reach an event.
-- Open gaps: the symlink-safe opening of a private event file and the MRC1
-  peer-credential check are not ported yet. The Rust code fails closed there:
-  it offers no such open function, and `Client::open` refuses the connection.
+- Companion ownership: opaque single-claim handles, pending/total admission
+  limits and TTL protect live transactions. Registry locks cover ownership
+  metadata; native callbacks and cleanup run outside them. Session drop releases
+  its reservation after native cleanup completes. MRC1 connections verify peer
+  credentials and bound complete-frame I/O; the private listener bounds admitted
+  connections and preserves replaced paths during cleanup. These APIs create no
+  worker threads. Service/host adoption and complete host acceptance remain open.
 - Outputs: builds and tests write outside the checkout (`OUTPUT_ROOT`).
 
 ## Repository boundaries

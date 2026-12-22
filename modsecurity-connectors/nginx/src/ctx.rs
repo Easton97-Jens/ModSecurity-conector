@@ -52,9 +52,9 @@ impl NgxRequestCtx {
     /// the resolved HTTP version — all supplied by NGINX during the hook.
     pub fn build_request<'a>(
         method: Option<&'a str>,
-        uri: Option<&'a str>,
-        http_version: Option<&'a str>,
-        hostname: Option<&'a str>,
+        uri: Option<&'a [u8]>,
+        http_version: Option<&'a [u8]>,
+        hostname: Option<&'a [u8]>,
         headers: &'a [Header<'a>],
     ) -> Request<'a> {
         Request {
@@ -71,7 +71,7 @@ impl NgxRequestCtx {
     /// Builds a Common `Response` from NGINX response metadata.
     pub fn build_response<'a>(
         status: i32,
-        http_version: Option<&'a str>,
+        http_version: Option<&'a [u8]>,
         headers: &'a [Header<'a>],
     ) -> Response<'a> {
         Response {

@@ -47,8 +47,8 @@
 pub mod ffi;
 #[cfg(all(feature = "engine", not(feature = "mock")))]
 pub mod ffi;
-// Feature unification across the workspace may enable both `engine` and
-// `mock`; the mock backend takes precedence and no native library is linked.
+#[cfg(all(feature = "engine", feature = "mock"))]
+compile_error!("backend features `engine` and `mock` are mutually exclusive");
 #[cfg(not(any(feature = "engine", feature = "mock")))]
 compile_error!("select a backend feature: `engine` or `mock`");
 

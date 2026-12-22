@@ -159,9 +159,9 @@ mod tests {
     #[test]
     fn hostname_must_fit_the_log_message_limit() {
         let mut request = Request::new();
-        request.hostname = Some("12345678");
+        request.hostname = Some(b"12345678");
         assert_eq!(check_request(Some(&request), Some(&limits())), Ok(()));
-        request.hostname = Some("123456789");
+        request.hostname = Some(b"123456789");
         assert_refusal(
             check_request(Some(&request), Some(&limits())),
             ErrorCode::LogMessageTooLarge,
@@ -175,7 +175,7 @@ mod tests {
     fn hostname_with_interior_nul_counts_every_byte() {
         // Intended deviation: C stops at the NUL and sees "a" (accepted).
         let mut request = Request::new();
-        request.hostname = Some("a\0bcdefgh");
+        request.hostname = Some(b"a\0bcdefgh");
         assert_refusal(
             check_request(Some(&request), Some(&limits())),
             ErrorCode::LogMessageTooLarge,
@@ -208,7 +208,7 @@ mod tests {
             ErrorCode::HeaderTooLarge,
             "request headers exceed resource limits",
         );
-        request.hostname = Some("123456789");
+        request.hostname = Some(b"123456789");
         assert_refusal(
             check_request(Some(&request), Some(&limits())),
             ErrorCode::LogMessageTooLarge,

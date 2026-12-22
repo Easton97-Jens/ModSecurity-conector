@@ -103,11 +103,17 @@ impl StreamState {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Reply {
     /// Send this response.
-    Send(ProcessingResponse),
+    Send(Box<ProcessingResponse>),
     /// Send nothing (observability mode, flow-control-only messages).
     Silent,
     /// End the stream with an explicit error; the text names the reason.
     Reject(&'static str),
+}
+
+impl Reply {
+    fn send(response: ProcessingResponse) -> Self {
+        Self::Send(Box::new(response))
+    }
 }
 
 /// Protocol-correct reply for one inbound [`ProcessingRequest`].
@@ -134,7 +140,7 @@ pub fn handle_processing_request(
         state.observe(request);
         let mut response = immediate_response(status, transaction_id.as_deref());
         set_transaction_id(&mut response, transaction_id.as_deref());
-        return Reply::Send(response);
+        return Reply::send(response);
     }
     protocol_reply(state, request, transaction_id.as_deref())
 }
@@ -156,29 +162,29 @@ fn protocol_reply(
                 headers_response,
             ));
             set_transaction_id(&mut response, transaction_id);
-            Reply::Send(response)
+            Reply::send(response)
         }
         Some(processing_request::Request::ResponseHeaders(_)) => {
             let mut headers_response = HeadersResponse::default();
             headers_response.response = Some(continue_common_response());
-            Reply::Send(response_with(
+            Reply::send(response_with(
                 processing_response::Response::ResponseHeaders(headers_response),
             ))
         }
         Some(processing_request::Request::RequestBody(body)) => {
-            Reply::Send(response_with(processing_response::Response::RequestBody(
+            Reply::send(response_with(processing_response::Response::RequestBody(
                 body_response(state.request_body_mode, body),
             )))
         }
         Some(processing_request::Request::ResponseBody(body)) => {
-            Reply::Send(response_with(processing_response::Response::ResponseBody(
+            Reply::send(response_with(processing_response::Response::ResponseBody(
                 body_response(state.response_body_mode, body),
             )))
         }
-        Some(processing_request::Request::RequestTrailers(_)) => Reply::Send(response_with(
+        Some(processing_request::Request::RequestTrailers(_)) => Reply::send(response_with(
             processing_response::Response::RequestTrailers(TrailersResponse::default()),
         )),
-        Some(processing_request::Request::ResponseTrailers(_)) => Reply::Send(response_with(
+        Some(processing_request::Request::ResponseTrailers(_)) => Reply::send(response_with(
             processing_response::Response::ResponseTrailers(TrailersResponse::default()),
         )),
         // A message that carries only a flow-control window update needs no

@@ -38,10 +38,12 @@ fn main() {
 
     let engine = cfg!(feature = "engine");
     let mock = cfg!(feature = "mock");
-    if !engine || mock {
-        // The mock backend takes precedence: no native library is linked and
-        // no engine version is checked. This also covers feature unification
-        // across the workspace where another member enables `engine`.
+    assert!(
+        !(engine && mock),
+        "backend features `engine` and `mock` are mutually exclusive"
+    );
+    if !engine {
+        // The mock backend is selected explicitly in a separate build.
         return;
     }
 
@@ -61,6 +63,7 @@ fn main() {
         println!("cargo:rustc-link-search=native={dir}");
         println!("cargo:rustc-link-lib=dylib=modsecurity");
         println!("cargo:rustc-link-arg=-Wl,-rpath,{dir}");
+        export_runtime_paths(&[PathBuf::from(dir)]);
         return;
     }
 
@@ -155,16 +158,29 @@ fn try_pkg_config_libs() -> bool {
         return false;
     };
     let mut linked = false;
+    let mut runtime_paths = Vec::new();
     for flag in flags.split_whitespace() {
         if let Some(path) = flag.strip_prefix("-L") {
             println!("cargo:rustc-link-search=native={path}");
             println!("cargo:rustc-link-arg=-Wl,-rpath,{path}");
+            runtime_paths.push(PathBuf::from(path));
         } else if let Some(lib) = flag.strip_prefix("-l") {
             println!("cargo:rustc-link-lib=dylib={lib}");
             linked = true;
         }
     }
+    if linked {
+        export_runtime_paths(&runtime_paths);
+    }
     linked
+}
+
+/// Native link arguments apply only to this package's final artifacts.
+/// Expose the selected SDK paths to immediate dependents via `links` metadata;
+/// connector build scripts must emit their own final-artifact link arguments.
+fn export_runtime_paths(paths: &[PathBuf]) {
+    let joined = env::join_paths(paths).expect("SDK runtime paths must be representable");
+    println!("cargo::metadata=runtime_paths={}", joined.to_string_lossy());
 }
 
 fn system_library_dirs() -> Vec<&'static str> {

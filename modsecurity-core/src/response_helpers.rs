@@ -84,7 +84,7 @@ mod tests {
     fn response<'a>(status: i32, headers: &'a [Header<'a>]) -> Response<'a> {
         Response {
             status,
-            http_version: Some("1.1"),
+            http_version: Some(b"1.1"),
             headers,
             body: Bytes::EMPTY,
         }

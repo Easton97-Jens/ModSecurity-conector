@@ -92,11 +92,11 @@ use crate::response_mapper_contract::ResponseMapperContract;
 use crate::rule_loader::{Backend, RuleLoader};
 use crate::transaction_contract::{self, Profile};
 
-mod registry;
 mod runtime_transaction;
 
 pub use runtime_transaction::{
-    BodyProgress, RuntimeTransaction, TransactionSnapshot, TrustedProvenance, PROVENANCE_TEXT_SIZE,
+    BodyProgress, CompanionRegistry, CompanionSession, CompanionStats, HostAction, ResponseHandle,
+    RuntimeTransaction, TransactionSnapshot, TrustedProvenance, PROVENANCE_TEXT_SIZE,
 };
 
 /// `RUNTIME_PATH_SIZE`: the C path buffer, including its NUL.

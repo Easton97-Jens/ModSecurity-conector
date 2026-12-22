@@ -72,6 +72,12 @@ use crate::transaction_contract::{
     HOST_ID_SIZE, PHASE_MASK_ALL,
 };
 use crate::transaction_id::{self, TransactionIdContext};
+use zeroize::{Zeroize, Zeroizing};
+
+mod registry;
+mod response;
+pub use registry::{CompanionRegistry, CompanionSession, CompanionStats, ResponseHandle};
+pub use response::HostAction;
 
 /// `MSCONNECTOR_RUNTIME_PROVENANCE_TEXT_SIZE`: a trusted provenance token
 /// including its NUL.
@@ -178,7 +184,7 @@ struct BeginOptions<'a> {
 struct EventMetadata {
     transaction_id: String,
     request_method: String,
-    request_uri: String,
+    request_uri: Zeroizing<Vec<u8>>,
     request_client_ip: String,
     response_content_type: String,
     truncated: bool,
@@ -189,7 +195,6 @@ impl EventMetadata {
     fn record_request(&mut self, request: &Request<'_>) {
         for (source, size, target) in [
             (request.method, EVENT_METHOD_SIZE, &mut self.request_method),
-            (request.uri, EVENT_URI_SIZE, &mut self.request_uri),
             (
                 request.client.address,
                 EVENT_CLIENT_IP_SIZE,
@@ -200,6 +205,9 @@ impl EventMetadata {
             *target = text;
             self.truncated |= shortened;
         }
+        let (bytes, shortened) = bounded_event_bytes(request.uri, EVENT_URI_SIZE);
+        self.request_uri = Zeroizing::new(bytes);
+        self.truncated |= shortened;
     }
 }
 
@@ -208,7 +216,6 @@ impl Drop for EventMetadata {
         for value in [
             &mut self.transaction_id,
             &mut self.request_method,
-            &mut self.request_uri,
             &mut self.request_client_ip,
             &mut self.response_content_type,
         ] {
@@ -268,6 +275,8 @@ struct Completion {
     finish_error: ErrorCode,
     finished: bool,
     optional_safe_rule: bool,
+    host_action_event_emitted: bool,
+    response_companion_handed_off: bool,
 }
 
 /// C `RUNTIME_EVENT_WRITE_FAILED`, `_WRITTEN`, `_DROPPED`.
@@ -562,7 +571,7 @@ impl<O: RuntimeOps> Runtime<O> {
             mode,
             clock_now_ms(),
         ) == Transition::Ok
-            && contract.record_request_metadata(
+            && contract.record_request_metadata_bytes(
                 request.method,
                 request.uri,
                 None,
@@ -612,6 +621,8 @@ impl<'r, O: RuntimeOps + 'r> RuntimeTransaction<'r, O> {
                 finish_error: ErrorCode::None,
                 finished: false,
                 optional_safe_rule: false,
+                host_action_event_emitted: false,
+                response_companion_handed_off: false,
             },
             cleanup_owed: false,
         }
@@ -684,51 +695,10 @@ impl<'r, O: RuntimeOps + 'r> RuntimeTransaction<'r, O> {
         result(self.finish_response_body_inner(decision, &mut error), error)
     }
 
-    /// C `msconnector_runtime_transaction_process_logging`.
+    /// Complete the lifecycle before running the native logging callback.
+    /// Repeating the operation returns the retained finalization result.
     pub fn process_logging(&mut self, error: &mut Error) -> bool {
-        if self.native_started && !self.modsecurity.process_logging(Some(error)) {
-            if self.contract().error_class == ErrorClass::None {
-                let cause = if error.code == ErrorCode::ModsecurityFailure {
-                    ErrorClass::InvalidEngineResponse
-                } else {
-                    ErrorClass::Connector
-                };
-                let contract = self.contract_mut();
-                contract.fail(cause, clock_now_ms());
-                contract.error_phase = Some(Phase::Logging);
-            }
-            // Best effort: the logging failure is what the caller sees.
-            let mut terminal_error = Error::new(ErrorCode::None);
-            self.emit_contract_terminal_event(&mut terminal_error);
-            self.reserve_cleanup_event_sequence(&mut terminal_error);
-            self.chain.flow.mark_immutable();
-            return false;
-        }
-        if !self.reserve_cleanup_event_sequence(error) {
-            return false;
-        }
-        self.chain.flow.mark_immutable();
-        self.completion.finished = true;
-        true
-    }
-
-    /// C `msconnector_runtime_transaction_process_response`.
-    pub fn process_response(&mut self, error: &mut Error) -> bool {
-        // Response phase processing: if native transaction started, process
-        // the logging phase; otherwise complete the contract phase.
-        if self.native_started {
-            self.finish_with_logging(error)
-        } else {
-            if self.contract().active_phase != Some(Phase::ResponseBody)
-                && !self.begin_contract_phase(Phase::ResponseBody, error)
-            {
-                return false;
-            }
-            if !self.complete_contract_phase(Phase::ResponseBody, error) {
-                return false;
-            }
-            true
-        }
+        self.finish_inner(error)
     }
 
     /// `msconnector_runtime_transaction_finish`: complete the lifecycle
@@ -1096,58 +1066,6 @@ impl<'r, O: RuntimeOps + 'r> RuntimeTransaction<'r, O> {
         self.handle_decision(&view, error) != Handled::Failed
     }
 
-    /// C `msconnector_runtime_transaction_finish_response_body`.
-    fn finish_response_body_inner(
-        &mut self,
-        decision: &mut OwnedDecision,
-        error: &mut Error,
-    ) -> bool {
-        *decision = OwnedDecision::new();
-        if self.completion.finish_attempted || self.progress.response_body.finished {
-            return fail(
-                error,
-                ErrorCode::Internal,
-                "response body may only be finalized once",
-                SOURCE,
-            );
-        }
-        if self.request_blocked {
-            return contract_error(
-                error,
-                Transition::AfterTerminal,
-                Some("response body finalization after a terminal decision is not allowed"),
-            );
-        }
-        if self.runtime.enabled() {
-            if !self
-                .modsecurity
-                .finish_request_body(Some(decision), Some(error))
-            {
-                return false;
-            }
-        } else if (self.contract().active_phase != Some(Phase::ResponseBody)
-            && !self.begin_contract_phase(Phase::ResponseBody, error))
-            || !self.complete_contract_phase(Phase::ResponseBody, error)
-        {
-            return false;
-        }
-        self.progress.response_body.finished = true;
-        let view = decision.view();
-        if decision::is_body_limit(Some(&view)) {
-            self.progress.response_body.limit_outcome = BodyLimitOutcome::Reject;
-        }
-        if !self.mark_flow(Phase::ResponseBody, error) {
-            return false;
-        }
-        if !is_disruptive(&view)
-            && self.progress.response_body.limit_outcome == BodyLimitOutcome::ProcessPartial
-            && !self.emit_decision_event(&view, error)
-        {
-            return false;
-        }
-        self.handle_decision(&view, error) != Handled::Failed
-    }
-
     /// C `handle_decision`: a non-disruptive decision is reported (with
     /// provenance, once its phase is complete); a disruptive one blocks the
     /// request, is reported and is terminal.
@@ -1250,13 +1168,32 @@ impl<'r, O: RuntimeOps + 'r> RuntimeTransaction<'r, O> {
 
     /// C `emit_decision_event`.
     fn emit_decision_event(&mut self, decision: &Decision<'_>, error: &mut Error) -> bool {
+        self.emit_decision_with_host_action(decision, None, error)
+    }
+
+    fn emit_decision_with_host_action(
+        &mut self,
+        decision: &Decision<'_>,
+        host_action: Option<&HostAction<'_>>,
+        error: &mut Error,
+    ) -> bool {
         if self.chain.write_failed != ErrorCode::None {
             return self.replay_event_write_failure(error);
         }
         let runtime = self.runtime;
-        let optional = self.optional_safe_rule_decision(decision);
+        let optional = self.optional_safe_rule_decision(decision)
+            && host_action.is_none_or(|action| {
+                action.actual_action == decision_action::DecisionAction::LogOnly
+                    && !action.connection_aborted
+                    && matches!(
+                        action.transport_result,
+                        "log_only" | "completed" | "http_status" | "not_observable"
+                    )
+            });
         if optional {
             self.completion.optional_safe_rule = true;
+        } else if host_action.is_some() {
+            self.completion.optional_safe_rule = false;
         }
         if !runtime.has_event_file() {
             return true;
@@ -1321,6 +1258,16 @@ impl<'r, O: RuntimeOps + 'r> RuntimeTransaction<'r, O> {
             decision,
         );
         populate_event_response_state(&mut event, &self.progress, metadata, &self.provenance);
+        if let Some(action) = host_action {
+            event.decision.actual_action = Some(decision_action::name(action.actual_action));
+            if action.visible_http_status != 0 {
+                event.http.visible_http_status = action.visible_http_status;
+            }
+            event.http.transport_result = Some(action.transport_result);
+            event.flags.connection_aborted = i32::from(action.connection_aborted);
+            event.protocol.stream_reset =
+                i32::from(action.actual_action == decision_action::DecisionAction::StreamReset);
+        }
         if decision.late_intervention != 0 || optional {
             event.flags.late_intervention = 1;
             event.flags.late_intervention_mode =
@@ -1443,7 +1390,7 @@ impl<'r, O: RuntimeOps + 'r> RuntimeTransaction<'r, O> {
         }
         match self.chain.flow.next_sequence() {
             Ok(sequence) => {
-                self.completion.cleanup_event_sequence = u64::from(sequence);
+                self.completion.cleanup_event_sequence = sequence;
                 true
             }
             Err(_) => fail(
@@ -1769,17 +1716,21 @@ fn is_disruptive(decision: &Decision<'_>) -> bool {
 /// C `bounded_c_string`: a required value must be non-empty; every value
 /// must end before `capacity` bytes and contain no NUL byte.
 fn bounded_text(value: Option<&str>, capacity: usize, required: bool) -> bool {
+    bounded_bytes(value.map(str::as_bytes), capacity, required)
+}
+
+fn bounded_bytes(value: Option<&[u8]>, capacity: usize, required: bool) -> bool {
     value.map_or(!required, |value| {
-        value.len() < capacity && !value.contains('\0') && (!required || !value.is_empty())
+        value.len() < capacity && !value.contains(&0) && (!required || !value.is_empty())
     })
 }
 
 /// C `validate_request_input`.
 fn validate_request_input(request: &Request<'_>) -> Result<(), Error> {
     let strings_bounded = bounded_text(request.method, METHOD_SIZE, true)
-        && bounded_text(request.uri, URI_SIZE, true)
-        && bounded_text(request.http_version, HTTP_VERSION_SIZE, false)
-        && bounded_text(request.hostname, ADDRESS_SIZE, false)
+        && bounded_bytes(request.uri, URI_SIZE, true)
+        && bounded_bytes(request.http_version, HTTP_VERSION_SIZE, false)
+        && bounded_bytes(request.hostname, ADDRESS_SIZE, false)
         && bounded_text(request.client.address, ADDRESS_SIZE, true)
         && bounded_text(request.server.address, ADDRESS_SIZE, true);
     if !strings_bounded {
@@ -1877,6 +1828,23 @@ fn bounded_event_text(source: Option<&str>, size: usize) -> (String, bool) {
         end -= 1;
     }
     (source[..end].to_owned(), end < source.len())
+}
+
+/// The same C byte-prefix bound for an arbitrary native URI. JSON escaping
+/// validates UTF-8 after query redaction and escapes malformed bytes safely.
+fn bounded_event_bytes(source: Option<&[u8]>, size: usize) -> (Vec<u8>, bool) {
+    let source = source.unwrap_or_default();
+    let mut escaped = 0usize;
+    let mut end = 0usize;
+    for byte in source {
+        let next = event_escape_size(*byte);
+        if end + 1 >= size || next > size - 1 - escaped {
+            break;
+        }
+        escaped += next;
+        end += 1;
+    }
+    (source[..end].to_vec(), end < source.len())
 }
 
 /// C `phase4_mode_name`.
@@ -2015,7 +1983,7 @@ fn emit_integrity_chained_event_locked(
     let Ok(sequence) = chain.flow.next_sequence() else {
         return fail(error, ErrorCode::Internal, sequence_failure, SOURCE);
     };
-    event.integrity.sequence = u64::from(sequence);
+    event.integrity.sequence = sequence;
     event.integrity.previous_hash = sink.previous_event_hash;
     event.integrity.event_hash = integrity_event::hash(Some(event), sink.previous_event_hash);
     match write_transaction_event(sink, limits, chain, event, optional, error) {
@@ -2166,34 +2134,35 @@ fn wipe_contract(contract: &mut Contract) {
         &mut contract.connector_id,
         &mut contract.host_id,
         &mut contract.request_method,
-        &mut contract.request_uri,
         &mut contract.request_content_type,
         &mut contract.response_content_type,
         &mut contract.rule_id,
     ] {
         wipe(value);
     }
+    contract.request_uri.zeroize();
 }
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use std::cell::RefCell;
     use std::fs::{self, DirBuilder};
-    use std::os::unix::fs::DirBuilderExt;
-    use std::path::PathBuf;
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    use std::path::{Path, PathBuf};
     use std::rc::Rc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
     use crate::headers::Header;
     use crate::modsecurity_engine::{Callback, Ops};
+    use crate::os;
     use crate::request::Endpoint;
 
     /// A private (0700) scratch directory, removed on drop.
-    struct Scratch(PathBuf);
+    pub(super) struct Scratch(PathBuf);
 
     impl Scratch {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             static NEXT: AtomicUsize = AtomicUsize::new(0);
             let path = std::env::temp_dir().join(std::format!(
                 "msc-runtime-transaction-{}-{}",
@@ -2233,6 +2202,10 @@ mod tests {
     enum Step {
         Fail,
         Block(&'static str),
+        /// A native body-limit rejection without a rule correlation.
+        BodyLimit,
+        /// A native redirect with an independently owned wire target.
+        Redirect(&'static str),
         /// The native transaction claims to retain this many bytes.
         Retain(usize),
         /// The engine accepts only part of the appended body.
@@ -2241,16 +2214,24 @@ mod tests {
 
     /// The native transaction of [`TxOps`].
     #[derive(Default)]
-    struct Native {
+    pub(super) struct Native {
         retained: usize,
         partial: bool,
     }
 
     /// A scripted native engine that records its calls.
     #[derive(Default)]
-    struct TxOps {
+    pub(super) struct TxOps {
         steps: RefCell<Vec<(Callback, Step)>>,
         calls: Rc<RefCell<Vec<String>>>,
+        observed_request_headers: RefCell<Vec<Vec<u8>>>,
+        observed_request: RefCell<Option<ObservedRequest>>,
+    }
+
+    struct ObservedRequest {
+        client: (String, i32),
+        server: (String, i32),
+        uri: Vec<u8>,
     }
 
     impl TxOps {
@@ -2282,6 +2263,16 @@ mod tests {
                 Some(Step::Block(rule)) => Decision {
                     phase,
                     ..Decision::deny(403, Some(rule), Some("blocked"))
+                },
+                Some(Step::BodyLimit) if phase == Phase::ResponseBody => {
+                    Decision::response_body_limit(Some("native response limit"))
+                }
+                Some(Step::BodyLimit) => {
+                    Decision::request_body_limit(413, Some("native request limit"))
+                }
+                Some(Step::Redirect(target)) => Decision {
+                    phase,
+                    ..Decision::redirect(302, Some(target), Some("9007"), Some("native redirect"))
                 },
                 _ => Decision {
                     phase,
@@ -2333,10 +2324,23 @@ mod tests {
         fn process_connection(
             &self,
             _: &mut Native,
-            _: Option<&Request<'_>>,
+            request: Option<&Request<'_>>,
             decision: Option<&mut OwnedDecision>,
             error: &mut Error,
         ) -> i32 {
+            if let Some(request) = request {
+                *self.observed_request.borrow_mut() = Some(ObservedRequest {
+                    client: (
+                        request.client.address.unwrap_or_default().to_owned(),
+                        request.client.port,
+                    ),
+                    server: (
+                        request.server.address.unwrap_or_default().to_owned(),
+                        request.server.port,
+                    ),
+                    uri: request.uri.unwrap_or_default().to_vec(),
+                });
+            }
             self.decide(
                 Callback::ProcessConnection,
                 "connection",
@@ -2349,10 +2353,15 @@ mod tests {
         fn process_request_headers(
             &self,
             _: &mut Native,
-            _: Option<&Request<'_>>,
+            request: Option<&Request<'_>>,
             decision: Option<&mut OwnedDecision>,
             error: &mut Error,
         ) -> i32 {
+            if let Some(request) = request {
+                self.observed_request_headers
+                    .borrow_mut()
+                    .extend(request.headers.iter().map(|header| header.name.to_vec()));
+            }
             self.decide(
                 Callback::ProcessRequestHeaders,
                 "headers",
@@ -2406,6 +2415,53 @@ mod tests {
                 }
                 _ => 1,
             }
+        }
+
+        fn process_response_headers(
+            &self,
+            _: &mut Native,
+            _: Option<&crate::response::Response<'_>>,
+            decision: Option<&mut OwnedDecision>,
+            error: &mut Error,
+        ) -> i32 {
+            self.decide(
+                Callback::ProcessResponseHeaders,
+                "response headers",
+                Phase::ResponseHeaders,
+                decision,
+                error,
+            )
+        }
+
+        fn append_response_body(&self, _: &mut Native, _: &[u8], error: &mut Error) -> i32 {
+            if matches!(
+                self.take(Callback::AppendResponseBody, "append response"),
+                Some(Step::Fail)
+            ) {
+                *error = Error::with(
+                    ErrorCode::ModsecurityFailure,
+                    "response append failed",
+                    "test",
+                );
+                0
+            } else {
+                1
+            }
+        }
+
+        fn finish_response_body(
+            &self,
+            _: &mut Native,
+            decision: Option<&mut OwnedDecision>,
+            error: &mut Error,
+        ) -> i32 {
+            self.decide(
+                Callback::FinishResponseBody,
+                "finish response",
+                Phase::ResponseBody,
+                decision,
+                error,
+            )
         }
     }
 
@@ -2462,9 +2518,9 @@ mod tests {
     fn request<'a>(headers: &'a [Header<'a>], body: &'a [u8]) -> Request<'a> {
         Request {
             method: Some("POST"),
-            uri: Some("/submit?q=1"),
-            http_version: Some("HTTP/1.1"),
-            hostname: Some("example.test"),
+            uri: Some(b"/submit?q=1"),
+            http_version: Some(b"HTTP/1.1"),
+            hostname: Some(b"example.test"),
             client: Endpoint {
                 address: Some("192.0.2.1"),
                 port: 40_000,
@@ -2551,7 +2607,7 @@ mod tests {
             error_of(ErrorCode::HostApiFailure, not_bounded, "runtime")
         );
         let nul = Request {
-            uri: Some("/a\0b"),
+            uri: Some(b"/a\0b"),
             ..request(&[], b"")
         };
         assert_eq!(begin(&nul).message.as_deref(), Some(not_bounded));
@@ -2728,7 +2784,7 @@ mod tests {
             (3, 3, true)
         );
         assert_eq!(progress.bytes_inspected, 0);
-        let error = transaction.finish().err().expect("incomplete");
+        let error = transaction.finish().expect_err("incomplete");
         assert_eq!(
             error,
             error_of(
@@ -2816,7 +2872,7 @@ mod tests {
                 &mut decision,
             )
             .expect("begin");
-        let error = transaction.finish().err().expect("no end of stream");
+        let error = transaction.finish().expect_err("no end of stream");
         assert_eq!(
             error.message.as_deref(),
             Some("streaming request body reached transaction finish without end-of-stream")
@@ -2966,6 +3022,1625 @@ mod tests {
             )
         );
         assert!(scratch.events().is_empty());
+    }
+
+    pub(super) fn companion_runtime(scratch: &Scratch) -> Runtime<TxOps> {
+        let mut runtime = runtime(scratch, ENABLED, false);
+        let profile = Profile {
+            direct_phase_mask: transaction_contract::PHASE_MASK_P1
+                | transaction_contract::PHASE_MASK_P2,
+            companion_phase_mask: transaction_contract::PHASE_MASK_P3
+                | transaction_contract::PHASE_MASK_P4,
+            ..PROFILE
+        };
+        assert!(runtime.set_transaction_profile(profile));
+        runtime
+    }
+
+    pub(super) fn pending(runtime: &Runtime<TxOps>) -> RuntimeTransaction<'_, TxOps> {
+        runtime
+            .transaction_begin(&request(&[], b"request"), None, &mut OwnedDecision::new())
+            .unwrap()
+    }
+
+    #[test]
+    fn a_companion_session_keeps_the_native_transaction_and_delivers_p4_with_body_mode_none() {
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let handle = registry.handoff(pending(&runtime), 30_000).unwrap();
+        assert_eq!(registry.stats().unwrap().pending, 1);
+        registry.confirm_preclaim(&handle).unwrap();
+        assert!(registry.confirm_preclaim(&handle).is_err());
+        let mut session = registry.claim_handle(&handle).unwrap();
+        assert!(registry.claim_handle(&handle).is_err());
+        assert!(registry.revoke_handle(&handle).is_err());
+        assert_eq!(registry.stats().unwrap().pending, 0);
+        assert_eq!(registry.stats().unwrap().occupied, 1);
+        let mut decision = OwnedDecision::new();
+        session
+            .process_response_headers(&response(b""), &mut decision)
+            .unwrap();
+        session.set_response_commit_state(true, false).unwrap();
+        session.append_response_body_chunk(b"one").unwrap();
+        session.append_response_body_chunk(b"two").unwrap();
+        session.finish_response_body(&mut decision).unwrap();
+        session.release().unwrap();
+        assert!(session.release().is_err());
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        let calls = ops(&runtime).calls.borrow();
+        assert_eq!(
+            calls.iter().filter(|call| call.starts_with("new ")).count(),
+            1
+        );
+        assert_eq!(
+            calls.iter().filter(|call| *call == "finish body").count(),
+            1
+        );
+        assert_eq!(
+            calls
+                .iter()
+                .filter(|call| *call == "finish response")
+                .count(),
+            1
+        );
+        assert_eq!(calls.iter().filter(|call| *call == "logging").count(), 1);
+        assert_eq!(calls.iter().filter(|call| *call == "free").count(), 1);
+    }
+
+    #[test]
+    fn pending_and_total_limits_keep_active_reservations() {
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        registry.configure(1, 2).unwrap();
+        let first = registry.handoff(pending(&runtime), 30_000).unwrap();
+        assert_eq!(
+            registry
+                .handoff(pending(&runtime), 30_000)
+                .unwrap_err()
+                .code,
+            ErrorCode::RuntimeUnavailable
+        );
+        assert_eq!(registry.stats().unwrap().pending_limit_rejections, 1);
+        let mut first = registry.claim_handle(&first).unwrap();
+        let second = registry.handoff(pending(&runtime), 30_000).unwrap();
+        let mut second = registry.claim_handle(&second).unwrap();
+        assert_eq!(registry.stats().unwrap().pending, 0);
+        assert_eq!(
+            registry
+                .handoff(pending(&runtime), 30_000)
+                .unwrap_err()
+                .code,
+            ErrorCode::RuntimeUnavailable
+        );
+        assert_eq!(registry.stats().unwrap().total_limit_rejections, 1);
+        first.cancel(false).unwrap();
+        second.cancel(false).unwrap();
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+    }
+
+    #[test]
+    fn companion_shutdown_waits_for_the_owner_without_revoking_its_lease() {
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let handle = registry.handoff(pending(&runtime), 30_000).unwrap();
+        let mut session = registry.claim_handle(&handle).unwrap();
+        assert_eq!(registry.expire(u64::MAX).unwrap(), 0);
+        assert!(registry.shutdown().is_err());
+        assert!(registry.handoff(pending(&runtime), 30_000).is_err());
+        session.cancel(false).unwrap();
+        registry.shutdown().unwrap();
+        assert!(registry.configure(1, 1).is_err());
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+    }
+
+    #[test]
+    fn expired_and_revoked_pending_capabilities_cleanup_once() {
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let expired = registry.handoff(pending(&runtime), 30_000).unwrap();
+        assert_eq!(registry.expire(u64::MAX).unwrap(), 1);
+        assert!(registry.claim_handle(&expired).is_err());
+        let revoked = registry.handoff(pending(&runtime), 30_000).unwrap();
+        registry.revoke_handle(&revoked).unwrap();
+        assert!(registry.revoke_handle(&revoked).is_err());
+        assert!(registry.claim_handle(&revoked).is_err());
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        assert_eq!(
+            ops(&runtime)
+                .calls
+                .borrow()
+                .iter()
+                .filter(|call| *call == "free")
+                .count(),
+            2
+        );
+    }
+
+    #[test]
+    fn dropping_a_companion_session_releases_native_ownership() {
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let handle = registry.handoff(pending(&runtime), 30_000).unwrap();
+        {
+            let _session = registry.claim_handle(&handle).unwrap();
+        }
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        assert_eq!(
+            ops(&runtime)
+                .calls
+                .borrow()
+                .iter()
+                .filter(|call| *call == "free")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn companion_admission_checks_profile_ttl_and_configuration() {
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, ENABLED, true);
+        let registry = CompanionRegistry::new();
+        assert!(registry.configure(0, 1).is_err());
+        assert!(registry.configure(2, 1).is_err());
+        assert!(registry.configure(1, 1025).is_err());
+        assert_eq!(
+            registry
+                .handoff(pending(&runtime), 30_000)
+                .unwrap_err()
+                .code,
+            ErrorCode::PhaseSequence
+        );
+        assert_eq!(
+            registry.handoff(pending(&runtime), 0).unwrap_err().code,
+            ErrorCode::Internal
+        );
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+    }
+
+    #[test]
+    fn observer_capabilities_are_validated_and_debug_redacted() {
+        assert!(ResponseHandle::try_from("1234").is_err());
+        assert!(ResponseHandle::try_from("A".repeat(64).as_str()).is_err());
+        let text = "a".repeat(64);
+        let handle = ResponseHandle::try_from(text.as_str()).unwrap();
+        assert_eq!(handle.as_str(), text);
+        assert_eq!(format!("{handle:?}"), "ResponseHandle([redacted])");
+    }
+
+    fn response(body: &[u8]) -> crate::response::Response<'_> {
+        crate::response::Response {
+            status: 200,
+            http_version: Some(b"HTTP/1.1"),
+            headers: &[],
+            body: Bytes::Present(body),
+        }
+    }
+
+    const RESPONSE_ENABLED: &str =
+        "enabled=on\nrules_inline=SecRuleEngine On\nresponse_body_mode=streaming";
+
+    #[test]
+    fn a_complete_response_drives_p3_p4_then_logging_once() {
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, RESPONSE_ENABLED, true);
+        let mut decision = OwnedDecision::new();
+        let mut transaction = runtime
+            .transaction_begin(&request(&[], b"request"), Some("response-1"), &mut decision)
+            .unwrap();
+        transaction
+            .process_response(&response(b"response"), &mut decision)
+            .unwrap();
+        assert_eq!(decision.view().kind, DecisionKind::Allow);
+        assert_eq!(transaction.response_body_progress().bytes_seen, 8);
+        assert_eq!(transaction.response_body_progress().bytes_inspected, 8);
+        assert!(transaction.response_body_progress().finished);
+        assert!(!ops(&runtime)
+            .calls
+            .borrow()
+            .iter()
+            .any(|call| call == "logging"));
+        transaction.finish().unwrap();
+        transaction.finish().unwrap();
+        let snapshot = transaction.finalize_and_snapshot().unwrap();
+        assert_eq!(snapshot.contract.status, ContractStatus::Cleaned);
+        assert_eq!(snapshot.response_original_status, 200);
+        assert_eq!(
+            *ops(&runtime).calls.borrow(),
+            [
+                "new response-1",
+                "connection",
+                "headers",
+                "append",
+                "finish body",
+                "response headers",
+                "append response",
+                "finish response",
+                "logging",
+                "free"
+            ]
+        );
+    }
+
+    #[test]
+    fn response_streaming_needs_headers_and_one_eos() {
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, RESPONSE_ENABLED, true);
+        let mut decision = OwnedDecision::new();
+        let mut tx = runtime
+            .transaction_begin(&request(&[], b""), None, &mut decision)
+            .unwrap();
+        assert_eq!(
+            tx.append_response_body_chunk(b"before P3")
+                .unwrap_err()
+                .code,
+            ErrorCode::Internal
+        );
+        assert_eq!(
+            tx.finish_response_body(&mut decision).unwrap_err().code,
+            ErrorCode::Internal
+        );
+        tx.process_response_headers(&response(b""), &mut decision)
+            .unwrap();
+        assert!(tx
+            .process_response_headers(&response(b""), &mut decision)
+            .is_err());
+        tx.append_response_body_chunk(b"one").unwrap();
+        tx.append_response_body_chunk(b"two").unwrap();
+        tx.finish_response_body(&mut decision).unwrap();
+        assert_eq!(tx.response_body_progress().bytes_seen, 6);
+        assert!(tx.finish_response_body(&mut decision).is_err());
+        assert!(tx.append_response_body_chunk(b"after EOS").is_err());
+        tx.finalize_and_snapshot().unwrap();
+    }
+
+    #[test]
+    fn response_commit_is_monotonic_and_requires_p3() {
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, RESPONSE_ENABLED, true);
+        let mut decision = OwnedDecision::new();
+        let mut tx = runtime
+            .transaction_begin(&request(&[], b""), None, &mut decision)
+            .unwrap();
+        assert!(tx.set_response_commit_state(true, false).is_err());
+        tx.process_response_headers(&response(b""), &mut decision)
+            .unwrap();
+        tx.set_response_commit_state(true, false).unwrap();
+        assert!(tx.set_response_commit_state(false, false).is_err());
+        tx.set_response_commit_state(true, true).unwrap();
+        assert!(tx.set_response_commit_state(true, false).is_err());
+        tx.finish_response_body(&mut decision).unwrap();
+        tx.finish().unwrap();
+        assert!(tx.set_response_commit_state(true, true).is_err());
+        let snapshot = tx.finalize_and_snapshot().unwrap();
+        assert!(snapshot.response_headers_sent && snapshot.response_body_started);
+    }
+
+    #[test]
+    fn response_header_deny_stops_before_p4_and_records_host_outcome() {
+        use crate::decision_action::DecisionAction;
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, RESPONSE_ENABLED, true);
+        ops(&runtime).on(Callback::ProcessResponseHeaders, Step::Block("9001"));
+        let mut decision = OwnedDecision::new();
+        let mut tx = runtime
+            .transaction_begin(&request(&[], b""), None, &mut decision)
+            .unwrap();
+        tx.process_response(&response(b"must not reach P4"), &mut decision)
+            .unwrap();
+        assert_eq!(decision.view().kind, DecisionKind::Deny);
+        assert!(tx.append_response_body_chunk(b"terminal").is_err());
+        let action = HostAction {
+            actual_action: DecisionAction::Deny,
+            visible_http_status: 403,
+            transport_result: "http_status",
+            connection_aborted: false,
+        };
+        tx.record_host_action(&decision.view(), action).unwrap();
+        assert!(tx.record_host_action(&decision.view(), action).is_err());
+        assert!(tx.fail(ErrorClass::Connector).is_err());
+        tx.finalize_and_snapshot().unwrap();
+        assert!(!ops(&runtime)
+            .calls
+            .borrow()
+            .iter()
+            .any(|call| call == "append response" || call == "finish response"));
+        let events = scratch.events();
+        assert_eq!(events.len(), 2);
+        assert_eq!(field(&events[1], "actual_action"), Some("deny"));
+        assert_eq!(field(&events[1], "transport_result"), Some("http_status"));
+        assert_chained(&events);
+    }
+
+    #[test]
+    fn a_response_body_failure_does_not_become_success() {
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, RESPONSE_ENABLED, true);
+        ops(&runtime).on(Callback::FinishResponseBody, Step::Fail);
+        let mut decision = OwnedDecision::new();
+        let mut tx = runtime
+            .transaction_begin(&request(&[], b""), None, &mut decision)
+            .unwrap();
+        let error = tx
+            .process_response(&response(b"data"), &mut decision)
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::ModsecurityFailure);
+        assert!(!tx.response_body_progress().finished);
+        assert_eq!(
+            ops(&runtime)
+                .calls
+                .borrow()
+                .iter()
+                .filter(|call| *call == "finish body")
+                .count(),
+            1
+        );
+        assert_eq!(
+            ops(&runtime)
+                .calls
+                .borrow()
+                .iter()
+                .filter(|call| *call == "finish response")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn an_unobserved_body_closes_only_the_contract() {
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, ENABLED, true);
+        let mut decision = OwnedDecision::new();
+        let mut tx = runtime
+            .transaction_begin(&request(&[], b""), None, &mut decision)
+            .unwrap();
+        tx.process_response_headers(&response(b""), &mut decision)
+            .unwrap();
+        assert_eq!(
+            tx.append_response_body_chunk(b"unavailable")
+                .unwrap_err()
+                .code,
+            ErrorCode::UnsupportedPhase
+        );
+        tx.finish_unobserved_response_body().unwrap();
+        assert!(tx.finish_unobserved_response_body().is_err());
+        tx.finalize_and_snapshot().unwrap();
+        assert!(!ops(&runtime)
+            .calls
+            .borrow()
+            .iter()
+            .any(|call| call == "finish response"));
+    }
+
+    #[test]
+    fn cancellation_and_timeout_preserve_the_first_terminal_cause() {
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, RESPONSE_ENABLED, true);
+        let mut decision = OwnedDecision::new();
+        let mut tx = runtime
+            .transaction_begin_request_stream(&request(&[], b""), None, &mut decision)
+            .unwrap();
+        tx.cancel(false).unwrap();
+        assert!(tx.timeout().is_err());
+        tx.record_failure_host_action(0, true).unwrap();
+        let snapshot = tx.finalize_and_snapshot().unwrap();
+        assert_eq!(
+            snapshot.contract.engine_decision,
+            transaction_contract::DecisionKind::ClientCancel
+        );
+        let events = scratch.events();
+        assert_eq!(events.len(), 2);
+        assert_chained(&events);
+    }
+
+    #[test]
+    fn malformed_response_metadata_is_rejected_before_engine_p3() {
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, RESPONSE_ENABLED, true);
+        let mut decision = OwnedDecision::new();
+        let mut tx = runtime
+            .transaction_begin(&request(&[], b""), None, &mut decision)
+            .unwrap();
+        let invalid = crate::response::Response {
+            body: Bytes::Null(1),
+            ..response(b"")
+        };
+        assert_eq!(
+            tx.process_response_headers(&invalid, &mut decision)
+                .unwrap_err()
+                .code,
+            ErrorCode::HostApiFailure
+        );
+        assert_eq!(decision.view().kind, DecisionKind::Error);
+        assert!(!ops(&runtime)
+            .calls
+            .borrow()
+            .iter()
+            .any(|call| call == "response headers"));
+    }
+
+    #[test]
+    fn a_disabled_engine_keeps_response_accounting_and_phase_order() {
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, "enabled=off\nresponse_body_mode=streaming", true);
+        let mut decision = OwnedDecision::new();
+        let mut tx = runtime
+            .transaction_begin(&request(&[], b""), None, &mut decision)
+            .unwrap();
+        tx.process_response(&response(b"not inspected"), &mut decision)
+            .unwrap();
+        assert_eq!(tx.response_body_progress().bytes_seen, 13);
+        assert_eq!(tx.response_body_progress().bytes_inspected, 0);
+        assert_eq!(
+            tx.finalize_and_snapshot().unwrap().contract.status,
+            ContractStatus::Cleaned
+        );
+    }
+
+    #[test]
+    fn companion_chunks_and_commit_reach_the_owned_transaction() {
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let handle = registry.handoff(pending(&runtime), 30_000).unwrap();
+        // Generated capabilities must survive the public parser unchanged.
+        let parsed = ResponseHandle::try_from(handle.as_str()).unwrap();
+        let mut session = registry.claim_handle(&parsed).unwrap();
+        let mut decision = OwnedDecision::new();
+        assert!(session.set_response_commit_state(true, false).is_err());
+        assert!(session.append_response_body_chunk(b"before P3").is_err());
+        session
+            .process_response_headers(&response(b""), &mut decision)
+            .unwrap();
+        session.append_response_body_chunk(b"first").unwrap();
+        session.append_response_body_chunk(b"second").unwrap();
+        session.set_response_commit_state(true, true).unwrap();
+        assert!(session.set_response_commit_state(false, true).is_err());
+        session.finish_response_body(&mut decision).unwrap();
+        session.release().unwrap();
+        assert!(session.append_response_body_chunk(b"released").is_err());
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        let calls = ops(&runtime).calls.borrow();
+        assert_eq!(
+            calls
+                .iter()
+                .filter(|call| *call == "append response")
+                .count(),
+            2
+        );
+        assert_eq!(
+            calls
+                .iter()
+                .filter(|call| *call == "finish response")
+                .count(),
+            1
+        );
+        assert_eq!(calls.iter().filter(|call| *call == "free").count(), 1);
+    }
+
+    #[test]
+    fn an_unrelated_valid_capability_does_not_consume_a_pending_transaction() {
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let handle = registry.handoff(pending(&runtime), 30_000).unwrap();
+        let mut text = handle.as_str().as_bytes().to_vec();
+        text[0] = if text[0] == b'a' { b'b' } else { b'a' };
+        let other = ResponseHandle::try_from(std::str::from_utf8(&text).unwrap()).unwrap();
+        assert!(registry.claim_handle(&other).is_err());
+        assert!(registry.confirm_preclaim(&other).is_err());
+        assert!(registry.revoke_handle(&other).is_err());
+        assert_eq!(registry.stats().unwrap().pending, 1);
+        drop(registry.claim_handle(&handle).unwrap());
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+    }
+
+    #[test]
+    fn companion_failures_and_disconnects_release_capacity_and_record_the_cause() {
+        for cause in [
+            ErrorClass::Connector,
+            ErrorClass::EngineUnavailable,
+            ErrorClass::EngineTimeout,
+        ] {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            let registry = CompanionRegistry::new();
+            let handle = registry.handoff(pending(&runtime), 30_000).unwrap();
+            let mut session = registry.claim_handle(&handle).unwrap();
+            assert!(session.fail(ErrorClass::None).is_err());
+            assert_eq!(registry.stats().unwrap().occupied, 1);
+            session.fail(cause).unwrap();
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+            let events = scratch.events();
+            assert!(events
+                .iter()
+                .any(|line| field(line, "event")
+                    == Some(transaction_contract::error_class_name(cause))));
+            assert_chained(&events);
+        }
+        for upstream in [false, true] {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            let registry = CompanionRegistry::new();
+            let handle = registry.handoff(pending(&runtime), 30_000).unwrap();
+            registry
+                .claim_handle(&handle)
+                .unwrap()
+                .cancel(upstream)
+                .unwrap();
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+            let expected = if upstream {
+                "upstream_disconnect"
+            } else {
+                "client_cancel"
+            };
+            assert!(scratch
+                .events()
+                .iter()
+                .any(|line| field(line, "event") == Some(expected)));
+        }
+    }
+
+    #[test]
+    fn companion_outcome_is_recorded_once_and_remains_distinct_from_rule_intent() {
+        use crate::decision_action::DecisionAction;
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        ops(&runtime).on(Callback::ProcessResponseHeaders, Step::Block("9002"));
+        let handle = registry.handoff(pending(&runtime), 30_000).unwrap();
+        let mut session = registry.claim_handle(&handle).unwrap();
+        let mut decision = OwnedDecision::new();
+        session
+            .process_response_headers(&response(b""), &mut decision)
+            .unwrap();
+        let action = HostAction {
+            actual_action: DecisionAction::Deny,
+            visible_http_status: 503,
+            transport_result: "http_status",
+            connection_aborted: false,
+        };
+        session
+            .record_host_action(&decision.view(), action)
+            .unwrap();
+        assert!(session
+            .record_host_action(&decision.view(), action)
+            .is_err());
+        session.release().unwrap();
+        let events = scratch.events();
+        assert_eq!(
+            events
+                .iter()
+                .filter(|line| field(line, "actual_action") == Some("deny"))
+                .count(),
+            1
+        );
+        assert!(events
+            .iter()
+            .any(|line| line.contains("\"visible_http_status\":503")));
+        assert_chained(&events);
+    }
+
+    #[test]
+    fn invalid_host_outcomes_do_not_seal_the_rule_event() {
+        use crate::decision_action::DecisionAction as A;
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, RESPONSE_ENABLED, true);
+        ops(&runtime).on(Callback::ProcessResponseHeaders, Step::Block("9003"));
+        let mut decision = OwnedDecision::new();
+        let mut tx = runtime
+            .transaction_begin(&request(&[], b""), None, &mut decision)
+            .unwrap();
+        tx.process_response_headers(&response(b""), &mut decision)
+            .unwrap();
+        for (actual_action, visible_http_status, transport_result, connection_aborted) in [
+            (A::Allow, 200, "http_status", false),
+            (A::Deny, 403, "unbounded raw transport", false),
+            (A::Deny, 600, "http_status", false),
+            (A::Deny, 0, "http_status", false),
+            (A::Deny, 403, "http_status", true),
+            (A::StreamReset, 0, "http_status", false),
+            (A::Deny, 403, "stream_reset", false),
+        ] {
+            let error = tx
+                .record_host_action(
+                    &decision.view(),
+                    HostAction {
+                        actual_action,
+                        visible_http_status,
+                        transport_result,
+                        connection_aborted,
+                    },
+                )
+                .unwrap_err();
+            assert_eq!(error.code, ErrorCode::HostApiFailure);
+        }
+        tx.record_host_action(
+            &decision.view(),
+            HostAction {
+                actual_action: A::StreamReset,
+                visible_http_status: 0,
+                transport_result: "stream_reset",
+                connection_aborted: false,
+            },
+        )
+        .unwrap();
+        tx.finalize_and_snapshot().unwrap();
+        let events = scratch.events();
+        assert_eq!(
+            events
+                .iter()
+                .filter(|line| field(line, "actual_action") == Some("stream_reset"))
+                .count(),
+            1
+        );
+        assert_chained(&events);
+    }
+
+    #[test]
+    fn response_body_limit_outcomes_follow_the_observed_commit_state() {
+        use crate::decision_action::DecisionAction as A;
+        // An uncommitted rejection must preserve the native status; a committed
+        // response must record the observed stream/connection stop instead.
+        for (committed, actual_action, status, transport, aborted, accepted) in [
+            (false, A::Deny, 403, "http_status", false, true),
+            (false, A::Deny, 503, "http_status", false, false),
+            (false, A::StreamReset, 0, "stream_reset", false, false),
+            (
+                false,
+                A::AbortConnection,
+                0,
+                "connection_aborted",
+                true,
+                false,
+            ),
+            (true, A::Deny, 403, "http_status", false, false),
+            (true, A::Deny, 503, "http_status", false, false),
+            (true, A::StreamReset, 0, "stream_reset", false, true),
+            (
+                true,
+                A::AbortConnection,
+                0,
+                "connection_aborted",
+                true,
+                true,
+            ),
+            (true, A::Drop, 0, "connection_aborted", true, true),
+            (true, A::AbortConnection, 403, "http_status", false, false),
+        ] {
+            let scratch = Scratch::new();
+            let runtime = runtime(&scratch, RESPONSE_ENABLED, true);
+            ops(&runtime).on(Callback::FinishResponseBody, Step::BodyLimit);
+            let mut decision = OwnedDecision::new();
+            let mut tx = runtime
+                .transaction_begin(&request(&[], b""), None, &mut decision)
+                .unwrap();
+            tx.process_response_headers(&response(b""), &mut decision)
+                .unwrap();
+            tx.set_response_commit_state(committed, false).unwrap();
+            tx.finish_response_body(&mut decision).unwrap();
+            assert!(decision::is_body_limit(Some(&decision.view())));
+            let outcome = tx.record_host_action(
+                &decision.view(),
+                HostAction {
+                    actual_action,
+                    visible_http_status: status,
+                    transport_result: transport,
+                    connection_aborted: aborted,
+                },
+            );
+            assert_eq!(
+                outcome.is_ok(),
+                accepted,
+                "{committed} {actual_action:?} {status} {transport} {aborted}"
+            );
+            if let Err(error) = outcome {
+                assert_eq!(error.code, ErrorCode::HostApiFailure);
+            }
+        }
+    }
+
+    #[test]
+    fn rule_failure_before_host_outcome_preserves_the_rule_history() {
+        let scratch = Scratch::new();
+        let runtime = runtime(&scratch, RESPONSE_ENABLED, true);
+        ops(&runtime).on(Callback::ProcessResponseHeaders, Step::Block("9004"));
+        let mut decision = OwnedDecision::new();
+        let mut tx = runtime
+            .transaction_begin(&request(&[], b""), None, &mut decision)
+            .unwrap();
+        assert!(tx.record_failure_host_action(503, false).is_err());
+        assert!(tx.fail(ErrorClass::None).is_err());
+        tx.process_response_headers(&response(b""), &mut decision)
+            .unwrap();
+        tx.fail(ErrorClass::Connector).unwrap();
+        assert!(tx.record_failure_host_action(0, false).is_err());
+        tx.record_failure_host_action(503, false).unwrap();
+        let snapshot = tx.finalize_and_snapshot().unwrap();
+        // Like C, the final technical failure has no rule correlation. The
+        // original rule decision remains in the earlier immutable event.
+        assert!(snapshot.contract.rule_id.is_empty());
+        assert_eq!(snapshot.contract.error_class, ErrorClass::Connector);
+        let events = scratch.events();
+        assert!(events
+            .iter()
+            .any(|line| field(line, "rule_id") == Some("9004")));
+        assert!(events
+            .iter()
+            .any(|line| field(line, "event") == Some("connector_error")));
+        assert_chained(&events);
+    }
+
+    #[test]
+    fn mrc1_socket_connection_streams_and_reuses_live_registry_transactions() {
+        use crate::runtime::response_companion_client::{Client, CompanionResult, FrameStream};
+        use crate::runtime::response_companion_transport::{Config, Connection};
+        use std::os::unix::net::UnixStream;
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let handles: Vec<_> = (0..2)
+            .map(|_| {
+                registry
+                    .handoff(pending(&runtime), 30_000)
+                    .unwrap()
+                    .as_str()
+                    .to_owned()
+            })
+            .collect();
+        let (observer, server) = UnixStream::pair().unwrap();
+        let peer = server.peer_identity().unwrap();
+        let client = std::thread::spawn(move || {
+            let mut client = Client::default();
+            let mut result = CompanionResult::default();
+            let mut error = Error::new(ErrorCode::None);
+            assert!(client.open_stream(observer, 2_000, peer.0, peer.1, Some(&mut error)));
+            for handle in handles {
+                assert!(
+                    client.claim(&handle, &mut result, Some(&mut error)),
+                    "{error:?}"
+                );
+                assert!(
+                    client.response_headers(&response(b""), &mut result, Some(&mut error)),
+                    "{error:?}"
+                );
+                assert!(
+                    client.commit(1, 0, &mut result, Some(&mut error)),
+                    "{error:?}"
+                );
+                assert!(
+                    client.body_chunk(b"one", &mut result, Some(&mut error)),
+                    "{error:?}"
+                );
+                assert!(
+                    client.body_chunk(b"two", &mut result, Some(&mut error)),
+                    "{error:?}"
+                );
+                assert!(client.body_eos(&mut result, Some(&mut error)), "{error:?}");
+                assert_eq!(result.decision, DecisionKind::Allow);
+                assert!(client.release(&mut result, Some(&mut error)), "{error:?}");
+            }
+        });
+        let config = Config {
+            expected_peer: peer,
+            io_timeout_ms: 2_000,
+            max_header_count: 256,
+            max_header_bytes: 65_536,
+        };
+        let mut connection = Connection::new(&registry, server, config).unwrap();
+        for _ in 0..14 {
+            connection.serve_next().unwrap();
+        }
+        client.join().unwrap();
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        let calls = ops(&runtime).calls.borrow();
+        assert_eq!(
+            calls
+                .iter()
+                .filter(|call| *call == "append response")
+                .count(),
+            4
+        );
+        assert_eq!(
+            calls
+                .iter()
+                .filter(|call| *call == "finish response")
+                .count(),
+            2
+        );
+        assert_eq!(calls.iter().filter(|call| *call == "free").count(), 2);
+    }
+
+    #[test]
+    fn mrc1_socket_connection_releases_precommit_deny_and_typed_cancel() {
+        use crate::decision_action::DecisionAction;
+        use crate::runtime::response_companion_client::{Client, CompanionResult, FrameStream};
+        use crate::runtime::response_companion_protocol::CancelCause;
+        use crate::runtime::response_companion_transport::{Config, Connection};
+        use std::os::unix::net::UnixStream;
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        ops(&runtime).on(Callback::ProcessResponseHeaders, Step::Block("9005"));
+        let registry = CompanionRegistry::new();
+        let handles: Vec<_> = (0..2)
+            .map(|_| {
+                registry
+                    .handoff(pending(&runtime), 30_000)
+                    .unwrap()
+                    .as_str()
+                    .to_owned()
+            })
+            .collect();
+        let (observer, server) = UnixStream::pair().unwrap();
+        let peer = server.peer_identity().unwrap();
+        let client = std::thread::spawn(move || {
+            let mut client = Client::default();
+            let mut result = CompanionResult::default();
+            let mut error = Error::new(ErrorCode::None);
+            assert!(client.open_stream(observer, 2_000, peer.0, peer.1, Some(&mut error)));
+            assert!(client.claim(&handles[0], &mut result, Some(&mut error)));
+            assert!(
+                client.response_headers(&response(b""), &mut result, Some(&mut error)),
+                "{error:?}"
+            );
+            assert_eq!(result.rule_id.as_deref(), Some(b"9005".as_slice()));
+            assert!(
+                client.outcome(DecisionAction::Deny, 403, 0, &mut result, Some(&mut error)),
+                "{error:?}"
+            );
+            assert!(client.release(&mut result, Some(&mut error)), "{error:?}");
+            assert!(
+                client.claim(&handles[1], &mut result, Some(&mut error)),
+                "{error:?}"
+            );
+            assert!(
+                client.cancel_with_cause(CancelCause::EngineTimeout, &mut result, Some(&mut error)),
+                "{error:?}"
+            );
+        });
+        let config = Config {
+            expected_peer: peer,
+            io_timeout_ms: 2_000,
+            max_header_count: 256,
+            max_header_bytes: 65_536,
+        };
+        let mut connection = Connection::new(&registry, server, config).unwrap();
+        for _ in 0..6 {
+            connection.serve_next().unwrap();
+        }
+        client.join().unwrap();
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        let events = scratch.events();
+        assert!(events
+            .iter()
+            .any(|line| field(line, "actual_action") == Some("deny")));
+        assert!(events
+            .iter()
+            .any(|line| field(line, "event") == Some("engine_timeout")));
+    }
+
+    #[test]
+    fn mrc1_socket_peer_mismatch_does_not_claim_a_transaction() {
+        use crate::runtime::response_companion_client::FrameStream;
+        use crate::runtime::response_companion_transport::{Config, Connection};
+        use std::os::unix::net::UnixStream;
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let handle = registry.handoff(pending(&runtime), 30_000).unwrap();
+        let (_observer, server) = UnixStream::pair().unwrap();
+        let peer = server.peer_identity().unwrap();
+        let config = Config {
+            expected_peer: (peer.0 ^ 1, peer.1),
+            io_timeout_ms: 1000,
+            max_header_count: 256,
+            max_header_bytes: 65536,
+        };
+        assert!(Connection::new(&registry, server, config).is_err());
+        assert_eq!(registry.stats().unwrap().pending, 1);
+        registry.revoke_handle(&handle).unwrap();
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+    }
+
+    #[test]
+    fn mrc1_listener_bounds_admission_and_drains_accepted_leases_after_stop() {
+        use crate::runtime::response_companion_client::{Client, CompanionResult};
+        use crate::runtime::response_companion_transport::{Config, Listener};
+        use std::os::unix::fs::MetadataExt;
+        use std::os::unix::net::UnixStream;
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let handle = registry
+            .handoff(pending(&runtime), 30_000)
+            .unwrap()
+            .as_str()
+            .to_owned();
+        let path = scratch.path("mrc.sock");
+        let peer = (os::effective_uid(), os::effective_gid());
+        let config = Config {
+            expected_peer: peer,
+            io_timeout_ms: 2_000,
+            max_header_count: 256,
+            max_header_bytes: 65536,
+        };
+        let mut listener = Listener::bind(&registry, Path::new(&path), config, 1).unwrap();
+        assert_eq!(fs::symlink_metadata(&path).unwrap().mode() & 0o777, 0o600);
+        assert!(listener.accept().unwrap().is_none());
+        let first = UnixStream::connect(&path).unwrap();
+        let mut accepted = listener.accept().unwrap().unwrap();
+        assert_eq!(listener.active_connections(), 1);
+        let observer = UnixStream::connect(&path).unwrap();
+        assert!(listener.accept().is_err());
+        accepted.close();
+        assert!(!accepted.is_open());
+        assert!(
+            listener.accept().is_err(),
+            "closed wrappers retain their memory reservation until Drop"
+        );
+        drop(accepted);
+        drop(first);
+        assert_eq!(listener.active_connections(), 0);
+        let mut accepted = listener.accept().unwrap().unwrap();
+        listener.stop_accepting().unwrap();
+        assert!(!Path::new(&path).exists());
+        assert!(listener.accept().is_err());
+        let client = std::thread::spawn(move || {
+            let mut client = Client::default();
+            let mut result = CompanionResult::default();
+            assert!(client.open_stream(observer, 2_000, peer.0, peer.1, None));
+            assert!(client.claim(&handle, &mut result, None));
+            assert!(client.cancel(0, &mut result, None));
+        });
+        accepted.serve_next().unwrap();
+        accepted.serve_next().unwrap();
+        client.join().unwrap();
+        drop(accepted);
+        assert_eq!(listener.active_connections(), 0);
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+    }
+
+    #[test]
+    fn mrc1_listener_refuses_existing_paths_and_nonprivate_parents() {
+        use crate::runtime::response_companion_transport::{Config, Listener};
+        let scratch = Scratch::new();
+        let registry: CompanionRegistry<'_, TxOps> = CompanionRegistry::new();
+        let path = scratch.path("mrc.sock");
+        let config = Config {
+            expected_peer: (os::effective_uid(), os::effective_gid()),
+            io_timeout_ms: 1_000,
+            max_header_count: 256,
+            max_header_bytes: 65536,
+        };
+        fs::write(&path, b"existing owned file").unwrap();
+        assert!(Listener::bind(&registry, Path::new(&path), config, 1).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"existing owned file");
+        fs::remove_file(&path).unwrap();
+        fs::set_permissions(&scratch.0, fs::Permissions::from_mode(0o750)).unwrap();
+        assert!(Listener::bind(&registry, Path::new(&path), config, 1).is_err());
+        assert!(!Path::new(&path).exists());
+        fs::set_permissions(&scratch.0, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(Listener::bind(&registry, Path::new(&path), config, 0).is_err());
+    }
+
+    #[test]
+    fn mrc1_listener_cleanup_preserves_a_replaced_path() {
+        use crate::runtime::response_companion_transport::{Config, Listener};
+        let scratch = Scratch::new();
+        let registry: CompanionRegistry<'_, TxOps> = CompanionRegistry::new();
+        let path = scratch.path("mrc.sock");
+        let retired = scratch.path("retired.sock");
+        let config = Config {
+            expected_peer: (os::effective_uid(), os::effective_gid()),
+            io_timeout_ms: 1_000,
+            max_header_count: 256,
+            max_header_bytes: 65536,
+        };
+        let mut listener = Listener::bind(&registry, Path::new(&path), config, 1).unwrap();
+        fs::rename(&path, &retired).unwrap();
+        fs::write(&path, b"replacement owned by the test").unwrap();
+        assert_eq!(
+            listener.stop_accepting().unwrap_err().code,
+            ErrorCode::HostApiFailure
+        );
+        drop(listener);
+        assert_eq!(fs::read(&path).unwrap(), b"replacement owned by the test");
+        assert!(Path::new(&retired).exists());
+    }
+
+    #[test]
+    fn companion_capacity_stays_reserved_until_native_cleanup_returns() {
+        use std::sync::{atomic::AtomicBool, mpsc, Mutex};
+        use std::time::Duration;
+        // A safe, thread-capable scripted backend; no native handles or unsafe
+        // thread traits are used to observe concurrent admission during cleanup.
+        struct CleanupOps {
+            entered: AtomicBool,
+            started: mpsc::SyncSender<()>,
+            resume: Mutex<mpsc::Receiver<()>>,
+        }
+        fn allow(phase: Phase, out: Option<&mut OwnedDecision>) -> i32 {
+            if let Some(out) = out {
+                *out = OwnedDecision::from(Decision {
+                    phase,
+                    ..Decision::new()
+                });
+            }
+            1
+        }
+        impl Ops for CleanupOps {
+            type RulesSet = ();
+            type Transaction<'r>
+                = ()
+            where
+                Self: 'r;
+            fn provides(&self, _: Callback) -> bool {
+                true
+            }
+            fn init(&mut self, _: &mut Error) -> i32 {
+                1
+            }
+            fn create_rules_set(&mut self, _: &mut Error) -> Option<()> {
+                Some(())
+            }
+            fn new_transaction<'r>(
+                &'r self,
+                _: &'r (),
+                _: Option<&str>,
+                _: &mut Error,
+            ) -> Option<()> {
+                Some(())
+            }
+            fn process_connection(
+                &self,
+                _: &mut (),
+                _: Option<&Request<'_>>,
+                out: Option<&mut OwnedDecision>,
+                _: &mut Error,
+            ) -> i32 {
+                allow(Phase::Uri, out)
+            }
+            fn process_request_headers(
+                &self,
+                _: &mut (),
+                _: Option<&Request<'_>>,
+                out: Option<&mut OwnedDecision>,
+                _: &mut Error,
+            ) -> i32 {
+                allow(Phase::RequestHeaders, out)
+            }
+            fn append_request_body(&self, _: &mut (), _: &[u8], _: &mut Error) -> i32 {
+                1
+            }
+            fn finish_request_body(
+                &self,
+                _: &mut (),
+                out: Option<&mut OwnedDecision>,
+                _: &mut Error,
+            ) -> i32 {
+                allow(Phase::RequestBody, out)
+            }
+            fn process_logging(&self, _: &mut (), _: &mut Error) -> i32 {
+                1
+            }
+            fn free_transaction(&self, _: ()) {
+                if !self.entered.swap(true, Ordering::SeqCst) {
+                    self.started.send(()).unwrap();
+                    // Bound a test failure: even if a future regression holds
+                    // the registry lock here, the observer cannot hang forever.
+                    let _ = self
+                        .resume
+                        .lock()
+                        .unwrap()
+                        .recv_timeout(Duration::from_secs(2));
+                }
+            }
+        }
+        impl RuntimeOps for CleanupOps {
+            fn rules_add_inline(&self, _: &mut (), _: &str) -> bool {
+                true
+            }
+            fn rules_add_file(&self, _: &mut (), _: &str) -> bool {
+                true
+            }
+            fn request_body_length(&self, _: &()) -> usize {
+                0
+            }
+            fn request_partial_observed(&self, _: &()) -> bool {
+                false
+            }
+        }
+        for operation in 0..4 {
+            let scratch = Scratch::new();
+            let path = scratch.path("cleanup.conf");
+            fs::write(&path, "enabled=on\nrules_inline=SecRuleEngine On\n").unwrap();
+            let (started_tx, started_rx) = mpsc::sync_channel(1);
+            let (resume_tx, resume_rx) = mpsc::sync_channel(1);
+            let mut runtime = Runtime::create("test", &path, |_| CleanupOps {
+                entered: AtomicBool::new(false),
+                started: started_tx,
+                resume: Mutex::new(resume_rx),
+            })
+            .unwrap();
+            assert!(runtime.set_transaction_profile(Profile {
+                direct_phase_mask: transaction_contract::PHASE_MASK_P1
+                    | transaction_contract::PHASE_MASK_P2,
+                companion_phase_mask: transaction_contract::PHASE_MASK_P3
+                    | transaction_contract::PHASE_MASK_P4,
+                ..PROFILE
+            }));
+            let registry = CompanionRegistry::new();
+            registry.configure(1, 1).unwrap();
+            let mut decision = OwnedDecision::new();
+            let tx = runtime
+                .transaction_begin(&request(&[], b""), None, &mut decision)
+                .unwrap();
+            let handle = registry.handoff(tx, 30_000).unwrap();
+            std::thread::scope(|scope| {
+                let worker = scope.spawn(|| match operation {
+                    0 => registry
+                        .claim_handle(&handle)
+                        .unwrap()
+                        .cancel(false)
+                        .unwrap(),
+                    1 => {
+                        assert_eq!(registry.expire(clock_now_ms() + 30_000).unwrap(), 1);
+                    }
+                    2 => registry.revoke_handle(&handle).unwrap(),
+                    _ => registry.shutdown().unwrap(),
+                });
+                started_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+                assert_eq!(
+                    registry.stats().unwrap().occupied,
+                    1,
+                    "cleanup operation {operation}"
+                );
+                assert!(registry.configure(1, 1).is_err());
+                resume_tx.send(()).unwrap();
+                worker.join().unwrap();
+            });
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+        }
+    }
+
+    fn authorization_tcp_pair() -> (std::net::TcpStream, std::net::TcpStream) {
+        let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let peer = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (accepted, _) = listener.accept().unwrap();
+        (accepted, peer)
+    }
+
+    #[test]
+    fn authorization_tcp_streams_full_entity_and_uses_actual_socket_endpoints() {
+        use crate::runtime::http_authorization_service::{tcp, Service};
+        use std::io::{Read, Write};
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let service = Service::new(&runtime, &registry, None, None).unwrap();
+        let (accepted, mut peer) = authorization_tcp_pair();
+        let client = peer.local_addr().unwrap();
+        let server = peer.peer_addr().unwrap();
+        let observer = std::thread::spawn(move || {
+            peer.write_all(b"POST /endpoint HTTP/1.1\r\nHost: h\r\nX-Original-URI: /selected-\xff?secret=a\r\nX-Forwarded-For: 192.0.2.99\r\nContent-Length: 65537\r\n\r\n").unwrap();
+            peer.write_all(&vec![b'x'; 65_537]).unwrap();
+            let mut response = String::new();
+            peer.read_to_string(&mut response).unwrap();
+            response
+        });
+        let report = tcp::Connection::adopt(accepted, 2000)
+            .unwrap()
+            .serve(&service, &["x-original-uri"])
+            .unwrap();
+        assert_eq!(report.status, 200);
+        assert_eq!(report.error_code, ErrorCode::None);
+        let wire = observer.join().unwrap();
+        assert!(wire.starts_with("HTTP/1.1 200 OK\r\n"));
+        let handle = wire
+            .lines()
+            .find_map(|line| line.strip_prefix("x-msconnector-response-handle: "))
+            .unwrap();
+        let mut session = registry
+            .claim_handle(&ResponseHandle::try_from(handle).unwrap())
+            .unwrap();
+        let snapshot = session.snapshot().unwrap();
+        assert_eq!(snapshot.request_body.bytes_seen, 65_537);
+        assert_eq!(snapshot.request_body.bytes_retained, 65_537);
+        assert_eq!(snapshot.contract.request_uri, b"/selected-\xff?secret=a");
+        let observed = ops(&runtime).observed_request.borrow();
+        let observed = observed.as_ref().unwrap();
+        assert_eq!(
+            observed.client,
+            (client.ip().to_string(), i32::from(client.port()))
+        );
+        assert_eq!(
+            observed.server,
+            (server.ip().to_string(), i32::from(server.port()))
+        );
+        assert_eq!(observed.uri, b"/selected-\xff?secret=a");
+        session.cancel(false).unwrap();
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+    }
+
+    #[test]
+    fn authorization_tcp_invalid_heads_never_begin_a_transaction() {
+        use crate::runtime::http_authorization_service::{tcp, Service};
+        use std::io::{Read, Write};
+        for request in [
+            b"GET / HTTP/1.1\r\nHost: a\r\nhost: b\r\n\r\n".as_slice(),
+            b"GET / HTTP/1.1\r\nHost: a\r\nx-original-uri: bad\r\n\r\n",
+            b"POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n",
+            b"GET / HTTP/1.1\r\nHost: a\r\ninvalid header: b\r\n\r\n",
+            b"GET / HTTP/1.1\r\nHost: a\r\n",
+        ] {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            let registry = CompanionRegistry::new();
+            let service =
+                Service::new(&runtime, &registry, None, Some(("x-terminal", "test"))).unwrap();
+            let (accepted, mut peer) = authorization_tcp_pair();
+            peer.write_all(request).unwrap();
+            peer.shutdown(std::net::Shutdown::Write).unwrap();
+            let report = tcp::Connection::adopt(accepted, 1000)
+                .unwrap()
+                .serve(&service, &["x-original-uri"])
+                .unwrap();
+            assert_eq!(report.status, 400);
+            let mut response = String::new();
+            peer.read_to_string(&mut response).unwrap();
+            assert!(response.starts_with("HTTP/1.1 400 Bad Request\r\n"));
+            assert!(response.contains("x-msconnector-decision: invalid_request\r\n"));
+            assert!(!response.contains("x-terminal") && !response.contains("response-handle"));
+            assert!(!ops(&runtime)
+                .calls
+                .borrow()
+                .iter()
+                .any(|call| call.starts_with("new ")));
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+        }
+    }
+
+    #[test]
+    fn authorization_tcp_deadlines_and_p1_denial_do_not_wait_for_an_entity() {
+        use crate::runtime::http_authorization_service::{tcp, Service};
+        use std::io::{Read, Write};
+        for case in 0..3 {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            let registry = CompanionRegistry::new();
+            let service = Service::new(&runtime, &registry, None, None).unwrap();
+            let (accepted, mut peer) = authorization_tcp_pair();
+            if case != 0 {
+                peer.write_all(b"POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 999999\r\n\r\n")
+                    .unwrap();
+            }
+            if case == 2 {
+                ops(&runtime).on(Callback::ProcessRequestHeaders, Step::Block("9001"));
+            }
+            let before = std::time::Instant::now();
+            let report = tcp::Connection::adopt(accepted, if case == 2 { 1000 } else { 40 })
+                .unwrap()
+                .serve(&service, &[])
+                .unwrap();
+            assert_eq!(report.status, if case == 2 { 403 } else { 408 });
+            assert_eq!(
+                report.error_code,
+                if case == 2 {
+                    ErrorCode::None
+                } else {
+                    ErrorCode::Timeout
+                }
+            );
+            assert!(before.elapsed() < std::time::Duration::from_secs(2));
+            let mut response = String::new();
+            peer.read_to_string(&mut response).unwrap();
+            assert!(!response.contains("response-handle"));
+            let calls = ops(&runtime).calls.borrow();
+            assert!(!calls.iter().any(|call| call == "append"));
+            assert_eq!(
+                calls.iter().filter(|call| call.as_str() == "free").count(),
+                usize::from(case != 0)
+            );
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+        }
+        for timeout in [0, tcp::MAX_TIMEOUT_MS + 1] {
+            assert!(tcp::Connection::adopt(authorization_tcp_pair().0, timeout).is_err());
+        }
+    }
+
+    #[test]
+    fn authorization_allow_streams_the_whole_body_and_retains_the_original_transaction() {
+        use crate::runtime::http_authorization_service::Service;
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let service = Service::new(&runtime, &registry, None, None).unwrap();
+        let reply = service.authorize_stream(&request(&[], b""), 32_769, |output| {
+            output.fill(b'x');
+            Ok(output.len())
+        });
+        assert_eq!(reply.status(), 200);
+        assert_eq!(reply.error_code(), ErrorCode::None);
+        let handle = ResponseHandle::try_from(reply.response_handle().unwrap()).unwrap();
+        let mut wire = Vec::new();
+        reply
+            .write_with(|bytes| {
+                wire.extend_from_slice(bytes);
+                Ok(())
+            })
+            .unwrap();
+        assert!(wire.starts_with(b"HTTP/1.1 200 OK\r\n"));
+        assert_eq!(registry.stats().unwrap().pending, 1);
+        let mut session = registry.claim_handle(&handle).unwrap();
+        let snapshot = session.snapshot().unwrap();
+        assert_eq!(snapshot.request_body.bytes_seen, 32_769);
+        // The retained C request path leaves bytes_inspected at zero; offered
+        // and native-retained counts are the actual available evidence here.
+        assert_eq!(snapshot.request_body.bytes_inspected, 0);
+        assert_eq!(snapshot.request_body.bytes_retained, 32_769);
+        assert!(snapshot.request_body.finished);
+        assert!(!snapshot.finished);
+        assert_eq!(
+            ops(&runtime)
+                .calls
+                .borrow()
+                .iter()
+                .filter(|call| *call == "append")
+                .count(),
+            3
+        );
+        session.cancel(false).unwrap();
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        assert!(session.snapshot().is_err());
+    }
+
+    #[test]
+    fn authorization_unwritten_and_failed_replies_revoke_the_pending_handle() {
+        use crate::runtime::http_authorization_service::Service;
+        for fail_write in [false, true] {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            let registry = CompanionRegistry::new();
+            let service = Service::new(&runtime, &registry, None, None).unwrap();
+            // Null(0) is a valid empty request body.
+            let empty = Request {
+                body: Bytes::EMPTY,
+                ..request(&[], b"")
+            };
+            let reply = service.authorize_buffered(&empty);
+            assert_eq!(reply.status(), 200);
+            assert_eq!(registry.stats().unwrap().pending, 1);
+            if fail_write {
+                assert_eq!(
+                    reply
+                        .write_with(|_| Err(Error::new(ErrorCode::Io)))
+                        .unwrap_err()
+                        .code,
+                    ErrorCode::Io
+                );
+            } else {
+                drop(reply);
+            }
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+            assert_eq!(
+                ops(&runtime)
+                    .calls
+                    .borrow()
+                    .iter()
+                    .filter(|call| *call == "free")
+                    .count(),
+                1
+            );
+        }
+    }
+
+    #[test]
+    fn authorization_p1_deny_never_reads_body_and_marks_only_the_service_reply() {
+        use crate::runtime::http_authorization_service::Service;
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        ops(&runtime).on(Callback::ProcessRequestHeaders, Step::Block("9006"));
+        let registry = CompanionRegistry::new();
+        let service =
+            Service::new(&runtime, &registry, None, Some(("x-owned-terminal", "1"))).unwrap();
+        let reply = service.authorize_stream(&request(&[], b""), 100, |_| {
+            panic!("P1 deny must not read a body")
+        });
+        assert_eq!(reply.status(), 403);
+        assert_eq!(reply.decision_name(), "deny");
+        assert!(reply.response_handle().is_none());
+        let mut wire = Vec::new();
+        reply
+            .write_with(|bytes| {
+                wire.extend_from_slice(bytes);
+                Ok(())
+            })
+            .unwrap();
+        assert!(String::from_utf8(wire)
+            .unwrap()
+            .contains("x-owned-terminal: 1\r\n"));
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        let calls = ops(&runtime).calls.borrow();
+        assert!(!calls
+            .iter()
+            .any(|call| call == "append" || call == "finish body"));
+        assert_eq!(calls.iter().filter(|call| *call == "free").count(), 1);
+    }
+
+    #[test]
+    fn authorization_redirect_keeps_exact_bytes_and_rejects_ambiguous_targets() {
+        use crate::runtime::http_authorization_service::Service;
+        for (target, status) in [
+            ("/next?q=%2F", 302),
+            (" /next", 500),
+            ("/next ", 500),
+            ("/next\r\n", 500),
+        ] {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            ops(&runtime).on(Callback::ProcessRequestHeaders, Step::Redirect(target));
+            let registry = CompanionRegistry::new();
+            let service = Service::new(&runtime, &registry, None, None).unwrap();
+            let reply = service.authorize_buffered(&request(&[], b""));
+            assert_eq!(reply.status(), status);
+            assert!(reply.response_handle().is_none());
+            let mut wire = Vec::new();
+            reply
+                .write_with(|bytes| {
+                    wire.extend_from_slice(bytes);
+                    Ok(())
+                })
+                .unwrap();
+            let wire = String::from_utf8(wire).unwrap();
+            if status == 302 {
+                assert!(wire.contains("location: /next?q=%2F\r\n"));
+            } else {
+                assert!(!wire.contains("location:"));
+            }
+        }
+    }
+
+    #[test]
+    fn authorization_body_read_failures_are_typed_and_do_not_create_capabilities() {
+        use crate::runtime::http_authorization_service::Service;
+        for (cause, status) in [(ErrorCode::Io, 400), (ErrorCode::Timeout, 408)] {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            let registry = CompanionRegistry::new();
+            let service = Service::new(&runtime, &registry, None, None).unwrap();
+            let reply = service.authorize_stream(&request(&[], b""), 1, |_| Err(Error::new(cause)));
+            assert_eq!(reply.status(), status);
+            assert_eq!(reply.error_code(), cause);
+            assert!(reply.response_handle().is_none());
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+            assert_eq!(
+                ops(&runtime)
+                    .calls
+                    .borrow()
+                    .iter()
+                    .filter(|call| *call == "free")
+                    .count(),
+                1
+            );
+        }
+    }
+
+    #[test]
+    fn authorization_requires_a_companion_route_and_refuses_exhausted_capacity() {
+        use crate::runtime::http_authorization_service::Service;
+        let scratch = Scratch::new();
+        let direct = runtime(&scratch, ENABLED, true);
+        let registry = CompanionRegistry::new();
+        assert!(Service::new(&direct, &registry, None, None).is_err());
+        drop(registry);
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        registry.configure(1, 1).unwrap();
+        let service = Service::new(&runtime, &registry, None, None).unwrap();
+        let first = service.authorize_buffered(&request(&[], b""));
+        assert_eq!(first.status(), 200);
+        let second = service.authorize_buffered(&request(&[], b""));
+        assert_eq!(second.error_code(), ErrorCode::RuntimeUnavailable);
+        assert!(second.status() >= 400);
+        assert!(second.response_handle().is_none());
+        assert_eq!(registry.stats().unwrap().pending, 1);
+        drop(first);
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+    }
+
+    #[test]
+    fn authorization_claims_private_provenance_and_strips_the_token_before_p1() {
+        use crate::runtime::http_authorization_service::{Attestation, Service, TrustedBinding};
+        use std::cell::Cell;
+        struct Binding {
+            claimed: Cell<bool>,
+            completed: Cell<usize>,
+            fail_completion: bool,
+        }
+        impl TrustedBinding for Binding {
+            fn token_header(&self) -> &'static str {
+                "x-private-binding"
+            }
+            fn claim(&self, request: &Request<'_>) -> Result<Attestation, Error> {
+                if self.claimed.replace(true)
+                    || !request.headers.iter().any(|header| {
+                        header.name.eq_ignore_ascii_case(b"x-private-binding")
+                            && header.value == Some(b"ticket")
+                    })
+                {
+                    return Err(Error::new(ErrorCode::CorrelationMissing));
+                }
+                Ok(Attestation {
+                    run_id: zeroize::Zeroizing::new("bound-run".to_owned()),
+                    transport_case_id: zeroize::Zeroizing::new("bound-case".to_owned()),
+                    connection_id: zeroize::Zeroizing::new("bound-connection".to_owned()),
+                    connection_reused: true,
+                })
+            }
+            fn complete(
+                &self,
+                _: &Request<'_>,
+                status: i32,
+                handle: Option<&str>,
+            ) -> Result<(), Error> {
+                self.completed.set(self.completed.get() + 1);
+                assert_eq!(status, 200);
+                assert!(handle.is_some());
+                if self.fail_completion {
+                    Err(Error::new(ErrorCode::CorrelationMismatch))
+                } else {
+                    Ok(())
+                }
+            }
+        }
+        for fail_completion in [false, true] {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            let registry = CompanionRegistry::new();
+            let binding = Binding {
+                claimed: Cell::new(false),
+                completed: Cell::new(0),
+                fail_completion,
+            };
+            let service = Service::new(&runtime, &registry, Some(&binding), None).unwrap();
+            let headers = [
+                Header {
+                    name: b"X-Private-Binding",
+                    value: Some(b"ticket"),
+                },
+                Header {
+                    name: b"x-client",
+                    value: Some(b"ordinary"),
+                },
+            ];
+            let reply = service.authorize_buffered(&request(&headers, b""));
+            assert_eq!(binding.completed.get(), 1);
+            assert_eq!(reply.status(), if fail_completion { 502 } else { 200 });
+            assert_eq!(
+                registry.stats().unwrap().pending,
+                usize::from(!fail_completion)
+            );
+            let observed = ops(&runtime).observed_request_headers.borrow();
+            assert!(observed.iter().any(|name| name == b"x-client"));
+            assert!(!observed
+                .iter()
+                .any(|name| name.eq_ignore_ascii_case(b"x-private-binding")));
+            drop(observed);
+            drop(reply);
+            let rejected_replay = service.authorize_buffered(&request(&headers, b""));
+            assert_eq!(rejected_replay.error_code(), ErrorCode::CorrelationMissing);
+            assert_eq!(binding.completed.get(), 1);
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+            assert!(scratch
+                .events()
+                .iter()
+                .any(|line| field(line, "run_id") == Some("bound-run")));
+        }
     }
 
     #[test]

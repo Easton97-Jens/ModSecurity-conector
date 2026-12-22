@@ -166,9 +166,12 @@ async fn inspect(
     let server_ip = local.ip().to_string();
     let view = RuleRequest {
         method: Some(parts.method.as_str()),
-        uri: parts.uri.path_and_query().map(|value| value.as_str()),
-        http_version: Some(request_protocol),
-        hostname: Some(hostname),
+        uri: parts
+            .uri
+            .path_and_query()
+            .map(|value| value.as_str().as_bytes()),
+        http_version: Some(request_protocol.as_bytes()),
+        hostname: Some(hostname.as_bytes()),
         client: Endpoint {
             address: Some(&client_ip),
             port: peer.port().into(),
@@ -244,7 +247,7 @@ async fn inspect(
     let headers = native_headers(&parts.headers);
     let view = RuleResponse {
         status: parts.status.as_u16().into(),
-        http_version: protocol(parts.version),
+        http_version: protocol(parts.version).map(str::as_bytes),
         headers: &headers,
         body: Default::default(),
     };

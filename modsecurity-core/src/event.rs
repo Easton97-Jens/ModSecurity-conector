@@ -210,7 +210,7 @@ pub struct Request<'a> {
     /// `method`.
     pub method: Option<&'a str>,
     /// `uri`: serialized with its query redacted.
-    pub uri: Option<&'a str>,
+    pub uri: Option<&'a [u8]>,
     /// `client_ip`.
     pub client_ip: Option<&'a str>,
 }
@@ -366,8 +366,8 @@ impl<'a> Event<'a> {
         event
     }
 
-    /// Every string field, for the crate NUL check.
-    fn strings(&self) -> [Option<&'a str>; 39] {
+    /// String fields for the crate NUL check; raw URI bytes are checked separately.
+    fn strings(&self) -> [Option<&'a str>; 38] {
         let (m, d, h, p, r, f, b) = (
             &self.meta,
             &self.decision,
@@ -409,7 +409,6 @@ impl<'a> Event<'a> {
             p.reset_by,
             p.reset_code,
             r.method,
-            r.uri,
             r.client_ip,
             f.late_intervention_mode,
             f.timeout_stage,
@@ -552,8 +551,8 @@ pub fn transport_provenance_is_valid(event: Option<&Event<'_>>) -> bool {
 /// may follow). Returns `(redacted, input_size, query_offset)`.
 fn uri_query(uri: &[u8]) -> (bool, usize, usize) {
     let size = uri.len().min(TEXT_INPUT_SIZE);
-    for index in 0..size {
-        if uri[index] == b'?' && (index + 1 < size || size == TEXT_INPUT_SIZE) {
+    for (index, &byte) in uri.iter().take(size).enumerate() {
+        if byte == b'?' && (index + 1 < size || size == TEXT_INPUT_SIZE) {
             return (true, size, index);
         }
     }
@@ -586,10 +585,17 @@ pub struct UriRedaction {
 /// neither redaction nor truncation. A URI with a NUL byte is not copied at
 /// all and reports both (crate NUL policy; C would copy up to the NUL).
 pub fn uri_redact_query_ex(uri: Option<&str>, dst: &mut [u8]) -> UriRedaction {
+    uri_redact_query_bytes(uri.map(str::as_bytes), dst)
+}
+
+/// Byte-preserving query redaction with the same bounds and NUL policy as
+/// [`uri_redact_query_ex`]. Invalid UTF-8 is escaped only by the JSON writer,
+/// after redaction, rather than altering the native request target.
+pub fn uri_redact_query_bytes(uri: Option<&[u8]>, dst: &mut [u8]) -> UriRedaction {
     if let Some(first) = dst.first_mut() {
         *first = 0;
     }
-    let Some(uri) = uri.map(str::as_bytes) else {
+    let Some(uri) = uri else {
         return UriRedaction {
             redacted: false,
             truncated: false,
@@ -709,6 +715,7 @@ fn serialization_is_valid(event: &Event<'_>) -> bool {
         .into_iter()
         .flatten()
         .all(|s| !s.as_bytes().contains(&0))
+        && event.request.uri.is_none_or(|uri| !uri.contains(&0))
         && fields_are_lossless(event)
         && transport_provenance_is_valid(Some(event))
         && event
@@ -852,7 +859,7 @@ pub fn write_json_ex(event: Option<&Event<'_>>, dst: &mut [u8]) -> WriteOutcome 
     }
 
     let mut safe_uri = [0u8; TEXT_SIZE];
-    let redaction = uri_redact_query_ex(r.uri, &mut safe_uri);
+    let redaction = uri_redact_query_bytes(r.uri, &mut safe_uri);
     serialization_truncated |= redaction.truncated;
     let mut uri_buffer = [0u8; TEXT_SIZE];
     if json_escape::escape_n(Some(cbuf::c_str(&safe_uri)), &mut uri_buffer) >= TEXT_SIZE {
@@ -1046,14 +1053,27 @@ mod tests {
     #[test]
     fn query_is_redacted_and_marked() {
         let mut event = Event::new();
-        event.request.uri = Some("/login?user=a\"b");
+        event.request.uri = Some(b"/login?user=a\"b");
         let (text, outcome) = json(&event);
         assert!(outcome.complete);
         assert!(text.contains("\"uri\":\"/login?<redacted>\""));
         assert!(text.contains("\"redacted\":true"));
-        event.request.uri = Some("/path?");
+        event.request.uri = Some(b"/path?");
         let (text, _) = json(&event);
         assert!(text.contains("\"uri\":\"/path?\"") && text.contains("\"redacted\":false"));
+    }
+
+    #[test]
+    fn raw_uri_is_redacted_before_utf8_validation_and_json_escaping() {
+        let mut event = Event::new();
+        event.request.uri = Some(b"/raw-\xff\xc3\xa4?private=\x80");
+        let (text, outcome) = json(&event);
+        assert!(outcome.complete && !outcome.truncated);
+        assert!(text.contains("\"uri\":\"/raw-\\u00ffä?<redacted>\""));
+        assert!(!text.contains("private") && !text.contains("\\u0080"));
+        assert!(text.contains("\"redacted\":true"));
+        event.request.uri = Some(b"/raw-\xff\0?secret");
+        assert!(!json(&event).1.complete);
     }
 
     #[test]
