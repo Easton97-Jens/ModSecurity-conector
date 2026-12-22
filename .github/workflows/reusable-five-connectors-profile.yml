@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@42f34b33aeec5751ebc6829edf23996f11f3d23f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@8564b6e23dfbdbd52e884ad2061a2a77e48d946d
         with:
-          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
+          framework-revision: 8564b6e23dfbdbd52e884ad2061a2a77e48d946d
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -68,9 +68,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@42f34b33aeec5751ebc6829edf23996f11f3d23f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@8564b6e23dfbdbd52e884ad2061a2a77e48d946d
         with:
-          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
+          framework-revision: 8564b6e23dfbdbd52e884ad2061a2a77e48d946d
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -94,6 +94,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@42f34b33aeec5751ebc6829edf23996f11f3d23f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@8564b6e23dfbdbd52e884ad2061a2a77e48d946d
         with:
-          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
+          framework-revision: 8564b6e23dfbdbd52e884ad2061a2a77e48d946d
