@@ -540,6 +540,167 @@ fn native_authorization_preserves_p1_p2_and_hands_allow_to_the_original_companio
 }
 
 #[test]
+fn native_prepared_http_write_keeps_its_lease_on_the_owner_until_acknowledged() {
+    use modsecurity_core::{
+        memory,
+        runtime::{connector_runtime::ResponseHandle, http_authorization_service::Service},
+    };
+    use std::{
+        io::{Read, Write},
+        net::{Shutdown, TcpListener, TcpStream},
+        time::Duration,
+    };
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let scratch = Scratch::new();
+    let rules = scratch.0.join("rules.conf");
+    fs::write(&rules, RULES).unwrap();
+    let config = scratch.0.join("runtime.conf");
+    fs::write(
+        &config,
+        format!("enabled=on\nrules_file={}\n", rules.display()),
+    )
+    .unwrap();
+    let mut runtime = Runtime::create("rust-runtime-test", config.to_str().unwrap(), |_| {
+        NativeOps::new("rust-runtime-test")
+    })
+    .unwrap();
+    assert!(runtime.set_transaction_profile(Profile {
+        profile_id: 7,
+        profile_name: Some("prepared-http"),
+        connector_id: Some("test"),
+        host_adapter_id: Some("test-adapter"),
+        direct_phase_mask: transaction_contract::PHASE_MASK_P1
+            | transaction_contract::PHASE_MASK_P2,
+        companion_phase_mask: transaction_contract::PHASE_MASK_P3
+            | transaction_contract::PHASE_MASK_P4,
+        strict_post_commit_action: 0,
+        private_default_binding: 0,
+    }));
+    let registry = CompanionRegistry::new();
+    let service = Service::new(&runtime, &registry, None, None).unwrap();
+    let headers = [Header {
+        name: b"Host",
+        value: Some(b"example.test"),
+    }];
+    let request = Request {
+        method: Some("GET"),
+        uri: Some(b"/prepared-http"),
+        http_version: Some(b"HTTP/1.1"),
+        hostname: Some(b"example.test"),
+        headers: &headers,
+        client: Endpoint {
+            address: Some("127.0.0.1"),
+            port: 12345,
+        },
+        server: Endpoint {
+            address: Some("127.0.0.1"),
+            port: 8080,
+        },
+        ..Request::new()
+    };
+    struct Wiped([u8; 2048]);
+    impl Drop for Wiped {
+        fn drop(&mut self) {
+            memory::secure_zero(&mut self.0);
+        }
+    }
+    for mode in ["abandoned", "failed", "written", "already-claimed"] {
+        let reply = service.authorize_buffered(&request);
+        assert_eq!(reply.status(), 200);
+        let handle = ResponseHandle::try_from(reply.response_handle().unwrap()).unwrap();
+        let (receipt, encoded) = reply.prepare().unwrap();
+        let mut receipt = Some(receipt);
+        assert!(encoded.as_bytes().starts_with(b"HTTP/1.1 200 OK\r\n"));
+        assert!(encoded.as_bytes().len() < 2048);
+        assert_eq!(registry.stats().unwrap().pending, 1);
+        if mode == "abandoned" {
+            drop(encoded);
+            drop(receipt);
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+            assert!(registry.claim_handle(&handle).is_err());
+            continue;
+        }
+        if mode != "already-claimed" {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+            client
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let (mut socket, _) = listener.accept().unwrap();
+            socket
+                .set_write_timeout(Some(Duration::from_secs(1)))
+                .unwrap();
+            let fail = mode == "failed";
+            // Only owned response bytes and a socket cross to this I/O thread.
+            // The Runtime, registry, native transaction and receipt stay here.
+            let writer = std::thread::spawn(move || {
+                if fail {
+                    socket.shutdown(Shutdown::Write)?;
+                }
+                socket.write_all(encoded.as_bytes())
+            });
+            let mut received = Wiped([0; 2048]);
+            let mut used = 0;
+            loop {
+                let count = client.read(&mut received.0[used..]).unwrap();
+                if count == 0 {
+                    break;
+                }
+                used += count;
+                assert!(used < received.0.len());
+            }
+            let acknowledgement = writer.join().unwrap();
+            assert_eq!(registry.stats().unwrap().pending, 1);
+            if fail {
+                assert!(acknowledgement.is_err());
+                assert_eq!(used, 0);
+                drop(receipt);
+                assert_eq!(registry.stats().unwrap().occupied, 0);
+                assert!(registry.claim_handle(&handle).is_err());
+                continue;
+            }
+            acknowledgement.unwrap();
+            assert!(received.0[..used].starts_with(b"HTTP/1.1 200 OK\r\n"));
+            receipt.take().unwrap().written();
+            assert_eq!(registry.stats().unwrap().pending, 1);
+        } else {
+            drop(encoded);
+        }
+        let mut session = registry.claim_handle(&handle).unwrap();
+        if mode == "already-claimed" {
+            // Failed delivery cannot revoke a transaction already owned by an
+            // observer. That observer remains responsible for release/expiry.
+            drop(receipt);
+            assert_eq!(registry.stats().unwrap().occupied, 1);
+        }
+        let mut decision = OwnedDecision::new();
+        let headers = [Header {
+            name: b"Content-Type",
+            value: Some(b"text/plain"),
+        }];
+        session
+            .process_response_headers(
+                &Response {
+                    status: 200,
+                    http_version: Some(b"HTTP/1.1"),
+                    headers: &headers,
+                    body: Bytes::EMPTY,
+                },
+                &mut decision,
+            )
+            .unwrap();
+        session.append_response_body_chunk(b"rust-phase-4").unwrap();
+        session.finish_response_body(&mut decision).unwrap();
+        assert_eq!(decision.view().kind, DecisionKind::Deny);
+        assert_eq!(decision.view().rule_id, Some("9004"));
+        session.release().unwrap();
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+    }
+}
+
+#[test]
 fn native_http_mapping_preserves_raw_metadata_through_rules_contract_and_events() {
     use modsecurity_core::runtime::http_authorization_service::request_head::{parse, Limits};
     let _serial = SERIAL

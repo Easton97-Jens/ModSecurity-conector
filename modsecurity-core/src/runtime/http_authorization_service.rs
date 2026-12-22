@@ -345,6 +345,40 @@ pub struct Reply<'s, 'r, O: RuntimeOps> {
     pending: Option<PendingReply<'s, 'r, O>>,
     terminal_marker: Option<(&'static str, &'static str)>,
 }
+
+/// Bounded owned HTTP authorization bytes, wiped on drop. This contains no
+/// native handle and may move to an I/O worker. Debug is deliberately absent.
+/// Keep its matching [`WriteReceipt`] on the Runtime/registry owner until the
+/// complete socket write has been acknowledged. Encoding proves no delivery.
+pub struct EncodedReply(Zeroizing<String>);
+impl EncodedReply {
+    /// Borrow the complete response, including private capability fields.
+    /// Never log these bytes; the I/O adapter must honor its absolute deadline.
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8] {
+        self.0.as_bytes()
+    }
+}
+
+/// Owner-side lifetime of one prepared authorization reply. Native auto-traits
+/// follow its actual registry; no Send/Sync is asserted. Drop revokes an
+/// unclaimed unpublished handle. An already claimed observer retains ownership.
+/// This object must outlive the corresponding complete transport write.
+pub struct WriteReceipt<'s, 'r, O: RuntimeOps> {
+    reply: Reply<'s, 'r, O>,
+}
+impl<O: RuntimeOps> WriteReceipt<'_, '_, O> {
+    /// Record the I/O adapter's acknowledgement of a complete authorization
+    /// response write, then release this guard on its registry owner thread.
+    /// Never call this after a partial/failed/abandoned write. It does not
+    /// establish delivery of an eventual upstream response to the end client.
+    pub fn written(mut self) {
+        if let Some(pending) = self.reply.pending.as_mut() {
+            pending.published = true;
+        }
+    }
+}
+
 impl<'s, 'r, O: RuntimeOps> Reply<'s, 'r, O> {
     fn from_decision(
         decision: &Decision<'_>,
@@ -410,6 +444,21 @@ impl<'s, 'r, O: RuntimeOps> Reply<'s, 'r, O> {
         self.pending.as_ref().map(|pending| pending.handle.as_str())
     }
 
+    /// Prepare bounded owned bytes and a separate owner-side write receipt.
+    /// Only the bytes may be transferred to an I/O worker. Keep the receipt on
+    /// the Runtime owner until the complete actual authorization socket write
+    /// succeeds, then call [`WriteReceipt::written`]. Drop it on failure.
+    /// Unclaimed handles remain revocable until that acknowledgement; claimed
+    /// observers still own their native transaction through release/TTL.
+    ///
+    /// # Errors
+    /// Response encoding or its fixed size bound failed. The consumed reply
+    /// then drops and revokes its unpublished pending handle.
+    pub fn prepare(self) -> Result<(WriteReceipt<'s, 'r, O>, EncodedReply), Error> {
+        let bytes = self.encode()?;
+        Ok((WriteReceipt { reply: self }, EncodedReply(bytes)))
+    }
+
     /// Serialize and write one complete bounded authorization response. The
     /// writer must honor an absolute deadline and return success only after all
     /// bytes are written. A failure/drop revokes an unclaimed pending handle;
@@ -417,10 +466,14 @@ impl<'s, 'r, O: RuntimeOps> Reply<'s, 'r, O> {
     ///
     /// # Errors
     /// Bounded response encoding or the supplied transport writer failed.
-    pub fn write_with(
-        mut self,
-        write: impl FnOnce(&[u8]) -> Result<(), Error>,
-    ) -> Result<(), Error> {
+    pub fn write_with(self, write: impl FnOnce(&[u8]) -> Result<(), Error>) -> Result<(), Error> {
+        let (receipt, bytes) = self.prepare()?;
+        write(bytes.as_bytes())?;
+        receipt.written();
+        Ok(())
+    }
+
+    fn encode(&self) -> Result<Zeroizing<String>, Error> {
         let body = if self.status >= 400 {
             "request denied\n"
         } else {
@@ -458,11 +511,7 @@ impl<'s, 'r, O: RuntimeOps> Reply<'s, 'r, O> {
                 "authorization reply exceeds its bounded buffer",
             ));
         }
-        write(bytes.as_bytes())?;
-        if let Some(pending) = self.pending.as_mut() {
-            pending.published = true;
-        }
-        Ok(())
+        Ok(bytes)
     }
 }
 

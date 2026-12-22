@@ -28,8 +28,8 @@ Framework ist ein eigenes Repository unter modules/ModSecurity-test-Framework,
 Branch codex/rust-workspace-support-20261222, Basis
 `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3`.
 [Framework-Entwurfs-PR307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307)
-hat ebenfalls Ziel rust. Stand814fd954: test-common51148997714 bestanden,
-lint51148997592 bei Dokumentation noch ausstehend; Vorgänger421d war grün.
+hat ebenfalls Ziel rust. Stand814fd954: test-common51148997714 und lint51148997592 bestanden.
+Parent382c4b7f test-rust51150793623 bestand ebenfalls.
 Parent-Gitlink und Revisionspins bleiben gleich; schmutziges Submodul nicht
 stagen. Spätere Einbindung ausschließlich über Update-submodules. MRTS bleibt
 uninitialisiert und schreibgeschützt. Zielbranch-Abgleich bleibt vor Integration
@@ -97,10 +97,10 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
 
 | Prüfung | Ergebnis und Grenze |
 | --- | --- |
-| Stable make test-rust mit strengem Clippy | Exit0 (342):616 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, fünf Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
-| MSRV1.90 Framework make rust-test | Exit0 (343):616 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. |
+| Stable make test-rust mit strengem Clippy | Exit0 (396):617 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, fünf Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
+| MSRV1.90 Framework make rust-test | Exit0 (397):617 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. |
 | MSRV-All-Target-Clippy | Kompletter Workspace bestanden (315).264 war im schreibgeschützten externen Target blockiert. |
-| Native Runtime | Zwölf echte Tests (289), einschließlich vorbereiteter Fragmente, Shared-/Weak-Besitz und vertrauenswürdiger P1–P5-/Safe-Beobachtung. |
+| Native Runtime | Dreizehn echte Tests (396), einschließlich vorbereiteter Fragmente, Shared-/Weak-Besitz, P1–P5/Safe und echter I/O-Thread-Schreibbestätigung. |
 | Vorbereiteter Scope-Besitz |14 Core-Lebenszyklusfälle (285) und zwölf echte Runtime-Fälle (289) bestanden: entfernte Regelquelle, Event-Dateirotation, Parent-zuerst-Merge, gemeinsame Hash-Vorgänger und Freigabe des letzten Besitzers. |
 | MTP1-Komponente |341 besteht21 Traefik-Tests, darunter acht echte private Socket-/Runtime-Fälle. Finales Stable342/echtes MSRV343 und strenges MSRV-Clippy der geänderten Pakete346 bestanden. Keine ForwardAuth-Host-Abnahme. |
 | Echter Go-/Rust-MTP1-Peer | Veröffentlichtes Paar Parent6014/Framework814 bestand389/390 Stable/echtes MSRV:4 Autorisierungen,2 MRC1-Sitzungen,16 Common-Ereignisse,4 normale Cleanups, echte Regeln/Safe-Body13, keine Leases/Endpunkte/Peers/Projektion.49 Framework-Guards375 und Fixture-Clippy379/380 bestanden. Äußerer Writer ist httptest; volle Traefik-Host-Abnahme bleibt offen. |
@@ -151,3 +151,17 @@ Host-/Protokoll-/Differential-/Fehler-/Fuzz-/Mutations-/Last-/Ressourcenabnahme
 sowie vollständige CI/Dokumentation bleiben erforderlich. Nicht beim kompilierten
 Modul oder begrenzten NGINX-/Apache-Paket aufhören und Gesamtziel nicht vorzeitig
 als abgeschlossen melden.
+
+
+E4-Ausgabeinkrement: Reply::prepare liefert begrenzte EncodedReply-Daten mit
+Löschung bei Drop und separaten nativen WriteReceipt. Nur Daten wechseln zu I/O; der Besitzer
+hält den Guard bis zur vollständigen Socket-Schreibbestätigung. Drop widerruft
+unbeanspruchte unveröffentlichte Handles, bereits beanspruchende Observer behalten
+die Originaltransaktion. Bestehendes write_with nutzt denselben Weg. Keine neuen
+Abhängigkeiten, ungeprüften Send-/Sync-Zusagen, Wire-/Profiländerungen.395 echter
+Native-Test besteht Aufgabe/Fehler/bestätigtes TCP-I/O und Observer-Besitz.
+396 Stable-Gesamtprüfung PASS617Engine+2Doctests+18Mocks,397 echtes MSRV PASS617+2,
+398 strenges MSRV-Clippy geänderter Pakete PASS,399 echter Go-Peer PASS4/2/16/4.
+Dies ist eine Ausgabebesitz-API; Body-Lesen/TCP-Dienst bleiben synchron. Nächste
+Pflicht: inkrementelle Body-Sitzungen und realer begrenzter asynchroner Controller/
+CLI/Worker-Übernahme. Siehe gepaarte Core-Crate-Anleitung. Gesamtziel bleibt offen.

@@ -289,3 +289,30 @@ Ablehnungsfälle mit131Ereignissen/27Cleanup, echten Mappings und historischem
 IfModule-Namen. NGINX263 bestand27 Fälle nach korrigiertem Helferimport.
 41 eindeutige Framework-Regressionen265 bestanden. MSRV-Clippy266 bestand;
 264 war ausschließlich im schreibgeschützten Buildroot blockiert.
+
+
+**E4 vorbereitete Autorisierungsausgabe**
+
+Core Reply::prepare liefert jetzt begrenzte, bei Drop gelöschte EncodedReply-Daten plus
+separaten WriteReceipt, der ursprünglichen nativen Reply/Lease beim Registry-
+Besitzer hält. Nur Daten wechseln zu I/O. Bestätigung einer vollständig auf den
+echten Autorisierungs-Socket geschriebenen Antwort verbraucht den Guard; Drop bei
+Teilschreiben/Fehler/Aufgabe widerruft nur unbeanspruchte unveröffentlichte Leases.
+Ein bereits beanspruchender Observer behält alleinigen Besitz bis Release/TTL.
+Bestehendes write_with nutzt denselben Encoder und Prepare-/Write-/Bestätigungsweg;
+Status-/Redirect-/Marker-/Größen-/Wire-Regeln bleiben erhalten. Keine nativen
+Trait-/Abhängigkeits-/Profil-/Protokolländerungen. Core-Anleitung ist gepaart.
+
+395 echter SDK-Test besteht vier Szenarien: Aufgabe, lokaler TCP-Schreibfehler,
+echter I/O-Thread-Erfolg mit Besitzerbestätigung und nativem P3/P4 der Original-
+transaktion/Regel9004 sowie Guard-Drop nach bereits erfolgtem Observer-Claim.
+Nur kodierte Bytes/Socket wechseln Threads.394 Test-Compile scheiterte am
+bedingten Move; explizites Option::take modelliert den einen Besitzer ohne
+Produktionsumgehung.396 Stable-Gesamtprüfung besteht617 Engine-Tests,zwei
+Compile-fail-Doctests,18 Mocks, All-Target-Build/fünf Loader/Fmt/Docs/strengesClippy/
+negative Backends.397 echte MSRV-Framework-Prüfung besteht617 eindeutige+zwei
+Doctests ohne Fehler/ignorierte/gefilterte Fälle;398 strenges All-Target-MSRV-
+Clippy geänderter Pakete besteht.399 echte Go-Peer-Regression besteht4HTTP/
+2MRC1/16Common-Hashes/4normale Cleanups mit allen Identitäts-/SDK-/Lease-/Socket-/
+Peer-/Projektionsprüfungen. Kein voller Controller/CLI, asynchroner Body oder
+Mehrkern-Worker gilt durch diese API als abgenommen. Gesamtziel bleibt offen.

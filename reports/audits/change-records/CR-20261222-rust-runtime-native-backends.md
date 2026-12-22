@@ -278,3 +278,28 @@ gate270 passed, each594 unique engine tests and two doctests; Stable additionall
 cleanups, actual mappings and the legacy IfModule name. NGINX263 passed27 cases
 after the restored helper import.41 unique Framework regressions265 passed.
 MSRV Clippy266 passed;264 was blocked only by the read-only external buildroot.
+
+
+**E4 prepared authorization output**
+
+Core Reply::prepare now returns bounded wiped EncodedReply data plus a separate
+WriteReceipt retaining the original native reply/lease on its registry owner.
+Only data moves to I/O. Acknowledging a complete actual authorization socket
+write consumes the receipt; drop on partial/failure/abandonment revokes only an
+unclaimed unpublished lease. An observer that already claimed it retains sole
+ownership through release/TTL. Existing write_with uses the same encoder and
+prepare/write/acknowledge path, preserving status/redirect/marker/size/wire rules.
+No native trait, dependency, profile or protocol changes. Core guide is paired.
+
+395 actual SDK test passes four scenarios: abandoned, local TCP write failure,
+real I/O-thread success with owner acknowledgement followed by original native
+P3/P4 rule9004, and receipt drop after an observer already claimed the transaction.
+Only encoded bytes/socket cross threads.394 test compile failed on a conditional
+move; explicit Option::take models the one owner without any production bypass.
+396 full Stable gate passes617 engine tests,two compile-fail doctests,18 mocks,
+all-target build/five loaders/fmt/docs/strictClippy/negative backends.397 actual
+MSRV Framework gate passes617 unique+two doctests without failures/ignored/filtered
+cases;398 strict changed-package all-target MSRVClippy passes.399 actual Go peer
+regression passes4HTTP/2MRC1/16Common hashes/4normal cleanup with all identity/
+SDK/lease/socket/peer/projection checks. No full controller/CLI, asynchronous body
+or multicore worker acceptance is claimed by this API. Original goal stays open.

@@ -28,8 +28,8 @@ Framework at modules/ModSecurity-test-Framework is a separate repository,
 branch codex/rust-workspace-support-20261222, base
 `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3`,
 [Draft PR #307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307),
-published checkpoint814fd954; test-common51148997714 passed and lint51148997592
-was pending at writing. Earlier421d was green. Parent gitlink/index and revision pins stay at the
+published checkpoint814fd954; test-common51148997714 and lint51148997592
+both passed. Parent382c4b7f test-rust51150793623 also passed. Parent gitlink/index and revision pins stay at the
 original selected pin; do not stage the dirty submodule or update pins here.
 Use the dedicated Update-submodules workflow after separate Framework promotion.
 MRTS remains uninitialized/read-only. Both branches need target reconciliation
@@ -98,10 +98,10 @@ before integration; a public checkpoint does not grant merge authority.
 
 | Check | Result and boundary |
 | --- | --- |
-| Stable complete make test-rust, strict Clippy | Exit0 (342):616 engine tests, two compile-fail doctests, five service loader checks, fmt/docs/all-target build/Clippy,18 mock tests and two negative backend selections. |
-| MSRV1.90 Framework make rust-test | Exit0 (343):616 unique tests and two doctests, all nine doctest packages inventoried/executed. |
+| Stable complete make test-rust, strict Clippy | Exit0 (396):617 engine tests, two compile-fail doctests, five service loader checks, fmt/docs/all-target build/Clippy,18 mock tests and two negative backend selections. |
+| MSRV1.90 Framework make rust-test | Exit0 (397):617 unique tests and two doctests, all nine doctest packages inventoried/executed. |
 | MSRV1.90 strict all-target Clippy | Complete workspace passed (315). Invocation264 was blocked by the external target's read-only sandbox. |
-| Current native Runtime tests | Twelve passed (289), including prepared fragments, shared/weak ownership and trusted P1-P5/Safe observation. |
+| Current native Runtime tests | Thirteen passed (396), including prepared fragments, shared/weak ownership, trusted P1-P5/Safe and real I/O-thread reply acknowledgement. |
 | Prepared scope ownership | Fourteen Core lifecycle cases (285) and twelve real-engine Runtime cases (289) passed. Private source removal, event-file rotation, parent-first merging, shared hash predecessors and final owner release are exercised. |
 | MTP1 component |341 passes21 Traefik tests, including eight real private-socket/native Runtime cases. Final Stable342/actualMSRV343 and changed-package strict MSRVClippy346 passed. This is not forwardAuth host acceptance. |
 | Actual Go/Rust MTP1 peer | Published Parent6014/Framework814 pair passed389/390 Stable/actualMSRV:4 authorizations,2 MRC1 sessions,16 Common events,4 normal cleanups, actual rules/Safe-body13, no leases/endpoints/peer/projection.49 Framework guards375 and fixture Clippy379/380 passed. Outer writer is httptest; complete Traefik-host acceptance remains open. |
@@ -162,3 +162,17 @@ all27 canonical NGINX cases successfully, including actual module/SDK mappings.
 The current native Apache source preserves the historical IfModule identifier;
 full Stable gate269 and28-case/six-rejection host268 passed after that correction.
 No code-quality or host guard was disabled.
+
+
+E4 prepared-output increment: Reply::prepare returns wiped bounded EncodedReply
+data and a separate native WriteReceipt. Only data crosses to I/O; the owner
+retains the guard until complete socket write acknowledgement. Drop revokes
+unclaimed unpublished handles, while an already claimed observer retains the
+original transaction. Existing write_with delegates to the same path. No new
+dependencies, unchecked Send/Sync, wire or profile changes.395 real native test
+passes abandoned/failed/acknowledged TCP I/O and claimed-observer ownership.
+396 complete Stable PASS617engine+2docs+18mocks,397 actualMSRV PASS617+2docs,
+398 changed-package strict MSRVClippy PASS,399 actual Go peer PASS4/2/16/4.
+This is an output ownership API; body reads/TCP service remain synchronous.
+Next incremental body sessions and actual bounded async controller/CLI/worker
+adoption remain required. See the paired Core crate guide. Full goal unfinished.
