@@ -16,18 +16,19 @@ replace the composite service or establish production readiness.
 | --- | --- | --- |
 | `engvoyext_proc` | Envoy ext_proc (gRPC) | Native gRPC service tests pass. Fresh Envoy host/protocol parity remains pending. |
 | `engvoyext_proc` | Envoy ext_authz (gRPC composite) | P1/P2 authorization followed by response-only ext_proc on the same Rust transaction. Fresh Envoy host acceptance and separate HTTP/MRC1 service adoption remain open. |
-| `apache` | Apache httpd module | Request/response head mapping. APR conversion and native module callbacks remain open. |
+| `apache` | Apache httpd module | Native Prefork hooks/filters and scoped merging implemented; bounded H1 evidence. Complete host/MPM/configuration parity remains open. |
 | `haproxy` | HAProxy HTX | Request and response head mapping. Native HTX callbacks pending. |
 | `haproxy` | HAProxy SPOE/SPOP | The `haproxy_spop_request` binary enforces P1 and P2 in a request-only host profile. The production response-companion path is pending. |
 | `lighttpd` | lighttpd patched | Native request head mapping. Patched module callbacks pending. |
 | `lighttpd` | lighttpd stock/sidecar | Binary implements bounded buffered HTTP/1.1 P1–P4. Fresh lighttpd host acceptance remains pending. |
-| `nginx` | NGINX HTTP module | Request/response head mapping. Native conversion, module registration and filters remain open. |
-| `traefik` | Traefik native UDS | Rust MSE1 service builds; existing Go middleware remains. Fresh Traefik host acceptance is pending. |
-| `traefik` | Traefik forwardAuth | Core authorization/HTTP/TCP components exist; controller/CLI, private-binding and response-companion service adoption remain open. |
+| `nginx` | NGINX HTTP module | Native registration, hooks and filters implemented; bounded H1 evidence. Complete protocol/host parity remains open. |
+| `traefik` | Traefik native UDS | Shared Runtime MSE1 CLI and native component checks pass; existing Go middleware remains. Full Traefik host acceptance is pending. |
+| `traefik` | Traefik forwardAuth | Actual async controller/CLI, private MTP1/MRC1 and bounded Go interoperability pass. Full startup/host parity remains open. |
 
 Core enforces `#![forbid(unsafe_code)]` and uses `zeroize` for memory clearing.
-libModSecurity FFI, existing host ABI scaffolds and the existing `LoadedEngine`
-Send/Sync assertions are separate review boundaries. There is no workspace-wide
+`NativeOps` also forbids unsafe code. `LoadedEngine` remains non-Send/non-Sync,
+with compile-fail tests protecting owner affinity. libModSecurity FFI and native
+host pointer operations remain separate review boundaries. There is no workspace-wide
 claim that every connector is unsafe-free or fully integrated.
 
 ## Shared Runtime
@@ -43,9 +44,10 @@ with peer checks, bounded frames/deadlines, connection admission and inode-aware
 cleanup. The shared request-authorization pipeline uses real P1/P2 and retains
 reply ownership until a complete write, with revocation on failure. Its bounded
 HTTP parser preserves URI/Host/version bytes; a loopback TCP adapter/listener
-uses actual endpoints, absolute I/O deadlines and bounded admission. Controller/
-CLI, adapter adoption, bounded multi-core workers and complete host acceptance
-remain open. Historical host reports do not certify these local changes.
+uses actual endpoints, absolute I/O deadlines and bounded admission. The Traefik
+forwardAuth controller/CLI and MSE1 service use this Runtime. Remaining adapter
+adoption, bounded multicore workers and complete host acceptance remain open.
+Historical host reports do not certify these local changes.
 
 ## Envoy ext_proc
 
@@ -110,9 +112,11 @@ Use the [local plugin configuration](../connectors/traefik/config/traefik-native
 with the same socket path and phase-4 mode. Traefik and the engine must run
 under the same user. The canonical socket directory must be owned by that
 user with mode `0700` and protected ancestors. The engine validates peer
-credentials and removes only its own socket on shutdown. The host tests
-used the safe policy. Strict late connection handling and full parity with
-the legacy service's structured events and CLI still need verification.
+credentials and removes only its own socket on shutdown. The service also
+supports the explicit configuration/serve CLI and shared Runtime events;
+see the [MSE1 commands and bounded evidence](traefik/README.md#shared-runtime-mse1-service).
+Safe/Strict wire acknowledgements are tested. Full Traefik host/physical late
+handling and complete configuration/CLI/fault/load parity remain open.
 
 ## Build and test
 

@@ -35,6 +35,63 @@ Use the dedicated Update-submodules workflow after separate Framework promotion.
 MRTS remains uninitialized/read-only. Both branches need target reconciliation
 before integration; a public checkpoint does not grant merge authority.
 
+## MSE1 shared Runtime checkpoint
+
+This increment replaces MSE1's separate low-level transaction lifecycle with
+Core Runtime/RuntimeTransaction. It adds the retained configuration/serve CLI,
+bounded local session admission, a total connection quota, operator-owned run
+identity and actual Runtime scalar receipt. Legacy no-argument environment
+startup remains available. Configuration, body policies, native P1-P5,
+commit/outcome, event classification and cleanup use the common implementation.
+MSE1v1 and same-UID/private-directory/inode controls remain in force.
+
+SIGTERM/SIGINT remains active after the quota closes admission. Dropping an
+unfinished owner records connector_error and exactly one transaction_error
+cleanup; an already observed EOF/timeout/protocol failure keeps its cause.
+It does not invent a frontend/upstream disconnect. Complete/partial wire
+payloads and the copied transaction ID are wiped. Cargo.lock adds only the
+Traefik direct zeroize edge, with the already selected version1.9.2 and no new
+resolved package/version. No C/Go reference implementation or build entrypoint
+is removed. Root profile documentation now reflects the already implemented
+Apache/NGINX/forwardAuth components and their remaining acceptance boundaries.
+
+Observed validation:502 passes the Traefik package including ten actual binary/
+SDK cases and the owner-drop Runtime case.507 complete Stable make test-rust
+passes655 engine tests, two compile-fail doctests,18 mock tests, six final ELF/
+loader checks, all-target build, fmt, warning-denied docs/Clippy and both invalid
+backend selections.506 actual Rust1.90 Framework make rust-test passes655 unique
+tests and two doctests (rust-test-_ko695q7), source
+244b8e25b7d6d15cd6f0ece4ea12eb595277ede95120306c17ed8a84f249ecc1.
+509 changed-package all-target MSRV Clippy passes.505 initially failed two
+existing foreign-owner tests because the sandbox UID map rejected chown;
+507 runs those unchanged checks successfully in their required host context.
+No assertion, permission control or test selection was weakened.
+
+508 runs the unchanged Framework MSE1 protocol script against the final Rust
+binary: normal and terminal wire lifecycles, reset,64 nonreading peers released
+on the production deadline and replaced-path cleanup refusal all pass.510/511
+run final Stable/actualMSRV binaries with the unchanged Go client:18 native
+Reject/ProcessPartial cases, seven rule/commit controls and signal-at-quota all
+pass. Each toolchain observes26 native transactions/122 original events, actual
+executable/SDK mappings and complete process/socket teardown. Source/artifact
+bindings are checked unchanged through exit.
+
+512/513 compare the25 common transactions/119 events against the unchanged
+f6804b6f C service and SDK3.0.19, after verifying each original event chain.
+Wire results, Runtime scalars and all semantic event fields agree; only generated
+transaction IDs, timestamps and verified hash-chain values are normalized.
+Signal-at-quota is an additional Rust lifecycle check, outside that comparison.
+Wire OUTCOME is local coordination, not proof of actual Traefik HTTP writes or
+physical late abort. Full host/CLI/configuration/fault/fuzz/mutation/load parity,
+true multicore/process workers, hard native interruption, reload and Go middleware
+replacement remain required. This is I/O concurrency on one native owner.
+
+The previously published Parent54e6c891 CI51189476836 passed; Framework213fa8bf
+test-common51184362789 and full lint51184362764 passed. This MSE1 increment
+requires its own pushed-head CI. Parent/FW Draft PRs remain580/307, base rust;
+no merge, Framework gitlink/pin update or MRTS change is authorized. Private
+plans/evidence remain external or ignored. Full migration remains unfinished.
+
 ## Current implementation
 
 - Stable 1.100.1 and task-local MSRV 1.90.0; heavy data/cache/toolchains stay
@@ -95,7 +152,7 @@ before integration; a public checkpoint does not grant merge authority.
   from the default inventory and reuses actual host preflight. Common FNV event
   projection is shared with lighttpd; hash consistency is not authentication.
 
-## Current observed validation
+## Earlier validation checkpoints
 
 | Check | Result and boundary |
 | --- | --- |

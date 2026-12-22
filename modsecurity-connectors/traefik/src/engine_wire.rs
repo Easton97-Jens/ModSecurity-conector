@@ -2,6 +2,7 @@
 //! MSE1 wire framing for the Traefik native UDS engine protocol.
 
 use std::io::{self, Read, Write};
+use zeroize::{Zeroize, Zeroizing};
 
 const MAGIC: &[u8; 4] = b"MSE1";
 const VERSION: u8 = 1;
@@ -15,6 +16,12 @@ pub struct Frame {
     pub opcode: u8,
     /// Payload bytes following the fixed-size header.
     pub payload: Vec<u8>,
+}
+
+impl Drop for Frame {
+    fn drop(&mut self) {
+        self.payload.zeroize();
+    }
 }
 
 /// Reads one frame from a transport with a caller-managed deadline. A clean
@@ -35,9 +42,12 @@ pub fn read_frame(reader: &mut impl Read) -> io::Result<Option<Frame>> {
     }
     reader.read_exact(&mut header[1..])?;
     let (opcode, length) = decode_header(&header)?;
-    let mut payload = vec![0; length];
+    let mut payload = Zeroizing::new(vec![0; length]);
     reader.read_exact(&mut payload)?;
-    Ok(Some(Frame { opcode, payload }))
+    Ok(Some(Frame {
+        opcode,
+        payload: std::mem::take(&mut *payload),
+    }))
 }
 
 fn decode_header(header: &[u8; HEADER_SIZE]) -> io::Result<(u8, usize)> {
@@ -95,9 +105,12 @@ pub async fn read_async(
     }
     reader.read_exact(&mut header[1..]).await?;
     let (opcode, length) = decode_header(&header)?;
-    let mut payload = vec![0; length];
+    let mut payload = Zeroizing::new(vec![0; length]);
     reader.read_exact(&mut payload).await?;
-    Ok(Some(Frame { opcode, payload }))
+    Ok(Some(Frame {
+        opcode,
+        payload: std::mem::take(&mut *payload),
+    }))
 }
 
 /// Writes the same framing as [`write_frame`] on an async transport.

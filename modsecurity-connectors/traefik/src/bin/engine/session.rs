@@ -1,24 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-//! One ordered MSE1 transaction and its host acknowledgement.
-
-use std::net::IpAddr;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-use modsecurity_connector_native_engine::{LoadedEngine, NativeOps};
-use modsecurity_connector_traefik::engine_wire::Frame;
-use modsecurity_core::{
-    block_statuses,
-    decision::{self, Decision, DecisionKind, OwnedDecision},
-    error::{Error, ErrorCode},
-    modsecurity_engine::Transaction,
-    phase::Phase,
-    request::{Endpoint, Request},
-    response::Response,
-    transaction_contract::Transition,
-    transaction_id::{self, TransactionIdContext},
-};
+//! MSE1 wire state over the one shared Runtime transaction implementation.
 
 use super::payload::{self, PayloadError, ResultCode, ResultFlags, ResultPayload};
+use modsecurity_connector_native_engine::NativeOps;
+use modsecurity_connector_traefik::engine_wire::Frame;
+use modsecurity_core::{
+    body_policy::BodyMode,
+    decision::{self, Decision, DecisionKind, OwnedDecision},
+    decision_action::DecisionAction,
+    error::{Error, ErrorCode},
+    options::Phase4Mode,
+    phase::Phase,
+    request::{Bytes, Endpoint, Request},
+    response::Response,
+    runtime::connector_runtime::{HostAction, Runtime, RuntimeTransaction},
+    transaction_contract::ErrorClass,
+};
+use std::net::IpAddr;
+use zeroize::Zeroizing;
 
 const BEGIN: u8 = 1;
 const REQUEST_CHUNK: u8 = 2;
@@ -31,16 +30,8 @@ const FINISH: u8 = 8;
 const DESTROY: u8 = 9;
 const OUTCOME: u8 = 10;
 const RESULT: u8 = 128;
-const MAX_CHUNK: usize = 32_768;
+const MAX_CHUNK: usize = 32768;
 const APPLIED: u8 = 1;
-static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum LatePolicy {
-    Off,
-    Safe,
-    Strict,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
@@ -55,43 +46,58 @@ enum Stage {
 }
 
 pub(super) struct Session<'a> {
-    engine: &'a LoadedEngine,
-    transaction: Transaction<'a, NativeOps>,
+    runtime: &'a Runtime<NativeOps>,
+    run_id: Option<&'a str>,
+    transaction: Option<RuntimeTransaction<'a, NativeOps>>,
     stage: Stage,
     flags: ResultFlags,
-    policy: LatePolicy,
-    id: Option<String>,
+    id: Option<Zeroizing<String>>,
     http1: bool,
     commit: [bool; 2],
     visible_status: u16,
     pending: Option<OwnedDecision>,
+    transport_ended: bool,
 }
 
 impl<'a> Session<'a> {
-    pub(super) fn new(engine: &'a LoadedEngine, policy: LatePolicy) -> Self {
+    pub(super) fn new(runtime: &'a Runtime<NativeOps>, run_id: Option<&'a str>) -> Self {
         Self {
-            engine,
-            transaction: Transaction::default(),
+            runtime,
+            run_id,
+            transaction: None,
             stage: Stage::Start,
             flags: ResultFlags::default(),
-            policy,
             id: None,
             http1: false,
             commit: [false, false],
             visible_status: 0,
             pending: None,
+            transport_ended: false,
         }
     }
 
     pub(super) fn handle(&mut self, frame: Frame) -> Result<(Frame, bool), PayloadError> {
         let command = frame.opcode;
-        let decision = self.dispatch(command, &frame.payload);
-        let (code, decision) = match decision {
-            Ok(decision) => (ResultCode::Ok, decision),
+        let (code, decision) = match self.dispatch(command, &frame.payload) {
+            Ok(value)
+                if !matches!(
+                    value.view().kind,
+                    DecisionKind::Error | DecisionKind::Unsupported
+                ) =>
+            {
+                (ResultCode::Ok, value)
+            }
+            Ok(_) => {
+                self.fail(ErrorClass::Connector);
+                (ResultCode::Runtime, allow(Phase::Connection))
+            }
             Err(code) => {
-                eprintln!(
-                    "traefik_engine_service rejected command {command} in {:?} ({code:?})",
-                    self.stage
+                self.fail(
+                    if matches!(code, ResultCode::Protocol | ResultCode::State) {
+                        ErrorClass::Protocol
+                    } else {
+                        ErrorClass::Connector
+                    },
                 );
                 (code, allow(Phase::Connection))
             }
@@ -109,7 +115,7 @@ impl<'a> Session<'a> {
             phase: view.phase as u8,
             status: view.http_status,
             flags,
-            transaction_id: self.id.as_deref(),
+            transaction_id: self.id.as_ref().map(|value| value.as_str()),
             rule_id: view.rule_id,
             redirect_url: view.redirect_url,
         })?;
@@ -122,19 +128,32 @@ impl<'a> Session<'a> {
         ))
     }
 
-    fn dispatch(&mut self, command: u8, payload: &[u8]) -> Result<OwnedDecision, ResultCode> {
+    fn dispatch(&mut self, command: u8, data: &[u8]) -> Result<OwnedDecision, ResultCode> {
         match (command, self.stage) {
-            (BEGIN, Stage::Start) => self.begin(payload),
-            (REQUEST_CHUNK, Stage::Request) => self.append(false, payload),
-            (REQUEST_EOS, Stage::Request) if payload.is_empty() => self.body_eos(false),
-            (RESPONSE_HEADERS, Stage::AwaitResponse) => self.response_headers(payload),
-            (RESPONSE_CHUNK, Stage::Response) => self.append(true, payload),
-            (RESPONSE_EOS, Stage::Response) if payload.is_empty() => self.body_eos(true),
-            (COMMIT, Stage::Response | Stage::Complete | Stage::Intervened) => self.commit(payload),
-            (OUTCOME, Stage::Intervened) => self.outcome(payload),
-            (FINISH, Stage::Complete | Stage::Intervened) if payload.is_empty() => self.finish(),
-            (DESTROY, Stage::Finished) if payload.is_empty() => {
-                self.transaction.cleanup();
+            (BEGIN, Stage::Start) => self.begin(data),
+            (REQUEST_CHUNK, Stage::Request) => self.append(false, data),
+            (REQUEST_EOS, Stage::Request) if data.is_empty() => self.body_eos(false),
+            (REQUEST_EOS, Stage::Intervened)
+                if data.is_empty()
+                    && !self.flags.request_eos
+                    && self.runtime.configuration().request_body_mode() == BodyMode::None =>
+            {
+                self.flags.request_eos = true;
+                Ok(allow(Phase::RequestBody))
+            }
+            (RESPONSE_HEADERS, Stage::AwaitResponse) => self.response_headers(data),
+            (RESPONSE_CHUNK, Stage::Response) => self.append(true, data),
+            (RESPONSE_EOS, Stage::Response) if data.is_empty() => self.body_eos(true),
+            (COMMIT, Stage::Response | Stage::Complete | Stage::Intervened) => self.commit(data),
+            (OUTCOME, Stage::Intervened) => self.outcome(data),
+            (FINISH, Stage::Complete | Stage::Intervened) if data.is_empty() => self.finish(),
+            (FINISH, Stage::AwaitResponse) if data.is_empty() => self.finish(),
+            (DESTROY, Stage::Finished) if data.is_empty() => {
+                let transaction = self.transaction.take().ok_or(ResultCode::State)?;
+                let snapshot = transaction.finalize_and_snapshot().map_err(runtime_error)?;
+                if !snapshot.contract.cleanup_complete {
+                    return Err(ResultCode::Internal);
+                }
                 self.id = None;
                 self.stage = Stage::Destroyed;
                 self.flags.destroyed = true;
@@ -147,18 +166,6 @@ impl<'a> Session<'a> {
 
     fn begin(&mut self, data: &[u8]) -> Result<OwnedDecision, ResultCode> {
         let input = payload::parse_begin(data).map_err(|_| ResultCode::Protocol)?;
-        let fallback_id = format!(
-            "traefik-{}-{}",
-            std::process::id(),
-            NEXT_ID.fetch_add(1, Ordering::Relaxed)
-        );
-        let resolved = transaction_id::resolve(&TransactionIdContext {
-            host_request_id: (!input.host_request_id.is_empty()).then_some(input.host_request_id),
-            fallback_id: Some(&fallback_id),
-            ..TransactionIdContext::default()
-        })
-        .map_err(|_| ResultCode::Protocol)?;
-        let id = resolved.value_str().ok_or(ResultCode::Protocol)?;
         let request = Request {
             method: Some(input.method),
             uri: Some(input.uri.as_bytes()),
@@ -167,37 +174,32 @@ impl<'a> Session<'a> {
             client: endpoint(input.client_address, input.client_port, false)?,
             server: endpoint(input.server_address, input.server_port, true)?,
             headers: &input.headers,
-            body: Default::default(),
+            body: Bytes::EMPTY,
         };
-        self.http1 = matches!(input.http_version, "HTTP/1.0" | "HTTP/1.1");
-        let mut error = Error::new(ErrorCode::None);
-        checked(
-            self.transaction
-                .init(Some(self.engine.engine()), Some(id), Some(&mut error)),
-            &error,
-        )?;
-        self.id = Some(id.to_owned());
-        let mut decision = allow(Phase::Connection);
-        checked(
-            self.transaction.process_connection(
-                Some(&request),
-                Some(&mut decision),
-                Some(&mut error),
-            ),
-            &error,
-        )?;
-        if !decision::is_disruptive(Some(&decision.view())) {
-            checked(
-                self.transaction.process_request_headers(
-                    Some(&request),
-                    Some(&mut decision),
-                    Some(&mut error),
-                ),
-                &error,
-            )?;
+        let host_id = (!input.host_request_id.is_empty()).then_some(input.host_request_id);
+        let mut decision = OwnedDecision::new();
+        let transaction = if let Some(run_id) = self.run_id {
+            self.runtime
+                .transaction_begin_request_stream_with_trusted_run_id(
+                    &request,
+                    host_id,
+                    run_id,
+                    &mut decision,
+                )
+        } else {
+            self.runtime
+                .transaction_begin_request_stream(&request, host_id, &mut decision)
         }
+        .map_err(runtime_error)?;
+        self.id = Some(Zeroizing::new(transaction.transaction_id().to_owned()));
+        self.transaction = Some(transaction);
+        self.http1 = matches!(input.http_version, "HTTP/1.0" | "HTTP/1.1");
         self.stage = Stage::Request;
         self.remember(decision)
+    }
+
+    fn transaction(&mut self) -> Result<&mut RuntimeTransaction<'a, NativeOps>, ResultCode> {
+        self.transaction.as_mut().ok_or(ResultCode::State)
     }
 
     fn response_headers(&mut self, data: &[u8]) -> Result<OwnedDecision, ResultCode> {
@@ -206,18 +208,12 @@ impl<'a> Session<'a> {
             status: input.status.into(),
             http_version: Some(input.http_version.as_bytes()),
             headers: &input.headers,
-            body: Default::default(),
+            body: Bytes::EMPTY,
         };
-        let mut error = Error::new(ErrorCode::None);
-        let mut decision = allow(Phase::ResponseHeaders);
-        checked(
-            self.transaction.process_response_headers(
-                Some(&response),
-                Some(&mut decision),
-                Some(&mut error),
-            ),
-            &error,
-        )?;
+        let mut decision = OwnedDecision::new();
+        self.transaction()?
+            .process_response_headers(&response, &mut decision)
+            .map_err(runtime_error)?;
         self.stage = Stage::Response;
         self.flags.response_headers = true;
         self.visible_status = input.status;
@@ -225,55 +221,42 @@ impl<'a> Session<'a> {
     }
 
     fn append(&mut self, response: bool, data: &[u8]) -> Result<OwnedDecision, ResultCode> {
-        if data.len() > MAX_CHUNK {
-            return Err(ResultCode::Limit);
-        }
-        if self
-            .transaction
-            .engine_and_native()
-            .is_some_and(|(_, native)| native.has_pending_append_decision())
-        {
-            return Err(ResultCode::Limit);
-        }
-        let mut error = Error::new(ErrorCode::None);
-        let accepted = if response {
-            self.transaction
-                .append_response_body(data, Some(&mut error))
+        let mode = if response {
+            self.runtime.configuration().response_body_mode()
         } else {
-            self.transaction.append_request_body(data, Some(&mut error))
+            self.runtime.configuration().request_body_mode()
         };
-        checked(accepted, &error)?;
-        // The Go middleware passes on successful chunk replies and applies
-        // decisions from EOS. Fail closed if append itself hit a native limit.
-        if self
-            .transaction
-            .engine_and_native()
-            .is_some_and(|(_, native)| native.has_pending_append_decision())
-        {
-            return Err(ResultCode::Limit);
+        if data.len() > MAX_CHUNK || mode == BodyMode::None {
+            return Err(ResultCode::State);
         }
+        if response {
+            self.transaction()?.append_response_body_chunk(data)
+        } else {
+            self.transaction()?.append_request_body_chunk(data)
+        }
+        .map_err(runtime_error)?;
         Ok(allow(body_phase(response)))
     }
 
     fn body_eos(&mut self, response: bool) -> Result<OwnedDecision, ResultCode> {
-        let mut error = Error::new(ErrorCode::None);
-        let phase = body_phase(response);
-        let mut decision = allow(phase);
-        let success = if response {
-            self.transaction
-                .finish_response_body(Some(&mut decision), Some(&mut error))
-        } else {
-            self.transaction
-                .finish_request_body(Some(&mut decision), Some(&mut error))
-        };
-        checked(success, &error)?;
+        let mut decision = allow(body_phase(response));
         if response {
+            self.transaction()?
+                .finish_response_body(&mut decision)
+                .map_err(runtime_error)?;
+            // MSE1 v1 has no body-limit bit. Never let a native committed
+            // Reject be acknowledged as an ordinary Safe rule continuation.
             if self.commit[0] && decision.view().body_limit != 0 {
                 return Err(ResultCode::Runtime);
             }
             self.flags.response_eos = true;
             self.stage = Stage::Complete;
         } else {
+            if self.runtime.configuration().request_body_mode() != BodyMode::None {
+                self.transaction()?
+                    .finish_request_body(&mut decision)
+                    .map_err(runtime_error)?;
+            }
             self.flags.request_eos = true;
             self.stage = Stage::AwaitResponse;
         }
@@ -281,27 +264,23 @@ impl<'a> Session<'a> {
     }
 
     fn remember(&mut self, decision: OwnedDecision) -> Result<OwnedDecision, ResultCode> {
-        let mut view = decision.view();
-        if !decision::is_disruptive(Some(&view)) {
-            return Ok(decision);
+        let view = decision.view();
+        if decision::is_disruptive(Some(&view)) {
+            if !matches!(view.kind, DecisionKind::Deny | DecisionKind::Redirect) {
+                return Err(ResultCode::Runtime);
+            }
+            self.pending = Some(decision.clone());
+            self.stage = Stage::Intervened;
         }
-        match view.kind {
-            DecisionKind::Deny => view.http_status = block_statuses::normalize(view.http_status),
-            DecisionKind::Redirect if view.redirect_url.is_some() => {}
-            _ => return Err(ResultCode::Runtime),
-        }
-        let result = OwnedDecision::from(view);
-        self.pending = Some(result.clone());
-        self.stage = Stage::Intervened;
-        Ok(result)
+        Ok(decision)
     }
 
-    fn commit(&mut self, payload: &[u8]) -> Result<OwnedDecision, ResultCode> {
-        let [headers @ (0 | 1), body @ (0 | 1)] = payload else {
+    fn commit(&mut self, data: &[u8]) -> Result<OwnedDecision, ResultCode> {
+        let [headers @ (0 | 1), body @ (0 | 1)] = data else {
             return Err(ResultCode::State);
         };
         let next = [*headers != 0, *body != 0];
-        if (*body != 0 && *headers == 0)
+        if (next[1] && !next[0])
             || self
                 .commit
                 .iter()
@@ -310,75 +289,138 @@ impl<'a> Session<'a> {
         {
             return Err(ResultCode::State);
         }
-        if self.stage != Stage::Intervened
-            && next[0] != self.commit[0]
-            && self
-                .transaction
-                .contract_mut()
-                .set_response_committed(next[0])
-                != Transition::Ok
-        {
-            return Err(ResultCode::State);
-        }
+        self.transaction()?
+            .set_response_commit_state(next[0], next[1])
+            .map_err(runtime_error)?;
         self.commit = next;
         Ok(allow(Phase::ResponseHeaders))
     }
 
-    fn outcome(&mut self, payload: &[u8]) -> Result<OwnedDecision, ResultCode> {
-        let [action, flags, hi, lo] = payload else {
+    fn outcome(&mut self, data: &[u8]) -> Result<OwnedDecision, ResultCode> {
+        let [action, flags, hi, lo] = data else {
             return Err(ResultCode::State);
         };
         let visible = u16::from_be_bytes([*hi, *lo]);
-        let pending = self.pending.as_ref().ok_or(ResultCode::State)?;
+        let pending = self.pending.clone().ok_or(ResultCode::State)?;
         let mut view = pending.view();
-        let late = view.phase == Phase::ResponseBody && self.commit[0];
-        if late {
+        let late = view.phase == Phase::ResponseBody && (self.commit[0] || self.commit[1]);
+        let host = if late {
             if visible != self.visible_status {
                 return Err(ResultCode::State);
             }
-            let permitted = if self.policy == LatePolicy::Strict {
-                self.http1 && *action == DecisionKind::ConnectionAbort as u8 && *flags == APPLIED
-            } else {
-                *action == DecisionKind::LogOnly as u8 && *flags == 0
-            };
-            if !permitted {
+            let strict = self.runtime.configuration().phase4_mode() == Phase4Mode::Strict;
+            if strict {
+                if !self.http1
+                    || *action != DecisionKind::ConnectionAbort as u8
+                    || *flags != APPLIED
+                {
+                    return Err(ResultCode::State);
+                }
+            } else if *action != DecisionKind::LogOnly as u8 || *flags != 0 {
                 return Err(ResultCode::State);
             }
-            if self.policy == LatePolicy::Strict {
-                view.kind = DecisionKind::ConnectionAbort;
-                view.http_status = visible.into();
-            } else {
-                view = Decision::log_only(None);
-                view.phase = Phase::ResponseBody;
-            }
             view.late_intervention = 1;
-        } else if *action != view.kind as u8
-            || *flags != APPLIED
-            || i32::from(visible) != view.http_status
-        {
-            return Err(ResultCode::State);
-        }
-        eprintln!(
-            "traefik_engine_service host outcome transaction={} phase={} action={action} status={visible}",
-            self.id.as_deref().unwrap_or("-"), view.phase as u8,
-        );
-        let reported = OwnedDecision::from(view);
+            HostAction {
+                actual_action: if strict {
+                    DecisionAction::AbortConnection
+                } else {
+                    DecisionAction::LogOnly
+                },
+                visible_http_status: i32::from(visible),
+                transport_result: if strict {
+                    "connection_aborted"
+                } else {
+                    "log_only"
+                },
+                connection_aborted: strict,
+            }
+        } else {
+            if *action != view.kind as u8
+                || *flags != APPLIED
+                || i32::from(visible) != view.http_status
+            {
+                return Err(ResultCode::State);
+            }
+            let actual_action = match view.kind {
+                DecisionKind::Deny => DecisionAction::Deny,
+                DecisionKind::Redirect => DecisionAction::Redirect,
+                _ => return Err(ResultCode::State),
+            };
+            HostAction {
+                actual_action,
+                visible_http_status: i32::from(visible),
+                transport_result: "http_status",
+                connection_aborted: false,
+            }
+        };
+        self.transaction()?
+            .record_host_action(&view, host)
+            .map_err(runtime_error)?;
+        let result = if late && host.actual_action == DecisionAction::LogOnly {
+            OwnedDecision::from(Decision {
+                phase: Phase::ResponseBody,
+                late_intervention: 1,
+                ..Decision::log_only(None)
+            })
+        } else {
+            if late {
+                view.kind = DecisionKind::ConnectionAbort;
+                view.http_status = i32::from(visible);
+            }
+            OwnedDecision::from(view)
+        };
         self.pending = None;
-        Ok(reported)
+        Ok(result)
     }
 
     fn finish(&mut self) -> Result<OwnedDecision, ResultCode> {
-        let mut error = Error::new(ErrorCode::None);
-        checked(self.transaction.process_logging(Some(&mut error)), &error)?;
+        self.transaction()?.finish().map_err(runtime_error)?;
         self.flags.finished = true;
         self.stage = Stage::Finished;
         Ok(allow(Phase::Logging))
+    }
+
+    pub(super) fn peer_closed(&mut self) {
+        if self.transport_ended {
+            return;
+        }
+        self.transport_ended = true;
+        if !matches!(self.stage, Stage::Finished | Stage::Destroyed) {
+            if let Some(transaction) = self.transaction.as_mut() {
+                let _ = transaction.cancel(false);
+            }
+        }
+    }
+    pub(super) fn timed_out(&mut self) {
+        if self.transport_ended {
+            return;
+        }
+        self.transport_ended = true;
+        if !matches!(self.stage, Stage::Finished | Stage::Destroyed) {
+            if let Some(transaction) = self.transaction.as_mut() {
+                let _ = transaction.timeout();
+            }
+        }
+    }
+    pub(super) fn fail(&mut self, cause: ErrorClass) {
+        if self.transport_ended {
+            return;
+        }
+        self.transport_ended = true;
+        if !matches!(self.stage, Stage::Finished | Stage::Destroyed) {
+            if let Some(transaction) = self.transaction.as_mut() {
+                let _ = transaction.fail(cause);
+            }
+        }
     }
 }
 
 impl Drop for Session<'_> {
     fn drop(&mut self) {
-        self.transaction.cleanup();
+        // The owner can cancel this local future during shutdown. Preserve an
+        // already observed EOF/timeout/protocol error; otherwise this is local
+        // connector abandonment, not a malformed peer or frontend disconnect.
+        self.fail(ErrorClass::Connector);
     }
 }
 
@@ -388,8 +430,6 @@ fn endpoint(address: &str, port: u16, allow_hostname: bool) -> Result<Endpoint<'
         && address
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_'));
-    // The existing Go host sends the HTTP authority host as ServerAddress.
-    // It may be a DNS name. Preserve it without resolving it over the network.
     if !hostname && address.parse::<IpAddr>().is_err() {
         return Err(ResultCode::Protocol);
     }
@@ -398,14 +438,12 @@ fn endpoint(address: &str, port: u16, allow_hostname: bool) -> Result<Endpoint<'
         port: port.into(),
     })
 }
-
 fn allow(phase: Phase) -> OwnedDecision {
     OwnedDecision::from(Decision {
         phase,
         ..Decision::new()
     })
 }
-
 fn body_phase(response: bool) -> Phase {
     if response {
         Phase::ResponseBody
@@ -413,25 +451,89 @@ fn body_phase(response: bool) -> Phase {
         Phase::RequestBody
     }
 }
-
-fn checked(success: bool, error: &Error) -> Result<(), ResultCode> {
-    if success {
-        return Ok(());
+fn runtime_error(error: Error) -> ResultCode {
+    match error.code {
+        ErrorCode::BodyTooLarge
+        | ErrorCode::HeaderTooLarge
+        | ErrorCode::EventTooLarge
+        | ErrorCode::LogMessageTooLarge => ResultCode::Limit,
+        _ => ResultCode::Runtime,
     }
-    eprintln!(
-        "traefik_engine_service native phase failed ({:?})",
-        error.code
-    );
-    Err(if error.code == ErrorCode::Internal {
-        ResultCode::Internal
-    } else {
-        ResultCode::Runtime
-    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn abandoning_an_active_owner_records_local_connector_failure_and_cleanup() {
+        use std::{fs, os::unix::fs::DirBuilderExt, path::PathBuf};
+        struct Scratch(PathBuf);
+        impl Drop for Scratch {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+        let scratch =
+            Scratch(std::env::temp_dir().join(format!("mse1-drop-{}", std::process::id())));
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&scratch.0)
+            .unwrap();
+        let rules = scratch.0.join("rules.conf");
+        let events = scratch.0.join("events.jsonl");
+        let config = scratch.0.join("runtime.conf");
+        fs::write(&rules, "SecRuleEngine On\n").unwrap();
+        fs::write(
+            &config,
+            format!(
+                "enabled=on\nrules_file={}\nevent_path={}\n",
+                rules.display(),
+                events.display()
+            ),
+        )
+        .unwrap();
+        let args = crate::cli::Args::parse([
+            "--check-config".to_owned(),
+            "--config".to_owned(),
+            config.to_str().unwrap().to_owned(),
+        ])
+        .unwrap();
+        let runtime = crate::runtime::load(&args).unwrap();
+        {
+            let mut session = Session::new(&runtime, Some("mse1-drop-fixture"));
+            let mut data = Vec::new();
+            let text = |data: &mut Vec<u8>, value: &str| {
+                data.extend_from_slice(&u16::try_from(value.len()).unwrap().to_be_bytes());
+                data.extend_from_slice(value.as_bytes());
+            };
+            for value in ["GET", "/drop", "HTTP/1.1", "example.test", "127.0.0.1"] {
+                text(&mut data, value);
+            }
+            data.extend_from_slice(&12345u16.to_be_bytes());
+            text(&mut data, "127.0.0.1");
+            data.extend_from_slice(&80u16.to_be_bytes());
+            text(&mut data, "owner-cancel");
+            data.extend_from_slice(&0u16.to_be_bytes());
+            let (result, terminal) = session
+                .handle(Frame {
+                    opcode: BEGIN,
+                    payload: data,
+                })
+                .unwrap();
+            assert!(!terminal);
+            assert_eq!(result.payload[1], ResultCode::Ok as u8);
+        }
+        drop(runtime);
+        let rows = fs::read_to_string(events).unwrap();
+        assert_eq!(rows.lines().count(), 3);
+        assert_eq!(rows.matches("\"event\":\"connector_error\"").count(), 1);
+        assert_eq!(rows.matches("\"event\":\"transaction_cleanup\"").count(), 1);
+        assert!(rows.contains("\"cleanup_reason\":\"transaction_error\""));
+        assert!(!rows.contains("\"event\":\"protocol_error\""));
+        assert!(!rows.contains("\"client_disconnected\":true"));
+        assert!(!rows.contains("\"upstream_disconnected\":true"));
+    }
 
     #[test]
     fn keeps_traefik_authority_in_server_endpoint() {

@@ -108,3 +108,63 @@ and cleanup once, without inventing client/upstream disconnects. Stable/MSRV,
 fixed artifact/source/lock bindings and complete endpoint/process cleanup remain
 separate checks. Outer Go output is still httptest; true Traefik/WASM/physical
 late-action, full protocol/fault/fuzz/mutation/load and multicore acceptance remain open.
+
+## Shared Runtime MSE1 service
+
+The separate `traefik_engine_service` now uses Core's actual `Runtime` and
+`RuntimeTransaction` for configuration, body policies, P1-P5, commit/outcome,
+events and native cleanup. Its adapter retains MSE1 v1 command/RESULT framing
+and the canonical `traefik-native-uds` profile with
+`native-traefik-middleware` integration mode.
+
+```sh
+"$CARGO_TARGET_DIR/debug/traefik_engine_service" --check-config --config "$CONFIG"
+"$CARGO_TARGET_DIR/debug/traefik_engine_service" --serve --config "$CONFIG" \
+  --socket "$PRIVATE/engine.sock" --max-workers 64 --max-connections 5 \
+  --run-id operator-run
+```
+
+Use the [operator configuration](../../connectors/traefik/config/traefik-engine-service.conf)
+with an actual absolute `rules_file`. The socket needs an existing canonical
+owned 0700 parent and protected ancestors; it is created as 0600 and accepts
+same-UID peers. `--max-workers` bounds active local I/O sessions, default 64,
+maximum 256. Saturated peers are closed before starting a transaction and do
+not consume `--max-connections`. That option counts the total accepted session
+quota, rather than simultaneous sessions. Omission means unlimited; explicit
+values must be positive. At the quota, the listener closes and active sessions
+drain; SIGTERM/SIGINT remains active during draining and cancels local futures
+before Runtime teardown. Only the original socket inode is removed.
+
+The service retains a 30-second absolute frame read/native/write budget and
+a 300-second session lifetime. Native calls are synchronous on one owner thread;
+these limits and signal handling do not interrupt a native callback. CPU/process
+workers and hard native isolation remain required migration work. MSE1 payloads
+are bounded at 64 KiB and body chunks at 32 KiB. Complete and partially received
+payload buffers and the session's copied transaction ID are wiped on release
+using the already locked zeroize 1.9.2; only a direct dependency edge was added.
+
+`--run-id` is an optional validated operator identity. It enters Core through
+the trusted-run-ID API, never through BEGIN metadata or an HTTP header. It also
+prints `traefik_engine_runtime_config=` with actual Runtime scalar values. The
+receipt explicitly leaves full configuration, rule loading and Include-closure
+attestation false. With no arguments the legacy `TRAEFIK_ENGINE_SOCKET`,
+`TRAEFIK_ENGINE_RULES_FILE` and optional `TRAEFIK_ENGINE_PHASE4_MODE` entry
+remains available, with streaming body modes and default phase4 `safe`.
+
+Ten executable/SDK tests cover Allow, P1-P4 rules, Safe/Strict acknowledgements,
+body-none EOS, a configured Core header budget and committed native body Reject.
+A separate actual Runtime test verifies local owner-abandonment classification
+and exactly one cleanup, without invented client/upstream disconnects. The
+unchanged Framework protocol script also checks terminal failures, peer reset,
+release of 64 nonreading peers on deadline and replaced-socket preservation.
+The existing Go client passes 18 native Reject/ProcessPartial cases. A bounded
+comparison with the unchanged C service and SDK 3.0.19 agrees on 25 original native
+transactions, 119 events, wire results and observed Runtime scalars. Only generated
+transaction IDs, timestamps and independently verified event hashes are normalized.
+
+Wire OUTCOME acknowledges the test/client's reported action; these checks do
+not prove an actual Traefik HTTP writer or physical late connection abort.
+Full host/CLI/configuration/fault/load parity and Go middleware replacement
+remain open. A committed native body-limit rejection returns a terminal Runtime
+failure because MSE1v1 has no body-limit bit; it cannot become a Safe log-only
+continuation. No retained C/Go implementation or build entrypoint is removed.

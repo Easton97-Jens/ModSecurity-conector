@@ -35,6 +35,66 @@ stagen. Spätere Einbindung ausschließlich über Update-submodules. MRTS bleibt
 uninitialisiert und schreibgeschützt. Zielbranch-Abgleich bleibt vor Integration
 nötig; Veröffentlichung erteilt keine Merge-Befugnis.
 
+## MSE1-Stand mit gemeinsamer Runtime
+
+Dieses Inkrement ersetzt MSE1s eigenen Low-Level-Transaktionslebenszyklus durch
+Core Runtime/RuntimeTransaction. Hinzu kommen die erhaltene Konfigurations-/
+Serve-CLI, begrenzte lokale Sitzungsannahme, ein Gesamtverbindungskontingent,
+Operator-Run-ID und Receipt tatsächlich beobachteter Runtime-Skalarwerte. Der
+argumentlose Legacy-Umgebungseinstieg bleibt verfügbar. Konfiguration, Body-
+Policies, native P1-P5, Commit/Outcome, Eventklassifizierung und Cleanup nutzen
+die gemeinsame Implementierung. MSE1v1 und UID-/Privatverzeichnis-/Inode-
+Kontrollen bleiben wirksam.
+
+SIGTERM/SIGINT bleibt nach kontingentbedingtem Annahmestopp aktiv. Drop eines
+unfertigen Besitzers dokumentiert connector_error und genau ein transaction_error-
+Cleanup; beobachteter EOF/Timeout/Protokollfehler behält seine Ursache. Eine
+Frontend-/Upstream-Trennung wird nicht erfunden. Vollständige/teilweise Wire-
+Payloads und kopierte Transaktions-ID werden gelöscht. Cargo.lock ergänzt nur
+Traefiks direkte zeroize-Kante mit bereits ausgewählter Version1.9.2 ohne neues
+aufgelöstes Paket oder Version. Kein C-/Go-Referenzcode oder Build-Einstieg
+entfällt. Die Profilübersicht bildet nun bereits implementierte Apache-/NGINX-/
+ForwardAuth-Komponenten samt verbleibenden Abnahmegrenzen ab.
+
+Beobachtete Prüfung:502 besteht das Traefik-Paket samt zehn echten Programm-/
+SDK-Fällen und Besitzer-Drop-Runtime-Fall.507 vollständiges Stable make test-rust
+besteht655 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, sechs finale
+ELF-/Loaderprüfungen, All-Target-Build, fmt, Doku/Clippy ohne Warnungen und beide
+ungültigen Backend-Auswahlen.506 echtes Rust1.90 Framework make rust-test besteht
+655 eindeutige Tests und zwei Doctests (rust-test-_ko695q7), Quelle
+244b8e25b7d6d15cd6f0ece4ea12eb595277ede95120306c17ed8a84f249ecc1.
+509 All-Target-MSRV-Clippy des geänderten Pakets besteht.505 scheiterte zunächst
+an zwei bestehenden Fremdbesitzer-Tests, weil die Sandbox-UID-Abbildung chown
+zurückwies;507 besteht dieselben unveränderten Prüfungen im nötigen Host-Kontext.
+Keine Assertion, Berechtigungskontrolle oder Testauswahl wurde abgeschwächt.
+
+508 führt das unveränderte Framework-MSE1-Protokollskript gegen das finale Rust-
+Programm aus: normale/terminale Wire-Lebenszyklen, Reset, Freigabe von64 nicht
+lesenden Peers an der Produktionsfrist und abgewiesenes Cleanup eines ersetzten
+Pfads bestehen.510/511 führen finale Stable-/echte MSRV-Programme mit unverändertem
+Go-Client aus:18 native Reject-/ProcessPartial-Fälle, sieben Regel-/Commit-
+Kontrollen und Signal am Kontingent bestehen. Jede Toolchain beobachtet26 native
+Transaktionen/122 Originalevents, tatsächliche Programm-/SDK-Mappings und vollen
+Prozess-/Socket-Abbau. Quellen-/Artefaktbindungen bleiben bis Ende geprüft gleich.
+
+512/513 vergleichen die25 gemeinsamen Transaktionen/119 Events mit unverändertem
+f6804b6f-C-Dienst und SDK3.0.19 nach Prüfung jeder ursprünglichen Eventkette.
+Wire-Results, Runtime-Skalarwerte und sämtliche semantischen Eventfelder stimmen
+überein; nur erzeugte Transaktions-IDs, Zeitstempel und geprüfte Ketten-Hashes
+werden normalisiert. Signal am Kontingent ist ein zusätzlicher Rust-Lifecycle-
+Test außerhalb dieses Vergleichs. Wire-OUTCOME ist lokale Koordination und kein
+Nachweis echter Traefik-HTTP-Writes oder physischer später Abbrüche. Vollständige
+Host-/CLI-/Konfigurations-/Fehler-/Fuzz-/Mutations-/Lastparität, echte Mehrkern-/
+Prozess-Worker, harte native Unterbrechung, Reload und Go-Middleware-Ersatz
+bleiben Pflicht. Dies ist I/O-Nebenläufigkeit mit einem nativen Besitzer.
+
+Der vorher veröffentlichte Parent54e6c891 bestand CI51189476836; Framework213fa8bf
+bestand test-common51184362789 und volle lint51184362764. Dieses MSE1-Inkrement
+benötigt eigene CI des gepushten Commits. Parent-/Framework-Entwurfs-PR580/307
+behalten Ziel rust; kein Merge, Framework-Gitlink-/Pin-Update oder MRTS-Eingriff
+ist autorisiert. Private Pläne/Nachweise bleiben extern oder ignoriert. Die
+vollständige Migration bleibt offen.
+
 ## Aktuelle Implementierung
 
 - Stable1.100.1, tasklokales MSRV1.90.0, externe Builds/Caches/Toolchains.
@@ -94,7 +154,7 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
   Helfer erhalten NGINX-Defaults. Beide Host-Lanes prüfen reale Master-Mappings.
   Common-FNV-Prüfung mit lighttpd prüft lokale Konsistenz, keine Authentifizierung.
 
-## Beobachtete Validierung
+## Frühere Prüfstände
 
 | Prüfung | Ergebnis und Grenze |
 | --- | --- |

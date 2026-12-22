@@ -116,3 +116,67 @@ Stable/MSRV, feste Artefakt-/Quellen-/Lock-Bindung und vollständiger Endpunkt-/
 Prozessabbau bleiben eigene Prüfungen. Äußere Go-Ausgabe bleibt httptest; echte
 Traefik-/WASM-/physische späte Aktion, volle Protokoll-/Fehler-/Fuzz-/Mutations-/
 Last- und Mehrkernabnahme bleiben offen.
+
+## MSE1-Dienst mit gemeinsamer Runtime
+
+Der eigene `traefik_engine_service` verwendet jetzt Cores echte `Runtime` und
+`RuntimeTransaction` für Konfiguration, Body-Policies, P1-P5, Commit/Outcome,
+Events und natives Cleanup. Sein Adapter erhält MSE1-v1-Befehls-/RESULT-Framing
+und das kanonische Profil `traefik-native-uds` mit dem Integrationsmodus
+`native-traefik-middleware`.
+
+```sh
+"$CARGO_TARGET_DIR/debug/traefik_engine_service" --check-config --config "$CONFIG"
+"$CARGO_TARGET_DIR/debug/traefik_engine_service" --serve --config "$CONFIG" \
+  --socket "$PRIVATE/engine.sock" --max-workers 64 --max-connections 5 \
+  --run-id operator-run
+```
+
+Die [Operatorkonfiguration](../../connectors/traefik/config/traefik-engine-service.conf)
+benötigt einen echten absoluten `rules_file`. Der Socket verlangt ein vorhandenes
+kanonisches eigenes 0700-Elternverzeichnis und geschützte Vorfahren; er entsteht
+mit 0600 und akzeptiert Peers derselben UID. `--max-workers` begrenzt aktive lokale
+I/O-Sitzungen, Standard 64, höchstens 256. Bei Sättigung werden Peers vor dem
+Transaktionsstart geschlossen und zählen nicht gegen `--max-connections`.
+Diese Option zählt das Gesamtkontingent angenommener Sitzungen, nicht gleichzeitig
+aktive Sitzungen. Ohne Option gilt unbegrenzt; ausdrückliche Werte müssen positiv
+sein. Am Kontingent schließt der Listener und aktive Sitzungen laufen aus;
+SIGTERM/SIGINT bleibt dabei aktiv und bricht lokale Futures vor dem Runtime-Abbau
+ab. Entfernt wird ausschließlich der ursprüngliche Socket-Inode.
+
+Der Dienst erhält ein absolutes 30-Sekunden-Budget für Frame-Lesen/native
+Verarbeitung/Schreiben und 300 Sekunden Sitzungslaufzeit. Native Aufrufe laufen
+synchron auf einem Besitzerthread; diese Grenzen und Signalbehandlung
+unterbrechen keinen nativen Callback. CPU-/Prozess-Worker und harte native
+Isolation bleiben erforderliche Migrationsarbeit. MSE1-Payloads sind auf 64 KiB
+und Body-Chunks auf 32 KiB begrenzt. Vollständige und teilweise gelesene Payload-
+Puffer sowie die kopierte Transaktions-ID der Sitzung werden bei Freigabe mit
+bereits gelocktem zeroize 1.9.2 gelöscht; nur eine direkte Abhängigkeitskante kam hinzu.
+
+`--run-id` ist eine optionale validierte Operatorkennung. Sie erreicht Core über
+die Trusted-Run-ID-API, niemals über BEGIN-Metadaten oder einen HTTP-Header. Sie
+gibt außerdem `traefik_engine_runtime_config=` mit tatsächlich beobachteten
+Runtime-Skalarwerten aus. Vollständige Konfiguration, Regelladung und Include-
+Closure-Attestierung bleiben im Receipt ausdrücklich false. Ohne Argumente
+bleibt der Legacy-Einstieg mit `TRAEFIK_ENGINE_SOCKET`,
+`TRAEFIK_ENGINE_RULES_FILE` und optional `TRAEFIK_ENGINE_PHASE4_MODE` erhalten,
+mit Streaming-Body-Modi und Phase4-Standard `safe`.
+
+Zehn Programm-/SDK-Tests prüfen Allow, P1-P4-Regeln, Safe-/Strict-Bestätigungen,
+Body-none-EOS, ein konfiguriertes Core-Headerbudget und committed nativen Body-
+Reject. Ein eigener echter Runtime-Test prüft die Einstufung lokaler Besitzer-
+Aufgabe und genau ein Cleanup ohne erfundene Client-/Upstream-Trennung. Das
+unveränderte Framework-Protokollskript prüft außerdem terminale Fehler, Peer-
+Reset, Freigabe von 64 nicht lesenden Peers an der Frist und Erhalt eines
+ausgetauschten Socket-Pfads. Der vorhandene Go-Client besteht 18 native Reject-/
+ProcessPartial-Fälle. Ein begrenzter Vergleich mit unverändertem C-Dienst und
+SDK 3.0.19 stimmt für 25 ursprüngliche native Transaktionen, 119 Events, Wire-
+Results und beobachtete Runtime-Skalarwerte überein. Normalisiert werden nur
+erzeugte Transaktions-IDs, Zeitstempel und unabhängig geprüfte Event-Hashes.
+
+Wire-OUTCOME bestätigt die vom Test/Client gemeldete Aktion; diese Prüfungen
+belegen keinen echten Traefik-HTTP-Writer oder physischen späten Verbindungsabbruch.
+Vollständige Host-/CLI-/Konfigurations-/Fehler-/Lastparität und der Ersatz der Go-
+Middleware bleiben offen. Ein committed nativer Body-Limit-Reject liefert einen
+terminalen Runtime-Fehler, weil MSE1v1 kein Body-Limit-Bit hat; er kann keine Safe-
+Log-only-Fortsetzung werden. Kein erhaltener C-/Go-Code oder Build-Einstieg entfällt.

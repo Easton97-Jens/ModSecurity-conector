@@ -639,6 +639,7 @@ dependencies = [
  "modsecurity-core",
  "subtle",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]

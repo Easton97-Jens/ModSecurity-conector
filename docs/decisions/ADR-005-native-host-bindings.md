@@ -43,7 +43,7 @@ experiments do not replace them without demonstrated equivalence.
 | HAProxy SPOE/SPOP | External Rust SPOP agent | Service builds; fresh all-phase host parity open |
 | Envoy ext_proc | External Rust gRPC processing service | Native engine service tests exist; fresh Envoy acceptance open |
 | Envoy ext_authz | Rust authorization plus response companion/composite integration | Composite path exists; shared HTTP service/E4 open |
-| Traefik native UDS | Rust replacement of the Go middleware plus external native engine | Rust MSE1 service builds; Go middleware not replaced |
+| Traefik native UDS | Rust replacement of the Go middleware plus external native engine | Shared Runtime MSE1 CLI/native component checks pass; Go middleware not replaced |
 | Traefik forwardAuth | Rust HTTP authorization plus preserved response inspection | E4/host replacement open |
 | lighttpd patched | Native Rust plugin against the selected patched host | Mapping exists; plugin hooks open |
 | lighttpd stock | External Rust sidecar for unmodified host | Service builds; fresh full acceptance open |

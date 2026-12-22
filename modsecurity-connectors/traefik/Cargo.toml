@@ -29,6 +29,7 @@ modsecurity-connector-native-engine = { path = "../native-engine", optional = tr
 modsecurity-core = { path = "../../modsecurity-core", optional = true }
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "signal", "time"], optional = true }
 subtle = { version = "2.6.1", default-features = false, optional = true }
+zeroize = "1.9.2"
 
 [lints]
 workspace = true

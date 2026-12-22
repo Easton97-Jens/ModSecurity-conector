@@ -16,18 +16,19 @@ weder den Composite-Dienst noch einen Nachweis der Produktionsreife.
 | --- | --- | --- |
 | `engvoyext_proc` | Envoy ext_proc (gRPC) | Native gRPC-Diensttests bestanden. Frische Envoy-Host-/Protokollparität bleibt offen. |
 | `engvoyext_proc` | Envoy ext_authz (gRPC-Composite) | P1/P2-Autorisierung, danach Response-ext_proc auf derselben Rust-Transaktion. Frische Envoy-Host-Abnahme und separate HTTP-/MRC1-Dienstübernahme bleiben offen. |
-| `apache` | Apache-httpd-Modul | Request-/Response-Head-Abbildung. APR-Konvertierung und native Modul-Callbacks bleiben offen. |
+| `apache` | Apache-httpd-Modul | Native Prefork-Hooks/-Filter und Bereichs-Merging implementiert; begrenzte H1-Nachweise. Vollständige Host-/MPM-/Konfigurationsparität bleibt offen. |
 | `haproxy` | HAProxy HTX | Request- und Response-Head-Abbildung. Native HTX-Callbacks offen. |
 | `haproxy` | HAProxy SPOE/SPOP | Das Binary `haproxy_spop_request` setzt P1 und P2 im reinen Request-Profil durch. Der Response-Companion des Produktionsprofils bleibt offen. |
 | `lighttpd` | lighttpd gepatcht | Abbildung des nativen Request-Heads. Callbacks des gepatchten Moduls offen. |
 | `lighttpd` | lighttpd stock/Sidecar | Binary implementiert begrenzt gepufferte HTTP/1.1-Verarbeitung P1–P4. Frische lighttpd-Host-Abnahme bleibt offen. |
-| `nginx` | NGINX-HTTP-Modul | Request-/Response-Head-Abbildung. Native Konvertierung, Modulregistrierung und Filter bleiben offen. |
-| `traefik` | Traefik native UDS | Rust-MSE1-Dienst baut; bisherige Go-Middleware bleibt erhalten. Frische Traefik-Host-Abnahme ist offen. |
-| `traefik` | Traefik forwardAuth | Core-Autorisierung/HTTP/TCP vorhanden; Controller/CLI, Private-Binding und Response-Companion-Dienstübernahme bleiben offen. |
+| `nginx` | NGINX-HTTP-Modul | Native Registrierung, Hooks und Filter implementiert; begrenzte H1-Nachweise. Vollständige Protokoll-/Hostparität bleibt offen. |
+| `traefik` | Traefik native UDS | MSE1-CLI mit gemeinsamer Runtime und native Komponentenprüfungen bestehen; Go-Middleware bleibt erhalten. Volle Traefik-Host-Abnahme ist offen. |
+| `traefik` | Traefik forwardAuth | Echter asynchroner Controller/CLI, privates MTP1/MRC1 und begrenzte Go-Interoperabilität bestehen. Volle Startup-/Hostparität bleibt offen. |
 
 Core erzwingt `#![forbid(unsafe_code)]` und verwendet `zeroize` für Speicherlöschung.
-libModSecurity-FFI, bestehende Host-ABI-Gerüste und Send/Sync-Zusicherungen von
-`LoadedEngine` bilden getrennte Prüfgrenzen. Es wird nicht behauptet, dass
+`NativeOps` verbietet ebenfalls unsafe. `LoadedEngine` bleibt Nicht-Send/Nicht-Sync;
+Compile-fail-Tests schützen die Besitzerbindung. libModSecurity-FFI und native
+Host-Zeigeroperationen bilden getrennte Prüfgrenzen. Es wird nicht behauptet, dass
 workspaceweit jeder Connector unsafe-frei oder vollständig integriert sei.
 
 ## Gemeinsame Runtime
@@ -44,8 +45,9 @@ inodenbezogenem Cleanup. Die gemeinsame Request-Autorisierung verwendet echte
 P1/P2 und behält Antwortbesitz bis zum vollständigen Schreiben, mit Rücknahme
 bei Fehler. Der begrenzte HTTP-Parser erhält URI-/Host-/Versionsbytes;
 Loopback-TCP-Adapter/-Listener verwenden echte Endpunkte, absolute I/O-Deadlines
-und begrenzte Zulassung. Controller/CLI, Adapterübernahme, begrenzte Mehrkern-
-Worker und vollständige Host-Abnahme bleiben offen. Historische Hostberichte
+und begrenzte Zulassung. Traefiks ForwardAuth-Controller/CLI und MSE1-Dienst
+verwenden diese Runtime. Weitere Adapterübernahme, begrenzte Mehrkern-Worker
+und vollständige Host-Abnahme bleiben offen. Historische Hostberichte
 zertifizieren diese lokalen Änderungen nicht.
 
 ## Envoy ext_proc
@@ -115,9 +117,11 @@ muss denselben Socket-Pfad und P4-Modus verwenden. Traefik und Engine müssen
 unter demselben Benutzer laufen. Das kanonische Socket-Verzeichnis muss
 diesem Benutzer gehören, Modus `0700` haben und unter geschützten
 Verzeichnissen liegen. Die Engine prüft den Peer und entfernt bei Ende nur
-ihren eigenen Socket. Die Hosttests verwendeten den Modus `safe`. Späte
-Strict-Eingriffe und die Parität bei strukturierten Ereignissen sowie der
-CLI brauchen weitere Nachweise.
+ihren eigenen Socket. Der Dienst unterstützt außerdem die ausdrückliche
+Konfigurations-/Serve-CLI und gemeinsame Runtime-Events;
+siehe [MSE1-Befehle und begrenzte Nachweise](traefik/README.de.md#mse1-dienst-mit-gemeinsamer-runtime).
+Safe-/Strict-Wire-Bestätigungen sind geprüft. Echter Traefik-Host/physische späte
+Aktion und volle Konfigurations-/CLI-/Fehler-/Lastparität bleiben offen.
 
 ## Bauen und testen
 
