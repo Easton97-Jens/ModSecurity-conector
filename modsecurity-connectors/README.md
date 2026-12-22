@@ -116,8 +116,9 @@ the legacy service's structured events and CLI still need verification.
 
 ## Build and test
 
-`modsecurity-rs` is written against **libModSecurity v3.0.18** and its build
-refuses older versions. Point the build at a v3.0.18 build:
+`modsecurity-rs` has an API minimum of **libModSecurity v3.0.18** and its build
+refuses older versions. The current pinned GitHub SDK is **v3.0.19**. Point the
+build at that release:
 
 ```sh
 MODSECURITY_INCLUDE_DIR=<prefix>/include MODSECURITY_LIB_DIR=<prefix>/lib \

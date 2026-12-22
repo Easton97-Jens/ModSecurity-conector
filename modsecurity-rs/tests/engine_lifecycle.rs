@@ -47,6 +47,7 @@ fn engine_is_libmodsecurity_3_0_18_or_newer() {
         .strip_prefix("ModSecurity v")
         .and_then(|rest| rest.split_whitespace().next())
         .unwrap_or_else(|| panic!("unexpected who_am_i: {who}"));
+    eprintln!("LIBMODSECURITY_RUNTIME_VERSION={version}");
     let parts: Vec<u32> = version
         .split('.')
         .map(|part| part.parse().expect("numeric version part"))

@@ -21,8 +21,8 @@ Common.
 
 Die Bäume beschreiben Implementierung und deklarierte Capabilities; sie
 ersetzen keinen Lauf. Aktuelle Ergebnisse der ausgewählten HTTP/1.1-Kernroute
-gehören zur laufbezogenen Evidence und zu den [aktuellen
-Reports](../reports/current/). Leiten Sie aus Source-Baum oder erfolgreichem
+gehören zur laufbezogenen Evidence gemäß [Test- und Evidence-Vertrag](../docs/testing-and-evidence.de.md).
+Leiten Sie aus Source-Baum oder erfolgreichem
 Build weder Production Readiness, vollständige CRS-Coverage,
 HTTP/2-/HTTP/3-Verifikation noch Strict-Verifikation für alle Connectoren ab.
 

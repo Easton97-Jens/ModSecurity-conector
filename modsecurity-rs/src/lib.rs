@@ -3,10 +3,11 @@
 //!
 //! Native Rust FFI wrapper around the libModSecurity v3 C API.
 //!
-//! Baseline: **libModSecurity v3.0.18**, the newest upstream release. The
-//! declarations are transcribed from its headers (`modsecurity.h`,
-//! `rules_set.h`, `transaction.h`, `intervention.h`), and the build adapter
-//! refuses older libraries. The wrapper owns every `unsafe` call and exposes
+//! API minimum: **libModSecurity v3.0.18**. The pinned validation SDK is
+//! **v3.0.19**. The declarations originate from the v3.0.18 headers
+//! (`modsecurity.h`, `rules_set.h`, `transaction.h`, `intervention.h`), and
+//! the build adapter refuses libraries older than that API. The wrapper
+//! owns every `unsafe` call and exposes
 //! RAII types: [`Engine`], [`RuleSet`] and [`Transaction`].
 //!
 //! ## Backend selection

@@ -50,8 +50,21 @@ Bestehende native Host-Gerüste und Send/Sync-Zusicherungen von LoadedEngine ben
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Profilübergreifende Host-/Protokoll-/Differential-, Fuzz-, Last-, Sanitizer-, Release- und GitHub-Prüfung bleiben unvollständig. Mutationsläufe sind mit übersehenen Fällen und begrenztem Umfang dokumentiert. Lokales Sonar setzte der aktuelle Nutzer aus; CI-Gates bleiben aktiv. Aktuelle Change-Record-Archivprüfung bestanden (156). Zweisprachigkeitsprüfung scheitert weiter an zwei geerbten Root-Dokumenten ohne deutsche Begleiter (153); Linkprüfung scheitert an geerbtem Report-Verzeichnislink in connectors/README.de.md (150). Diese Fehler bleiben offen; der Draft-PR ist nicht vollständig qualifiziert.
+Profilübergreifende Host-/Protokoll-/Differential-, Fuzz-, Last-, Sanitizer-, Release- und GitHub-Prüfung bleiben unvollständig. Mutationsläufe sind mit übersehenen Fällen und begrenztem Umfang dokumentiert. Lokales Sonar setzte der aktuelle Nutzer aus; CI-Gates bleiben aktiv. Aktuelle Change-Record-Archivprüfung bestanden (156). Zweisprachigkeitsprüfung scheitert weiter an zwei geerbten Root-Dokumenten ohne deutsche Begleiter (153); frühere Linkprüfung scheiterte am geerbten Report-Verzeichnislink in connectors/README.de.md (150). Der Link wurde in beiden Sprachen korrigiert und die Linkprüfung bestand (176). Die zwei geerbten Begleiter-Lücken bleiben offen; der Draft-PR ist nicht vollständig qualifiziert.
 
 ## Finaler Diff- und Review-Status
 
 Snapshot im isolierten Worktree auf `codex/rust-migration-20261222` für einen Draft-PR mit Ziel `rust` vorbereitet. Kein Merge ist autorisiert. Die ausgewählte öffentliche Rewrite-Basis weicht von `rust` ab, einschließlich älterer Entfernungen; Basisabgleich und vollständige Abnahme bleiben vor Integration erforderlich. Parent und Framework werden getrennt geliefert, ohne Parent-Gitlink-Änderung. Der lokale Ausführungsplan erfasst sämtliche offenen Anforderungen des Gesamtauftrags.
+
+Der Nutzer verlangt die neueste offizielle GitHub-Engine. Die Fortsetzung pinnt
+SDK 3.0.19 und Archiv-SHA-256
+`4e8f62b55980e8fc922750878105be7720a8f3286faafa57a2bf8c3f5a68dc81`.
+Unverändertes Upstream-configure/build/install bestanden (160). Der Wrapper meldet
+3.0.19 zur Laufzeit; 39 deklarierte FFI-Symbole werden exportiert. Dreißig FFI-/
+Runtime-Tests bestanden (162); fünf direkte C-/Rust-Fälle mit identischem SDK
+stimmten überein (164). Vollständiges make bestand erneut 585 Tests, finale
+Loaderprüfungen, Build/fmt/docs, bleibt aber Exit 2 wegen bestehender Apache-/
+NGINX-Gerüste (163). Alle acht Dienst-/Core-/FFI-Crates bestanden mit diesem SDK
+striktes Clippy unter Stable und Rust 1.90 (169/170). CI-Engine-Pin und Push-Trigger
+erfassen nun die verlangte Rust-Arbeit; kein Gate und keine Berechtigung wurden
+abgeschwächt. API-Mindestgrenze 3.0.18 ist vom Validierungs-SDK 3.0.19 getrennt.

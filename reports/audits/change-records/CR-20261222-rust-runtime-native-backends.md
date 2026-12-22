@@ -50,8 +50,20 @@ Existing native host scaffolds and LoadedEngine Send/Sync assertions still need 
 
 ## Checks not run and rationale
 
-All-profile host/protocol/differential, fuzz, load, sanitizer, release and GitHub current-head qualification remain incomplete. Mutation runs are recorded with their misses and limited scope. Local Sonar was waived by the current user; CI gates remain enabled. The current Change Record archive check passed (156). Bilingual checks still fail on two inherited root documents lacking German companions (153), and link checks fail on an inherited connectors/README.de.md report-directory link (150). These failures remain open; the Draft PR is not fully qualified.
+All-profile host/protocol/differential, fuzz, load, sanitizer, release and GitHub current-head qualification remain incomplete. Mutation runs are recorded with their misses and limited scope. Local Sonar was waived by the current user; CI gates remain enabled. The current Change Record archive check passed (156). Bilingual checks still fail on two inherited root documents lacking German companions (153), and the earlier link check failed on an inherited connectors/README.de.md report-directory link (150). That link was corrected in both languages and the link check passed (176). The two inherited companion gaps remain open; the Draft PR is not fully qualified.
 
 ## Final diff and review status
 
 Snapshot prepared in the isolated worktree on `codex/rust-migration-20261222` for a Draft PR targeting `rust`. No merge is authorized. The selected public rewrite base diverges from `rust`, including older removals; base reconciliation and full acceptance remain required before integration. Parent and Framework are delivered separately without changing the Parent gitlink. The local execution plan tracks every outstanding full-migration requirement.
+
+The user requested the latest official GitHub engine. The follow-up pins SDK
+3.0.19 and archive SHA-256
+`4e8f62b55980e8fc922750878105be7720a8f3286faafa57a2bf8c3f5a68dc81`.
+Unmodified upstream configure/build/install passed (160). The wrapper reports
+3.0.19 at runtime; 39 declared FFI symbols are exported. Thirty FFI/Runtime tests
+passed (162); five direct C/Rust cases with the same SDK matched (164). Full make
+again passed 585 tests, final loader checks, build/fmt/docs, but remains exit 2
+for existing Apache/NGINX scaffolds (163). All eight service/Core/FFI crates passed
+strict Clippy with this SDK on Stable and Rust 1.90 (169/170). CI's pinned engine
+and push triggers now cover the requested Rust work; no gate or permission was
+weakened. The API minimum 3.0.18 is distinct from the validation SDK 3.0.19.

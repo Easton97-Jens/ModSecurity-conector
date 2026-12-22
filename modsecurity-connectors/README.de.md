@@ -121,8 +121,9 @@ CLI brauchen weitere Nachweise.
 
 ## Bauen und testen
 
-`modsecurity-rs` ist gegen **libModSecurity v3.0.18** geschrieben; sein Build
-verweigert ältere Versionen. Den Build auf einen v3.0.18-Build zeigen lassen:
+`modsecurity-rs` benötigt mindestens die API von **libModSecurity v3.0.18**;
+sein Build verweigert ältere Versionen. Aktuell gepinntes GitHub-SDK ist
+**v3.0.19**. Den Build auf dieses Release zeigen lassen:
 
 ```sh
 MODSECURITY_INCLUDE_DIR=<prefix>/include MODSECURITY_LIB_DIR=<prefix>/lib \

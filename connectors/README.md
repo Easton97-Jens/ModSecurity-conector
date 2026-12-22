@@ -19,7 +19,7 @@ connector-neutral interfaces in Common.
 
 The trees describe implementation and declared capabilities; they are not a
 substitute for a run. Current selected HTTP/1.1 core results belong to
-run-scoped evidence and current reports. Do not infer
+run-scoped evidence described in the [testing and evidence contract](../docs/testing-and-evidence.md). Do not infer
 production readiness, complete CRS coverage, HTTP/2 or HTTP/3 verification, or
 strict verification for every connector from a source tree or a successful
 build.
