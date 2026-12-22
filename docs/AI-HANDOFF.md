@@ -297,3 +297,24 @@ The following reason correction and paired Framework delivery have their own
 source bindings and pending exact-head delivery/CI. The full migration remains
 unfinished, including multicore/process workers, reload, every host/protocol,
 full differential/fault/fuzz/mutation/load acceptance and C/Go retirement.
+
+
+**Actual native body-limit controls**
+
+Two additional actual-SDK Runtime cases cover request and response Reject
+limits configured only in the native rules. They verify Deny, native body-limit
+marking, absent rule ID, the fixed public explanation, byte accounting and
+finished cleanup.474 reuses the unchanged C reference probe;476/477 each pass16
+native Runtime tests on Stable/actualMSRV.478 compares the two controls exactly
+on both toolchains: request19/response0 bytes and request15/response12 bytes,
+HTTP403 and normal finished cleanup.479/480 strict all-target NativeEngine Clippy
+passes. Test inputs/rules/profile match the C controls; no product/C/Go code or
+dependency changes are introduced by this test increment.
+
+473 initially expected413 for every request-limit rejection. The retained
+contract accepts native403/413; the selected3.0.19 C control returns403. The test
+was corrected using that independent observation, with byte counts and strict
+limit/explanation/cleanup assertions retained. These two focused cases extend
+the previously recorded complete workspace gates; current-head CI is tracked
+separately. Full limits/protocol/fault/fuzz/mutation/load and all-profile
+acceptance remain open.

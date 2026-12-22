@@ -214,6 +214,145 @@ fn p4_deny_is_preserved() {
     run(Some(4));
 }
 
+fn native_limit(response_limit: bool) {
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let scratch = Scratch::new();
+    let rules = scratch.0.join("native-limit.conf");
+    let control = if response_limit {
+        "SecResponseBodyLimit 8\nSecResponseBodyLimitAction Reject\n"
+    } else {
+        "SecRequestBodyLimit 8\nSecRequestBodyNoFilesLimit 8\nSecRequestBodyLimitAction Reject\n"
+    };
+    fs::write(
+        &rules,
+        format!("SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecResponseBodyMimeType text/plain\n{control}"),
+    )
+    .unwrap();
+    let config = scratch.0.join("runtime.conf");
+    fs::write(
+        &config,
+        format!(
+            "enabled=on\nrules_file={}\nresponse_body_mode=streaming\n",
+            rules.display()
+        ),
+    )
+    .unwrap();
+    let mut runtime = Runtime::create("rust-runtime-test", config.to_str().unwrap(), |_| {
+        NativeOps::new("rust-runtime-test")
+    })
+    .unwrap();
+    assert!(runtime.set_transaction_profile(Profile {
+        profile_id: 7,
+        profile_name: Some("test"),
+        connector_id: Some("test"),
+        host_adapter_id: Some("test-adapter"),
+        direct_phase_mask: PHASE_MASK_ALL,
+        companion_phase_mask: 0,
+        strict_post_commit_action: 0,
+        private_default_binding: 0,
+    }));
+    // Same inputs as the immutable C Runtime probe controls. The native
+    // request-limit contract permits 403/413; this selected SDK/reference
+    // fixture produces 403. Do not invent a fixed 413 for every native limit.
+    let request_data = if response_limit {
+        b"marker=ordinary".as_slice()
+    } else {
+        b"marker=rust-phase-2".as_slice()
+    };
+    let response_data = b"rust-phase-4";
+    let request_headers = [
+        Header {
+            name: b"Host",
+            value: Some(b"example.test"),
+        },
+        Header {
+            name: b"Content-Type",
+            value: Some(b"application/x-www-form-urlencoded"),
+        },
+        Header {
+            name: b"X-Rust-Phase",
+            value: Some(b"0"),
+        },
+    ];
+    let request = Request {
+        method: Some("POST"),
+        uri: Some(b"/runtime"),
+        http_version: Some(b"HTTP/1.1"),
+        hostname: Some(b"example.test"),
+        client: Endpoint {
+            address: Some("192.0.2.1"),
+            port: 12345,
+        },
+        server: Endpoint {
+            address: Some("192.0.2.2"),
+            port: 80,
+        },
+        headers: &request_headers,
+        body: Bytes::Present(request_data),
+    };
+    let mut decision = OwnedDecision::new();
+    let mut transaction = runtime
+        .transaction_begin(&request, None, &mut decision)
+        .unwrap();
+    if response_limit {
+        assert_eq!(decision.view().kind, DecisionKind::Allow);
+        let response_headers = [
+            Header {
+                name: b"Content-Type",
+                value: Some(b"text/plain"),
+            },
+            Header {
+                name: b"X-Rust-Phase",
+                value: Some(b"0"),
+            },
+        ];
+        transaction
+            .process_response(
+                &Response {
+                    status: 200,
+                    http_version: Some(b"HTTP/1.1"),
+                    headers: &response_headers,
+                    body: Bytes::Present(response_data),
+                },
+                &mut decision,
+            )
+            .unwrap();
+    }
+    let result = decision.view();
+    assert_eq!(result.kind, DecisionKind::Deny);
+    assert_eq!(result.http_status, 403);
+    assert_eq!(result.body_limit, 1);
+    assert_eq!(result.rule_id, None);
+    assert_eq!(
+        result.reason,
+        Some("ModSecurity rule requested an intervention")
+    );
+    let snapshot = transaction.finalize_and_snapshot().unwrap();
+    assert!(snapshot.finished && snapshot.contract.cleanup_complete);
+    assert_eq!(snapshot.contract.status, ContractStatus::Cleaned);
+    assert_eq!(snapshot.request_body.bytes_seen, request_data.len() as u64);
+    assert_eq!(
+        snapshot.response_body.bytes_seen,
+        if response_limit { 12 } else { 0 }
+    );
+    println!("MSC_NATIVE_LIMIT {{\"case\":{},\"kind\":{},\"http_status\":{},\"rule_id\":\"{}\",\"request_seen\":{},\"response_seen\":{},\"finished\":{},\"cleanup_complete\":{}}}",
+        if response_limit {4} else {2}, result.kind as i32, result.http_status,
+        result.rule_id.unwrap_or(""), snapshot.request_body.bytes_seen,
+        snapshot.response_body.bytes_seen, i32::from(snapshot.finished), i32::from(snapshot.contract.cleanup_complete));
+}
+
+#[test]
+fn native_request_body_limit_preserves_403_explanation_and_cleanup() {
+    native_limit(false);
+}
+
+#[test]
+fn native_response_body_limit_preserves_403_explanation_and_cleanup() {
+    native_limit(true);
+}
+
 #[test]
 fn native_companion_keeps_one_transaction_across_response_phases_and_reuse() {
     let _serial = SERIAL

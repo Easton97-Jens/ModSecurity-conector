@@ -291,3 +291,24 @@ haben eigene Quellbindungen und noch ausstehende Lieferung/CI des aktuellen
 Commits. Gesamtmigration bleibt offen: Mehrkern-/Prozessworker, Reload, alle
 Hosts/Protokolle, volle Differential-/Fehler-/Fuzz-/Mutations-/Lastabnahme und
 Entfernung eigenen C/Go stehen weiterhin aus.
+
+
+**Echte native Body-Limit-Kontrollen**
+
+Zwei zusätzliche echte SDK-Runtime-Fälle prüfen Request-/Response-Reject-Limits
+ausschließlich aus nativen Regeln. Geprüft werden Deny, native Limit-Markierung,
+fehlende Regel-ID, feste öffentliche Begründung, Byte-Zähler und abgeschlossenes
+Cleanup.474 nutzt den unveränderten C-Referenzprobe;476/477 bestehen jeweils16
+native Runtime-Tests auf Stable/echtem MSRV.478 vergleicht beide Kontrollen auf
+beiden Toolchains exakt: Request19/Response0 und Request15/Response12 Bytes,
+HTTP403 und normales abgeschlossenes Cleanup.479/480 strenges All-Target-
+NativeEngine-Clippy besteht. Eingaben/Regeln/Profil entsprechen den C-Kontrollen;
+dieses Testinkrement ändert keinen Produkt-/C-/Go-Code oder Abhängigkeiten.
+
+473 erwartete zunächst413 bei jeder Request-Limit-Ablehnung. Der erhaltene
+Vertrag akzeptiert native403/413; ausgewähltes3.0.19-C-Kontrollartefakt liefert403.
+Die Testannahme wurde anhand dieser unabhängigen Beobachtung korrigiert;
+Byte-Zähler und strenge Limit-/Begründungs-/Cleanup-Prüfungen bleiben erhalten.
+Die zwei gezielten Fälle ergänzen die zuvor dokumentierten vollständigen
+Workspace-Prüfungen; aktuelle CI wird separat verfolgt. Vollständige Limit-/
+Protokoll-/Fehler-/Fuzz-/Mutations-/Last- und All-Profil-Abnahme bleiben offen.
