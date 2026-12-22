@@ -3,7 +3,7 @@
 #include "msconnector/directives.h"
 #include <string.h>
 
-static const msconnector_directive_spec specs[] = {
+const msconnector_directive_spec msconnector_directive_spec_table[MSCONNECTOR_DIRECTIVE_SPEC_COUNT] = {
     {MSCONNECTOR_DIRECTIVE_MODSECURITY, MSCONNECTOR_DIRECTIVE_VALUE_BOOL, "off", "on|off", "Enable or disable connector processing."},
     {MSCONNECTOR_DIRECTIVE_RULES, MSCONNECTOR_DIRECTIVE_VALUE_STRING, 0, 0, "Inline rules text."},
     {MSCONNECTOR_DIRECTIVE_RULES_FILE, MSCONNECTOR_DIRECTIVE_VALUE_PATH, 0, 0, "Rules file path."},
@@ -17,11 +17,11 @@ static const msconnector_directive_spec specs[] = {
 };
 
 const msconnector_directive_spec *msconnector_directive_specs(void) {
-    return specs;
+    return msconnector_directive_spec_table;
 }
 
 size_t msconnector_directive_spec_count(void) {
-    return sizeof(specs) / sizeof(specs[0]);
+    return MSCONNECTOR_DIRECTIVE_SPEC_COUNT;
 }
 
 const msconnector_directive_spec *msconnector_directive_spec_find(const char *name) {
@@ -30,8 +30,8 @@ const msconnector_directive_spec *msconnector_directive_spec_find(const char *na
     }
 
     for (size_t index = 0; index < msconnector_directive_spec_count(); ++index) {
-        if (strcmp(specs[index].name, name) == 0) {
-            return &specs[index];
+        if (strcmp(msconnector_directive_spec_table[index].name, name) == 0) {
+            return &msconnector_directive_spec_table[index];
         }
     }
 
