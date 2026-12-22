@@ -9,11 +9,17 @@ Der Framework-Katalog und die Integrationsanleitung befinden sich in
 `modules/ModSecurity-test-Framework/docs/catalog-and-cases.md` und
 `modules/ModSecurity-test-Framework/docs/connector-integration.md`.
 
-- Lizenzanforderungen vor dem Importieren oder Anpassen von Code prüfen.
-- Den PoC-Autotools-/APXS-Helper auf einem Host mit installierten Apache-
-  Entwicklungstools validieren.
-- Capability-Flags für Request-Body, Response-Body, Audit-Log, Reload und
-  benutzerdefinierte Transaction-ID definieren.
+- [x] Lizenzanforderungen des importierten Codes: Apache-2.0, je Datei in
+  [ORIGIN.de.md](ORIGIN.de.md) und `SOURCE_MAP.json` erfasst, Text in
+  `licenses/apache/`. Jeden weiteren Import vor dem Anpassen prüfen.
+- [x] Der Autotools-/APXS-Build funktioniert auf einem Host mit Apache-
+  Entwicklungstools: am 22.12.2026 mit Apache 2.4.66 und libModSecurity 3.0.18
+  materialisiert, konfiguriert und gebaut. Das belegt den Build, nicht das
+  Runtime-Verhalten.
+- [x] Capability-Flags für Request-Body, Response-Body und Transaction-ID sind
+  in `capabilities.json` definiert.
+- [ ] Für Audit-Log und Reload gibt es kein Capability-Flag. Der Flag-Katalog
+  gehört dem Framework, das sie zuerst definieren muss.
 - Nur bewiesene Apache-spezifische Tests nach
   `modules/ModSecurity-test-Framework/tests/upstream/connector-specific/apache/`
   portieren.
