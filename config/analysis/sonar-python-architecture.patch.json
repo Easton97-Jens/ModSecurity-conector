@@ -32,28 +32,6 @@
             "groups": [],
             "interface": true,
             "interfaceAccess": null,
-            "label": "connectors_traefik_scripts",
-            "patternId": null,
-            "patterns": [
-              "connectors/traefik/scripts/**"
-            ]
-          },
-          {
-            "description": null,
-            "groups": [],
-            "interface": true,
-            "interfaceAccess": null,
-            "label": "connectors_traefik_harness",
-            "patternId": null,
-            "patterns": [
-              "connectors/traefik/harness/**"
-            ]
-          },
-          {
-            "description": null,
-            "groups": [],
-            "interface": true,
-            "interfaceAccess": null,
             "label": "connectors_nginx_harness",
             "patternId": null,
             "patterns": [
@@ -102,17 +80,6 @@
             "patternId": null,
             "patterns": [
               "connectors/haproxy/harness/**"
-            ]
-          },
-          {
-            "description": null,
-            "groups": [],
-            "interface": true,
-            "interfaceAccess": null,
-            "label": "connectors_envoy_harness",
-            "patternId": null,
-            "patterns": [
-              "connectors/envoy/harness/**"
             ]
           },
           {

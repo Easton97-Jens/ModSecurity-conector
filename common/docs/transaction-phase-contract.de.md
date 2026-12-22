@@ -8,6 +8,10 @@ Architekturbegründung: [ADR-003](../../docs/decisions/ADR-003-shared-p1-p4-life
 
 ## Autorität und abgeleitete P1–P4-Bedeutung
 
+Die Produktauswahl umfasst Apache, NGINX, HAProxy HTX und gepatchtes lighttpd.
+Die folgenden gemeinsamen Companion-APIs beschreiben Komponentenverträge;
+sie lassen keine zusätzlichen Hostprofile zu.
+
 Dieser Vertrag konsolidiert die bestehenden neutralen Phasen in
 <code>common/include/msconnector/phase.h</code>, dem Common-Engine-Wrapper,
 der Common Runtime, nativen Adapter-Hooks, Tests und dem Architekturleitfaden.
@@ -69,7 +73,7 @@ ungültig übergebene ID zu normalisieren. Nach fehlgeschlagener Admission lehne
 Legacy-Phasen-, Buchhaltungs-, Metadaten-, Entscheidungs- und Cleanup-Aufrufe
 ab, statt einen Null-Datensatz als Transaktion zu behandeln.
 
-Die Routen-ID eines Adapterprofils (zum Beispiel <code>ext_authz</code>) wählt
+Die Routen-ID eines Adapterprofils (zum Beispiel <code>haproxy-spoe-spop</code>) wählt
 die Implementierung; sie ist nicht die Host-ID der Transaktion. Die Common
 Runtime leitet Letztere aus dem vertrauenswürdigen gemappten Serverendpunkt als
 <code>&lt;route&gt;@&lt;server-address&gt;:&lt;port&gt;</code> ab und fällt nur dann auf die
@@ -234,9 +238,7 @@ und mit leeren Regel-ID- und Redirect-Feldern gültig. Unbekannte Bits und
 widersprüchliche Operations-, Entscheidungs-, Status- oder Textfelder sind
 Protokollfehler. Cleanup-Bestätigungen tragen kein Body-Limit-Flag. HAProxy
 stoppt damit die Ausgabe nach Commit auch bei Safe oder Off; HTTP 403 oder
-eine leere Regel-ID allein klassifizieren kein natives Limit. Die Go-Response-
-Observer von Envoy und Traefik verlangen v3, verwerfen typisierte Limitergebnisse
-aber derzeit fail-closed; dies qualifiziert dort keine saubere native Reject-Behandlung.
+eine leere Regel-ID allein klassifizieren kein natives Limit.
 
 Eine erfolgreiche HAProxy-Strict- oder typisierte Reject-Intervention wird von
 einem technischen Fehler unterschieden. Ihr sauberes Aktionslog setzt ein
@@ -257,9 +259,7 @@ im Moment des Ownership-Übergangs lebt.
 <code>msconnector_response_companion_transport_ensure_running</code> ist die
 gemeinsame Vorbedingung: Nach einem terminalen <code>poll</code>- oder
 <code>accept4</code>-Exit joint und bereinigt sie den vorherigen Listener,
-bevor sie einen frischen privaten Socket startet. Envoy ext_authz und Traefik
-forwardAuth dürfen ein gecachtes Ready-Flag nicht als Nachweis behandeln, und
-der direkte HAProxy-SPOE/SPOP-Handoff verwendet dieselbe Vorbedingung vor der
+bevor sie einen frischen privaten Socket startet. Der direkte HAProxy-SPOE/SPOP-Handoff verwendet diese Vorbedingung vor der
 Backend-Admission. Unvollständiger Cleanup oder fehlgeschlagener Neustart ist
 ein fehlgeschlossener Connector-Fehler: Es wird kein opakes Handle ausgegeben,
 keine Transaktion übergeben und kein Transport-, Versions- oder Capability-
@@ -336,78 +336,18 @@ erfolgreichen oder beliebigen 3xx-Status zurückgeben und nach dieser
 Kanonisierung die normale Safe-/Strict- und Response-Commit-Policy nicht
 umgehen.
 
-## Zehn logische Connectorlösungen
+## Ausgewählte native Produktrouten
 
 | Lösung | P1/P2-Pfad | P3/P4-Pfad | Aktuelle Grenze |
 | --- | --- | --- | --- |
 | Apache | natives Modul | native Filter | Direkter Vertrag; jeder begrenzte Response-Daten-Bucket vor EOS wird genau einmal angehängt und sofort an den nächsten Filter weitergereicht. Das terminale EOS-Fragment schließt P4 genau einmal ab; ein späteres Ergebnis folgt der gemeinsamen Post-Commit-Policy. |
 | NGINX | native Access-/Body-Callbacks | native Header-/Body-Filter | Direkter Vertrag; dateibasierte Request-Bodies tragen ihren tatsächlichen File-Offset zu P2s begrenztem Zähler bei. File-only-P4-Buffer werden in genau einen wiederverwendeten 32-KiB-Scratch-Bereich gelesen und genau einmal angehängt; fehlerhafte oder kurze Dateilesungen schlagen vor dem Forwarding fail-closed fehl. |
 | HAProxy HTX | HTX-Filter | HTX-Filter | Direktes Profil <code>haproxy-htx</code> / <code>htx-filter</code>. |
-| HAProxy SPOE/SPOP | SPOP-Notifications | verpflichtende native-HTX-Response-Begleitkomponente | Das Common-Profil <code>haproxy-spoe-spop</code> / <code>spoe-spop-agent</code> routet P1/P2 direkt und P3/P4 über die Begleitkomponente. Rohe SPOP-Notifications, auch optionale Response-Header, sind keine Response-DATA/EOS-Grenze; native-HTX wird nur über ein explizites Fail-Closed-Gate für Private-UDS, Peer-Identity und Body-Limit ausgewählt und besitzt Current-Source-lokale Harness-Evidenz. |
-| Envoy ext_authz | Authorization-Service | verpflichtender MRC1-Response-Companion | Dieselbe lebende Common-/native Transaktion bleibt hinter einem opaque Single-Claim-Handle; der Envoy-Response-Observer liefert P3/P4. |
-| Envoy ext_proc | ext_proc-CGo-Common-Bridge | ext_proc-CGo-Common-Bridge | Direktes Streamingprofil <code>envoy-ext-proc</code> / <code>ext_proc</code>. |
-| Traefik forwardAuth | Authorization-Service | verpflichtender MRC1-Response-Companion | Dasselbe Modell aus lebender Transaktion, begrenzter Kapazität sowie TTL-begrenztem opaque-Handle-P3/P4 wie ext_authz; die Response-Observer-Middleware liefert P3/P4. |
-| Traefik Native UDS | native Middleware | native Middleware | Direktes Profil <code>traefik-native-uds</code> / <code>native-traefik-middleware</code>. |
-| lighttpd Stock | traffic-owning Common-Runtime-Sidecar | dasselbe Sidecar | Kanonisches Profil `lighttpd-stock` / `stock-lighttpd-sidecar`: Ein privates Loopback-HTTP/1.1-Sidecar besitzt den vollständigen Austausch, leitet jeden begrenzten P4-Chunk nach dem Append sofort weiter und schließt P4 einmal bei EOS ab. Die native Route `stock-lighttpd` ist eine ausdrücklich nichtkanonische P1/P3-Kompatibilitätsübersetzung und niemals ein Fallback. |
 | lighttpd Patched | gepatchter Request-Range-Hook | gepatchter Response-Entity-Hook | Direktes Profil <code>lighttpd-patched</code> / <code>patched-native-lighttpd</code>. |
-
-<code>ext_authz</code> und <code>forwardAuth</code> sind jeweils eine logische
-Connectorlösung. Der Companion behält dieselbe native Regeltransaktion, keinen
-rekonstruierten P1/P2-Snapshot, sodass P3/P4 mit demselben Request-Kontext
-ausgewertet werden. Das Authorization-Response-Handle darf nur entlang der
-lokalen Response-Observer-Kette weitergegeben werden. Bei Envoy ist dies sein
-interner Upstream-Header-Pfad zum unmittelbar folgenden Observer, der den
-Header vor dem tatsächlichen Anwendungs-Upstream entfernt; Traefik behält ihn
-innerhalb der lokalen Observer-Kette. Envoy verwendet den bereitgestellten
-ext_proc-Response-Observer über privaten UDS. Traefik verwendet die
-bereitgestellte lokale Response-Observer-Middleware nach forwardAuth. Beide
-Observer senden P3 vor dem Host-Commit, P4/EOS danach,
-zeichnen ein spätes Ergebnis nur als log-only auf und schließen/canceln bei
-fehlerhaften Ergebnissen oder Cleanup-Fehlern. Eine Konfiguration ohne einen
-dieser Observer hat keine P3/P4-Abdeckung und ist ein Konfigurationsfehler,
-kein Grund, P3/P4 als not_applicable zu bezeichnen. Das bereitgestellte
-Envoy-Harness verlangt Observer-Binary und owner-only Socket; der Live-Filter
-schlägt fail-closed fehl, wenn der Observer einen Request nicht bedienen kann.
-
-Der Source enthält den Common-MRC1-Listener sowie die Envoy-/Traefik-Observer-
-Artefakte und Wiring-Templates. Dies ist Source-/Komponentennachweis, aber
-kein Nachweis, dass eine bestimmte Envoy- oder Traefik-Deployment die Templates
-geladen oder Live-Hostverkehr erzeugt hat. Betreiber müssen das private Parent-
-Verzeichnis erstellen, den Handle-Header ausschließlich entlang der lokalen
-Kette verdrahten, den Response-Observer vor dem requestorientierten
-Authorization-Service starten und Observer sowie Companion vor Runtime-Shutdown
-quiescen.
-
-Die Envoy-Deployment-Konfiguration transportiert zusätzlich auf einer
-terminalen ext_authz-P1/P2-Antwort den festen lokalen Marker
-<code>x-msconnector-terminal-authz: 1</code>. Der Response-Observer lässt
-einen reinen Response-Callback nur durch, wenn genau dieser Marker vorhanden
-ist und zuvor keine Observer-Request-Phase gesehen wurde; er entfernt den
-Marker vor dem Client. Ein fehlendes Handle allein schlägt immer fail-closed
-fehl. Vor dem Response-Commit besitzt weder der bereitgestellte Envoy- noch
-der Traefik-Response-Observer über seinen Hostadapter eine nachgewiesene
-Stream-Reset-Primitive: Ein statusloses <code>drop</code> oder
-<code>connection_abort</code> wird daher als tatsächlich ausgeführtes
-fail-closed HTTP-Deny aufgezeichnet und als HTTP 503 zurückgegeben, niemals
-als Reset behauptet oder still zu HTTP 200 umgewandelt. Nach dem Commit gilt
-die kanonische Safe-/log-only-Regel nur für gültige P4-Regelinterventionen;
-natives Reject und technische Fehler bleiben Fehler.
-
-lighttpd Stock unterscheidet sich von diesen request-only Protokollen: Das
-ausgewählte `stock-lighttpd-sidecar` ist der Traffic-Eigentümer. Es akzeptiert
-nur ausdrücklich konfigurierte, wörtliche Loopback-Adressen (`127.0.0.1`) über
-HTTP/1.1, hält einen begrenzten Worker-Austausch und leitet an das private,
-unveränderte Stock-Backend weiter. Der Worker besitzt P1--P4 und Cleanup in
-einem Prozess; deshalb sind keine prozessübergreifende Korrelation und kein
-TTL-Registry nötig. Die native Stock-Modulroute bleibt eine ausdrücklich
-nichtkanonische P1/P3-Kompatibilitätsübersetzung und darf weder stillschweigend
-neben dem Sidecar aktiviert noch durch es ersetzt werden. Das Sidecar-Event-
-JSONL enthält nur begrenzte Metadaten und Zähler; Request- oder Response-Body-
-Payloads gelangen niemals in Events.
 
 ## P4-Implementierungs- und Evidenzmatrix
 
-Diese Matrix dokumentiert die zehn logischen Lösungen, nicht ein
+Diese Matrix dokumentiert die beibehaltenen logischen Lösungen, nicht ein
 Ersatz-Hostprofil. <code>implemented</code> bedeutet, dass der gemeinsame
 Vertrag in der ausgewählten Source-/Adaptergrenze vorhanden ist;
 <code>verified</code> bedeutet, dass dieser Task den genannten begrenzten
@@ -420,19 +360,11 @@ Source-Evidence zu einer Production-Behauptung.
 | Apache | implemented | Progressives Pre-EOS-Filter-Forwarding und ein EOS-Finish sind quellenverkabelt und vom fokussierten Wiring-Test erfasst; ein aktueller nativer Apache-Hostlauf wird nicht behauptet. |
 | NGINX | implemented | Sein nativer Filter hängt NGINXs speichermaßgeblichen aktuellen Bereich oder begrenzte file-only Scratch-Chunks an, leitet die Chain ohne connector-eigenen vollständigen Response-Buffer weiter und beendet P4 am tatsächlichen EOS. Eine fehlerhafte oder kurze Dateilesung schlägt vor dem Forwarding fail-closed fehl; frische Native-Host-Runtime-Evidence steht aus. |
 | HAProxy HTX | implemented | Das native HTX-Profil mappt aktuelle Body-Blöcke und HTTP-End-of-Message auf den gemeinsamen Vertrag; Strict-Post-Commit-Wire-Verhalten bleibt getrennte Host-Evidence. |
-| HAProxy SPOE/SPOP | implemented | Die logische Lösung verlangt die verpflichtende private HTX-P3/P4-Begleitkomponente. Reines SPOP ist für Response-DATA/EOS unsupported und niemals ein P4-Fallback. |
-| Envoy ext_authz | implemented | Die logische Lösung verlangt ihren Single-Claim-Response-Observer. Reines ext_authz ist für Upstream-Response-Phasen unsupported und wird niemals als not_applicable markiert. Seine Runtime lehnt Strict-Zulassung ab, bis eine Post-Commit-Hostaktion bewiesen ist. |
-| Envoy ext_proc | implemented | Das gestreamte ext_proc-Profil mappt Response-Header, begrenzte Body-Chunks und EOS auf den gemeinsamen Vertrag. Seine Runtime lehnt Strict-Zulassung ab, bis eine Post-Commit-Hostaktion bewiesen ist. |
-| Traefik forwardAuth | implemented | Die logische Lösung verlangt ihre Response-Observer-Middleware. Reines forwardAuth ist für Upstream-Response-Phasen unsupported und wird niemals als not_applicable markiert. Seine Runtime lehnt Strict-Zulassung ab, bis eine Post-Commit-Hostaktion bewiesen ist. |
-| Traefik Native UDS | implemented | Das direkte native UDS-Profil besitzt P3/P4 und EOS unter dem gemeinsamen Vertrag. Seine Runtime lehnt Strict-Zulassung ab, bis eine Post-Commit-Hostaktion bewiesen ist. |
-| lighttpd Stock | verified | Der tatsächliche 11-Test-Komponentenlauf des traffic-owning Private-Loopback-Sidecars deckt mehrteilige P2/P4, EOS, Safe-/Strict-Late-Verhalten, Limits, Cancel, Cleanup und Reuse ab; er ist kein unveränderter nativer Stock-Hostlauf. |
 | lighttpd Patched | pending | Der gepatchte Identity-Entity-Source-/Buildpfad besitzt den gemeinsamen Hook-Vertrag, aber keine aktuelle ausgewählte Host-P4-Runtime-Evidence. Seine Runtime lehnt Strict-Zulassung ab, bis eine Post-Commit-Hostaktion bewiesen ist. |
 
-Die rohen response-blinden Protokollgrenzen (SPOP, reines ext_authz und reines
-forwardAuth) sind für P4 <code>unsupported</code>, nicht
-<code>not_applicable</code>. Ihre verpflichtenden Begleitkomponenten machen
-die aufgeführte logische Connectorlösung P1--P4-vollständig, ohne eine
-Transaktion zu rekonstruieren oder still zurückzufallen.
+Die rohe response-blinde SPOP-Protokollgrenze ist für P4
+<code>unsupported</code>. Der verpflichtende native HTX-Companion besitzt
+P3/P4 am tatsächlichen Host-DATA/EOS-Rand und behält dieselbe Transaktion.
 
 ## Sicherheits- und Validierungsgrenze
 

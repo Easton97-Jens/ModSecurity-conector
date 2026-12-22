@@ -719,8 +719,8 @@ ARTIFACT_VALIDATION: dict[str, tuple[str, ...]] = {
 
 
 # The repository test path first runs the generic build target and then the
-# selected full lifecycle.  Traefik's engine service and lighttpd's patched
-# host are produced only by that run-bound lifecycle, while their source and
+# selected full lifecycle. Lighttpd's patched host is produced by that
+# run-bound lifecycle, while its source and
 # package-assisted paths build equivalent artifacts directly below BUILD_ROOT.
 TEST_HOST_VALIDATION: dict[str, tuple[str, ...]] = {
     **HOST_VALIDATION,
@@ -761,14 +761,6 @@ def source_route_note(item: dict[str, str], german: bool) -> str:
         "haproxy": (
             "`build-haproxy` is a supported compatibility/binding stage. The selected native HTX filter is built and exercised by `full-lifecycle-haproxy-htx` against the matching prepared HAProxy source; a SPOA/SPOP result is not substituted for it.",
             "`build-haproxy` ist eine unterstützte Kompatibilitäts-/Binding-Stufe. Der ausgewählte native HTX-Filter wird von `full-lifecycle-haproxy-htx` gegen die passende vorbereitete HAProxy-Quelle gebaut und ausgeführt; ein SPOA/SPOP-Ergebnis wird nicht dafür eingesetzt.",
-        ),
-        "envoy": (
-            "The focused connector commands build and test the repository ext_proc service. The selected host remains the verified Envoy binary from preparation; `ext_authz` compatibility commands are not the selected route.",
-            "Die fokussierten Connector-Befehle bauen und testen den repository-eigenen ext_proc-Service. Der ausgewählte Host bleibt das verifizierte Envoy-Binary aus der Vorbereitung; ext_authz-Kompatibilitätsbefehle sind nicht der ausgewählte Weg.",
-        ),
-        "traefik": (
-            "The focused commands build the local native middleware and its private UDS engine service. The selected host remains the verified Traefik binary from preparation; forwardAuth compatibility is not the selected route.",
-            "Die fokussierten Befehle bauen die lokale native Middleware und ihren privaten UDS-Engine-Service. Der ausgewählte Host bleibt das verifizierte Traefik-Binary aus der Vorbereitung; ForwardAuth-Kompatibilität ist nicht der ausgewählte Weg.",
         ),
         "lighttpd": (
             "The focused commands verify the patch and build the matching patched host. `build-lighttpd` is a stock/compatibility module stage; the selected source path is the patched host executed by `full-lifecycle-lighttpd-patched`.",
@@ -1024,19 +1016,6 @@ def expanded_guide(item: dict[str, str], german: bool) -> str:
         ),
         german,
     )
-    if slug == "envoy":
-        package_host_note_text = (
-            "The final query lines only discover whether a distribution offers an Envoy host package; no result is treated as the selected host, because the repository uses its verified binary plus the source-built ext_proc service.",
-            "Die letzten Abfragezeilen ermitteln nur, ob eine Distribution ein Envoy-Hostpaket anbietet; kein Ergebnis gilt als ausgewählter Host, weil das Repository sein verifiziertes Binary samt Source-gebautem ext_proc-Service nutzt.",
-        )
-    elif slug == "traefik":
-        package_host_note_text = (
-            "The final query lines only discover whether a distribution offers a Traefik host package; no result is treated as the selected host, because the repository uses its verified binary plus source-built native middleware and engine service.",
-            "Die letzten Abfragezeilen ermitteln nur, ob eine Distribution ein Traefik-Hostpaket anbietet; kein Ergebnis gilt als ausgewählter Host, weil das Repository sein verifiziertes Binary samt Source-gebauter nativer Middleware und Engine-Service nutzt.",
-        )
-    else:
-        package_host_note_text = ("", "")
-    package_host_note = localized(package_host_note_text, german)
 
     if german:
         return f"""{MARKER}
@@ -1177,7 +1156,6 @@ verwenden.
 
 {shell(package_query)}
 
-{package_host_note}
 
 Nur nach erfolgreicher Prüfung und nach eigener Kontrolle der Liste installieren:
 
@@ -1454,7 +1432,6 @@ family.
 
 {shell(package_query)}
 
-{package_host_note}
 
 Install only after a successful query and after reviewing the list yourself:
 
@@ -1601,11 +1578,6 @@ OFFICIAL_DOMAINS = {
     "docs.haproxy.org",
     "haproxy.org",
     "www.haproxy.org",
-    "envoyproxy.io",
-    "www.envoyproxy.io",
-    "github.com/envoyproxy",
-    "doc.traefik.io",
-    "github.com/traefik",
     "github.com/lighttpd",
     "download.lighttpd.net",
     "redmine.lighttpd.net",
@@ -2143,14 +2115,6 @@ COMMON_MODSECURITY: dict[str, object] = {
             "Installiere zuerst libmodsecurity v3:\n\n[Einfacher libmodsecurity-v3-Build](libmodsecurity.de.md)\n\nDanach werden NGINX und der repository-eigene NGINX-Connector gebaut.",
         ),
         "haproxy": (
-            SHARED_ENGINE_REFERENCE,
-            SHARED_ENGINE_REFERENCE_DE,
-        ),
-        "envoy": (
-            SHARED_ENGINE_REFERENCE,
-            SHARED_ENGINE_REFERENCE_DE,
-        ),
-        "traefik": (
             SHARED_ENGINE_REFERENCE,
             SHARED_ENGINE_REFERENCE_DE,
         ),
@@ -2717,14 +2681,7 @@ def manual_common_variables(german: bool, slug: str) -> list[tuple[str, str]]:
             "Local started-HAProxy process ID from $!; use it only in the same shell run.",
             "Lokale Prozess-ID des gestarteten HAProxy aus $!; nur im selben Shell-Lauf verwenden.",
         ),
-        "engine_pid": (
-            "Local started Traefik engine-service process ID from $!; use it only in the same shell run.",
-            "Lokale Prozess-ID des gestarteten Traefik-Engine-Service aus $!; nur im selben Shell-Lauf verwenden.",
-        ),
-        "traefik_pid": (
-            "Local started Traefik process ID from $!; use it only in the same shell run.",
-            "Lokale Prozess-ID des gestarteten Traefik aus $!; nur im selben Shell-Lauf verwenden.",
-        ),
+
         "lighttpd_pid": (
             "Local started-lighttpd process ID from $!; use it only in the same shell run.",
             "Lokale Prozess-ID des gestarteten lighttpd aus $!; nur im selben Shell-Lauf verwenden.",
@@ -2744,15 +2701,6 @@ def manual_common_variables(german: bool, slug: str) -> list[tuple[str, str]]:
         "apache": ("LD_LIBRARY_PATH",),
         "nginx": (),
         "haproxy": ("HOST_BUILD_BASE", "LD_LIBRARY_PATH", "upstream_pid", "haproxy_pid"),
-        "envoy": ("HOST_BUILD_BASE", "BUILD_ROOT"),
-        "traefik": (
-            "HOST_BUILD_BASE",
-            "BUILD_ROOT",
-            "LD_LIBRARY_PATH",
-            "upstream_pid",
-            "engine_pid",
-            "traefik_pid",
-        ),
         "lighttpd": ("HOST_BUILD_BASE", "BUILD_ROOT", "LD_LIBRARY_PATH", "lighttpd_pid"),
     }
     names = (*common_names, *connector_names[slug])
@@ -2919,14 +2867,6 @@ def connector_context(slug: str) -> tuple[str, ...]:
             'export HOST_BUILD_BASE="$HOME/connector-build/haproxy"',
             f'export HAPROXY_SRC="$HOST_BUILD_BASE/haproxy-{HAPROXY_VERSION}"',
             'export HAPROXY_HTX_BUILD_DIR="$HOST_BUILD_BASE/htx-overlay"',
-        ),
-        "envoy": (
-            'export HOST_BUILD_BASE="$HOME/connector-build/envoy"',
-            'export ENVOY_BIN="$HOST_BUILD_BASE/envoy"',
-        ),
-        "traefik": (
-            'export HOST_BUILD_BASE="$HOME/connector-build/traefik"',
-            'export TRAEFIK_BIN="${TRAEFIK_BIN:-$HOST_BUILD_BASE/traefik}"',
         ),
         "lighttpd": (
             'export HOST_BUILD_BASE="$HOME/connector-build/lighttpd"',
@@ -3218,13 +3158,10 @@ def source_first_guide(item: dict[str, str], german: bool) -> str:
         "apache": ("$HOME/connector-build/apache", "$HOME/.local/apache-modsecurity", DEFAULT_VERIFIED_RUN_PARENT),
         "nginx": ("$HOME/nginx-modsecurity", "$HOME/.local/nginx-modsecurity", DEFAULT_VERIFIED_RUN_PARENT),
         "haproxy": ("$HOME/connector-build/haproxy", "$HOME/.local/haproxy-modsecurity", DEFAULT_VERIFIED_RUN_PARENT),
-        "envoy": ("$HOME/connector-build/envoy", DEFAULT_VERIFIED_RUN_PARENT),
-        "traefik": ("$HOME/connector-build/traefik", DEFAULT_VERIFIED_RUN_PARENT),
         "lighttpd": ("$HOME/connector-build/lighttpd", "$HOME/.local/lighttpd-modsecurity", DEFAULT_VERIFIED_RUN_PARENT),
     }
     cleanup_commands = (
         *(f'test ! -e "{path}" || find "{path}" -maxdepth 2 -mindepth 1 -print' for path in cleanup_paths[slug]),
-        *(('test -z "${TRAEFIK_SOCKET_DIR:-}" || test ! -e "$TRAEFIK_SOCKET_DIR" || find "$TRAEFIK_SOCKET_DIR" -maxdepth 2 -mindepth 1 -print',) if slug == "traefik" else ()),
         '# Review the listed external paths first; remove only a chosen host-build or test directory.',
     )
     boundary = (
@@ -3284,7 +3221,6 @@ def source_first_guide(item: dict[str, str], german: bool) -> str:
 {manual_localized(prereqs, german)}
 
 {shell(prereq_commands)}
-
 
 
 {manual_heading(5, "Prepare libmodsecurity v3", "ModSecurity vorbereiten", german)}
