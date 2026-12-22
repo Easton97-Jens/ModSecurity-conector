@@ -3,8 +3,8 @@
 **Sprache:** [English](README.md) | Deutsch
 
 Die Crate exportiert den echten Datendeskriptor `security3_module`. Der aktuelle
-Kandidat unterstützt Server-/VHost-Policies mit Prefork. Verzeichnis-Policies und
-die Thread-MPMs Worker/Event werden ausdrücklich abgewiesen. Das ist begrenzte
+Kandidat unterstützt Server-/VHost- und Directory-/Location-Policies mit Prefork.
+Thread-MPMs Worker/Event und dynamische .htaccess-Policies werden ausdrücklich abgewiesen. Das ist begrenzte
 H1-Integration, keine vollständige Apache- oder Gesamtmigrationsabnahme. Die
 [C-Referenz](../../connectors/apache/README.de.md) bleibt erhalten.
 
@@ -38,7 +38,7 @@ C-/Profilkombination.
 
 ## Direktiven und Lebenszyklus
 
-Server-/VHost-Scope akzeptiert `modsecurity on|off`, geordnete
+Server-/VHost- und Directory-/Location-Scopes akzeptieren `modsecurity on|off`, geordnete
 `modsecurity_rules`/`modsecurity_rules_file`, `modsecurity_use_error_log`,
 `modsecurity_transaction_id` oder `modsecurity_transaction_id_expr`,
 `modsecurity_phase4_mode off|safe|strict`, `modsecurity_phase4_log`,
@@ -47,7 +47,18 @@ Remote-Regeln werden abgewiesen. Vererbung erhält explizites Off; Elternregeln
 stehen zuerst. Statische und Ausdrucks-IDs schließen sich im selben Scope aus.
 Ausdrucks-/Runtime-ID-Parität benötigt weiterhin eine eigene Host-Matrix.
 
-Der Master bereitet Regeln/private Ereignishandles vor Fork/Rechtewechsel vor.
+Der Master parst Regeln in wiederverwendbare threadgebundene Fragmente und öffnet
+private Event-Ziele vor Fork/Rechtewechsel. Apache mergt Verzeichnis-Policies
+zur Request-Zeit; ein Request-Ruleset mergt Server- und eindeutige geerbte
+Fragmente geordnet, ohne Regel-/Event-Pfade erneut zu öffnen. Alle konfigurierten
+Event-Ziele eines anwendbaren Server-/Global-Scopes müssen bei aktiviertem
+Scope die privaten Dateiprüfungen beim Start bestehen. Explizites Off verhindert
+Request-Transaktionen; ein Child kann Inspektion erneut aktivieren. Ein fehlender
+nativer Directory-Merge scheitert geschlossen statt auf Serverregeln zurückzufallen.
+Ein aktivierter Server/VHost benötigt nach aktueller Core-Validierung weiterhin
+eine eigene Regelquelle; ausschließlich in Verzeichnissen definierte Regeln
+benötigen gesonderte Qualifikation.
+
 Rc/Weak und self_cell halten native Handles auf ihrem Prefork-Besitzerthread/-
 prozess. Ein APR-Request-Cleanup besitzt genau einen Rust-Kontext. P1 beginnt
 wie im erhaltenen Pfad in Fixups, nach Request-Aufbau und an derselben
@@ -72,12 +83,16 @@ Framework-Profil `apache-rust-native-prefork-h1` prüft tatsächliches Modullade
 zwei nobody/nogroup-Worker, P1/P2/P3, statisches/progressives Safe-P4, Strict-/Off-
 Chunked-Trunkierung, HEAD, deaktivierten VHost, byteerhaltenden Redirect,
 32.014-Byte-Spool/Replay, Keepalive, Parallelität und Graceful-Reload. Der
-begrenzte Lauf hat 28 HTTP-Fälle, 131 geprüfte Ereignisse und 27 Logging-/Cleanups.
-Remote-Laden, ID-Konflikt, ungültige Run-ID, Verzeichnis-Policy und Thread-MPMs
-haben eigene Ablehnungsprüfungen. Private Preflight-Prüfung im selben Kontext und
+begrenzte Lauf hat 47 HTTP-Fälle, 203 geprüfte Ereignisse und 44 Logging-/Cleanups
+über zwei private Event-Ziele. Directory-/Location-Vererbung, verschachteltes
+Off/On, aktiviertes Verzeichnis im Off-VHost, Server-vor-Directory-vor-Location-
+Regelreihenfolge, scoped P2/P4, Parallelität und Reload sind beobachtet. Eine
+workerlesbare .htaccess-Datei wird trotz expliziter Host-AllowOverrideList abgewiesen.
+Remote-Laden, ID-Konflikte, ungültige Run-IDs, unsichere Scope-Logs und Thread-MPMs
+haben acht Konfigurationsablehnungen. Private Preflight-Prüfung im selben Kontext und
 sauberer Abbau sind Pflicht. Siehe [Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).
 
-Directory-/Location-/.htaccess-Merge, Worker-/Event-Besitz, normale interne
+Vollständige Directory-/Regex-/VHost-Kombinationen, .htaccess-Unterstützung, Worker-/Event-Besitz, normale interne
 Redirects und eigene ErrorDocuments, Subrequests, sämtliche Eingabe-/Filtermodi,
 Streaming-/Limitfehler, Abbruch, vollständige Audit-/Fehlerlog-Weiterleitung,
 ID-Ausdrücke, TLS/H2, breite Differential-/Sanitizer-/Fuzz-/Mutations-/Last- und

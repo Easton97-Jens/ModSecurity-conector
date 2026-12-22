@@ -3,8 +3,8 @@
 **Language:** English | [Deutsch](README.de.md)
 
 The crate exports the real `security3_module` data descriptor. Its current
-candidate supports server/vhost policies with the Prefork MPM. Directory policies
-and threaded Worker/Event MPMs are explicitly rejected. This is bounded H1
+candidate supports server/vhost and Directory/Location policies with Prefork.
+Threaded Worker/Event MPMs and dynamic .htaccess policies are explicitly rejected. This is bounded H1
 integration, not complete Apache or whole-migration acceptance. The retained
 [C reference](../../connectors/apache/README.md) remains available.
 
@@ -37,7 +37,7 @@ canonical host pins or qualify every older C/profile combination.
 
 ## Directives and lifecycle
 
-Server and virtual-host scope accepts `modsecurity on|off`, ordered
+Server/vhost and Directory/Location scopes accept `modsecurity on|off`, ordered
 `modsecurity_rules`/`modsecurity_rules_file`, `modsecurity_use_error_log`,
 `modsecurity_transaction_id` or `modsecurity_transaction_id_expr`,
 `modsecurity_phase4_mode off|safe|strict`, `modsecurity_phase4_log`,
@@ -46,7 +46,17 @@ Remote rule loading is rejected. Scalars are inherited without losing explicit
 off; rule sources remain parent first. Static and expression IDs conflict in
 one scope. Expression/runtime-ID parity still needs a dedicated host matrix.
 
-The master prepares rules and private event handles before fork/setuid.
+The master parses rules into reusable owner-thread fragments and opens private
+event destinations before fork/setuid. Apache merges directory policies at
+request time; a request-owned ruleset merges the server and unique inherited
+fragments in order without reopening rule/event paths. Every configured event
+destination in an applicable server/global scope must pass private-file checks
+at startup when any scope is enabled. Explicit Off stops request transactions;
+a child can enable inspection again. A missing native directory merge fails
+closed instead of falling back to server rules. An enabled server/vhost still
+requires its own rule source under current Core validation; configurations with
+rules exclusively in directories need separate qualification.
+
 Rc/Weak and self_cell keep native handles on their owning Prefork thread/process.
 APR request cleanup owns exactly one Rust context. P1 starts in fixups, matching
 the retained route's request-construction/keepalive boundary. A private,
@@ -69,12 +79,16 @@ Framework profile `apache-rust-native-prefork-h1` exercises actual module loadin
 two nobody/nogroup workers, P1/P2/P3, static and progressive Safe P4, Strict/Off
 chunked truncation, HEAD, disabled vhost, byte-preserving redirect, 32,014-byte
 spool/replay, keepalive, parallel requests and graceful reload. The bounded run
-has 28 HTTP cases, 131 checked events and 27 logging/cleanups. Remote loading,
-conflicting IDs, invalid run IDs, directory policies and threaded MPMs have
-explicit rejection checks. Private same-context preflight and clean teardown are
+has 47 HTTP cases, 203 checked events and 44 logging/cleanups across two private
+event destinations. Directory/Location inheritance, nested Off/On, a directory
+enabled inside an Off vhost, server-before-directory-before-location rule order,
+scoped P2/P4, parallel scopes and reload are observed. A worker-readable
+.htaccess file is rejected even with an explicit host AllowOverrideList. Remote
+loading, ID conflicts, invalid run IDs, unsafe scoped log destinations and
+threaded MPMs have eight configuration rejection checks. Private same-context preflight and clean teardown are
 required. See the [Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.md).
 
-Directory/Location/.htaccess merging, Worker/Event ownership, normal internal
+Complete directory/regex/vhost combinations, .htaccess support, Worker/Event ownership, normal internal
 redirect and custom ErrorDocument parity, subrequests, all input/filter modes,
 streaming/limit faults, cancellation, complete audit/error-log forwarding,
 ID-expression cases, TLS/H2, broad differential, sanitizer/fuzz/mutation/load and

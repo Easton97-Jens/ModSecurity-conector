@@ -145,7 +145,8 @@ opening its event file. Fourteen Core lifecycle cases passed (285), twelve actua
 engine Runtime cases passed (289), and focused all-target strict Clippy passed
 (288). The native test removes the private rule source and rotates the event file
 before repeated runtime creation; decisions, rule order, cleanup and hash links
-remain valid. This component does not implement Apache Directory/Location hooks.
+remain valid. That preceding API increment alone did not implement Apache
+Directory/Location hooks; the scoped follow-up below adds them.
 
 Current component validation: Stable complete make test-rust with CLIPPY=require
 passed (291), including598 engine tests,two doctests and18 mock tests. Actual
@@ -159,9 +160,36 @@ omitted the required native profile and stopped before host start;296 selected
 the required profile. Native intermediate286/287 expected provenance-only
 cleanup without supplying trusted provenance;289 corrected the test invocation.
 
+Directory/Location follow-up: actual create/merge callbacks and context-aware
+directives parse sources in the master. Request-time policies retain explicit
+Off/On, ordered unique fragments and selected scalar settings. New per-request
+Runtime rulesets merge prepared server/directory/location sources while reusing
+preopened matching event handles. The weak registry retains no dead scope or
+dynamic ruleset cache. Missing host config/merge fails closed. Generated Apache
+context checks reject .htaccess even through AllowOverrideList. Prefork is
+required before any request can read owner-thread state.
+
+Actual Apache309 passed47 HTTP cases and eight configuration rejections, with203
+verified events/44 normal cleanups over two private destinations, actual initial/
+reloaded unprivileged workers and module/engine mappings. Directory P1/P2/P4,
+parent-before-child order, nested Off/On, Off-vhost/On-directory, sibling isolation,
+scoped parallelism, reload and explicit .htaccess rejection are exercised. Core
+validation/private-file guards remain unchanged; no request reopens rule/event
+paths. Scoped strict all-target Clippy passed (308); Framework41 guards passed
+(306). Initial305 passed all46 HTTP cases but its new verifier incorrectly
+expected URI metadata on canonical cleanup rows;307 corrected that assumption
+and passed, preserving all phase/decision scope, hash and cleanup checks.
+
+Final scoped verification: full Stable make test-rust/CLIPPY=require passed (310),
+598 engine tests,two doctests,18 mocks and all loader/backend/fmt/docs/build gates.
+Actual MSRV1.90 make rust-test passed598 unique tests and two doctests (311);
+complete workspace all-target strict MSRV Clippy passed (315). Framework41 final
+guards passed (316), documentation (312) and unchanged inventory/archive checks
+(313/314). Parent EN/DE/link and Change Record checks passed (317/318).
+
 ## Known limitations
 
-Apache has bounded Prefork H1 integration. Directory/Location and Worker/Event remain rejected; full Apache parity is open. Complete HTX/lighttpd/WASM and all external
+Apache has bounded scoped Prefork H1 integration. Full directory/regex/vhost combinations, directory-only rule configurations, .htaccess support and Worker/Event remain open; the latter two are rejected. Full Apache parity is open. Complete HTX/lighttpd/WASM and all external
 service profile acceptance, E4 controller/CLI/private-binding/workers, broad E3
 adoption and full Framework C/Go migration remain open. Native NGINX still needs
 all supported configurations/versions, subrequests, compression, H2/H3, trailers,

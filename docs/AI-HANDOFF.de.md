@@ -20,8 +20,8 @@ Originalcheckout bleibt mit Benutzeränderungen auf rust. Isolierter Worktree:
 `codex/rust-migration-20261222`, Rewrite-Basis
 `27fc0e59ffa14042a0fc8eac0930459797af3252`.
 [Parent-Entwurfs-PR580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580)
-hat Ziel rust. Der veröffentlichte Apache-Stand 428bf66f hat grüne Stable-/MSRV-CI;
-die Apache-Fortsetzung wird im selben PR geliefert. Tatsächliche Git-/PR-Heads
+hat Ziel rust. Der frühere API-Stand d411a801 hat grüne Stable-/MSRV-CI;
+die Directory-/Location-Fortsetzung wird im selben PR geliefert. Tatsächliche Git-/PR-Heads
 und privaten Lieferledger vor Fortsetzung abgleichen.
 
 Framework ist ein eigenes Repository unter modules/ModSecurity-test-Framework,
@@ -69,8 +69,9 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
 - Apache: echter security3_module-Deskriptor mit erhaltenem IfModule-Bezeichner,
   APXS-/APR-Bindings, Server-/VHost-Policies, private Master-Vorbereitung,
   Prefork-/APR-Request-Besitz, Body-Spool/Replay und progressive P3/P4-Filter.
-  P1 beginnt wie der Referenzpfad in Fixups. Directory/Location und Worker/Event
-  werden bis zu ihren Ports ausdrücklich abgewiesen. Vollständige Parität offen.
+  P1 beginnt wie der Referenzpfad in Fixups. Directory/Location mergt nun im Master
+  vorbereitete Fragmente. Worker/Event und dynamisches .htaccess bleiben
+  ausdrücklich abgewiesen. Vollständige Parität offen.
 - Apache-SDK: unverändertes offizielles httpd 2.4.72, APR 1.7.6, APR-util 1.6.6,
   PCRE2 10.50 und Expat 2.11.0, vor externem Build digestgeprüft (248).
   Rein transportbezogene Host-Ausgänge erhalten ausdrücklich Status0; ein
@@ -79,8 +80,8 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
   kette für ein separat besessenes Ruleset verwenden. NativeOps bereitet lokale
   Regeln im besitzenden Thread vor und mergt wiederverwendbare Fragmente ohne
   erneutes Dateiöffnen. Deaktivierte Runtimes starten keine Engine und übernehmen
-  keinen Event-Deskriptor. Diese API bereitet die noch offenen Directory-/
-  Location-Hooks vor; sie integriert diese Hooks noch nicht.
+  keinen Event-Deskriptor. Apache-Directory-/Location-Hooks verwenden diese API
+  nun für requesteigene Merges.
 - Framework: Root-/Legacy-Erkennung, nextest0.9.154-Schema2-Receipts,
   Inventar-/Quellen-/Testidentitäten, getrennte Streams, bekannte Doctest-
   Annotationen und Prozessaufsicht. Gemeinsame native Source-/HTTP-/Lifecycle-
@@ -91,14 +92,14 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
 
 | Prüfung | Ergebnis und Grenze |
 | --- | --- |
-| Stable make test-rust mit strengem Clippy | Exit0 (291):598 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, fünf Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
-| MSRV1.90 Framework make rust-test | Exit0 (294):598 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. |
-| MSRV-All-Target-Clippy | Geänderte Core-/Native-Pakete bestanden (298); früherer kompletter Workspace bestand (266).264 war im schreibgeschützten externen Target blockiert. |
+| Stable make test-rust mit strengem Clippy | Exit0 (310):598 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, fünf Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
+| MSRV1.90 Framework make rust-test | Exit0 (311):598 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. |
+| MSRV-All-Target-Clippy | Kompletter Workspace bestanden (315).264 war im schreibgeschützten externen Target blockiert. |
 | Native Runtime | Zwölf echte Tests (289), einschließlich vorbereiteter Fragmente, Shared-/Weak-Besitz und vertrauenswürdiger P1–P5-/Safe-Beobachtung. |
 | Vorbereiteter Scope-Besitz |14 Core-Lebenszyklusfälle (285) und zwölf echte Runtime-Fälle (289) bestanden: entfernte Regelquelle, Event-Dateirotation, Parent-zuerst-Merge, gemeinsame Hash-Vorgänger und Freigabe des letzten Besitzers. |
 | Direkter C-/Rust-Vergleich | Fünf gleiche SDK3.0.19-Fälle (230), vor Apache-Paket; keine vollständige Profil-/Fehlerabnahme. |
 | NGINX-H1 | Veröffentlichter Stand auf1.28.3/1.30.4/1.31.8 bestanden (281/282/283); neuer Core auf1.31.8 bestanden (297):27 Fälle/123 Ereignisse/26Cleanups, echte Worker/Reload und sauberer Abbau. Nur begrenztes H1. |
-| Apache2.4.72 Prefork H1 | Neuer Core bestanden (296):28 HTTP-Fälle, sechs Ablehnungsfälle,131 Ereignisse/27Cleanup; echte65534-Worker vor/nach Reload, Modul-/Engine-Mappings, IfModule und sauberer Abbau. |
+| Apache2.4.72 Prefork H1 | Scope-Kandidat bestanden (309):47 HTTP-Fälle, acht Konfigurationsablehnungen,203 Ereignisse/44Cleanup über zwei private Ziele; echte unprivilegierte Worker/Reload, Mappings, IfModule und ausdrücklicher .htaccess-Guard. Sauberer Abbau. |
 | Framework-Regressionen |41 eindeutige aktuelle Fälle (265); historische42 Fälle (222), sechs Common-/lighttpd-Fälle (221). |
 | Cargo-Audit | Frische Datenbank, abgewiesene Warnungen, Exit0 (215); Apache nutzt bereits gebundene Pakete. |
 | Historischer HTTP-Vergleich | 290 Parser-/Metadatenfälle gleich (139), vor dem nativen Paket. |
@@ -130,8 +131,8 @@ Outputs setzen; globale Checkout-Exporte können veraltet sein. Shell stets RTK.
 Gebundene Host-/Framework-Läufe erst nach Abschluss relevanter Quellenänderungen
 starten; Source-Bindings werden vor/nach Kindern geprüft.
 
-Apache-Zwischenlieferung abschließen, danach Directory-/Location- und MPM-Besitz/
-Lifecycle fortsetzen. Alle übrigen Native-/External-Profile, E3/E4-Verwaltung und
+Apache-Scope-Zwischenlieferung abschließen, danach MPM-/Filtermodus-/Lifecycle-
+und vollständige Konfigurationsparität fortsetzen. Alle übrigen Native-/External-Profile, E3/E4-Verwaltung und
 Dienstübernahme, begrenzte Mehrkernarchitektur, restliches Framework-C/Go,
 Host-/Protokoll-/Differential-/Fehler-/Fuzz-/Mutations-/Last-/Ressourcenabnahme
 sowie vollständige CI/Dokumentation bleiben erforderlich. Nicht beim kompilierten

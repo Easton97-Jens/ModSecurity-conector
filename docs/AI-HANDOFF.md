@@ -19,8 +19,8 @@ at `/var/tmp/codex/ModSecurity-conector/worktrees/rust-migration-20261222`, bran
 `codex/rust-migration-20261222`, selected rewrite base
 `27fc0e59ffa14042a0fc8eac0930459797af3252`. Parent delivery is
 [Draft PR #580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580).
-Published Apache checkpoint is 428bf66f; its exact-head Stable/MSRV Rust CI passed.
-Prepared scope ownership is the next local increment on that PR.
+Earlier prepared-API checkpoint d411a801 has successful exact-head Stable/MSRV CI.
+Directory/Location integration continues that PR; inspect the actual head.
 Inspect actual Git/PR heads and the private delivery ledger before resuming.
 
 Framework at modules/ModSecurity-test-Framework is a separate repository,
@@ -70,7 +70,8 @@ before integration; a public checkpoint does not grant merge authority.
 - Apache now has a real security3_module descriptor, APXS-generated bindings,
   server/vhost policies, private master preparation, Prefork/APR request ownership,
   body spool/replay and progressive P3/P4 filters. P1 starts in fixups, matching
-  the retained route. Worker/Event and Directory/Location are explicitly refused.
+  the retained route. Directory/Location now merge master-prepared fragments;
+  Worker/Event and dynamic .htaccess remain explicitly refused.
   Complete Apache acceptance remains open.
 - Separate unchanged official SDK: httpd 2.4.72, APR 1.7.6, APR-util 1.6.6,
   PCRE2 10.50, Expat 2.11.0; official digests verified before external build (248).
@@ -81,7 +82,7 @@ before integration; a public checkpoint does not grant merge authority.
   chain while starting a separately owned ruleset. NativeOps prepares local
   rules on its owner thread and merges reusable fragments without reopening
   files. Disabled runtimes do not start an engine or attach an event descriptor.
-  This API is a prerequisite; Directory/Location hooks are not yet integrated.
+  Apache Directory/Location hooks now use this API for request-owned merges.
 - Framework root/legacy discovery, nextest0.9.154 schema2 receipts, exact
   source/inventory/test identities, isolated streams, doctest annotation support
   and process supervision are implemented. The native NGINX CLI is separate
@@ -92,14 +93,14 @@ before integration; a public checkpoint does not grant merge authority.
 
 | Check | Result and boundary |
 | --- | --- |
-| Stable complete make test-rust, strict Clippy | Exit0 (291): 598 engine tests, two compile-fail doctests, five service loader checks, fmt/docs/all-target build/Clippy, 18 mock tests and two negative backend selections. |
-| MSRV1.90 Framework make rust-test | Exit0 (294): 598 unique tests and two doctests, all nine doctest packages inventoried/executed. |
-| MSRV1.90 strict all-target Clippy | Changed Core/Native packages passed (298); previous complete workspace passed (266). Invocation264 was blocked by the external target's read-only sandbox. |
+| Stable complete make test-rust, strict Clippy | Exit0 (310):598 engine tests, two compile-fail doctests, five service loader checks, fmt/docs/all-target build/Clippy,18 mock tests and two negative backend selections. |
+| MSRV1.90 Framework make rust-test | Exit0 (311):598 unique tests and two doctests, all nine doctest packages inventoried/executed. |
+| MSRV1.90 strict all-target Clippy | Complete workspace passed (315). Invocation264 was blocked by the external target's read-only sandbox. |
 | Current native Runtime tests | Twelve passed (289), including prepared fragments, shared/weak ownership and trusted P1-P5/Safe observation. |
 | Prepared scope ownership | Fourteen Core lifecycle cases (285) and twelve real-engine Runtime cases (289) passed. Private source removal, event-file rotation, parent-first merging, shared hash predecessors and final owner release are exercised. |
 | Current direct C/Rust Runtime differential | Five cases equal, same SDK3.0.19 and retained exact C revision (230). This does not qualify every profile/error. |
 | Native NGINX1.28.3/1.30.4/1.31.8 | Published checkpoint passed all three (281/282/283); new Core passed 1.31.8 (297): 27 H1 cases,123 event hashes/links,26 cleanups, actual worker identities/reload and clean teardown. Bounded H1 only. |
-| Native Apache2.4.72 Prefork H1 | New Core passed (296): 28 HTTP cases,131 events/27 cleanups, six explicit configuration rejections; two unprivileged initial/reloaded workers, actual module/engine mappings, legacy IfModule identity and clean teardown. |
+| Native Apache2.4.72 Prefork H1 | Scoped candidate passed (309):47 HTTP cases,203 events/44 cleanups over two private destinations, eight configuration rejections; actual unprivileged workers/reload, mappings, IfModule and explicit .htaccess guard. Clean teardown. |
 | Framework regressions | 41 current unique focused cases (265); 42 historical focused cases (222), six existing Common/lighttpd event cases (221), standalone CI receipt/native guards (231), all exit0. |
 | Current cargo-audit | Exit0, fresh database, deny warnings (215);60 new package/MSRV/license metadata inspected. |
 | Older HTTP differential | 290 parser/metadata cases equal (139), before current host package. |
@@ -128,8 +129,8 @@ global exported checkout paths can still point at an older repository location.
 All shell commands stay RTK-wrapped. Source bindings are checked before/after
 children: finish source edits before running a bound host/Framework invocation.
 
-Finish Apache checkpoint validation/delivery, then implement its remaining
-directory-policy/MPM/lifecycle dimensions. Continue the full original task:
+Finish scoped Apache validation/delivery, then implement its remaining
+MPM/filter-mode/lifecycle and complete configuration parity. Continue the full original task:
 all native/external profiles, E3/E4 management/service adoption, bounded multicore,
 remaining Framework C/Go, full host/protocol/differential/fault/fuzz/mutation/load/
 resource qualification, dependency catalogue and CI/documentation. Never stop

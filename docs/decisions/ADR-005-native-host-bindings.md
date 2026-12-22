@@ -37,7 +37,7 @@ experiments do not replace them without demonstrated equivalence.
 
 | Profile | Required target | Current boundary |
 | --- | --- | --- |
-| Apache | Native Rust cdylib; real module, hooks, input/output filters, APR ownership and MPM/reload support | Real descriptor/APR/filters and bounded Prefork H1; Directory/Location and Worker/Event remain open |
+| Apache | Native Rust cdylib; real module, hooks, input/output filters, APR ownership and MPM/reload support | Real descriptor/APR/filters and bounded Prefork H1 with Directory/Location fragments; threaded MPMs and .htaccess support remain open |
 | NGINX | Native Rust dynamic module; configuration, access/header/body/log hooks, pools and worker lifecycle | Official ngx bindings, actual descriptor/filters, async body and pool/worker lifecycle; bounded H1 host evidence. Full version/protocol/error/differential acceptance open |
 | HAProxy HTX | Native Rust filter against the matching HAProxy internal ABI/build | Mapping exists; filter integration open |
 | HAProxy SPOE/SPOP | External Rust SPOP agent | Service builds; fresh all-phase host parity open |
@@ -147,5 +147,7 @@ system include paths and bindgen 0.69.4 do not fit explicit external SDK
 selection. Bindgen0.73.2 instead generates declarations directly from the
 selected APXS headers. APR remains host-owned, with one cleanup owning each
 Rust allocation; independent apr/apr-sys pool owners are not added. Bounded
-Prefork H1 is observed; threaded MPMs and directory policies remain rejected
-until their own implementations and acceptance.
+Prefork H1 is observed, including Directory/Location inheritance and request-owned
+merges of master-prepared rule fragments/event handles. Generated declarations
+also cover Apache's explicit NOT_IN_HTACCESS context check. Threaded MPMs and
+dynamic .htaccess policies remain rejected pending their own implementations.

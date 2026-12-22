@@ -28,8 +28,8 @@ pub struct ApacheLocConf {
     pub phase4_log_path: Option<String>,
 }
 
-/// Native server policy. Server/vhost scope is deliberately distinct from
-/// the retained mapping helpers and from not-yet-qualified directory merging.
+/// Native scalar/rule policy for server/vhost and merged Directory/Location
+/// scopes. The retained public mapping helpers remain separate from this path.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ServerPolicy {
     pub enable: Option<bool>,

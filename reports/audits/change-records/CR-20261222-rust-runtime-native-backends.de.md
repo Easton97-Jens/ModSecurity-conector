@@ -148,7 +148,7 @@ bestanden (289), ebenso fokussiertes All-Target-Clippy mit abgewiesenen Warnunge
 (288). Der native Test entfernt die private Regelquelle und rotiert die Event-
 Datei vor wiederholtem Runtime-Start; Entscheidungen, Regelreihenfolge, Cleanup
 und Hash-Links bleiben gültig. Diese Komponente integriert die Apache-Directory-/
-Location-Hooks noch nicht.
+Location-Hooks allein noch nicht; die folgende Scope-Fortsetzung ergänzt sie.
 
 Aktuelle Komponentenvalidierung: Stable make test-rust mit CLIPPY=require bestand
 (291), einschließlich598 Engine-Tests,zwei Doctests und18 Mock-Tests. Echte
@@ -163,9 +163,39 @@ stoppte vor Hoststart;296 setzte es ausdrücklich. Native Zwischenläufe286/287
 erwarteten Provenienz-Cleanup ohne vertrauenswürdige Provenienz;289 korrigierte
 den Testaufruf.
 
+Directory-/Location-Fortsetzung: Echte Create-/Merge-Callbacks und kontextabhängige
+Direktiven parsen Quellen im Master. Request-Policies erhalten explizites Off/On,
+geordnete eindeutige Fragmente und gewählte Skalareinstellungen. Requesteigene
+Runtime-Rulesets mergen vorbereitete Server-/Directory-/Location-Quellen mit
+passenden vorab geöffneten Event-Handles. Die Weak-Registry hält keine toten
+Scopes und keinen dynamischen Ruleset-Cache. Fehlende Host-Konfiguration/Merges
+scheitern geschlossen. Generierte Apache-Kontextprüfungen weisen .htaccess auch
+über AllowOverrideList ab. Prefork ist vor jedem Zugriff auf Besitzerthread-
+Zustand durch Requests vorgeschrieben.
+
+Echter Apache309 bestand47 HTTP-Fälle und acht Konfigurationsablehnungen,203
+geprüfte Ereignisse/44 normale Cleanups über zwei private Ziele, reale initiale/
+erneuerte unprivilegierte Worker und Modul-/Engine-Mappings. Directory-P1/P2/P4,
+Parent-vor-Child-Reihenfolge, verschachteltes Off/On, Off-VHost/On-Directory,
+Sibling-Isolation, scoped Parallelität, Reload und ausdrückliche .htaccess-
+Ablehnung sind geprüft. Core-Validierung/private Dateischutzprüfungen bleiben
+gleich; kein Request öffnet Regel-/Event-Pfade erneut. Scoped All-Target-Clippy
+mit abgewiesenen Warnungen bestand (308), ebenso41 Framework-Guards (306).
+305 bestand alle46 HTTP-Fälle, erwartete im neuen Verifier aber fälschlich URI-
+Metadaten auf kanonischen Cleanup-Zeilen;307 korrigierte die Annahme und bestand.
+Scope-Prüfung aller Phase-/Entscheidungsereignisse, Hashes und Cleanup bleibt aktiv.
+
+Finale Scope-Prüfung: Stable make test-rust/CLIPPY=require bestand (310),598
+Engine-Tests,zwei Doctests,18 Mocks und alle Loader-/Backend-/Fmt-/Doku-/Build-Gates.
+Echtes MSRV1.90 make rust-test bestand598 eindeutige Tests und zwei Doctests (311);
+vollständiges Workspace-/All-Target-MS‌RV-Clippy mit abgewiesenen Warnungen bestand
+(315).41 finale Framework-Guards bestanden (316), Dokumentation (312) und
+unveränderte Inventar-/Archivprüfungen (313/314). Parent-EN/DE-/Link- und
+Change-Record-Prüfungen bestanden (317/318).
+
 ## Bekannte Einschränkungen
 
-Apache ist im begrenzten Prefork-H1 integriert. Directory/Location und Worker/Event werden noch abgewiesen; vollständige Apache-Parität bleibt offen. Vollständiges HTX/lighttpd/WASM und alle externen
+Apache ist im begrenzten Scoped-Prefork-H1 integriert. Vollständige Directory-/Regex-/VHost-Kombinationen, reine Directory-Regelkonfigurationen, .htaccess-Unterstützung und Worker/Event bleiben offen; Letztere werden abgewiesen. Vollständige Apache-Parität bleibt offen. Vollständiges HTX/lighttpd/WASM und alle externen
 Dienstprofil-Abnahmen, E4-Controller/CLI/Private-Binding/Worker, breite E3-Übernahme
 und komplette Framework-C-/Go-Migration offen. NGINX benötigt alle unterstützten
 Konfigurationen/Versionen, Subrequests, Kompression, H2/H3, Trailer, große Bodies/

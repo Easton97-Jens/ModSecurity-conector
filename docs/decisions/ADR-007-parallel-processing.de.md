@@ -111,3 +111,10 @@ jeweils mit threadgebundenem Rc-/self_cell-Zustand. Zwei echte unprivilegierte
 Worker, parallele H1-Anfragen, Austausch/Drain und Cleanup wurden beobachtet.
 Worker/Event werden noch ausdrücklich beim Start abgewiesen. Dieses begrenzte
 Paket ist keine Thread-MPM-, Last- oder projektweite Mehrkern-Abnahme.
+
+Directory-/Location-Policies verwenden dieselbe Engine im Besitzerthread über
+vorbereitete Fragmente. Jeder wirksame Request besitzt sein gemergtes Ruleset bis
+zum APR-Cleanup; die Weak-Scope-Registry entfernt abgelaufene Einträge und hält
+keinen dynamischen Ruleset-Cache. Nur Event-Deskriptoren/-Mutexe werden über Arc
+geteilt. Native Engine-, Ruleset- und Transaktionshandles erhalten ihre bisherigen
+Nicht-Send-/Nicht-Sync-Grenzen.

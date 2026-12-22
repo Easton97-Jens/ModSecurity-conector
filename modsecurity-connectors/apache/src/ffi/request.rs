@@ -84,8 +84,11 @@ pub(super) unsafe fn context(r: *mut request_rec) -> *mut NativeRequest {
     }
 }
 
-unsafe fn begin(r: *mut request_rec, conf: &ServerConf) -> Result<NativeRequest, Error> {
-    let runtime = Rc::clone(conf.runtime.as_ref().ok_or_else(host_error)?);
+unsafe fn begin(
+    r: *mut request_rec,
+    policy: &ServerPolicy,
+    runtime: Rc<Runtime<NativeOps>>,
+) -> Result<NativeRequest, Error> {
     let mut id = NEXT_REQUEST.with(|slot| {
         let next = slot.get().checked_add(1).ok_or_else(host_error)?;
         slot.set(next);
@@ -118,7 +121,7 @@ unsafe fn begin(r: *mut request_rec, conf: &ServerConf) -> Result<NativeRequest,
             },
             ..Request::new()
         };
-        if let Some(expression) = conf.policy.transaction_expr {
+        if let Some(expression) = policy.transaction_expr {
             let mut error = ptr::null();
             let value = ap_expr_str_exec(r, expression as *const ap_expr_info_t, &mut error);
             if !error.is_null() || value.is_null() {
@@ -128,7 +131,7 @@ unsafe fn begin(r: *mut request_rec, conf: &ServerConf) -> Result<NativeRequest,
             if !value.is_empty() {
                 id = value.into();
             }
-        } else if conf.policy.transaction_id.is_none() {
+        } else if policy.transaction_id.is_none() {
             let value = apr_table_get((*r).subprocess_env, c"UNIQUE_ID".as_ptr());
             if !value.is_null() {
                 let value = text(value, 128)?;
@@ -142,8 +145,8 @@ unsafe fn begin(r: *mut request_rec, conf: &ServerConf) -> Result<NativeRequest,
             runtime,
             &request,
             &id,
-            conf.policy.event_run_id.as_deref(),
-            conf.policy.engine_call_budget_ms.unwrap_or(0),
+            policy.event_run_id.as_deref(),
+            policy.engine_call_budget_ms.unwrap_or(0),
         )
     }
 }
@@ -153,17 +156,34 @@ unsafe fn early_inner(r: *mut request_rec) -> c_int {
         if r.is_null() {
             return 500;
         }
+        if (*r).pool.is_null() || (*r).request_config.is_null() {
+            close_keepalive(r);
+            return 500;
+        }
         let Some(conf) = server_conf((*r).server).as_ref() else {
             return 500;
         };
-        if conf.policy.enable != Some(true) || !(*r).main.is_null() {
+        if !(*r).main.is_null() {
             return DECLINED;
         }
+        let Some(directory) = directory_conf(r).as_ref() else {
+            // A missing/failed Apache merge cannot fall back to server rules.
+            close_keepalive(r);
+            return 500;
+        };
+        let (policy, runtime) = match effective_runtime(conf, Some(directory)) {
+            Ok(Some(EffectiveRuntime { policy, runtime })) => (policy, runtime),
+            Ok(None) => return DECLINED,
+            Err(_) => {
+                close_keepalive(r);
+                return 500;
+            }
+        };
         if !(*r).prev.is_null() || !context(r).is_null() {
             close_keepalive(r);
             return 500;
         }
-        let saved = match begin(r, conf) {
+        let saved = match begin(r, &policy, runtime) {
             Ok(value) => pool_box((*r).pool, value),
             Err(error) => {
                 close_keepalive(r);
@@ -189,15 +209,8 @@ unsafe fn late_inner(r: *mut request_rec) -> c_int {
         if r.is_null() {
             return 500;
         }
-        let Some(conf) = server_conf((*r).server).as_ref() else {
-            return 500;
-        };
-        if conf.policy.enable != Some(true) || !(*r).main.is_null() {
+        if !(*r).main.is_null() {
             return DECLINED;
-        }
-        if !(*r).prev.is_null() {
-            close_keepalive(r);
-            return 500;
         }
         // The retained Apache route starts P1 in fixups, after the host has
         // completed request construction and selected its effective policy.
@@ -210,7 +223,10 @@ unsafe fn late_inner(r: *mut request_rec) -> c_int {
             }
         }
         let saved = context(r);
-        if saved.is_null() || (*saved).failed {
+        if saved.is_null() {
+            return DECLINED;
+        }
+        if (*saved).failed {
             return 500;
         }
         if (*saved).terminal.is_some() {

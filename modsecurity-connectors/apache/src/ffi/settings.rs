@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Server/vhost directives are parsed before privileges drop. Directory rules
-//! are explicitly refused until their distinct request-time merge is ported.
+//! Server/vhost and Directory/Location policies, prepared before privileges drop.
 use super::*;
 use modsecurity_core::{config_parser, options::BoolOption};
 
@@ -9,9 +8,9 @@ const fn command(name: &std::ffi::CStr, tag: usize) -> command_rec {
         name: name.as_ptr(),
         func: cmd_func { take1: Some(set) },
         cmd_data: tag as *mut c_void,
-        req_override: RSRC_CONF as _,
+        req_override: (RSRC_CONF | ACCESS_CONF) as _,
         args_how: cmd_how_TAKE1,
-        errmsg: c"one ModSecurity server-scope argument".as_ptr(),
+        errmsg: c"one ModSecurity configuration argument".as_ptr(),
     }
 }
 
@@ -25,7 +24,7 @@ pub(super) static mut COMMANDS: [command_rec; 12] = [
             take2: Some(remote),
         },
         cmd_data: ptr::null_mut(),
-        req_override: RSRC_CONF as _,
+        req_override: (RSRC_CONF | ACCESS_CONF) as _,
         args_how: cmd_how_TAKE2,
         errmsg: c"remote rule loading is disabled".as_ptr(),
     },
@@ -64,6 +63,53 @@ pub(super) unsafe extern "C" fn create_server(
     }))
     .unwrap_or(ptr::null_mut())
 }
+
+pub(super) unsafe extern "C" fn create_directory(
+    pool: *mut apr_pool_t,
+    _path: *mut c_char,
+) -> *mut c_void {
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        pool_box(
+            pool,
+            directory_configuration(ServerPolicy::default(), Vec::new(), 0),
+        )
+        .cast()
+    }))
+    .unwrap_or(ptr::null_mut())
+}
+
+pub(super) unsafe extern "C" fn merge_directory(
+    pool: *mut apr_pool_t,
+    parent: *mut c_void,
+    child: *mut c_void,
+) -> *mut c_void {
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let (Some(parent), Some(child)) = (
+            parent.cast::<DirConf>().as_ref(),
+            child.cast::<DirConf>().as_ref(),
+        ) else {
+            return ptr::null_mut();
+        };
+        let mut policy = child.policy.borrow().clone();
+        policy.inherit(&parent.policy.borrow());
+        let mut fragments = parent.fragments.clone();
+        for source in &child.fragments {
+            if !fragments
+                .iter()
+                .any(|previous| Rc::ptr_eq(previous, source))
+            {
+                fragments.push(Rc::clone(source));
+            }
+        }
+        let server = if child.local.server.get() == 0 {
+            parent.local.server.get()
+        } else {
+            child.local.server.get()
+        };
+        pool_box(pool, directory_configuration(policy, fragments, server)).cast()
+    }))
+    .unwrap_or(ptr::null_mut())
+}
 pub(super) unsafe extern "C" fn merge_server(
     pool: *mut apr_pool_t,
     parent: *mut c_void,
@@ -82,7 +128,7 @@ pub(super) unsafe extern "C" fn merge_server(
             pool,
             ServerConf {
                 policy,
-                runtime: None,
+                ..ServerConf::default()
             },
         )
         .cast()
@@ -92,19 +138,34 @@ pub(super) unsafe extern "C" fn merge_server(
 
 unsafe extern "C" fn set(
     cmd: *mut cmd_parms,
-    _per_dir: *mut c_void,
+    per_dir: *mut c_void,
     argument: *const c_char,
 ) -> *const c_char {
-    catch_unwind(AssertUnwindSafe(|| unsafe { set_inner(cmd, argument) }))
-        .unwrap_or(c"Rust ModSecurity directive failed".as_ptr())
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        set_inner(cmd, per_dir, argument)
+    }))
+    .unwrap_or(c"Rust ModSecurity directive failed".as_ptr())
 }
-unsafe fn set_inner(cmd: *mut cmd_parms, argument: *const c_char) -> *const c_char {
+unsafe fn set_inner(
+    cmd: *mut cmd_parms,
+    per_dir: *mut c_void,
+    argument: *const c_char,
+) -> *const c_char {
     unsafe {
-        if cmd.is_null() || !(*cmd).path.is_null() {
-            return c"this Rust revision supports server/vhost policies only".as_ptr();
+        if cmd.is_null() {
+            return c"missing Rust Apache command".as_ptr();
         }
-        let Some(conf) = server_conf((*cmd).server).as_mut() else {
-            return c"missing Rust Apache configuration".as_ptr();
+        if !ap_check_cmd_context(cmd, NOT_IN_HTACCESS as _).is_null() {
+            return c"Rust Apache .htaccess policies are unsupported; preload Directory/Location policies".as_ptr();
+        }
+        let directory = if (*cmd).path.is_null() {
+            None
+        } else {
+            let Some(directory) = per_dir.cast::<DirConf>().as_ref() else {
+                return c"missing Rust Apache directory configuration".as_ptr();
+            };
+            directory.local.server.set((*cmd).server as usize);
+            Some(directory)
         };
         let Ok(value) = request::text(argument, 8191) else {
             return c"invalid ModSecurity directive argument".as_ptr();
@@ -113,7 +174,19 @@ unsafe fn set_inner(cmd: *mut cmd_parms, argument: *const c_char) -> *const c_ch
             return c"empty ModSecurity directive".as_ptr();
         }
         let tag = (*cmd).info as usize;
-        let policy = &mut conf.policy;
+        let mut directory_policy;
+        let policy = if let Some(directory) = directory {
+            let Ok(borrowed) = directory.policy.try_borrow_mut() else {
+                return c"Rust Apache directory policy is already borrowed".as_ptr();
+            };
+            directory_policy = borrowed;
+            &mut *directory_policy
+        } else {
+            let Some(conf) = server_conf((*cmd).server).as_mut() else {
+                return c"missing Rust Apache server configuration".as_ptr();
+            };
+            &mut conf.policy
+        };
         let duplicate = c"duplicate or conflicting ModSecurity directive".as_ptr();
         let invalid = c"invalid ModSecurity directive value".as_ptr();
         match tag {
@@ -207,6 +280,34 @@ unsafe fn set_inner(cmd: *mut cmd_parms, argument: *const c_char) -> *const c_ch
                 policy.engine_call_budget_ms = Some(ms);
             }
             _ => return invalid,
+        }
+        if matches!(tag, 1 | 2) {
+            if let Some(directory) = directory {
+                let Ok(mut prepared) = directory.local.rules.try_borrow_mut() else {
+                    return c"Rust Apache rules are already borrowed".as_ptr();
+                };
+                if prepared.is_none() {
+                    let mut ops = native_ops();
+                    let Ok(rules) = ops.prepare_rules() else {
+                        return c"cannot prepare Rust Apache rule source".as_ptr();
+                    };
+                    if remember_engine(&ops).is_err() {
+                        return c"cannot retain Rust Apache native owner".as_ptr();
+                    }
+                    *prepared = Some(rules);
+                }
+                let Some(prepared) = prepared.as_mut() else {
+                    return c"missing Rust Apache prepared rule source".as_ptr();
+                };
+                let result = match policy.rules.last() {
+                    Some(RuleSource::Inline(value)) => prepared.add_inline(value),
+                    Some(RuleSource::File(path)) => prepared.add_file(path),
+                    None => return c"missing Rust Apache rule source".as_ptr(),
+                };
+                if result.is_err() {
+                    return c"Rust Apache rule source was rejected".as_ptr();
+                }
+            }
         }
         ptr::null()
     }

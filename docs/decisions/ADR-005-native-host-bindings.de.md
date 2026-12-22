@@ -37,7 +37,7 @@ Experimente ersetzen sie erst nach nachgewiesener Gleichwertigkeit.
 
 | Profil | Verbindliches Ziel | Aktuelle Grenze |
 | --- | --- | --- |
-| Apache | Native Rust-cdylib; echtes Modul, Hooks, Input-/Output-Filter, APR-Besitz und MPM/Reload | Echtes Modul/APR/Filter, begrenztes Prefork-H1; Directory/Location und Worker/Event offen |
+| Apache | Native Rust-cdylib; echtes Modul, Hooks, Input-/Output-Filter, APR-Besitz und MPM/Reload | Echtes Modul/APR/Filter, begrenztes Prefork-H1 mit Directory-/Location-Fragmenten; Thread-MPMs und .htaccess-Unterstützung offen |
 | NGINX | Natives dynamisches Rust-Modul; Konfiguration, Access/Header/Body/Log, Pools und Worker | Offizielle ngx-Bindings, echter Deskriptor/Filter, asynchroner Body und Pool-/Worker-Lifecycle; begrenzte H1-Nachweise. Volle Versions-/Protokoll-/Fehler-/Differentialabnahme offen |
 | HAProxy HTX | Nativer Rust-Filter gegen passendes internes HAProxy-ABI/Build | Mapping vorhanden; Filterintegration offen |
 | HAProxy SPOE/SPOP | Externer Rust-SPOP-Agent | Dienst baut; frische vollständige Host-Parität offen |
@@ -146,4 +146,7 @@ bindgen 0.69.4 passen nicht zur expliziten externen SDK-Auswahl. Deshalb erzeugt
 bindgen 0.73.2 Deklarationen direkt aus den APXS-Headern. APR-Lebenszeiten bleiben
 beim Host; ein Pool-Cleanup besitzt jeden Rust-Kontext. Eigenständige apr/apr-sys-
 Owner werden nicht zusätzlich eingeführt. Begrenztes Prefork-H1 ist beobachtet;
-Thread-MPMs und Directory-Policies werden bis zum jeweiligen Port abgewiesen.
+Directory-/Location-Vererbung und requesteigene Merges der im Master vorbereiteten
+Regelfragmente/Event-Handles sind beobachtet. Generierte Deklarationen umfassen
+auch Apaches ausdrückliche NOT_IN_HTACCESS-Kontextprüfung. Thread-MPMs und
+dynamische .htaccess-Policies werden bis zum jeweiligen Port abgewiesen.

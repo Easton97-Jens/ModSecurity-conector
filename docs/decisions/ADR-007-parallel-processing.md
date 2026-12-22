@@ -109,3 +109,9 @@ thread-affine Rc/self_cell state. Two actual unprivileged workers, parallel H1
 requests, replacement/drain and cleanup have been observed. Worker/Event remain
 explicit startup rejections. This bounded package is not threaded-MPM, load or
 project-wide multicore acceptance.
+
+Directory/Location policies reuse the same owner-thread engine through prepared
+fragments. Each effective request owns its merged ruleset through APR cleanup;
+the weak scope registry prunes expired entries and no dynamic ruleset cache is
+retained. Only event descriptors/mutexes are shared by Arc. Native engine,
+ruleset and transaction handles retain their existing non-Send/non-Sync boundary.
