@@ -29,3 +29,7 @@ jobs:
         uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/quick-framework-check/quick-check@412e200b6950bdaa5b79e75a641415056f138f17
         with:
           framework-revision: 412e200b6950bdaa5b79e75a641415056f138f17
+      - name: Test Parent Common design projection
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python3 ci/tools/test-common-design-projection.py -v
