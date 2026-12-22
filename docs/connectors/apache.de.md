@@ -70,6 +70,12 @@ Output-Guard <code>EMITTING</code> ist, mit Apache-Marker
 Vorgängerstatus/<code>REDIRECT_STATUS</code>; der Guard weist einen zweiten Hop
 ab.
 
+Die Common-Transaktionsmetadaten des Connectors fassen eine Request-URI mit
+bis zu 16.383 Byte. Wenn HTTPD eine Request-Zeile oberhalb dieses URI-Limits
+akzeptiert, antwortet der Connector mit `414` und lässt die überlange URI im
+Protokollfehler-Event weg. HTTPDs `LimitRequestLine` kann die Anfrage früher
+abweisen.
+
 ## Build
 
 Der [Apache-Compiler-Guide](../build/compilers/apache.de.md) beschreibt APXS,

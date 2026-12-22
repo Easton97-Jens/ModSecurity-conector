@@ -531,7 +531,8 @@ der Common-Runtime bleibt durch seine eigene sichere Descriptor-Policy geregelt;
 die NGINX-Direktive fällt nicht still auf diesen Pfad zurück.
 
 `modsecurity_transaction_id` verwendet einen komplexen NGINX-Wert und kann
-Variablen pro Anfrage auswerten. Das Apache-artige
+Variablen pro Anfrage auswerten. Die Auswertung der ID erhält nummerierte
+Regex-Captures für spätere NGINX-Ausdrücke. Das Apache-artige
 `modsecurity_transaction_id_expr` ist für NGINX nicht registriert; verwenden
 Sie stattdessen `modsecurity_transaction_id` mit NGINX-Variablen. Die
 Phase-4-Direktiven sind begrenzte Laufzeitsteuerungen.

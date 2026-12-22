@@ -493,7 +493,8 @@ Runtime proof for the Functional-A path is tracked separately; protected-B
 attestation and the external FND-PARENT-1036 dependency are not claimed here.
 
 `modsecurity_transaction_id` uses an NGINX complex value and may evaluate
-per-request variables. Apache-style `modsecurity_transaction_id_expr` is not
+per-request variables. Evaluating the ID preserves numbered regex captures
+for later NGINX expressions. Apache-style `modsecurity_transaction_id_expr` is not
 registered for NGINX; use `modsecurity_transaction_id` with NGINX variables
 instead. The Phase 4 directives are bounded runtime controls.
 Phase 4 / RESPONSE_BODY remains non-promoted. The focused H1 observations above

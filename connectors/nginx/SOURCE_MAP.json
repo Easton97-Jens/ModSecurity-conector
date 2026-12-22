@@ -89,6 +89,11 @@
       "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/398",
       "commit": "31f8e4d4ae9f67c07934f7e7f4beb993bf5d7eb7",
       "reason": "Release rule load/merge errors with their native allocator after retaining the configuration-pool message."
+    },
+    "pr460": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/460",
+      "commit": "ffd7b66cad586e8eb54e8cd010f8c2a0b4a6aa21",
+      "reason": "Preserve numbered NGINX regex captures while evaluating modsecurity_transaction_id. The Parent adaptation retains its existing transaction ID validation."
     }
   },
   "upstream_intake": {
@@ -143,6 +148,14 @@
         "src/ngx_http_modsecurity_module.c"
       ],
       "validation_limit": "Focused extracted C17 helper fixture passed; no native NGINX build, hosted regression matrix or CI/SonarCloud success asserted. The incomplete metadata path fails closed rather than manufacturing Common metadata; no full upstream release equivalence."
+    },
+    "upstream_sync_20261222": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/tree/a09a58221eff802d6afd61665fa248cc20a74152",
+      "commit": "a09a58221eff802d6afd61665fa248cc20a74152",
+      "selection": "Selected PR #460 from upstream master to preserve numbered regex captures during transaction ID evaluation.",
+      "affected_files": [
+        "src/ngx_http_modsecurity_module.c"
+      ]
     }
   },
   "parent_remediations": {
@@ -388,7 +401,8 @@
         "pr442",
         "pr452",
         "pr439",
-        "pr398"
+        "pr398",
+        "pr460"
       ],
       "reason": "Migrated module/config entrypoint with PR #377 phase-4 directives plus selected transaction-lifecycle and redirect-response hardening from PRs #384--#385, with Parent CR/LF redirect URL rejection before allocation or Location installation."
     }
