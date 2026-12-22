@@ -339,6 +339,13 @@ jobs:
             --expected-candidate-mrts-sha "$candidate_mrts_sha" \
             --expected-parent-framework-sha "$CURRENT_GITLINK_SHA"
 
+      - name: Project committed Common documents for atomic adoption
+        run: |
+          set -euo pipefail
+          python3 -I ci/tools/submodule-document-projection.py project-common-documents \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --parent-sha "$EXPECTED_PARENT_HEAD"
+
       - name: Create private read-only candidate guard
         id: create-readonly-candidate-sandbox-guard
         run: |
@@ -456,6 +463,11 @@ jobs:
               exit 1
           }
           printf '%s\n' "$verification_output"
+          # Restore only verified committed/projected bytes after immutable
+          # source verification, before the unchanged clean-Parent Git guard.
+          python3 -I ci/tools/submodule-document-projection.py restore-common-documents \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --parent-sha "$EXPECTED_PARENT_HEAD"
           python3 ci/tools/validate-submodule-candidate-state.py \
             validate \
             --parent-root "$GITHUB_WORKSPACE" \
@@ -697,6 +709,12 @@ jobs:
                 -e docs/build/compilers/haproxy.de.md \
                 -e docs/build/compilers/lighttpd.md \
                 -e docs/build/compilers/lighttpd.de.md \
+                -e common/docs/design.md \
+                -e common/docs/design.de.md \
+                -e examples/common/common-connector-configuration.md \
+                -e examples/common/common-connector-configuration.de.md \
+                -e examples/common/modsecurity-directives.md \
+                -e examples/common/modsecurity-directives.de.md \
                 -e examples/apache/configuration-reference.md \
                 -e examples/apache/configuration-reference.de.md \
                 -e reports/connector-configuration-inventory.json
@@ -725,6 +743,12 @@ jobs:
                 }
 
 
+                $6 == "common/docs/design.md" ||
+                $6 == "common/docs/design.de.md" ||
+                $6 == "examples/common/common-connector-configuration.md" ||
+                $6 == "examples/common/common-connector-configuration.de.md" ||
+                $6 == "examples/common/modsecurity-directives.md" ||
+                $6 == "examples/common/modsecurity-directives.de.md" ||
                 $6 == "examples/apache/configuration-reference.md" ||
                 $6 == "examples/apache/configuration-reference.de.md" ||
                 $6 == "reports/connector-configuration-inventory.json" {
@@ -1153,6 +1177,11 @@ jobs:
             --framework-common "$framework_common" \
             --framework-sha "$CANDIDATE_SHA" \
             --mrts-sha "$candidate_mrts_sha"
+          # Independently derive the same six Common documents from
+          # reviewed Parent bytes; candidate artifacts still admit three files.
+          python3 -I ci/tools/submodule-document-projection.py project-common-documents \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --parent-sha "$MASTER_HEAD"
           # Copy only the three data blobs sealed by the successful tokenless
           # validator. This trusted Parent helper imports no Framework code.
           python3 -I ci/tools/submodule-document-projection.py apply \
@@ -1200,6 +1229,12 @@ jobs:
             docs/build/compilers/haproxy.de.md \
             docs/build/compilers/lighttpd.md \
             docs/build/compilers/lighttpd.de.md \
+            common/docs/design.md \
+            common/docs/design.de.md \
+            examples/common/common-connector-configuration.md \
+            examples/common/common-connector-configuration.de.md \
+            examples/common/modsecurity-directives.md \
+            examples/common/modsecurity-directives.de.md \
             examples/apache/configuration-reference.md \
             examples/apache/configuration-reference.de.md \
             reports/connector-configuration-inventory.json
@@ -1312,7 +1347,7 @@ jobs:
           - Validation: the isolated read-only quick check passed.
           - Component pins: synchronized from the candidate's statically parsed ci/lib/common.sh and rechecked before staging.
           - MRTS: nested pin projected from the exact Framework commit; no independent Parent MRTS ancestry or release check.
-          - Changed paths: Framework gitlink, registered Parent product component-pin contracts, and the three source-backed generated Apache/inventory files sealed by the isolated validator.
+          - Changed paths: Framework gitlink, registered Parent product component-pin contracts, six Common documents independently derived from committed Parent bytes, and the three source-backed generated Apache/inventory files sealed by the isolated validator.
           - Merge: no automatic merge.
           EOF
 

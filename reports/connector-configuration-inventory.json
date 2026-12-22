@@ -778,12 +778,12 @@
       "validation": "Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, and a pending limit above response_companion_total_limit.",
       "phase_relevance": "Applies between the P1/P2 authorization decision and the P3/P4 response companion that claims the transaction.",
       "security_relevance": "The hard cap of 1024 bounds registry storage; a handoff beyond a limit is rejected, counted and logged without a transaction identifier.",
-      "runtime_effect": "Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services.",
+      "runtime_effect": "Bounds unclaimed response-companion handoffs of the shared C HTTP authorization services.",
       "example_file": "examples/lighttpd/patched/safe/msconnector-runtime.conf",
       "example_value": "",
       "compatibility_only": false,
       "deprecated": false,
-      "description": "Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services."
+      "description": "Bounds unclaimed response-companion handoffs of the shared C HTTP authorization services."
     },
     {
       "connector": "common",
@@ -807,12 +807,12 @@
       "validation": "Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, and a total limit below response_companion_pending_limit.",
       "phase_relevance": "Applies between the P1/P2 authorization decision and the P3/P4 response companion that claims the transaction.",
       "security_relevance": "The hard cap of 1024 bounds registry storage; a handoff beyond a limit is rejected, counted and logged without a transaction identifier.",
-      "runtime_effect": "Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services.",
+      "runtime_effect": "Bounds live response-companion entries, claimed or not, of the shared C HTTP authorization services.",
       "example_file": "examples/lighttpd/patched/safe/msconnector-runtime.conf",
       "example_value": "",
       "compatibility_only": false,
       "deprecated": false,
-      "description": "Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services."
+      "description": "Bounds live response-companion entries, claimed or not, of the shared C HTTP authorization services."
     },
     {
       "connector": "common",
@@ -836,12 +836,12 @@
       "validation": "Runtime configuration rejects non-decimal values and values outside 1000 through 600000 milliseconds.",
       "phase_relevance": "Applies between the P1/P2 authorization decision and the P3/P4 response companion that claims the transaction.",
       "security_relevance": "Expiry releases an unclaimed handoff and the transaction it holds; a longer lifetime keeps that memory and its registry entry longer.",
-      "runtime_effect": "Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable.",
+      "runtime_effect": "Sets how long an unclaimed response-companion handoff of the shared C HTTP authorization services stays claimable.",
       "example_file": "examples/lighttpd/patched/safe/msconnector-runtime.conf",
       "example_value": "",
       "compatibility_only": false,
       "deprecated": false,
-      "description": "Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable."
+      "description": "Sets how long an unclaimed response-companion handoff of the shared C HTTP authorization services stays claimable."
     },
     {
       "connector": "common",

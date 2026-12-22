@@ -22,9 +22,9 @@ This is the complete current `key=value` parser surface of `common/runtime/mscon
 | [`phase4_mode`](#phase4-mode) | Common Runtime | enum | no | off | Common Runtime key=value file | Stores the late P4 policy. Common alone owns no host abort primitive. |
 | [`request_body_mode`](#request-body-mode) | Common Runtime | enum | no | buffered | Common Runtime key=value file | Selects the Common request-body handling mode; a particular host may support only a subset. |
 | [`response_body_mode`](#response-body-mode) | Common Runtime | enum | no | none | Common Runtime key=value file | Selects the Common response-body handling mode; a particular host may support only a subset. |
-| [`response_companion_pending_limit`](#response-companion-pending-limit) | Common Runtime | positive decimal count | no | 64 | Common Runtime key=value file | Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services. |
-| [`response_companion_total_limit`](#response-companion-total-limit) | Common Runtime | positive decimal count | no | 128 | Common Runtime key=value file | Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services. |
-| [`response_companion_ttl`](#response-companion-ttl) | Common Runtime | positive decimal milliseconds | no | 30000 | Common Runtime key=value file | Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable. |
+| [`response_companion_pending_limit`](#response-companion-pending-limit) | Common Runtime | positive decimal count | no | 64 | Common Runtime key=value file | Bounds unclaimed response-companion handoffs of the shared C HTTP authorization services. |
+| [`response_companion_total_limit`](#response-companion-total-limit) | Common Runtime | positive decimal count | no | 128 | Common Runtime key=value file | Bounds live response-companion entries, claimed or not, of the shared C HTTP authorization services. |
+| [`response_companion_ttl`](#response-companion-ttl) | Common Runtime | positive decimal milliseconds | no | 30000 | Common Runtime key=value file | Sets how long an unclaimed response-companion handoff of the shared C HTTP authorization services stays claimable. |
 | [`rules_file`](#rules-file) | Common Runtime | path | no | none | Common Runtime key=value file | Loads rules from a local file. |
 | [`rules_inline`](#rules-inline) | Common Runtime | string | no | none | Common Runtime key=value file | Adds inline rule configuration. |
 | [`rules_remote_key`](#rules-remote-key) | Common Runtime | registered but always rejected runtime setting | no | no usable value | Common Runtime key=value file | Policy A rejects remote-rule configuration before a rule loader or network operation. |
@@ -810,7 +810,7 @@ Limits bound resource use. Selects the Common response-body handling mode; a par
 
 ### Short description
 
-Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services.
+Bounds unclaimed response-companion handoffs of the shared C HTTP authorization services.
 
 ### Syntax
 
@@ -844,7 +844,7 @@ Merge: When a host uses msconnector_config, scalar child values override parent 
 
 Applies between the P1/P2 authorization decision and the P3/P4 response companion that claims the transaction.
 
-Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services.
+Bounds unclaimed response-companion handoffs of the shared C HTTP authorization services.
 
 ### Validation and errors
 
@@ -865,7 +865,7 @@ The hard cap of 1024 bounds registry storage; a handoff beyond a limit is reject
 
 ### Short description
 
-Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services.
+Bounds live response-companion entries, claimed or not, of the shared C HTTP authorization services.
 
 ### Syntax
 
@@ -899,7 +899,7 @@ Merge: When a host uses msconnector_config, scalar child values override parent 
 
 Applies between the P1/P2 authorization decision and the P3/P4 response companion that claims the transaction.
 
-Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services.
+Bounds live response-companion entries, claimed or not, of the shared C HTTP authorization services.
 
 ### Validation and errors
 
@@ -920,7 +920,7 @@ The hard cap of 1024 bounds registry storage; a handoff beyond a limit is reject
 
 ### Short description
 
-Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable.
+Sets how long an unclaimed response-companion handoff of the shared C HTTP authorization services stays claimable.
 
 ### Syntax
 
@@ -954,7 +954,7 @@ Merge: When a host uses msconnector_config, scalar child values override parent 
 
 Applies between the P1/P2 authorization decision and the P3/P4 response companion that claims the transaction.
 
-Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable.
+Sets how long an unclaimed response-companion handoff of the shared C HTTP authorization services stays claimable.
 
 ### Validation and errors
 
