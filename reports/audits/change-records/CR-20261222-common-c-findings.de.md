@@ -93,7 +93,7 @@ Es wurde keine Runtime-Evidence erhoben oder beansprucht. Kein Webserver hat mit
 
 ## Verbleibende Risiken
 
-Der seit #581 auf `ModSecurity-conectoren` gepinnte Framework-Stand testet nur die vier nativen Connectoren. CI-Prüfungen schlagen auf diesem Branch deshalb unabhängig von dieser Änderung fehl, und die CI deckt Envoy und Traefik nicht ab. Die lokalen Läufe gegen `42f34b33` schließen diese Lücke nur für diese Änderung.
+Die Workflows auf `ModSecurity-conectoren` erwarten Framework `42f34b33`, #581 hat aber `412e200b` gepinnt. Die meisten CI-Jobs brechen bei diesem Vergleich ab, bevor sie diese Änderung prüfen, und SonarQube Cloud analysiert sie nicht. `412e200b` enthält außerdem keine aktiven Tests für Envoy und Traefik. Die lokalen Läufe gegen beide Stände schließen diese Lücke nur für diese Änderung.
 
 Draft #564 bearbeitet dieselben TODO-Dateien auf `master`. Ein späterer Merge zwischen den beiden Branches muss beide Fassungen zusammenführen. Die Lebensdauerregel ist mit einer Mock-Engine und Threads belegt, nicht während eines Server-Reloads.
 

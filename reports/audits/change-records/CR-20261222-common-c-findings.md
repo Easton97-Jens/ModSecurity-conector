@@ -93,7 +93,7 @@ No runtime evidence was collected or claimed. No web server handled a request wi
 
 ## Remaining risks
 
-The Framework revision pinned on `ModSecurity-conectoren` since #581 tests only the four native connectors. CI checks therefore fail on this branch independently of this change, and CI does not cover Envoy and Traefik. The local runs against `42f34b33` fill that gap for this change only.
+The workflows on `ModSecurity-conectoren` expect Framework `42f34b33`, but #581 pinned `412e200b`. Most CI jobs stop at that comparison, before they test this change, and SonarQube Cloud does not analyze it. `412e200b` also has no active tests for Envoy and Traefik. The local runs against both revisions fill that gap for this change only.
 
 Draft #564 edits the same TODO files on `master`. A later merge between the two branches has to combine both versions. The lifetime rule is proven with a mock engine and threads, not during a server reload.
 
