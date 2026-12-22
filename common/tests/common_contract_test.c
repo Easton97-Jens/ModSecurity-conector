@@ -257,7 +257,7 @@ static void long_uris_keep_their_event(void) {
             assert(strstr(line, "secret") == NULL);
             assert((strstr(line, marker) != NULL) == with_query);
 
-            assert(msconnector_event_bound_uri(&event, &projected, bounded,
+            assert(msconnector_event_copy_with_bounded_uri(&event, &projected, bounded,
                 sizeof(bounded)));
             assert(msconnector_json_escape(bounded, NULL, 0U) < sizeof(bounded));
             assert(projected.flags.redacted == with_query);
@@ -265,7 +265,7 @@ static void long_uris_keep_their_event(void) {
             assert(msconnector_integrity_event_hash(&event, 7U) ==
                 msconnector_integrity_event_hash(&projected, 7U));
             event = projected;
-            assert(msconnector_event_bound_uri(&event, &projected, again,
+            assert(msconnector_event_copy_with_bounded_uri(&event, &projected, again,
                 sizeof(again)));
             assert(strcmp(bounded, again) == 0);
         }

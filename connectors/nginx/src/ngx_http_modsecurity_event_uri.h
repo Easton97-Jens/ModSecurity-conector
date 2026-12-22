@@ -15,7 +15,7 @@ ngx_http_modsecurity_bounded_event_uri(const msconnector_event *source,
     if (uri_size != MSCONNECTOR_EVENT_URI_SAFE_BUFFER_SIZE) {
         return 0;
     }
-    return msconnector_event_bound_uri(source, projected, uri, uri_size);
+    return msconnector_event_copy_with_bounded_uri(source, projected, uri, uri_size);
 }
 
 #endif

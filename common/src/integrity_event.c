@@ -39,7 +39,7 @@ uint64_t msconnector_integrity_event_hash(const msconnector_event *event, uint64
      * metadata copy, not a mutation of the caller's event or hash chain.
      * Writers still validate the original event and advance their chain only
      * after successful, lossless output. */
-    if (!msconnector_event_bound_uri(event, &bounded, uri, sizeof(uri)) ||
+    if (!msconnector_event_copy_with_bounded_uri(event, &bounded, uri, sizeof(uri)) ||
         !msconnector_event_protocol_view(&bounded, &canonical)) { return hash; }
     event = &canonical;
     connection_id = msconnector_event_safe_connection_id(event);

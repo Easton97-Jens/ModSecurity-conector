@@ -556,7 +556,7 @@ int msconnector_event_uri_bound(
     return redacted;
 }
 
-int msconnector_event_bound_uri(
+int msconnector_event_copy_with_bounded_uri(
     const msconnector_event *source,
     msconnector_event *projected,
     char *uri,
