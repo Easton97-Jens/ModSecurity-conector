@@ -374,6 +374,36 @@ static void expect_runtime_rejected(const char *directory, const char *extra,
     }
 }
 
+static void check_runtime_config_diagnostics(const char *directory) {
+    msconnector_runtime *runtime = create_runtime(directory,
+        " \t\v\f\renabled \t\v\f\r= \t\v\f\roff \t\v\f\r\n");
+    msconnector_runtime_config_snapshot observed;
+    char error[512];
+    char extra[32];
+
+    REQUIRE(msconnector_runtime_config_snapshot_get(runtime, &observed));
+    REQUIRE(observed.enabled == 0);
+    msconnector_runtime_destroy(&runtime);
+
+    REQUIRE(!try_create_runtime(directory, "unknown\rforged=value\n",
+        &runtime, error, sizeof(error)));
+    REQUIRE(runtime == NULL);
+    REQUIRE(strcmp(error, "unknown configuration key") == 0);
+    for (unsigned int byte = 128U; byte <= 255U; ++byte) {
+        REQUIRE_FORMAT(extra, "%ckey=on\n", (int)byte);
+        REQUIRE(!try_create_runtime(directory, extra, &runtime, error, sizeof(error)));
+        REQUIRE(runtime == NULL);
+        REQUIRE(strcmp(error, "unknown configuration key") == 0);
+    }
+    REQUIRE(!try_create_runtime(directory, "unknown\rforged=value\n",
+        &runtime, error, 1U));
+    REQUIRE(runtime == NULL);
+    REQUIRE(error[0] == '\0');
+    REQUIRE(!try_create_runtime(directory, "unknown\rforged=value\n",
+        &runtime, NULL, 0U));
+    REQUIRE(runtime == NULL);
+}
+
 /* A snapshot describes the already created Runtime, even after the source
  * file is replaced. Neither caller edits nor failed creation yield stale
  * values from an earlier successful snapshot. */
@@ -518,6 +548,7 @@ int main(int argc, char **argv) {
     check_configure_rules(runtime, &registry);
     msconnector_runtime_destroy(&runtime);
     check_runtime_config_snapshot(argv[1]);
+    check_runtime_config_diagnostics(argv[1]);
     check_runtime_keys(argv[1]);
     (void)printf("runtime companion capacity: PASS (default pending=%u total=%u; "
         "configured 3/5 and %zu/%zu; runtime keys)\n",

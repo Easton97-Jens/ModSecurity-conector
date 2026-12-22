@@ -15,14 +15,12 @@ import re
 import stat
 import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT_LOCK = "ci/tooling/project-versions.lock.json"
 LANGUAGE_PATHS = {
     "python": frozenset((".python-version", PROJECT_LOCK)),
-    "go": frozenset((".go-version", PROJECT_LOCK,
-                     "connectors/envoy/ext_proc/go.mod", "connectors/envoy/ext_proc/go.sum")),
+    "go": frozenset((".go-version", PROJECT_LOCK)),
 }
 MAX_BYTES = 16 * 1024 * 1024
 
@@ -103,8 +101,6 @@ def _language_policy(kind: str, before: dict[str, bytes], after: dict[str, bytes
             raise MaintenanceChangeError("maintenance Python version is noncanonical or nonmonotonic")
     elif _go_triplet(new[field]) < _go_triplet(old[field]):
         raise MaintenanceChangeError("maintenance Go version is nonmonotonic")
-    if kind == "go":
-        _go_component_policy(before, after)
 
 def _cli_root(value: str | Path) -> Path:
     """Confine CLI operations to this source tree; library roots stay explicit."""
@@ -120,30 +116,6 @@ def _go_triplet(value: object) -> tuple[int, int, int]:
     return tuple(int(part) for part in value.split("."))
 
 
-def _go_component_policy(before: dict[str, bytes], after: dict[str, bytes]) -> None:
-    mod, sums = "connectors/envoy/ext_proc/go.mod", "connectors/envoy/ext_proc/go.sum"
-    if before[mod] == after[mod] and before[sums] == after[sums]:
-        return
-    temporary_parent = os.environ.get("RUNNER_TEMP") or os.environ.get("TMP_ROOT")
-    if not temporary_parent or not Path(temporary_parent).is_absolute() or not Path(temporary_parent).is_dir():
-        raise MaintenanceChangeError("Go component verification requires an existing external RUNNER_TEMP or TMP_ROOT")
-    parent = Path(temporary_parent).resolve(strict=True)
-    if parent == ROOT or ROOT in parent.parents:
-        raise MaintenanceChangeError("Go component verification output must stay outside the product source")
-    with tempfile.TemporaryDirectory(prefix="maintenance-components-", dir=parent) as temporary:
-        candidate = Path(temporary)
-        for name in (mod, sums):
-            path = candidate / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(after[name])
-        baseline = before[mod] + b"\0" + before[sums]
-        completed = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/update-go-components.py"),
-             "--validate-candidate", "--repository-root", str(candidate), "--json"],
-            input=baseline, capture_output=True, check=False, timeout=30,
-        )
-        if completed.returncode:
-            raise MaintenanceChangeError("Go component bytes violate the existing candidate policy")
 
 
 def verify_language_changes(root: Path, base: str, kind: str, head: str | None = None,

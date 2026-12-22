@@ -1062,9 +1062,6 @@ static const char *authorization_error_source_label(const msconnector_error *err
     if (strcmp(source, "response_companion_transport") == 0) {
         return "response_companion_transport";
     }
-    if (strcmp(source, "traefik_provenance") == 0) {
-        return "traefik_provenance";
-    }
     return "unknown";
 }
 

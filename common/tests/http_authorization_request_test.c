@@ -240,8 +240,7 @@ static int run_runtime_error_log_case(const char *work) {
     authorization_response_state response;
     msconnector_error error;
     const char *const known_sources[] = {
-        "runtime", "http_authorization_service", "response_companion_transport",
-        "traefik_provenance"
+        "runtime", "http_authorization_service", "response_companion_transport"
     };
 
     memset(&service, 0, sizeof(service));

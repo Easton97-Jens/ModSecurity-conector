@@ -47,7 +47,6 @@ test -f "$CONNECTOR_ROOT/Makefile"
 ```
 
 
-
 ## 5. Prepare libmodsecurity v3
 
 Install libmodsecurity v3 first:

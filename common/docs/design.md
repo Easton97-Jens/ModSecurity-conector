@@ -15,7 +15,7 @@ production-readiness, or capability-promotion claim.
 
 The [shared transaction and phase contract](transaction-phase-contract.md)
 is the Common authority for source-derived P1--P4 meaning, bounded state,
-decision policy, and all ten logical connector identities.
+decision policy, and the retained logical connector profiles.
 
 ## Host-neutral Common contract
 
@@ -52,22 +52,11 @@ source contract, build, or documentation check is not runtime evidence.
 | --- | --- | --- |
 | Apache | `native-httpd-module` | No selected compatibility route |
 | NGINX | `native-nginx-http-module` | No selected compatibility route |
-| HAProxy | `native-htx-filter` | `spoe-spop-agent` is `compatibility_only` |
-| lighttpd | `patched-native-lighttpd` | canonical Stock logical route is `stock-lighttpd-sidecar`; native `stock-lighttpd` is an explicit P1/P3 `compatibility_only` translation |
+| HAProxy | `native-htx-filter` | No selected compatibility route |
+| lighttpd | `patched-native-lighttpd` | No selected compatibility route |
 
-`compatibility_only` is a promotion/evidence designation, not an exemption from
-the shared transaction contract. Where an enabled compatibility route can
-carry traffic, it uses its listed contract profile: raw SPOP carries direct
-P1/P2 and requires the native-HTX response companion for P3/P4; `ext_authz` is `compatibility_only`
-and requires its response companion for P3/P4;
-`forwardAuth` is `compatibility_only` and requires its response companion for
-P3/P4. The selected Stock lighttpd route is the traffic-owning
-`stock-lighttpd-sidecar`: a private literal-loopback HTTP/1.1 sidecar owns one
-bounded exchange and maps P1--P4 directly. The unchanged native Stock module
-route remains an explicit P1/P3-only compatibility translation, never a silent
-fallback. Because one sidecar worker owns the complete exchange, it needs no
-cross-process correlation or TTL registry; the separate Patched route remains
-its own logical solution.
+Shared companion and decoder APIs remain component contracts. They do not
+admit another product route or replace host evidence.
 The selected product route remains the only route with the separate
 runtime-evidence claim.
 
