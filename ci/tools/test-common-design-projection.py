@@ -200,6 +200,21 @@ class CommonDesignProjectionTests(unittest.TestCase):
             {name: document() for name in TOOL.DESIGN_PATHS},
         )
 
+    def test_repository_path_with_spaces_is_working_directory_data(self) -> None:
+        child = self.root / "clone - literal options"
+        subprocess.run(
+            ["git", "clone", "--quiet", "--no-hardlinks", "--", str(self.root), str(child)],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        TOOL.project_common_routes(child, self.sha)
+        self.assertEqual(
+            {name: (child / name).read_bytes() for name in TOOL.DESIGN_PATHS},
+            {name: document(legacy=False) for name in TOOL.DESIGN_PATHS},
+        )
+        self.assertEqual(self.contents(), {p: document() for p in TOOL.DESIGN_PATHS})
+
     def test_size_bound_is_enforced(self) -> None:
         with self.assertRaises(ValueError):
             TOOL.project_route_rows(b"x" * (TOOL.DESIGN_LIMIT + 1))

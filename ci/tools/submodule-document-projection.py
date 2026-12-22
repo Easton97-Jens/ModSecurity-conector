@@ -347,16 +347,20 @@ def project_route_rows(data: bytes) -> bytes:
 
 
 def _parent_design_blob(repo_root: Path, parent_sha: str, relative: str) -> bytes:
+    if SHA1.fullmatch(parent_sha) is None or relative not in DESIGN_PATHS:
+        raise ValueError("unregistered Parent design reference")
     reference = parent_sha + ":" + relative
-    command = ["git", "-C", os.fspath(repo_root)]
-    metadata = subprocess.check_output([*command, "ls-tree", parent_sha, "--", relative],
-                                       stderr=subprocess.DEVNULL).decode("ascii").split()
+    metadata = subprocess.check_output(
+        ["git", "ls-tree", parent_sha, "--", relative], cwd=repo_root,
+        stderr=subprocess.DEVNULL).decode("ascii").split()
     require(len(metadata) == 4 and metadata[0:2] == ["100644", "blob"]
             and metadata[3] == relative, "invalid committed design document mode")
-    size = subprocess.check_output([*command, "cat-file", "-s", reference],
-                                   stderr=subprocess.DEVNULL).strip()
+    size = subprocess.check_output(
+        ["git", "cat-file", "-s", reference], cwd=repo_root,
+        stderr=subprocess.DEVNULL).strip()
     require(size.isdigit() and int(size) <= DESIGN_LIMIT, "design document size limit exceeded")
-    return subprocess.check_output([*command, "show", reference], stderr=subprocess.DEVNULL)
+    return subprocess.check_output(
+        ["git", "show", reference], cwd=repo_root, stderr=subprocess.DEVNULL)
 
 
 def project_common_routes(repo_root: Path, parent_sha: str) -> None:
@@ -364,7 +368,7 @@ def project_common_routes(repo_root: Path, parent_sha: str) -> None:
     target = open_directory(repo_root)
     try:
         actual_root = subprocess.check_output(
-            ["git", "-C", os.fspath(repo_root), "rev-parse", "--show-toplevel"],
+            ["git", "rev-parse", "--show-toplevel"], cwd=repo_root,
             stderr=subprocess.DEVNULL).decode("utf-8").rstrip("\n")
         require(actual_root == os.fspath(repo_root), "Parent root must be the exact repository root")
         current = {relative: read_file(target, relative, DESIGN_LIMIT) for relative in DESIGN_PATHS}
