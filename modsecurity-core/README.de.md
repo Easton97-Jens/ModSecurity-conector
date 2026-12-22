@@ -32,10 +32,10 @@ Vorzeitiges `finish()` scheitert mit400. `abort(error)` erhält die Lesefehler-
 Zuordnung (Timeout408, sonst400); Drop einer unfertigen Sitzung räumt ihre native
 Transaktion auf, ohne einen HTTP-Reply zu bestätigen. Fehler beim privaten
 Abschluss widerruft die unveröffentlichte Lease. Bestehende `authorize_stream`
-und `authorize_buffered` delegieren an denselben Pfad. Der aktuelle TCP-Adapter
-treibt ihn weiterhin synchron; verschachtelte native Sitzungen erzeugen keinen
-Netzwerk-Scheduler oder zusätzlichen CPU-Worker. Nativen Zustand auf seinem
-Besitzer halten und Transportqueues/Fristen begrenzen.
+und `authorize_buffered` delegieren an denselben Pfad. Synchroner TCP-Adapter und
+unten beschriebener asynchroner Adapter nutzen ihn. Nativen Zustand auf seinem
+Besitzer halten und Transportqueues/Fristen begrenzen; verschachteltes I/O erzeugt
+keinen zusätzlichen CPU-Worker.
 
 ## Besitz der Autorisierungsausgabe
 
@@ -71,6 +71,33 @@ Keine ungeprüften Send-/Sync-Zusagen kommen hinzu. Diese Bestätigung betrifft
 die private Autorisierungsantwort; spätere Upstream-/Endclient-Zustellung ist
 ein eigener Nachweis.
 
+## Asynchrones Besitzer-I/O
+
+`runtime::async_io::AsyncStream` liefert executorunabhängiges Lesen/Schreiben mit
+absoluten monotonen Fristen. `AsyncFrameStream` ergänzt tatsächliche Kernel-UID/GID.
+Keiner verlangt Send von einer nativen Future oder ergänzt eine Abhängigkeit.
+Adapter müssen während I/O-Warten abgeben und nur vollständige Writes bestätigen.
+
+HTTP-`tcp::Connection::into_async` konvertiert den ursprünglich geprüften Socket,
+ohne Annahmefrist zu erneuern oder Kernel-Endpunkte zu ersetzen.
+`AcceptedConnection::serve_async` hält Annahme bis nach I/O/nativem Cleanup.
+Die Future borgt ihren eigenen, bei Drop gelöschten Head über Body-Awaits, nutzt dieselben
+Parser/Mapper/Authorization-Pipeline, gibt zwischen Stücken ab und hält ihren
+Schreibbeleg bis zum vollständigen HTTP-Reply. Drop/Cancel räumt diesen Zustand auf.
+
+MRC1-`Connection::new_async` prüft dieselben ausdrücklichen Peers/Limits. Das
+verbrauchende `serve_next_async(self)` liefert die Verbindung nach vollständigem
+Frame/Result zurück. Cancel der Future droppt Verbindung, gelöschtes Teilframe
+und ursprüngliche native Lease. Teilweise verbrauchte Eingabe kann nicht erneut
+verwendet werden. Synchrone/asynchrone Pfade teilen Frameprüfung, native Folge
+und Resultkodierung; Wire-v3 bleibt gleich. Die
+[Traefik-Anleitung](../modsecurity-connectors/traefik/README.de.md) beschreibt echte
+Tokio-Adapter, begrenzten lokalen Controller und CLI.
+
+`profile_registry` portiert zehn exakte Setup-Identitäten und die getrennte Stock-
+lighttpd-Übersetzungsroute. Unbekannte/gemischte Routen haben keinen Fallback.
+Das sind Routenverträge, keine zehn qualifizierten Hostimplementierungen.
+
 ## Validierung und offene Arbeit
 
 Der native Integrationstest übergibt nur kodierte Daten und einen echten TCP-
@@ -89,8 +116,10 @@ fortsetzt, und prüft vier Cleanup-Receipts mit besitzerkontrollierter Fixture-
 Provenienz. Event-Hashlinks gehören zum gemeinsamen Ziel; Sequenzzähler gehören
 jeweils einer Transaktion.
 
-Body-Reader und TCP-Dienst-API arbeiten derzeit synchron. Inkrementelle Sitzungs-
-und Ausgabe-APIs allein implementieren keinen Controller, keine CLI, keinen
-Netzwerk-Scheduler und keinen Mehrkern-Workerpool. Dies bleibt erforderliche E4-Arbeit
-neben voller Profil-/Host-/Paritäts-/Protokoll-/Fehler-/Fuzz-/Mutations-/Lastabnahme.
-Siehe [Übergabe](../docs/AI-HANDOFF.de.md).
+Weitere Tests prüfen exakt fragmentierte Fristen, synchrone/asynchrone MRC1-
+Resultparität, Wiederverwendung und Cancel während Teil-CLAIM/Result/Folgeframe.
+Ein echter SDK-Test pausiert HTTP-/MRC1-Eingabe, während ein anderer Request
+eigenes P1-P5/Safe-P4 auf demselben Besitzer abschließt. Framework führt separat
+die echte Produkt-CLI mit erhaltenem Go-Peer, Annahme-Timeout und Signal-Cleanup aus.
+Vollständige Mehrkern-/Prozess-Worker, Reload, Host-/Paritäts-/Protokoll-/Fehler-/
+Fuzz-/Mutations-/Lastabnahme bleiben Pflicht. Siehe [Übergabe](../docs/AI-HANDOFF.de.md).

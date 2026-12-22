@@ -342,3 +342,57 @@ Go proof404. Current body increment still needs its separate normal delivery/CI.
 The TCP adapter remains synchronous; these APIs do not yet implement the required
 async HTTP/MRC1 controller/CLI, bounded network scheduling or multicore workers.
 Full original migration/host/parity/fault/fuzz/mutation/load acceptance stays open.
+
+
+**E4 asynchronous HTTP/MRC1 product service**
+
+Executor-neutral AsyncStream/AsyncFrameStream preserve absolute deadlines and
+kernel peer identity without Send bounds or new dependencies. HTTP converts the
+original checked socket while retaining acceptance time/endpoints/admission;
+its wiped head/body session/write receipt remain on the native owner across
+awaits, with explicit chunk yields. MRC1v3 uses consuming serve_next_async futures
+that own the connection/lease through partial input/output. Drop cannot leave a
+reusable partly read stream. Sync/async paths share native processing/encoding.
+Core also ports the ten exact setup profiles and separate stock translation;
+these declarations do not qualify ten host implementations.
+
+Traefik adds real Tokio sockets, bounded scoped local future pools and the actual
+traefik_forwardauth_service executable. Config/check/serve/listen/max-request/
+max-connection/timeout commands, optional private MTP1, private MRC1, expiry and
+quota/signal drain are wired to the original Runtime. Classic observer Strict
+postcommit capability remains zero, as in the retained route. Six final service
+ELFs now require the explicit native SDK. MRC1 binds eagerly before readiness;
+retained lazy startup parity remains open. One native CPU owner is not multicore,
+and native callbacks retain non-preemptive budgets. Middleware/WASM and existing
+C/Go build/reference entrypoints are not retired.
+
+420 Core539 passed before canonical-profile tests;421 Core strict Clippy and422
+two actual Tokio socket/deadline cases passed.423 actual SDK+TCP/UDS passes slow
+HTTP/partial-MRC1 beside another original native P1-P5/Safe-P4 lifecycle.425
+changed-package strict Clippy/426 Traefik tests/427 actual binary build passed.
+432 Stable and437 actualMSRV product CLI/unchanged Go peer passed4HTTP/2MRC1/
+13frame-results/16Commonevents/4normalP5 with live executable/SDK maps, source/
+projection/lock/artifact identities and full process/endpoint teardown. Each also
+passes separate one-slot/one-quota408/queued-peer refusal and real MTP1/MRC1 claim
+followed by quota-overriding SIGTERM: one original native local connector error/
+cleanup with4 Common hashes, no invented client/upstream cancellation. Outer Go
+writer remains httptest; these are service/component receipts, not Traefik-host
+or physical late-action qualification.433 ten Framework rejection guards pass;
+forced-events JSON is explicitly synthetic validator input.435 old mode passes.
+
+430 exposed quota grace expiring before its own read-timeout408 could be written.
+Quota draining now covers two existing HTTP budgets plus configured companion
+TTL, while each absolute read/write deadline stays fixed; signal grace remains
+shorter and overrides quota drain.431 failed a fixture's MRC1v1 header, corrected
+to the checked-in strictv3.419 had two known sandbox chown fixture failures;
+420 host-context pass follows. Failed receipts remain retained.
+
+436 complete Stable gate passes640engine+2compile-fail docs+18mocks,all-target/
+six loaders/fmt/docs/strictClippy/negative backends.434 actualMSRV complete
+Framework gate passes640unique+2docs (no failures/ignored/filtered cases), receipt
+rust-test-sjzpnwoy.439 strict changed-package all-target MSRVClippy passes.438
+current-wire native socket test passes after deriving its valid partial header
+from protocol constants; corresponding actualMSRV440 also passes.
+Parent/Framework docs, generated availability and exact-head delivery/CI follow.
+Full multicore/process/reload, startup/config/C differential, every host/protocol/
+fault/fuzz/mutation/load/resource and no-owned-C/Go acceptance remain unfinished.

@@ -10,6 +10,7 @@
 //! present. Controller/CLI, worker scheduling and service/host adoption remain
 //! migration work.
 
+pub mod async_io;
 pub mod connector_runtime;
 pub mod http_authorization_service;
 pub mod private_unix;

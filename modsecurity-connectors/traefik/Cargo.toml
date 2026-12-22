@@ -15,6 +15,11 @@ name = "traefik_engine_service"
 path = "src/bin/traefik_engine_service.rs"
 required-features = ["native-engine"]
 
+[[bin]]
+name = "traefik_forwardauth_service"
+path = "src/bin/traefik_forwardauth_service.rs"
+required-features = ["native-engine"]
+
 [features]
 default = ["native-engine"]
 native-engine = ["dep:modsecurity-core", "dep:modsecurity-connector-native-engine", "dep:tokio", "dep:subtle"]

@@ -26,7 +26,7 @@ if [ -n "$sdk_dir" ]; then
     expected_library=$(realpath -e -- "$sdk_dir/libmodsecurity.so.3") || fail 'selected SDK library is missing'
 fi
 
-for name in engvoyext_proc envoy-ext-authz haproxy_spop_request lighttpd_stock_sidecar traefik_engine_service; do
+for name in engvoyext_proc envoy-ext-authz haproxy_spop_request lighttpd_stock_sidecar traefik_engine_service traefik_forwardauth_service; do
     artifact="$artifact_root/$name"
     [ -f "$artifact" ] || fail "final service artifact is missing: $name"
     dynamic=$(LC_ALL=C readelf -d -- "$artifact") || fail "cannot inspect final artifact: $name"

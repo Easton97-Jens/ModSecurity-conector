@@ -30,6 +30,7 @@ use zeroize::Zeroizing;
 
 const SOURCE: &str = "response_companion_transport";
 
+mod asynchronous;
 mod listener;
 pub use listener::{AcceptedConnection, Listener};
 
@@ -73,9 +74,14 @@ struct State {
     latest: OwnedDecision,
 }
 
+struct PreparedResult {
+    operation: Result<(), Error>,
+    payload: Zeroizing<Vec<u8>>,
+}
+
 /// A peer-verified connection; successful RELEASE/CANCEL permits another CLAIM.
 /// Any framing, I/O or operation failure closes it and releases its live lease.
-pub struct Connection<'s, 'r, O: RuntimeOps, S: FrameStream> {
+pub struct Connection<'s, 'r, O: RuntimeOps, S> {
     registry: &'s CompanionRegistry<'r, O>,
     session: Option<CompanionSession<'s, 'r, O>>,
     stream: Option<S>,
@@ -83,7 +89,7 @@ pub struct Connection<'s, 'r, O: RuntimeOps, S: FrameStream> {
     state: State,
 }
 
-impl<'s, 'r, O: RuntimeOps, S: FrameStream> Connection<'s, 'r, O, S> {
+impl<'s, 'r, O: RuntimeOps, S> Connection<'s, 'r, O, S> {
     /// Adopt a transport whose peer identity matches the configured UID/GID.
     /// Custom FrameStream implementations are responsible for authentic peer
     /// identity and deadline semantics; UnixStream reads them from the kernel.
@@ -94,9 +100,21 @@ impl<'s, 'r, O: RuntimeOps, S: FrameStream> Connection<'s, 'r, O, S> {
         registry: &'s CompanionRegistry<'r, O>,
         stream: S,
         config: Config,
+    ) -> Result<Self, Error>
+    where
+        S: FrameStream,
+    {
+        Self::with_peer(registry, stream, config, FrameStream::peer_identity)
+    }
+
+    fn with_peer(
+        registry: &'s CompanionRegistry<'r, O>,
+        stream: S,
+        config: Config,
+        peer: impl FnOnce(&S) -> Option<(u32, u32)>,
     ) -> Result<Self, Error> {
         config.validate()?;
-        if stream.peer_identity() != Some(config.expected_peer) {
+        if peer(&stream) != Some(config.expected_peer) {
             return Err(error(
                 ErrorCode::Protocol,
                 "MRC1 observer peer identity is not trusted",
@@ -123,7 +141,10 @@ impl<'s, 'r, O: RuntimeOps, S: FrameStream> Connection<'s, 'r, O, S> {
     /// # Errors
     /// Peer close, timeout, malformed/oversized frame, invalid phase, backend
     /// or event failure. Every error permanently closes this connection.
-    pub fn serve_next(&mut self) -> Result<(), Error> {
+    pub fn serve_next(&mut self) -> Result<(), Error>
+    where
+        S: FrameStream,
+    {
         let frame = self.receive_frame();
         let (opcode, payload) = match frame {
             Ok(frame) => frame,
@@ -132,32 +153,21 @@ impl<'s, 'r, O: RuntimeOps, S: FrameStream> Connection<'s, 'r, O, S> {
                 return Err(error);
             }
         };
-        let operation = self.process(opcode, &payload);
-        if let Err(ref failure) = operation {
-            self.fail_session(error_class(failure.code));
-        }
-        let include_decision = matches!(
-            opcode,
-            OPCODE_RESPONSE_BODY | OPCODE_COMMIT | OPCODE_OUTCOME
-        ) || (operation.is_ok()
-            && matches!(
-                opcode,
-                OPCODE_CLAIM | OPCODE_RESPONSE_HEADERS | OPCODE_RESPONSE_EOS
-            ));
-        let reply = encode_result(
-            opcode,
-            operation.as_ref().err(),
-            include_decision.then(|| self.state.latest.view()),
-        );
-        let sent = reply.and_then(|payload| self.send_result(&payload));
-        if let Err(failure) = sent {
+        let reply = match self.prepare_result(opcode, &payload) {
+            Ok(reply) => reply,
+            Err(failure) => {
+                self.close_with(error_class(failure.code));
+                return Err(failure);
+            }
+        };
+        if let Err(failure) = self.send_result(&reply.payload) {
             self.close_with(error_class(failure.code));
             return Err(failure);
         }
-        if operation.is_err() {
+        if reply.operation.is_err() {
             self.stream.take();
         }
-        operation
+        reply.operation
     }
 
     /// Stop the connection, retaining a typed local failure rather than
@@ -177,7 +187,10 @@ impl<'s, 'r, O: RuntimeOps, S: FrameStream> Connection<'s, 'r, O, S> {
         self.stream.take();
     }
 
-    fn receive_frame(&mut self) -> Result<(u8, Zeroizing<Vec<u8>>), Error> {
+    fn receive_frame(&mut self) -> Result<(u8, Zeroizing<Vec<u8>>), Error>
+    where
+        S: FrameStream,
+    {
         let end = deadline(self.config.io_timeout_ms)?;
         let stream = self
             .stream
@@ -185,36 +198,45 @@ impl<'s, 'r, O: RuntimeOps, S: FrameStream> Connection<'s, 'r, O, S> {
             .ok_or_else(|| error(ErrorCode::Io, "MRC1 connection is closed"))?;
         let mut header = [0u8; FRAME_HEADER_SIZE];
         io_result(stream.receive_exact(&mut header, end))?;
-        if &header[..4] != MAGIC || header[4] != PROTOCOL_VERSION || header[6..8] != [0, 0] {
-            return Err(error(ErrorCode::Protocol, "MRC1 frame header is invalid"));
-        }
-        let opcode = header[5];
-        let size =
-            u32::from_be_bytes(header[8..12].try_into().expect("four header bytes")) as usize;
-        if size > max_payload_for_opcode(opcode) {
-            return Err(error(
-                ErrorCode::Protocol,
-                "MRC1 frame exceeds its payload limit",
-            ));
-        }
+        let (opcode, size) = frame_payload(&header)?;
         let mut payload = Zeroizing::new(vec![0; size]);
         io_result(stream.receive_exact(&mut payload, end))?;
         Ok((opcode, payload))
     }
 
-    fn send_result(&mut self, payload: &[u8]) -> Result<(), Error> {
+    fn send_result(&mut self, payload: &[u8]) -> Result<(), Error>
+    where
+        S: FrameStream,
+    {
         let end = deadline(self.config.io_timeout_ms)?;
         let stream = self
             .stream
             .as_mut()
             .ok_or_else(|| error(ErrorCode::Io, "MRC1 connection is closed"))?;
-        let mut header = [0; FRAME_HEADER_SIZE];
-        header[..4].copy_from_slice(MAGIC);
-        header[4] = PROTOCOL_VERSION;
-        header[5] = OPCODE_RESULT;
-        header[8..12].copy_from_slice(&(payload.len() as u32).to_be_bytes());
+        let header = result_header(payload.len());
         io_result(stream.send_all(&header, end))?;
         io_result(stream.send_all(payload, end))
+    }
+
+    fn prepare_result(&mut self, opcode: u8, payload: &[u8]) -> Result<PreparedResult, Error> {
+        let operation = self.process(opcode, payload);
+        if let Err(ref failure) = operation {
+            self.fail_session(error_class(failure.code));
+        }
+        let include_decision = matches!(
+            opcode,
+            OPCODE_RESPONSE_BODY | OPCODE_COMMIT | OPCODE_OUTCOME
+        ) || (operation.is_ok()
+            && matches!(
+                opcode,
+                OPCODE_CLAIM | OPCODE_RESPONSE_HEADERS | OPCODE_RESPONSE_EOS
+            ));
+        let payload = encode_result(
+            opcode,
+            operation.as_ref().err(),
+            include_decision.then(|| self.state.latest.view()),
+        )?;
+        Ok(PreparedResult { operation, payload })
     }
 
     fn active(&mut self) -> Result<&mut CompanionSession<'s, 'r, O>, Error> {
@@ -410,10 +432,34 @@ impl<'s, 'r, O: RuntimeOps, S: FrameStream> Connection<'s, 'r, O, S> {
     }
 }
 
-impl<O: RuntimeOps, S: FrameStream> Drop for Connection<'_, '_, O, S> {
+impl<O: RuntimeOps, S> Drop for Connection<'_, '_, O, S> {
     fn drop(&mut self) {
         self.close();
     }
+}
+
+fn frame_payload(header: &[u8; FRAME_HEADER_SIZE]) -> Result<(u8, usize), Error> {
+    if &header[..4] != MAGIC || header[4] != PROTOCOL_VERSION || header[6..8] != [0, 0] {
+        return Err(error(ErrorCode::Protocol, "MRC1 frame header is invalid"));
+    }
+    let opcode = header[5];
+    let size = u32::from_be_bytes(header[8..12].try_into().expect("four header bytes")) as usize;
+    if size > max_payload_for_opcode(opcode) {
+        return Err(error(
+            ErrorCode::Protocol,
+            "MRC1 frame exceeds its payload limit",
+        ));
+    }
+    Ok((opcode, size))
+}
+
+fn result_header(size: usize) -> [u8; FRAME_HEADER_SIZE] {
+    let mut header = [0; FRAME_HEADER_SIZE];
+    header[..4].copy_from_slice(MAGIC);
+    header[4] = PROTOCOL_VERSION;
+    header[5] = OPCODE_RESULT;
+    header[8..12].copy_from_slice(&(size as u32).to_be_bytes());
+    header
 }
 
 fn validate_decision(decision: &Decision<'_>) -> Result<(), Error> {

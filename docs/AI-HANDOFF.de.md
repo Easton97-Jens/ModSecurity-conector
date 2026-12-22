@@ -51,10 +51,11 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
   sind implementiert. Traefik-MTP1 liefert ein echtes besitzergetriebenes privates
   TrustedBinding mit128 Sitzungen,1s I/O,5s TTL, Peer-Prüfung und ausschließlich
   abfragegesteuerter Bestätigung des Original-Handles. Echte Go-Peer-Interoperabilität
-  über Framework814fd954 bestand auf Stable/echtem MSRV. E4-Controller/CLI, begrenzte
-  Worker, direkte erhaltene C-Interoperabilität und vollständige Dienstübernahme/
-  Fehler-/Differentialabnahme bleiben offen.
-  Fünf Service-ELFs sind kein All-Host-PASS; Traefik-Go bleibt vorhanden.
+  über Framework814fd954 bestand auf Stable/echtem MSRV. Dieses Inkrement ergänzt
+  echten begrenzten asynchronen Ein-Besitzer-Controller/CLI und Drei-Prozess-
+  Service-/Lifecycle-Receipts. Vollständige Startup-/Config-/C-Parität, Host-
+  Übernahme, CPU-Worker und Fehler-/Differentialabnahme bleiben offen.
+  Sechs Service-ELFs sind kein All-Host-PASS; Traefik-Go bleibt vorhanden.
 - NativeOps verbietet unsafe, LoadedEngine hat keine ungeprüften Send-/Sync-
   Zusagen. Compile-fail-Doctests erhalten Threadbindung. Rc/Weak teilt nur auf
   dem Besitzerthread mit getrennten Regelsätzen; Engine-Cleanup endet vor der
@@ -97,10 +98,10 @@ nötig; Veröffentlichung erteilt keine Merge-Befugnis.
 
 | Prüfung | Ergebnis und Grenze |
 | --- | --- |
-| Stable make test-rust mit strengem Clippy | Exit0 (412):624 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, fünf Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
-| MSRV1.90 Framework make rust-test | Exit0 (413):624 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. |
+| Stable make test-rust mit strengem Clippy | Exit0 (436):640 Engine-Tests, zwei Compile-fail-Doctests,18 Mock-Tests, sechs Loader, Build/Fmt/Docs/Clippy und negative Backend-Auswahl. |
+| MSRV1.90 Framework make rust-test | Exit0 (434):640 eindeutige Tests und zwei Doctests; alle neun Doctest-Pakete gelistet/ausgeführt. |
 | MSRV-All-Target-Clippy | Kompletter Workspace bestanden (315).264 war im schreibgeschützten externen Target blockiert. |
-| Native Runtime | Vierzehn echte Tests (412), einschließlich vorbereiteter Fragmente, Shared-/Weak-Besitz, P1–P5/Safe, echter I/O-Thread-Schreibbestätigung und verschachteltem Request-Body-/P3-P4-Besitz. |
+| Native Runtime | Vierzehn echte Tests (436), einschließlich vorbereiteter Fragmente, Shared-/Weak-Besitz, P1–P5/Safe, echter I/O-Thread-Schreibbestätigung und verschachteltem Request-Body-/P3-P4-Besitz. |
 | Vorbereiteter Scope-Besitz |14 Core-Lebenszyklusfälle (285) und zwölf echte Runtime-Fälle (289) bestanden: entfernte Regelquelle, Event-Dateirotation, Parent-zuerst-Merge, gemeinsame Hash-Vorgänger und Freigabe des letzten Besitzers. |
 | MTP1-Komponente |341 besteht21 Traefik-Tests, darunter acht echte private Socket-/Runtime-Fälle. Finales Stable342/echtes MSRV343 und strenges MSRV-Clippy der geänderten Pakete346 bestanden. Keine ForwardAuth-Host-Abnahme. |
 | Echter Go-/Rust-MTP1-Peer | Veröffentlichtes Paar Parent6014/Framework814 bestand389/390 Stable/echtes MSRV:4 Autorisierungen,2 MRC1-Sitzungen,16 Common-Ereignisse,4 normale Cleanups, echte Regeln/Safe-Body13, keine Leases/Endpunkte/Peers/Projektion.49 Framework-Guards375 und Fixture-Clippy379/380 bestanden. Äußerer Writer ist httptest; volle Traefik-Host-Abnahme bleibt offen. |
@@ -144,8 +145,8 @@ Apache-Scope ist veröffentlicht, Exact-Head-CI grün; veröffentlichte Host-
 Receipts322/323 bestanden. MTP1-Code6014 und Framework-Interoperabilität814 sind
 veröffentlicht. Ausgabeinkrement b6ff8929 hat grüne Exact-Head-CI51155825620 und
 veröffentlichten Peer-Paarnachweis404. Die inkrementelle Body-API ist in diesem
-Inkrement implementiert; als Nächstes echten E4-Controller/CLI, begrenzte Worker
-und vollständige Dienstübernahme umsetzen.
+Inkrement implementiert; folgendes Update ergänzt echten asynchronen Controller/
+CLI. Als Nächstes Startup-/Config-Parität, Prozess-Worker und volle Host-Übernahme.
 Apaches offene MPM-/Filtermodus-/Lifecycle-/Konfigurationsparität fortsetzen.
 Alle übrigen Native-/External-Profile, E3/E4-Verwaltung und
 Dienstübernahme, begrenzte Mehrkernarchitektur, restliches Framework-C/Go,
@@ -164,7 +165,7 @@ Abhängigkeiten, ungeprüften Send-/Sync-Zusagen, Wire-/Profiländerungen.395 ec
 Native-Test besteht Aufgabe/Fehler/bestätigtes TCP-I/O und Observer-Besitz.
 396 Stable-Gesamtprüfung PASS617Engine+2Doctests+18Mocks,397 echtes MSRV PASS617+2,
 398 strenges MSRV-Clippy geänderter Pakete PASS,399 echter Go-Peer PASS4/2/16/4.
-Dies ist eine Ausgabebesitz-API; Body-Lesen/TCP-Dienst bleiben synchron. Das folgende
+Am Ausgabecheckpoint blieben Body-Lesen/TCP-Dienst noch synchron. Das folgende
 Inkrement ergänzt Body-Sitzungen; realer begrenzter asynchroner Controller/CLI/
 Worker-Übernahme bleibt Pflicht. Siehe gepaarte Core-Crate-Anleitung. Gesamtziel bleibt offen.
 
@@ -187,6 +188,62 @@ Fixtures folgen nun aktuellen Verträgen; Fehler bleiben dokumentiert.412 volle
 Stable-Prüfung PASS624Engine+2Docs+18Mocks;413 echtes MSRV PASS624+2Docs, Receipt
 rust-test-7u7fdzgc;414 strenges MSRV-Clippy geänderter Pakete PASS;415 echter Go-
 Peer PASS4HTTP/2MRC1/16Events/4normale Cleanups mit allen Identitäts-/Artefakt-/
-SDK-Prüfungen. TCP-I/O treibt die Sitzung weiterhin synchron. Als Nächstes
-begrenzte Netzwerkplanung, realer HTTP/MRC1-Controller/CLI, Shutdown und Mehrkern-
-Besitz. Vollständiger ursprünglicher Auftrag bleibt offen.
+SDK-Prüfungen. Am Eingabecheckpoint blieb TCP-I/O synchron. Folgendes Update
+ergänzt begrenzte asynchrone Netzwerkplanung/Controller/CLI/Shutdown; Mehrkern
+bleibt offen. Vollständiger ursprünglicher Auftrag bleibt offen.
+
+
+**E4 asynchroner HTTP/MRC1-Produktdienst**
+
+Executorunabhängige AsyncStream/AsyncFrameStream erhalten absolute Fristen und
+Kernel-Peer-Identität ohne Send-Forderung oder neue Abhängigkeit. HTTP konvertiert
+ursprünglichen geprüften Socket mit Annahmezeit/Endpunkten/Annahmeslot; Head mit
+Löschung bei Drop, Body-Sitzung und Schreibbeleg bleiben über Awaits auf nativem
+Besitzer, mit expliziter Stückabgabe. MRC1v3 nutzt verbrauchende serve_next_async-
+Futures, die Verbindung/Lease über Teileingabe/-ausgabe besitzen. Drop hinterlässt
+keinen wiederverwendbaren teilweise gelesenen Stream. Synchrone/asynchrone Pfade
+teilen native Verarbeitung/Kodierung. Core portiert auch zehn exakte Setup-
+Profile plus Stock-Übersetzung; Deklarationen qualifizieren keine zehn Hosts.
+
+Traefik ergänzt echte Tokio-Sockets, begrenzte lokale Future-Pools und echtes
+Programm traefik_forwardauth_service. Config/Check/Serve/Listen/Max-Requests/
+Max-Connections/Timeout, optionales privates MTP1, privates MRC1, Ablauf und
+Kontingent-/Signaldrain sind an Original-Runtime angebunden. Strict-Postcommit-
+Fähigkeit des klassischen Observers bleibt null wie in erhaltener Route. Sechs
+finale Service-ELFs verlangen jetzt explizites natives SDK. MRC1 bindet vor
+Bereitschaft; Parität zum erhaltenen verzögerten Start bleibt offen. Ein nativer
+CPU-Besitzer ist kein Mehrkern; Callbacks behalten nicht präemptive Budgets.
+Middleware/WASM und bestehende C-/Go-Build-/Referenzeinstiege bleiben erhalten.
+
+420 Core539 bestand vor kanonischen Profiltests;421 strenges Core-Clippy und422
+zwei echte Tokio-Socket-/Fristfälle bestanden.423 SDK+TCP/UDS besteht langsames
+HTTP/Teil-MRC1 neben ursprünglichem nativem P1-P5/Safe-P4 eines anderen Requests.
+425 strenges Clippy geänderter Pakete/426 Traefik-Tests/427 echter Binärbuild
+bestanden.432 Stable und437 echtes MSRV-Produktprogramm/unveränderter Go-Peer
+bestanden4HTTP/2MRC1/13Frame-Results/16Commonevents/4normaleP5 mit Live-Programm-/
+SDK-Mappings, Quellen-/Projektions-/Lock-/Artefaktidentität und vollem Prozess-/
+Endpunktabbau. Jeweils bestanden getrennte Ein-Slot-/Ein-Kontingent408/Wartepeer-
+Ablehnung und echter MTP1/MRC1-Claim mit kontingentübersteuerndem SIGTERM: genau
+ein ursprünglicher nativer lokaler Connectorfehler/Cleanup mit4 Common-Hashes,
+ohne erfundene Client-/Upstream-Trennung. Äußerer Go-Writer bleibt httptest;
+Service-/Komponentenreceipts belegen keinen Traefik-Host oder physische späte
+Aktion.433 zehn Framework-Abweisungs-Guards bestehen; Forced-Events-JSON ist
+ausdrücklich synthetische Validatoreingabe.435 alter Modus besteht.
+
+430 zeigte Kontingent-Grace-Ende vor Schreiben der eigenen408-Lesefristantwort.
+Kontingentdrain umfasst nun zwei bestehende HTTP-Budgets plus konfigurierte
+Companion-TTL; absolute Lese-/Schreibfristen bleiben gleich. Signal-Grace bleibt
+kürzer und übersteuert Kontingentdrain.431 scheiterte am MRC1v1-Fixtureheader,
+korrigiert auf vorhandenes striktesv3.419 hatte zwei bekannte Sandbox-chown-
+Fixturefehler;420 Hostkontext bestand danach. Fehlversuche bleiben erhalten.
+
+436 Stable-Gesamtprüfung besteht640Engine+2Compile-failDocs+18Mocks,All-Target/
+sechs Loader/Fmt/Docs/strengesClippy/negative Backends.434 echte MSRV-Framework-
+Gesamtprüfung besteht640eindeutige+2Docs (keine Fehler/ignorierten/gefilterten
+Fälle), Receipt rust-test-sjzpnwoy.439 strenges All-Target-MSRV-Clippy geänderter
+Pakete besteht.438 aktueller nativer Socket-Test besteht nach Ableitung des
+gültigen Teilheaders aus Protokollkonstanten; entsprechendes echtes MSRV440
+besteht ebenfalls. Parent-/Framework-Dokumentation, generierte Verfügbarkeit
+und Exact-Head-Lieferung/CI folgen. Volle Mehrkern-/Prozess-/Reload-, Startup-/
+Config-/C-Differential-, sämtliche Host-/Protokoll-/Fehler-/Fuzz-/Mutations-/Last-/
+Ressourcen- und Kein-eigenes-C/Go-Abnahme bleibt unerfüllt.

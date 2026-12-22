@@ -2,10 +2,10 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
-The crate contains the MSE1 engine service and the MTP1 private forwardAuth
-binding. The retained C/Go connector remains the parity reference. This package
-does not yet replace Traefik's middleware or supply the complete forwardAuth
-controller, CLI and bounded multicore scheduler.
+The crate contains the MSE1 engine service, private MTP1 binding and an actual
+asynchronous forwardAuth controller/CLI with one native owner. The retained C/Go
+connector remains the parity reference. Middleware replacement, multicore
+process workers and complete host/parity acceptance remain required.
 
 With `native-engine`, `provenance::Provenance` implements Core's `TrustedBinding`.
 Create the actual Runtime and CompanionRegistry, bind a distinct unused private
@@ -55,8 +55,56 @@ explicit SDK loader are checked through teardown; resolved packages match the
 Parent lock. See the [versioned Framework guide](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/814fd9549c065d2a14fa4e47fa30893343788cbf/connector_native_tests/README.md).
 
 The Go outer writer uses an httptest recorder. Actual Traefik-host/physical-client
-late actions, direct retained C interoperability, full forwardAuth controller/CLI,
-bounded worker scheduling and all-profile acceptance remain open. The small Go
+late actions, direct retained C interoperability, full controller parity,
+multicore worker scheduling and all-profile acceptance remain open. The small Go
 compatibility-test bridge is a retained reference and must retire at final full
 Rust acceptance. Parent gitlink/pins are unchanged; Framework integration uses
 the dedicated submodule-update workflow.
+
+## Asynchronous product service
+
+With the explicit SDK selected, build `cargo build -p
+modsecurity-connector-traefik --bin traefik_forwardauth_service --locked`.
+The executable keeps the existing operator commands:
+
+```sh
+"$CARGO_TARGET_DIR/debug/traefik_forwardauth_service" --check-config --config "$CONFIG"
+"$CARGO_TARGET_DIR/debug/traefik_forwardauth_service" --serve --config "$CONFIG" \
+  --listen 127.0.0.1:9192 --max-connections 8 --connection-timeout-ms 5000
+```
+
+Set `MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_SOCKET` to the MRC1 private path;
+its default is `/run/modsecurity/traefik-forwardauth-companion.sock`. Optional
+`MSCONNECTOR_TRAEFIK_PROVENANCE_SOCKET` enables the existing private MTP1 binding.
+Both endpoints require distinct unused paths and owned 0700 parents/protected
+ancestors. Parent directories must already exist. The controller checks/binds
+MRC1 before readiness; the retained handoff starts it lazily. This startup-contract
+difference remains a parity item. No C/reference build entrypoint is replaced.
+
+`--max-connections` accepts1..64 (default8); the HTTP read deadline starts at
+acceptance, including queue time. `--connection-timeout-ms` accepts1..600000
+(default5000), with a fresh bounded reply-write budget. `--max-requests` counts
+accepted sockets; zero/default is unlimited. At a finite quota, admission stops
+and bounded draining covers two HTTP budgets plus the configured companion TTL.
+SIGTERM/SIGINT instead applies the shorter connection-timeout grace, also during
+quota draining. Remaining local futures are dropped before registry/engine
+shutdown. Observer result writes and private reservations drain before normal exit.
+
+HTTP, MRC1v3, MTP1 and registry expiry run on one native owner with bounded scoped
+future pools. Actual Tokio waits yield; HTTP yields between chunks even when
+data is ready. Native handles never become Send/Sync. Native callbacks retain
+their existing non-preemptive budgets; signals cannot interrupt one. This is I/O
+concurrency, with no CPU/multicore worker claim. The classic retained observer
+route acknowledges late rules as log-only and refuses unsupported Strict mode.
+The separate MSE1 executable remains available.
+
+Framework's explicit `traefik-rust-forwardauth-service-peer` mode (`--service`)
+runs this actual executable with the unchanged Go peer. Live executable/SDK maps,
+four authorizations, two MRC1 sessions, thirteen frame/results, sixteen Common
+events and four normal native cleanups are required. Separate actual processes
+check one-slot/one-request admission with a408 timeout and SIGTERM after a real
+MTP1/MRC1 claim: the original native transaction records local connector failure
+and cleanup once, without inventing client/upstream disconnects. Stable/MSRV,
+fixed artifact/source/lock bindings and complete endpoint/process cleanup remain
+separate checks. Outer Go output is still httptest; true Traefik/WASM/physical
+late-action, full protocol/fault/fuzz/mutation/load and multicore acceptance remain open.

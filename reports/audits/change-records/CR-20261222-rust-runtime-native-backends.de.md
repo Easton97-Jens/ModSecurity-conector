@@ -357,3 +357,59 @@ Go-Paarnachweis404. Body-Inkrement benötigt eigene reguläre Lieferung/CI.
 TCP-Adapter bleibt synchron; diese APIs implementieren noch keinen erforderlichen
 asynchronen HTTP/MRC1-Controller/CLI, begrenzte Netzwerkplanung oder Mehrkern-
 Worker. Gesamtmigration/Host-/Paritäts-/Fehler-/Fuzz-/Mutations-/Lastabnahme offen.
+
+
+**E4 asynchroner HTTP/MRC1-Produktdienst**
+
+Executorunabhängige AsyncStream/AsyncFrameStream erhalten absolute Fristen und
+Kernel-Peer-Identität ohne Send-Forderung oder neue Abhängigkeit. HTTP konvertiert
+ursprünglichen geprüften Socket mit Annahmezeit/Endpunkten/Annahmeslot; Head mit
+Löschung bei Drop, Body-Sitzung und Schreibbeleg bleiben über Awaits auf nativem
+Besitzer, mit expliziter Stückabgabe. MRC1v3 nutzt verbrauchende serve_next_async-
+Futures, die Verbindung/Lease über Teileingabe/-ausgabe besitzen. Drop hinterlässt
+keinen wiederverwendbaren teilweise gelesenen Stream. Synchrone/asynchrone Pfade
+teilen native Verarbeitung/Kodierung. Core portiert auch zehn exakte Setup-
+Profile plus Stock-Übersetzung; Deklarationen qualifizieren keine zehn Hosts.
+
+Traefik ergänzt echte Tokio-Sockets, begrenzte lokale Future-Pools und echtes
+Programm traefik_forwardauth_service. Config/Check/Serve/Listen/Max-Requests/
+Max-Connections/Timeout, optionales privates MTP1, privates MRC1, Ablauf und
+Kontingent-/Signaldrain sind an Original-Runtime angebunden. Strict-Postcommit-
+Fähigkeit des klassischen Observers bleibt null wie in erhaltener Route. Sechs
+finale Service-ELFs verlangen jetzt explizites natives SDK. MRC1 bindet vor
+Bereitschaft; Parität zum erhaltenen verzögerten Start bleibt offen. Ein nativer
+CPU-Besitzer ist kein Mehrkern; Callbacks behalten nicht präemptive Budgets.
+Middleware/WASM und bestehende C-/Go-Build-/Referenzeinstiege bleiben erhalten.
+
+420 Core539 bestand vor kanonischen Profiltests;421 strenges Core-Clippy und422
+zwei echte Tokio-Socket-/Fristfälle bestanden.423 SDK+TCP/UDS besteht langsames
+HTTP/Teil-MRC1 neben ursprünglichem nativem P1-P5/Safe-P4 eines anderen Requests.
+425 strenges Clippy geänderter Pakete/426 Traefik-Tests/427 echter Binärbuild
+bestanden.432 Stable und437 echtes MSRV-Produktprogramm/unveränderter Go-Peer
+bestanden4HTTP/2MRC1/13Frame-Results/16Commonevents/4normaleP5 mit Live-Programm-/
+SDK-Mappings, Quellen-/Projektions-/Lock-/Artefaktidentität und vollem Prozess-/
+Endpunktabbau. Jeweils bestanden getrennte Ein-Slot-/Ein-Kontingent408/Wartepeer-
+Ablehnung und echter MTP1/MRC1-Claim mit kontingentübersteuerndem SIGTERM: genau
+ein ursprünglicher nativer lokaler Connectorfehler/Cleanup mit4 Common-Hashes,
+ohne erfundene Client-/Upstream-Trennung. Äußerer Go-Writer bleibt httptest;
+Service-/Komponentenreceipts belegen keinen Traefik-Host oder physische späte
+Aktion.433 zehn Framework-Abweisungs-Guards bestehen; Forced-Events-JSON ist
+ausdrücklich synthetische Validatoreingabe.435 alter Modus besteht.
+
+430 zeigte Kontingent-Grace-Ende vor Schreiben der eigenen408-Lesefristantwort.
+Kontingentdrain umfasst nun zwei bestehende HTTP-Budgets plus konfigurierte
+Companion-TTL; absolute Lese-/Schreibfristen bleiben gleich. Signal-Grace bleibt
+kürzer und übersteuert Kontingentdrain.431 scheiterte am MRC1v1-Fixtureheader,
+korrigiert auf vorhandenes striktesv3.419 hatte zwei bekannte Sandbox-chown-
+Fixturefehler;420 Hostkontext bestand danach. Fehlversuche bleiben erhalten.
+
+436 Stable-Gesamtprüfung besteht640Engine+2Compile-failDocs+18Mocks,All-Target/
+sechs Loader/Fmt/Docs/strengesClippy/negative Backends.434 echte MSRV-Framework-
+Gesamtprüfung besteht640eindeutige+2Docs (keine Fehler/ignorierten/gefilterten
+Fälle), Receipt rust-test-sjzpnwoy.439 strenges All-Target-MSRV-Clippy geänderter
+Pakete besteht.438 aktueller nativer Socket-Test besteht nach Ableitung des
+gültigen Teilheaders aus Protokollkonstanten; entsprechendes echtes MSRV440
+besteht ebenfalls. Parent-/Framework-Dokumentation, generierte Verfügbarkeit
+und Exact-Head-Lieferung/CI folgen. Volle Mehrkern-/Prozess-/Reload-, Startup-/
+Config-/C-Differential-, sämtliche Host-/Protokoll-/Fehler-/Fuzz-/Mutations-/Last-/
+Ressourcen- und Kein-eigenes-C/Go-Abnahme bleibt unerfüllt.

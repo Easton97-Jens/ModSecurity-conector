@@ -2,9 +2,9 @@
 //! Request authorization and reply ownership from http_authorization_service.c.
 //!
 //! This is the Runtime-backed authorization pipeline with a bounded HTTP head
-//! parser, cooperative body sessions, owner-thread TCP adapter and bounded
-//! loopback listener API. Controller/CLI integration, worker scheduling and
-//! shutdown orchestration remain open.
+//! parser, cooperative body sessions, synchronous/asynchronous owner-thread TCP
+//! adapters and bounded loopback admission. Traefik supplies a bounded async
+//! controller/CLI; multicore process workers, reload and full parity remain open.
 //! A successful authorization keeps the original live
 //! transaction in the response registry. The reply owns an unclaimed handle
 //! until its complete authorization response has been written successfully.

@@ -2149,6 +2149,7 @@ fn wipe_contract(contract: &mut Contract) {
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
+    mod asynchronous_mrc1;
     use std::cell::RefCell;
     use std::fs::{self, DirBuilder};
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};

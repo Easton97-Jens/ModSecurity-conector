@@ -13,6 +13,12 @@
 
 #![forbid(unsafe_code)]
 
+/// Absolute-deadline Tokio socket adapters for native-owner service futures.
+#[cfg(feature = "native-engine")]
+pub mod authorization_io;
+/// Single-owner bounded asynchronous forwardAuth controller.
+#[cfg(feature = "native-engine")]
+pub mod authorization_service;
 pub mod engine_wire;
 /// Owner-thread MTP1 reservations for the private forwardAuth binding.
 #[cfg(feature = "native-engine")]

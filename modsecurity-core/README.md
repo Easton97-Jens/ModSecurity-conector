@@ -30,9 +30,9 @@ Premature `finish()` fails400. `abort(error)` retains read-error mapping
 (timeout408, other failures400); dropping an unfinished session cleans its native
 transaction without attesting an HTTP reply. A failed private completion revokes
 the unpublished lease. Existing `authorize_stream` and `authorize_buffered`
-delegate to this same path. The current TCP adapter still drives it synchronously;
-interleaving native sessions alone creates no network scheduler or extra CPU
-worker. Keep native state on its owner and bound transport queues/deadlines.
+delegate to this same path. The synchronous TCP adapter and the asynchronous
+adapter below both use it. Keep native state on its owner and bound transport
+queues/deadlines; interleaved I/O does not create another CPU worker.
 
 ## Authorization output ownership
 
@@ -66,6 +66,32 @@ registry, transactions and native receipts retain their actual thread affinity.
 No unchecked Send/Sync is introduced. This acknowledgement concerns the private
 authorization response; eventual upstream/end-client delivery is a separate fact.
 
+## Asynchronous owner I/O
+
+`runtime::async_io::AsyncStream` supplies executor-neutral reads/writes with
+absolute monotonic deadlines. `AsyncFrameStream` adds actual kernel peer UID/GID.
+Neither imposes Send on a native future or adds a new dependency. Adapters must
+yield while waiting and acknowledge only complete writes.
+
+HTTP `tcp::Connection::into_async` converts the original checked socket without
+refreshing its accepted read deadline or replacing its kernel endpoints.
+`AcceptedConnection::serve_async` retains admission through I/O/native cleanup.
+The future borrows its owned head, wiped on drop, across body awaits and uses the same parser,
+mapper and Authorization pipeline, yields between chunks, and retains its write
+receipt until the whole HTTP reply succeeds. Drop/cancellation cleans that state.
+
+MRC1 `Connection::new_async` checks the same explicit peer/limits. Its consuming
+`serve_next_async(self)` returns the connection after a whole frame/result.
+Cancelling the future drops its connection, wiped partial frame and original
+native lease. A caller cannot reuse partially consumed input. Sync and async
+paths share frame validation, native sequencing and result encoding; wire v3
+does not change. The [Traefik guide](../modsecurity-connectors/traefik/README.md)
+describes the actual Tokio adapter, bounded local controller and CLI.
+
+`profile_registry` ports the ten exact setup identities and the separate stock
+lighttpd translation route. Unknown/mixed routes have no fallback. These are
+route contracts, not ten qualified host implementations.
+
 ## Validation and remaining work
 
 The native integration test transfers only encoded data and a real TCP socket
@@ -82,7 +108,10 @@ allowed request that continues through its own P3/P4 and checks four cleanup
 receipts using owner-controlled fixture provenance. Event hash links are shared
 by the destination; sequence counters belong to each transaction.
 
-The current body-reader and TCP service API remain synchronous. The incremental
-session/output APIs alone implement no controller, CLI, network scheduler or
-multicore worker pool. Those remain required E4 work alongside full profile/host/parity/
-protocol/fault/fuzz/mutation/load acceptance. See the [handoff](../docs/AI-HANDOFF.md).
+Additional tests cover exact fragmented deadlines, sync/async MRC1 result parity,
+connection reuse and cancellation during partial CLAIM/result/next-frame input.
+A real SDK test pauses HTTP and MRC1 input while another request completes its
+original P1-P5/Safe-P4 lifecycle on the same owner. Framework separately runs the
+actual product CLI with the retained Go peer, admission timeout and signal cleanup.
+Full multicore/process workers, reload, host/parity/protocol/fault/fuzz/mutation/
+load acceptance remain required. See the [handoff](../docs/AI-HANDOFF.md).

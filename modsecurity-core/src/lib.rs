@@ -62,6 +62,7 @@ pub mod origin_governance;
 pub mod os;
 pub mod path_policy;
 pub mod phase;
+pub mod profile_registry;
 pub mod redaction;
 pub mod request;
 pub mod request_helpers;

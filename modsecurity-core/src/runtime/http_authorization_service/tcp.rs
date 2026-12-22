@@ -18,6 +18,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
+mod asynchronous;
+pub use asynchronous::AsyncConnection;
+
 /// C's authorization connection timeout default and upper bound in milliseconds.
 pub const DEFAULT_TIMEOUT_MS: u64 = 5000;
 /// Largest accepted authorization connection timeout.
@@ -266,16 +269,7 @@ impl Connection {
         original_uri_headers: &'static [&'static str],
     ) -> Result<Report, Error> {
         // Validate the fixed profile before reading client data.
-        if original_uri_headers.len() > crate::limits::MAX_HEADER_COUNT
-            || original_uri_headers
-                .iter()
-                .any(|name| !super::valid_name(name))
-        {
-            return Err(error(
-                ErrorCode::InvalidConfig,
-                "invalid HTTP URI mapping profile",
-            ));
-        }
+        validate_uri_headers(original_uri_headers)?;
         let limits = request_head::Limits::from_configuration(service.runtime.configuration())?;
         let mut buffer = Zeroizing::new(vec![0u8; limits.capacity()]);
         let used = match self.read_head(&mut buffer) {
@@ -364,6 +358,18 @@ impl Connection {
         )?;
         Ok(report)
     }
+}
+
+fn validate_uri_headers(headers: &[&str]) -> Result<(), Error> {
+    if headers.len() > crate::limits::MAX_HEADER_COUNT
+        || headers.iter().any(|name| !super::valid_name(name))
+    {
+        return Err(error(
+            ErrorCode::InvalidConfig,
+            "invalid HTTP URI mapping profile",
+        ));
+    }
+    Ok(())
 }
 
 fn invalid_reply<'s, 'r, O: RuntimeOps>(
