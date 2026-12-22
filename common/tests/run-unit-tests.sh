@@ -30,6 +30,12 @@
 # connectors/haproxy/tests/haproxy_spop_payload_test
 #                                   HAProxy SPOP decoders: varint, HELLO,
 #                                   NOTIFY arguments
+# common/tests/common_contract_test
+#                                   Common value contracts: decisions, mappers,
+#                                   limits, log text, JSON events and hash chain
+# common/tests/transaction_lifetime_test
+#                                   engine and rules set lifetime, P1-P4
+#                                   contract, correlation registry, MRC1 client
 set -eu
 
 script_dir=$(CDPATH='' cd "$(dirname "$0")" && pwd)
@@ -52,16 +58,19 @@ case "$output_root" in /*) ;; *) fail "OUTPUT_ROOT (or RUNNER_TEMP) must be an a
 case "$output_root/" in "$repo_root"/*) fail "OUTPUT_ROOT must be outside the checkout" ;; *) : ;; esac
 
 run_root=$(mktemp -d "$output_root/common-unit.XXXXXX")
-# The Common runtime is its main file and its modules.
+# The Common runtime is its main file and its modules, plus the MRC1 client.
 sources=""
-for source in "$repo_root"/common/runtime/msconnector_runtime*.c "$repo_root"/common/src/*.c; do
+for source in "$repo_root"/common/runtime/msconnector_runtime*.c \
+    "$repo_root"/common/runtime/response_companion_client.c "$repo_root"/common/src/*.c; do
     sources="$sources $source"
 done
 tests="common/tests/runtime_companion_capacity_test
 common/tests/phase_release_test
 common/tests/http_authorization_request_test
 connectors/traefik/tests/traefik_engine_protocol_test
-connectors/haproxy/tests/haproxy_spop_payload_test"
+connectors/haproxy/tests/haproxy_spop_payload_test
+common/tests/common_contract_test
+common/tests/transaction_lifetime_test"
 
 # Connector sources each test links besides the Common sources. The Traefik
 # test includes the connector translation unit it exercises; the HAProxy test
@@ -78,7 +87,6 @@ test_sources() {
                 "$repo_root/connectors/haproxy/src/haproxy_modsecurity_mapper.c" \
                 "$repo_root/connectors/haproxy/src/haproxy_spop_response_companion_backend.c" \
                 "$repo_root/common/runtime/response_companion_transport.c" \
-                "$repo_root/common/runtime/response_companion_client.c" \
                 "$repo_root/connectors/profile_registry.c"
             ;;
         *)
