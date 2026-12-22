@@ -339,10 +339,10 @@ jobs:
             --expected-candidate-mrts-sha "$candidate_mrts_sha" \
             --expected-parent-framework-sha "$CURRENT_GITLINK_SHA"
 
-      - name: Project committed Common route documentation for atomic adoption
+      - name: Project committed Common documents for atomic adoption
         run: |
           set -euo pipefail
-          python3 -I ci/tools/submodule-document-projection.py project-common-routes \
+          python3 -I ci/tools/submodule-document-projection.py project-common-documents \
             --repo-root "$GITHUB_WORKSPACE" \
             --parent-sha "$EXPECTED_PARENT_HEAD"
 
@@ -463,6 +463,11 @@ jobs:
               exit 1
           }
           printf '%s\n' "$verification_output"
+          # Restore only verified committed/projected bytes after immutable
+          # source verification, before the unchanged clean-Parent Git guard.
+          python3 -I ci/tools/submodule-document-projection.py restore-common-documents \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --parent-sha "$EXPECTED_PARENT_HEAD"
           python3 ci/tools/validate-submodule-candidate-state.py \
             validate \
             --parent-root "$GITHUB_WORKSPACE" \
@@ -706,6 +711,10 @@ jobs:
                 -e docs/build/compilers/lighttpd.de.md \
                 -e common/docs/design.md \
                 -e common/docs/design.de.md \
+                -e examples/common/common-connector-configuration.md \
+                -e examples/common/common-connector-configuration.de.md \
+                -e examples/common/modsecurity-directives.md \
+                -e examples/common/modsecurity-directives.de.md \
                 -e examples/apache/configuration-reference.md \
                 -e examples/apache/configuration-reference.de.md \
                 -e reports/connector-configuration-inventory.json
@@ -1162,9 +1171,9 @@ jobs:
             --framework-common "$framework_common" \
             --framework-sha "$CANDIDATE_SHA" \
             --mrts-sha "$candidate_mrts_sha"
-          # Independently derive the same two route-table documents from
+          # Independently derive the same six Common documents from
           # reviewed Parent bytes; candidate artifacts still admit three files.
-          python3 -I ci/tools/submodule-document-projection.py project-common-routes \
+          python3 -I ci/tools/submodule-document-projection.py project-common-documents \
             --repo-root "$GITHUB_WORKSPACE" \
             --parent-sha "$MASTER_HEAD"
           # Copy only the three data blobs sealed by the successful tokenless
@@ -1216,6 +1225,10 @@ jobs:
             docs/build/compilers/lighttpd.de.md \
             common/docs/design.md \
             common/docs/design.de.md \
+            examples/common/common-connector-configuration.md \
+            examples/common/common-connector-configuration.de.md \
+            examples/common/modsecurity-directives.md \
+            examples/common/modsecurity-directives.de.md \
             examples/apache/configuration-reference.md \
             examples/apache/configuration-reference.de.md \
             reports/connector-configuration-inventory.json

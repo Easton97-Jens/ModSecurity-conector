@@ -8,6 +8,7 @@ import importlib.util
 import os
 from pathlib import Path
 import subprocess
+import runpy
 import tempfile
 import unittest
 
@@ -16,6 +17,9 @@ SPEC = importlib.util.spec_from_file_location("parent_document_projection", TOOL
 assert SPEC is not None and SPEC.loader is not None
 TOOL = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(TOOL)
+STATE = runpy.run_path(
+    str(TOOL_PATH.with_name("validate-submodule-candidate-state.py"))
+)
 
 
 def document(*, legacy: bool = True) -> bytes:
@@ -31,6 +35,18 @@ def document(*, legacy: bool = True) -> bytes:
     ).encode()
 
 
+def common_document(relative: str, *, legacy: bool = True) -> bytes:
+    if relative in TOOL.DESIGN_PATHS:
+        return document(legacy=legacy)
+    old, new, count = TOOL.COMMON_REPLACEMENTS[relative]
+    phrase = old if legacy else new
+    return (
+        "# Common\n\nPreserved prose.\n\n"
+        + (phrase + "\n") * count
+        + "\nPreserved footer.\n"
+    ).encode("utf-8")
+
+
 class CommonDesignProjectionTests(unittest.TestCase):
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory(
@@ -39,11 +55,11 @@ class CommonDesignProjectionTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name).resolve()
         self.git("init", "-q")
-        for relative in TOOL.DESIGN_PATHS:
+        for relative in TOOL.COMMON_PATHS:
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(document())
-        self.git("add", "--", *TOOL.DESIGN_PATHS)
+            path.write_bytes(common_document(relative))
+        self.git("add", "--", *TOOL.COMMON_PATHS)
         self.git(
             "-c",
             "user.name=Projection test",
@@ -63,36 +79,37 @@ class CommonDesignProjectionTests(unittest.TestCase):
         )
 
     def contents(self) -> dict[str, bytes]:
-        return {name: (self.root / name).read_bytes() for name in TOOL.DESIGN_PATHS}
+        return {name: (self.root / name).read_bytes() for name in TOOL.COMMON_PATHS}
 
     def test_removes_only_retired_rows_and_preserves_every_other_byte(self) -> None:
-        TOOL.project_common_routes(self.root, self.sha)
+        TOOL.project_common_documents(self.root, self.sha)
         self.assertEqual(
-            self.contents(), {p: document(legacy=False) for p in TOOL.DESIGN_PATHS}
+            self.contents(),
+            {p: common_document(p, legacy=False) for p in TOOL.COMMON_PATHS},
         )
         self.assertEqual(self.git("rev-parse", "HEAD").strip(), self.sha)
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
         self.assertEqual(
-            set(self.git("diff", "--name-only").splitlines()), set(TOOL.DESIGN_PATHS)
+            set(self.git("diff", "--name-only").splitlines()), set(TOOL.COMMON_PATHS)
         )
 
     def test_projection_is_idempotent(self) -> None:
-        TOOL.project_common_routes(self.root, self.sha)
+        TOOL.project_common_documents(self.root, self.sha)
         before = self.contents()
         mtimes = {
-            name: (self.root / name).stat().st_mtime_ns for name in TOOL.DESIGN_PATHS
+            name: (self.root / name).stat().st_mtime_ns for name in TOOL.COMMON_PATHS
         }
-        TOOL.project_common_routes(self.root, self.sha)
+        TOOL.project_common_documents(self.root, self.sha)
         self.assertEqual(self.contents(), before)
         self.assertEqual(
-            {name: (self.root / name).stat().st_mtime_ns for name in TOOL.DESIGN_PATHS},
+            {name: (self.root / name).stat().st_mtime_ns for name in TOOL.COMMON_PATHS},
             mtimes,
         )
 
     def test_native_baseline_is_accepted_without_content_change(self) -> None:
-        for relative in TOOL.DESIGN_PATHS:
-            (self.root / relative).write_bytes(document(legacy=False))
-        self.git("add", "--", *TOOL.DESIGN_PATHS)
+        for relative in TOOL.COMMON_PATHS:
+            (self.root / relative).write_bytes(common_document(relative, legacy=False))
+        self.git("add", "--", *TOOL.COMMON_PATHS)
         self.git(
             "-c",
             "user.name=Projection test",
@@ -104,16 +121,16 @@ class CommonDesignProjectionTests(unittest.TestCase):
         )
         sha = self.git("rev-parse", "HEAD").strip()
         before = self.contents()
-        TOOL.project_common_routes(self.root, sha)
+        TOOL.project_common_documents(self.root, sha)
         self.assertEqual(self.contents(), before)
         self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_unrelated_edit_is_rejected_before_either_document_changes(self) -> None:
-        changed = self.root / TOOL.DESIGN_PATHS[1]
+        changed = self.root / TOOL.COMMON_PATHS[1]
         changed.write_bytes(changed.read_bytes() + b"unreviewed prose\n")
         before = self.contents()
         with self.assertRaisesRegex(ValueError, "differs from"):
-            TOOL.project_common_routes(self.root, self.sha)
+            TOOL.project_common_documents(self.root, self.sha)
         self.assertEqual(self.contents(), before)
 
     def test_unknown_duplicate_missing_and_wrong_routes_are_rejected(self) -> None:
@@ -139,16 +156,16 @@ class CommonDesignProjectionTests(unittest.TestCase):
                 TOOL.project_route_rows(data)
 
     def test_leaf_symlink_is_rejected_without_changing_its_target(self) -> None:
-        path = self.root / TOOL.DESIGN_PATHS[0]
+        path = self.root / TOOL.COMMON_PATHS[0]
         target = self.root / "outside.md"
         target.write_bytes(b"untouched target\n")
         path.unlink()
         path.symlink_to(target)
-        before = (self.root / TOOL.DESIGN_PATHS[1]).read_bytes()
+        before = (self.root / TOOL.COMMON_PATHS[1]).read_bytes()
         with self.assertRaises(OSError):
-            TOOL.project_common_routes(self.root, self.sha)
+            TOOL.project_common_documents(self.root, self.sha)
         self.assertEqual(target.read_bytes(), b"untouched target\n")
-        self.assertEqual((self.root / TOOL.DESIGN_PATHS[1]).read_bytes(), before)
+        self.assertEqual((self.root / TOOL.COMMON_PATHS[1]).read_bytes(), before)
 
     def test_ancestor_symlink_is_rejected(self) -> None:
         original = self.root / "common"
@@ -156,13 +173,13 @@ class CommonDesignProjectionTests(unittest.TestCase):
         original.rename(moved)
         original.symlink_to(moved, target_is_directory=True)
         with self.assertRaises(OSError):
-            TOOL.project_common_routes(self.root, self.sha)
+            TOOL.project_common_documents(self.root, self.sha)
         self.assertEqual((moved / "docs/design.md").read_bytes(), document())
 
     def test_hardlink_and_executable_destinations_are_rejected(self) -> None:
         for kind in ("hardlink", "executable"):
             with self.subTest(kind=kind):
-                path = self.root / TOOL.DESIGN_PATHS[0]
+                path = self.root / TOOL.COMMON_PATHS[0]
                 if kind == "hardlink":
                     alias = self.root / "hardlink.md"
                     os.link(path, alias)
@@ -170,7 +187,7 @@ class CommonDesignProjectionTests(unittest.TestCase):
                     path.chmod(0o755)
                 try:
                     with self.assertRaises(ValueError):
-                        TOOL.project_common_routes(self.root, self.sha)
+                        TOOL.project_common_documents(self.root, self.sha)
                     self.assertEqual(path.read_bytes(), document())
                 finally:
                     if kind == "hardlink":
@@ -185,36 +202,46 @@ class CommonDesignProjectionTests(unittest.TestCase):
                 self.subTest(revision=revision),
                 self.assertRaises((ValueError, subprocess.SubprocessError)),
             ):
-                TOOL.project_common_routes(self.root, revision)
+                TOOL.project_common_documents(self.root, revision)
         self.assertEqual(self.contents(), before)
 
     def test_nested_directory_cannot_inherit_an_ancestor_repository(self) -> None:
         child = self.root / "nested"
-        for relative in TOOL.DESIGN_PATHS:
+        for relative in TOOL.COMMON_PATHS:
             path = child / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(document())
+            path.write_bytes(common_document(relative))
         with self.assertRaisesRegex(ValueError, "exact repository root"):
-            TOOL.project_common_routes(child, self.sha)
+            TOOL.project_common_documents(child, self.sha)
         self.assertEqual(
-            {name: (child / name).read_bytes() for name in TOOL.DESIGN_PATHS},
-            {name: document() for name in TOOL.DESIGN_PATHS},
+            {name: (child / name).read_bytes() for name in TOOL.COMMON_PATHS},
+            {name: common_document(name) for name in TOOL.COMMON_PATHS},
         )
 
     def test_repository_path_with_spaces_is_working_directory_data(self) -> None:
         child = self.root / "clone - literal options"
         subprocess.run(
-            ["git", "clone", "--quiet", "--no-hardlinks", "--", str(self.root), str(child)],
+            [
+                "git",
+                "clone",
+                "--quiet",
+                "--no-hardlinks",
+                "--",
+                str(self.root),
+                str(child),
+            ],
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        TOOL.project_common_routes(child, self.sha)
+        TOOL.project_common_documents(child, self.sha)
         self.assertEqual(
-            {name: (child / name).read_bytes() for name in TOOL.DESIGN_PATHS},
-            {name: document(legacy=False) for name in TOOL.DESIGN_PATHS},
+            {name: (child / name).read_bytes() for name in TOOL.COMMON_PATHS},
+            {name: common_document(name, legacy=False) for name in TOOL.COMMON_PATHS},
         )
-        self.assertEqual(self.contents(), {p: document() for p in TOOL.DESIGN_PATHS})
+        self.assertEqual(
+            self.contents(), {p: common_document(p) for p in TOOL.COMMON_PATHS}
+        )
 
     def test_size_bound_is_enforced(self) -> None:
         with self.assertRaises(ValueError):
@@ -231,15 +258,107 @@ class CommonDesignProjectionTests(unittest.TestCase):
                 if name.endswith(".json")
                 else b"# configuration\n"
             )
-        for name in TOOL.DESIGN_PATHS:
+        for name in TOOL.COMMON_PATHS:
             path = source / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(document(legacy=False))
+            path.write_bytes(common_document(name, legacy=False))
         artifact = self.root / "artifact"
         with self.assertRaisesRegex(ValueError, "unexpected projection path"):
             TOOL.seal(source, artifact, self.sha, "1" * 40, "123-1")
         self.assertFalse(artifact.exists())
-        self.assertEqual(self.contents(), {p: document() for p in TOOL.DESIGN_PATHS})
+        self.assertEqual(
+            self.contents(), {p: common_document(p) for p in TOOL.COMMON_PATHS}
+        )
+
+    def require_clean_parent(self) -> None:
+        STATE["_require_clean"](
+            self.root,
+            "PARENT_OUTSIDE_SUBMODULE_DIRTY",
+            (".", ":(exclude)modules/ModSecurity-test-Framework"),
+            scope="parent-outside-submodule",
+            index_scope="parent-index",
+        )
+
+    def test_round_trip_satisfies_the_unchanged_strict_parent_git_guard(self) -> None:
+        before = self.contents()
+        self.require_clean_parent()
+        TOOL.project_common_documents(self.root, self.sha)
+        with self.assertRaises(STATE["ValidationError"]):
+            self.require_clean_parent()
+        TOOL.project_common_documents(self.root, self.sha, restore=True)
+        self.require_clean_parent()
+        self.assertEqual(self.contents(), before)
+        self.assertEqual(self.git("rev-parse", "HEAD").strip(), self.sha)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+
+    def test_restore_rejects_unrelated_edit_before_changing_either_pair(self) -> None:
+        TOOL.project_common_documents(self.root, self.sha)
+        path = self.root / TOOL.COMMON_PATHS[-1]
+        path.write_bytes(path.read_bytes() + b"unreviewed prose\n")
+        before = self.contents()
+        with self.assertRaisesRegex(ValueError, "differs from"):
+            TOOL.project_common_documents(self.root, self.sha, restore=True)
+        self.assertEqual(self.contents(), before)
+
+    def test_native_round_trip_is_a_content_and_timestamp_noop(self) -> None:
+        for relative in TOOL.COMMON_PATHS:
+            (self.root / relative).write_bytes(common_document(relative, legacy=False))
+        self.git("add", "--", *TOOL.COMMON_PATHS)
+        self.git(
+            "-c",
+            "user.name=Projection test",
+            "-c",
+            "user.email=projection@example.invalid",
+            "commit",
+            "-qm",
+            "native",
+        )
+        sha = self.git("rev-parse", "HEAD").strip()
+        before = {
+            name: (self.root / name).stat().st_mtime_ns for name in TOOL.COMMON_PATHS
+        }
+        TOOL.project_common_documents(self.root, sha)
+        TOOL.project_common_documents(self.root, sha, restore=True)
+        self.require_clean_parent()
+        self.assertEqual(
+            {name: (self.root / name).stat().st_mtime_ns for name in TOOL.COMMON_PATHS},
+            before,
+        )
+
+    def test_generated_common_prose_rejects_partial_or_extra_replacements(self) -> None:
+        for relative in TOOL.COMMON_REPLACEMENTS:
+            valid = common_document(relative)
+            old, new, _ = TOOL.COMMON_REPLACEMENTS[relative]
+            mutations = (
+                valid.replace(old.encode(), new.encode(), 1) + old.encode(),
+                valid + old.encode(),
+                b"unrecognized document",
+            )
+            for data in mutations:
+                with (
+                    self.subTest(path=relative, data=data),
+                    self.assertRaises(ValueError),
+                ):
+                    TOOL.project_common_document(relative, data)
+
+    def test_generated_common_prose_preserves_other_bytes_and_is_idempotent(
+        self,
+    ) -> None:
+        for relative in TOOL.COMMON_REPLACEMENTS:
+            original = common_document(relative)
+            projected = TOOL.project_common_document(relative, original)
+            self.assertEqual(projected, common_document(relative, legacy=False))
+            self.assertEqual(
+                TOOL.project_common_document(relative, projected), projected
+            )
+
+    def test_unknown_common_path_and_size_are_rejected(self) -> None:
+        for relative, data in (
+            ("ci/unregistered.py", b"pass"),
+            (TOOL.COMMON_PATHS[-1], b"x" * (TOOL.DESIGN_LIMIT + 1)),
+        ):
+            with self.subTest(path=relative), self.assertRaises(ValueError):
+                TOOL.project_common_document(relative, data)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,21 @@ PATHS = (
 )
 DESIGN_PATHS = ("common/docs/design.md", "common/docs/design.de.md")
 DESIGN_LIMIT = 65536
+COMMON_REPLACEMENTS = {
+    "examples/common/common-connector-configuration.md": (
+        "of the Envoy ext_authz and Traefik ForwardAuth services",
+        "of the shared C HTTP authorization services", 9),
+    "examples/common/common-connector-configuration.de.md": (
+        "der Dienste Envoy ext_authz und Traefik ForwardAuth",
+        "der gemeinsamen C-HTTP-Autorisierungsdienste", 9),
+    "examples/common/modsecurity-directives.md": (
+        "Apache, NGINX, HAProxy, Envoy, Traefik, or lighttpd",
+        "Apache, NGINX, HAProxy, or lighttpd", 1),
+    "examples/common/modsecurity-directives.de.md": (
+        "Apache-, NGINX-, HAProxy-, Envoy-, Traefik- oder lighttpd",
+        "Apache-, NGINX-, HAProxy- oder lighttpd", 1),
+}
+COMMON_PATHS = (*DESIGN_PATHS, *COMMON_REPLACEMENTS)
 NATIVE_ROUTES = {
     "Apache": "native-httpd-module",
     "NGINX": "native-nginx-http-module",
@@ -68,7 +83,7 @@ def open_directory(path: Path) -> int:
 
 
 def open_parent(root: int, relative: str, *, create: bool = False) -> tuple[int, str]:
-    require(relative in (*PATHS, *DESIGN_PATHS, MANIFEST), "unregistered document path")
+    require(relative in (*PATHS, *COMMON_PATHS, MANIFEST), "unregistered document path")
     parts = relative.split("/")
     descriptor = os.dup(root)
     try:
@@ -299,7 +314,7 @@ def _replace_document(target: int, relative: str, data: bytes, expected: bytes |
 
 def _publish_documents(repo_root: Path, documents: dict[str, bytes],
                        expected: dict[str, bytes] | None = None) -> None:
-    require(set(documents) in (set(PATHS), set(DESIGN_PATHS)), "unregistered document set")
+    require(set(documents) in (set(PATHS), set(COMMON_PATHS)), "unregistered document set")
     target = open_directory(repo_root)
     try:
         for relative in documents:
@@ -346,8 +361,20 @@ def project_route_rows(data: bytes) -> bytes:
                    if row is None or row[0] not in RETIRED_ROUTES).encode("utf-8")
 
 
-def _parent_design_blob(repo_root: Path, parent_sha: str, relative: str) -> bytes:
-    if SHA1.fullmatch(parent_sha) is None or relative not in DESIGN_PATHS:
+def project_common_document(relative: str, data: bytes) -> bytes:
+    require(len(data) <= DESIGN_LIMIT, "Common document size limit exceeded")
+    if relative in DESIGN_PATHS:
+        return project_route_rows(data)
+    require(relative in COMMON_REPLACEMENTS, "unregistered Common document")
+    old, new, count = COMMON_REPLACEMENTS[relative]
+    old_bytes, new_bytes = old.encode("utf-8"), new.encode("utf-8")
+    observed = (data.count(old_bytes), data.count(new_bytes))
+    require(observed in ((count, 0), (0, count)), "unrecognized Common prose contract")
+    return data.replace(old_bytes, new_bytes)
+
+
+def _parent_common_blob(repo_root: Path, parent_sha: str, relative: str) -> bytes:
+    if SHA1.fullmatch(parent_sha) is None or relative not in COMMON_PATHS:
         raise ValueError("unregistered Parent design reference")
     reference = parent_sha + ":" + relative
     metadata = subprocess.check_output(
@@ -363,7 +390,7 @@ def _parent_design_blob(repo_root: Path, parent_sha: str, relative: str) -> byte
         ["git", "show", reference], cwd=repo_root, stderr=subprocess.DEVNULL)
 
 
-def project_common_routes(repo_root: Path, parent_sha: str) -> None:
+def project_common_documents(repo_root: Path, parent_sha: str, *, restore: bool = False) -> None:
     require(SHA1.fullmatch(parent_sha) is not None, "invalid Parent revision")
     target = open_directory(repo_root)
     try:
@@ -371,16 +398,17 @@ def project_common_routes(repo_root: Path, parent_sha: str) -> None:
             ["git", "rev-parse", "--show-toplevel"], cwd=repo_root,
             stderr=subprocess.DEVNULL).decode("utf-8").rstrip("\n")
         require(actual_root == os.fspath(repo_root), "Parent root must be the exact repository root")
-        current = {relative: read_file(target, relative, DESIGN_LIMIT) for relative in DESIGN_PATHS}
-        baseline = {relative: _parent_design_blob(repo_root, parent_sha, relative) for relative in DESIGN_PATHS}
-        projected = {relative: project_route_rows(data) for relative, data in baseline.items()}
-        for relative in DESIGN_PATHS:
+        current = {relative: read_file(target, relative, DESIGN_LIMIT) for relative in COMMON_PATHS}
+        baseline = {relative: _parent_common_blob(repo_root, parent_sha, relative) for relative in COMMON_PATHS}
+        projected = {relative: project_common_document(relative, data) for relative, data in baseline.items()}
+        for relative in COMMON_PATHS:
             require(current[relative] in (baseline[relative], projected[relative]),
                     "design document differs from the committed projection")
     finally:
         os.close(target)
-    if projected != current:
-        _publish_documents(repo_root, projected, current)
+    desired = baseline if restore else projected
+    if desired != current:
+        _publish_documents(repo_root, desired, current)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -393,13 +421,15 @@ def main(argv: list[str] | None = None) -> int:
         subparser.add_argument("--candidate-sha", required=True)
         subparser.add_argument("--run-id", required=True)
         subparser.add_argument("--projection-root" if command == "seal" else "--repo-root", type=Path, required=True)
-    routes = commands.add_parser("project-common-routes")
-    routes.add_argument("--repo-root", type=Path, required=True)
-    routes.add_argument("--parent-sha", required=True)
+    for command in ("project-common-documents", "restore-common-documents"):
+        common = commands.add_parser(command)
+        common.add_argument("--repo-root", type=Path, required=True)
+        common.add_argument("--parent-sha", required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == "project-common-routes":
-            project_common_routes(args.repo_root, args.parent_sha)
+        if args.command in ("project-common-documents", "restore-common-documents"):
+            project_common_documents(args.repo_root, args.parent_sha,
+                                     restore=args.command == "restore-common-documents")
         elif args.command == "seal":
             seal(args.projection_root, args.artifact_root, args.parent_sha, args.candidate_sha, args.run_id)
         else:
