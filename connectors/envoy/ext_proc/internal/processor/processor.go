@@ -857,7 +857,13 @@ func (state *streamState) handleHeaders(ctx context.Context, direction Direction
 		}
 	}
 	state.recordHeaderProgress(direction, headers, message.GetEndOfStream())
-	return state.responseForDecision(headerPhase(direction), decision, state.responseDone)
+	response, final, err := state.responseForDecision(headerPhase(direction), decision, state.responseDone)
+	if limitDecision.Action != ActionAllow {
+		// The adapter took this decision, so the engine has no pending decision
+		// that a host action could confirm.
+		state.pendingHostAction = nil
+	}
+	return response, final, err
 }
 
 func (state *streamState) recordHeaderArrival(direction Direction) error {

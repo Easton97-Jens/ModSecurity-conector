@@ -29,6 +29,7 @@ static_resources:
                 response_body_mode: STREAMED
                 request_trailer_mode: SEND
                 response_trailer_mode: SEND
+              request_attributes: [request.protocol, source.address, source.port, destination.address, destination.port]
               failure_mode_allow: false
               allow_mode_override: false
               message_timeout: 0.2s

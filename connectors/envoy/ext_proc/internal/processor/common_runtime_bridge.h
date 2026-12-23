@@ -134,6 +134,10 @@ int msc_envoy_ext_proc_transaction_record_host_action(
 const char *msc_envoy_ext_proc_transaction_id(
     const msc_envoy_ext_proc_transaction *transaction);
 
+/* Returns the first retained adapter error, or MSCONNECTOR_ERROR_NONE. */
+int msc_envoy_ext_proc_transaction_failure_code(
+    const msc_envoy_ext_proc_transaction *transaction);
+
 /* Finishes and destroys exactly once; returns 0 on an earlier or finish error.
  * finish_error_code receives the canonical finish error separately from any
  * earlier retained adapter cause. Successful destruction after an incomplete

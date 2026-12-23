@@ -72,8 +72,8 @@ Connector-Konfigurationsreferenzen, nicht in diesem Betriebsüberblick.
 ### Zulassung des HTTP-Autorisierungsdiensts
 
 Der gemeinsame HTTP-Autorisierungsdienst verlangt einen expliziten Wert für
-`--listen`. Er akzeptiert `127.0.0.1`, `localhost` (auf Loopback normalisiert)
-oder eine ausdrücklich verlangte Bindung an `0.0.0.0`. Der Standardwert von
+`--listen`. Er akzeptiert nur `127.0.0.1` und `localhost` (auf Loopback
+normalisiert); jede andere Adresse lehnt er ab. Der Standardwert von
 `--max-connections` ist `8`; ein Aufrufer kann einen Wert von `1` bis `64`
 wählen. Jeder zugelassene Socket behält die bestehenden absoluten Read- und
 Response-Deadlines. Sind alle Zulassungsslots belegt, schließt der Dienst eine
@@ -81,14 +81,27 @@ neu angenommene Verbindung sofort, statt eine unbegrenzte Queue oder
 Worker-Menge anzulegen. Nach Freigabe eines Slots wird eine spätere Verbindung
 wieder zugelassen.
 
-Der Dienst serialisiert Common-Runtime-Transaktionen, weil die Runtime geteilten
-Engine- und Event-Zustand besitzt; nur Socket-Reads und -Writes überlappen. Das
-begrenzt die Belegung durch langsame Clients, behauptet aber keine
-Durchsatz- oder Cancellation-Garantie für eine langsame Engine-Transaktion.
-`0.0.0.0` ist kein Sicherheitsmodus für einen öffentlichen Dienst: Es fügt kein
-TLS, keine Client-Authentisierung und keine Netzwerk-Policy hinzu. Es darf nur
-hinter einer authentisierten, netzwerkseitig eingeschränkten Host-Integration
-eingesetzt werden; Repository-Smoke-Pfade verwenden Loopback.
+Zugelassene Verbindungen führen ihre Common-Runtime-Transaktionen parallel aus.
+Nacheinander laufen nur Aufrufe in die Host-Bindung und Schreibzugriffe auf die
+gemeinsame Event-Ausgabe. Das ist keine Durchsatz- oder Cancellation-Garantie
+für eine langsame Engine-Transaktion. Der Dienst hat kein TLS, keine
+Client-Authentisierung und keine Netzwerk-Policy. Er muss deshalb auf Loopback
+neben einer authentisierten, netzwerkseitig eingeschränkten Host-Integration
+bleiben.
+
+### Private Sockets nach einem Absturz
+
+Response-Companion, Envoy-Response-Observer und Traefik-Engine-Dienst legen ihr
+privates UDS selbst an und entfernen es beim normalen Stopp. Nach einem Absturz
+oder `SIGKILL` bleibt die Socket-Datei liegen. Der nächste Start schlägt dann
+absichtlich fehl, weil die Dienste nie einen Pfad entfernen, den sie nicht selbst
+angelegt haben.
+
+Jeder Dienst sollte ein eigenes `0700`-Verzeichnis bekommen, das der
+Dienstmanager bei jedem Start neu anlegt, zum Beispiel über systemd
+`RuntimeDirectory=` mit `RuntimeDirectoryMode=0700`. Ohne ein solches Verzeichnis
+ist zuerst sicherzustellen, dass kein Prozess des Dienstes mehr läuft. Danach
+wird die liegen gebliebene Socket-Datei vor dem nächsten Start entfernt.
 
 ## Updates, Origin und Dependency-Behandlung
 

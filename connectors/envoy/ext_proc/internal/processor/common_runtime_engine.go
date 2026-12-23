@@ -472,9 +472,14 @@ func (transaction *commonRuntimeTransaction) Close(ctx context.Context, summary 
 			}
 		}
 		var finishCode C.int
+		retainedCode := C.msc_envoy_ext_proc_transaction_failure_code(transaction.native)
 		closed := C.msc_envoy_ext_proc_transaction_close_checked(transaction.native,
 			&nativeError[0], C.size_t(len(nativeError)), &finishCode)
-		if finishCode == C.MSCONNECTOR_ERROR_PHASE_SEQUENCE {
+		// A peer can cause a phase error, for example with a response before the
+		// end of the request body. If the finish then succeeds, its event was
+		// delivered and the error stays local to this transaction.
+		if finishCode == C.MSCONNECTOR_ERROR_PHASE_SEQUENCE ||
+			(finishCode == C.MSCONNECTOR_ERROR_NONE && retainedCode == C.MSCONNECTOR_ERROR_PHASE_SEQUENCE) {
 			transaction.setCleanupFailure(fmt.Errorf("%w: %s", ErrTransactionFinishPhaseSequence, nativeErrorText(nativeError[:])))
 		} else if finishCode != C.MSCONNECTOR_ERROR_NONE {
 			transaction.setCleanupFailure(fmt.Errorf("Common runtime finish: %s", nativeErrorText(nativeError[:])))
