@@ -86,6 +86,19 @@ Der ausgewählte native UDS-Pfad und forwardAuth haben verschiedene Response-
 Sichtbarkeit; ein forwardAuth-Request-Ergebnis darf nicht als nativer P3-/P4-
 Nachweis befördert werden.
 
+### Request-Header bei forwardAuth
+
+**ModSecurity prüft nur die Header, die Traefik an diesen Dienst weiterreicht.**
+Die mitgelieferten forwardAuth-Beispiele begrenzen sie mit `authRequestHeaders`
+auf `X-Request-Id`, `Content-Type` und `Content-Length`. Regeln für andere
+Header, zum Beispiel `User-Agent`, `Cookie` oder eigene Header, greifen dann nie,
+und es erscheint keine Fehlermeldung. Das betrifft auch viele CRS-Regeln. Wer
+sich auf solche Regeln verlässt, muss vorher jeden benötigten Header in
+`authRequestHeaders` aufnehmen und jede Header-Regel mit einer Testanfrage
+prüfen. Weitergereichte Cookies und Anmeldedaten erreichen den
+Autorisierungsdienst, deshalb muss er auf Loopback bleiben. Die native UDS-Route
+sieht alle Request-Header.
+
 ## forwardAuth als logischer Response-Companion
 
 Das <code>forwardAuth</code>-Request-Protokoll kann P3/P4 nicht selbst

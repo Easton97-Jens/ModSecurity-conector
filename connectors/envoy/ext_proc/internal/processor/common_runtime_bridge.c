@@ -707,6 +707,12 @@ int msc_envoy_ext_proc_transaction_observed_close(
     return 1;
 }
 
+int msc_envoy_ext_proc_transaction_failure_code(
+    const msc_envoy_ext_proc_transaction *transaction)
+{
+    return transaction == NULL ? MSCONNECTOR_ERROR_NONE : transaction->failure_code;
+}
+
 int msc_envoy_ext_proc_transaction_close_checked(
     msc_envoy_ext_proc_transaction *transaction, char *error, size_t error_len,
     int *finish_error_code)

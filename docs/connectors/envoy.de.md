@@ -92,6 +92,16 @@ und `http_service.path_override` ungesetzt. Beim Upgrade der klassischen Route
 ein vorhandenes `path_prefix: /auth` entfernen. Envoys `allowed_headers`
 regelt die Sichtbarkeit der Header separat.
 
+**ModSecurity prüft nur die Header, die Envoy an diesen Dienst weiterreicht.**
+Die mitgelieferten `ext_authz`-Beispiele reichen nur wenige weiter. Regeln für
+andere Header, zum Beispiel `User-Agent`, `Cookie` oder eigene Header, greifen
+dann nie, und es erscheint keine Fehlermeldung. Das betrifft auch viele
+CRS-Regeln. Wer sich auf solche Regeln verlässt, muss vorher jeden benötigten
+Header in `allowed_headers` aufnehmen und jede Header-Regel mit einer
+Testanfrage prüfen. Weitergereichte Cookies und Anmeldedaten erreichen den
+Autorisierungsdienst, deshalb muss er auf Loopback bleiben. Die Route `ext_proc`
+sieht alle Request-Header.
+
 Das <code>ext_authz</code>-Request-Protokoll transportiert keinen Response-
 Stream. Für den gemeinsamen Vertrag übergibt es deshalb die lebende
 Common-/native Transaktion nach abgeschlossenem P1/P2 an einen begrenzten,

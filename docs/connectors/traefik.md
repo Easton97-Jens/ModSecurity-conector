@@ -80,6 +80,18 @@ defaults, placeholders, and forwardAuth compatibility fields are in the
 The selected native UDS route and forwardAuth have different response
 visibility; do not promote a forwardAuth request result as native P3/P4 proof.
 
+### Request headers with forwardAuth
+
+**ModSecurity checks only the headers that Traefik forwards to this service.**
+The shipped forwardAuth examples limit them with `authRequestHeaders` to
+`X-Request-Id`, `Content-Type`, and `Content-Length`. Rules for other headers,
+for example `User-Agent`, `Cookie`, or your own headers, then never match, and no
+error appears. This also affects many CRS rules. Before you rely on such rules,
+add every header that they need to `authRequestHeaders`, and send one test
+request per header rule. Forwarded cookies and credentials reach the
+authorization service, so keep it on loopback. The native UDS route sees all
+request headers.
+
 ## forwardAuth logical response companion
 
 The <code>forwardAuth</code> request protocol cannot itself carry P3/P4. Its

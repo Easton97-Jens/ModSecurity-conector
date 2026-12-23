@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - master
+      - ModSecurity-conectoren
     paths:
       - "connectors/nginx/src/**"
       - "modules/ModSecurity-test-Framework"

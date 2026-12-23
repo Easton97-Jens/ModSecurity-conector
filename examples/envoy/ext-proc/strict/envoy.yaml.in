@@ -22,6 +22,7 @@ static_resources:
               "@type": type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor
               grpc_service: { envoy_grpc: { cluster_name: msconnector_processor }, timeout: 0.2s }
               processing_mode: { request_header_mode: SEND, request_body_mode: BUFFERED, response_header_mode: SEND, response_body_mode: STREAMED, request_trailer_mode: SEND, response_trailer_mode: SEND }
+              request_attributes: [request.protocol, source.address, source.port, destination.address, destination.port]
               failure_mode_allow: false
               allow_mode_override: false
               message_timeout: 0.2s
