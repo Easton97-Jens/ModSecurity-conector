@@ -40,7 +40,7 @@ Experimente ersetzen sie erst nach nachgewiesener Gleichwertigkeit.
 | Apache | Native Rust-cdylib; echtes Modul, Hooks, Input-/Output-Filter, APR-Besitz und MPM/Reload | Echtes Modul/APR/Filter, begrenztes Prefork-H1 mit Directory-/Location-Fragmenten; Thread-MPMs und .htaccess-Unterstützung offen |
 | NGINX | Natives dynamisches Rust-Modul; Konfiguration, Access/Header/Body/Log, Pools und Worker | Offizielle ngx-Bindings, echter Deskriptor/Filter, asynchroner Body und Pool-/Worker-Lifecycle; begrenzte H1-Nachweise. Volle Versions-/Protokoll-/Fehler-/Differentialabnahme offen |
 | HAProxy HTX | Nativer Rust-Filter gegen passendes internes HAProxy-ABI/Build | Mapping vorhanden; Filterintegration offen |
-| HAProxy SPOE/SPOP | Externer Rust-SPOP-Agent | Dienst baut; frische vollständige Host-Parität offen |
+| HAProxy SPOE/SPOP | Externer Rust-SPOP-Agent | Gemeinsame Runtime-P1/P2/MRC1-P3/P4 auf ursprünglichem Kontext und neun Programm-/SDK-Tests; echtes Rust-HTX/volle Betriebs- und Host-Parität offen |
 | Envoy ext_proc | Externer Rust-gRPC-Verarbeitungsdienst | Gemeinsame Runtime/Konfiguration; 13 Programm-/SDK-Tests und begrenztes echtes Envoy-TLS/H1 bestehen. Volle Host-/Protokoll-/späte Aktionsabnahme bleibt offen |
 | Envoy ext_authz | Rust-Autorisierung mit Response-Companion-/Composite-Integration | Composite-Pfad vorhanden; gemeinsamer HTTP-Dienst/E4 offen |
 | Traefik native UDS | Rust-Ersatz der Go-Middleware plus externe native Engine | MSE1-CLI mit gemeinsamer Runtime/native Komponentenprüfungen bestehen; Go-Middleware nicht ersetzt |

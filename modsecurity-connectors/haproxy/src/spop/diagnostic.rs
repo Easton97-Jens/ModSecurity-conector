@@ -153,7 +153,7 @@ fn receive(stream: &mut TcpStream, limit: usize, expires: Instant) -> io::Result
     Ok(Some(wire))
 }
 
-fn parse_frame(wire: &[u8]) -> io::Result<Frame<'_>> {
+pub(super) fn parse_frame(wire: &[u8]) -> io::Result<Frame<'_>> {
     match decode(wire) {
         Ok(Some((frame, []))) => Ok(frame),
         _ => Err(invalid("invalid SPOP frame")),
@@ -194,7 +194,7 @@ fn send(
     Ok(())
 }
 
-fn parse_hello(mut input: &[u8]) -> io::Result<(usize, bool)> {
+pub(super) fn parse_hello(mut input: &[u8]) -> io::Result<(usize, bool)> {
     let mut version = false;
     let mut capacity = None;
     let mut capabilities = false;
@@ -378,7 +378,18 @@ fn parse_text_headers(mut input: &[u8]) -> io::Result<Vec<DiagnosticHeader<'_>>>
     Err(invalid("unterminated SPOP text headers"))
 }
 
-fn parse_notify(mut input: &[u8]) -> io::Result<DiagnosticRequest<'_>> {
+fn parse_notify(input: &[u8]) -> io::Result<DiagnosticRequest<'_>> {
+    parse_sample(input, false)
+}
+
+// The canonical sample route shares the checked diagnostic wire decoder.
+// Its unique-ID and complete HTTP/2/3 framing requirements are stricter.
+#[cfg(any(feature = "native-engine", test))]
+pub(super) fn parse_production_sample(input: &[u8]) -> io::Result<DiagnosticRequest<'_>> {
+    parse_sample(input, true)
+}
+
+fn parse_sample(mut input: &[u8], production: bool) -> io::Result<DiagnosticRequest<'_>> {
     if take_blob(&mut input)? != b"check-request" {
         return Err(invalid("expected request-only check-request notification"));
     }
@@ -396,7 +407,9 @@ fn parse_notify(mut input: &[u8]) -> io::Result<DiagnosticRequest<'_>> {
         }
         let value = take_value(&mut input)?;
         match (name, value) {
-            (b"request_id", Value::String(value)) => request_id = Some(text(value, 127)?),
+            (b"request_id", Value::String(value)) => {
+                request_id = Some(text(value, if production { 63 } else { 127 })?);
+            }
             (b"client_ip", value) => client = Some(endpoint(value)?),
             (b"server_ip", value) => server = Some(endpoint(value)?),
             (b"client_port", Value::UInt(value)) => client_port = u16::try_from(value).ok(),
@@ -405,9 +418,11 @@ fn parse_notify(mut input: &[u8]) -> io::Result<DiagnosticRequest<'_>> {
                 method = Some(text(value, 31)?);
             }
             (b"path", Value::String(value)) if value.starts_with(b"/") => {
-                text(value, 4096)?;
+                text(value, if production { 4095 } else { 4096 })?;
             }
-            (b"uri", Value::String(value)) => uri = Some(text(value, 4096)?),
+            (b"uri", Value::String(value)) => {
+                uri = Some(text(value, if production { 4095 } else { 4096 })?);
+            }
             (b"http_version", Value::String(value @ (b"1.0" | b"1.1" | b"2.0" | b"3.0"))) => {
                 version = Some(text(value, 3)?);
             }
@@ -425,10 +440,20 @@ fn parse_notify(mut input: &[u8]) -> io::Result<DiagnosticRequest<'_>> {
             _ => return Err(invalid("unsupported SPOP diagnostic request argument")),
         }
     }
-    if !input.is_empty() || body_len != Some(body.len()) {
+    if !input.is_empty()
+        || body_len != Some(body.len())
+        || (production
+            && (request_id.is_none()
+                || !seen.contains(b"body".as_slice())
+                || !matches!(version, Some("1.0" | "1.1" | "2.0"))))
+    {
         return Err(invalid("incomplete SPOP request sample"));
     }
-    let headers = binary_headers.ok_or_else(|| invalid("missing binary SPOP headers"))?;
+    let (headers, text_headers) = match (binary_headers, text_headers) {
+        (Some(headers), text_headers) => (headers, text_headers),
+        (None, Some(headers)) if production => (headers, None),
+        _ => return Err(invalid("missing binary SPOP headers")),
+    };
     let mut length = None;
     for header in &headers {
         if header.name.eq_ignore_ascii_case("transfer-encoding") {
@@ -440,6 +465,9 @@ fn parse_notify(mut input: &[u8]) -> io::Result<DiagnosticRequest<'_>> {
             if length.is_some() {
                 return Err(invalid("duplicate SPOP content length"));
             }
+            if production && !header.value.iter().all(u8::is_ascii_digit) {
+                return Err(invalid("invalid SPOP content length"));
+            }
             length = Some(
                 text(header.value, 20)?
                     .parse::<usize>()
@@ -447,7 +475,9 @@ fn parse_notify(mut input: &[u8]) -> io::Result<DiagnosticRequest<'_>> {
             );
         }
     }
-    if length.unwrap_or_default() != body.len() {
+    if length.unwrap_or_default() != body.len()
+        || (production && length.is_none() && !matches!(version, Some("1.0" | "1.1")))
+    {
         return Err(invalid("incomplete SPOP body"));
     }
     if let Some(text_headers) = text_headers {
@@ -514,22 +544,22 @@ fn origin_target<'a>(target: &'a str, host: Option<&str>) -> io::Result<&'a str>
     Ok(path)
 }
 
-fn push_key(out: &mut Vec<u8>, value: &[u8]) {
+pub(super) fn push_key(out: &mut Vec<u8>, value: &[u8]) {
     push_varint(out, value.len() as u64);
     out.extend_from_slice(value);
 }
 
-fn push_typed_string(out: &mut Vec<u8>, value: &[u8]) {
+pub(super) fn push_typed_string(out: &mut Vec<u8>, value: &[u8]) {
     out.push(8);
     push_key(out, value);
 }
 
-fn push_typed_uint(out: &mut Vec<u8>, value: u32) {
+pub(super) fn push_typed_uint(out: &mut Vec<u8>, value: u32) {
     out.push(3);
     push_varint(out, u64::from(value));
 }
 
-fn push_set_txn(out: &mut Vec<u8>, key: &[u8]) {
+pub(super) fn push_set_txn(out: &mut Vec<u8>, key: &[u8]) {
     out.extend_from_slice(&[1, 3, 2]);
     push_key(out, key);
 }
@@ -569,6 +599,111 @@ fn ack_payload(decision: DiagnosticDecision) -> io::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sample(
+        id: &str,
+        uri: &str,
+        version: &str,
+        length: Option<&str>,
+        body: bool,
+        text_headers: bool,
+    ) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_key(&mut out, b"check-request");
+        out.push(11 + u8::from(body));
+        for (key, value) in [
+            ("request_id", id),
+            ("method", "GET"),
+            ("uri", uri),
+            ("http_version", version),
+            ("host", "sample.test"),
+            ("client_ip", "192.0.2.1"),
+            ("server_ip", "192.0.2.2"),
+        ] {
+            push_key(&mut out, key.as_bytes());
+            push_typed_string(&mut out, value.as_bytes());
+        }
+        for (key, value) in [("client_port", 54321), ("server_port", 80), ("body_len", 0)] {
+            push_key(&mut out, key.as_bytes());
+            push_typed_uint(&mut out, value);
+        }
+        if text_headers {
+            push_key(&mut out, b"headers");
+            let mut headers = String::from("Host: sample.test\r\n");
+            if let Some(length) = length {
+                headers.push_str(&format!("Content-Length: {length}\r\n"));
+            }
+            headers.push_str("\r\n");
+            push_typed_string(&mut out, headers.as_bytes());
+        } else {
+            push_key(&mut out, b"headers_bin");
+            out.push(9);
+            let mut headers = Vec::new();
+            push_key(&mut headers, b"Host");
+            push_key(&mut headers, b"sample.test");
+            if let Some(length) = length {
+                push_key(&mut headers, b"Content-Length");
+                push_key(&mut headers, length.as_bytes());
+            }
+            push_key(&mut headers, b"");
+            push_key(&mut headers, b"");
+            push_key(&mut out, &headers);
+        }
+        if body {
+            push_key(&mut out, b"body");
+            out.push(9);
+            push_key(&mut out, b"");
+        }
+        out
+    }
+
+    #[test]
+    fn production_sample_bounds_and_eom_do_not_upgrade_a_prefix_to_native_input() {
+        for (version, length, text) in [
+            ("1.1", None, false),
+            ("2.0", Some("0"), false),
+            ("1.0", Some("0"), true),
+        ] {
+            assert!(
+                parse_production_sample(&sample("id", "/", version, length, true, text)).is_ok()
+            );
+        }
+        for (version, length, body) in [
+            ("2.0", None, true),
+            ("3.0", Some("0"), true),
+            ("1.1", Some("+0"), true),
+            ("1.1", Some("0"), false),
+            ("1.1", Some("1"), true),
+        ] {
+            assert!(
+                parse_production_sample(&sample("id", "/", version, length, body, false)).is_err()
+            );
+        }
+        assert!(parse_production_sample(&sample(
+            &"x".repeat(63),
+            &format!("/{}", "x".repeat(4094)),
+            "1.1",
+            None,
+            true,
+            false
+        ))
+        .is_ok());
+        assert!(
+            parse_production_sample(&sample(&"x".repeat(64), "/", "1.1", None, true, false))
+                .is_err()
+        );
+        assert!(parse_production_sample(&sample(
+            "id",
+            &format!("/{}", "x".repeat(4095)),
+            "1.1",
+            None,
+            true,
+            false
+        ))
+        .is_err());
+        // Keep the diagnostic's established binary-header-only route distinct.
+        assert!(parse_notify(&sample("id", "/", "1.1", None, true, true)).is_err());
+    }
 
     #[test]
     fn maps_ha_proxy_absolute_target_only_for_the_sampled_host() {

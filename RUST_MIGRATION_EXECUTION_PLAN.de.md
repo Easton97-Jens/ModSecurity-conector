@@ -33,7 +33,7 @@ Dies sind Zwischenstände pro Profil ohne vollständige Protokoll-/Produktionsfr
 | Apache nativ | PARTIALLY_IMPLEMENTED | Echtes Modul, APR-Pools/Replay/Filter und begrenztes Prefork-H1 geprüft. Directory/Location und Worker/Event werden noch abgewiesen; vollständige Abnahme offen. |
 | NGINX nativ | FUNCTIONALLY_INTEGRATED | Echtes DSO, Konfiguration, asynchroner Body, P1-P5/Pools/Worker und begrenzte H1-Nachweise. Vollständige Versions-/Protokoll-/Fehler-/Limit-/Differential-/Lastabnahme offen. |
 | HAProxy HTX | PARTIALLY_IMPLEMENTED | Mapping kompiliert; native Filterregistrierung/Lifecycle offen. |
-| HAProxy SPOP/SPOE | COMPILED | Rust-Agent und echte Engine-Verträge vorhanden; vollständige reale HAProxy-Parität offen. |
+| HAProxy SPOP/SPOE | PARTIALLY_IMPLEMENTED | Gemeinsame Runtime-P1/P2 und private MRC1-P3/P4 auf demselben Kontext; neun Programm-/SDK-Tests und Teil-ACK-Ownership-Kontrollen bestehen. Echtes Rust-HTX, volle CLI-/Worker-Kompatibilität und Host-Abnahme bleiben offen. |
 | Envoy ext_proc | COMPILED | Rust-gRPC-Dienst-/Engine-Tests; vollständige frische Envoy-Abnahme offen. |
 | Envoy ext_authz | COMPILED | gRPC-Autorisierungs-/Composite-Komponenten; gemeinsame HTTP-Verwaltung und volle Host-Parität offen. |
 | Traefik native UDS | PARTIALLY_IMPLEMENTED | Rust-MSE1-Engine-Dienst kompiliert; Go-Middleware-Ersatz und Host-Qualifikation offen. |

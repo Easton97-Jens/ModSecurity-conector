@@ -20,17 +20,22 @@ Originalcheckout bleibt mit Benutzeränderungen auf rust. Isolierter Worktree:
 `codex/rust-migration-20261222`, Rewrite-Basis
 `27fc0e59ffa14042a0fc8eac0930459797af3252`.
 [Parent-Entwurfs-PR580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580)
-hat Ziel rust. Parent17a8ea62 (gepufferte stock-lighttpd-Runtime) hat grüne
-Exact-Head-Stable-/MSRV-CI test-rust51230171543. Der neue Streaming-Transport
-unten benötigt eigene Abschlussprüfung und normale Lieferung/aktuelle CI.
+hat Ziel rust. Parenta78a66d4 (stock-lighttpd-Streaming-Transport) hat grüne
+Exact-Head-Stable-/MSRV-CI test-rust51246282854. Der nachfolgende HAProxy-Stand
+steht unten; dessen Lieferung/aktuelle CI getrennt abgleichen.
 Tatsächliche Git-/PR-Heads und privaten Lieferledger vor Fortsetzung abgleichen.
 
 Framework ist ein eigenes Repository unter modules/ModSecurity-test-Framework,
 Branch codex/rust-workspace-support-20261222, Basis
 `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3`.
 [Framework-Entwurfs-PR307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307)
-hat ebenfalls Ziel rust. Stand8eb98e66: test-common51223268189 und volles
-lint51223268246 bestanden. Veröffentlichte Parent0e/FW8eb Envoy1.40.2-TLS/H1-
+hat ebenfalls Ziel rust. Stand5f9bc337: test-common51252105248 und volles
+lint51252105256 bestanden. Veröffentlichte Parenta78/FW5f9-stock-lighttpd1.4.85-
+Läufe mit Stable667 und echtem Rust1.90-MSRV668 bestehen jeweils22 HTTP-Fälle/
+22 Transaktionen/112 ursprüngliche Events mit unabhängiger Common-Integrität
+und vollständiger Prozessbereinigung. Das ist normale Loopback-Host-
+Interoperabilität, nicht das geschützte Stock-Attestierungsprofil.
+Historische veröffentlichte Parent0e/FW8eb Envoy1.40.2-TLS/H1-
 Läufe mit Stable574 und echtem Rust1.90-MSRV575 bestehen jeweils15 HTTP-Fälle/
 15 Transaktionen/64 ursprüngliche Events mit unabhängiger Event-Integrität und
 vollständigem Prozess-/Schlüssel-Cleanup. Strict/natives Reject belegen nach
@@ -38,11 +43,66 @@ ersten Client-Bytes unvollständiges HTTP-Framing; die volle Fixture-Nutzlast
 kann schon angekommen sein. Das belegt weder Zurückhalten der Nutzlast noch
 physischen TCP-Reset. Volle Protokoll-/C-Differential-/Lastparität bleibt
 erforderlich. Framework-Quelle ddb6e507 und Root-Rust-Quelle90ff51eb bezeichnen
-dieses veröffentlichte Paar, nicht den späteren schmutzigen Lighttpd-Stand.
+dieses historische Envoy-Paar. Aktuelle stock-Rust-Quelle24ad8222 und
+Framework34820453 bezeichnen das separat qualifizierte Lighttpd-Paar.
 Parent-Gitlink und Revisionspins bleiben gleich; schmutziges Submodul nicht
 stagen. Spätere Einbindung ausschließlich über Update-submodules. MRTS bleibt
 uninitialisiert und schreibgeschützt. Zielbranch-Abgleich bleibt vor Integration
 nötig; Veröffentlichung erteilt keine Merge-Befugnis.
+
+## HAProxy mit gemeinsamer Runtime und SPOP/MRC1
+
+Der tatsächliche Eintrag `haproxy_modsecurity_spoa` nutzt kanonisches
+haproxy-spoe-spop, gemeinsame Runtime/NativeOps-P1/P2 und private MRC1-v3-P3/P4
+auf dem ursprünglichen nativen Kontext. Siehe die [HAProxy-Anleitung](../modsecurity-connectors/haproxy/README.de.md).
+Zulassung vollständiger Samples, echte Endpunkte, ursprüngliche HTTP-Header und
+HAProxy-Transaktions-/Event-ID bleiben erhalten. Cores separat erzeugte kanonische
+Kontext-ID und opakes Handle bleiben gleich. Statische ID-Overrides scheitern.
+Operator-Run-Identität bleibt separat und nicht per Request wählbar.
+
+Ein nativer Owner führt begrenzte lokale Socket-Futures aus. Tatsächliche
+Kernel-Peer-UID/GID, privater 0700-Parent/0600-Socket, Quoten/TTL und Fristen für
+vollständige Frames gelten. Unbeanspruchte Kontexte bleiben bis zum ganzen
+ACK-Write geschützt. Typisierte Rücknahme, ausstehendes Shutdown und konsumierte
+Handoff-Ablehnung erhalten den Fehlergrund außerhalb des Registry-Locks mit einem
+P5/Free; ein aktiver Claim behält Ownership. Alte Timeout-Revoke-/Shutdown-APIs
+bleiben gleich. Ein ACK belegt keine physische HTTP-Aktion.
+
+Neun Programm-/libModSecurity3.0.19-TCP-/UDS-Tests bestehen, einschließlich nativer
+P1-Variablen bis P3/P4, Limits, ursprünglicher Header/IDs, Quoten/Erholung,
+Teileingaben, typisiertem Cancel und Signal-Cleanup. Komponenten prüfen echte
+Kernel-Credentials und vier deterministische Teil-ACK-/Fehler-/Deadline-/Cancel-
+Pfade der produktiven Delivery-Future mit echtem SDK. Off/Safe behalten natives
+Deny-RESULT und akzeptieren separat LogOnly-OUTCOME. Natives Reject besitzt das
+erfolgreiche EOS-/Body-Limit-Flag und verbietet LogOnly. Die unveränderte
+Strict-Postcommit-Fähigkeit des Profils ist null: Strict wird vor Bereitschaft
+abgewiesen. Protokoll-Fixture-OUTCOMEs belegen keine physische HAProxy-Ausgabe.
+
+Nur vier bereits gewählte direkte Abhängigkeitskanten kommen hinzu; keine
+Paketpins, Quellen oder Checksummen ändern sich. Striktes Stable-Clippy der
+geänderten Pakete besteht.
+Vollständiges Stable make test-rust692 besteht726 Engine-Tests, zwei
+Compile-Fail-Doctests,18 Mocks, sieben finale Dienst-ELF-/Loaderprüfungen,
+All-Target-Build, Formatierung und Docs/Clippy mit Warnungen als Fehler plus
+beide ungültigen Backend-Kontrollen. Echtes Rust1.90 Framework make rust-test693
+besteht726 eindeutige Tests plus zwei Doctests ohne ignorierte/gefilterte Fälle;
+Receipt rust-test-dl2y91jw, Rust-Quelle
+59af69ac3bcff05b293daaff811d71a2603bfef472dbeb32ec0ea004b8c48df3,
+Lock9cd23e2a98a8a583aaef2226ca997b7ddb0e254160df8c451d7ca024a064774f.
+Striktes echtes MSRV-Clippy695 und echter MSRV-All-Target-Build697 bestehen.
+Nextest hatte nicht jeden normalen Dienst erstellt: Zusätzliche Loaderprüfung
+696 stoppte zuerst bei einem fehlenden Artefakt; nach697 bestehen alle sieben
+finalen echten MSRV-ELF-/Loaderprüfungen699. Keine Prüfvorgabe wurde abgeschwächt.
+Lock-Prüfung690 bestätigt159 unveränderte Pakete/Pins/Quellen/Checksummen und
+nur vier direkte Kanten. Zweisprachige Docs/Links694 bestehen; finale Docs,
+Staging, normale Veröffentlichung und aktuelle CI werden separat verfolgt.
+
+Reine Request-Diagnose bleibt separat. Echtes Rust-HTX, Host-/C-Peer-Prüfung,
+volle Betriebs-CLI-/
+Standard-/Worker-Kompatibilität, Multicore/Isolation hängender nativer Aufrufe
+und volle Protokoll-/Konfigurations-/Differential-/Fehler-/Fuzz-/Mutations-/Last-/
+Reload-Abnahme bleiben Pflicht. Keine C-/Go-Referenz, Framework-Quelle/Gitlink/
+Pins oder MRTS werden in diesem Inkrement geändert.
 
 ## Stock-lighttpd-Stand mit Streaming-Transport
 
@@ -100,9 +160,10 @@ Striktes echtes MSRV-Clippy 636 besteht; frische vollständige Root-Advisory-
 Prüfung 635 meldet null bekannte Schwachstellen/Warnungen. Stables neue
 Argument-Slicing-Lint wurde ohne Unterdrückung behoben. Abgelaufene
 Spool-Fristen behalten Timeout als Ursache statt Ressourcen-/Connectorfehler.
-Normale Parent-Veröffentlichung/aktuelle CI stehen für diesen Transportquellstand
-noch aus. Veröffentlichtes 17a8ea62 und dessen erfolgreiches test-rust 51230171543
-qualifizieren nur den früheren gepufferten Stand.
+Dieser Transport ist als Parenta78a66d4 mit grüner Exact-Head-CI
+test-rust51246282854 veröffentlicht. Framework5f9bc337 qualifiziert separat die
+echte Stock-Host-Interoperabilität; beide Exact-Head-Workflows bestehen. Früheres
+17a8ea62/test-rust51230171543 qualifiziert nur den gepufferten Vorgänger.
 Vollständige lighttpd-Host-/Versions-/Protokoll-/
 Konfigurations-/C-Differenz-/Fehler-/Fuzz-/Mutations-/Lastabnahme, natives Plugin,
 Reload und Mehrkernabnahme bleiben Pflicht. Keine C-/Go-Referenz, Framework-

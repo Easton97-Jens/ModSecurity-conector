@@ -3101,6 +3101,223 @@ mod tests {
     }
 
     #[test]
+    fn unclaimed_controller_rollback_preserves_its_cause_and_cleans_once() {
+        for (cause, event) in [
+            (ErrorClass::Connector, "connector_error"),
+            (ErrorClass::Protocol, "protocol_error"),
+            (ErrorClass::EngineTimeout, "engine_timeout"),
+            (ErrorClass::EngineUnavailable, "engine_unavailable"),
+            (ErrorClass::InvalidEngineResponse, "invalid_engine_response"),
+        ] {
+            let scratch = Scratch::new();
+            let runtime = companion_runtime(&scratch);
+            let mut decision = OwnedDecision::new();
+            let mut tx = runtime
+                .transaction_begin_request_stream_with_trusted_run_id(
+                    &request(&[], b"request"),
+                    Some("controller-rollback"),
+                    "operator-rollback-test",
+                    &mut decision,
+                )
+                .unwrap();
+            tx.finish_request_body(&mut decision).unwrap();
+            let registry = CompanionRegistry::new();
+            let handle = registry.handoff(tx, 30_000).unwrap();
+            registry.revoke_handle_with_error(&handle, cause).unwrap();
+            assert_eq!(registry.stats().unwrap().occupied, 0);
+            assert!(registry.claim_handle(&handle).is_err());
+            assert!(registry.revoke_handle_with_error(&handle, cause).is_err());
+            let events = scratch.events();
+            assert!(events
+                .iter()
+                .any(|row| row.contains(&format!("\"event\":\"{event}\""))));
+            assert_eq!(
+                events
+                    .iter()
+                    .filter(|row| row.contains("\"event\":\"transaction_cleanup\""))
+                    .count(),
+                1
+            );
+            assert!(events
+                .last()
+                .unwrap()
+                .contains("\"cleanup_reason\":\"transaction_error\""));
+            assert!(events
+                .iter()
+                .all(|row| row.contains("\"client_disconnected\":false")
+                    && row.contains("\"upstream_disconnected\":false")));
+            if cause != ErrorClass::EngineTimeout {
+                assert!(events
+                    .iter()
+                    .all(|row| !row.contains("\"event\":\"engine_timeout\"")));
+            }
+            let calls = ops(&runtime).calls.borrow();
+            assert_eq!(calls.iter().filter(|call| *call == "logging").count(), 1);
+            assert_eq!(calls.iter().filter(|call| *call == "free").count(), 1);
+        }
+    }
+
+    #[test]
+    fn unclaimed_rollback_cannot_invent_a_peer_or_native_cause_or_take_a_live_claim() {
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let handle = registry.handoff(pending(&runtime), 30_000).unwrap();
+        let before = registry.stats().unwrap();
+        for invalid in [
+            ErrorClass::None,
+            ErrorClass::BodyLimit,
+            ErrorClass::ClientCancel,
+            ErrorClass::UpstreamDisconnect,
+        ] {
+            assert_eq!(
+                registry
+                    .revoke_handle_with_error(&handle, invalid)
+                    .unwrap_err()
+                    .code,
+                ErrorCode::InvalidConfig
+            );
+            assert_eq!(registry.stats().unwrap(), before);
+        }
+        let mut session = registry.claim_handle(&handle).unwrap();
+        assert!(registry
+            .revoke_handle_with_error(&handle, ErrorClass::Connector)
+            .is_err());
+        assert_eq!(
+            session.snapshot().unwrap().contract.error_class,
+            ErrorClass::None
+        );
+        session.fail(ErrorClass::Connector).unwrap();
+        // A typed failure itself releases the active owner and its slot.
+        assert!(session.release().is_err());
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        let calls = ops(&runtime).calls.borrow();
+        assert_eq!(calls.iter().filter(|call| *call == "free").count(), 1);
+    }
+
+    #[test]
+    fn unclaimed_legacy_revocation_still_records_timeout() {
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let handle = registry.handoff(pending(&runtime), 30_000).unwrap();
+        registry.revoke_handle(&handle).unwrap();
+        assert!(scratch
+            .events()
+            .iter()
+            .any(|row| row.contains("\"event\":\"engine_timeout\"")));
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        let calls = ops(&runtime).calls.borrow();
+        assert_eq!(calls.iter().filter(|call| *call == "logging").count(), 1);
+        assert_eq!(calls.iter().filter(|call| *call == "free").count(), 1);
+    }
+
+    #[test]
+    fn typed_shutdown_waits_for_active_ownership_then_cleans_pending_with_its_cause() {
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        let first = registry.handoff(pending(&runtime), 30_000).unwrap();
+        let before = registry.stats().unwrap();
+        for invalid in [
+            ErrorClass::None,
+            ErrorClass::BodyLimit,
+            ErrorClass::ClientCancel,
+        ] {
+            assert_eq!(
+                registry.shutdown_with_error(invalid).unwrap_err().code,
+                ErrorCode::InvalidConfig
+            );
+            assert_eq!(registry.stats().unwrap(), before);
+        }
+        // Invalid causes did not close admission or release the original owner.
+        let second = registry.handoff(pending(&runtime), 30_000).unwrap();
+        let mut active = registry.claim_handle(&first).unwrap();
+        assert!(registry.shutdown_with_error(ErrorClass::Connector).is_err());
+        assert_eq!(registry.stats().unwrap().occupied, 2);
+        assert_eq!(
+            active.snapshot().unwrap().contract.error_class,
+            ErrorClass::None
+        );
+        active.fail(ErrorClass::Connector).unwrap();
+        registry.shutdown_with_error(ErrorClass::Connector).unwrap();
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        assert!(registry.claim_handle(&second).is_err());
+        assert!(registry.configure(1, 1).is_err());
+        let events = scratch.events();
+        assert_eq!(
+            events
+                .iter()
+                .filter(|row| row.contains("\"event\":\"connector_error\""))
+                .count(),
+            2
+        );
+        assert!(events
+            .iter()
+            .all(|row| !row.contains("\"event\":\"engine_timeout\"")));
+        let calls = ops(&runtime).calls.borrow();
+        assert_eq!(calls.iter().filter(|call| *call == "free").count(), 2);
+    }
+
+    #[test]
+    fn rejected_handoffs_record_the_rejection_before_cleanup_and_keep_the_original_owner() {
+        let scratch = Scratch::new();
+        let runtime = companion_runtime(&scratch);
+        let registry = CompanionRegistry::new();
+        registry.configure(1, 1).unwrap();
+        let begin = |id| {
+            runtime
+                .transaction_begin(
+                    &request(&[], b"request"),
+                    Some(id),
+                    &mut OwnedDecision::new(),
+                )
+                .unwrap()
+        };
+        let original = registry.handoff(begin("original-owner"), 30_000).unwrap();
+        let incomplete = runtime
+            .transaction_begin_request_stream(
+                &request(&[], b"request"),
+                Some("unfinished-p2"),
+                &mut OwnedDecision::new(),
+            )
+            .unwrap();
+        assert_eq!(
+            registry.handoff(incomplete, 30_000).unwrap_err().code,
+            ErrorCode::PhaseSequence
+        );
+        assert_eq!(
+            registry
+                .handoff(begin("quota-refused"), 30_000)
+                .unwrap_err()
+                .code,
+            ErrorCode::RuntimeUnavailable
+        );
+        assert_eq!(registry.stats().unwrap().pending_limit_rejections, 1);
+        assert_eq!(registry.stats().unwrap().occupied, 1);
+        let mut active = registry.claim_handle(&original).unwrap();
+        assert_eq!(
+            active.snapshot().unwrap().contract.error_class,
+            ErrorClass::None
+        );
+        active.fail(ErrorClass::Connector).unwrap();
+        assert_eq!(registry.stats().unwrap().occupied, 0);
+        let events = scratch.events();
+        assert!(events
+            .iter()
+            .any(|row| row.contains("\"event\":\"protocol_error\"")));
+        assert!(events
+            .iter()
+            .any(|row| row.contains("\"event\":\"engine_unavailable\"")));
+        assert!(!events
+            .iter()
+            .any(|row| row.contains("\"event\":\"cleanup_incomplete\"")));
+        let calls = ops(&runtime).calls.borrow();
+        assert_eq!(calls.iter().filter(|call| *call == "logging").count(), 3);
+        assert_eq!(calls.iter().filter(|call| *call == "free").count(), 3);
+    }
+
+    #[test]
     fn pending_and_total_limits_keep_active_reservations() {
         let scratch = Scratch::new();
         let runtime = companion_runtime(&scratch);

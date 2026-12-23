@@ -189,17 +189,39 @@ impl<'r, O: RuntimeOps> CompanionRegistry<'r, O> {
     }
 
     /// Reserve a slot and hand off a completed P1/P2 transaction.
-    /// On refusal, the consumed transaction is cleaned up by RAII (C callers
-    /// perform that cleanup themselves).
+    /// On refusal, the consumed transaction records the actual rejection before
+    /// RAII cleanup (C callers perform that cleanup themselves). The first
+    /// native/technical failure, if any, remains the original cause.
     ///
     /// # Errors
     /// Wrong profile/state, invalid TTL, unavailable randomness, duplicate
     /// identity/capability, capacity exhaustion, closing or synchronization failure.
     pub fn handoff(
         &self,
-        mut transaction: RuntimeTransaction<'r, O>,
+        transaction: RuntimeTransaction<'r, O>,
         ttl_ms: u64,
     ) -> Result<ResponseHandle, Error> {
+        let mut pending = Some(transaction);
+        let result = self.handoff_pending(&mut pending, ttl_ms);
+        if let (Err(failure), Some(tx)) = (&result, pending.as_mut()) {
+            let cause = match failure.code {
+                ErrorCode::RuntimeUnavailable => ErrorClass::EngineUnavailable,
+                ErrorCode::PhaseSequence => ErrorClass::PhaseSequence,
+                ErrorCode::Timeout => ErrorClass::EngineTimeout,
+                ErrorCode::Protocol => ErrorClass::Protocol,
+                _ => ErrorClass::Connector,
+            };
+            let _ = tx.fail(cause);
+        }
+        result
+    }
+
+    fn handoff_pending(
+        &self,
+        candidate: &mut Option<RuntimeTransaction<'r, O>>,
+        ttl_ms: u64,
+    ) -> Result<ResponseHandle, Error> {
+        let transaction = candidate.as_mut().expect("owned handoff candidate");
         if ttl_ms == 0
             || transaction.completion.finish_attempted
             || transaction.completion.finished
@@ -304,7 +326,7 @@ impl<'r, O: RuntimeOps> CompanionRegistry<'r, O> {
         *slot = Some(Entry {
             handle: handle.clone(),
             canonical_id,
-            transaction: Some(transaction),
+            transaction: candidate.take(),
             claimed: false,
             refreshed: false,
             expires_at_ms: now + ttl_ms.min(PRECLAIM_TTL_MS),
@@ -351,6 +373,44 @@ impl<'r, O: RuntimeOps> CompanionRegistry<'r, O> {
     /// # Errors
     /// The capability is unknown, already claimed, or the registry is poisoned.
     pub fn revoke_handle(&self, handle: &ResponseHandle) -> Result<(), Error> {
+        self.revoke_unclaimed(handle, None)
+    }
+
+    /// Revoke an unpublished, unclaimed capability after a typed controller or
+    /// transport failure. A claimed observer retains its original ownership.
+    /// Native cleanup runs outside the registry lock and retains total capacity
+    /// until it finishes. This does not invent an HTTP peer disconnect or a
+    /// native inspection-limit result.
+    ///
+    /// # Errors
+    /// An unsupported cause, unknown/already claimed capability, or poisoned
+    /// registry. Invalid causes leave the pending entry untouched.
+    pub fn revoke_handle_with_error(
+        &self,
+        handle: &ResponseHandle,
+        cause: ErrorClass,
+    ) -> Result<(), Error> {
+        if !matches!(
+            cause,
+            ErrorClass::Connector
+                | ErrorClass::Protocol
+                | ErrorClass::EngineTimeout
+                | ErrorClass::EngineUnavailable
+                | ErrorClass::InvalidEngineResponse
+        ) {
+            return Err(registry_error(
+                ErrorCode::InvalidConfig,
+                "unclaimed capability revocation requires a typed technical failure",
+            ));
+        }
+        self.revoke_unclaimed(handle, Some(cause))
+    }
+
+    fn revoke_unclaimed(
+        &self,
+        handle: &ResponseHandle,
+        cause: Option<ErrorClass>,
+    ) -> Result<(), Error> {
         let (index, transaction) = {
             let mut state = self.lock()?;
             let index = state
@@ -367,7 +427,11 @@ impl<'r, O: RuntimeOps> CompanionRegistry<'r, O> {
             (index, entry.transaction.take())
         };
         if let Some(mut tx) = transaction {
-            let _ = tx.timeout();
+            if let Some(cause) = cause {
+                let _ = tx.fail(cause);
+            } else {
+                let _ = tx.timeout();
+            }
             drop(tx);
         }
         self.detach(index)
@@ -472,6 +536,34 @@ impl<'r, O: RuntimeOps> CompanionRegistry<'r, O> {
     /// # Errors
     /// An active session still owns a reservation, or synchronization failed.
     pub fn shutdown(&self) -> Result<(), Error> {
+        self.shutdown_pending(None)
+    }
+
+    /// Close admission and fail pending contexts with the controller's actual
+    /// technical cause. Active observers must first relinquish their leases.
+    /// Existing timeout, native-limit and HTTP-peer observations are retained.
+    ///
+    /// # Errors
+    /// An unsupported controller cause, active observer or poisoned registry.
+    /// Invalid causes leave admission and pending ownership untouched.
+    pub fn shutdown_with_error(&self, cause: ErrorClass) -> Result<(), Error> {
+        if !matches!(
+            cause,
+            ErrorClass::Connector
+                | ErrorClass::Protocol
+                | ErrorClass::EngineTimeout
+                | ErrorClass::EngineUnavailable
+                | ErrorClass::InvalidEngineResponse
+        ) {
+            return Err(registry_error(
+                ErrorCode::InvalidConfig,
+                "response companion shutdown requires a controller failure cause",
+            ));
+        }
+        self.shutdown_pending(Some(cause))
+    }
+
+    fn shutdown_pending(&self, cause: Option<ErrorClass>) -> Result<(), Error> {
         let detached = {
             let mut state = self.lock()?;
             state.closing = true;
@@ -493,7 +585,10 @@ impl<'r, O: RuntimeOps> CompanionRegistry<'r, O> {
                 })
                 .collect::<Vec<_>>()
         };
-        for (index, transaction) in detached {
+        for (index, mut transaction) in detached {
+            if let (Some(tx), Some(cause)) = (transaction.as_mut(), cause) {
+                let _ = tx.fail(cause);
+            }
             drop(transaction);
             self.detach(index)?;
         }

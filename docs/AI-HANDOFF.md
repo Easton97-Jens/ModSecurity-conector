@@ -19,28 +19,83 @@ at `/var/tmp/codex/ModSecurity-conector/worktrees/rust-migration-20261222`, bran
 `codex/rust-migration-20261222`, selected rewrite base
 `27fc0e59ffa14042a0fc8eac0930459797af3252`. Parent delivery is
 [Draft PR #580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580).
-Published Parent17a8ea62 (buffered stock-lighttpd Runtime) has successful
-exact-head Stable/MSRV test-rust51230171543. The new streamed transport below
-requires its own final qualification and normal delivery/current-head CI.
+Published Parenta78a66d4 (streamed stock-lighttpd transport) has successful
+exact-head Stable/MSRV test-rust51246282854. The subsequent HAProxy checkpoint
+is described below; reconcile its delivery/current-head CI separately.
 Inspect actual Git/PR heads and the private delivery ledger before resuming.
 
 Framework at modules/ModSecurity-test-Framework is a separate repository,
 branch codex/rust-workspace-support-20261222, base
 `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3`,
 [Draft PR #307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307),
-published checkpoint8eb98e66; test-common51223268189 and full lint51223268246
-both passed. Published Parent0e/FW8eb actual Stable574 and Rust1.90 MSRV575
+published checkpoint5f9bc337; test-common51252105248 and full lint51252105256
+both passed. Published Parenta78/FW5f9 actual stock-lighttpd1.4.85 Stable667 and
+Rust1.90 MSRV668 each pass22 HTTP/22 transactions/112 original events, with
+independent Common integrity and complete process cleanup. This is ordinary
+loopback host interoperability, not the protected stock attestation profile.
+Historical published Parent0e/FW8eb actual Stable574 and Rust1.90 MSRV575
 Envoy1.40.2 TLS/H1 runs each pass15 HTTP cases/15 transactions/64 original
 events with independent event integrity and complete owned-process/key cleanup.
 Strict/native-Reject cases prove incomplete HTTP framing after client first
 bytes; all fixture payload may already have arrived. They do not prove payload
 withholding or a physical TCP reset. Full protocol/C-differential/load parity
 remains required. Framework source ddb6e507, Root Rust source90ff51eb identify
-that published pair, not the subsequent dirty Lighttpd source. Parent gitlink/index and revision pins stay at the
+that historical Envoy pair. Current stock Rust source24ad8222/Framework34820453
+identify the separately qualified lighttpd pair. Parent gitlink/index and revision pins stay at the
 original selected pin; do not stage the dirty submodule or update pins here.
 Use the dedicated Update-submodules workflow after separate Framework promotion.
 MRTS remains uninitialized/read-only. Both branches need target reconciliation
 before integration; a public checkpoint does not grant merge authority.
+
+## HAProxy shared Runtime SPOP/MRC1 checkpoint
+
+The actual `haproxy_modsecurity_spoa` entry uses canonical haproxy-spoe-spop,
+shared Runtime/NativeOps P1/P2 and private MRC1-v3 P3/P4 on the original native
+context. See the [HAProxy guide](../modsecurity-connectors/haproxy/README.md).
+Complete-sample admission, actual endpoints, original HTTP headers and HAProxy
+transaction/event ID are preserved. Core's separately generated canonical
+context ID and opaque handle remain unchanged. Static ID overrides fail.
+Operator run identity is separate and cannot be selected by request input.
+
+One native owner runs bounded local socket futures. Actual kernel peer UID/GID,
+private 0700 parent/0600 socket, quotas/TTL and complete-frame deadlines apply.
+Unclaimed contexts stay guarded through complete ACK writes. Typed rollback,
+pending shutdown and consumed-handoff refusal retain cause outside registry
+locks with one P5/free; an active claim retains ownership. Old timeout
+revocation/shutdown APIs remain unchanged. An ACK proves no physical HTTP action.
+
+Nine executable/libModSecurity3.0.19 TCP/UDS tests pass, including native P1
+variables surviving into P3/P4, limits, original headers/IDs, quotas/recovery,
+partial input, typed cancel and signal cleanup. Component checks cover actual
+kernel credentials and four deterministic partial-ACK/error/deadline/cancel
+paths on the production delivery future with the actual SDK. Off/Safe preserve
+native Deny RESULT and accept a separate LogOnly OUTCOME. Native Reject has the
+successful EOS/body-limit flag and forbids LogOnly. The unchanged profile's
+Strict postcommit capability is zero: startup refuses Strict before readiness.
+Protocol-fixture OUTCOMEs do not certify physical HAProxy output.
+
+Only four already-selected direct dependency edges are added; no package pin,
+source or checksum changes. Strict changed-package Stable Clippy passes.
+Full Stable make test-rust692 passes726 engine tests, two compile-fail
+doctests,18 mocks, seven final-service ELF/loader checks, all-target build,
+formatting and warning-denied docs/Clippy plus both invalid-backend controls.
+Actual Rust1.90 Framework make rust-test693 passes726 unique tests plus two
+doctests without ignored/filtered cases; receipt rust-test-dl2y91jw, Rust source
+59af69ac3bcff05b293daaff811d71a2603bfef472dbeb32ec0ea004b8c48df3,
+lock9cd23e2a98a8a583aaef2226ca997b7ddb0e254160df8c451d7ca024a064774f.
+Strict actual-MSRV Clippy695 and actual-MSRV all-target build697 pass.
+Nextest had not produced every normal service executable: initial extra loader
+check696 stopped on a missing artifact; after697, all seven final actual-MSRV
+ELFs/loaders pass699. No validation control was weakened. Lock review690
+confirms159 unchanged packages/pins/sources/checksums and only the four direct
+edges. Paired documentation/links694 passes; final documentation, staging,
+normal delivery and current-head CI are tracked separately.
+
+Legacy request-only diagnostics stay separate. Real Rust
+HTX, actual-host/C-peer qualification, full operational CLI/default/worker
+compatibility, multicore/hard-hang isolation and full protocol/configuration/
+differential/fault/fuzz/mutation/load/reload acceptance remain required.
+No C/Go reference, Framework source/gitlink/pin or MRTS changes in this increment.
 
 ## Stock-lighttpd streamed transport checkpoint
 
@@ -94,9 +149,10 @@ Strict actual-MSRV Clippy 636 passes; fresh complete Root advisory check 635
 reports zero known vulnerabilities/warnings. Stable's new argument-slicing
 lint was corrected without a suppression. Spool deadline errors preserve
 timeout instead of being recast as resource/connector failures.
-Normal Parent delivery/current-head CI remains pending for this transport
-source. Published 17a8ea62 and successful test-rust 51230171543 qualify the
-earlier buffered checkpoint only.
+This transport is published as Parenta78a66d4 with successful exact-head
+test-rust51246282854. Framework5f9bc337 separately qualifies actual stock host
+interoperability; its two exact-head workflows pass. Earlier 17a8ea62/
+test-rust51230171543 qualify the buffered predecessor only.
 Complete lighttpd-host/version/protocol/configuration/C-differential/fault/fuzz/
 mutation/load, native plugin, reload and multicore acceptance remain required.
 No C/Go reference, Framework source/gitlink/revision pin or MRTS is changed.

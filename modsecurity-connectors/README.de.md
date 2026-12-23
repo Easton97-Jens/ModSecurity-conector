@@ -18,7 +18,7 @@ weder den Composite-Dienst noch einen Nachweis der Produktionsreife.
 | `engvoyext_proc` | Envoy ext_authz (gRPC-Composite) | P1/P2-Autorisierung, danach Response-ext_proc auf derselben Rust-Transaktion. Frische Envoy-Host-Abnahme und separate HTTP-/MRC1-Dienstübernahme bleiben offen. |
 | `apache` | Apache-httpd-Modul | Native Prefork-Hooks/-Filter und Bereichs-Merging implementiert; begrenzte H1-Nachweise. Vollständige Host-/MPM-/Konfigurationsparität bleibt offen. |
 | `haproxy` | HAProxy HTX | Request- und Response-Head-Abbildung. Native HTX-Callbacks offen. |
-| `haproxy` | HAProxy SPOE/SPOP | Das Binary `haproxy_spop_request` setzt P1 und P2 im reinen Request-Profil durch. Der Response-Companion des Produktionsprofils bleibt offen. |
+| `haproxy` | HAProxy SPOE/SPOP | `haproxy_modsecurity_spoa` nutzt gemeinsame Runtime und MRC1 auf ursprünglichem Kontext; neun Programm-/SDK-Tests bestehen. Echtes Rust-HTX und volle HAProxy-Host-Abnahme bleiben offen. Die ältere reine Request-Diagnose bleibt separat. |
 | `lighttpd` | lighttpd gepatcht | Abbildung des nativen Request-Heads. Callbacks des gepatchten Moduls offen. |
 | `lighttpd` | lighttpd stock/Sidecar | Gemeinsame Runtime/CLI, privater Request-Spool, fortlaufende HTTP/1.1-Responses, beobachtete Schreibvorgänge und Receipts. Volle lighttpd-Host-/Differenz-/Last-/Mehrkernabnahme offen. |
 | `nginx` | NGINX-HTTP-Modul | Native Registrierung, Hooks und Filter implementiert; begrenzte H1-Nachweise. Vollständige Protokoll-/Hostparität bleibt offen. |
@@ -171,7 +171,7 @@ ENGVOYEXT_PROC_RULES_FILE=/absolute/path/to/modsecurity.conf \
 ```
 
 `CARGO_TARGET_DIR` muss auf ein externes Verzeichnis zeigen. Der Workspace
-baut außerdem `haproxy_spop_request`, `lighttpd_stock_sidecar` und
+baut außerdem `haproxy_modsecurity_spoa`, `haproxy_spop_request`, `lighttpd_stock_sidecar` und
 `traefik_engine_service` und `traefik_forwardauth_service`. Diese Binaries
 teilen die native Engine-Anbindung. Apache und NGINX liefern auch native
 Rust-Modulartefakte mit begrenzten Host-Nachweisen; volle Profilabnahme bleibt offen.
@@ -198,6 +198,18 @@ nicht unterstützt. Volle Host-/Differenz-/Fehler-/Last-/Mehrkernabnahme bleibt 
 Die [Stock-Sidecar-Anleitung](lighttpd/README.de.md)
 beschreibt Einstellungen, Programmtests und genaue Abnahmegrenzen. Frühere
 Sidecar-Reverse-Proxy-Tests sind von heutigen nativen Apache-/NGINX-Modulnachweisen getrennt.
+
+## HAProxy-Dienst mit gemeinsamer Runtime und SPOP/MRC1
+
+`haproxy_modsecurity_spoa --config PATH --listen 127.0.0.1:PORT
+--companion-socket PATH` führt kanonisches `haproxy-spoe-spop`-P1/P2 aus und
+behält denselben nativen Kontext für private MRC1-P3/P4/Cleanup. Das ACK behält
+ein unbeanspruchtes Handle bis zum vollständigen Socket-Schreiben, ohne
+physische HTTP-Ausgabe zu behaupten. Das unveränderte Profil verweigert Strict
+beim Start; Off/Safe und native Body-Limit-Protokollergebnisse bleiben getrennt.
+Die [HAProxy-Anleitung](haproxy/README.de.md) beschreibt exakte Grenzen für
+vollständige Samples, Credentials, CLI, Quoten/Deadlines und Abnahme. Echtes
+Rust-HTX, volle Betriebskompatibilität und Host-/Lastabnahme bleiben erforderlich.
 
 ## HAProxy-SPOE-Dienst für Requests
 

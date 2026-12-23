@@ -7,6 +7,24 @@ RuntimeOps liefert den tatsächlichen Engine-Adapter. HTTP-Autorisierung verlang
 eine ausdrücklich gewählte P1-/P2-Route mit Companion-P3/P4 und begrenzter Registry.
 Profil und vertrauenswürdige Provenienz werden vom Adapter gewählt.
 
+## Controller-Fehler bei der Companion-Übergabe
+
+`CompanionRegistry::handoff` erfasst den tatsächlichen Ablehnungsgrund vor
+Konsumieren und Cleanup der Transaktion; erfolgreiche Übergabe verlangt weiter
+abgeschlossene P1/P2. Zulassungszähler und native Ownership bleiben Aufgaben der
+Registry. Ursprüngliche Host-Transaktions-ID und von Core erzeugte kanonische
+Kontext-ID sind getrennt.
+
+`revoke_handle_with_error` und `shutdown_with_error` akzeptieren nur Connector,
+Protocol, EngineTimeout, EngineUnavailable oder InvalidEngineResponse. Ungültige
+Gründe verändern ausstehende Zustände nicht; sie erfinden keinen HTTP-Peer-Cancel
+oder natives Body-Limit. Revoke betrifft nur einen unbeanspruchten Kontext.
+Shutdown schließt die Zulassung und wartet auf Freigabe aktiver Observer-Leases.
+Native Bereinigung läuft außerhalb des Registry-Locks und hält die Gesamtkapazität
+bis zum Free reserviert. Frühere native/technische Fehler bleiben erhalten.
+Das bisherige Timeout-Verhalten von `revoke_handle` und die alte `shutdown`-API
+bleiben unverändert verfügbar.
+
 ## Inkrementelle Autorisierungseingabe
 
 `Service::begin(&request_head, declared_length)` startet den tatsächlichen

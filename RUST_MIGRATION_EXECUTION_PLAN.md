@@ -31,7 +31,7 @@ These are interim profile states, not all-protocol or production certification.
 | Apache native | PARTIALLY_IMPLEMENTED | Actual descriptor, APR pools/replay/filters and bounded Prefork H1 verified. Directory/Location and Worker/Event remain rejected; full acceptance open. |
 | NGINX native | FUNCTIONALLY_INTEGRATED | Real DSO, configuration, async body, P1-P5/pools/workers and bounded H1 evidence. Complete version/protocol/error/limit/differential/load acceptance remains open. |
 | HAProxy HTX | PARTIALLY_IMPLEMENTED | Mapping compiles; native filter registration/lifecycle remain open. |
-| HAProxy SPOP/SPOE | COMPILED | Rust agent and real-engine contracts exist; full actual HAProxy host parity remains open. |
+| HAProxy SPOP/SPOE | PARTIALLY_IMPLEMENTED | Shared Runtime P1/P2 and same-context private MRC1 P3/P4; nine executable/SDK tests and partial-ACK ownership controls pass. Real Rust HTX, full CLI/worker compatibility and actual-host acceptance remain open. |
 | Envoy ext_proc | COMPILED | Rust gRPC service/engine tests; full fresh Envoy acceptance remains open. |
 | Envoy ext_authz | COMPILED | gRPC authorization/composite pieces; complete shared HTTP management and host parity remain open. |
 | Traefik native UDS | PARTIALLY_IMPLEMENTED | Rust MSE1 engine service compiles; Go middleware replacement and host qualification remain open. |

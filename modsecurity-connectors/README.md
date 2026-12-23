@@ -18,7 +18,7 @@ replace the composite service or establish production readiness.
 | `engvoyext_proc` | Envoy ext_authz (gRPC composite) | P1/P2 authorization followed by response-only ext_proc on the same Rust transaction. Fresh Envoy host acceptance and separate HTTP/MRC1 service adoption remain open. |
 | `apache` | Apache httpd module | Native Prefork hooks/filters and scoped merging implemented; bounded H1 evidence. Complete host/MPM/configuration parity remains open. |
 | `haproxy` | HAProxy HTX | Request and response head mapping. Native HTX callbacks pending. |
-| `haproxy` | HAProxy SPOE/SPOP | The `haproxy_spop_request` binary enforces P1 and P2 in a request-only host profile. The production response-companion path is pending. |
+| `haproxy` | HAProxy SPOE/SPOP | `haproxy_modsecurity_spoa` uses the shared Runtime and original-context MRC1; nine executable/SDK tests pass. Real Rust HTX and complete HAProxy host acceptance remain open. The older request-only diagnostic stays separate. |
 | `lighttpd` | lighttpd patched | Native request head mapping. Patched module callbacks pending. |
 | `lighttpd` | lighttpd stock/sidecar | Shared Runtime/CLI, private request spool, progressive HTTP/1.1 responses, observed writes and receipts. Complete lighttpd host/differential/load/multicore acceptance remains pending. |
 | `nginx` | NGINX HTTP module | Native registration, hooks and filters implemented; bounded H1 evidence. Complete protocol/host parity remains open. |
@@ -164,7 +164,7 @@ ENGVOYEXT_PROC_RULES_FILE=/absolute/path/to/modsecurity.conf \
 ```
 
 Set `CARGO_TARGET_DIR` to an external directory. The workspace also builds
-`haproxy_spop_request`, `lighttpd_stock_sidecar`, `traefik_engine_service` and
+`haproxy_modsecurity_spoa`, `haproxy_spop_request`, `lighttpd_stock_sidecar`, `traefik_engine_service` and
 `traefik_forwardauth_service`. These binaries share the native engine bridge.
 Apache and NGINX also provide native Rust module artifacts with bounded host
 evidence; complete profile acceptance remains open.
@@ -190,6 +190,17 @@ unsupported. Complete host/differential/fault/load/multicore acceptance remains 
 The [stock sidecar guide](lighttpd/README.md) describes settings, executable
 tests and precise acceptance boundaries. Earlier reverse-proxy sidecar tests
 are separate from the current native Apache/NGINX module evidence.
+
+## HAProxy shared Runtime SPOP/MRC1 service
+
+`haproxy_modsecurity_spoa --config PATH --listen 127.0.0.1:PORT
+--companion-socket PATH` runs canonical `haproxy-spoe-spop` P1/P2 and retains
+that same native context through private MRC1 P3/P4/cleanup. Its ACK owns an
+unclaimed handle through complete socket writes without claiming physical HTTP
+output. The unchanged profile refuses Strict at startup; Off/Safe and native
+body-limit protocol outcomes remain distinct. See the [HAProxy guide](haproxy/README.md)
+for exact complete-sample, credential, CLI, quota/deadline and acceptance bounds.
+Real Rust HTX, full operational compatibility and host/load acceptance remain required.
 
 ## HAProxy request-only SPOE service
 

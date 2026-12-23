@@ -3,9 +3,10 @@
 //!
 //! HAProxy HTX and SPOE/SPOP adapters for the Rust migration.
 //!
-//! This crate builds as a `cdylib`/`staticlib` that HAProxy loads as a native
-//! filter. HTX head mapping and SPOP frame encoding/decoding are implemented.
-//! The native filter, SPOP session dispatcher and engine binding are pending.
+//! HTX head mapping and a bounded shared-Runtime SPOP/MRC1 service are
+//! implemented. Library artifacts alone do not provide native HTX filter
+//! registration/callbacks. Actual host and complete profile acceptance remain
+//! required; see the paired crate guide.
 //!
 //! Engine integration goes through [`modsecurity_connector_native_engine`]
 //! (`LoadedEngine` / `NativeOps`), which calls libModSecurity via `modsecurity-rs`.

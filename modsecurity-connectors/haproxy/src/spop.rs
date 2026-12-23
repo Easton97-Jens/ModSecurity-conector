@@ -2,6 +2,9 @@
 //! HAProxy SPOP 2.0 length-prefixed frame codec. Frame-specific payloads and
 //! negotiation belong to the session that uses this codec.
 
+#[cfg(feature = "native-engine")]
+pub mod agent;
+
 const MAX_FRAME_LEN: usize = 65_536;
 // Type byte, four flag bytes, and at least one byte per identifier.
 const MIN_FRAME_LEN: usize = 7;

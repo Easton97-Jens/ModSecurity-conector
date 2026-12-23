@@ -7,6 +7,22 @@ RuntimeOps supplies the actual engine adapter. The HTTP authorization components
 require an explicitly selected P1/P2 route with companion P3/P4 and a bounded
 registry. Profiles and trusted provenance are selected by the adapter.
 
+## Controller failures at companion handoff
+
+`CompanionRegistry::handoff` records an actual refusal cause before consuming
+and cleaning its transaction; accepted handoff still requires completed P1/P2.
+Admission counters and native ownership remain registry-owned. The original
+host transaction ID and Core-generated canonical context ID are separate.
+
+`revoke_handle_with_error` and `shutdown_with_error` accept only Connector,
+Protocol, EngineTimeout, EngineUnavailable or InvalidEngineResponse. Invalid
+causes leave pending state untouched; they cannot invent an HTTP-peer cancel or
+native body limit. Revoke affects only an unclaimed context. Shutdown closes
+admission and waits for active observers to relinquish their leases. Native
+cleanup runs outside the registry lock and retains total capacity until free.
+Prior native/technical failure is preserved. The old `revoke_handle` timeout
+behavior and old `shutdown` API remain available unchanged.
+
 ## Incremental authorization input
 
 `Service::begin(&request_head, declared_length)` starts the actual Runtime
