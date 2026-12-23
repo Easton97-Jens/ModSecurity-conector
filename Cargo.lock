@@ -649,7 +649,6 @@ dependencies = [
  "modsecurity-connector-native-engine",
  "modsecurity-core",
  "modsecurity-rs",
- "self_cell",
  "serde_json",
  "tokio",
  "zeroize",
@@ -659,8 +658,10 @@ dependencies = [
 name = "modsecurity-connector-lighttpd"
 version = "0.1.0"
 dependencies = [
+ "bindgen",
  "http",
  "httparse",
+ "libc",
  "modsecurity-connector-native-engine",
  "modsecurity-core",
  "rustix",
@@ -677,6 +678,7 @@ dependencies = [
  "log",
  "modsecurity-core",
  "modsecurity-rs",
+ "self_cell",
 ]
 
 [[package]]

@@ -71,7 +71,16 @@ impl Service {
             socket,
         };
         let deadline = Instant::now() + Duration::from_secs(5);
-        while !service.socket.exists() {
+        // bind() creates the socket path before listen() completes. Observe
+        // the executable's post-listen readiness marker without consuming its
+        // single admitted connection with a disposable readiness probe.
+        while !service.socket.exists()
+            || !fs::read_to_string(service.root.join("stdout")).is_ok_and(|output| {
+                output
+                    .lines()
+                    .any(|line| line == "traefik_engine_service=ready")
+            })
+        {
             assert!(
                 service.child.try_wait().unwrap().is_none(),
                 "service startup"

@@ -864,3 +864,93 @@ required. Framework is delivered independently; Parent gitlink/revision pins,
 MRTS and reference source stay outside this checkpoint's changes.
 
 Expanded on-demand adapter suite855:173 of174 tests pass; the one retained error is the clean recorded Parentfd6f17ed/Framework1fdf inventory compatibility gap before execution. Tests and pins are not weakened. Earlier849 extra fixture failures came from inconsistent declared/temp roots; consistent Framework-owned roots854/855 resolve them. ActualMSRV client-only strict Clippy857 also passes.
+
+## Native patched-lighttpd checkpoint, 2026-12-23
+
+Implement the actual opt-in ABI-2 Rust plugin against the selected unchanged
+external lighttpd1.4.85 SDK. Generated SDK bindings supply the native descriptor,
+configuration and typed request/body/response/abort/reset callbacks. No project
+C plugin or C shim is built. Factor thread-owned Core runtime/session ownership
+into shared native-engine HostRuntime/HostSession; the existing HAProxy direct
+owner delegates to it. Configuration/session lifetimes remain Rc/self_cell and
+non-Send/Sync. Existing dependency versions remain selected.
+
+Streaming P2 requires the explicit pre-upstream gate. Core retains rules,
+P1-P5, native limits, phase4 decisions, original events and cleanup. Borrowed
+memory/file body slices are processed synchronously; file scratch is bounded.
+Host calls occur outside Rust borrow guards. Final-response commitment excludes
+previous and informational output. Complete HEAD/204/304 metadata establishes an
+empty entity; an ordinary premature upstream EOF remains typed cancellation
+without EOS. Actual Strict abort and Safe continuation follow the canonical
+profile, with native Reject terminal under Safe.
+
+The Parent builder verifies archive/approved patch/patched release bytes, exact
+SDK configuration/host/hooks/library, Rust source/lock/compiler and copied module.
+Its closed bootstrap-input list is separately hashed, explicitly not claimed
+independently reproduced. Reusable Cargo caches are exclusively leased; reviewed
+module copies stay immutable. This build review does not itself qualify HTTP.
+
+Initial actual-host Framework989 Stable and990 actualRust1.90 each pass22 HTTP/
+22 original native transactions/108 independently recomputed original events and
+12 startup controls, libModSecurity3.0.19, with all six hosts draining SIGINT/exit0
+and no forced process/thread cleanup. Receipts lighttpd-patched-native-t4969nni /
+lighttpd-patched-native-itoj9dfu bind Rust source
+f358fcf5fb52433e772071c4a0a2592fb85f06a4a52c761ca6946cb4afd453e4.
+They cover early P1/P2/P3/P4 outcomes, same-owner TX state, redirect, HEAD/204/304/
+100, actual-prefix late Safe/Strict, native limits, upstream truncation and
+recovery. Stable985/MSRV986 component/doc tests pass; final strictClippy994/995
+passes after a test-only initializer correction. Framework996 passes26 focused
+negative guards. Final-source, published-pair and CI verification remain separate.
+
+Retain all failed development observations: initial archive/patch/bootstrap
+binding assumptions, receipt Path serialization, informational commitment, HEAD
+completion and strict-lint rejection were corrected without weakening checks.
+This checkpoint qualifies bounded single-process identity-encoded H1 only.
+Full lighttpd version/protocol/configuration/reload/worker/multicore/encoding/
+C-differential/fault/fuzz/mutation/load/hard-hang acceptance and all other original
+migration goals stay REQUIRED. Framework delivery is independent; Parent pins,
+MRTS and reference source stay unchanged. C findings remain local only.
+
+Broader Stable998 exposed a test readiness race: a Unix socket path can exist
+before listen completes. The Traefik MSE1 fixture now waits for the executable's
+existing post-listen ready marker, without consuming its single connection.
+All ten actual service tests1009 pass. Sandbox MSRV999 could not chown its own
+fixtures to UID65534 (only UID0 is mapped); both unchanged ownership controls1010
+pass outside that namespace. Full reruns1011/1012 remain separate. Expanded
+Framework1002 passes183/184; the retained recorded1fdf contract references missing
+all-connectors-no-crs.yml before execution. Parent bilingual/path/link1013 passes.
+
+Whole-workspace Stable1011 and actualRust1.90 MSRV1012 each PASS752 tests
+(734 native/doc,18 mock), zero ignored, all-target build, seven final native
+SDK loaders, warning-denied docs/Clippy/fmt and invalid backend controls. Both
+actual ownership tests execute successfully. Shared-owner HAProxy combined
+SDK/ABI1005/1006 each passes20; final lighttpd/native-engine1007/1008 passes.
+GitHub currently reports both existing Rust-targeted Draft PRs unmergeable;
+publication, exact published-pair qualification and base-conflict resolution
+remain separate. No merge is performed.
+
+Final-source build reviews1015/1016 bind Rust16ef9cbbb9be6fd7633a64204afc18a8b77ff7fe0a04c39874943d2557c1e956.
+Stable1017 passes22/22/108 with explicit original response-byte checks. MSRV1018
+fails during host readiness because a just-created PID file is still empty;
+its forced-cleanup failure is retained. The Framework fixture now waits for
+PID publication within the unchanged eight-second deadline, then retains exact
+executable/group/socket checks. Guards1021 pass28; archive1022 has9345 definitions/
+737 sources. Server/Rust behavior is unchanged by that fixture correction.
+
+Final corrected-source1023 Stable/1024 actualRust1.90 each PASS22 HTTP/22 original
+TX/108 original events,12 startup controls and complete unforced cleanup. Receipts
+lighttpd-patched-native-a5ugcxx0 / lighttpd-patched-native-azy0u69h bind Rust16ef9cbbb9be
+and Framework executable112a7af8a617. Original response counters explicitly include
+zero HEAD/204/304 and exact ordinary/late/truncated entity bytes. New HAProxy
+combined-feature host builds1019/1020 bind the same Rust source; their actual-host
+regression and current-head publication/CI remain separate.
+
+Shared-owner actual HAProxy direct1025/1026 each PASS47/47/235; companion1027/1028
+each PASS45/45/220, with complete unforced cleanup on the same Rust16ef/Framework112a
+pair. Client-only1029/1030 each passes13 ABI cases. Full Framework lint1001 reaches
+its report-owner check after successful preceding commands, then FAILS because
+OUTPUT_ROOT selects evidence rather than the Framework report owner. Corrected
+1033 repeats that command and every remaining unchanged lint-recipe command:
+all PASS. The original aggregate remains FAIL; a clean aggregate/current-head CI
+is separate. Final archive1031 and Framework documentation1032 PASS. No gate,
+exception check, Source mapping or pin is weakened.

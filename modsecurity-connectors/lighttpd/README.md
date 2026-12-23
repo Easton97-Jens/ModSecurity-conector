@@ -1,4 +1,4 @@
-# Rust stock-lighttpd sidecar
+# Rust lighttpd adapters
 
 **Language:** English | [Deutsch](README.de.md)
 
@@ -6,7 +6,7 @@
 `Runtime`/`RuntimeTransaction` with libModSecurity through modsecurity-rs.
 Requests stream into a private disk spool before replay to one fixed origin;
 responses stream progressively in 2 KiB blocks. The native patched-lighttpd
-plugin is a separate, unfinished profile.
+plugin is a separate opt-in adapter described below.
 
 Build with explicit SDK include/library directories and an external
 `CARGO_TARGET_DIR` using `cargo build --locked -p modsecurity-connector-lighttpd`.
@@ -107,3 +107,77 @@ they do not independently recompute the Common event hash. Qualification used
 libModSecurity 3.0.19. Complete lighttpd-host/version/protocol/configuration,
 C differential, fault/fuzz/mutation/load and multicore acceptance remain open.
 Retained reference code is not retired by this checkpoint.
+
+## Native patched plugin
+
+Feature `native-patched` builds the actual `mod_msconnector_plugin_init` loader
+entry against generated bindings from the selected external lighttpd 1.4.85
+ABI-2 SDK. Stock headers and incompatible hook ABIs are refused. This artifact
+contains no legacy null loader entry and uses no project C plugin or C shim.
+The external server and its existing approved hook patch remain prerequisites.
+
+Build the external SDK with the existing
+`connectors/lighttpd/build/build_patched_core.sh`, following its checked-in
+version/archive contract. Then select protected libModSecurity include/library
+paths, an external Cargo target and build root, and invoke:
+
+```sh
+rtk bypass "$PYTHON" modsecurity-connectors/lighttpd/tools/build-native.py \
+  --sdk-build-info "$SDK_BUILD_INFO" \
+  --sdk-build-info-sha256 "$SDK_BUILD_INFO_SHA256" \
+  --archive "$LIGHTTPD_ARCHIVE" --build-root "$BUILD_ROOT/native-review" \
+  --jobs 4
+```
+
+The helper verifies the official archive, unchanged approved patch and patched
+release bytes, generated configuration, exact host/hooks, selected native
+library, compiler, Rust source and lockfile. A closed list of SDK bootstrap
+outputs is separately hashed; independent reproduction of those generated
+outputs is not claimed. Optional `--cargo-target` reuses a protected, exclusively
+leased task cache. The review retains an immutable compiled module and an
+external-module directory containing `mod_msconnector.so`. A successful build
+review alone proves no HTTP behavior.
+
+Load the reviewed module directory with the actual host's `-m` option. Native
+configuration uses these global directives:
+
+```lighttpd
+server.modules += ( "mod_msconnector" )
+msconnector.enabled = "enable"
+msconnector.config-file = "/private/lighttpd/runtime.conf"
+msconnector.request-body-gate = "pre-upstream"
+msconnector.expose-host-transaction-id = "disable"
+```
+
+The existing Core configuration selects `lighttpd`, rules, events and body/phase4
+policy. Request and response modes support `none` or `streaming`; buffered modes
+are refused. Streaming requests require the explicit `pre-upstream` gate; a
+nonempty gate with request mode `none` is refused. Strict requires streaming
+response inspection. Disabled modules do not load a missing runtime file.
+
+Thread-owned shared `HostRuntime`/`HostSession` retain the original Core runtime
+through native transaction cleanup. Bindings use actual SDK structures and
+typed callbacks. Memory/file body ranges are consumed synchronously, with
+bounded scratch for file slices and no mutation of the host file cursor.
+Reentrant host calls run after Rust borrow guards are released. P1/P2 enforce
+before upstream dispatch; P3 sees parsed final headers before lent entity bytes.
+Complete HEAD/204/304 metadata establishes an empty logical entity. Informational
+and previous-response writes are excluded from final-response commitment.
+
+P4 uses observed host commitment: Safe continuation follows Core policy, Strict
+calls the selected native abort hook, and native Reject remains terminal under
+Safe. An ordinary premature upstream EOF retains its typed cause without
+fabricating EOS. Reset removes one native slot before dropping its owner;
+unknown unfinished resets remain connector failures. Event identity is connector
+`lighttpd`, integration `patched-native-lighttpd`, profile `lighttpd-patched`.
+Optional trusted `MSCONNECTOR_LIGHTTPD_NATIVE_RUN_ID` is operator provenance;
+requests cannot supply it. Exposed host IDs are an opt-in diagnostic.
+
+The Framework's separate `lighttpd_patched_native` lane checks actual host/module/
+library mappings, twelve startup controls, 22 HTTP cases/22 original transactions/
+108 original events, rule outcomes, native limits, actual client-prefix-before-EOS
+Safe/Strict decisions, upstream truncation, recovery and unforced cleanup. Stable
+and actual Rust 1.90 runs use libModSecurity 3.0.19. This qualifies bounded
+single-process, identity-encoded H1 only. Full version/protocol/configuration,
+reload/worker/multicore, encoding, C differential, fault/fuzz/mutation/load and
+hard native-hang acceptance remain required.

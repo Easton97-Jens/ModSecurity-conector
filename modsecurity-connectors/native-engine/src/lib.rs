@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod host_runtime;
+
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicBool, Ordering};

@@ -668,9 +668,71 @@ recorded1fdf inventory compatibility gap remains; Parent gitlink/revision pins
 and MRTS stay unchanged. Local source qualification, published-pair qualification
 and current-head CI are separate delivery evidence.
 
-Next: deliver and verify this checkpoint, then implement the still-missing
-native patched-lighttpd Rust plugin. All other original migration goals,
-including Go/Framework retirement and worker architecture, remain required;
-overall migration is IN_PROGRESS.
+The direct checkpoint is delivered in Draft PR580/307, base rust. Exact published
+Parenta2a034a7/Framework41eeb271 passes direct938/939 (47/47/235) and companion
+940/941 (45/45/220), with clean current-head Parent/FW CI. Native patched-lighttpd
+work is detailed below. All other original migration goals, including Go/Framework
+retirement and worker architecture, remain required; overall migration is
+IN_PROGRESS.
 
 Expanded on-demand adapter suite855:173 of174 tests pass; the one retained error is the clean recorded Parentfd6f17ed/Framework1fdf inventory compatibility gap before execution. Tests and pins are not weakened. Earlier849 extra fixture failures came from inconsistent declared/temp roots; consistent Framework-owned roots854/855 resolve them. ActualMSRV client-only strict Clippy857 also passes.
+
+## Native patched-lighttpd checkpoint
+
+The opt-in native-patched feature now implements the actual ABI-2 loader and
+typed configuration/request/response/body/abort/reset callbacks against the
+selected unchanged external lighttpd1.4.85 SDK. It builds no project C plugin or
+C shim. Shared native-engine HostRuntime/HostSession retain one original Core
+transaction and thread-owned Rc/self_cell lifetime; HAProxy direct delegates to
+the same owner. No unchecked Send/Sync or production Tokio runtime is introduced.
+
+The Parent build-review producer verifies release/patched source, exact SDK
+configuration/host/hooks/library, source/lock/compiler and immutable Rust module.
+A closed bootstrap-output list is separately hashed, not claimed independently
+reproduced. Streaming P2 explicitly gates upstream dispatch. Core owns all
+policy/limits/events/P5; final commitment excludes previous/1xx writes. Complete
+HEAD/204/304 metadata establishes an empty entity; ordinary premature upstream
+EOF retains typed failure without fabricated EOS. Native limits remain distinct
+from ordinary Safe continuation and actual Strict abort.
+
+Initial actual-host Framework989 Stable/990 actualRust1.90 each passes22 HTTP/
+22 original TX/108 independently verified original events and12 startup controls
+using libModSecurity3.0.19. All six host scenarios drain SIGINT/exit0 with no
+forced cleanup. Stable985/MSRV986 component/doc tests and strictClippy994/995
+pass; Framework996 passes26 focused evidence guards. Archive997 retains9343
+definitions/737 sources with unchanged80 default selectors/100 unique cases.
+These are bounded source observations, not final published-pair qualification.
+
+Next: deliver this tested scoped checkpoint through existing Rust-only PR580/307
+and verify exact published heads/CI, then
+continue the original full migration. Full lighttpd protocol/version/configuration/
+reload/worker/multicore/encoding/C-differential/fault/fuzz/mutation/load/hard-hang
+acceptance remains REQUIRED. Parent gitlink/revision pins, MRTS and references
+stay unchanged. C findings remain only in the ignored private local file.
+
+Whole-workspace Stable1011/actualMSRV1012 each PASS752 tests, zero ignored,
+all-target/final-loader/docs/strict-Clippy/fmt/mock/backend-refusal controls.
+The earlier sandbox UID0-only mapping caused ownership fixture failures999;
+unchanged controls pass outside that namespace1010. Stable998 exposed a Traefik
+test path-before-listen race; the fixture now observes the existing executable
+ready marker without consuming admission, all ten service cases1009 pass.
+Shared HAProxy combined SDK/ABI1005/1006 each passes20; final native lighttpd/
+native-engine1007/1008 passes. Parent bilingual/path/link1013 passes. Expanded
+Framework1002:183/184; recorded1fdf references missing all-connectors-no-crs.yml
+before execution. Both existing Draft PRs currently report unmergeable; no merge
+or history rewrite is authorized/performed. Delivery/current-head runtime
+qualification remain pending; later local results follow below.
+
+Final source: Rust16ef9cbbb9be6fd7633a64204afc18a8b77ff7fe0a04c39874943d2557c1e956,
+Framework112a7af8a6176d69d063861fb11e936ea2b9baaa49e46b4e6f03ecbda1025e66.
+Lighttpd1023/1024 each22/22/108 and12 startup controls PASS with exact response
+bytes, including empty HEAD/204/304; all six hosts exit0 without forced cleanup.
+Shared-owner actual HAProxy direct1025/1026 each47/47/235; companion1027/1028
+each45/45/220; client-only1029/1030 each13PASS. Framework focused1021 passes28;
+archive1022/1031 is9345 definitions/737 sources, default80/100 unchanged; docs1032
+PASS. Lint1001 prefix commands pass but its report-owner check FAILS on wrongly
+selected OUTPUT_ROOT=evidence. Corrected1033 repeats the failed and every remaining
+unchanged recipe command, all PASS; aggregate1001 remains FAIL and clean
+aggregate/current-head CI stays separate. No validation gate changed. PID-file
+publication race1018 is corrected only in the fixture, preserving the8s bound
+and actual executable/group/socket checks. All failed observations remain retained.

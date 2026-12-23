@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-build = "../build-support/native-link.rs"
+build = "build.rs"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -17,6 +17,7 @@ required-features = ["native-engine"]
 
 [features]
 default = ["native-engine"]
+native-patched = ["native-engine", "dep:bindgen", "dep:libc"]
 native-engine = [
     "dep:http",
     "dep:httparse",
@@ -31,6 +32,7 @@ native-engine = [
 [dependencies]
 http = { version = "1.6.0", optional = true }
 httparse = { version = "1.10.1", optional = true }
+libc = { version = "0.2", optional = true }
 modsecurity-connector-native-engine = { path = "../native-engine", optional = true }
 modsecurity-core = { path = "../../modsecurity-core" }
 rustix = { version = "1.1.6", default-features = false, features = ["std", "fs", "net", "process", "rand", "use-libc"], optional = true }
@@ -38,6 +40,9 @@ serde_json = { version = "1.0.157", optional = true }
 sha2 = { version = "0.11.3", default-features = false, features = ["zeroize"], optional = true }
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "signal", "time"], optional = true }
 zeroize = { version = "1.9.2", optional = true }
+
+[build-dependencies]
+bindgen = { version = "0.73.2", optional = true }
 
 [dev-dependencies]
 serde_json = "1.0.157"

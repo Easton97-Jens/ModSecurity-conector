@@ -1,46 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Thread-owned Core Runtime sessions for the direct HAProxy HTX integration.
-//!
-//! This owner does not register host callbacks or claim a native HTX capability.
-//! It keeps the original transaction and its runtime alive together. Native
-//! handles remain on the creating thread; no Tokio runtime is started here.
+//! HAProxy selection of the shared thread-owned native Core runtime.
 #![forbid(unsafe_code)]
 
-use modsecurity_connector_native_engine::{NativeOps, NativeOpsWeak};
+use modsecurity_connector_native_engine::host_runtime::HostRuntime;
+pub use modsecurity_connector_native_engine::host_runtime::HostSession as DirectSession;
 use modsecurity_core::{
-    decision::OwnedDecision,
-    error::{Error, ErrorCode},
-    modsecurity_engine::Ops,
-    options::Phase4Mode,
-    profile_registry,
-    request::Request,
-    runtime::connector_runtime::{Runtime, RuntimeConfig, RuntimeTransaction},
-    transaction_contract::ErrorClass,
+    decision::OwnedDecision, error::Error, options::Phase4Mode, profile_registry, request::Request,
+    runtime::connector_runtime::RuntimeConfig,
 };
-use std::{cell::RefCell, rc::Rc};
 
-thread_local! {
-    // A weak seed never prolongs native-engine lifetime or resurrects its
-    // process reservation. Overlapping configurations share the initialized
-    // native instance while retaining separate Core runtimes and rulesets.
-    static ENGINE_SEED: RefCell<Option<NativeOpsWeak>> = const { RefCell::new(None) };
-}
-
-/// A configuration/runtime owner on the actual native engine thread.
-/// Clones retain the same runtime; independently prepared configurations own
-/// separate rulesets on the same live process engine.
+/// An owner for the exact canonical direct HAProxy profile.
 #[derive(Clone)]
 pub struct DirectEngine {
-    runtime: Rc<Runtime<NativeOps>>,
+    runtime: HostRuntime,
 }
 
 impl DirectEngine {
-    /// Validate and load an owned direct-profile configuration.
+    /// Load the direct profile on the current native-engine owner thread.
     ///
     /// # Errors
-    /// The existing Core configuration/native loader refused startup, or the
-    /// canonical profile cannot implement the requested phase-4 policy.
-    /// Another thread's live engine cannot be borrowed through this seed.
+    /// Core configuration, unsupported profile/policy or native startup failed.
     pub fn prepare(configuration: RuntimeConfig) -> Result<Self, String> {
         if configuration.connector_name() != "haproxy" {
             return Err("direct HAProxy configuration belongs to another connector".into());
@@ -52,31 +31,8 @@ impl DirectEngine {
         {
             return Err("unsupported direct HAProxy phase-4 policy".into());
         }
-        let mut ops = ENGINE_SEED
-            .with(|slot| slot.borrow().as_ref().and_then(NativeOpsWeak::upgrade))
-            .unwrap_or_else(|| NativeOps::new("haproxy"));
-        let seed = if configuration.snapshot().enabled {
-            let mut error = Error::new(ErrorCode::None);
-            if ops.init(&mut error) == 0 {
-                return Err(error
-                    .message
-                    .unwrap_or_else(|| "cannot initialize the HAProxy native engine".into()));
-            }
-            Some(ops.downgrade().map_err(str::to_owned)?)
-        } else {
-            None
-        };
-        let mut runtime = Runtime::from_configuration(configuration, |_| ops)?;
-        if !runtime.set_transaction_profile(profile)
-            || !runtime.set_event_integration_mode("htx-filter")
-        {
-            return Err("unsupported direct HAProxy runtime profile or phase-4 policy".into());
-        }
-        if let Some(seed) = seed {
-            ENGINE_SEED.with(|slot| *slot.borrow_mut() = Some(seed));
-        }
         Ok(Self {
-            runtime: Rc::new(runtime),
+            runtime: HostRuntime::prepare(configuration, "haproxy-htx")?,
         })
     }
 
@@ -86,12 +42,10 @@ impl DirectEngine {
         self.runtime.configuration()
     }
 
-    /// Begin P1 on the original Core streaming transaction.
-    /// The supplied identity comes from the host, not a client request header.
+    /// Begin P1 on the original Core transaction with a host-supplied identity.
     ///
     /// # Errors
-    /// Core request/profile/identity validation, resource admission, native
-    /// transaction setup or P1 processing failed.
+    /// Core admission, native transaction setup or P1 processing failed.
     pub fn begin(
         &self,
         request: &Request<'_>,
@@ -99,59 +53,8 @@ impl DirectEngine {
         trusted_run_id: Option<&str>,
         decision: &mut OwnedDecision,
     ) -> Result<DirectSession, Error> {
-        let session = Session::try_new(Rc::clone(&self.runtime), |runtime| match trusted_run_id {
-            Some(run_id) => runtime.transaction_begin_request_stream_with_trusted_run_id(
-                request,
-                Some(identity),
-                run_id,
-                decision,
-            ),
-            None => runtime.transaction_begin_request_stream(request, Some(identity), decision),
-        })?;
-        Ok(DirectSession { session })
-    }
-}
-
-type Transaction<'a> = RuntimeTransaction<'a, NativeOps>;
-self_cell::self_cell!(
-    struct Session {
-        owner: Rc<Runtime<NativeOps>>,
-        #[not_covariant]
-        dependent: Transaction,
-    }
-);
-
-/// Original native stream transaction, retaining its runtime through cleanup.
-/// Core owns all phase, policy, cancellation and exactly-once finalization logic.
-/// An unfinished owner records an unknown connector failure through Core before
-/// cleanup; it invents no client abort and preserves already recorded causes.
-pub struct DirectSession {
-    session: Session,
-}
-
-impl Drop for DirectSession {
-    fn drop(&mut self) {
-        self.session.with_dependent_mut(|_, transaction| {
-            let snapshot = transaction.snapshot();
-            if !snapshot.finished && snapshot.contract.error_class == ErrorClass::None {
-                let _ = transaction.fail(ErrorClass::Connector);
-            }
-        });
-    }
-}
-
-impl DirectSession {
-    /// Borrow the original Core transaction for bounded metadata inspection.
-    pub fn with_transaction<R>(&self, call: impl FnOnce(&Transaction<'_>) -> R) -> R {
-        self.session
-            .with_dependent(|_, transaction| call(transaction))
-    }
-
-    /// Run one operation on the original Core transaction on its owner thread.
-    /// Host callbacks must end this borrow before any reentrant host action.
-    pub fn with_transaction_mut<R>(&mut self, call: impl FnOnce(&mut Transaction<'_>) -> R) -> R {
-        self.session
-            .with_dependent_mut(|_, transaction| call(transaction))
+        self.runtime
+            .begin(request, identity, trusted_run_id, decision)
     }
 }
 

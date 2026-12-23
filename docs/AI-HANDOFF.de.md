@@ -691,9 +691,76 @@ bleibt; Parent-Gitlink/Revisionspins und MRTS bleiben unverändert. Lokale
 Quellprüfung, Prüfung des veröffentlichten Paars und aktuelle CI sind getrennte
 Liefernachweise.
 
-Als Nächstes diesen Stand liefern und prüfen, danach das noch fehlende native
-gepatchte Rust-lighttpd-Plugin implementieren. Alle übrigen ursprünglichen
+Der direkte Zwischenstand ist in Draft-PR580/307 mit Basis rust geliefert. Exaktes
+veröffentlichtes Parenta2a034a7/Framework41eeb271 besteht direkt938/939 (47/47/235)
+und Companion940/941 (45/45/220) mit sauberer aktueller Parent-/Framework-CI. Native
+Arbeit an gepatchtem lighttpd folgt unten. Alle übrigen ursprünglichen
 Migrationsziele einschließlich Go-/Framework-Ablösung und Worker-Architektur
 bleiben erforderlich; Gesamtmigration bleibt IN_PROGRESS.
 
 Erweiterte On-Demand-Adaptertests855:173 von174 Tests bestehen; der eine erhaltene Fehler ist die saubere aufgezeichnete Parentfd6f17ed-/Framework1fdf-Inventar-Kompatibilitätslücke vor Ausführung. Tests und Pins werden nicht abgeschwächt. Zusätzliche Fixture-Fehler849 kamen von inkonsistenten deklarierten/Temp-Roots; konsistente Framework-eigene Roots854/855 beheben sie. Striktes reines Client-MSRV-Clippy857 besteht ebenfalls.
+
+## Nativer Zwischenstand für gepatchtes lighttpd
+
+Das optionale Feature native-patched implementiert jetzt echten ABI-2-Loader und
+typisierte Konfigurations-/Request-/Response-/Body-/Abort-/Reset-Callbacks gegen
+das ausgewählte unveränderte externe lighttpd-1.4.85-SDK. Es baut weder Projekt-
+C-Plugin noch C-Shim. Gemeinsame native-engine HostRuntime/HostSession behalten
+eine ursprüngliche Core-Transaktion und thread-eigene Rc/self_cell-Lebenszeit;
+HAProxy direkt delegiert an denselben Owner. Keine ungeprüften Send/Sync oder
+Produktions-Tokio-Runtime ergänzt.
+
+Der Parent-Build-Review-Producer prüft Release-/Patch-Quelle, exakte SDK-
+Konfiguration/Host/Hooks/Bibliothek, Quelle/Lock/Compiler und unveränderliches
+Rust-Modul. Eine abgeschlossene Bootstrap-Ausgabeliste wird separat gehasht,
+nicht als unabhängig reproduziert bezeichnet. Streaming-P2 sperrt ausdrücklich
+vor Upstream-Dispatch. Core besitzt Policy/Limits/Events/P5; finales Commitment
+zählt vorherige/1xx-Writes nicht mit. Vollständige HEAD-/204-/304-Metadaten belegen
+eine leere Entity; gewöhnliches vorzeitiges Upstream-EOF behält typisierten
+Fehler ohne erfundenes EOS. Native Limits bleiben getrennt von gewöhnlicher
+Safe-Fortsetzung und echtem Strict-Abort.
+
+Erste echte Framework-Hostläufe989 Stable/990 echtesRust1.90 bestehen je22 HTTP/
+22 ursprüngliche TX/108 unabhängig geprüfte Originalevents und12 Startkontrollen
+mit libModSecurity3.0.19. Alle sechs Host-Szenarien leeren mit SIGINT/Exit0 ohne
+Zwangs-Cleanup. Stable985/MSRV986 Komponenten-/Doc-Tests und striktesClippy994/995
+bestehen; Framework996 besteht26 fokussierte Evidenzguards. Archiv997 behält9343
+Definitionen/737 Quellen bei unveränderten80 Standardselektoren/100 eindeutigen
+Fällen. Das sind begrenzte Quellbeobachtungen, keine abschließende Prüfung des
+veröffentlichten Paars.
+
+Als Nächstes diesen getesteten begrenzten Stand über bestehende Rust-PR580/307
+liefern und exakte veröffentlichte
+Heads/CI prüfen, danach die ursprüngliche vollständige Migration fortsetzen.
+Vollständige lighttpd-Protokoll-/Versions-/Konfigurations-/Reload-/Worker-/Mehrkern-/
+Encoding-/C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Hard-Hang-Abnahme bleibt
+PFLICHT. Parent-Gitlink/Revisionspins, MRTS und Referenzen bleiben unverändert.
+C-Findings bleiben ausschließlich in der ignorierten privaten lokalen Datei.
+
+Gesamter Workspace Stable1011/echtesMSRV1012 besteht je752 Tests, null ignoriert,
+All-Target-/Final-Loader-/Doc-/Strict-Clippy-/Fmt-/Mock-/Backend-Ablehnungskontrollen.
+Die vorherige Sandbox-Abbildung nur von UID0 verursachte Eigentümer-Fixture-
+Fehler999; unveränderte Kontrollen bestehen außerhalb dieses Namespace1010.
+Stable998 zeigte ein Traefik-Test-Pfad-vor-Listen-Rennen; die Fixture beobachtet
+jetzt den vorhandenen Programm-Ready-Marker ohne Admission zu verbrauchen, alle
+zehn Dienstfälle1009 bestehen. Gemeinsame HAProxy-SDK-/ABI1005/1006 bestehen je20;
+abschließende native lighttpd/native-engine1007/1008 bestehen. Parent-Bilingual-/
+Pfad-/Link1013 besteht. Erweiterte Framework1002:183/184; aufgezeichnetes1fdf
+referenziert fehlendes all-connectors-no-crs.yml vor Ausführung. Beide bestehenden
+Draft-PRs melden aktuell nicht mergebar; kein Merge oder History-Rewrite ist
+autorisiert/durchgeführt. Lieferung/aktuelle Laufzeitprüfung bleiben ausstehend;
+spätere lokale Ergebnisse folgen unten.
+
+Abschließende Quelle: Rust16ef9cbbb9be6fd7633a64204afc18a8b77ff7fe0a04c39874943d2557c1e956,
+Framework112a7af8a6176d69d063861fb11e936ea2b9baaa49e46b4e6f03ecbda1025e66.
+Lighttpd1023/1024 bestehen je22/22/108 und12 Startkontrollen mit exakten Response-
+Bytes einschließlich leerer HEAD/204/304; alle sechs Hosts Exit0 ohne Zwangs-Cleanup.
+Gemeinsamer Owner im echten HAProxy direkt1025/1026 je47/47/235; Companion1027/1028
+je45/45/220; Client-only1029/1030 je13BESTANDEN. Framework-fokussierte1021 bestehen28;
+Archiv1022/1031:9345 Definitionen/737 Quellen, Standard80/100 unverändert; Docs1032
+BESTANDEN. Lint1001-Präfixbefehle bestehen, Report-Owner-Prüfung SCHEITERT an falsch
+gewähltem OUTPUT_ROOT=evidence. Korrigiertes1033 wiederholt fehlgeschlagenen und
+jeden verbleibenden unveränderten Rezept-Befehl, alle BESTEHEN; Gesamtaufruf1001
+bleibt FAIL, sauberer Gesamtaufruf/aktuelle CI bleiben getrennt. Kein Gate geändert.
+PID-Dateiveröffentlichungsrennen1018 nur in Fixture korrigiert,8s-Grenze und echte
+Programm-/Gruppen-/Socket-Prüfungen bleiben. Alle Fehlbeobachtungen bleiben erhalten.

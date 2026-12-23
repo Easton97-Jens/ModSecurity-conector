@@ -17,9 +17,9 @@ replace the composite service or establish production readiness.
 | `engvoyext_proc` | Envoy ext_proc (gRPC) | Native gRPC tests and bounded actual Envoy TLS/H1 tests pass. Full host/protocol parity remains pending. |
 | `engvoyext_proc` | Envoy ext_authz (gRPC composite) | P1/P2 authorization followed by response-only ext_proc on the same Rust transaction. Fresh Envoy host acceptance and separate HTTP/MRC1 service adoption remain open. |
 | `apache` | Apache httpd module | Native Prefork hooks/filters and scoped merging implemented; bounded H1 evidence. Complete host/MPM/configuration parity remains open. |
-| `haproxy` | HAProxy HTX | Head mapping and optional native response-companion callbacks. Pure direct-engine HTX handling remains required. |
+| `haproxy` | HAProxy HTX | Native direct Core engine and separate response-companion callbacks. Bounded actual-host lanes pass; complete profile acceptance remains required. |
 | `haproxy` | HAProxy SPOE/SPOP | Shared Runtime and original-context MRC1, plus the optional native HTTP/1 observer. Actual host fixtures cover 45 HTTP/45 native contexts/220 original events; complete profile acceptance remains required. The request-only diagnostic stays separate. |
-| `lighttpd` | lighttpd patched | Native request head mapping. Patched module callbacks pending. |
+| `lighttpd` | lighttpd patched | Opt-in actual ABI-2 Rust plugin, shared native Core ownership and request/response/body/abort/reset callbacks. Bounded H1 lane passes; full profile acceptance remains required. |
 | `lighttpd` | lighttpd stock/sidecar | Shared Runtime/CLI, private request spool, progressive HTTP/1.1 responses, observed writes and receipts. Complete lighttpd host/differential/load/multicore acceptance remains pending. |
 | `nginx` | NGINX HTTP module | Native registration, hooks and filters implemented; bounded H1 evidence. Complete protocol/host parity remains open. |
 | `traefik` | Traefik native UDS | Shared Runtime MSE1 CLI and native component checks pass; existing Go middleware remains. Full Traefik host acceptance is pending. |

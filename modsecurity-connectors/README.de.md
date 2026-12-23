@@ -17,9 +17,9 @@ weder den Composite-Dienst noch einen Nachweis der Produktionsreife.
 | `engvoyext_proc` | Envoy ext_proc (gRPC) | Native gRPC-Tests und begrenzte echte Envoy-TLS/H1-Tests bestehen. Vollständige Host-/Protokollparität bleibt offen. |
 | `engvoyext_proc` | Envoy ext_authz (gRPC-Composite) | P1/P2-Autorisierung, danach Response-ext_proc auf derselben Rust-Transaktion. Frische Envoy-Host-Abnahme und separate HTTP-/MRC1-Dienstübernahme bleiben offen. |
 | `apache` | Apache-httpd-Modul | Native Prefork-Hooks/-Filter und Bereichs-Merging implementiert; begrenzte H1-Nachweise. Vollständige Host-/MPM-/Konfigurationsparität bleibt offen. |
-| `haproxy` | HAProxy HTX | Head-Abbildung und optionale native Response-Companion-Callbacks. Reine direkte HTX-Engine-Verarbeitung bleibt erforderlich. |
+| `haproxy` | HAProxy HTX | Native direkte Core-Engine und separate Response-Companion-Callbacks. Begrenzte echte Host-Lanes bestehen; vollständige Profilabnahme bleibt erforderlich. |
 | `haproxy` | HAProxy SPOE/SPOP | Gemeinsame Runtime, MRC1 auf ursprünglichem Kontext und optionaler nativer HTTP/1-Observer. Echte Host-Fixtures prüfen 45 HTTP/45 native Kontexte/220 Originalevents; vollständige Profilabnahme bleibt erforderlich. Die Request-Diagnose bleibt separat. |
-| `lighttpd` | lighttpd gepatcht | Abbildung des nativen Request-Heads. Callbacks des gepatchten Moduls offen. |
+| `lighttpd` | lighttpd gepatcht | Optionales echtes ABI-2-Rust-Plugin, gemeinsame native Core-Ownership und Request-/Response-/Body-/Abort-/Reset-Callbacks. Begrenzte H1-Lane besteht; vollständige Profilabnahme bleibt erforderlich. |
 | `lighttpd` | lighttpd stock/Sidecar | Gemeinsame Runtime/CLI, privater Request-Spool, fortlaufende HTTP/1.1-Responses, beobachtete Schreibvorgänge und Receipts. Volle lighttpd-Host-/Differenz-/Last-/Mehrkernabnahme offen. |
 | `nginx` | NGINX-HTTP-Modul | Native Registrierung, Hooks und Filter implementiert; begrenzte H1-Nachweise. Vollständige Protokoll-/Hostparität bleibt offen. |
 | `traefik` | Traefik native UDS | MSE1-CLI mit gemeinsamer Runtime und native Komponentenprüfungen bestehen; Go-Middleware bleibt erhalten. Volle Traefik-Host-Abnahme ist offen. |

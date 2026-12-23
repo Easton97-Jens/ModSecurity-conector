@@ -914,3 +914,103 @@ Parent-Gitlink/Revisionspins, MRTS und Referenzquellen bleiben außerhalb der
 Änderungen dieses Zwischenstands.
 
 Erweiterte On-Demand-Adaptertests855:173 von174 Tests bestehen; der eine erhaltene Fehler ist die saubere aufgezeichnete Parentfd6f17ed-/Framework1fdf-Inventar-Kompatibilitätslücke vor Ausführung. Tests und Pins werden nicht abgeschwächt. Zusätzliche Fixture-Fehler849 kamen von inkonsistenten deklarierten/Temp-Roots; konsistente Framework-eigene Roots854/855 beheben sie. Striktes reines Client-MSRV-Clippy857 besteht ebenfalls.
+
+## Nativer Zwischenstand für gepatchtes lighttpd, 2026-12-23
+
+Echtes optionales ABI-2-Rust-Plugin gegen das ausgewählte unveränderte externe
+lighttpd-1.4.85-SDK implementiert. Generierte SDK-Bindings liefern nativen
+Deskriptor, Konfiguration und typisierte Request-/Body-/Response-/Abort-/Reset-
+Callbacks. Weder Projekt-C-Plugin noch C-Shim werden gebaut. Thread-eigene
+Core-Runtime-/Session-Ownership ist in gemeinsame native-engine
+HostRuntime/HostSession ausgelagert; der vorhandene direkte HAProxy-Owner
+delegiert daran. Konfigurations-/Session-Lebenszeiten bleiben Rc/self_cell und
+non-Send/Sync. Vorhandene Abhängigkeitsversionen bleiben ausgewählt.
+
+Streaming-P2 verlangt das explizite Gate pre-upstream. Core behält Regeln,
+P1-P5, native Limits, Phase4-Entscheidungen, Originalevents und Cleanup.
+Geliehene Speicher-/Datei-Bodybereiche werden synchron verarbeitet; Datei-Scratch
+ist begrenzt. Host-Aufrufe erfolgen ohne Rust-Borrow-Guards. Commitment der finalen
+Response zählt vorherige und Informational-Ausgaben nicht mit. Vollständige
+HEAD-/204-/304-Metadaten belegen eine leere Entity; gewöhnliches vorzeitiges
+Upstream-EOF bleibt typisierter Abbruch ohne EOS. Echtes Strict-Abort und
+Safe-Fortsetzung folgen dem kanonischen Profil; natives Reject bleibt unter Safe
+terminal.
+
+Der Parent-Builder prüft Archiv/freigegebenen Patch/gepatchte Release-Bytes,
+exakte SDK-Konfiguration/Host/Hooks/Bibliothek, Rust-Quelle/Lock/Compiler und
+kopiertes Modul. Seine abgeschlossene Bootstrap-Inputliste wird separat gehasht,
+ausdrücklich nicht als unabhängig reproduziert bezeichnet. Wiederverwendbare
+Cargo-Caches werden exklusiv gesperrt; geprüfte Modulkopien bleiben unveränderlich.
+Dieses Build-Review qualifiziert selbst kein HTTP.
+
+Erste echte Framework-Hostläufe989 Stable und990 echtesRust1.90 bestehen je22 HTTP/
+22 ursprüngliche native Transaktionen/108 unabhängig neu berechnete Originalevents
+und12 Startkontrollen mit libModSecurity3.0.19. Alle sechs Hosts leeren mit SIGINT/
+Exit0; Prozess-/Thread-Cleanup kommt ohne Zwang aus. Receipts
+lighttpd-patched-native-t4969nni / lighttpd-patched-native-itoj9dfu binden Rust-Quelle
+f358fcf5fb52433e772071c4a0a2592fb85f06a4a52c761ca6946cb4afd453e4.
+Sie prüfen frühe P1-/P2-/P3-/P4-Ergebnisse, TX-Zustand desselben Owners, Redirect,
+HEAD/204/304/100, spätes Safe/Strict nach echtem Präfix, native Limits,
+Upstream-Verkürzung und Erholung. Stable985/MSRV986 Komponenten-/Doc-Tests bestehen;
+abschließendes striktesClippy994/995 besteht nach reiner Test-Initializer-Korrektur.
+Framework996 besteht26 fokussierte Negativguards. Abschließende Quellprüfung,
+veröffentlichtes Paar und CI bleiben getrennte Nachweise.
+
+Alle fehlgeschlagenen Entwicklungsbeobachtungen bleiben erhalten: anfängliche
+Archiv-/Patch-/Bootstrap-Bindungsannahmen, Receipt-Path-Serialisierung,
+Informational-Commitment, HEAD-Abschluss und strikte Lint-Ablehnung wurden ohne
+Abschwächung von Prüfungen korrigiert. Dieser Zwischenstand qualifiziert nur
+begrenztes H1 in einem Prozess mit Identity-Encoding. Vollständige lighttpd-
+Versions-/Protokoll-/Konfigurations-/Reload-/Worker-/Mehrkern-/Encoding-/
+C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Hard-Hang-Abnahme und alle anderen
+ursprünglichen Migrationsziele bleiben PFLICHT. Framework-Lieferung ist unabhängig;
+Parent-Pins, MRTS und Referenzquellen bleiben unverändert. C-Findings bleiben lokal.
+
+Breiter Stable-Lauf998 zeigte ein Test-Bereitschaftsrennen: Ein Unix-Socket-Pfad
+kann vor abgeschlossenem listen existieren. Die Traefik-MSE1-Fixture wartet jetzt
+auf den vorhandenen Post-Listen-Ready-Marker des Programms, ohne seine einzige
+Verbindung zu verbrauchen. Alle zehn echten Diensttests1009 bestehen. Sandbox-
+MSRV999 konnte eigene Fixtures nicht auf UID65534 setzen (nur UID0 abgebildet);
+beide unveränderten Eigentümerkontrollen1010 bestehen außerhalb dieses Namespace.
+Vollständige Wiederholungen1011/1012 bleiben getrennt. Erweiterte Framework1002
+bestehen183/184; der erhaltene aufgezeichnete1fdf-Vertrag referenziert vor
+Ausführung fehlendes all-connectors-no-crs.yml. Parent-Bilingual-/Pfad-/Link1013
+besteht.
+
+Gesamter Workspace Stable1011 und echtesRust1.90 MSRV1012 bestehen je752 Tests
+(734 native/Doc,18 Mock), null ignoriert, All-Target-Build, sieben finale native
+SDK-Loader, warning-denied Docs/Clippy/Fmt und ungültige Backend-Kontrollen. Beide
+echten Eigentümertests laufen erfolgreich. Gemeinsame HAProxy-Owner-SDK-/ABI1005/
+1006 bestehen je20; abschließende lighttpd/native-engine1007/1008 bestehen.
+GitHub meldet beide bestehenden Draft-PRs mit Ziel rust derzeit als nicht
+mergebar; Veröffentlichung, exaktes veröffentlichtes Paar und Auflösung der
+Basiskonflikte bleiben getrennt. Es wird kein Merge durchgeführt.
+
+Abschließende Quell-Build-Reviews1015/1016 binden Rust16ef9cbbb9be6fd7633a64204afc18a8b77ff7fe0a04c39874943d2557c1e956.
+Stable1017 besteht22/22/108 mit expliziten ursprünglichen Response-Byte-Prüfungen.
+MSRV1018 scheitert bei Host-Bereitschaft, weil eine gerade erzeugte PID-Datei noch
+leer ist; sein Zwangs-Cleanup-Fehler bleibt erhalten. Die Framework-Fixture wartet
+jetzt innerhalb unveränderter acht Sekunden auf PID-Veröffentlichung und behält
+danach exakte Programm-/Gruppen-/Socket-Prüfungen. Guards1021 bestehen28; Archiv1022
+hat9345 Definitionen/737 Quellen. Server-/Rust-Verhalten bleibt durch diese
+Fixture-Korrektur unverändert.
+
+Abschließende korrigierte Quelle1023 Stable/1024 echtesRust1.90 besteht je22 HTTP/
+22 ursprüngliche TX/108 Originalevents,12 Startkontrollen und vollständiges
+Cleanup ohne Zwang. Receipts lighttpd-patched-native-a5ugcxx0 /
+lighttpd-patched-native-azy0u69h binden Rust16ef9cbbb9be und ausführbares
+Framework112a7af8a617. Ursprüngliche Response-Zähler umfassen ausdrücklich null
+bei HEAD/204/304 und exakte gewöhnliche/späte/verkürzte Entity-Bytes. Neue
+HAProxy-Combined-Feature-Host-Builds1019/1020 binden dieselbe Rust-Quelle; ihre echte
+Host-Regression und aktuelle Veröffentlichung/CI bleiben getrennt.
+
+Gemeinsamer Owner im echten HAProxy direkt1025/1026 besteht je47/47/235;
+Companion1027/1028 je45/45/220 mit vollständigem Cleanup ohne Zwang auf demselben
+Rust16ef-/Framework112a-Paar. Client-only1029/1030 bestehen je13 ABI-Fälle.
+Vollständiges Framework-Lint1001 erreicht nach erfolgreichen vorherigen Befehlen
+die Report-Owner-Prüfung und SCHEITERT, weil OUTPUT_ROOT Evidenz statt des
+Framework-Report-Owners wählt. Korrigiertes1033 wiederholt diesen und jeden
+verbleibenden unveränderten Lint-Rezept-Befehl: alle BESTEHEN. Der ursprüngliche
+Gesamtaufruf bleibt FAIL; sauberer Gesamtaufruf/aktuelle CI sind getrennt.
+Abschließendes Archiv1031 und Framework-Dokumentation1032 BESTEHEN. Kein Gate,
+Exception-Check, Quellmapping oder Pin wird abgeschwächt.
