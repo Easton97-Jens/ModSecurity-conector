@@ -462,36 +462,42 @@ func (transaction *commonRuntimeTransaction) Close(ctx context.Context, summary 
 	runtimeAvailable := !transaction.engine.closed && transaction.engine.runtime != nil
 	transaction.engine.mu.Unlock()
 	if transaction.native != nil && runtimeAvailable {
-		var nativeError [commonRuntimeErrorBufferSize]C.char
-		// Explicit observed composite expiry/restart or companion transport
-		// termination supplies a typed cause. Unknown closes retain the EOS gate.
-		if cause := commonRuntimeObservedCloseCause(summary.CloseReason); cause != C.MSC_ENVOY_EXT_PROC_CLOSE_UNOBSERVED {
-			if C.msc_envoy_ext_proc_transaction_observed_close(transaction.native, cause,
-				&nativeError[0], C.size_t(len(nativeError))) != 1 {
-				transaction.setCleanupFailure(fmt.Errorf("Common runtime %s: %s", summary.CloseReason, nativeErrorText(nativeError[:])))
-			}
-		}
-		var finishCode C.int
-		retainedCode := C.msc_envoy_ext_proc_transaction_failure_code(transaction.native)
-		closed := C.msc_envoy_ext_proc_transaction_close_checked(transaction.native,
-			&nativeError[0], C.size_t(len(nativeError)), &finishCode)
-		// A peer can cause a phase error, for example with a response before the
-		// end of the request body. If the finish then succeeds, its event was
-		// delivered and the error stays local to this transaction.
-		if finishCode == C.MSCONNECTOR_ERROR_PHASE_SEQUENCE ||
-			(finishCode == C.MSCONNECTOR_ERROR_NONE && retainedCode == C.MSCONNECTOR_ERROR_PHASE_SEQUENCE) {
-			transaction.setCleanupFailure(fmt.Errorf("%w: %s", ErrTransactionFinishPhaseSequence, nativeErrorText(nativeError[:])))
-		} else if finishCode != C.MSCONNECTOR_ERROR_NONE {
-			transaction.setCleanupFailure(fmt.Errorf("Common runtime finish: %s", nativeErrorText(nativeError[:])))
-		} else if closed != 1 {
-			transaction.setCleanupFailure(fmt.Errorf("Common runtime close: %s", nativeErrorText(nativeError[:])))
-		}
-		transaction.native = nil
+		transaction.closeNativeLocked(summary.CloseReason)
 	}
 	transaction.closed = true
 	transaction.engine.mu.Lock()
 	delete(transaction.engine.transactions, transaction)
 	transaction.engine.mu.Unlock()
+}
+
+// closeNativeLocked finishes and releases the native transaction and keeps the
+// first failure. The caller holds the operation lock.
+func (transaction *commonRuntimeTransaction) closeNativeLocked(reason CloseReason) {
+	var nativeError [commonRuntimeErrorBufferSize]C.char
+	// Explicit observed composite expiry/restart or companion transport
+	// termination supplies a typed cause. Unknown closes retain the EOS gate.
+	if cause := commonRuntimeObservedCloseCause(reason); cause != C.MSC_ENVOY_EXT_PROC_CLOSE_UNOBSERVED {
+		if C.msc_envoy_ext_proc_transaction_observed_close(transaction.native, cause,
+			&nativeError[0], C.size_t(len(nativeError))) != 1 {
+			transaction.setCleanupFailure(fmt.Errorf("Common runtime %s: %s", reason, nativeErrorText(nativeError[:])))
+		}
+	}
+	var finishCode C.int
+	retainedCode := C.msc_envoy_ext_proc_transaction_failure_code(transaction.native)
+	closed := C.msc_envoy_ext_proc_transaction_close_checked(transaction.native,
+		&nativeError[0], C.size_t(len(nativeError)), &finishCode)
+	// A peer can cause a phase error, for example with a response before the
+	// end of the request body. If the finish then succeeds, its event was
+	// delivered and the error stays local to this transaction.
+	if finishCode == C.MSCONNECTOR_ERROR_PHASE_SEQUENCE ||
+		(finishCode == C.MSCONNECTOR_ERROR_NONE && retainedCode == C.MSCONNECTOR_ERROR_PHASE_SEQUENCE) {
+		transaction.setCleanupFailure(fmt.Errorf("%w: %s", ErrTransactionFinishPhaseSequence, nativeErrorText(nativeError[:])))
+	} else if finishCode != C.MSCONNECTOR_ERROR_NONE {
+		transaction.setCleanupFailure(fmt.Errorf("Common runtime finish: %s", nativeErrorText(nativeError[:])))
+	} else if closed != 1 {
+		transaction.setCleanupFailure(fmt.Errorf("Common runtime close: %s", nativeErrorText(nativeError[:])))
+	}
+	transaction.native = nil
 }
 
 func commonRuntimeObservedCloseCause(reason CloseReason) C.msc_envoy_ext_proc_observed_close_cause {
