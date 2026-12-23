@@ -1,4 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* O_CLOEXEC is not visible to strict ISO C builds without this level. */
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "connectors/lighttpd/src/lighttpd_modsecurity_mapper.h"
 
 #include <stdint.h>
@@ -215,7 +219,7 @@ static int lighttpd_visit_file_range(
     int close_fd = 0;
 
     if (fd < 0) {
-        fd = open(chunk->mem->ptr, O_RDONLY);
+        fd = open(chunk->mem->ptr, O_RDONLY | O_CLOEXEC);
         if (fd < 0) {
             mapper_error(error, error_len, "could not open lighttpd file chunk");
             return 0;
