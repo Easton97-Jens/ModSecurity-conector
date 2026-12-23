@@ -28,9 +28,8 @@ extern "C" {
 #define MSCONN_EVENT_CLIENT_CANCEL "MSCONN_EVENT_CLIENT_CANCEL"
 #define MSCONN_EVENT_UPSTREAM_DISCONNECT "MSCONN_EVENT_UPSTREAM_DISCONNECT"
 #define MSCONNECTOR_EVENT_URI_REDACTION "<redacted>"
-/* Shared raw-text limit for the URI representation used by JSONL and the
- * non-cryptographic integrity chain. The serializer escapes that bounded
- * representation separately. */
+/* Size of the bounded URI representation shared by JSONL and the
+ * non-cryptographic integrity chain. Its JSON-escaped form fits as well. */
 #define MSCONNECTOR_EVENT_URI_SAFE_BUFFER_SIZE 256U
 
 /*
@@ -220,6 +219,15 @@ int msconnector_event_write_json_ex(
     size_t dst_size,
     int *truncated);
 int msconnector_event_write_json(const msconnector_event *event, char *dst, size_t dst_size);
+/* True when every field except the URI can be written without loss. The URI is
+ * the one field that may be shortened, see msconnector_event_copy_with_bounded_uri(). */
+int msconnector_event_is_serializable(const msconnector_event *event);
+
+/* A connection ID of an HTTP/3 or QUIC event is only published when it is a
+ * nonreversible `sha256:` value. Returns the ID to publish or NULL. */
+const char *msconnector_event_safe_connection_id(const msconnector_event *event);
+/* True for a transport case ID that is a bounded metadata token. */
+int msconnector_event_transport_case_id_is_valid(const char *value);
 
 /* Return non-zero when URI serialization must replace a non-empty query. */
 int msconnector_event_uri_query_redacted(const char *uri);
@@ -231,6 +239,24 @@ int msconnector_event_uri_redact_query_ex(
     char *dst,
     size_t dst_size,
     int *truncated);
+/* Write the bounded representation: a non-empty query becomes the redaction
+ * marker, and the path is shortened until the JSON-escaped text fits dst_size.
+ * The marker survives shortening and no valid UTF-8 character is split.
+ * dst_size must be MSCONNECTOR_EVENT_URI_SAFE_BUFFER_SIZE or larger. Returns
+ * non-zero when a query was redacted; `truncated` reports a shortened path. */
+int msconnector_event_uri_bound(
+    const char *uri,
+    char *dst,
+    size_t dst_size,
+    int *truncated);
+/* Copy `source` to `projected` with the bounded URI stored in `uri`. A
+ * shortened URI is recorded in flags.truncated and a redacted query in
+ * flags.redacted. Applying the projection again changes nothing. */
+int msconnector_event_copy_with_bounded_uri(
+    const msconnector_event *source,
+    msconnector_event *projected,
+    char *uri,
+    size_t uri_size);
 void msconnector_event_set_phase4_hard_abort_after_200(
     msconnector_event *event,
     const char *connector,

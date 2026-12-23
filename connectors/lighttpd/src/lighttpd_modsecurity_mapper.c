@@ -53,7 +53,7 @@ static int map_headers(
 
     lighttpd_modsecurity_map_storage_free(storage);
     count = source == NULL ? 0U : (size_t)source->used;
-    if (max_header_count > 0U && count > max_header_count) {
+    if (count > max_header_count) {
         mapper_error(error, error_len, "lighttpd header count exceeds runtime limit");
         return 0;
     }

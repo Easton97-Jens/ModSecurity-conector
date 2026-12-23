@@ -64,6 +64,13 @@ int msconnector_parse_http_status(const char *value, int *out) {
     return 1;
 }
 
+/* RFC 9110 tchar, independent of the process locale. */
+static int is_token_char(unsigned char ch) {
+    return (ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') ||
+        (ch >= 'a' && ch <= 'z') ||
+        (ch != '\0' && strchr("!#$%&'*+-.^_`|~", (int)ch) != 0);
+}
+
 int msconnector_validate_content_type_token(const char *value) {
     int slash_seen = 0;
     int type_len = 0;
@@ -71,8 +78,8 @@ int msconnector_validate_content_type_token(const char *value) {
     if (value == 0 || value[0] == '\0') { return 0; }
     for (size_t index = 0; value[index] != '\0'; ++index) {
         unsigned char ch = (unsigned char)value[index];
-        if (ch <= 32U || ch == 127U || ch == ';') { return 0; }
         if (ch == '/') { if (slash_seen) { return 0; } slash_seen = 1; continue; }
+        if (!is_token_char(ch)) { return 0; }
         if (!slash_seen) { ++type_len; } else { ++subtype_len; }
     }
     return slash_seen && type_len > 0 && subtype_len > 0;
