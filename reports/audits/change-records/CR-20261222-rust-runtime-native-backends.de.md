@@ -1169,3 +1169,66 @@ gesondert aus; vorab wird kein vollständiges PASS behauptet. Getrennte Lieferun
 neue exakte Head-CI und Ausführung des veröffentlichten Paars sind zusätzliche
 Schritte. Vollständige Gesamtprofilabnahme bleibt0/10; alle übrigen Migrations-
 anforderungen und Bedingungen der Referenzablösung bleiben offen.
+
+
+## Veröffentlichtes HTTP-Produktpaar und Envoy-SDK-Prüfung, 2026-12-23
+
+Normale begrenzte Commits/Pushes1286–1289 veröffentlichen alle HTTP-Arbeit auf
+Parent 2d4489f585c7bb8f515b62eacb10cba8aa3dd58b und Framework
+f4faafaecd294fdf37e20f1904a06ce740d705ac in Draft PR #580/#307 mit Ziel rust.
+Exakte Parent-CI test-rust 51454976493 (beide Compiler), Framework-CI
+lint 51454898883 und test-common 51454898951 sind jeweils abgeschlossen SUCCESS.
+
+Alle frischen exakten Paarläufe1293–1312 bestehen; unabhängiges 1313 bestätigt
+294 HTTP/286 ursprüngliche native Transaktionen/1060 Originalereignisse über
+fünf Einstiegs-/Transportvarianten auf Stable 1.100.1 und tatsächlichem Rust 1.90.
+Dieselben zehn ursprünglichen YAML-Definitionen laufen 100-mal, keine 100
+eindeutigen Definitionen. Inputs, IDs, Regeln, Erwartungen, Native-/Host-/Origin-/
+Clientbodies/Audits, Quellen/SDK/Live-Mappings, Artefakthashes und vollständig
+ungezwungenes Cleanup sind geprüft. Daraus folgen keine vollständige Katalog-,
+H2/H3-, Last-, Native-Worker-/Mehrkern- oder Hard-Hang-Abnahme.1290 bestätigt
+byteidentische veröffentlichte und qualifizierte Hilfs-Rustquellen; der andere
+Gesamthash entsteht durch die ältere Gitbasis mit noch gelistetem entferntem
+engine.rs. Qualifizierte Quellsnapshots/Artefakte und frühere Fehlläufe bleiben.
+
+Sicheres externes Framework-Gesamt1283 besteht 771 Tests / 19 Gruppen und endet dann
+mit 2, weil sein unveränderter Berichtsleser externes OUTPUT_ROOT abweist. Kein
+Gesamt-PASS. Automatische Freigabe blockiert weiter den kanonischen
+Quellbesitzerpfad; die abgelehnte Aktion lief nicht und wurde nicht indirekt
+wiederholt. Unveränderte Remote-Lint-CI desselben veröffentlichten Frameworks
+ist gesondert SUCCESS. Kein Berichtspfad-Vertrag, Assertion, Frist, Workflow
+oder Sicherheitskontrolle wurde geändert.
+
+Zweisprachiges ADR005/006 unterscheidet jetzt alle 14 geforderten Envoy-Kandidaten
+nach exakter Version, angegebener MSRV/Lizenz, API-Rolle, normalen/Build-
+Deklarationen, Wartung und tatsächlicher Aufruferentscheidung. Alle Archive sind
+per Prüfsumme geprüft. Fehlende Lizenztexte/nicht verfügbare Metadaten und
+ungebaute Vergleichskandidaten bleiben ausdrücklich ungeprüft statt vermutet
+freigegeben. Die OSV-Abfrage der 14 exakten Versionen lieferte keine indizierten IDs;
+das bestätigt nicht deren transitive Graphen oder Sicherheit. Ausgewähltes
+envoy-types 0.8.0 bleibt; keine Produktabhängigkeit oder Lockidentität geändert.
+
+Offizielles envoy-proxy-dynamic-modules-rust-sdk 0.1.0 am passenden Envoy 1.40.2-
+Commit b2d89e0ae53916f28770771fbdd49c5c99c5c5a2 hat37 gegen Git-Blobs geprüfte
+Quell-/Lizenz-/Symlink-Einträge und das tatsächliche Host-ABI. Unveränderte
+Default-Feature-Bibliotheksprüfungen 1318/1319 bestehen mit tatsächlichem
+Rust 1.100.1/1.90.0, Warnungen als Fehler, getrennten Targets und privater Lockdatei
+9ddd21ed8d06d7554321dac5e237d9384d460d210afa3979bf56670e86d85a06.
+Frisches RustSec 1320 über den 37-Paket-Graphen weist Warnungen ohne Ausnahmen ab
+und besteht; Graph-/Quell-/Lockprüfung 1321 besteht. Das belegt Kompilierung und
+erfasste Metadaten statt dlopen/Registrierung/Callbacks/nativemWAF/vollständiger
+Lizenz-/Produktionsabnahme. Der native Versuch bleibt auf vertrauenswürdigen
+kontrollierten Traffic beschränkt; externe gRPC-Produktionsziele bleiben
+erforderlich. Host-/Thread-/Puffer-/Wiedereintritt-/Besitzer-/Queue-/Frist-/
+Hard-Hang-Anforderungen bleiben offen.
+
+Dieser Dokumentationsstand ändert nur acht bestehende zweisprachige ADR-/
+Übergabe-/Change-Record-Dateien. Produkt-Rust/Manifeste/Cargo.lock/alle 159
+Paketidentitäten, C/C++/Go, geschützter Framework-Gitlink/Pins und MRTS bleiben
+unverändert. Beide gepflegten PR-Beschreibungen behalten Details aller10Profile,
+abgeschlossene begrenzte Nachweise und Restkriterien bei; aktuelle Head-CI
+und laufzeitqualifiziertes Produktpaar bleiben getrennt. Vollständige
+Gesamtprofilabnahme bleibt 0/10. Dieser Stand erlaubt weder Merge/master
+noch Referenzablösung.
+
+Dokumentationsprüfung1322 PASS: unverändertes repository-eigenes make check-bilingual-docs check-doc-links einschließlich Repository-Pfadreferenzen; git diff --check PASS. Diese reine Dokumentationsänderung verwendet die oben gesondert gebundenen Produktnachweise und behauptet keine erneute Ausführung des787Test-Workspace oder der20Hostläufe.

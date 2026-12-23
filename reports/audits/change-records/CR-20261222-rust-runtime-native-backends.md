@@ -1099,3 +1099,61 @@ unchanged executable checks separately; no complete PASS is claimed in advance.
 Separate delivery, new exact-head CI and published-pair execution are additional
 steps. Overall full-profile acceptance stays0/10; all remaining migration
 requirements and reference-retirement conditions remain open.
+
+
+## Published HTTP product pair and Envoy SDK review, 2026-12-23
+
+Normal scoped commits/pushes1286–1289 published all HTTP work on Parent
+2d4489f585c7bb8f515b62eacb10cba8aa3dd58b and Framework
+f4faafaecd294fdf37e20f1904a06ce740d705ac in Draft PR #580/#307, target rust.
+Exact-head Parent test-rust 51454976493 (both compilers), Framework
+lint 51454898883 and test-common 51454898951 all completed SUCCESS.
+
+Fresh exact-pair lanes1293–1312 all PASS; independent 1313 confirms 294 HTTP/
+286 original native transactions/1060 original events across five entry/transport
+variants on Stable 1.100.1 and actual Rust 1.90. The same ten original YAML
+definitions execute 100 times, not 100 unique definitions. Inputs, IDs, rules,
+expectations, native/host/origin/client bodies/audits, source/SDK/live mappings,
+artifact hashes and all unforced cleanup are verified. No complete catalogue,
+H2/H3, load, native-worker/multicore or hard-hang acceptance is inferred.
+1290 confirms published Rust source is byte-identical to the qualified auxiliary;
+its different aggregate hash reflects an older Git base still listing removed
+engine.rs. Qualified source snapshots/artifacts and earlier failures remain.
+
+Safe external Framework aggregate1283 passes 771 tests / 19 groups, then exits 2
+because its unchanged report reader rejects external OUTPUT_ROOT. It is not
+an aggregate PASS. Automatic approval still blocks the canonical source-owner
+path; that denied action did not execute and was not retried indirectly.
+The same published Framework's unmodified remote lint CI is separately SUCCESS.
+No report path contract, assertion, timeout, workflow or security control changed.
+
+The paired ADR005/006 now distinguish all 14 requested Envoy candidates by exact
+version, declared MSRV/license, API role, direct/build declarations, maintenance
+and actual call-site disposition. All archives are checksum verified. Missing
+license text/unavailable metadata and unbuilt comparison candidates remain
+explicit, not approved by inference. The14exact-version OSV query returned no
+indexed IDs; it is not their transitive-graph/security certification. Selected
+envoy-types 0.8.0 stays; no product dependency or lock identity changes.
+
+The official envoy-proxy-dynamic-modules-rust-sdk 0.1.0 at matching Envoy 1.40.2
+commit b2d89e0ae53916f28770771fbdd49c5c99c5c5a2 has37 Git-blob verified source/
+license/symlink entries and the actual host's ABI. Unchanged default-feature
+library checks 1318/1319 pass with actual Rust 1.100.1/1.90.0, warnings denied,
+separate targets and private lock
+9ddd21ed8d06d7554321dac5e237d9384d460d210afa3979bf56670e86d85a06.
+The 37-package graph's fresh RustSec 1320 denies warnings/no ignores and passes;
+graph/source/lock review 1321 passes. This is compilation and recorded metadata,
+not dlopen/registration/callback/native-WAF/full-license/production acceptance.
+The native experiment remains restricted to trusted controlled traffic;
+external gRPC production targets remain required. Host/thread/buffer/re-entry/
+owner/queue/deadline/hard-hang requirements remain open.
+
+This documentation checkpoint changes only eight existing paired ADR/handoff/
+Change Record files. Product Rust/manifests/Cargo.lock/all 159 package identities,
+C/C++/Go, protected Framework gitlink/pins and MRTS stay unchanged. Both maintained
+PR descriptions preserve all 10profile details, completed bounded proofs and
+remaining criteria; current-head CI and runtime-qualified product pair are
+recorded separately. Overall full-profile acceptance stays 0/10. This note
+does not authorize merge/master or reference retirement.
+
+Documentation validation1322 PASS: unchanged repository-native make check-bilingual-docs check-doc-links, including repository-path references; git diff --check PASS. This docs-only change reuses the separately bound product proofs above and does not claim another execution of the787test workspace or20host lanes.

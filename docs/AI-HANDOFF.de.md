@@ -13,72 +13,87 @@ kein Merge, Force-Push oder master-Eingriff. C-Befunde gehören nur in die
 ignorierte lokale0600-Datei. Lokales Sonar ist ausgenommen, unabhängige CI bleibt.
 Keine Subagenten sind aktiv oder beauftragt.
 
-## Finale HTTP-Quellqualifikation, 2026-12-23
+## Zuletzt laufzeitgeprüfter HTTP-Produktstand, 2026-12-23
 
-Unabhängiges1282 besteht alle20 finalen Quellläufe:294 HTTP/286 ursprüngliche
-native TX/1060 Originalereignisse, beide tatsächlichen Compiler/fünf Einstiegs-
-Transportvarianten und dieselben zehn unveränderten YAML-Definitionen100-mal.
-Gesamt1257/1258 besteht je787 (769 Workspace/Docs+18 Mocks),0 übersprungen, sieben
-gewählteSDK-Loader/alle Targets/strenge Docs/Clippy/fmt/Backendkontrollen.
-Root280517549d347062094456b1691f2e28909cac27321b1a19ac01a399ba72f6a0 und Frameworkc8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5 binden erhaltenen272-Quellsnapshot.
-Parent-/Framework-Dokumentation und Archiv bestehen; begrenzter Quelldiff21/9
-mit identischem Cargo.lock/159 Paketidentitäten, ohne C/C++/Go-/Pin-/MRTS-Änderung.
-Native Hostartefakte/frühere Fehlläufe bleiben. Kanonisches lokales Framework-
-Lint ist durch automatische Freigabe BLOCKIERT, weil sein Berichtsleser OUTPUT_ROOT
-gleich Quellbesitzer verlangt; ohne ausdrückliche Freigabe weder jene Auswahl
-wiederholen noch indirekt umgehen. Sicheres externes1283 bleibt gesondert und
-belegt kein sauberes Gesamt-PASS. Zuerst unbeeinträchtigte geprüfte Lieferung
-abschließen; blockierte Aktion/Begründung melden und nur nötige konkrete Restaktion
-freigeben lassen. Aus Hilfsläufen folgen keine neue Head-/veröffentlichte Paar-
-Qualifikation. Gesamtmigration bleibt0/10; beide detaillierten PR-Checklisten pflegen.
+Parent 2d4489f585c7bb8f515b62eacb10cba8aa3dd58b und Framework
+f4faafaecd294fdf37e20f1904a06ce740d705ac sind in Draft PR #580/#307 mit Ziel rust
+veröffentlicht und ungemergt. Exakte Parent-CI test-rust 51454976493 (Stable/MSRV)
+und Framework-CI lint 51454898883/test-common 51454898951 bestehen. Live-Heads vor
+Nutzung prüfen: Ein späterer reiner Dokumentationscommit ändert diesen festen
+Laufzeitnachweis nicht und belegt keinen frischen Produktcodelauf.
 
-## Neuester veröffentlichter Stand und HTTP-Arbeit
+Alle 20 frischen veröffentlichten Envoy 1.40.2/libModSecurity 3.0.19-Hostläufe1293–1312
+und unabhängiges 1313 bestehen:294 HTTP/286 native TX/1060 Originalereignisse.
+Fünf Einstiegs-/Transportvarianten laufen jeweils auf Stable 1.100.1 und
+tatsächlichem Rust 1.90; dieselben zehn unveränderten ursprünglichen YAML-Definitionen
+laufen 100-mal, keine 100 eindeutigen Definitionen. Tatsächliche Artefakte/SDK/Live-
+Mappings, Quell-/Input-/Erwartungsidentitäten, Originalevents/Audits, Clientbodies,
+Host-/Origin-Abschluss und vollständiges ungezwungenes Cleanup sind geprüft.
+Veröffentlichtes Rust 68b99fd520707530089b6017a5e09a73b5ec5790507c677cda81a0f04d824286
+und Framework c8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5
+binden den Nachweis. Das Hilfs-Rust 280517549d347062094456b1691f2e28909cac27321b1a19ac01a399ba72f6a0
+unterscheidet sich nur, weil die ältere Gitbasis noch das entfernte engine.rs
+auflistet;1290 prüft byteidentische tatsächliche Rustquellen/Manifeste/Lockdatei.
+Sein272-Datei-Snapshot, drei ältere Hostgenerationen und alle Nicht-PASS bleiben.
+Finales Gesamtworkspace1257/1258 besteht je787 (769 Workspace/Docs+18 Mocks),
+null übersprungen, alle Targets, sieben finale SDK-Loader, strenge Docs/Clippy/
+fmt/Guardprüfungen.
 
-Der kanonische Standalone-Stand ist auf Parent dd865e50 und Framework e76cd22d
-veröffentlicht. Exakte Parent-CI test-rust51425472621 und Framework-CI
-lint51425388663/test-common51425388783 bestehen. Unabhängiges veröffentlichtes
-Paar1206 prüft alle12 echten Host-/Originalkatalogläufe auf Stable1.100.1 und
-tatsächlichemRust1.90:158 HTTP-Ausführungen,154 native Transaktionen und596
-Originalereignisse. Dieselben zehn ursprünglichen YAML-Definitionen laufen
-über alle drei öffentlichen Startmodi. Gemeinsame Standalone-Qualifikation
-1164/1165 besteht je766 Tests; Quellqualifikation1179 behält acht Läufe118/114/
-468. Historische Fehlläufe bleiben erhalten.
+Ausdrückliches privates HTTP nutzt ursprünglichen nativen Besitzer und
+verpflichtenden gRPC-Response-Observer, festen reservierten Hostkontext,
+Linux-UID/GID, eigenen 0700/0600-UDS-Lebenszyklus und bewachtes Lease-Schreiben.
+Natives 500–504 nutzt eine blockierende 403-Hülle mit geprüfter Observer-
+Wiederherstellung; Protokollfehler vor Zulassung bleiben operative 503.
+gRPC behält seine eigene Metadatendarstellung. Keine nativen Handles wechseln Threads.
 
-Fortsetzung im isolierten Worktree rust-envoy-http-20261223 und seinem separaten
-Framework-Worktree. Ausdrückliches privates HTTP nutzt denselben nativen Owner
-und verpflichtenden gRPC-Response-Observer, festen Hostkontext, Linux-UID/GID,
-eigenen0700/0600-Socket-Lebenszyklus, bewachte ursprüngliche Kontextübergabe und
-strikte Stringversion getrennt von numerischen gRPC-Metadaten. Natives500–504
-nutzt eine blockierende403-Hülle mit geprüfter Observer-Statuswiederherstellung;
-Protokollfehler vor nativer Zulassung bleiben operative503-Fehler. Keine nativen
-Handles wechseln Threads.
+Kanonisches lokales Framework-Lint bleibt durch automatische Freigabe BLOCKIERT,
+weil der unveränderte Berichtsleser OUTPUT_ROOT gleich Quellbesitzer verlangt.
+Ohne ausdrückliche Freigabe weder jene Auswahl wiederholen noch indirekt umgehen.
+Sicheres externes Gesamt1283 besteht 771 Tests / 19 Gruppen und endet dann mit 2 am
+bestehenden Berichtseigentümer-Vertrag; kein Gesamt-PASS. Unveränderte GitHub-
+Lint/test-common-CI desselben veröffentlichten Frameworks ist gesondert SUCCESS.
+Früheres1250-Katalog503,1246/1247 mit143 wegen gemeinsamer Ausgabe abgebrochen
+und andere Nicht-PASS bleiben im Change Record; unveränderte finale isolierte
+und veröffentlichte Katalogläufe bestehen. Keine Frist, Assertion, Workflow-
+oder Pfadeigentümerregel wurde abgeschwächt.
 
-Paketprüfungen1240/1241 bestehen je72, strenges Clippy1243/1244 beide PASS.
-Framework1242 besteht49. Erste unabhängige HTTP-Prüfung1231 prüft vier begrenzte
-Läufe54 HTTP/52 native TX/202 Originalereignisse mit denselben zehn unveränderten
-YAML-Fällen; erste Quellen/Artefakte sind getrennt erhalten. Erweiterte echte
-HTTP-Läufe1248/1249 (Standalone) und1253/1254 (bisheriger Einstieg) bestehen
-je24 HTTP/23 TX/84 Events einschließlich exakter nativer500–504-Bodies, P2-503,
-P1-Redirect und vollständigem Cleanup. OriginalkatalogMSRV1251 besteht10/10/32.
-Stable1250 bleibt FAIL: Originalregel1200/natives403 und normales Cleanup sind
-vorhanden, Client/Envoy erhalten unter parallelen großen Workspace-Builds jedoch
-503/ext_authz_error. Nicht ausnehmen und keine Erwartungen/RPC-Fristen ändern.
-Nach Ende dieser Builds unverändert wiederholen. Workspace1246/1247 wurde mit143 abgebrochen: Die Startkonfiguration wählte ein
-gemeinsames OUTPUT_ROOT; daraus folgt keine Gesamtqualifikation.252 Runtime-Belege
-referenzieren den verworfenen ungeprüften gemeinsamen Cache nicht; alle Logs und
-Belege bleiben. Korrigiertes1257/1258 nutzt getrennte Ausgabe-/Cargo-/Mock-/Temp-
-Wurzeln. HTTP-Erfolg vermeidet zusätzlich eine ungenutzte Protobuf-Lease-Kopie,
-geprüft durch den echtenSDK-Test; finale Quellen benötigen frische v3-Hosttargets
-nach diesen Builds. Finale Regression, Dokumentation/Framework-Gesamtlint,
-Lieferung und neue Head-CI bleiben ausstehend.
+## Envoy-Bibliotheken/offizielles SDK und nächste Arbeit
+
+[ADR-006](decisions/ADR-006-rust-library-selection.de.md) hält alle 14 exakten
+geforderten Kandidaten mit aktuellen Registry-/Archiv-/API-/Lizenz-/MSRV-/
+Abhängigkeits-/Wartungsbelegen und Entscheidungen für aktuelle Aufrufer fest.
+Fehlender/nicht verfügbarer Lizenztext, ungebaute Kandidaten und leere
+exakte OSV-Versionsabfrage bleiben begrenzte Nachweise. Ausgewähltes
+envoy-types 0.8.0 erhalten; das historische archivierte SDK ist ein anderes
+Paket als offizielles envoy-proxy-dynamic-modules-rust-sdk 0.1.0.
+MSRV 1.93/1.94-Kandidaten passen nicht zu 1.90.
+
+Offizieller SDK-Tag v1.40.2 verweist auf die tatsächliche Envoy-Quellrevision
+b2d89e0ae53916f28770771fbdd49c5c99c5c5a2. Alle 37 Quell-/Lizenz-/Symlink-Einträge
+sind gegen Git-Blobs geprüft. Unveränderte Default-Feature-Bibliotheksprüfungen
+1318/1319 bestehen auf tatsächlichem Stable 1.100.1 und Rust 1.90 mit identischer
+privater 37-Paket-Lockdatei, Warnungen als Fehler und getrennten Targets.
+Frisches RustSec 1320 weist Warnungen ohne Ausnahmen ab und besteht;
+Graph-/Quell-/Lockprüfung 1321 besteht. Produkt-Cargo.lock/alle 159 Paketidentitäten
+bleiben unverändert. Das belegt nur SDK-Kompilierung, kein Modulladen/Callback/WAF.
+
+Nächster Schritt: Vertrag/Worktree für isolierten experimentellen nativen Versuch,
+ABI-Laden/Registrierung/Callbacks im passenden Host, dann ursprüngliches
+Core-P1-P5 über modsecurity-rs mit begrenztem Besitz/Queues/Fristen/Cleanup.
+Threadlokale/wiedereintretende Hooks und geliehene Hostpuffer beachten; kein
+ungeprüftes Send/Sync oder Tokio in Envoy-Callbacks. SDK-ABI-Versionstext ist
+Diagnose statt Sicherheits-/Kompatibilitäts-Gate. Das Modul bleibt experimentell
+für vertrauenswürdigen kontrollierten Traffic; externe gRPC-Produktionsziele
+bleiben erforderlich. Native Worker/Broker/Mehrkern/Hard-Hang, vollständige
+Protokolle/Versionen/Konfigurationen/Altfälle/C-Differenz/Fehler/Fuzz/Mutation/Last
+und alle übrigen Migrationsanforderungen bleiben offen. Volle Abnahme ist 0/10.
 
 Der Benutzer verlangt gepflegte Connector-Checklisten in beiden Entwurfs-PRs.
 Nach Meilensteinen private migration-progress.json und Renderer aktualisieren,
-dann beide Beschreibungen ändern und zurücklesen. Veröffentlichtes Paar und
-unveröffentlichte HTTP-Arbeit bleiben getrennt. Gesamtprofilabnahme bleibt0/10.
-Dynamische Module, übrige Protokoll-/Versions-/C-Differenz-/Fehler-/Fuzz-/Mutations-/
-Last-/Worker-/Mehrkern-/Hard-Hang-Kriterien und Gesamtmigration bleiben PFLICHT.
-Live-Heads/Liefernachweise vor weiterer Nutzung prüfen.
+dann beide Beschreibungen ändern und zurücklesen. Aktuelle Liefer-Heads/CI bleiben
+getrennt vom exakt laufzeitqualifizierten Produktpaar und Quellnachweisen.
+Bedingungen der Referenzablösung erhalten; dieser Dokumentationsstand ist kein
+Abschluss der Gesamtmigration.
 
 ## Checkouts und Lieferung
 

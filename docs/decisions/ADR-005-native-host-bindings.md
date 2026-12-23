@@ -41,12 +41,12 @@ experiments do not replace them without demonstrated equivalence.
 | NGINX | Native Rust dynamic module; configuration, access/header/body/log hooks, pools and worker lifecycle | Official ngx bindings, actual descriptor/filters, async body and pool/worker lifecycle; bounded H1 host evidence. Full version/protocol/error/differential acceptance open |
 | HAProxy HTX | Native Rust filter against the matching HAProxy internal ABI/build | Generated-ABI companion/direct callbacks with one original Core owner; bounded HTTP/1 evidence, full operational/protocol/worker qualification still required |
 | HAProxy SPOE/SPOP | External Rust SPOP agent plus native response observer | Shared Runtime and original-context MRC1; bounded actual HTTP/1 host/SDK and original-event proof, with complete operational/protocol/worker parity still required |
-| Envoy ext_proc | External Rust gRPC processing service | Shared Runtime/configuration; 13 executable/SDK tests and bounded actual Envoy TLS/H1 pass. Full host/protocol/late-action acceptance remains open |
-| Envoy ext_authz | Rust authorization plus response companion/composite integration | Composite path exists; shared HTTP service/E4 open |
+| Envoy ext_proc | External Rust gRPC processing service | Shared Runtime and canonical direct program; bounded actual TLS/H1/gRPC/SDK and unchanged original YAML cases pass on Stable/MSRV. Full protocol/error/worker acceptance remains open |
+| Envoy ext_authz | Rust authorization plus mandatory response observer | Shared Runtime, gRPC and explicit private HTTP/UDS share original Core P1/P2-to-P3/P4 ownership; bounded actual host/SDK and original-case proof pass. Full acceptance remains open |
 | Traefik native UDS | Rust replacement of the Go middleware plus external native engine | Shared Runtime MSE1 CLI/native component checks pass; Go middleware not replaced |
-| Traefik forwardAuth | Rust HTTP authorization plus preserved response inspection | E4/host replacement open |
-| lighttpd patched | Native Rust plugin against the selected patched host | Mapping exists; plugin hooks open |
-| lighttpd stock | External Rust sidecar for unmodified host | Shared Runtime/CLI, private request spool, progressive response/observed writes and receipts; 23 component/17 actual executable-SDK tests. Complete host/differential/fault/load/multicore acceptance open |
+| Traefik forwardAuth | Rust HTTP authorization plus preserved response inspection | Actual Rust service/Go-peer and original native lifecycle evidence; full Traefik host/configuration/protocol/fault/load acceptance remains open |
+| lighttpd patched | Native Rust plugin against the selected patched host | Real Rust hooks/Core P1-P5 against unchanged external patched 1.4.85 SDK; bounded H1/native/startup controls pass, full protocol/worker/version/operational acceptance remains open |
+| lighttpd stock | External Rust sidecar for unmodified host | Shared Runtime/CLI, private request spool, progressive response/observed writes; bounded actual stock 1.4.85 H1/SDK proof. Loopback does not establish protected placement; complete host/differential/fault/load/multicore acceptance remains open |
 
 All engine access remains through modsecurity-rs. Core stays safe Rust; necessary
 host ABI operations need a thin reviewed FFI boundary with pointer/length checks,
@@ -81,11 +81,7 @@ evaluation and do not certify every candidate or host/profile acceptance.
   identifies a read-only mirror and links to the active GitHub project. A hub
   plugin is loaded by the external hub, not directly by HAProxy. Keep Lua, HTX
   and hub experiments separate in tests and status.
-- Envoy's [official Rust dynamic-module example](https://www.envoyproxy.io/docs/envoy/latest/start/sandboxes/dynamic-mod-rust)
-  consumes the SDK from the Envoy repository and requires a version-compatible
-  ABI. Its [HTTP filter documentation](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/dynamic_modules/v3/dynamic_modules.proto)
-  restricts deployment to trusted upstream/downstream peers. Keep this profile
-  experimental and retain external gRPC routes for the production target.
+- Envoy's [version-matched official Rust SDK](https://github.com/envoyproxy/envoy/tree/b2d89e0ae53916f28770771fbdd49c5c99c5c5a2/source/extensions/dynamic_modules/sdk/rust) passes unchanged default-library compiler checks on actual Rust 1.90/Stable; see [ADR-006](ADR-006-rust-library-selection.md). The [selected-version safety documentation](https://www.envoyproxy.io/docs/envoy/v1.40.2/intro/arch_overview/advanced/dynamic_modules) describes fully trusted modules sharing Envoy's process privileges. This migration keeps native experiments restricted to trusted controlled traffic; external gRPC production targets stay required. Actual module load/callback/native-WAF acceptance remains open.
 - [Traefik's WASM example](https://github.com/traefik/plugindemowasm) and
   [http-wasm-guest](https://github.com/blndfsk/http-wasm-guest) establish a Rust
   guest route to evaluate. Verify actual host ABI, chunk/body behavior and
@@ -112,6 +108,8 @@ advisories and needed API behavior before adoption or rejection (ADR-006):
   ext-proc-http-bridge, envoy-dynamic-modules-rust-sdk, envoy-grpc-ext-proc,
   envoy-ext-proc-stubs, envoy-dummy-stats, evoxy-abi, xds-api, xfcc-parser,
   proxy-wasm, envoy-sdk and the official revision-matched SDK.
+  Current-call-site decisions and official SDK compiler evidence are recorded in
+  [ADR-006](ADR-006-rust-library-selection.md); native module/host acceptance remains open.
 - Traefik: http-wasm-guest and actual host communication APIs.
 - lighttpd: bindgen, rustix, hyper, hyper-util, pingora-proxy, http-body,
   http-body-util.
