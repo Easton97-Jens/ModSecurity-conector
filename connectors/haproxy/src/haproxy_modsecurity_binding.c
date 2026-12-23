@@ -1599,26 +1599,30 @@ int haproxy_modsecurity_transaction_append_request_body_chunk(
         const unsigned char *body,
         unsigned int body_len,
         haproxy_modsecurity_decision *decision) {
+    haproxy_modsecurity_body_phase phase;
+
     if (transaction == 0) {
         init_decision(decision, 2);
         copy_message(decision->log_message, sizeof(decision->log_message),
             "missing transaction or request body");
         return 1;
     }
-    const haproxy_modsecurity_body_phase phase = request_body_phase(transaction);
+    phase = request_body_phase(transaction);
     return append_body_chunk(transaction, body, body_len, decision, &phase);
 }
 
 int haproxy_modsecurity_transaction_finish_request_body(
         haproxy_modsecurity_transaction *transaction,
         haproxy_modsecurity_decision *decision) {
+    haproxy_modsecurity_body_phase phase;
+
     if (transaction == 0) {
         init_decision(decision, 2);
         copy_message(decision->log_message, sizeof(decision->log_message),
             "missing transaction or request body");
         return 1;
     }
-    haproxy_modsecurity_body_phase phase = request_body_phase(transaction);
+    phase = request_body_phase(transaction);
     phase.headers_required_message = "request headers must be processed before request body finalization";
     return finish_body(transaction, decision, &phase);
 }
@@ -2032,26 +2036,30 @@ int haproxy_modsecurity_transaction_append_response_body_chunk(
         const unsigned char *body,
         unsigned int body_len,
         haproxy_modsecurity_decision *decision) {
+    haproxy_modsecurity_body_phase phase;
+
     if (transaction == 0) {
         init_decision(decision, 4);
         copy_message(decision->log_message, sizeof(decision->log_message),
             "missing transaction or response body");
         return 1;
     }
-    const haproxy_modsecurity_body_phase phase = response_body_phase(transaction);
+    phase = response_body_phase(transaction);
     return append_body_chunk(transaction, body, body_len, decision, &phase);
 }
 
 int haproxy_modsecurity_transaction_finish_response_body(
         haproxy_modsecurity_transaction *transaction,
         haproxy_modsecurity_decision *decision) {
+    haproxy_modsecurity_body_phase phase;
+
     if (transaction == 0) {
         init_decision(decision, 4);
         copy_message(decision->log_message, sizeof(decision->log_message),
             "missing transaction or response body");
         return 1;
     }
-    haproxy_modsecurity_body_phase phase = response_body_phase(transaction);
+    phase = response_body_phase(transaction);
     phase.headers_required_message = "response headers must be processed before response body finalization";
     return finish_body(transaction, decision, &phase);
 }
@@ -2094,10 +2102,13 @@ int haproxy_modsecurity_transaction_finish(
 static int process_transaction_logging(
         haproxy_modsecurity_transaction *transaction,
         haproxy_modsecurity_decision *decision) {
-    if (transaction->transaction == NULL || transaction->logging_done) {
+    int logging_result;
+
+    if (transaction == NULL || transaction->transaction == NULL ||
+            transaction->logging_done) {
         return 0;
     }
-    const int logging_result = msc_process_logging(transaction->transaction);
+    logging_result = msc_process_logging(transaction->transaction);
     transaction->logging_done = 1;
     if (msconnector_native_phase_succeeded(logging_result)) {
         return 0;
@@ -2114,10 +2125,11 @@ static int process_transaction_logging(
 int haproxy_modsecurity_transaction_finish_with_decision(
         haproxy_modsecurity_transaction *transaction,
         haproxy_modsecurity_decision *decision) {
+    int result = process_transaction_logging(transaction, decision);
+
     if (transaction == NULL) {
         return 0;
     }
-    int result = process_transaction_logging(transaction, decision);
     /* Native body-limit Reject is a completed policy decision. A logging
      * failure still owns its nonzero result even when first cause is retained. */
     if (transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE &&

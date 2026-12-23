@@ -995,6 +995,7 @@ static int write_event_json_parts(
     int serialization_truncated,
     int *truncated) {
     const int required = format_event_json(0, 0, parts);
+    int written;
 
     if (required < 0 || (size_t)required >= dst_size) {
         dst[0] = '\0';
@@ -1005,7 +1006,7 @@ static int write_event_json_parts(
     }
 
     parts->flags[EVENT_JSON_TRUNCATED] = json_bool(was_truncated);
-    const int written = format_event_json(dst, dst_size, parts);
+    written = format_event_json(dst, dst_size, parts);
     if (written < 0 || (size_t)written >= dst_size) {
         dst[0] = '\0';
         if (truncated != 0) {

@@ -24,6 +24,7 @@ static atomic_uint_fast64_t canonical_transaction_sequence = 0U;
  * the record. */
 static uint64_t contract_clock_now_ms(void) {
     struct timespec now;
+    uint64_t timestamp;
 
 #if defined(_WIN32)
     if (timespec_get(&now, TIME_UTC) != TIME_UTC || now.tv_sec < 0) {
@@ -32,9 +33,8 @@ static uint64_t contract_clock_now_ms(void) {
 #endif
         return UINT64_C(1);
     }
-    const uint64_t timestamp = (uint64_t)now.tv_sec * UINT64_C(1000) +
+    timestamp = (uint64_t)now.tv_sec * UINT64_C(1000) +
         (uint64_t)now.tv_nsec / UINT64_C(1000000);
-
     return timestamp == 0U ? UINT64_C(1) : timestamp;
 }
 
