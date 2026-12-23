@@ -727,6 +727,24 @@ results but retains nonfatal `ProcessPartial` handling for a zero result.
 No valid Phase-4 mode adds a connector-owned cumulative response-inspection
 budget; engine policy and accounting/file-read safety checks continue to apply.
 
+## Phase-4 result by response type
+
+A rule such as `phase:4,deny,status:403` can only change the status while no
+part of the response has been forwarded. The connectors differ in how long
+they can wait, so the same rule can have a different visible result on each
+host. Compare the same section in the [Apache](../apache/README.md#phase-4-result-by-response-type),
+[HAProxy](../haproxy/README.md#phase-4-result-by-response-type) and
+[lighttpd](../lighttpd/README.md#phase-4-result-by-response-type) README.
+
+| Response | `off` | `safe` | `strict` |
+| --- | --- | --- | --- |
+| Local response with a `Content-Length` of at most 64 KiB, for example a small static file | The connection is closed without a response | `403` | `403` |
+| Larger local response, and every `proxy_pass` response | The connection is closed | Complete response with its original status; the match is logged | The connection is closed |
+
+When the connection is closed, the client may have received nothing, a part of
+the response or, for a backend response, already the complete body. Bytes that
+were already sent cannot be recalled in any mode.
+
 ## Phase-4 mode and response-body limit ownership
 
 Response-body inspection limit and action are configured exclusively through

@@ -786,6 +786,25 @@ Phase-4-Modus fügt ein Connector-eigenes kumuliertes
 Response-Inspection-Budget hinzu; Engine-Policy sowie Zähler- und
 Datei-Read-Sicherheitsprüfungen gelten weiterhin.
 
+## Phase-4-Ergebnis je Antworttyp
+
+Eine Regel wie `phase:4,deny,status:403` kann den Status nur ändern, solange
+noch kein Teil der Antwort weitergegeben wurde. Die Connectoren können
+unterschiedlich lange warten. Dieselbe Regel kann deshalb je Host ein anderes
+sichtbares Ergebnis haben. Vergleiche denselben Abschnitt in der README für
+[Apache](../apache/README.de.md#phase-4-ergebnis-je-antworttyp),
+[HAProxy](../haproxy/README.de.md#phase-4-ergebnis-je-antworttyp) und
+[lighttpd](../lighttpd/README.de.md#phase-4-ergebnis-je-antworttyp).
+
+| Antwort | `off` | `safe` | `strict` |
+| --- | --- | --- | --- |
+| Lokale Antwort mit einem `Content-Length` von höchstens 64 KiB, zum Beispiel eine kleine statische Datei | Die Verbindung wird ohne Antwort geschlossen | `403` | `403` |
+| Größere lokale Antwort und jede `proxy_pass`-Antwort | Die Verbindung wird geschlossen | Vollständige Antwort mit ursprünglichem Status; der Treffer wird protokolliert | Die Verbindung wird geschlossen |
+
+Wird die Verbindung geschlossen, hat der Client möglicherweise nichts, einen
+Teil der Antwort oder bei einer Backend-Antwort schon den vollständigen Body
+erhalten. Bereits gesendete Bytes lassen sich in keinem Modus zurückholen.
+
 ## Phase-4-Modus und Eigentümerschaft von Response-Body-Limits
 
 Response-Body-Inspection-Limit und Limit-Aktion werden ausschließlich durch
