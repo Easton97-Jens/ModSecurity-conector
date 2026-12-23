@@ -459,27 +459,27 @@ static void check_runtime_config_snapshot(const char *directory) {
 
 /* The runtime keys select the limits and TTL within their bounds; the
  * defaults apply without them. */
-/* A control character must not reach an error message that quotes the line,
- * and an embedded NUL must not hide the rest of a line. */
-static void check_config_control_characters(const char *directory) {
+/* An embedded NUL must not hide the rest of a line, and no message may quote
+ * the text of the file: it could forge log lines. */
+static void check_config_line_text(const char *directory) {
     static const char nul_line[] = "enabled=on\n# text\0enabled=off\n";
     static const char nul_last_line[] = "enabled=on\0off";
-    const char *const message = "contains a control character";
     msconnector_runtime *runtime;
     char path[PATH_SIZE];
     char error[512];
 
-    expect_runtime_rejected(directory, "key\033[31m=1\n", message);
-    expect_runtime_rejected(directory, "key\rforged=1\n", message);
-    expect_runtime_rejected(directory, "key\177=1\n", message);
-    REQUIRE_FORMAT(path, "%s/control.conf", directory);
+    REQUIRE_FORMAT(path, "%s/line-text.conf", directory);
     write_bytes(path, nul_line, sizeof(nul_line) - 1U);
     REQUIRE(!msconnector_runtime_create("common", path, &runtime, error, sizeof(error)));
-    REQUIRE(strstr(error, "configuration line 2 contains a control character") != NULL);
+    REQUIRE(strstr(error, "configuration line 2 contains a NUL byte") != NULL);
     write_bytes(path, nul_last_line, sizeof(nul_last_line) - 1U);
     REQUIRE(!msconnector_runtime_create("common", path, &runtime, error, sizeof(error)));
-    REQUIRE(strstr(error, "configuration line 1 contains a control character") != NULL);
-    /* Tabs and both line endings stay valid, also without a final newline. */
+    REQUIRE(strstr(error, "configuration line 1 contains a NUL byte") != NULL);
+
+    REQUIRE(!try_create_runtime(directory, "key\033[31m=1\n", &runtime, error, sizeof(error)));
+    REQUIRE(strcmp(error, "unknown configuration key") == 0);
+    expect_runtime_rejected(directory, "request_body_limit=1\n", "configuration was removed");
+    /* Tabs and both line endings are valid, also without a final newline. */
     runtime = create_runtime(directory, "#\ttext\r\n\n\tuse_error_log = on\r\n# end");
     msconnector_runtime_destroy(&runtime);
 }
@@ -580,7 +580,7 @@ int main(int argc, char **argv) {
     msconnector_runtime_destroy(&runtime);
     check_runtime_config_snapshot(argv[1]);
     check_runtime_keys(argv[1]);
-    check_config_control_characters(argv[1]);
+    check_config_line_text(argv[1]);
     (void)printf("runtime companion capacity: PASS (default pending=%u total=%u; "
         "configured 3/5 and %zu/%zu; runtime keys)\n",
         MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY,

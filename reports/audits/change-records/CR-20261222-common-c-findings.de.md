@@ -28,7 +28,7 @@ Ein Vergleich des Common-C-Codes mit seiner Rust-Portierung ergab eine Liste von
 
 **Events und Logtext (S1, S3, S5, K16, K17, K19, W3, W9, W11).** Die begrenzte URI-Darstellung, die bisher nur NGINX hatte, liegt jetzt in Common. JSONL, Integritätskette und alle Connectoren kürzen eine URI gleich und behalten den Redaktionsmarker. Das Größenlimit gilt für die geschriebene Zeile. JSON maskiert DEL, U+2028 und U+2029. Logtext ersetzt C1- und bidirektionale Steuerzeichen. Common-Runtime und Apache fragen libModSecurity ab 3.0.18 nach der Regel-ID, wenn deren Meldungstext mehrdeutig ist. Die Integritätskette hasht Flags als 0 oder 1, so wie JSONL sie veröffentlicht.
 
-**Eingabegrenzen (S2, K5, K10, K11, K30, K31).** Mapper und Common-Runtime lehnen Header mit eingebettetem NUL-Byte ab, die Runtime außerdem Konfigurationszeilen mit einem NUL-Byte oder einem anderen Steuerzeichen, weil Fehlermeldungen Konfigurationsschlüssel zitieren. Das Standardlimit für Header ist das Common-Maximum von 256, und ein Limit von 0 lässt keine Header zu. Content-Types akzeptieren nur HTTP-Token-Zeichen. Der Hostname hat ein eigenes Limit von 1024 Byte. Der Response-Companion-Client akzeptiert nur gültige Commit-Flags und lehnt einen Erfolgsstatus für eine verweigerte oder fehlgeschlagene Antwort ab.
+**Eingabegrenzen (S2, K5, K10, K11, K30, K31).** Mapper und Common-Runtime lehnen Header mit eingebettetem NUL-Byte ab, die Runtime außerdem Konfigurationszeilen mit NUL-Byte. Fehlermeldungen zur Konfigurationsdatei zitieren deren Schlüssel nicht mehr, wie auf `master` seit #585. Das Standardlimit für Header ist das Common-Maximum von 256, und ein Limit von 0 lässt keine Header zu. Content-Types akzeptieren nur HTTP-Token-Zeichen. Der Hostname hat ein eigenes Limit von 1024 Byte. Der Response-Companion-Client akzeptiert nur gültige Commit-Flags und lehnt einen Erfolgsstatus für eine verweigerte oder fehlgeschlagene Antwort ab.
 
 **Lebensdauer (S6, K28, W15).** Die Engine zählt ihre lebenden Transaktionen zusammen mit dem Schließzustand in einem atomaren Wort. Nach dem Schließen beginnt keine Transaktion mehr, und die letzte Transaktion gibt Regelsatz und native Engine frei. Der Regelsatz lässt sich nicht ersetzen, solange Transaktionen ihn verwenden. Zerstört ein Host die Runtime mit lebenden Transaktionen, behält sie ihren Speicher und schreibt eine Warnung.
 
@@ -78,7 +78,7 @@ Es wurde keine Runtime-Evidence erhoben oder beansprucht. Kein Webserver hat mit
 - NGINX und Apache lehnen einen Request oder eine Response mit mehr als 256 Headern ab. Der bisherige Standard war 1024.
 - Die Events `client_cancel` und `upstream_disconnect` haben die Stufe `error`, passend zu ihrem veröffentlichten Status.
 - Events mit langer URI erscheinen mit `truncated: true`, statt zu fehlen.
-- Die Common-Runtime lehnt eine Konfigurationsdatei mit Steuerzeichen außer Tabs und Zeilenenden ab.
+- Die Meldungen zu einem unbekannten, entfernten oder zu langen Konfigurationseintrag nennen den Schlüssel nicht mehr. Das Diagnosewerkzeug der archivierten lighttpd-Host-Kampagne (`diagnostic_configuration.py`) erwartet noch den alten Text.
 
 **Offen, weil der gepinnte Framework-Vertrag das heutige Verhalten festlegt.** Jeder dieser Punkte braucht zuerst eine Framework-Änderung.
 

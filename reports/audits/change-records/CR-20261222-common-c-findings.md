@@ -28,7 +28,7 @@ A comparison of the Common C code with its Rust port produced a list of security
 
 **Events and log text (S1, S3, S5, K16, K17, K19, W3, W9, W11).** Common now owns the bounded URI representation that only NGINX had. JSONL, the integrity chain and all connectors shorten a URI in the same way and keep the redaction marker. The size limit applies to the line that is written. JSON escapes DEL, U+2028 and U+2029. Log text replaces C1 and bidirectional control characters. The Common runtime and Apache ask libModSecurity 3.0.18 or newer for the rule ID when its message text is ambiguous. The integrity chain hashes flags as 0 or 1, as JSONL publishes them.
 
-**Input boundaries (S2, K5, K10, K11, K30, K31).** Mappers and the Common runtime reject headers with an embedded NUL byte, and the runtime rejects configuration lines with a NUL byte or another control character, because error messages quote configuration keys. The default header limit is the Common maximum of 256, and a limit of 0 accepts no headers. Content types accept only HTTP token characters. The hostname has its own limit of 1024 bytes. The response companion client accepts only valid commit flags and rejects a success status for a denied or failed response.
+**Input boundaries (S2, K5, K10, K11, K30, K31).** Mappers and the Common runtime reject headers with an embedded NUL byte, and the runtime rejects configuration lines with one. Error messages for the configuration file no longer quote its keys, as on `master` since #585. The default header limit is the Common maximum of 256, and a limit of 0 accepts no headers. Content types accept only HTTP token characters. The hostname has its own limit of 1024 bytes. The response companion client accepts only valid commit flags and rejects a success status for a denied or failed response.
 
 **Lifetime (S6, K28, W15).** The engine counts its live transactions together with its closing state in one atomic word. Closing admits no further transaction, and the last transaction releases rules set and native engine. The rules set cannot be replaced while transactions use it. If a host destroys the runtime with live transactions, the runtime keeps its memory and writes a warning.
 
@@ -78,7 +78,7 @@ No runtime evidence was collected or claimed. No web server handled a request wi
 - NGINX and Apache reject a request or response with more than 256 headers. The previous default was 1024.
 - `client_cancel` and `upstream_disconnect` events have the level `error`, which matches their published status.
 - Events with a long URI appear with `truncated: true` instead of being absent.
-- The Common runtime rejects a configuration file with control characters other than tabs and line endings.
+- The messages for an unknown, removed or too long configuration entry no longer name the key. The diagnostic tool of the archived lighttpd host campaign (`diagnostic_configuration.py`) still expects the old text.
 
 **Open, because the pinned Framework contract fixes the current behaviour.** Each of these needs a Framework change first.
 
