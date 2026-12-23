@@ -130,3 +130,15 @@ Full Envoy-host/physical late-action acceptance, remaining HTTP/ext_authz
 adoption, comprehensive configuration/protocol/fault/fuzz/mutation/load parity
 and multicore qualification remain open. Retained C/Go references remain
 available until matching acceptance. Parent gitlink/pins and MRTS are unchanged.
+
+## Shared standalone application
+
+The production binary and [standalone ext_authz entry](../ext_authz/README.md)
+now use the same feature-gated application/bootstrap implementation. The direct
+entry retains its existing default address, required operator inputs and explicit
+composite selection. The standalone entry selects canonical composite ownership,
+loopback port50051 and the existing demo rules only for completely omitted inputs.
+Empty/ambiguous inputs and direct-mode selection are refused. Both entry points
+share limits, original native transactions/registry and graceful shutdown.
+Resolved SDK runtime-path metadata passes through the application library to the
+thin final executable. This does not add another SDK inspection path.

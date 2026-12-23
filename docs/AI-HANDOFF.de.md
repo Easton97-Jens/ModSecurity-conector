@@ -13,6 +13,27 @@ kein Merge, Force-Push oder master-Eingriff. C-Befunde gehören nur in die
 ignorierte lokale0600-Datei. Lokales Sonar ist ausgenommen, unabhängige CI bleibt.
 Keine Subagenten sind aktiv oder beauftragt.
 
+## Neueste Qualifikation des eigenständigen Programms
+
+Vorbereitung folgt dem veröffentlichten Parent7e7cc72a/Framework9bd285bd-Stand;
+alle drei CI-Läufe dieser exakten Heads bestehen. Dessen zehn unveränderte
+YAML-Fälle bestehen auf beiden Envoy-Profilen/Compilern (1153:40 HTTP/40 TX/
+128 ursprüngliche Events). Die neue gemeinsame Anwendung ersetzt den separaten
+Rust-Standalone-Prototyp bei erhaltenem nativen Owner/Registry-Verhalten, Namen,
+Demoregeln nur bei fehlender Eingabe und Port50051; eigenständiger Start verlangt
+jetzt kanonisches Loopback und Composite. Hilfsqualifikation1164/1165 besteht je
+766 Tests auf beiden tatsächlichen Compilern. Acht echte Host-/Quellläufe1179
+bestehen118 HTTP/114 native TX/468 Events über alle drei Startmodi/beide Compiler
+und unveränderte eigenständige YAML-Fälle. Exakte Veröffentlichung und aktuelle
+CI bleiben getrennt zu verifizierende Schritte.
+
+Der Benutzer verlangt gepflegte Connector-Checklisten in beiden Entwurfs-PRs.
+Nach Meilensteinen private migration-progress.json und Renderer aktualisieren,
+dann beide Beschreibungen ändern und zurücklesen. Offene Kriterien und
+Evidence-Grenzen erhalten. Gesamtfreigabe bleibt0/10; separates HTTP, dynamische
+Module und übrige Gesamtmigration bleiben offen. Live-Heads/Liefernachweise
+vor weiterer Nutzung prüfen.
+
 ## Checkouts und Lieferung
 
 Originalcheckout bleibt mit Benutzeränderungen auf rust. Isolierter Worktree:

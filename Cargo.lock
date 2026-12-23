@@ -617,7 +617,7 @@ name = "modsecurity-connector-envoy-ext-authz"
 version = "0.1.0"
 dependencies = [
  "envoy-types",
- "modsecurity-rs",
+ "modsecurity-connector-envoy-ext-proc",
  "tokio",
  "tonic",
 ]

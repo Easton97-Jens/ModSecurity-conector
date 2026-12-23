@@ -12,10 +12,13 @@ name = "envoy-ext-authz"
 path = "src/main.rs"
 
 [dependencies]
-modsecurity-rs = { path = "../../modsecurity-rs", features = ["engine"] }
+modsecurity-connector-envoy-ext-proc = { path = "../engvoyext_proc" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
+
+[dev-dependencies]
 envoy-types = "0.8"
 tonic = "0.14"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
+tokio = { version = "1", features = ["process", "time"] }
 
 [lints]
 workspace = true

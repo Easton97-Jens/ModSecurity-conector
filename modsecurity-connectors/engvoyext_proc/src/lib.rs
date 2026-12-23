@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //! # engvoyext_proc
 //!
-//! Envoy `ext_proc` (gRPC external processing) connector skeleton for the
-//! Rust migration of the ModSecurity connector.
+//! Native Envoy gRPC application and compatibility protocol helpers.
 //!
-//! Wire types come from the `envoy-types` crate (generated from the official
-//! Envoy protos), so the gRPC contract matches Envoy exactly. The request
-//! header phase is wired to the ModSecurity decision path through the
-//! [`RequestInspector`] seam; the remaining phases get protocol-correct
-//! answers until the engine-backed inspection lands.
+//! The production entry points share bounded startup, the native Runtime owner
+//! and graceful shutdown. Direct ext_proc drives P1-P4; canonical composite
+//! ext_authz transfers the original P1/P2 transaction through Core
+//! CompanionRegistry to the response-only P3/P4 observer. SDK calls use the
+//! native-engine bridge and modsecurity-rs.
 //!
-//! The transaction id is resolved through `modsecurity-core` (ported Common
-//! logic) and emitted as `dynamic_metadata` under the `msconnector`
-//! namespace, on the continue path and on the block path.
+//! Wire types come from envoy-types, generated from the official Envoy protos.
+//! The RequestInspector compatibility seam supplies deterministic protocol
+//! helpers for tests and embedding. Its transaction metadata uses the shared
+//! core ID resolver and the msconnector namespace.
 //!
 //! Protocol rules this module follows (envoy-types 0.8 doc comments and the
 //! Envoy filter implementation):
@@ -40,6 +40,8 @@ use envoy_types::pb::envoy::service::ext_proc::v3::{
     HttpBody, ProcessingRequest, ProcessingResponse, TrailersResponse,
 };
 
+#[cfg(feature = "native-engine")]
+pub mod application;
 #[cfg(feature = "native-engine")]
 pub mod authz;
 pub mod decision;

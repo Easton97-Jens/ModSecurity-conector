@@ -964,3 +964,44 @@ The Rust composite now selects canonical envoy-ext-authz and Core CompanionRegis
 Stable1078/actualRust1.90 MSRV1079 each PASS43 component tests, including19 executable/native SDK cases. New controls cover single claim, capacity ownership, invalid metadata, pending/claimed expiry and recovery, observer EOF and local idle timeout. Strict Clippy1074/1075 passes before the final two test-only additions; final complete checks remain separate. Earlier canonical/public-ID mismatch, fixture compile and invalid-unit/field assumptions remain retained as failed development runs, without relaxed checks. Framework1076 passes21 evidence/configuration guards. Actual selected Envoy1.40.2/libModSecurity3.0.19 composite1080/1081 each PASS17 HTTP/16 original transactions/69 original events. The additional host413 has no invented native transaction. Direct ext_proc1082/1083 each PASS15/15/64. Independent verifier1089 rechecks all four source/artifact/input/event/host/origin closures, total64 HTTP/62 original TX/266 original events, with empty origin errors and complete unforced cleanup. Rust source a4a97e088e92cd1b42ab374dbea375a247fd2e6c946e486e1b7608d8c715f784 and Framework executable78871acee0f31ea092568f40ac491bb74a7cd8e2ad6b04a0015c9c6f8386be7e bind both actual toolchains. Archive1087 passes9350 definitions/737 sources; active inventory remains byte-identical80 selectors/100 cases. Complete workspace1085/1086 each PASS758 tests (740 native/docs,18 mock), zero ignored, all-target build/seven final native loaders, warning-denied docs/Clippy/fmt and backend-refusal controls; audit1093 confirms totals. Parent bilingual/link1091 PASS. Framework1090 passes190/191; its only retained error is the recorded1fdf missing all-connectors-no-crs.yml contract before execution. Full lint1088 retains two timing failures during concurrent builds (one120s child deadline and one1s linearity check). Both unchanged controls1092 PASS after the builds ended; serial aggregate1094 retains a1.0394s versus1.0s wall-clock failure at canonical pin sync, although the same control passed earlier in that invocation. The unchanged complete target1105 passes29 tests; all18 remaining unchanged recipe commands1106 PASS, including complete documentation, contracts, catalogs and diff checks. Aggregate1094 remains FAIL, independently of those results and future current-head CI. No timeout, check, source map or pin is relaxed. Full HTTP variant/standalone unification, native dynamic-module investigation, complete protocol/version/C-differential/fault/fuzz/mutation/load/worker/multicore/hard-hang acceptance and all remaining original migration goals remain REQUIRED.
 
 Additional state-continuity fixture1098–1101 sets native TX:rust_original_context during P1 and chains the existing native P3/P4 interventions to that retained value. Both actual toolchains keep all original composite17/16/69 and direct15/15/64 outcomes, with original assertion sets unchanged. Independent verifier1102 rechecks source/artifact/input/chain/host/origin closure, the separately bound fixture driver and actual generated rule predicates, with empty origin errors and complete unforced cleanup. This is native SDK state evidence across the handoff, additional to public event-ID continuity; no product Rust/Framework executable source changed. Incorporating this additional fixture into maintained default on-demand/CI selection remains part of full-profile acceptance.
+
+### Canonical standalone Envoy application, 2026-12-23
+
+The standalone envoy-ext-authz executable delegates to the same native application
+as engvoyext_proc, removing the separate Rust-only prototype engine. Its request
+and response services use the canonical profile, native owner and Core registry.
+The binary name/port50051 and omitted-only demo-rule compatibility remain; the
+prototype wildcard default becomes canonical loopback. Empty/ambiguous operator
+inputs and direct-mode selection fail before readiness. Existing engvoy defaults
+and limits remain. Native SDK rpath metadata is forwarded through the application
+library to the thin final consumer, with no dummy/direct SDK dependency. Cargo
+changes one local edge; all159 package version/source/checksum identities remain.
+
+Changed-package Stable1159/actualMSRV1160 each PASS51 tests,0ignored, including
+eight new real CLI/startup checks and19 existing executable/native SDK tests.
+Strict changed-package Clippy1162/1163 both PASS; fmt1154 PASS. The initial locked
+builds1156/1157 refused the not-yet-updated local dependency edge. Offline full
+metadata1158 updated only that edge, then refused an uncached serde source during
+all-target introspection; an independent TOML audit confirms unchanged identities,
+and locked native builds1159/1160 pass. These invocation failures are retained.
+Complete workspace1164 Stable/1165 actualRust1.90 each PASS766 tests
+(748 workspace tests including doctests,18 mocks), zero ignored, all-target
+build/seven final ELF/selected-SDK loaders, warning-denied docs/Clippy/fmt and
+both expected invalid-backend refusals. Real Envoy1.40.2/libModSecurity3.0.19
+standalone1169/1170 each PASS17 HTTP/16 original TX/69 original events in six
+configurations. The same ten original YAML cases1171/1174 each PASS10/10/32
+with unchanged IDs, rules, inputs, expectations and original audit assertions.
+Existing-entry direct1173/1177 each PASS15/15/64 and composite1178/1175 each
+PASS17/16/69, completing all three startup modes on both actual compilers.
+
+Independent1179 rechecks all eight source/artifact/input/native/host/origin/
+client/cleanup closures:118 HTTP executions/114 original native transactions/
+468 original events. Original case bindings, audit and client-body hashes stay
+unchanged; no forced shutdown or origin error occurs. This qualifies auxiliary
+Rust source33706d9a5da47aec997e3cc848cc67c24598b1a5a2b26fc2c905da72a9a182eb
+and Framework executablebf646560d31c84d05ae9dba391f1f7132b22580ccc65e2241c9ad3366fee3851.
+It is separate from exact published-pair execution and current-head CI.
+The Framework adds explicit service-entry selection with preserved defaults;
+Parent pins/MRTS/C/C++/Go references remain unchanged. Separate HTTP authorization,
+experimental dynamic modules and every remaining full migration criterion remain
+required; shared startup is not full profile or worker/multicore qualification.

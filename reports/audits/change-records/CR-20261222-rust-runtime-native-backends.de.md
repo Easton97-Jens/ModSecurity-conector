@@ -1024,3 +1024,49 @@ Das Rust-Composite wählt jetzt kanonisches envoy-ext-authz und Cores CompanionR
 Stable1078/echtes Rust1.90 MSRV1079 jeweils PASS43 Komponententests, darunter19 Programm-/native-SDK-Fälle. Neue Kontrollen prüfen einmalige Übernahme, Kapazitätsbesitz, ungültige Metadaten, ausstehenden/übernommenen Ablauf samt Erholung, Beobachter-EOF und lokalen Idle-Timeout. Strenges Clippy1074/1075 besteht vor den letzten beiden reinen Testergänzungen; finale vollständige Prüfungen bleiben getrennt. Frühere kanonische/öffentliche-ID-Verwechslung, Fixture-Compilerfehler und falsche Einheiten-/Feldannahmen bleiben als fehlgeschlagene Entwicklungsläufe erhalten, ohne Prüfungen zu lockern. Framework1076 besteht21 Evidence-/Konfigurationsguards. Echte ausgewählte Envoy1.40.2-/libModSecurity3.0.19-Composite-Abnahme1080/1081 jeweils PASS17 HTTP/16 ursprüngliche Transaktionen/69 ursprüngliche Events. Zusätzliches Host413 erfindet keine native Transaktion. Direktes ext_proc1082/1083 jeweils PASS15/15/64. Unabhängiger Prüfer1089 kontrolliert alle vier Quell-/Artefakt-/Input-/Event-/Host-/Upstream-Abschlüsse erneut, insgesamt64 HTTP/62 ursprüngliche TX/266 ursprüngliche Events, mit leeren Upstreamfehlern und vollständig ungezwungenem Cleanup. Rust-Quelle a4a97e088e92cd1b42ab374dbea375a247fd2e6c946e486e1b7608d8c715f784 und Framework-Ausführungscode78871acee0f31ea092568f40ac491bb74a7cd8e2ad6b04a0015c9c6f8386be7e binden beide echten Toolchains. Archiv1087 besteht9350 Definitionen/737 Quellen; aktives Inventar bleibt bytegleich80 Selektoren/100 Fälle. Vollständiger Workspace1085/1086 jeweils PASS758 Tests (740 nativ/Doku,18 Mock), null ignoriert, All-Target-Build/sieben finale native Loader, warnungsfreie Doku/Clippy/fmt und Backend-Ablehnungen; Audit1093 bestätigt Summen. Parent-Zweisprachigkeit/Links1091 PASS. Framework1090 besteht190/191; einziger erhaltener Fehler bleibt der aufgezeichnete1fdf-Vertrag mit fehlendem all-connectors-no-crs.yml vor Ausführung. Vollständiges lint1088 behält zwei Zeitfehler während paralleler Builds (120s Kindprozessfrist und1s Linearitätsprüfung). Beide unveränderten Kontrollen1092 PASS nach Buildende; serielles Aggregat1094 behält einen1,0394s-gegen1,0s-Wandzeitfehler bei Canonical-Pin-Sync, obwohl dieselbe Kontrolle vorher in diesem Lauf bestand. Unverändertes vollständiges Ziel1105 besteht29 Tests; alle18 übrigen unveränderten Rezeptbefehle1106 PASS, einschließlich vollständiger Dokumentation, Verträge, Kataloge und Diff-Prüfung. Aggregat1094 bleibt FAIL, unabhängig von diesen Ergebnissen und künftiger aktueller CI. Keine Frist, Prüfung, Quellzuordnung oder Pin wird gelockert. Vollständige HTTP-Variante/PoC-Vereinheitlichung, native Dynamic-Module-Untersuchung, volle Protokoll-/Versions-/C-Differenz-/Fehler-/Fuzz-/Mutations-/Last-/Worker-/Mehrkern-/Hard-Hang-Abnahme und alle übrigen ursprünglichen Migrationsziele bleiben PFLICHT.
 
 Zusätzliche Zustandsfixture1098–1101 setzt natives TX:rust_original_context während P1 und verkettet die bestehenden nativen P3/P4-Eingriffe mit diesem erhaltenen Wert. Beide echten Toolchains behalten sämtliche ursprünglichen Composite17/16/69- und direkten15/15/64-Ergebnisse bei unveränderten ursprünglichen Prüfungen. Unabhängiger Prüfer1102 kontrolliert Quell-/Artefakt-/Input-/Ketten-/Host-/Upstream-Abschluss, getrennt gebundenen Fixture-Treiber und tatsächliche erzeugte Regelprädikate erneut, mit leeren Upstreamfehlern und vollständig ungezwungenem Cleanup. Das ist natives SDK-Zustandsevidence über die Übergabe zusätzlich zur öffentlichen Event-ID-Kontinuität; kein Rust-Produkt-/Framework-Ausführungscode ändert sich. Aufnahme dieser zusätzlichen Fixture in gepflegte On-Demand-/CI-Auswahl bleibt Teil vollständiger Profilabnahme.
+
+### Kanonische eigenständige Envoy-Anwendung, 2026-12-23
+
+Das eigenständige Programm envoy-ext-authz delegiert an dieselbe native Anwendung
+wie engvoyext_proc; die separate Rust-Prototyp-Engine entfällt. Request- und
+Response-Dienste nutzen kanonisches Profil, nativen Owner und Core-Registry.
+Programmname/Port50051 und Demoregeln nur bei fehlender Eingabe bleiben; der
+Wildcard-Standard des Prototyps wird kanonisches Loopback. Leere/mehrdeutige
+Operator-Eingaben und direkte Moduswahl scheitern vor Bereitschaft. Bisherige
+engvoy-Standards und Grenzen bleiben. Native SDK-rpath-Metadaten werden durch die
+Anwendungsbibliothek an das dünne finale Programm gereicht, ohne Dummy-/direkte
+SDK-Abhängigkeit. Cargo ändert eine lokale Kante; alle159 Paketversions-/Quellen-/
+Prüfsummenidentitäten bleiben erhalten.
+
+Geänderte Pakete Stable1159/tatsächliche MSRV1160 bestehen je51 Tests,0ignoriert,
+darunter acht neue echte CLI-/Startup-Prüfungen und19 bestehende Programm-/SDK-
+Tests. Striktes Clippy1162/1163 besteht auf beiden; fmt1154 besteht. Anfängliche
+Locked-Builds1156/1157 verweigerten die noch nicht aktualisierte lokale Kante.
+Vollständige Offline-Metadaten1158 aktualisierten nur diese Kante und verweigerten
+dann eine ungecachte serde-Quelle bei der Gesamtziel-Introspektion; unabhängige
+TOML-Prüfung bestätigt unveränderte Identitäten, Locked-Native-Builds1159/1160
+bestehen. Diese Aufruffehler bleiben erhalten. Vollständiger Workspace1164
+Stable/1165 echtes Rust1.90 besteht jeweils766 Tests (748 Workspace-Tests
+einschließlich Doctests,18 Mocks), null ignoriert, All-Target-Build/sieben finale
+ELF-/ausgewählte-SDK-Loader, warnungsfreie Doku/Clippy/fmt und beide erwarteten
+Ablehnungen ungültiger Backends. Echtes Envoy1.40.2/libModSecurity3.0.19 mit
+eigenständigem Programm1169/1170 besteht jeweils17 HTTP/16 ursprüngliche TX/
+69 ursprüngliche Events in sechs Konfigurationen. Dieselben zehn ursprünglichen
+YAML-Fälle1171/1174 bestehen jeweils10/10/32 mit unveränderten IDs, Regeln,
+Eingaben, Erwartungen und ursprünglichen Audit-Assertions. Bisheriger direkter
+Start1173/1177 besteht jeweils15/15/64, Composite1178/1175 jeweils17/16/69:
+alle drei Startmodi auf beiden tatsächlichen Compilern.
+
+Unabhängige Prüfung1179 kontrolliert alle acht Quell-/Artefakt-/Input-/Native-/
+Host-/Origin-/Client-/Cleanup-Abschlüsse:118 HTTP-Ausführungen/114 ursprüngliche
+native Transaktionen/468 ursprüngliche Events. Ursprüngliche Fallbindungen,
+Audit und Client-Body-Hashes bleiben gleich; keine erzwungene Beendigung oder
+Origin-Fehler. Das qualifiziert die Hilfsquelle
+Rust33706d9a5da47aec997e3cc848cc67c24598b1a5a2b26fc2c905da72a9a182eb
+und Framework-Ausführungscodebf646560d31c84d05ae9dba391f1f7132b22580ccc65e2241c9ad3366fee3851.
+Exakte Veröffentlichungspaar-Ausführung und aktuelle CI bleiben getrennt.
+Framework ergänzt ausdrückliche Programmwahl bei erhaltenen Standards;
+Parent-Pins/MRTS/C/C++/Go-Referenzen bleiben unverändert. Separates HTTP-
+Autorisieren, experimentelle dynamische Module und alle übrigen
+Gesamtmigrationskriterien bleiben erforderlich; gemeinsamer Start ist keine
+vollständige Profil- oder Worker-/Multicore-Abnahme.

@@ -135,3 +135,16 @@ Vollständige Envoy-Host-/physische späte Aktionsabnahme, weitere HTTP-/ext_aut
 Übernahme, umfassende Konfigurations-/Protokoll-/Fehler-/Fuzz-/Mutations-/Lastparität
 und Mehrkernqualifikation bleiben offen. Erhaltene C-/Go-Referenzen bleiben bis
 zur passenden Abnahme verfügbar. Parent-Gitlink/Pins und MRTS bleiben unverändert.
+
+## Gemeinsame eigenständige Anwendung
+
+Produktives Programm und [eigenständiger ext_authz-Einstieg](../ext_authz/README.de.md)
+verwenden dieselbe per Feature aktivierte Anwendungs-/Bootstrap-Implementierung.
+Der direkte Einstieg behält bisherige Standardadresse, verpflichtende Operator-
+Eingaben und ausdrückliche Composite-Auswahl. Der eigenständige Einstieg wählt
+kanonische Composite-Ownership, Loopback-Port50051 und vorhandene Demoregeln nur
+bei vollständig fehlenden Eingaben. Leere/mehrdeutige Eingaben und direkte
+Moduswahl werden zurückgewiesen. Beide Einstiege teilen Grenzen, ursprüngliche
+native Transaktionen/Registry und geordnetes Herunterfahren. Aufgelöste SDK-
+Laufzeitpfade werden als Metadaten durch die Anwendungsbibliothek an das dünne
+finale Programm gereicht. Es entsteht keine weitere SDK-Prüfstrecke.

@@ -12,6 +12,25 @@ interim commits/pushes and Draft PRs targeting rust. No merge, force-push or mas
 integration is authorized. C findings belong only in the ignored 0600 local file;
 local Sonar is waived, independent CI remains active. No agents are running.
 
+## Latest canonical standalone qualification
+
+Preparation follows the published Parent7e7cc72a/Framework9bd285bd checkpoint;
+all three exact-head CI runs passed. Its first ten unchanged YAML cases passed
+both Envoy profiles/both compilers (1153:40 HTTP/40 TX/128 original events).
+The new shared application removes the separate Rust-only standalone prototype
+while retaining native owner/registry semantics, names, omitted-only demo rules
+and port50051; canonical standalone now requires loopback and composite mode.
+Auxiliary qualification1164/1165 passes766 tests on each actual compiler.
+Eight real-host/source-qualified runs1179 pass118 HTTP/114 native TX/468 events
+across all three startup modes/both compilers and unchanged standalone YAML
+cases. Exact publication and current-head CI remain separately verified steps.
+
+The user requires maintained per-connector GitHub checklists in both Draft PRs.
+Update the private run's migration-progress.json and renderer after milestones,
+then update/read back both descriptions. Preserve unmet criteria and evidence
+scope. Overall acceptance stays0/10; separate HTTP, dynamic modules and the
+remaining full migration are open. Check live heads/delivery records before use.
+
 ## Checkouts and delivery boundaries
 
 Original checkout remains on rust with user changes preserved. Work is isolated
