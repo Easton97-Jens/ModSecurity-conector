@@ -4,98 +4,78 @@
 
 ## Snapshot and goal
 
-Snapshot **2026-11-28 UTC** (Claude Code). Goal: take over upstream
-ModSecurity-nginx #410 (`satisfy any`), the #411 request-body post-handler
-context check, and the open upstream PRs #421 (chunked/`Connection` headers
-seen by the rules) and #423 (absolute `Location` seen by the rules) into the
-Parent NGINX connector, and apply them to every other connector where the
-same defect exists. Parent branch: `claude/nginx-upstream-sync-20261128`;
-base `48c4672dc07458411288570515bb8357f1e9e581`. Delivery target: a Draft PR
-from this branch on `Easton97-Jens/ModSecurity-conector`; read back its
-current head, CI and Sonar state before continuing. No merge is authorized.
+Snapshot **2026-12-23 UTC** (Claude Code). Goal: `master` keeps only the four
+native C/C++ connectors Apache, NGINX, HAProxy (HTX) and lighttpd with
+`common/`, and the findings of the C review are corrected. The first step
+contains corrections only. Removals follow in separate pull requests.
 
-The previous MRTS → Framework → Parent pin chain is complete: Parent #460
-(`d21e34eb`) integrated Framework `b4d619127a3fbd2a4074998e874c592d693413b9`.
-Its details remain in the
-[2026-11-22 Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261122-reviewed-mrts-pin-chain.md).
+- Parent branch: `claude/master-c-findings-20261223`, base
+  `87d2ba3212f7c21bb7d7ab8c0c213da9d33dc2ef`.
+- Framework branch: `claude/connector-c-findings-20261223`, base
+  `c8a56db5ead33bf7e00fdef61e46c768286ab8b9`.
+
+Both are delivered as Draft PRs. Read back their current head, CI and Sonar
+state before continuing. No merge is authorized.
 
 ## Relevant components and completed work
 
-- `connectors/nginx/src/ngx_http_modsecurity_access.c`:
-  `ngx_http_modsecurity_access_result()` finalizes access-phase interventions
-  under `satisfy any`, keeps returning the status under `satisfy all`, and
-  reports `NGX_OK` as `NGX_DECLINED`; `ngx_http_modsecurity_request_read()`
-  handles a missing context.
-- `connectors/nginx/src/ngx_http_modsecurity_header_filter.c`:
-  `ngx_http_modsecurity_chunked_outcome()` (#421) and
-  `ngx_http_modsecurity_location()` (#423).
-- Provenance in `connectors/nginx/SOURCE_MAP.json` and the EN/DE origin map
-  and README; facts, commands and runtime results in
-  [CR-20261128-nginx-upstream-access-and-response-headers](../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.md).
+- Common contracts: the reviewed branch `claude/c-findings-20261222` is merged.
+- Apache: `connectors/apache/src/msc_filters.c` reads an unread request body
+  before the response; `build/apxs-wrapper.in` compiles with `-O2`.
+- NGINX: `ngx_http_modsecurity_module.c` builds fallback transaction IDs that
+  stay unique across restarts.
+- lighttpd: the mapper opens body files with `O_CLOEXEC`.
+- HAProxy: no build warnings, direct overlay builds work, and three example
+  configurations load again.
+- Each connector README describes the visible result of a Phase 4 match.
 
-Cross-connector review: Apache (phase 1 in `post_read_request`, phase 2 in
-`fixups`), HAProxy (HTX `http_reply_and_close()`, SPOE by operator rule
-order), Envoy, Traefik and lighttpd have no equivalent defect, so no other
-connector source changed.
+Facts, commands and runtime results are in
+[CR-20261222-common-c-findings](../reports/audits/change-records/CR-20261222-common-c-findings.md).
 
 ## Changes selected for the PR
 
-The two NGINX source files, `SOURCE_MAP.json`, the EN/DE origin map and
-README, the EN/DE Change Record and this handoff pair. No Framework, MRTS,
-gitlink, workflow or Common change.
+Common, the four connectors, `examples/haproxy/`, the Apache compiler guide,
+the Change Record pair and this handoff pair. No gitlink, workflow or MRTS
+change. The Framework PR contains test repairs only.
 
 ## Decisions, rejected approaches and open work
 
-- The `satisfy any` handling sits at the single handler exit instead of at
-  the five upstream call sites, because the Parent handler funnels all
-  results through `ngx_http_modsecurity_request_result()`.
-- No Framework case was added: the scenarios need host-specific NGINX
-  directives, the I12 path is frozen, and the compact default suite was not
-  expanded. Run-private before/after checks are the evidence.
-- 407 is normalized to 403 by the Common block-status table, and requests
-  without `Host` are rejected by the Common request mapper; both are existing
-  local policy, not changed here.
-- Open: HTTP/3 runtime; a follow-up sync if upstream #421/#423 change before
-  they merge; upstream #414/#416/#417 touch the same resolvers.
+- The Apache output filter stays before `mod_headers`. Behind `mod_deflate`,
+  Phase 4 would inspect compressed bodies.
+- Phase 4 results are documented per host and not unified, because the hosts
+  differ in how long they can hold a response.
+- Do not change the branches `ModSecurity-conectoren`, `master2`, `rust` and
+  `codex/rust-migration-20261222`.
+- Open: the list of files to keep, to remove or to clarify needs approval
+  before any deletion. Create a new archive branch from `master` in both
+  repositories before the first deletion; `master_archiv` is outdated.
+- Open: known limitations of the hosts are listed in the Change Record.
 
 ## Executed checks and limitations
 
 | Scope | Result and boundary |
 | --- | --- |
-| `SECURITY_TOOLS_AUTO=0 rtk make check-nginx-c-standards` | passed (C17, C23, c2y with `-Wall -Wextra -Werror`) |
-| NGINX 1.31.8 builds via `prepare-nginx-build.sh` | h1 and h1-h2, fix and `origin/master` baseline; pinned libModSecurity v3.0.17 and PCRE2 from the Codex cache |
-| run-private H1 checks (39) | fix 35/39, baseline 20/39; the four deviations are the Common 407 and `Host` policies |
-| run-private H2/TLS checks (8) | fix 8/8, baseline 4/8 |
-| `rtk make check-nginx-common-adoption` | failed with the old pin `b4d6191` (pre-#423 collection contract); passes with Framework `3ee3ac86`, now pinned on `master` by #465 |
+| `make -k quick-check` | passed; optional NGINX C17 lint blocked without NGINX sources |
+| `common/tests/run-unit-tests.sh`, plain and ASan/UBSan | passed |
+| Builds of all four connectors against libModSecurity 3.0.18 | passed without project warnings |
+| Real requests on all four hosts | Apache, NGINX and HAProxy passed; lighttpd has one known deviation for malformed chunks |
 
-HTTP/3, sanitizers, Valgrind, specialist smokes and Framework cases were not
-run. Raw results:
-`$CODEX_RUN_ROOT/nginx-upstream-sync-20261128/` (local run root, not
-committed).
-Documentation and Change Record check results are in the Change Record.
+HTTP/3, load tests and Valgrind were not run. Raw results are in the external
+run root `master-c-findings-20261223` and are not committed.
 
 ## Repository-derived start, build and test commands
 
 Use current `AGENTS.md`, routed policies, the root `Makefile` and the pinned
-Framework. Relevant checks for this change: `rtk make check-nginx-c-standards`,
-`rtk make check-bilingual-docs`, `rtk make check-doc-links`,
-`ci/tools/new-change-record.py check` and `rtk bypass git diff --check`.
-Local NGINX builds use `modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh`
-with a run-scoped `BUILD_ROOT` and `MSCONNECTOR_COMMON_SRC` set to `common/src`.
+Framework. Relevant checks: `rtk make quick-check`,
+`common/tests/run-unit-tests.sh`, `rtk make check-bilingual-docs`,
+`rtk make check-doc-links`, `ci/tools/new-change-record.py check` with the
+Framework in `PYTHONPATH`, and `rtk bypass git diff --check`.
 
 ## Next steps
 
-1. Done: Framework #189 merged (`3ee3ac86`); the gitlink was updated on
-   Parent `master` by #465 (`update-submodules.yml`, merged as `0c2698a2`),
-   because the local pre-commit hook admits a staged gitlink only with an
-   operator-owned admission. Follow-up for SonarCloud `c:S1659`: Framework
-   #195 (`987cd754`) and Parent pin #466 (`252991a5`) merged; both
-   declarations are split in this branch. The local Sonar integration is
-   suspended at the user's direction (scanner: "Pending workspace limit
-   reached"); commits and pushes run without the local Sonar hook while PR
-   CI secret scanning and SonarCloud stay in force.
-2. Read back the Draft PR head, CI checks, reviews and the Sonar Quality Gate
-   for this branch; remediate only task-owned findings with follow-up commits.
-3. If upstream #421 or #423 change before merging, compare their final heads
-   with `connectors/nginx/SOURCE_MAP.json` and sync again.
-4. Optional: HTTP/3 runtime check with the `h1-h2-h3-quic` profile.
+1. Read back both Draft PRs: head, CI, reviews and Sonar Quality Gate.
+   Remediate only task-owned findings with follow-up commits.
+2. After approval, merge the Framework PR and update the pin through the
+   `Update submodules` workflow.
+3. After approval of the list, create the archive branches and prepare the
+   removals as separate Draft PRs.

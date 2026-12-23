@@ -8,11 +8,13 @@
 | --- | --- |
 | Change ID | CR-20261222-common-c-findings |
 | Date (UTC) | 2026-12-22 |
-| Base revision | `8a42a3b54c38c73fb5b95d16039f5d1cb74de020` |
+| Base revision | `87d2ba3212f7c21bb7d7ab8c0c213da9d33dc2ef` |
 
 ## Motivation and problem statement
 
 A comparison of the Common C code with its Rust port produced a list of security, correctness and maintenance findings (S1–S7, K1–K31, W1–W20). Most of them affect Common contracts that every native connector uses. This change corrects them in the C code. It also works through those items of the connector TODO lists that need no host run.
+
+The Common part was developed on `8a42a3b54c38c73fb5b95d16039f5d1cb74de020` and merged on 2026-12-23. A review of the four native connectors on `master` then added host findings (H3–H10 and H14–H16 below). They were reproduced with real Apache, NGINX, HAProxy and lighttpd processes. The matching test repairs are a separate Framework pull request.
 
 ## Acceptance criteria
 
@@ -22,6 +24,9 @@ A comparison of the Common C code with its Rust port produced a list of security
 - Contradictory decisions, headers with an embedded NUL byte and more than 256 headers fail closed.
 - The Common unit tests pass as an optimized build and with ASan/UBSan. The NGINX and Apache modules build without project warnings.
 - No active test case loses its result compared with the base revision.
+- Apache answers a static-file request with an unread body normally, and reports a malformed or oversized body with 400 or 413 instead of 500.
+- All four connectors build without warnings in project code against libModSecurity 3.0.18 and the pinned hosts.
+- Each connector README states the visible result of a Phase 4 match.
 
 ## Implementation decision and rationale
 
@@ -37,6 +42,20 @@ A comparison of the Common C code with its Rust port produced a list of security
 
 **Already corrected on `master` by #578:** S4, S7 and W20.
 
+**Apache request bodies (H3).** httpd skips `ap_discard_request_body()` when the connection is about to close, for example after `Transfer-Encoding` and `Content-Length` arrived together. Phase 2 had then not run when the response started, and the output filter failed closed with 500. The output filter now reads the remaining body itself, so Phase 2 decides before the response. Errors of the HTTP input filter return to the reader instead of starting Phase 2 and Phase 3 inside the read.
+
+**Apache build (H5).** `apxs-wrapper` uses `-O2` instead of `-O0`. `-O0` disabled `_FORTIFY_SOURCE` and overrode the level of the installed httpd.
+
+**NGINX transaction ID (H8).** The fallback ID now also contains the request start time and the worker PID, because the connection counter restarts with the master process.
+
+**lighttpd body files (H7).** The mapper opens them with `O_CLOEXEC`.
+
+**HAProxy build (H9, H10, H15, H16).** Declarations are at the start of their block, `_GNU_SOURCE` is defined once, `TEST_ROOT` defaults to the pinned Framework checkout, and the patch check names the release from the version contract.
+
+**HAProxy examples.** Three example configurations had `request-body-mode buffered` between `rules-file` and its path. HAProxy rejected them; the arguments are now in the right order.
+
+**Documented instead of changed (H4, H6, H14).** The Apache filter stays before `mod_headers`, because behind `mod_deflate` Phase 4 would inspect compressed bodies. The visible Phase 4 result depends on how long each host can hold a response, so each README has a table for it. The lighttpd README states that a redirect rule blocks with 403 and sends no `Location`.
+
 **TODO lists.** Apache and NGINX entries for licence, build strategy, capability flags and filter order are complete. The Apache compiler guide now exports `CONNECTOR_REVISION` and `TEST_ROOT`; its materialization step fails without them. Two status notes on phase 4 denial matched an older revision and are corrected. The HAProxy, lighttpd and template lists contain only items that need a host run, so they are unchanged.
 
 ## Changed files
@@ -44,10 +63,14 @@ A comparison of the Common C code with its Rust port produced a list of security
 - Common sources and headers in `common/src/`, `common/include/msconnector/` and `common/runtime/`.
 - `connectors/apache/src/mod_security3.c`, `connectors/nginx/src/ngx_http_modsecurity_event_uri.h`, `connectors/lighttpd/module/mod_msconnector.c`, `connectors/lighttpd/src/lighttpd_modsecurity_mapper.c`.
 - New tests `common/tests/common_contract_test.c` and `common/tests/transaction_lifetime_test.c`, registered in `common/tests/run-unit-tests.sh`.
-- `connectors/apache/TODO.md`, `connectors/nginx/TODO.md`, `connectors/nginx/README.md` and `docs/build/compilers/apache.md`, each with its German version.
+- `connectors/apache/src/msc_filters.c`, `connectors/apache/src/mod_security3.h`, `connectors/apache/build/apxs-wrapper.in`, `connectors/nginx/src/ngx_http_modsecurity_module.c`.
+- `connectors/haproxy/Makefile`, `connectors/haproxy/src/haproxy_modsecurity_binding.c`, `connectors/haproxy/htx-overlay/verify-makefile-patch-context.py` and `examples/haproxy/{all,safe,strict}/haproxy-htx.cfg`.
+- The README of each connector, `connectors/apache/TODO.md`, `connectors/nginx/TODO.md`, `docs/build/compilers/apache.md` and `docs/AI-HANDOFF.md`, each with its German version.
 - This Change Record pair.
 
 ## Commands executed
+
+Common part, on its development base:
 
 | Command | Result |
 | --- | --- |
@@ -58,13 +81,33 @@ A comparison of the Common C code with its Rust port produced a list of security
 | Framework test modules that use the Connector checkout (155 modules, 1418 tests) | 279 failing cases, base revision 277; the difference is the two archived cases below |
 | NGINX 1.31.8 dynamic module and Apache 2.4.66 module, built against libModSecurity 3.0.18 | exit 0, no project warnings, no undefined Common symbols |
 
+Complete change, on `87d2ba32` with the pinned Framework `c8a56db5`:
+
+| Command | Result |
+| --- | --- |
+| `make -k quick-check` with Python 3.15.3 | exit 0; the optional NGINX C17 lint is blocked without NGINX sources |
+| `common/tests/run-unit-tests.sh` with `MODE=plain` and `MODE=asan` against libModSecurity 3.0.18 | exit 0 |
+| Builds of all four connectors for httpd 2.4.72, NGINX 1.31.11, HAProxy 3.2.28 with HTX overlay and lighttpd 1.4.85 | exit 0, no warnings in project code; HAProxy had 9 before |
+| `haproxy -c` for the three corrected example configurations | valid; rejected before |
+| 427 Framework test modules, 4908 tests, on the base revision and on this change | 250 modules pass on both. The change adds one failing module: the two archived Apache cases below. A second difference comes from the virtual environment of the checkout |
+| `gitleaks` 8.30.1 for the new commits and the tree | no leaks |
+
 ## Security impact
 
 The change closes gaps in audit events, input validation and object lifetime. Every new rejection fails closed. No check, limit or redaction becomes weaker, and diagnostics contain no request data.
 
 ## Runtime evidence
 
-No runtime evidence was collected or claimed. No web server handled a request with this change.
+Run-private scripts sent real requests to local host processes on 2026-12-23. They covered blocking in Phases 1 to 4, redirect, body limit, chunked bodies, `Transfer-Encoding` with `Content-Length`, a NUL byte in a header, a long URI, parallel requests and HTTP/2 where the build supports it.
+
+| Host | Passed checks |
+| --- | --- |
+| Apache | 83 of 83 |
+| NGINX | 71 of 71 |
+| HAProxy | 42 of 42 |
+| lighttpd, in each of `safe`, `strict` and `off` | 62 of 66; the 4 others are the malformed chunk under known limitations |
+
+On the base revision, Apache answered 12 static-file requests with both length headers with 500, and NGINX repeated fallback IDs after a restart. The lighttpd build has no `mod_h2`, so HTTP/2 was not tested there. These results establish the listed requests only, not a complete host matrix. The raw logs are in the external run root `master-c-findings-20261223`.
 
 ## Known limitations
 
@@ -74,6 +117,14 @@ No runtime evidence was collected or claimed. No web server handled a request wi
 - `client_cancel` and `upstream_disconnect` events have the level `error`, which matches their published status.
 - Events with a long URI appear with `truncated: true` instead of being absent.
 
+- NGINX fallback transaction IDs are longer.
+
+**Open on the hosts**
+
+- lighttpd answers a malformed later chunk with 500 instead of 400. The request is still rejected; the base revision behaves in the same way.
+- The HAProxy fallback ID `haproxy-htx-N` still repeats after a restart, because Framework tests depend on its present structure.
+- The NGINX and Apache example rules `p1-p4-safe.conf` and `request-only.conf` use `IncludeOptional`, which libModSecurity v3 does not know. The correction belongs in the Framework generator.
+
 **Open, because the pinned Framework contract fixes the current behaviour.** Each of these needs a Framework change first.
 
 - S1 for NGINX and HAProxy: their sources are bound by Framework source checks.
@@ -82,7 +133,7 @@ No runtime evidence was collected or claimed. No web server handled a request wi
 - K23: a foreign caller of the registry receives `CORRELATION_MISMATCH`, not `CORRELATION_MISSING`.
 - W1 and W10: the unused definitions stay.
 - W19: `body_bytes_inspected` stays 0 for request bodies, which the contract documents as unknown.
-- Two archived Apache cases expect that an event with an oversized URI is dropped: `test_oversized_serialization_never_opens_sink` and one fault of `test_phase4_postcommit_safe_sink_failures_continue_without_second_response`. They are not part of the active selection.
+- Two archived Apache cases expect that an event with an oversized URI is dropped: `test_oversized_serialization_never_opens_sink` and one fault of `test_phase4_postcommit_safe_sink_failures_continue_without_second_response`. They are not part of the active selection. The Framework pull request adapts them.
 
 **No code change:** W7 describes the port plan. W13 is documented: no connector uses the correlation registry. W17 describes checks that remain as invariants. W18 is libModSecurity behaviour. The R findings concern the Rust code.
 
@@ -92,10 +143,10 @@ Draft #564 edits the same TODO files and needs a merge with this change. The lif
 
 ## Checks not run and rationale
 
-- Host and runtime campaigns: they need a separate authorization.
-- Local Sonar secrets scan: the scanner host was not reachable. The diff was reviewed for credentials by hand, and CI runs its own secret scan.
+- HTTP/3 and long load tests: no local build or run was prepared for them.
+- Removal of unused Common code and of remaining retired paths: it needs an approved list first and is not part of this change.
 - Header and parser fuzzing scripts were not part of the local run.
 
 ## Final diff and review status
 
-The complete diff was reviewed against the finding list. The change is delivered as a draft pull request for CI and SonarQube Cloud.
+The complete diff was reviewed against both finding lists. The change is delivered as a draft pull request for CI and SonarQube Cloud.
