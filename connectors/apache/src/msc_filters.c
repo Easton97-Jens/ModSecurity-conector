@@ -414,7 +414,9 @@ apr_status_t input_filter(ap_filter_t *f, apr_bucket_brigade *pbbOut,
     pbbTmp = apr_brigade_create(r->pool, c->bucket_alloc);
     if (APR_BRIGADE_EMPTY(pbbTmp))
     {
+        msr->request_body_read_active = 1;
         ret = ap_get_brigade(f->next, pbbTmp, mode, block, nbytes);
+        msr->request_body_read_active = 0;
 
         if (mode == AP_MODE_EATCRLF || ret != APR_SUCCESS)
             return ret;
@@ -1208,6 +1210,24 @@ static int apache_phase4_error_bucket_status(apr_bucket_brigade *bb_in)
 }
 
 
+/* Translate the error bucket of a failed request-body read into the APR code
+ * that ap_map_http_request_error() maps back to the same HTTP status. */
+static apr_status_t apache_request_body_read_error(apr_bucket_brigade *bb_in)
+{
+    switch (apache_phase4_error_bucket_status(bb_in))
+    {
+        case HTTP_REQUEST_ENTITY_TOO_LARGE:
+            return APR_ENOSPC;
+        case HTTP_REQUEST_TIME_OUT:
+            return APR_TIMEUP;
+        case HTTP_NOT_IMPLEMENTED:
+            return APR_ENOTIMPL;
+        default:
+            return APR_EGENERAL;
+    }
+}
+
+
 static int apache_phase3_snapshot_table_value(apr_pool_t *pool,
     const apr_table_t *table, const char *key, int *was_set,
     const char **value)
@@ -1746,13 +1766,48 @@ static apr_status_t apache_phase4_fail_closed(msc_t *msr, ap_filter_t *f,
 
 
 /*
+ * Read and drop the rest of the request body through MODSECURITY_IN. This is
+ * the loop of ap_discard_request_body() without its early return for a closing
+ * connection. Returns OK at EOS and an HTTP status or AP_FILTER_ERROR else.
+ */
+static int apache_drain_request_body(request_rec *r)
+{
+    apr_bucket_brigade *brigade = apr_brigade_create(r->pool,
+        r->connection->bucket_alloc);
+    int seen_eos = 0;
+
+    while (!seen_eos)
+    {
+        apr_status_t rc = ap_get_brigade(r->input_filters, brigade,
+            AP_MODE_READBYTES, APR_BLOCK_READ, HUGE_STRING_LEN);
+
+        if (rc != APR_SUCCESS)
+        {
+            apr_brigade_destroy(brigade);
+            return ap_map_http_request_error(rc, HTTP_BAD_REQUEST);
+        }
+        /* A blocking read never succeeds without data. */
+        if (APR_BRIGADE_EMPTY(brigade))
+        {
+            apr_brigade_destroy(brigade);
+            return HTTP_BAD_REQUEST;
+        }
+        seen_eos = APR_BUCKET_IS_EOS(APR_BRIGADE_LAST(brigade));
+        apr_brigade_cleanup(brigade);
+    }
+    apr_brigade_destroy(brigade);
+    return OK;
+}
+
+
+/*
  * A normal handler either consumes the request body or invokes
  * ap_discard_request_body() before it emits output.  This guard covers the
  * remaining host path: a handler that starts a response without doing either.
  * Discarding through Apache's input chain normally keeps the body streamed and
- * delivers EOS to MODSECURITY_IN. Apache may deliberately skip that drain
- * when the connection is already closing; in that case this filter aborts
- * rather than falsely finalizing an advertised body as empty before P3.
+ * delivers EOS to MODSECURITY_IN. Apache skips that drain once the connection
+ * is going to close; the body is then drained here. Without an EOS this filter
+ * aborts rather than falsely finalizing an advertised body as empty before P3.
  */
 static apr_status_t apache_finish_unread_request_body(ap_filter_t *f)
 {
@@ -1768,6 +1823,15 @@ static apr_status_t apache_finish_unread_request_body(ap_filter_t *f)
     if (ap_request_has_body(r))
     {
         discard_status = ap_discard_request_body(r);
+        if (discard_status == OK && !msr->request_body_processed &&
+            !msr->request_body_intervention_sent)
+        {
+            /* Apache returned without reading because the connection closes
+             * after this response, for example when Transfer-Encoding and
+             * Content-Length arrived together. The body is still framed, so
+             * Phase 2 has to see it. */
+            discard_status = apache_drain_request_body(r);
+        }
         if (discard_status != OK)
         {
             ap_remove_output_filter(f);
@@ -1783,9 +1847,9 @@ static apr_status_t apache_finish_unread_request_body(ap_filter_t *f)
         }
         if (!msr->request_body_processed)
         {
-            /* ap_discard_request_body() is permitted to return OK without
-             * reading when Apache is closing the connection. There is no
-             * trustworthy EOS/P2 boundary in that path, so never enter P3. */
+            /* The body ended without a finished Phase 2, or an intervention
+             * was already sent. There is no trustworthy P2 boundary in that
+             * path, so never enter P3. */
             ap_log_rerror(APLOG_MARK, APLOG_WARNING | APLOG_NOERRNO, 0, r,
                 "ModSecurity: request body was not drained to EOS; aborting before response headers");
             ap_remove_output_filter(f);
@@ -2439,6 +2503,18 @@ apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)
         ap_remove_output_filter(f);
         return apache_send_precommit_terminal_error(msr, f, bb_in,
             HTTP_INTERNAL_SERVER_ERROR);
+    }
+
+    if (msr->request_body_read_active)
+    {
+        /* Apache's HTTP input filter reports a malformed or oversized body by
+         * passing an error bucket through the output filters while
+         * MODSECURITY_IN is still reading. The body has no trustworthy end, so
+         * P2 and P3 must not run here. Return the error to the reader, which
+         * sends the one terminal response. */
+        rc = apache_request_body_read_error(bb_in);
+        apr_brigade_cleanup(bb_in);
+        return rc;
     }
 
     if (!msr->request_body_processed)
