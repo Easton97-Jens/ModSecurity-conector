@@ -467,25 +467,35 @@ static int parse_runtime_config_line(
     }
     return 1;
 }
-/* fgets() hides an embedded NUL and the rest of such a line would be dropped
- * without notice. Read the line byte by byte and report the NUL instead. */
-static int read_config_line(FILE *file, char *line, size_t line_size, int *has_nul) {
-    size_t length = 0U;
-    int value = 0;
+/* Read one line and return its length, or 0 at the end of the file and after a
+ * read error. strlen() would stop at an embedded NUL and hide the rest of the
+ * line. fgets() writes its terminator last, so the last NUL marks the end. */
+static size_t read_config_line(FILE *file, char *line, size_t line_size) {
+    size_t length = line_size - 1U;
 
-    *has_nul = 0;
-    while (value != '\n' && length + 1U < line_size) {
-        value = getc(file);
-        if (value == EOF) {
-            break;
-        }
-        if (value == 0) {
-            *has_nul = 1;
-        }
-        line[length++] = (char)value;
+    memset(line, '\n', line_size);
+    if (fgets(line, (int)line_size, file) == NULL) {
+        return 0U;
     }
-    line[length] = '\0';
-    return length > 0U && !ferror(file);
+    while (line[length] != '\0') {
+        --length;
+    }
+    return length;
+}
+/* Error messages quote configuration text, so a control character could forge
+ * log lines. Only a tab and the line ending are allowed. */
+static int config_line_has_control_character(const char *line, size_t length) {
+    while (length > 0U && (line[length - 1U] == '\n' || line[length - 1U] == '\r')) {
+        --length;
+    }
+    for (size_t index = 0U; index < length; ++index) {
+        const unsigned char value = (unsigned char)line[index];
+
+        if ((value < 0x20U && value != '\t') || value == 0x7fU) {
+            return 1;
+        }
+    }
+    return 0;
 }
 int load_runtime_config(
     msconnector_runtime *runtime,
@@ -496,7 +506,7 @@ int load_runtime_config(
     FILE *file;
     char line[RUNTIME_CONFIG_LINE_SIZE];
     unsigned long line_number = 0UL;
-    int has_nul;
+    size_t length;
 
     if (runtime == NULL || string_is_empty(connector_name) || string_is_empty(config_path)) {
         set_text_error(error, error_len, "connector name and config path are required");
@@ -514,12 +524,12 @@ int load_runtime_config(
         }
         return 0;
     }
-    while (read_config_line(file, line, sizeof(line), &has_nul)) {
+    while ((length = read_config_line(file, line, sizeof(line))) > 0U) {
         ++line_number;
-        if (has_nul) {
+        if (config_line_has_control_character(line, length)) {
             if (error != NULL && error_len > 0U) {
                 (void)snprintf(error, error_len,
-                    "configuration line %lu contains a NUL byte", line_number);
+                    "configuration line %lu contains a control character", line_number);
             }
             (void)fclose(file);
             return 0;

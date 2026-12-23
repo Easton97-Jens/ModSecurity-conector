@@ -28,7 +28,7 @@ Ein Vergleich des Common-C-Codes mit seiner Rust-Portierung ergab eine Liste von
 
 **Events und Logtext (S1, S3, S5, K16, K17, K19, W3, W9, W11).** Die begrenzte URI-Darstellung, die bisher nur NGINX hatte, liegt jetzt in Common. JSONL, Integritätskette und alle Connectoren kürzen eine URI gleich und behalten den Redaktionsmarker. Das Größenlimit gilt für die geschriebene Zeile. JSON maskiert DEL, U+2028 und U+2029. Logtext ersetzt C1- und bidirektionale Steuerzeichen. Common-Runtime und Apache fragen libModSecurity ab 3.0.18 nach der Regel-ID, wenn deren Meldungstext mehrdeutig ist. Die Integritätskette hasht Flags als 0 oder 1, so wie JSONL sie veröffentlicht.
 
-**Eingabegrenzen (S2, K5, K10, K11, K30, K31).** Mapper und Common-Runtime lehnen Header mit eingebettetem NUL-Byte ab, die Runtime außerdem Konfigurationszeilen mit NUL-Byte. Das Standardlimit für Header ist das Common-Maximum von 256, und ein Limit von 0 lässt keine Header zu. Content-Types akzeptieren nur HTTP-Token-Zeichen. Der Hostname hat ein eigenes Limit von 1024 Byte. Der Response-Companion-Client akzeptiert nur gültige Commit-Flags und lehnt einen Erfolgsstatus für eine verweigerte oder fehlgeschlagene Antwort ab.
+**Eingabegrenzen (S2, K5, K10, K11, K30, K31).** Mapper und Common-Runtime lehnen Header mit eingebettetem NUL-Byte ab, die Runtime außerdem Konfigurationszeilen mit einem NUL-Byte oder einem anderen Steuerzeichen, weil Fehlermeldungen Konfigurationsschlüssel zitieren. Das Standardlimit für Header ist das Common-Maximum von 256, und ein Limit von 0 lässt keine Header zu. Content-Types akzeptieren nur HTTP-Token-Zeichen. Der Hostname hat ein eigenes Limit von 1024 Byte. Der Response-Companion-Client akzeptiert nur gültige Commit-Flags und lehnt einen Erfolgsstatus für eine verweigerte oder fehlgeschlagene Antwort ab.
 
 **Lebensdauer (S6, K28, W15).** Die Engine zählt ihre lebenden Transaktionen zusammen mit dem Schließzustand in einem atomaren Wort. Nach dem Schließen beginnt keine Transaktion mehr, und die letzte Transaktion gibt Regelsatz und native Engine frei. Der Regelsatz lässt sich nicht ersetzen, solange Transaktionen ihn verwenden. Zerstört ein Host die Runtime mit lebenden Transaktionen, behält sie ihren Speicher und schreibt eine Warnung.
 
@@ -53,13 +53,13 @@ Ein Vergleich des Common-C-Codes mit seiner Rust-Portierung ergab eine Liste von
 
 | Befehl | Ergebnis |
 | --- | --- |
-| `common/tests/run-unit-tests.sh` mit `MODE=plain` und `MODE=asan` gegen libModSecurity 3.0.18 | Exit-Code 0 |
+| `common/tests/run-unit-tests.sh` mit `MODE=plain` und `MODE=asan` gegen libModSecurity 3.0.18 und 3.0.19 | Exit-Code 0 |
 | `transaction_lifetime_test` mit ThreadSanitizer | Exit-Code 0, keine Meldung |
 | `check-common-helpers.sh` | Exit-Code 0 |
-| Prüfskripte des Repositorys für Common, Connectoren und Dokumentation (44 Skripte) | 36 bestehen; 5 schlagen auf der Basisrevision ebenso fehl; 3 sind mangels lokaler Host-Header oder Downloads blockiert |
-| 155 Testmodule des gepinnten Frameworks `412e200b` | zwei fehlgeschlagene Fälle mehr als auf der Basisrevision: die archivierten Fälle unten |
-| 263 Testmodule des Frameworks `42f34b33`, des letzten Stands mit Tests für alle Connectoren (3496 Tests) | dieselben zwei zusätzlichen Fälle |
-| 7 native Selbsttests und 4 Go-Module mit Framework `42f34b33` (HAProxy, Envoy, Traefik, lighttpd) | Exit-Code 0 |
+| Prüfskripte des Repositorys für Common, Connectoren und Dokumentation (44 Skripte) | 37 bestehen; 4 schlagen auf der Basisrevision ebenso fehl; 3 sind mangels lokaler Host-Header oder Downloads blockiert |
+| 263 Testmodule des gepinnten Frameworks `534acc1e` (3500 Tests) | zwei fehlgeschlagene Fälle mehr als auf der Basisrevision: die archivierten Fälle unten |
+| Suiten `contract_api`, `no_crs` und `security_regression` des Frameworks `534acc1e` | kein fehlgeschlagener Fall mehr als auf der Basisrevision |
+| Aktive Testgruppen für Envoy, Traefik und lighttpd, 7 native Selbsttests und 4 Go-Module mit Framework `534acc1e` | Exit-Code 0 |
 | Build-Skripte der Komponenten von Envoy, Traefik, HAProxy und lighttpd | Exit-Code 0, keine Warnungen |
 | HAProxy 3.2.28 mit HTX-Overlay, dynamisches Modul für NGINX 1.31.8 und Modul für Apache 2.4.66, gebaut gegen libModSecurity 3.0.18 | Exit-Code 0, keine neuen Warnungen, keine offenen Common-Symbole |
 
@@ -78,6 +78,7 @@ Es wurde keine Runtime-Evidence erhoben oder beansprucht. Kein Webserver hat mit
 - NGINX und Apache lehnen einen Request oder eine Response mit mehr als 256 Headern ab. Der bisherige Standard war 1024.
 - Die Events `client_cancel` und `upstream_disconnect` haben die Stufe `error`, passend zu ihrem veröffentlichten Status.
 - Events mit langer URI erscheinen mit `truncated: true`, statt zu fehlen.
+- Die Common-Runtime lehnt eine Konfigurationsdatei mit Steuerzeichen außer Tabs und Zeilenenden ab.
 
 **Offen, weil der gepinnte Framework-Vertrag das heutige Verhalten festlegt.** Jeder dieser Punkte braucht zuerst eine Framework-Änderung.
 
@@ -92,8 +93,6 @@ Es wurde keine Runtime-Evidence erhoben oder beansprucht. Kein Webserver hat mit
 **Keine Codeänderung:** W7 beschreibt den Portierungsplan. W13 ist dokumentiert: Kein Connector verwendet die Korrelations-Registry. W17 beschreibt Prüfungen, die als Invarianten bleiben. W18 ist Verhalten von libModSecurity. Die R-Befunde betreffen den Rust-Code.
 
 ## Verbleibende Risiken
-
-Die Workflows auf `ModSecurity-conectoren` erwarten Framework `42f34b33`, #581 hat aber `412e200b` gepinnt. Die meisten CI-Jobs brechen bei diesem Vergleich ab, bevor sie diese Änderung prüfen, und SonarQube Cloud analysiert sie nicht. `412e200b` enthält außerdem keine aktiven Tests für Envoy und Traefik. Die lokalen Läufe gegen beide Stände schließen diese Lücke nur für diese Änderung.
 
 Draft #564 bearbeitet dieselben TODO-Dateien auf `master`. Ein späterer Merge zwischen den beiden Branches muss beide Fassungen zusammenführen. Die Lebensdauerregel ist mit einer Mock-Engine und Threads belegt, nicht während eines Server-Reloads.
 

@@ -2,8 +2,9 @@
 /* Regression checks for the Common value contracts: decisions, interventions,
  * mappers, limits, log text, JSON events and the integrity chain. */
 
-/* The checks are asserts, so no build may disable them. */
-#undef NDEBUG
+#ifdef NDEBUG
+#error "The checks are asserts, so no build may disable them."
+#endif
 #include <assert.h>
 #include <limits.h>
 #include <stdint.h>

@@ -5,8 +5,9 @@
 
 #define _POSIX_C_SOURCE 200809L
 
-/* The checks are asserts, so no build may disable them. */
-#undef NDEBUG
+#ifdef NDEBUG
+#error "The checks are asserts, so no build may disable them."
+#endif
 #include <assert.h>
 #include <pthread.h>
 #include <stdatomic.h>

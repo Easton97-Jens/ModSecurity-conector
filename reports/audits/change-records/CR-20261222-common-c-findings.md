@@ -28,7 +28,7 @@ A comparison of the Common C code with its Rust port produced a list of security
 
 **Events and log text (S1, S3, S5, K16, K17, K19, W3, W9, W11).** Common now owns the bounded URI representation that only NGINX had. JSONL, the integrity chain and all connectors shorten a URI in the same way and keep the redaction marker. The size limit applies to the line that is written. JSON escapes DEL, U+2028 and U+2029. Log text replaces C1 and bidirectional control characters. The Common runtime and Apache ask libModSecurity 3.0.18 or newer for the rule ID when its message text is ambiguous. The integrity chain hashes flags as 0 or 1, as JSONL publishes them.
 
-**Input boundaries (S2, K5, K10, K11, K30, K31).** Mappers and the Common runtime reject headers with an embedded NUL byte, and the runtime rejects configuration lines with one. The default header limit is the Common maximum of 256, and a limit of 0 accepts no headers. Content types accept only HTTP token characters. The hostname has its own limit of 1024 bytes. The response companion client accepts only valid commit flags and rejects a success status for a denied or failed response.
+**Input boundaries (S2, K5, K10, K11, K30, K31).** Mappers and the Common runtime reject headers with an embedded NUL byte, and the runtime rejects configuration lines with a NUL byte or another control character, because error messages quote configuration keys. The default header limit is the Common maximum of 256, and a limit of 0 accepts no headers. Content types accept only HTTP token characters. The hostname has its own limit of 1024 bytes. The response companion client accepts only valid commit flags and rejects a success status for a denied or failed response.
 
 **Lifetime (S6, K28, W15).** The engine counts its live transactions together with its closing state in one atomic word. Closing admits no further transaction, and the last transaction releases rules set and native engine. The rules set cannot be replaced while transactions use it. If a host destroys the runtime with live transactions, the runtime keeps its memory and writes a warning.
 
@@ -53,13 +53,13 @@ A comparison of the Common C code with its Rust port produced a list of security
 
 | Command | Result |
 | --- | --- |
-| `common/tests/run-unit-tests.sh` with `MODE=plain` and `MODE=asan` against libModSecurity 3.0.18 | exit 0 |
+| `common/tests/run-unit-tests.sh` with `MODE=plain` and `MODE=asan` against libModSecurity 3.0.18 and 3.0.19 | exit 0 |
 | `transaction_lifetime_test` with ThreadSanitizer | exit 0, no report |
 | `check-common-helpers.sh` | exit 0 |
-| Repository check scripts for Common, connectors and documentation (44 scripts) | 36 pass; 5 fail in the same way on the base revision; 3 are blocked by missing local host headers or downloads |
-| 155 test modules of the pinned Framework `412e200b` | two failing cases more than on the base revision: the archived cases below |
-| 263 test modules of Framework `42f34b33`, the last revision that tests all connectors (3496 tests) | the same two additional cases |
-| 7 native self-tests and 4 Go modules with Framework `42f34b33` (HAProxy, Envoy, Traefik, lighttpd) | exit 0 |
+| Repository check scripts for Common, connectors and documentation (44 scripts) | 37 pass; 4 fail in the same way on the base revision; 3 are blocked by missing local host headers or downloads |
+| 263 test modules of the pinned Framework `534acc1e` (3500 tests) | two failing cases more than on the base revision: the archived cases below |
+| Suites `contract_api`, `no_crs` and `security_regression` of Framework `534acc1e` | no failing case more than on the base revision |
+| Active test groups for Envoy, Traefik and lighttpd, 7 native self-tests and 4 Go modules with Framework `534acc1e` | exit 0 |
 | Build scripts of the Envoy, Traefik, HAProxy and lighttpd components | exit 0, no warnings |
 | HAProxy 3.2.28 with the HTX overlay, NGINX 1.31.8 dynamic module and Apache 2.4.66 module, built against libModSecurity 3.0.18 | exit 0, no new warnings, no undefined Common symbols |
 
@@ -78,6 +78,7 @@ No runtime evidence was collected or claimed. No web server handled a request wi
 - NGINX and Apache reject a request or response with more than 256 headers. The previous default was 1024.
 - `client_cancel` and `upstream_disconnect` events have the level `error`, which matches their published status.
 - Events with a long URI appear with `truncated: true` instead of being absent.
+- The Common runtime rejects a configuration file with control characters other than tabs and line endings.
 
 **Open, because the pinned Framework contract fixes the current behaviour.** Each of these needs a Framework change first.
 
@@ -92,8 +93,6 @@ No runtime evidence was collected or claimed. No web server handled a request wi
 **No code change:** W7 describes the port plan. W13 is documented: no connector uses the correlation registry. W17 describes checks that remain as invariants. W18 is libModSecurity behaviour. The R findings concern the Rust code.
 
 ## Remaining risks
-
-The workflows on `ModSecurity-conectoren` expect Framework `42f34b33`, but #581 pinned `412e200b`. Most CI jobs stop at that comparison, before they test this change, and SonarQube Cloud does not analyze it. `412e200b` also has no active tests for Envoy and Traefik. The local runs against both revisions fill that gap for this change only.
 
 Draft #564 edits the same TODO files on `master`. A later merge between the two branches has to combine both versions. The lifetime rule is proven with a mock engine and threads, not during a server reload.
 
