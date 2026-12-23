@@ -14,13 +14,13 @@ replace the composite service or establish production readiness.
 
 | Crate | Host profile | Current state |
 | --- | --- | --- |
-| `engvoyext_proc` | Envoy ext_proc (gRPC) | Native gRPC service tests pass. Fresh Envoy host/protocol parity remains pending. |
+| `engvoyext_proc` | Envoy ext_proc (gRPC) | Native gRPC tests and bounded actual Envoy TLS/H1 tests pass. Full host/protocol parity remains pending. |
 | `engvoyext_proc` | Envoy ext_authz (gRPC composite) | P1/P2 authorization followed by response-only ext_proc on the same Rust transaction. Fresh Envoy host acceptance and separate HTTP/MRC1 service adoption remain open. |
 | `apache` | Apache httpd module | Native Prefork hooks/filters and scoped merging implemented; bounded H1 evidence. Complete host/MPM/configuration parity remains open. |
 | `haproxy` | HAProxy HTX | Request and response head mapping. Native HTX callbacks pending. |
 | `haproxy` | HAProxy SPOE/SPOP | The `haproxy_spop_request` binary enforces P1 and P2 in a request-only host profile. The production response-companion path is pending. |
 | `lighttpd` | lighttpd patched | Native request head mapping. Patched module callbacks pending. |
-| `lighttpd` | lighttpd stock/sidecar | Binary implements bounded buffered HTTP/1.1 P1–P4. Fresh lighttpd host acceptance remains pending. |
+| `lighttpd` | lighttpd stock/sidecar | Shared Runtime/configuration with bounded buffered HTTP/1.1 P1–P4. Canonical streaming/spool and lighttpd host acceptance remain pending. |
 | `nginx` | NGINX HTTP module | Native registration, hooks and filters implemented; bounded H1 evidence. Complete protocol/host parity remains open. |
 | `traefik` | Traefik native UDS | Shared Runtime MSE1 CLI and native component checks pass; existing Go middleware remains. Full Traefik host acceptance is pending. |
 | `traefik` | Traefik forwardAuth | Actual async controller/CLI, private MTP1/MRC1 and bounded Go interoperability pass. Full startup/host parity remains open. |
@@ -45,8 +45,8 @@ cleanup. The shared request-authorization pipeline uses real P1/P2 and retains
 reply ownership until a complete write, with revocation on failure. Its bounded
 HTTP parser preserves URI/Host/version bytes; a loopback TCP adapter/listener
 uses actual endpoints, absolute I/O deadlines and bounded admission. The Traefik
-forwardAuth controller/CLI, MSE1 service and Envoy ext_proc native owner use
-this Runtime. Remaining adapter adoption, bounded multicore workers and complete
+forwardAuth controller/CLI, MSE1 service, Envoy ext_proc native owner and stock
+lighttpd sidecar use this Runtime. Remaining adapter adoption, bounded multicore workers and complete
 host acceptance remain open.
 Historical host reports do not certify these local changes.
 
@@ -164,26 +164,30 @@ ENGVOYEXT_PROC_RULES_FILE=/absolute/path/to/modsecurity.conf \
 ```
 
 Set `CARGO_TARGET_DIR` to an external directory. The workspace also builds
-`haproxy_spop_request`, `lighttpd_stock_sidecar` and `traefik_engine_service`.
-All four binaries share the native engine bridge. Apache and NGINX currently
-provide Rust libraries.
+`haproxy_spop_request`, `lighttpd_stock_sidecar`, `traefik_engine_service` and
+`traefik_forwardauth_service`. These binaries share the native engine bridge.
+Apache and NGINX also provide native Rust module artifacts with bounded host
+evidence; complete profile acceptance remains open.
 
 ## Stock lighttpd sidecar
 
 ```sh
 LIGHTTPD_STOCK_LISTEN=127.0.0.1:8081 \
 LIGHTTPD_STOCK_UPSTREAM=127.0.0.1:8082 \
-LIGHTTPD_STOCK_RULES_FILE=/absolute/path/to/modsecurity.conf \
+LIGHTTPD_STOCK_RUNTIME_CONFIG=/private/lighttpd/runtime.conf \
   "$CARGO_TARGET_DIR/debug/lighttpd_stock_sidecar"
 ```
 
-The sidecar takes HTTP/1.1 on loopback and connects to one configured
-loopback origin. It buffers each body up to 1 MiB and evaluates P4 before
-sending the response. HTTP upgrades and trailers are unsupported. The
-legacy streaming, spool and late-intervention behavior still needs parity
-work. The Apache and NGINX tests used their stock reverse proxies in front
-of this sidecar. Native module loading, NGINX header synthesis and NGINX
-protocol extraction remain separate work.
+Select exactly one nonempty `LIGHTTPD_STOCK_RUNTIME_CONFIG` or retained
+`LIGHTTPD_STOCK_RULES_FILE`. The actual Core Runtime owns native P1-P5,
+configuration, identity and cleanup. The sidecar accepts HTTP/1.1 on loopback
+and connects to one configured loopback origin. It still buffers each body
+up to 1 MiB and evaluates P4 before sending the response. HTTP upgrades and
+trailers are unsupported. Canonical streaming, private spool/replay, CLI,
+physical write acknowledgment and late-action parity remain required work.
+The [stock sidecar guide](lighttpd/README.md) describes settings, executable
+tests and precise acceptance boundaries. Earlier reverse-proxy sidecar tests
+are separate from the current native Apache/NGINX module evidence.
 
 ## HAProxy request-only SPOE service
 

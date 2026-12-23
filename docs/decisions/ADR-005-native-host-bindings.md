@@ -41,12 +41,12 @@ experiments do not replace them without demonstrated equivalence.
 | NGINX | Native Rust dynamic module; configuration, access/header/body/log hooks, pools and worker lifecycle | Official ngx bindings, actual descriptor/filters, async body and pool/worker lifecycle; bounded H1 host evidence. Full version/protocol/error/differential acceptance open |
 | HAProxy HTX | Native Rust filter against the matching HAProxy internal ABI/build | Mapping exists; filter integration open |
 | HAProxy SPOE/SPOP | External Rust SPOP agent | Service builds; fresh all-phase host parity open |
-| Envoy ext_proc | External Rust gRPC processing service | Shared Runtime/configuration on the native owner; 13 actual executable/SDK gRPC tests pass. Full Envoy-host/physical late-action acceptance remains open |
+| Envoy ext_proc | External Rust gRPC processing service | Shared Runtime/configuration; 13 executable/SDK tests and bounded actual Envoy TLS/H1 pass. Full host/protocol/late-action acceptance remains open |
 | Envoy ext_authz | Rust authorization plus response companion/composite integration | Composite path exists; shared HTTP service/E4 open |
 | Traefik native UDS | Rust replacement of the Go middleware plus external native engine | Shared Runtime MSE1 CLI/native component checks pass; Go middleware not replaced |
 | Traefik forwardAuth | Rust HTTP authorization plus preserved response inspection | E4/host replacement open |
 | lighttpd patched | Native Rust plugin against the selected patched host | Mapping exists; plugin hooks open |
-| lighttpd stock | External Rust sidecar for unmodified host | Service builds; fresh full acceptance open |
+| lighttpd stock | External Rust sidecar for unmodified host | Shared Runtime/configuration; 12 actual executable/SDK tests. Canonical streaming/spool/write acknowledgment and full host acceptance open |
 
 All engine access remains through modsecurity-rs. Core stays safe Rust; necessary
 host ABI operations need a thin reviewed FFI boundary with pointer/length checks,

@@ -19,21 +19,77 @@ at `/var/tmp/codex/ModSecurity-conector/worktrees/rust-migration-20261222`, bran
 `codex/rust-migration-20261222`, selected rewrite base
 `27fc0e59ffa14042a0fc8eac0930459797af3252`. Parent delivery is
 [Draft PR #580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580).
-Published Parent41c896eb (MSE1 shared Runtime) has successful exact-head
-Stable/MSRV test-rust51199336402. The local Envoy shared Runtime increment is
-qualified below and requires its own normal delivery/current-head CI.
+Published Parent0e5b33b0 (Envoy shared Runtime) has successful exact-head
+Stable/MSRV test-rust51211861833. The local stock-lighttpd increment below
+requires its own final qualification and normal delivery/current-head CI.
 Inspect actual Git/PR heads and the private delivery ledger before resuming.
 
 Framework at modules/ModSecurity-test-Framework is a separate repository,
 branch codex/rust-workspace-support-20261222, base
 `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3`,
 [Draft PR #307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307),
-published checkpoint213fa8bf; test-common51184362789 and full lint51184362764
-both passed. Parent gitlink/index and revision pins stay at the
+published checkpoint8eb98e66; test-common51223268189 and full lint51223268246
+both passed. Published Parent0e/FW8eb actual Stable574 and Rust1.90 MSRV575
+Envoy1.40.2 TLS/H1 runs each pass15 HTTP cases/15 transactions/64 original
+events with independent event integrity and complete owned-process/key cleanup.
+Strict/native-Reject cases prove incomplete HTTP framing after client first
+bytes; all fixture payload may already have arrived. They do not prove payload
+withholding or a physical TCP reset. Full protocol/C-differential/load parity
+remains required. Framework source ddb6e507, Root Rust source90ff51eb identify
+that published pair, not the subsequent dirty Lighttpd source. Parent gitlink/index and revision pins stay at the
 original selected pin; do not stage the dirty submodule or update pins here.
 Use the dedicated Update-submodules workflow after separate Framework promotion.
 MRTS remains uninitialized/read-only. Both branches need target reconciliation
 before integration; a public checkpoint does not grant merge authority.
+
+## Stock-lighttpd shared Runtime checkpoint
+
+The actual Rust sidecar now uses Core Runtime/RuntimeTransaction, canonical
+lighttpd/lighttpd-stock and integration stock-lighttpd-sidecar. Select exactly
+one nonempty LIGHTTPD_STOCK_RUNTIME_CONFIG or retained LIGHTTPD_STOCK_RULES_FILE.
+The legacy entry uses native streaming body APIs, phase4_mode=off and
+x-request-id; both configured body modes must be streaming. The HTTP transport
+still assembles each body up to 1 MiB and does P4 before sending a response.
+This is a bounded Runtime-adoption checkpoint, not canonical streaming/spool
+or physical-write parity. Those features and the C CLI remain required.
+
+Configured Core header/event budgets and transaction ID selection are active.
+The configured Core 128-byte ID policy replaces the prototype's 64-byte selector.
+Optional operator MSCONNECTOR_LIGHTTPD_STOCK_RUN_ID uses the trusted API,
+80 ASCII alphanumeric/._- bytes, never request-selected provenance. Native
+handles remain non-Send on one current-thread LocalSet/Rc owner, with 16 local
+I/O futures and 10 s exchange/20 s connection deadlines. This is not CPU workers
+or hard native-call interruption. P5/finalization/cleanup belong to Core.
+Known protocol/body-limit/timeout causes survive Drop; SIGTERM stops admission
+and cancels pending local connections as connector failure without inventing
+physical disconnects. Native denials survive logging failure.
+
+Twelve actual executable/SDK tests pass (583): P1-P4/redirects, legacy startup,
+configured identity/header budget and recovery, native Reject versus host
+assembly limits, chunked/trailers/bodyless responses, malformed upstream data,
+timeout, SIGTERM and startup refusal. Original event links are checked globally
+across transactions, with one cleanup each; no independent hash recomputation
+is claimed. New test-harness readiness/global-chain mistakes are retained in
+580/581 logs and repaired. Run 582 incorrectly demanded the optional 304 length;
+RFC 9110 permits omission and retained Hyper 1.13.1 omits it. HEAD length and
+204/304 no-body semantics are checked; byte-preserving304 parity remains open.
+The only lock changes are Lighttpd's direct already-selected zeroize 1.9.2 and
+test-only serde_json 1.0.157 edges; all existing packages/pins remain identical.
+
+Final Stable make test-rust (588) passes 679 engine tests, two compile-fail
+doctests,18 mock tests, six final service ELF/loader checks, all-target build,
+fmt and warning-denied docs/Clippy plus both invalid backend controls. Actual
+Rust1.90 Framework make rust-test (589) passes679 unique tests plus two
+doctests, receipt rust-test-rvfgou08, Rust source
+0f33a5933c7440fb0cf9d98cb9921cedf30964a59166636abe8b4dedf54b32dd.
+Strict changed-package MSRV Clippy (587), paired docs/links (590) and current
+Change Record validation (591) pass.585 first rejected an allocation in the
+new test comparison; it was corrected without suppressing a lint. Normal
+Parent-only delivery/current-head CI remains pending. The current
+Runtime finalizes before Hyper writes the assembled response, so normal cleanup
+is not a physical reply acknowledgment. Actual lighttpd-host, streaming/spool,
+write/late-action, full differential/fault/fuzz/mutation/load, reload and
+multicore acceptance remain required. Full migration remains unfinished.
 
 ## Envoy ext_proc shared Runtime checkpoint
 
@@ -72,8 +128,9 @@ retained P1-P4/audit, buffered P2, configured budgets/admission recovery,
 operator identity, request Reject at EOS, committed response Reject,
 Off/Safe/Strict, observability, idle timeout, composite continuity, startup
 refusal and graceful shutdown. JSON assertions verify identity, event links
-and cleanup counts; independent hash recomputation/full C-event differential
-and actual Envoy host acceptance are separate, still required evidence.
+and cleanup counts. The later published Framework8eb host lane additionally
+verifies original event integrity and bounded actual Envoy TLS/H1 behavior.
+Full C-event differential and comprehensive host/protocol parity remain required.
 
 Final Stable make test-rust (537) passes 667 engine tests, two compile-fail
 doctests,18 mock tests, six final service ELF/loader checks, all-target build,
@@ -92,10 +149,10 @@ unchanged. Official metadata, archive checksum, actual sources and all five
 applicable license texts were reviewed; their declared Rust1.71 minimum fits
 MSRV1.90. No system toolchain/package or external SDK is changed.
 
-Previous Parent41c896eb test-rust51199336402 passed; Framework213fa8bf
-test-common51184362789 and full lint51184362764 passed. This Envoy increment
-requires its own pushed-head CI. Parent/FW Draft PRs remain580/307, base rust.
-No C/Go reference, Framework source/gitlink/revision pin or MRTS is changed.
+Published Envoy Parent0e5b33b0 test-rust51211861833 and Framework8eb98e66
+test-common51223268189/full lint51223268246 passed. Published-pair actual
+Stable/MSRV TLS/H1 evidence is recorded above. Parent/FW Draft PRs remain
+580/307, base rust. Parent gitlink/revision pins and MRTS are unchanged.
 Full Envoy host/physical action, configuration/protocol/fault/fuzz/mutation/load
 parity, multicore/hard native interruption and all remaining profiles remain
 required. Overall migration is unfinished.

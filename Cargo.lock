@@ -609,7 +609,9 @@ dependencies = [
  "hyper-util",
  "modsecurity-connector-native-engine",
  "modsecurity-core",
+ "serde_json",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]

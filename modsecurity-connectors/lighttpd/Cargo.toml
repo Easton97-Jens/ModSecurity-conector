@@ -23,6 +23,7 @@ native-engine = [
     "dep:hyper-util",
     "dep:modsecurity-connector-native-engine",
     "dep:tokio",
+    "dep:zeroize",
 ]
 
 [dependencies]
@@ -32,6 +33,10 @@ hyper-util = { version = "0.1", features = ["tokio"], optional = true }
 modsecurity-connector-native-engine = { path = "../native-engine", optional = true }
 modsecurity-core = { path = "../../modsecurity-core" }
 tokio = { version = "1", features = ["macros", "net", "rt", "signal", "time"], optional = true }
+zeroize = { version = "1.9.2", optional = true }
+
+[dev-dependencies]
+serde_json = "1.0.157"
 
 [lints]
 workspace = true

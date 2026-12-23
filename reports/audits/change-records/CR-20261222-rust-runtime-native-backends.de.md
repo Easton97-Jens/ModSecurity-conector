@@ -610,3 +610,56 @@ Gitlink/Revisionspin oder MRTS wird geändert. Volle Envoy-Host-/physische
 Aktions-, Konfigurations-/Protokoll-/Fehler-/Fuzz-/Mutations-/Lastparität,
 Mehrkern-/harte native Unterbrechung und alle übrigen Profile bleiben
 erforderlich. Die Gesamtmigration ist offen.
+
+## Stock-lighttpd-Stand mit gemeinsamer Runtime
+
+Der echte Rust-Sidecar verwendet jetzt Core Runtime/RuntimeTransaction,
+kanonisch lighttpd/lighttpd-stock und Integration stock-lighttpd-sidecar.
+Genau einen nicht leeren Eingang LIGHTTPD_STOCK_RUNTIME_CONFIG oder den
+erhaltenen LIGHTTPD_STOCK_RULES_FILE wählen. Legacy nutzt native Streaming-
+Body-APIs, phase4_mode=off und x-request-id; beide konfigurierten Body-Modi
+müssen streaming sein. Der HTTP-Transport sammelt weiterhin jeden Body bis 1 MiB
+und wertet P4 vor dem Senden der Antwort aus. Dies ist ein begrenzter Stand
+der Runtime-Übernahme; kanonisches Streaming/Spool, physische Schreibparität
+und die C-CLI bleiben erforderlich.
+
+Konfigurierte Core-Header-/Event-Budgets und Transaktions-ID-Auswahl sind aktiv.
+Die konfigurierte 128-Byte-Core-ID-Regel ersetzt den 64-Byte-Prototypselektor.
+Die optionale Operator-Variable MSCONNECTOR_LIGHTTPD_STOCK_RUN_ID nutzt die
+vertrauenswürdige API mit 80 ASCII-alphanumerischen/._-Bytes und ist nicht per
+Request wählbar. Native Handles bleiben nicht-Send auf einem current-thread
+LocalSet/Rc-Besitzer, mit 16 lokalen I/O-Futures sowie 10 s Austausch-/20 s
+Verbindungsfrist. Dies sind keine CPU-Worker oder harte native Unterbrechung.
+Core besitzt P5/Finalisierung/Cleanup. Bekannte Protokoll-/Body-Limit-/Timeout-
+Ursachen bleiben bei Drop erhalten. SIGTERM stoppt die Zulassung und bricht
+laufende lokale Verbindungen als Connector-Fehler ab, ohne physische
+Disconnects zu erfinden. Native Sperren bleiben bei Logging-Fehler erhalten.
+
+Zwölf echte Programm-/SDK-Tests bestehen (583): P1-P4/Redirects, Legacy-Start,
+konfigurierte Identität/Header-Budget und Erholung, natives Reject gegenüber
+Host-Puffergrenzen, Chunked/Trailer/bodylose Antworten, fehlerhafte Upstream-
+Daten, Timeout, SIGTERM und Startup-Verweigerung. Ursprüngliche Event-
+Verknüpfungen werden global über Transaktionen mit je einem Cleanup geprüft;
+keine unabhängige Hash-Neuberechnung behauptet. Neue Testharnessfehler bei
+Readiness/globaler Kette bleiben in 580/581 protokolliert und sind behoben.
+582 verlangte irrtümlich die optionale 304-Länge; RFC 9110 erlaubt Weglassen,
+der erhaltene Hyper 1.13.1-Transport lässt sie weg. HEAD-Länge und bodylose
+204/304 werden geprüft; bytegetreue 304-Parität bleibt offen. Der Lock ändert
+nur Lighttpds direkte bereits ausgewählte zeroize 1.9.2- und reine Test-
+serde_json 1.0.157-Kanten; alle vorhandenen Pakete/Pins bleiben identisch.
+
+Finales Stable make test-rust (588) besteht679 Engine-Tests, zwei Compile-Fail-
+Doctests,18 Mock-Tests, sechs finale Dienst-ELF-/Loaderprüfungen, All-Target-
+Build, fmt, warnungsfreie Docs/Clippy sowie beide ungültigen Backend-Kontrollen.
+Echtes Rust1.90 Framework make rust-test (589) besteht679 eindeutige Tests plus
+zwei Doctests, Receipt rust-test-rvfgou08, Rust-Quelle
+0f33a5933c7440fb0cf9d98cb9921cedf30964a59166636abe8b4dedf54b32dd.
+Strenges Paket-MSRV-Clippy (587), gepaarte Docs/Links (590) und aktuelle
+Change-Record-Prüfung (591) bestehen.585 beanstandete zuerst eine Allokation im
+neuen Testvergleich; sie wurde ohne Lint-Unterdrückung korrigiert. Normale
+reine Parent-Lieferung/CI des aktuellen Heads bleibt offen.
+Aktuell finalisiert die Runtime vor Hypers Ausgabe der gepufferten Antwort;
+normales Cleanup ist keine physische Antwortbestätigung. Echter lighttpd-Host,
+Streaming/Spool, Schreib-/späte Aktionsparität, volle Differential-/Fault-/Fuzz-/
+Mutations-/Lastprüfung, Reload und Mehrkernabnahme bleiben verbindlich.
+Die vollständige Migration bleibt unfertig.

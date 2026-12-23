@@ -41,12 +41,12 @@ Experimente ersetzen sie erst nach nachgewiesener Gleichwertigkeit.
 | NGINX | Natives dynamisches Rust-Modul; Konfiguration, Access/Header/Body/Log, Pools und Worker | Offizielle ngx-Bindings, echter Deskriptor/Filter, asynchroner Body und Pool-/Worker-Lifecycle; begrenzte H1-Nachweise. Volle Versions-/Protokoll-/Fehler-/Differentialabnahme offen |
 | HAProxy HTX | Nativer Rust-Filter gegen passendes internes HAProxy-ABI/Build | Mapping vorhanden; Filterintegration offen |
 | HAProxy SPOE/SPOP | Externer Rust-SPOP-Agent | Dienst baut; frische vollständige Host-Parität offen |
-| Envoy ext_proc | Externer Rust-gRPC-Verarbeitungsdienst | Gemeinsame Runtime/Konfiguration auf nativem Besitzer; 13 echte Programm-/SDK-gRPC-Tests bestehen. Volle Envoy-Host-/physische späte Aktionsabnahme bleibt offen |
+| Envoy ext_proc | Externer Rust-gRPC-Verarbeitungsdienst | Gemeinsame Runtime/Konfiguration; 13 Programm-/SDK-Tests und begrenztes echtes Envoy-TLS/H1 bestehen. Volle Host-/Protokoll-/späte Aktionsabnahme bleibt offen |
 | Envoy ext_authz | Rust-Autorisierung mit Response-Companion-/Composite-Integration | Composite-Pfad vorhanden; gemeinsamer HTTP-Dienst/E4 offen |
 | Traefik native UDS | Rust-Ersatz der Go-Middleware plus externe native Engine | MSE1-CLI mit gemeinsamer Runtime/native Komponentenprüfungen bestehen; Go-Middleware nicht ersetzt |
 | Traefik forwardAuth | Rust-HTTP-Autorisierung mit erhaltener Response-Inspektion | E4/Host-Ersatz offen |
 | lighttpd patched | Natives Rust-Plugin gegen ausgewählten gepatchten Host | Mapping vorhanden; Plugin-Hooks offen |
-| lighttpd stock | Externer Rust-Sidecar für unveränderten Host | Dienst baut; frische vollständige Abnahme offen |
+| lighttpd stock | Externer Rust-Sidecar für unveränderten Host | Gemeinsame Runtime/Konfiguration; 12 echte Programm-/SDK-Tests. Kanonisches Streaming/Spool/Schreibbestätigung und volle Host-Abnahme offen |
 
 Engine-Zugriffe bleiben hinter modsecurity-rs. Core bleibt sicheres Rust;
 notwendige Host-ABI-Operationen benötigen eine schmale geprüfte FFI-Grenze mit

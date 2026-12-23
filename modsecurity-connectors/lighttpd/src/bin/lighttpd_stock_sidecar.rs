@@ -15,20 +15,18 @@ use hyper::{
 };
 use hyper_util::rt::{TokioIo, TokioTimer};
 use modsecurity_connector_lighttpd::stock::{response_disposition, ResponseDisposition};
-use modsecurity_connector_native_engine::{LoadedEngine, NativeOps};
 use modsecurity_core::{
     block_statuses,
     decision::{self, DecisionKind, OwnedDecision},
-    error::{Error, ErrorCode},
     headers::Header,
-    modsecurity_engine::Transaction,
     request::{Endpoint, Request as RuleRequest},
     response::Response as RuleResponse,
+    transaction_contract::ErrorClass,
 };
 use tokio::{
     net::{TcpListener, TcpStream},
     task::{JoinHandle, JoinSet, LocalSet},
-    time::timeout,
+    time::{timeout, Instant},
 };
 
 const BODY_LIMIT: usize = 1024 * 1024;
@@ -38,12 +36,14 @@ const ACTIVE_LIMIT: usize = 16;
 const EXCHANGE_TIMEOUT: Duration = Duration::from_secs(10);
 
 type HttpResponse = Response<Full<Bytes>>;
-type RuleTransaction<'a> = Transaction<'a, NativeOps>;
+#[path = "stock/runtime.rs"]
+mod runtime;
+use runtime::{Backend, Selection, Session};
 
 struct Settings {
     listen: SocketAddr,
     upstream: SocketAddr,
-    rules: String,
+    selection: Selection,
 }
 
 impl Settings {
@@ -57,15 +57,26 @@ impl Settings {
         if !listen.ip().is_loopback() || !upstream.ip().is_loopback() || upstream.port() == 0 {
             return Err("the sidecar requires loopback listen and upstream addresses".into());
         }
-        let rules = env::var("LIGHTTPD_STOCK_RULES_FILE")?;
-        if rules.is_empty() {
-            return Err("LIGHTTPD_STOCK_RULES_FILE cannot be empty".into());
-        }
+        let configuration = env_text("LIGHTTPD_STOCK_RUNTIME_CONFIG")?;
+        let rules = env_text("LIGHTTPD_STOCK_RULES_FILE")?;
+        let selection = match (configuration, rules) {
+            (Some(path), None) if !path.is_empty() => Selection::Configuration(path),
+            (None, Some(path)) if !path.is_empty() => Selection::Rules(path),
+            _ => return Err("select exactly one nonempty LIGHTTPD_STOCK_RUNTIME_CONFIG or LIGHTTPD_STOCK_RULES_FILE".into()),
+        };
         Ok(Self {
             listen,
             upstream,
-            rules,
+            selection,
         })
+    }
+}
+
+fn env_text(name: &str) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    match env::var(name) {
+        Ok(value) => Ok(Some(value)),
+        Err(env::VarError::NotPresent) => Ok(None),
+        Err(_) => Err("stock-lighttpd configuration selector is not valid Unicode".into()),
     }
 }
 
@@ -79,10 +90,7 @@ async fn main() {
 
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let settings = Settings::from_env()?;
-    let engine = Rc::new(LoadedEngine::load(
-        "lighttpd-stock-sidecar (Rust)",
-        &settings.rules,
-    )?);
+    let engine = Rc::new(Backend::load(settings.selection)?);
     let listener = TcpListener::bind(settings.listen).await?;
     let local_address = listener.local_addr()?;
     if local_address == settings.upstream {
@@ -115,15 +123,16 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 async fn serve(
     stream: TcpStream,
-    engine: Rc<LoadedEngine>,
+    engine: Rc<Backend>,
     peer: SocketAddr,
     local: SocketAddr,
     upstream: SocketAddr,
 ) {
     let service = service_fn(|request| async {
+        let deadline = Instant::now() + EXCHANGE_TIMEOUT;
         let response = match timeout(
             EXCHANGE_TIMEOUT,
-            inspect(request, &engine, peer, local, upstream),
+            inspect(request, &engine, peer, local, upstream, deadline),
         )
         .await
         {
@@ -145,10 +154,11 @@ async fn serve(
 
 async fn inspect(
     request: Request<Incoming>,
-    engine: &LoadedEngine,
+    engine: &Backend,
     peer: SocketAddr,
     local: SocketAddr,
     upstream: SocketAddr,
+    deadline: Instant,
 ) -> Result<HttpResponse, StatusCode> {
     let (mut parts, incoming_body) = request.into_parts();
     if parts.method == Method::CONNECT
@@ -183,34 +193,27 @@ async fn inspect(
         headers: &request_headers,
         body: Default::default(),
     };
-    let id = transaction_id(&parts.headers);
-    let mut tx = RuleTransaction::default();
-    let mut error = Error::new(ErrorCode::None);
     let mut decision = OwnedDecision::new();
-    native_ok(tx.init(Some(engine.engine()), id, Some(&mut error)), &error)?;
-    native_ok(
-        tx.process_connection(Some(&view), Some(&mut decision), Some(&mut error)),
-        &error,
-    )?;
+    let mut tx = engine
+        .begin(&view, &mut decision, deadline)
+        .map_err(|error| runtime::failure_status(&error))?;
     if let Some(response) = intervention(&mut tx, &decision) {
         return Ok(response);
     }
-    native_ok(
-        tx.process_request_headers(Some(&view), Some(&mut decision), Some(&mut error)),
-        &error,
-    )?;
-    if let Some(response) = intervention(&mut tx, &decision) {
-        return Ok(response);
-    }
-
-    let body = read_body(incoming_body)
-        .await
-        .map_err(BodyError::request_status)?;
-    native_ok(tx.append_request_body(&body, Some(&mut error)), &error)?;
-    native_ok(
-        tx.finish_request_body(Some(&mut decision), Some(&mut error)),
-        &error,
-    )?;
+    let body = match read_body(incoming_body).await {
+        Ok(body) => body,
+        Err(error) => {
+            tx.fail(error.cause());
+            let _ = tx.transaction().finish_host_rejected_request_body();
+            return Err(error.request_status());
+        }
+    };
+    tx.transaction()
+        .append_request_body_chunk(&body)
+        .map_err(|error| runtime::failure_status(&error))?;
+    tx.transaction()
+        .finish_request_body(&mut decision)
+        .map_err(|error| runtime::failure_status(&error))?;
     if let Some(response) = intervention(&mut tx, &decision) {
         return Ok(response);
     }
@@ -218,7 +221,10 @@ async fn inspect(
     let head_request = parts.method == Method::HEAD;
     let method = parts.method.clone();
     parts.version = Version::HTTP_11;
-    clear_connection_headers(&mut parts.headers, false).map_err(|()| StatusCode::BAD_REQUEST)?;
+    clear_connection_headers(&mut parts.headers, false).map_err(|()| {
+        tx.fail(ErrorClass::Protocol);
+        StatusCode::BAD_REQUEST
+    })?;
     parts.headers.remove(header::EXPECT);
     let outgoing = Request::from_parts(parts, Full::new(body));
     let stream = TcpStream::connect(upstream)
@@ -242,6 +248,7 @@ async fn inspect(
         parts.headers.contains_key(header::UPGRADE),
     );
     let Some(ResponseDisposition::Final { body_allowed }) = disposition else {
+        tx.fail(ErrorClass::Protocol);
         return Err(StatusCode::BAD_GATEWAY);
     };
     let headers = native_headers(&parts.headers);
@@ -251,33 +258,40 @@ async fn inspect(
         headers: &headers,
         body: Default::default(),
     };
-    native_ok(
-        tx.process_response_headers(Some(&view), Some(&mut decision), Some(&mut error)),
-        &error,
-    )?;
+    tx.transaction()
+        .process_response_headers(&view, &mut decision)
+        .map_err(|error| runtime::failure_status(&error))?;
     if let Some(response) = intervention(&mut tx, &decision) {
         return Ok(response);
     }
     let body = if body_allowed {
-        read_body(incoming_body)
-            .await
-            .map_err(|_| StatusCode::BAD_GATEWAY)?
+        match read_body(incoming_body).await {
+            Ok(body) => body,
+            Err(error) => {
+                tx.fail(error.cause());
+                return Err(StatusCode::BAD_GATEWAY);
+            }
+        }
     } else {
         Bytes::new()
     };
-    native_ok(tx.append_response_body(&body, Some(&mut error)), &error)?;
-    native_ok(
-        tx.finish_response_body(Some(&mut decision), Some(&mut error)),
-        &error,
-    )?;
+    tx.transaction()
+        .append_response_body_chunk(&body)
+        .map_err(|error| runtime::failure_status(&error))?;
+    tx.transaction()
+        .finish_response_body(&mut decision)
+        .map_err(|error| runtime::failure_status(&error))?;
     if let Some(response) = intervention(&mut tx, &decision) {
         return Ok(response);
     }
-    native_ok(tx.process_logging(Some(&mut error)), &error)?;
     let preserve_length = (head_request && parts.status != StatusCode::NO_CONTENT)
         || parts.status == StatusCode::NOT_MODIFIED;
-    clear_connection_headers(&mut parts.headers, preserve_length)
-        .map_err(|()| StatusCode::BAD_GATEWAY)?;
+    clear_connection_headers(&mut parts.headers, preserve_length).map_err(|()| {
+        tx.fail(ErrorClass::Protocol);
+        StatusCode::BAD_GATEWAY
+    })?;
+    tx.finish()
+        .map_err(|error| runtime::failure_status(&error))?;
     Ok(Response::from_parts(parts, Full::new(body)))
 }
 
@@ -289,25 +303,16 @@ impl Drop for UpstreamConnection {
     }
 }
 
-fn native_ok(success: bool, error: &Error) -> Result<(), StatusCode> {
-    if success {
-        Ok(())
-    } else {
-        eprintln!(
-            "lighttpd_stock_sidecar: native phase failed ({:?})",
-            error.code
-        );
-        Err(StatusCode::INTERNAL_SERVER_ERROR)
-    }
-}
-
-fn intervention(tx: &mut RuleTransaction<'_>, decision: &OwnedDecision) -> Option<HttpResponse> {
+fn intervention(tx: &mut Session<'_>, decision: &OwnedDecision) -> Option<HttpResponse> {
     let view = decision.view();
     if !decision::is_disruptive(Some(&view)) {
         return None;
     }
-    let mut error = Error::new(ErrorCode::None);
-    let _ = native_ok(tx.process_logging(Some(&mut error)), &error);
+    // Preserve an enforceable native intervention even if logging fails.
+    // Core consumes the transaction and attempts native/contract cleanup once.
+    if let Err(error) = tx.finish() {
+        let _ = runtime::failure_status(&error);
+    }
     if view.kind == DecisionKind::Redirect {
         let target = view.redirect_url.and_then(|uri| {
             if uri.is_empty()
@@ -349,16 +354,6 @@ fn request_host(headers: &HeaderMap) -> Result<&str, StatusCode> {
     } else {
         Ok(host)
     }
-}
-
-fn transaction_id(headers: &HeaderMap) -> Option<&str> {
-    let value = headers.get("x-request-id")?.to_str().ok()?;
-    (!value.is_empty()
-        && value.len() <= 64
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')))
-    .then_some(value)
 }
 
 fn native_headers(headers: &HeaderMap) -> Vec<Header<'_>> {
@@ -420,6 +415,13 @@ enum BodyError {
 }
 
 impl BodyError {
+    fn cause(&self) -> ErrorClass {
+        match self {
+            Self::Framing => ErrorClass::Protocol,
+            Self::Limit => ErrorClass::BodyLimit,
+        }
+    }
+
     fn request_status(self) -> StatusCode {
         match self {
             Self::Framing => StatusCode::BAD_REQUEST,

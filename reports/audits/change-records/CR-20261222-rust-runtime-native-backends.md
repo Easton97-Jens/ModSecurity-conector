@@ -581,3 +581,52 @@ No C/Go reference, Framework source/gitlink/revision pin or MRTS is changed.
 Full Envoy host/physical action, configuration/protocol/fault/fuzz/mutation/load
 parity, multicore/hard native interruption and all remaining profiles remain
 required. Overall migration is unfinished.
+
+## Stock-lighttpd shared Runtime checkpoint
+
+The actual Rust sidecar now uses Core Runtime/RuntimeTransaction, canonical
+lighttpd/lighttpd-stock and integration stock-lighttpd-sidecar. Select exactly
+one nonempty LIGHTTPD_STOCK_RUNTIME_CONFIG or retained LIGHTTPD_STOCK_RULES_FILE.
+The legacy entry uses native streaming body APIs, phase4_mode=off and
+x-request-id; both configured body modes must be streaming. The HTTP transport
+still assembles each body up to 1 MiB and does P4 before sending a response.
+This is a bounded Runtime-adoption checkpoint, not canonical streaming/spool
+or physical-write parity. Those features and the C CLI remain required.
+
+Configured Core header/event budgets and transaction ID selection are active.
+The configured Core 128-byte ID policy replaces the prototype's 64-byte selector.
+Optional operator MSCONNECTOR_LIGHTTPD_STOCK_RUN_ID uses the trusted API,
+80 ASCII alphanumeric/._- bytes, never request-selected provenance. Native
+handles remain non-Send on one current-thread LocalSet/Rc owner, with 16 local
+I/O futures and 10 s exchange/20 s connection deadlines. This is not CPU workers
+or hard native-call interruption. P5/finalization/cleanup belong to Core.
+Known protocol/body-limit/timeout causes survive Drop; SIGTERM stops admission
+and cancels pending local connections as connector failure without inventing
+physical disconnects. Native denials survive logging failure.
+
+Twelve actual executable/SDK tests pass (583): P1-P4/redirects, legacy startup,
+configured identity/header budget and recovery, native Reject versus host
+assembly limits, chunked/trailers/bodyless responses, malformed upstream data,
+timeout, SIGTERM and startup refusal. Original event links are checked globally
+across transactions, with one cleanup each; no independent hash recomputation
+is claimed. New test-harness readiness/global-chain mistakes are retained in
+580/581 logs and repaired. Run 582 incorrectly demanded the optional 304 length;
+RFC 9110 permits omission and retained Hyper 1.13.1 omits it. HEAD length and
+204/304 no-body semantics are checked; byte-preserving304 parity remains open.
+The only lock changes are Lighttpd's direct already-selected zeroize 1.9.2 and
+test-only serde_json 1.0.157 edges; all existing packages/pins remain identical.
+
+Final Stable make test-rust (588) passes 679 engine tests, two compile-fail
+doctests,18 mock tests, six final service ELF/loader checks, all-target build,
+fmt and warning-denied docs/Clippy plus both invalid backend controls. Actual
+Rust1.90 Framework make rust-test (589) passes679 unique tests plus two
+doctests, receipt rust-test-rvfgou08, Rust source
+0f33a5933c7440fb0cf9d98cb9921cedf30964a59166636abe8b4dedf54b32dd.
+Strict changed-package MSRV Clippy (587), paired docs/links (590) and current
+Change Record validation (591) pass.585 first rejected an allocation in the
+new test comparison; it was corrected without suppressing a lint. Normal
+Parent-only delivery/current-head CI remains pending. The current
+Runtime finalizes before Hyper writes the assembled response, so normal cleanup
+is not a physical reply acknowledgment. Actual lighttpd-host, streaming/spool,
+write/late-action, full differential/fault/fuzz/mutation/load, reload and
+multicore acceptance remain required. Full migration remains unfinished.
