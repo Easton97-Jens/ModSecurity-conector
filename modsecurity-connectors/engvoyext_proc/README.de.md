@@ -48,7 +48,7 @@ liefert außerdem die nötigen Request-Transportattribute.
 `MSCONNECTOR_ENVOY_NATIVE_RUN_ID` ist optionale Operator-Provenienz mit höchstens
 80 ASCII-Buchstaben/Ziffern/`._-`-Byte; leer/nicht gesetzt bedeutet keine Run-ID.
 Der Wert erreicht Cores Trusted-Run-ID-API. Request-Header und Processing-
-Attribute können ihn nicht auswählen. Eventidentität ist Connector `envoy`,
+Attribute können ihn nicht auswählen. Direkte Eventidentität ist Connector `envoy`,
 Integration `ext_proc`, kanonisches Profil `envoy-ext-proc`. Transaktions-IDs
 stammen aus der tatsächlichen Runtime-Konfiguration und werden als dynamische
 Metadaten `msconnector/transaction.id` zurückgegeben. Envoy muss den untypisierten
@@ -65,7 +65,7 @@ Einstellungen bleiben verfügbar:
 | `ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS` | 64, begrenzt auf 128 |
 | `ENGVOYEXT_PROC_STREAM_IDLE_TIMEOUT_MS` | 30000 |
 | `ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS` | 300000 ab Zulassung |
-| `ENGVOYEXT_PROC_COMPOSITE` | `1` aktiviert bestehende gRPC-Autorisierungs-/Response-Zuordnung; Standard `0` |
+| `ENGVOYEXT_PROC_COMPOSITE` | `1` wählt kanonisches gRPC-ext_authz mit Response-Companion; Standard `0` |
 
 Core-Konfiguration steuert zusätzlich normale Header- und Eventbudgets.
 Bestehende Transportobergrenzen bleiben wirksam. Native Inspektionsgrenzen und
@@ -91,16 +91,41 @@ und unterbrechen keinen Callback. Kopierte Transaktions-/Run-IDs verwenden
 bereits ausgewähltes zeroize 1.9.2. Startup-/Eingangsfehlerlogs klassifizieren
 Fehler ohne Regeltext, Operatorpfade oder Peer-Statusmeldungen auszugeben.
 
-Der gRPC-Composite-Pfad überträgt die ursprüngliche Sitzung weiterhin durch
-seine bestehende einmalige Zuordnung. Ein echter SDK-Test beobachtet erst
-Autorisierung, dann Response-Verarbeitung mit einer Transaktions-ID und einem
-Cleanup. Damit sind kanonischer ext_authz-Registry-/Lease-Besitz und der eigene
-HTTP-/MRC1-Dienst noch nicht abgeschlossen; sie bleiben Migrationsarbeit.
+Composite wählt das kanonische Profil `envoy-ext-authz`, Connector `envoy`
+und Integration `ext_authz`. Nach ursprünglichem P1/P2 hält Cores
+`CompanionRegistry` die ursprüngliche native Transaktion, bis der ausschließlich
+für Antworten zuständige ext_proc-Beobachter sie einmal übernimmt und P3/P4
+liefert. Die geprüfte
+[Composite-Vorlage](../../connectors/envoy/config/envoy-ext-authz-composite.yaml.in)
+überträgt die opake Zuordnung in untypisierten dynamischen Metadaten unter
+`envoy.filters.http.ext_authz` und entfernt den reservierten HTTP-Header vor
+der Autorisierung. Interne kanonische Transaktions-ID und konfigurierte
+öffentliche Request-ID bleiben getrennt; beide Hälften behalten ursprüngliche
+öffentliche ID und genau ein Cleanup.
 
-Dreizehn echte Programm-/SDK-Tests prüfen vorhandenes P1-P4-/Auditverhalten,
+Core-Konfiguration `response_companion_pending_limit`,
+`response_companion_total_limit` und `response_companion_ttl` steuert das
+Register; TTL ist eine ganzzahlige Millisekundenangabe. Das Gesamtlimit begrenzt
+auch die Frontend-Zulassung. Die Transaktion hält ihren ursprünglichen
+Transportplatz ausstehend und nach Übernahme bis zum nativen Cleanup. Ablauf
+räumt auch eine untätige übernommene Transaktion ohne weitere Beobachternachricht
+auf. Übernahme erneuert die ursprüngliche maximale Lebensdauer nicht. Interne
+Übergabebestätigung belegt weder Zustellung einer gRPC-Antwort noch eine
+HTTP-Host-Aktion.
+
+Die Composite-Vorlage puffert vor dem gRPC-Check einen vollständigen Request
+bis33 Byte und lehnt größere Bodies bei Envoy ab. Das ist eine Fixture-
+Zulassungsgrenze, getrennt von libModSecurity-Inspektionspolicy. Beide Runtime-
+Request-Modi erhalten diese vollständige Probe; der Beobachter bleibt für
+Requests SKIP/NONE. Eigene HTTP-ext_authz-/MRC1-Übernahme und Vereinheitlichung
+des separaten PoC bleiben Migrationsarbeit.
+
+Neunzehn echte Programm-/SDK-Tests prüfen vorhandenes P1-P4-/Auditverhalten,
 gepuffertes P2, konfigurierte Budgets und Annahmeerholung, Operator-Run-ID,
 normales/Timeout-Cleanup, nativen Reject an EOS, Safe-/Strict-RPC-Ausgänge,
-Observability, Composite-Kontinuität, Startup-Ablehnung und geordneten Shutdown.
+Observability, Composite-Kontinuität, einmalige Übernahme/Kapazitätsbesitz,
+ausstehenden und übernommenen Ablauf/Erholung, ungültige Metadaten,
+Beobachter-EOF/lokale Timeout-Ursachen, Startup-Ablehnung und geordneten Shutdown.
 JSON-Prüfungen prüfen Eventidentität, Verkettung und Cleanup-Anzahl. Unabhängige
 Hash-Neuberechnung und voller C-/Eventvergleich bleiben eigene Nachweise.
 Der standardmäßige serde_json-Testleser ergänzt nur geprüfte Pakete im Dev-

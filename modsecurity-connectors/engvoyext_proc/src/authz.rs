@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Envoy Authorization.Check and one-use response correlation.
 
-use std::{
-    collections::HashMap,
-    fmt::Write as _,
-    fs::File,
-    io::Read,
-    net::IpAddr,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{net::IpAddr, sync::Arc, time::Duration};
 
 use envoy_types::pb::{
     envoy::{
@@ -30,15 +22,12 @@ use envoy_types::pb::{
         rpc::Status as RpcStatus,
     },
 };
-use tokio::{
-    sync::Semaphore,
-    time::{self, Instant},
-};
+use tokio::{sync::Semaphore, time::Instant};
 use tonic::{Code, Request, Response, Status};
 
 use crate::{
     header_value_bytes,
-    native::{Engine, Session},
+    native::{CompositeEngine, Session},
     server::{StreamLimits, MAX_ACTIVE_STREAMS},
     Reply,
 };
@@ -54,57 +43,37 @@ const MAX_BODY_BYTES: usize = 1024 * 1024;
 const RESERVED_HEADER: &str = "x-msconnector-composite-lease";
 const TRANSPORT_NAMESPACE: &str = "envoy.filters.http.ext_proc";
 
-type Leases = Mutex<HashMap<String, Pending>>;
-
-struct Pending {
-    session: Session,
-    claim_deadline: Instant,
-    stream_deadline: Instant,
-}
-
 /// Starts native request inspection and transfers an authorized transaction
 /// to the response processor through Envoy's untyped dynamic metadata.
 #[derive(Clone)]
 pub struct CompositeAuthorization {
-    engine: Engine,
+    engine: CompositeEngine,
     admission: Arc<Semaphore>,
-    leases: Arc<Leases>,
-    capacity: usize,
     claim_timeout: Duration,
     max_lifetime: Duration,
 }
 
 impl CompositeAuthorization {
-    /// Constructs the service on its Tokio runtime and starts lease expiry.
+    /// Constructs transport admission; Core's native owner manages every lease.
     #[must_use]
-    pub fn new(engine: Engine, limits: StreamLimits) -> Self {
-        let capacity = limits.max_active_streams.min(MAX_ACTIVE_STREAMS).get();
-        let leases = Arc::new(Leases::default());
-        let expiry_leases = Arc::downgrade(&leases);
-        tokio::spawn(async move {
-            loop {
-                time::sleep(Duration::from_secs(1)).await;
-                let Some(leases) = expiry_leases.upgrade() else {
-                    return;
-                };
-                let Ok(mut pending) = leases.lock() else {
-                    return;
-                };
-                let now = Instant::now();
-                pending.retain(|_, entry| entry.claim_deadline > now);
-            }
-        });
+    pub fn new(engine: CompositeEngine, limits: StreamLimits) -> Self {
+        let capacity = limits
+            .max_active_streams
+            .min(MAX_ACTIVE_STREAMS)
+            .get()
+            .min(engine.capacity());
         Self {
             engine,
             admission: Arc::new(Semaphore::new(capacity)),
-            leases,
-            capacity,
             claim_timeout: Duration::from_millis(u64::from(limits.idle_timeout_ms.get())),
             max_lifetime: Duration::from_millis(u64::from(limits.max_lifetime_ms.get())),
         }
     }
 
-    pub(crate) fn claim(&self, message: &ProcessingRequest) -> Result<(Session, Instant), Status> {
+    pub(crate) async fn claim(
+        &self,
+        message: &ProcessingRequest,
+    ) -> Result<(Session, Instant), Status> {
         let lease = message
             .metadata_context
             .as_ref()
@@ -130,50 +99,12 @@ impl CompositeAuthorization {
                 _ => None,
             })
             .ok_or_else(invalid_lease)?;
-        let mut pending = self.lock()?;
-        let entry = pending.remove(lease).ok_or_else(invalid_lease)?;
-        if entry.claim_deadline <= Instant::now() {
-            return Err(invalid_lease());
-        }
-        Ok((entry.session, entry.stream_deadline))
-    }
-
-    fn lock(&self) -> Result<std::sync::MutexGuard<'_, HashMap<String, Pending>>, Status> {
-        self.leases
-            .lock()
-            .map_err(|_| Status::unavailable("Envoy response association state unavailable"))
-    }
-
-    fn register(&self, session: Session, stream_deadline: Instant) -> Result<String, Status> {
-        let lease = new_lease()?;
-        let now = Instant::now();
-        if stream_deadline <= now {
-            return Err(Status::deadline_exceeded(
-                "Envoy authorization deadline expired",
-            ));
-        }
-        let mut pending = self.lock()?;
-        pending.retain(|_, entry| entry.claim_deadline > now);
-        if pending.len() >= self.capacity {
-            return Err(Status::resource_exhausted(
-                "Envoy response association limit reached",
-            ));
-        }
-        match pending.entry(lease.clone()) {
-            std::collections::hash_map::Entry::Vacant(slot) => {
-                slot.insert(Pending {
-                    session,
-                    claim_deadline: (now + self.claim_timeout).min(stream_deadline),
-                    stream_deadline,
-                });
-            }
-            std::collections::hash_map::Entry::Occupied(_) => {
-                return Err(Status::unavailable(
-                    "cannot create Envoy response association",
-                ));
-            }
-        }
-        Ok(lease)
+        let session = self
+            .engine
+            .claim(lease.to_owned(), Instant::now() + self.claim_timeout)
+            .await?;
+        let deadline = session.deadline();
+        Ok((session, deadline))
     }
 }
 
@@ -275,18 +206,6 @@ pub(crate) fn local_reply(message: &ProcessingRequest) -> bool {
         )
 }
 
-fn new_lease() -> Result<String, Status> {
-    let mut random = [0; LEASE_BYTES];
-    File::open("/dev/urandom")
-        .and_then(|mut source| source.read_exact(&mut random))
-        .map_err(|_| Status::unavailable("cannot generate Envoy response association"))?;
-    let mut lease = String::with_capacity(2 * LEASE_BYTES);
-    for byte in random {
-        write!(lease, "{byte:02x}").expect("writing to a String does not fail");
-    }
-    Ok(lease)
-}
-
 #[tonic::async_trait]
 impl Authorization for CompositeAuthorization {
     async fn check(
@@ -294,11 +213,6 @@ impl Authorization for CompositeAuthorization {
         request: Request<CheckRequest>,
     ) -> Result<Response<CheckResponse>, Status> {
         let (headers, body) = prepare(request.into_inner())?;
-        // Drop expired pending sessions promptly, even if the periodic expiry
-        // task has yet to run. The native worker releases their permits when
-        // it completes cleanup.
-        self.lock()?
-            .retain(|_, entry| entry.claim_deadline > Instant::now());
         let permit = Arc::clone(&self.admission)
             .try_acquire_owned()
             .map_err(|_| Status::resource_exhausted("Envoy authorization stream limit reached"))?;
@@ -320,7 +234,7 @@ impl Authorization for CompositeAuthorization {
                 _ => return Err(Status::internal("unexpected Envoy request body decision")),
             }
         }
-        let lease = self.register(session, deadline)?;
+        let lease = session.handoff().await?;
         Ok(Response::new(authorized(lease)))
     }
 }

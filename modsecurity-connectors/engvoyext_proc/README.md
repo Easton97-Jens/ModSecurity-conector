@@ -47,7 +47,7 @@ also supplies the required request transport attributes.
 `MSCONNECTOR_ENVOY_NATIVE_RUN_ID` is optional operator provenance with at most
 80 ASCII alphanumeric/`._-` bytes; empty/unset means no run identity. The value
 enters Core's trusted-run-ID API. Request headers and processing attributes
-cannot select it. Event identity is connector `envoy`, integration `ext_proc`,
+cannot select it. Direct event identity is connector `envoy`, integration `ext_proc`,
 canonical profile `envoy-ext-proc`. Transaction IDs come from the actual
 Runtime configuration and are returned through `msconnector/transaction.id`
 dynamic metadata. Envoy must receive the `msconnector` untyped namespace.
@@ -63,7 +63,7 @@ remain available:
 | `ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS` | 64, capped at 128 |
 | `ENGVOYEXT_PROC_STREAM_IDLE_TIMEOUT_MS` | 30000 |
 | `ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS` | 300000 from admission |
-| `ENGVOYEXT_PROC_COMPOSITE` | `1` enables the existing gRPC authorization/response association; default `0` |
+| `ENGVOYEXT_PROC_COMPOSITE` | `1` selects canonical gRPC ext_authz with its response companion; default `0` |
 
 Core configuration additionally controls ordinary-header and event budgets.
 Existing transport ceilings remain in force. Native inspection limits and
@@ -89,16 +89,38 @@ transaction/run IDs use the already selected zeroize 1.9.2. Startup and inbound
 error logs classify failures without dumping rule text, operator paths or peer
 status messages.
 
-The gRPC composite path still transfers the original session through its
-existing one-use association. A real SDK test observes authorization followed
-by response processing with one transaction ID and one cleanup. This does not
-complete canonical ext_authz registry/lease ownership or the separate HTTP/MRC1
-service; those remain migration work.
+Composite mode selects canonical profile `envoy-ext-authz`, connector `envoy`
+and integration `ext_authz`. After original P1/P2, Core `CompanionRegistry`
+retains the original native transaction until the response-only ext_proc
+observer claims it once and supplies P3/P4. The checked
+[composite template](../../connectors/envoy/config/envoy-ext-authz-composite.yaml.in)
+transfers the opaque association in untyped `envoy.filters.http.ext_authz`
+dynamic metadata. It removes the reserved HTTP header before authorization.
+Internal canonical transaction identity remains separate from the configured
+public request ID; both halves keep the original public ID and one cleanup.
 
-Thirteen actual executable/SDK tests cover existing P1-P4/audit behavior,
+Core configuration `response_companion_pending_limit`,
+`response_companion_total_limit` and `response_companion_ttl` controls the
+registry; TTL is an integer number of milliseconds. The total limit also
+bounds frontend admission. A transaction retains its original transport permit
+while pending and claimed, until native cleanup. Expiry also retires an idle
+claimed transaction without requiring another observer message. Claiming does
+not renew the original maximum lifetime. Internal handoff confirmation proves
+neither delivery of a gRPC response nor an HTTP host action.
+
+The composite template buffers a complete request up to33 bytes before the
+gRPC check and rejects larger bodies at Envoy. This is a fixture admission
+bound, separate from libModSecurity inspection policy. Both Runtime request
+modes receive that complete sample; the observer stays request SKIP/NONE.
+Separate HTTP ext_authz/MRC1 adoption and standalone PoC unification remain
+migration work.
+
+Nineteen actual executable/SDK tests cover existing P1-P4/audit behavior,
 buffered P2, configured budgets and admission recovery, operator run identity,
 normal/timeout cleanup, native Reject at EOS, Safe/Strict RPC outcomes,
-observability, composite continuity, startup refusal and graceful shutdown.
+observability, composite continuity, single-use/capacity ownership, pending and
+claimed expiry/recovery, invalid metadata, observer EOF/local timeout causes,
+startup refusal and graceful shutdown.
 JSON checks verify event identities, links and cleanup counts. Independent
 hash recomputation and complete C/event differential are separate evidence.
 The standard serde_json test reader adds only reviewed dev-graph packages;

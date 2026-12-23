@@ -729,9 +729,11 @@ Definitionen/737 Quellen bei unveränderten80 Standardselektoren/100 eindeutigen
 Fällen. Das sind begrenzte Quellbeobachtungen, keine abschließende Prüfung des
 veröffentlichten Paars.
 
-Als Nächstes diesen getesteten begrenzten Stand über bestehende Rust-PR580/307
-liefern und exakte veröffentlichte
-Heads/CI prüfen, danach die ursprüngliche vollständige Migration fortsetzen.
+Veröffentlicht auf Parent84dc17af/Frameworkaa5121a2 über bestehende Rust-Draft-
+PR580/307. Exakte Paarprüfungen1042–1047 jeweils PASS (228 HTTP/1126 ursprüngliche
+Events), unabhängiger Artefakt-/Kettenprüfer1049 PASS. Aktuelle CI51364651099/
+51364635211/51364635080 jeweils SUCCESS. Ursprüngliche vollständige Migration
+fortsetzen.
 Vollständige lighttpd-Protokoll-/Versions-/Konfigurations-/Reload-/Worker-/Mehrkern-/
 Encoding-/C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Hard-Hang-Abnahme bleibt
 PFLICHT. Parent-Gitlink/Revisionspins, MRTS und Referenzen bleiben unverändert.
@@ -764,3 +766,66 @@ jeden verbleibenden unveränderten Rezept-Befehl, alle BESTEHEN; Gesamtaufruf100
 bleibt FAIL, sauberer Gesamtaufruf/aktuelle CI bleiben getrennt. Kein Gate geändert.
 PID-Dateiveröffentlichungsrennen1018 nur in Fixture korrigiert,8s-Grenze und echte
 Programm-/Gruppen-/Socket-Prüfungen bleiben. Alle Fehlbeobachtungen bleiben erhalten.
+
+## Kanonischer Composite-ext_authz-Zwischenstand, 2026-12-23
+
+Das produktive Rust-Composite wählt jetzt kanonisches envoy-ext-authz und Cores
+CompanionRegistry. Ein nativer Besitzer hält ursprüngliche P1/P2-Transaktionen
+und einmalige P3/P4-Beobachter, Transportplätze bis zum nativen Cleanup,
+Core-Pending-/Gesamt-/TTL-Kontrollen und ursprüngliche Lebensdauer. Kanonische
+und öffentliche Transaktions-ID bleiben getrennt. Ausstehender/übernommener
+Ablauf gibt nativen Besitz frei; bekannte lokale Timeout-/Protokollursachen
+bleiben typisiert. Native Handles bleiben beim Besitzer, sämtliche SDK-Aufrufe
+hinter modsecurity-rs. Interne Übergabebestätigung behauptet weder physische
+gRPC-Zustellung noch HTTP-Aktion.
+
+Stable1078/echtes Rust1.90 MSRV1079 jeweils PASS43 Komponententests, darunter19
+Programm-/SDK-Fälle. Strenges Clippy1074/1075 PASS vor den letzten beiden reinen
+Testergänzungen. Framework1076 besteht21 Guards; Archiv1087 erhält9350 Definitionen/
+737 Quellen und bytegleiche80 Standardselektoren/100 Fälle. Bestehende EN/DE-
+Komponentendokumentation und Change Records halten diesen quellgeprüften Stand fest.
+
+Echtes Envoy1.40.2/libModSecurity3.0.19-Composite1080/1081 jeweils PASS17 HTTP/
+16 ursprüngliche native TX/69 ursprüngliche Events in6 Konfigurationen. Host-
+Ablehnung von34 Byte vor Autorisierung behält ursprüngliches413 ohne erfundene
+native TX;33-Byte-Grenze passiert. Echte Upstream-Prüfungen bestätigen vollständige
+Request-Bytes, P1/P2-Zulassung und Entfernung reservierter HTTP-Korrelation;
+Response-Header enthalten keine interne Lease. Echte First-Byte-/Off-/Safe-/Strict-/
+Native-Reject-/Redirect-/HEAD-Prüfungen trennen native, Host- und Client-Evidence.
+Direkt1082/1083 jeweils15/15/64 PASS. Unabhängiger Prüfer1089 kontrolliert alle vier
+Quell-/Artefakt-/Input-/Event-/Host-/Upstream-Abschlüsse erneut,64 HTTP/62 TX/
+266 Events, leere Upstreamfehler und vollständig ungezwungenes Cleanup.
+Rust a4a97e088e92cd1b42ab374dbea375a247fd2e6c946e486e1b7608d8c715f784;
+Framework-Ausführungscode78871acee0f31ea092568f40ac491bb74a7cd8e2ad6b04a0015c9c6f8386be7e.
+
+Vollständiger Workspace1085/1086 jeweils PASS758 Tests (740 nativ/Doku,18 Mock),
+null ignoriert, All-Target-Build/sieben finale native Loader, warnungsfreie Doku/
+Clippy/fmt und Backend-Ablehnungen; Summen1093 bestätigt. Parent-Zweisprachigkeit/
+Links1091 PASS. Erweiterte Adapter1090 bestehen190/191, einziger erhaltener Fehler
+bleibt der aufgezeichnete1fdf-Vertrag/Pfad vor Ausführung. Vollständiges Framework-
+lint1088 behält zwei Zeitfehler unter parallelen Builds; beide unveränderten
+Kontrollen1092 PASS nach Buildende. Serielles Aggregat1094 behält einen1,0394s-/
+1,0s-Wandzeitfehler bei Canonical-Pin-Sync, obwohl dieselbe Kontrolle vorher in
+diesem Lauf bestand. Unverändertes vollständiges Ziel1105 PASS29; alle18 übrigen
+unveränderten Rezeptbefehle1106 PASS einschließlich vollständiger Dokumentations-/
+Vertrags-/Katalog-/Diff-Prüfung. Aggregat1094 bleibt FAIL. Kein Tool/Test/Timeout
+wurde gelockert; privates Profiling1104 fing den Tool-Exitstatus ab und bleibt
+Diagnosefehler statt Funktionsnachweis.
+
+Als Nächstes explizite geprüfte Dateien über bestehende Draft-PR580/307 mit Basis
+rust liefern, neue Heads/CI/Paar prüfen und ursprüngliche Gesamtmigration
+fortsetzen. Separates HTTP-ext_authz, Vereinheitlichung des alten eigenständigen
+PoC, experimentelle offizielle Native-Dynamic-Module-Untersuchung sowie volle
+Protokoll-/Versions-/C-Differenz-/Fehler-/Fuzz-/Mutations-/Last-/Worker-/Mehrkern-/
+Hard-Hang-Abnahme bleiben PFLICHT. Frühere Entwicklungsfehler bleiben erhalten.
+Keine C-/Go-Referenz, geschützter Gitlink/Pin oder schreibgeschütztes MRTS wird
+geändert; C-Findings bleiben ausschließlich lokal.
+
+Zusätzliche Originalzustandsproben1098–1101 setzen TX:rust_original_context in
+P1 und verlangen den Wert in bestehenden nativen P3/P4-Regelketten. Composite17/
+16/69 und direkt15/15/64 bleiben auf beiden echten Toolchains mit allen
+ursprünglichen Prüfungen PASS. Unabhängiges1102 prüft tatsächliche Regelprädikate,
+getrennt gebundenen privaten Treiber, Quell-/Artefakt-/Input-/Event-/Host-/Upstream-
+Abschluss und vollständig ungezwungenes Cleanup. Kein Ausführungscode-Digest
+ändert sich; das ergänzt echten nativen Zustandsnachweis. Gepflegte Fixture-/
+CI-Integration bleibt Folgearbeit vollständiger Profilabnahme.

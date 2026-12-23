@@ -703,9 +703,11 @@ pass; Framework996 passes26 focused evidence guards. Archive997 retains9343
 definitions/737 sources with unchanged80 default selectors/100 unique cases.
 These are bounded source observations, not final published-pair qualification.
 
-Next: deliver this tested scoped checkpoint through existing Rust-only PR580/307
-and verify exact published heads/CI, then
-continue the original full migration. Full lighttpd protocol/version/configuration/
+Published on Parent84dc17af/Frameworkaa5121a2 through existing Rust-only Draft
+PR580/307. Exact published-pair1042–1047 all PASS (228HTTP/1126original events),
+independent artifact/chain verifier1049 PASS. Current-head CI51364651099/
+51364635211/51364635080 all SUCCESS. Continue the original full migration.
+Full lighttpd protocol/version/configuration/
 reload/worker/multicore/encoding/C-differential/fault/fuzz/mutation/load/hard-hang
 acceptance remains REQUIRED. Parent gitlink/revision pins, MRTS and references
 stay unchanged. C findings remain only in the ignored private local file.
@@ -736,3 +738,60 @@ unchanged recipe command, all PASS; aggregate1001 remains FAIL and clean
 aggregate/current-head CI stays separate. No validation gate changed. PID-file
 publication race1018 is corrected only in the fixture, preserving the8s bound
 and actual executable/group/socket checks. All failed observations remain retained.
+
+## Canonical composite ext_authz checkpoint, 2026-12-23
+
+The production Rust composite now selects canonical envoy-ext-authz and Core
+CompanionRegistry. One native owner keeps original P1/P2 transactions and
+single-use P3/P4 observers, transport admission through native cleanup, Core
+pending/total/TTL controls and original lifetime. Canonical and public transaction
+IDs remain separate. Expired pending/claimed state releases native ownership;
+known local timeout/protocol causes remain typed. Native handles stay on their
+owner, with all SDK calls through modsecurity-rs. Internal handoff confirmation
+asserts no physical gRPC delivery or HTTP action.
+
+Stable1078/actualRust1.90 MSRV1079 each PASS43 component tests,19 executable/SDK.
+Strict Clippy1074/1075 PASS before the final two test-only additions. Framework
+1076 passes21 focused guards; archive1087 has9350 definitions/737 sources,
+byte-identical80 default selectors/100 cases. Existing EN/DE component docs/CRs
+record this source-qualified checkpoint.
+
+Actual Envoy1.40.2/libModSecurity3.0.19 composite1080/1081 each PASS17 HTTP/
+16 original native TX/69 original events in6 configurations. Host34-byte
+pre-authorization rejection keeps original413 without a fabricated native TX;
+the33-byte boundary passes. Actual origin checks confirm complete request bytes,
+P1/P2 gating and removal of reserved HTTP correlation; response headers contain
+no internal lease. Actual first-byte/Off/Safe/Strict/native Reject/redirect/HEAD
+retain separate native, host and client evidence. Direct1082/1083 each15/15/64
+PASS. Independent verifier1089 rechecks all four source/artifact/input/event/
+host/origin closures,64HTTP/62TX/266events, empty origin errors and complete
+unforced cleanup. Rust a4a97e088e92cd1b42ab374dbea375a247fd2e6c946e486e1b7608d8c715f784;
+Framework executable78871acee0f31ea092568f40ac491bb74a7cd8e2ad6b04a0015c9c6f8386be7e.
+
+Complete workspace1085/1086 each PASS758 tests (740 native/docs,18 mock), zero
+ignored, all-target build/seven final native loaders, warning-denied docs/Clippy/
+fmt and backend-refusal controls; totals confirmed1093. Parent bilingual/link1091
+PASS. Expanded adapter1090 passes190/191, sole retained recorded1fdf contract/path
+error before execution. Full Framework lint1088 retains two timing failures
+under concurrent builds; both unchanged controls1092 PASS after builds ended.
+Serial aggregate1094 retains one1.0394s/1.0s wall-clock failure in canonical pin
+sync, despite the same control passing earlier in that invocation. Unchanged
+complete target1105 PASS29; all18 remaining unchanged recipe commands1106 PASS, including complete
+documentation/contracts/catalog/diff checks. Aggregate1094 remains FAIL. No tool/test/timeout was relaxed; private
+profiling1104 intercepted the target exit status and is retained as diagnostic
+failure, not functional evidence. Next publish
+the reviewed explicit files through existing Draft PR580/307 base rust, verify
+new heads/CI/pair, and continue the complete original migration. Separate HTTP
+ext_authz and old standalone PoC unification, experimental official native
+dynamic-module investigation and full protocol/version/C-differential/fault/
+fuzz/mutation/load/worker/multicore/hard-hang acceptance remain REQUIRED. All
+earlier failed development runs are retained. No C/Go reference, protected
+gitlink/pin or read-only MRTS change is included; C findings stay local only.
+
+Additional original-native-state probes1098–1101 set TX:rust_original_context in
+P1 and require it in the existing P3/P4 native rule chains. Composite17/16/69 and
+direct15/15/64 remain PASS on both actual toolchains with all original assertions.
+Independent1102 verifies actual rule predicates, separately bound private driver,
+source/artifact/input/event/host/origin closure and complete unforced cleanup.
+No executable-source digest changes; this adds actual native state evidence,
+while maintained fixture/CI integration remains a full-profile follow-up.

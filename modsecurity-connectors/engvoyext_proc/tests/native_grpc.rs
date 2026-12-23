@@ -10,10 +10,19 @@ use std::{
 
 use envoy_types::pb::{
     envoy::{
-        config::core::v3::{HeaderMap, HeaderValue},
-        service::ext_proc::v3::{
-            external_processor_client::ExternalProcessorClient, processing_request,
-            processing_response, HttpBody, HttpHeaders, ProcessingRequest, ProcessingResponse,
+        config::core::v3::{
+            address, socket_address, Address, HeaderMap, HeaderValue, Metadata, SocketAddress,
+        },
+        service::{
+            auth::v3::{
+                attribute_context::{self, Peer},
+                authorization_client::AuthorizationClient,
+                AttributeContext, CheckRequest,
+            },
+            ext_proc::v3::{
+                external_processor_client::ExternalProcessorClient, processing_request,
+                processing_response, HttpBody, HttpHeaders, ProcessingRequest, ProcessingResponse,
+            },
         },
     },
     google::protobuf::{value::Kind, Struct, Value},
@@ -340,6 +349,10 @@ async fn stop(child: &mut Child) {
 }
 
 fn events(fixture: &Fixture) -> Vec<serde_json::Value> {
+    events_for(fixture, "ext_proc", 1)
+}
+
+fn events_for(fixture: &Fixture, adapter: &str, cleanups: usize) -> Vec<serde_json::Value> {
     let input = std::fs::read_to_string(fixture.0.join("events.jsonl")).unwrap();
     let rows: Vec<serde_json::Value> = input
         .lines()
@@ -348,7 +361,7 @@ fn events(fixture: &Fixture) -> Vec<serde_json::Value> {
     let mut previous = 0;
     for row in &rows {
         assert_eq!(row["connector"], "envoy");
-        assert_eq!(row["integration_mode"], "ext_proc");
+        assert_eq!(row["integration_mode"], adapter);
         assert_eq!(row["run_id"], "operator-native-fixture");
         // Check the emitted links; independent hash recomputation is a
         // separate Framework check, not claimed by this JSON reader.
@@ -360,7 +373,7 @@ fn events(fixture: &Fixture) -> Vec<serde_json::Value> {
         rows.iter()
             .filter(|row| row["event"] == "transaction_cleanup")
             .count(),
-        1
+        cleanups
     );
     rows
 }
@@ -713,16 +726,7 @@ async fn actual_configuration_refuses_a_nonstreaming_response_body_mode() {
     assert!(!stderr.contains("serving ext_proc on"));
 }
 
-#[tokio::test]
-async fn composite_grpc_keeps_one_runtime_transaction_across_authorization_and_response() {
-    use envoy_types::pb::envoy::{
-        config::core::v3::{address, socket_address, Address, Metadata, SocketAddress},
-        service::auth::v3::{
-            attribute_context::{self, Peer},
-            authorization_client::AuthorizationClient,
-            AttributeContext, CheckRequest,
-        },
-    };
+fn authorization_request(id: &str) -> CheckRequest {
     fn peer(ip: &str, port: u32) -> Peer {
         let mut endpoint = SocketAddress::default();
         endpoint.address = ip.to_owned();
@@ -733,13 +737,6 @@ async fn composite_grpc_keeps_one_runtime_transaction_across_authorization_and_r
         peer.address = Some(address);
         peer
     }
-    let fixture = Fixture::new();
-    let mut command = configured(&fixture, "SecRuleEngine On\n", "off", "");
-    command.env("ENGVOYEXT_PROC_COMPOSITE", "1");
-    let mut child = command.spawn().unwrap();
-    let address = ready(&mut child).await;
-    let mut authorization = AuthorizationClient::connect(address.clone()).await.unwrap();
-    let mut client = ExternalProcessorClient::connect(address).await.unwrap();
     let mut http = attribute_context::HttpRequest::default();
     http.method = "GET".to_owned();
     http.path = "/native-composite".to_owned();
@@ -747,7 +744,7 @@ async fn composite_grpc_keeps_one_runtime_transaction_across_authorization_and_r
     http.scheme = "http".to_owned();
     http.protocol = "HTTP/1.1".to_owned();
     http.headers
-        .insert("x-request-id".to_owned(), "native-composite-id".to_owned());
+        .insert("x-request-id".to_owned(), id.to_owned());
     let mut request = attribute_context::Request::default();
     request.http = Some(http);
     let mut attributes = AttributeContext::default();
@@ -756,28 +753,84 @@ async fn composite_grpc_keeps_one_runtime_transaction_across_authorization_and_r
     attributes.destination = Some(peer("192.0.2.20", 8080));
     let mut check = CheckRequest::default();
     check.attributes = Some(attributes);
-    let checked = authorization.check(check).await.unwrap().into_inner();
-    assert_eq!(checked.status.unwrap().code, 0);
-    let association = checked.dynamic_metadata.unwrap();
+    check
+}
+
+async fn composite_open(
+    client: &mut ExternalProcessorClient<Channel>,
+    association: Struct,
+    eos: bool,
+) -> Result<
+    (
+        mpsc::Sender<ProcessingRequest>,
+        Streaming<ProcessingResponse>,
+    ),
+    tonic::Status,
+> {
     let mut metadata = Metadata::default();
     metadata.filter_metadata.insert(
         modsecurity_connector_envoy_ext_proc::authz::METADATA_NAMESPACE.to_owned(),
         association,
     );
     let mut first = event(processing_request::Request::ResponseHeaders(headers(
-        &[(":status", "200")],
-        true,
+        &[(":status", "200"), ("content-type", "text/plain")],
+        eos,
     )));
     first.metadata_context = Some(metadata);
-    // Composite admission needs the first response metadata before it can
-    // return stream headers. Queue it before awaiting the streaming RPC.
+    // Admission requires the first response metadata before returning headers.
     let (sender, receiver) = mpsc::channel(1);
     sender.send(first).await.unwrap();
-    let mut inbound = client
-        .process(ReceiverStream::new(receiver))
+    let response = client.process(ReceiverStream::new(receiver)).await?;
+    Ok((sender, response.into_inner()))
+}
+
+async fn composite_allow(authorization: &mut AuthorizationClient<Channel>, id: &str) -> Struct {
+    let checked = authorization
+        .check(authorization_request(id))
         .await
         .unwrap()
         .into_inner();
+    assert_eq!(checked.status.unwrap().code, 0);
+    checked.dynamic_metadata.unwrap()
+}
+
+async fn wait_for_cleanup(fixture: &Fixture, id: &str) {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let input = std::fs::read_to_string(fixture.0.join("events.jsonl")).unwrap();
+            if input
+                .lines()
+                .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+                .any(|row| row["event"] == "transaction_cleanup" && row["transaction_id"] == id)
+            {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("original native cleanup deadline");
+}
+
+#[tokio::test]
+async fn composite_grpc_keeps_one_runtime_transaction_across_authorization_and_response() {
+    let fixture = Fixture::new();
+    let mut command = configured(&fixture, "SecRuleEngine On\n", "off", "");
+    command.env("ENGVOYEXT_PROC_COMPOSITE", "1");
+    let mut child = command.spawn().unwrap();
+    let address = ready(&mut child).await;
+    let mut authorization = AuthorizationClient::connect(address.clone()).await.unwrap();
+    let mut client = ExternalProcessorClient::connect(address).await.unwrap();
+    let checked = authorization
+        .check(authorization_request("native-composite-id"))
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(checked.status.unwrap().code, 0);
+    let (sender, mut inbound) =
+        composite_open(&mut client, checked.dynamic_metadata.unwrap(), true)
+            .await
+            .unwrap();
     assert!(matches!(
         inbound.message().await.unwrap().unwrap().response,
         Some(processing_response::Response::ResponseHeaders(_))
@@ -785,12 +838,278 @@ async fn composite_grpc_keeps_one_runtime_transaction_across_authorization_and_r
     assert!(inbound.message().await.unwrap().is_none());
     drop((sender, inbound, client, authorization));
     stop(&mut child).await;
-    let rows = events(&fixture);
+    let rows = events_for(&fixture, "ext_authz", 1);
     assert_eq!(rows.len(), 5);
     assert!(rows
         .iter()
         .all(|row| row["transaction_id"] == "native-composite-id"));
     assert_eq!(rows.last().unwrap()["cleanup_reason"], "normal");
+}
+
+#[tokio::test]
+async fn composite_response_claim_is_single_use_and_retains_admission_until_cleanup() {
+    let fixture = Fixture::new();
+    let mut command = configured(&fixture, "SecRuleEngine On\n", "off", "");
+    command.env("ENGVOYEXT_PROC_COMPOSITE", "1");
+    let mut child = command.spawn().unwrap();
+    let address = ready(&mut child).await;
+    let mut authorization = AuthorizationClient::connect(address.clone()).await.unwrap();
+    let mut client = ExternalProcessorClient::connect(address).await.unwrap();
+    let association = composite_allow(&mut authorization, "single-owner").await;
+    let (sender, mut inbound) = composite_open(&mut client, association.clone(), false)
+        .await
+        .unwrap();
+    assert!(matches!(
+        inbound.message().await.unwrap().unwrap().response,
+        Some(processing_response::Response::ResponseHeaders(_))
+    ));
+    assert_eq!(
+        composite_open(&mut client, association, true)
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::FailedPrecondition
+    );
+    assert_eq!(
+        authorization
+            .check(authorization_request("still-full"))
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::ResourceExhausted
+    );
+    exchange(
+        &sender,
+        &mut inbound,
+        event(processing_request::Request::ResponseBody(body(b"ok"))),
+    )
+    .await;
+    assert!(inbound.message().await.unwrap().is_none());
+    let association = composite_allow(&mut authorization, "after-cleanup").await;
+    let (next_sender, mut next_inbound) = composite_open(&mut client, association, true)
+        .await
+        .unwrap();
+    assert!(next_inbound.message().await.unwrap().is_some());
+    assert!(next_inbound.message().await.unwrap().is_none());
+    drop((
+        sender,
+        inbound,
+        next_sender,
+        next_inbound,
+        client,
+        authorization,
+    ));
+    stop(&mut child).await;
+    let rows = events_for(&fixture, "ext_authz", 2);
+    assert_eq!(rows.len(), 10);
+    assert!(!rows.iter().any(|row| row["transaction_id"] == "still-full"));
+    assert!(rows
+        .iter()
+        .filter(|row| row["event"] == "transaction_cleanup")
+        .all(|row| row["cleanup_reason"] == "normal"));
+}
+
+#[tokio::test]
+async fn composite_expired_pending_lease_cleans_original_state_and_recovers_capacity() {
+    let fixture = Fixture::new();
+    let mut command = configured(&fixture, "SecRuleEngine On\n", "off",
+        "response_companion_ttl=1000\nresponse_companion_pending_limit=1\nresponse_companion_total_limit=1");
+    command
+        .env("ENGVOYEXT_PROC_COMPOSITE", "1")
+        .env("ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS", "2");
+    let mut child = command.spawn().unwrap();
+    let address = ready(&mut child).await;
+    let mut authorization = AuthorizationClient::connect(address.clone()).await.unwrap();
+    let mut client = ExternalProcessorClient::connect(address).await.unwrap();
+    let expired = composite_allow(&mut authorization, "unclaimed-expiry").await;
+    assert_eq!(
+        authorization
+            .check(authorization_request("core-full"))
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::ResourceExhausted
+    );
+    wait_for_cleanup(&fixture, "unclaimed-expiry").await;
+    assert_eq!(
+        composite_open(&mut client, expired, true)
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::FailedPrecondition
+    );
+    let next = composite_allow(&mut authorization, "expiry-recovery").await;
+    let (sender, mut inbound) = composite_open(&mut client, next, true).await.unwrap();
+    assert!(inbound.message().await.unwrap().is_some());
+    assert!(inbound.message().await.unwrap().is_none());
+    drop((sender, inbound, client, authorization));
+    stop(&mut child).await;
+    let rows = events_for(&fixture, "ext_authz", 2);
+    assert!(!rows.iter().any(|row| row["transaction_id"] == "core-full"));
+    assert_eq!(
+        rows.iter()
+            .filter(|row| row["transaction_id"] == "unclaimed-expiry"
+                && row["event"] == "transaction_cleanup")
+            .count(),
+        1
+    );
+    assert!(
+        rows.iter()
+            .any(|row| row["transaction_id"] == "unclaimed-expiry"
+                && row["event"] == "engine_timeout")
+    );
+}
+
+#[tokio::test]
+async fn composite_claimed_ttl_cleans_without_waiting_for_another_observer_message() {
+    let fixture = Fixture::new();
+    let mut command = configured(
+        &fixture,
+        "SecRuleEngine On\n",
+        "off",
+        "response_companion_ttl=1000",
+    );
+    command.env("ENGVOYEXT_PROC_COMPOSITE", "1");
+    let mut child = command.spawn().unwrap();
+    let address = ready(&mut child).await;
+    let mut authorization = AuthorizationClient::connect(address.clone()).await.unwrap();
+    let mut client = ExternalProcessorClient::connect(address).await.unwrap();
+    let association = composite_allow(&mut authorization, "claimed-expiry").await;
+    let (sender, mut inbound) = composite_open(&mut client, association, false)
+        .await
+        .unwrap();
+    assert!(inbound.message().await.unwrap().is_some());
+    wait_for_cleanup(&fixture, "claimed-expiry").await;
+    let association = composite_allow(&mut authorization, "claimed-recovery").await;
+    let (next_sender, mut next_inbound) = composite_open(&mut client, association, true)
+        .await
+        .unwrap();
+    assert!(next_inbound.message().await.unwrap().is_some());
+    assert!(next_inbound.message().await.unwrap().is_none());
+    drop((
+        sender,
+        inbound,
+        next_sender,
+        next_inbound,
+        client,
+        authorization,
+    ));
+    stop(&mut child).await;
+    let rows = events_for(&fixture, "ext_authz", 2);
+    assert!(rows
+        .iter()
+        .any(|row| row["transaction_id"] == "claimed-expiry" && row["event"] == "engine_timeout"));
+    assert!(rows
+        .iter()
+        .filter(|row| row["transaction_id"] == "claimed-expiry"
+            && row["event"] == "transaction_cleanup")
+        .all(|row| row["cleanup_reason"] == "transaction_error"));
+    assert!(rows
+        .iter()
+        .all(|row| row["client_disconnected"] == false && row["upstream_disconnected"] == false));
+}
+
+#[tokio::test]
+async fn composite_observer_idle_timeout_preserves_its_known_local_cause() {
+    let fixture = Fixture::new();
+    let mut command = configured(&fixture, "SecRuleEngine On\n", "off", "");
+    command
+        .env("ENGVOYEXT_PROC_COMPOSITE", "1")
+        .env("ENGVOYEXT_PROC_STREAM_IDLE_TIMEOUT_MS", "150");
+    let mut child = command.spawn().unwrap();
+    let address = ready(&mut child).await;
+    let mut authorization = AuthorizationClient::connect(address.clone()).await.unwrap();
+    let mut client = ExternalProcessorClient::connect(address).await.unwrap();
+    let association = composite_allow(&mut authorization, "observer-idle").await;
+    let (sender, mut inbound) = composite_open(&mut client, association, false)
+        .await
+        .unwrap();
+    assert!(inbound.message().await.unwrap().is_some());
+    assert_eq!(
+        inbound.message().await.unwrap_err().code(),
+        tonic::Code::DeadlineExceeded
+    );
+    drop((sender, inbound, client, authorization));
+    stop(&mut child).await;
+    let rows = events_for(&fixture, "ext_authz", 1);
+    assert!(rows.iter().any(|row| row["event"] == "engine_timeout"));
+    assert!(!rows.iter().any(|row| row["event"] == "connector_error"));
+    assert_eq!(rows.last().unwrap()["cleanup_reason"], "transaction_error");
+}
+
+#[tokio::test]
+async fn composite_invalid_metadata_preserves_the_pending_original_transaction() {
+    let fixture = Fixture::new();
+    let mut command = configured(&fixture, "SecRuleEngine On\n", "off", "");
+    command.env("ENGVOYEXT_PROC_COMPOSITE", "1");
+    let mut child = command.spawn().unwrap();
+    let address = ready(&mut child).await;
+    let mut authorization = AuthorizationClient::connect(address.clone()).await.unwrap();
+    let mut client = ExternalProcessorClient::connect(address).await.unwrap();
+    let association = composite_allow(&mut authorization, "metadata-owner").await;
+    let mut wrong_version = association.clone();
+    wrong_version.fields.remove("version");
+    let mut unknown = association.clone();
+    let mut unknown_handle = Value::default();
+    unknown_handle.kind = Some(Kind::StringValue("0".repeat(64)));
+    unknown.fields.insert("lease".to_owned(), unknown_handle);
+    for metadata in [Struct::default(), wrong_version, unknown] {
+        assert_eq!(
+            composite_open(&mut client, metadata, true)
+                .await
+                .unwrap_err()
+                .code(),
+            tonic::Code::FailedPrecondition
+        );
+    }
+    let (sender, mut inbound) = composite_open(&mut client, association, true)
+        .await
+        .unwrap();
+    assert!(inbound.message().await.unwrap().is_some());
+    assert!(inbound.message().await.unwrap().is_none());
+    drop((sender, inbound, client, authorization));
+    stop(&mut child).await;
+    let rows = events_for(&fixture, "ext_authz", 1);
+    assert_eq!(rows.len(), 5);
+    assert_eq!(rows.last().unwrap()["cleanup_reason"], "normal");
+}
+
+#[tokio::test]
+async fn composite_observer_eof_fails_original_state_once_and_allows_recovery() {
+    let fixture = Fixture::new();
+    let mut command = configured(&fixture, "SecRuleEngine On\n", "off", "");
+    command.env("ENGVOYEXT_PROC_COMPOSITE", "1");
+    let mut child = command.spawn().unwrap();
+    let address = ready(&mut child).await;
+    let mut authorization = AuthorizationClient::connect(address.clone()).await.unwrap();
+    let mut client = ExternalProcessorClient::connect(address).await.unwrap();
+    let association = composite_allow(&mut authorization, "observer-eof").await;
+    let (sender, mut inbound) = composite_open(&mut client, association, false)
+        .await
+        .unwrap();
+    assert!(inbound.message().await.unwrap().is_some());
+    drop(sender);
+    assert_eq!(
+        inbound.message().await.unwrap_err().code(),
+        tonic::Code::FailedPrecondition
+    );
+    let next = composite_allow(&mut authorization, "eof-recovery").await;
+    let (sender, mut next_inbound) = composite_open(&mut client, next, true).await.unwrap();
+    assert!(next_inbound.message().await.unwrap().is_some());
+    assert!(next_inbound.message().await.unwrap().is_none());
+    drop((sender, inbound, next_inbound, client, authorization));
+    stop(&mut child).await;
+    let rows = events_for(&fixture, "ext_authz", 2);
+    assert!(rows
+        .iter()
+        .any(|row| row["transaction_id"] == "observer-eof" && row["event"] == "protocol_error"));
+    assert_eq!(
+        rows.iter()
+            .filter(|row| row["transaction_id"] == "observer-eof"
+                && row["event"] == "transaction_cleanup")
+            .count(),
+        1
+    );
 }
 
 #[tokio::test]

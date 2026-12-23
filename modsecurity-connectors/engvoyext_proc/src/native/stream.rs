@@ -14,13 +14,13 @@ use modsecurity_core::{
     options::Phase4Mode,
     request::{Bytes, Request},
     response::Response,
-    runtime::connector_runtime::RuntimeTransaction,
+    runtime::connector_runtime::{CompanionRegistry, CompanionSession, ResponseHandle},
     transaction_contract::ErrorClass,
 };
 use tonic::Status;
 use zeroize::Zeroizing;
 
-use super::{metadata, runtime::Backend};
+use super::{metadata, runtime::Backend, transaction::Transaction};
 use crate::{protocol_reply, request_head, set_transaction_id, Reply, StreamState};
 
 pub(crate) struct StreamReply {
@@ -38,9 +38,25 @@ enum Stage {
     Complete,
 }
 
-pub(super) struct Stream<'a> {
+/// Transport state only. The Core registry owns the original native transaction
+/// between handoff and claim; this value contains no native handle or policy.
+pub(super) struct PendingStream {
+    canonical_id: Zeroizing<String>,
+    protocol: StreamState,
+    id: Option<Zeroizing<String>>,
+    http_version: String,
+    observability: Option<bool>,
+}
+
+impl PendingStream {
+    pub(super) fn canonical_id(&self) -> &str {
+        self.canonical_id.as_str()
+    }
+}
+
+pub(super) struct Stream<'a, 's> {
     engine: &'a Backend,
-    transaction: Option<RuntimeTransaction<'a, NativeOps>>,
+    transaction: Option<Transaction<'s, 'a>>,
     protocol: StreamState,
     stage: Stage,
     id: Option<Zeroizing<String>>,
@@ -48,7 +64,7 @@ pub(super) struct Stream<'a> {
     observability: Option<bool>,
 }
 
-impl<'a> Stream<'a> {
+impl<'a, 's> Stream<'a, 's> {
     pub(super) fn new(engine: &'a Backend) -> Self {
         Self {
             engine,
@@ -58,6 +74,57 @@ impl<'a> Stream<'a> {
             id: None,
             http_version: String::new(),
             observability: None,
+        }
+    }
+
+    pub(super) fn handoff(
+        &mut self,
+        registry: &CompanionRegistry<'a, NativeOps>,
+        ttl_ms: u64,
+    ) -> Result<(ResponseHandle, PendingStream), Status> {
+        if self.stage != Stage::ResponseHeaders
+            || !matches!(self.transaction.as_ref(), Some(Transaction::Direct(_)))
+        {
+            return Err(Status::failed_precondition(
+                "Envoy response handoff requires the completed original request",
+            ));
+        }
+        let transaction = self
+            .transaction
+            .take()
+            .ok_or_else(|| Status::failed_precondition("missing original Envoy transaction"))?
+            .into_direct()
+            .map_err(|error| engine_error(&error))?;
+        let canonical_id = Zeroizing::new(transaction.snapshot().contract.canonical_transaction_id);
+        let handle = registry
+            .handoff(transaction, ttl_ms)
+            .map_err(|error| engine_error(&error))?;
+        self.stage = Stage::Complete;
+        Ok((
+            handle,
+            PendingStream {
+                canonical_id,
+                protocol: std::mem::take(&mut self.protocol),
+                id: self.id.take(),
+                http_version: std::mem::take(&mut self.http_version),
+                observability: self.observability.take(),
+            },
+        ))
+    }
+
+    pub(super) fn from_observer(
+        engine: &'a Backend,
+        session: CompanionSession<'s, 'a, NativeOps>,
+        pending: PendingStream,
+    ) -> Self {
+        Self {
+            engine,
+            transaction: Some(Transaction::Observer(session)),
+            protocol: pending.protocol,
+            stage: Stage::ResponseHeaders,
+            id: pending.id,
+            http_version: pending.http_version,
+            observability: pending.observability,
         }
     }
 
@@ -203,7 +270,7 @@ impl<'a> Stream<'a> {
         }
         .map_err(|error| engine_error(&error))?;
         self.id = Some(Zeroizing::new(transaction.transaction_id().to_owned()));
-        self.transaction = Some(transaction);
+        self.transaction = Some(Transaction::Direct(transaction));
         self.stage = Stage::RequestBody;
         if headers.end_of_stream && !decision::is_disruptive(Some(&decision.view())) {
             self.finish_body(false)
@@ -287,17 +354,12 @@ impl<'a> Stream<'a> {
 
     fn log_and_cleanup(&mut self) -> Result<(), Status> {
         if let Some(transaction) = self.transaction.take() {
-            let snapshot = transaction
-                .finalize_and_snapshot()
-                .map_err(|error| engine_error(&error))?;
-            if !snapshot.contract.cleanup_complete {
-                return Err(Status::internal("native transaction cleanup is incomplete"));
-            }
+            transaction.finish().map_err(|error| engine_error(&error))?;
         }
         Ok(())
     }
 
-    fn transaction(&mut self) -> Result<&mut RuntimeTransaction<'a, NativeOps>, Status> {
+    fn transaction(&mut self) -> Result<&mut Transaction<'s, 'a>, Status> {
         self.transaction.as_mut().ok_or_else(|| {
             Status::failed_precondition("native request transaction has not started")
         })
@@ -305,7 +367,11 @@ impl<'a> Stream<'a> {
 
     fn mark_response_commit(&mut self, body_started: bool) -> Result<(), Status> {
         let transaction = self.transaction()?;
-        let started = body_started || transaction.snapshot().response_body_started;
+        let started = body_started
+            || transaction
+                .snapshot()
+                .map_err(|error| engine_error(&error))?
+                .response_body_started;
         transaction
             .set_response_commit_state(true, started)
             .map_err(|error| engine_error(&error))
@@ -319,7 +385,10 @@ impl<'a> Stream<'a> {
 
     pub(super) fn fail(&mut self, cause: ErrorClass) {
         if let Some(transaction) = self.transaction.as_mut() {
-            if transaction.snapshot().contract.error_class == ErrorClass::None {
+            if transaction
+                .snapshot()
+                .is_ok_and(|snapshot| snapshot.contract.error_class == ErrorClass::None)
+            {
                 let _ = transaction.fail(cause);
             }
         }
@@ -365,7 +434,7 @@ impl<'a> Stream<'a> {
     }
 }
 
-impl Drop for Stream<'_> {
+impl Drop for Stream<'_, '_> {
     fn drop(&mut self) {
         self.fail(ErrorClass::Connector);
     }

@@ -20,7 +20,16 @@ pub(super) struct Backend {
 }
 
 impl Backend {
-    pub(super) fn load(selection: Selection) -> Result<Self, String> {
+    pub(super) fn load(selection: Selection, profile_name: &str) -> Result<Self, String> {
+        let profile = *profile_registry::find(profile_name)
+            .filter(|profile| {
+                profile.connector_id == Some("envoy")
+                    && matches!(
+                        profile.profile_name,
+                        Some("envoy-ext-proc" | "envoy-ext-authz")
+                    )
+            })
+            .ok_or("unsupported canonical Envoy native profile")?;
         let run_id = match std::env::var("MSCONNECTOR_ENVOY_NATIVE_RUN_ID") {
             Ok(value) if value.is_empty() => None,
             Ok(value) if valid_run_id(&value) => Some(Zeroizing::new(value)),
@@ -56,12 +65,13 @@ impl Backend {
         {
             return Err("Envoy ext_proc requires streaming or buffered request bodies and streaming response bodies".to_owned());
         }
-        let profile = *profile_registry::find("envoy-ext-proc")
-            .ok_or("canonical Envoy ext_proc profile is missing")?;
-        if !runtime.set_event_integration_mode("ext_proc")
-            || !runtime.set_transaction_profile(profile)
+        if !runtime.set_event_integration_mode(
+            profile
+                .host_adapter_id
+                .ok_or("missing canonical Envoy adapter identity")?,
+        ) || !runtime.set_transaction_profile(profile)
         {
-            return Err("canonical Envoy ext_proc profile setup failed".to_owned());
+            return Err("canonical Envoy native profile setup failed".to_owned());
         }
         Ok(Self { runtime, run_id })
     }

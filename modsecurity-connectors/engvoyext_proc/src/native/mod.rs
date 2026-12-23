@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Production engine bridge. Native handles stay on one owner thread.
 
+mod composite;
 mod metadata;
 mod runtime;
 mod stream;
+mod transaction;
 
 use std::thread::{self, JoinHandle};
 
@@ -19,6 +21,7 @@ use tonic::Status;
 use self::runtime::{Backend, Selection};
 use self::stream::Stream;
 pub(crate) use self::stream::StreamReply;
+pub use composite::Engine as CompositeEngine;
 
 /// A handle to the process's libModSecurity worker. The worker holds one
 /// engine and frozen rule set, and creates a transaction per admitted stream.
@@ -42,6 +45,7 @@ struct Command {
 pub(crate) struct Session {
     commands: mpsc::Sender<Command>,
     deadline: Instant,
+    association: Option<composite::Association>,
 }
 
 impl Engine {
@@ -75,7 +79,7 @@ impl Engine {
                         .enable_time()
                         .build()
                         .map_err(|error| error.to_string())?;
-                    let engine = Backend::load(selection)?;
+                    let engine = Backend::load(selection, "envoy-ext-proc")?;
                     Ok::<_, String>((runtime, engine))
                 })();
                 match initialized {
@@ -124,11 +128,27 @@ impl Engine {
                     Status::unavailable("native engine worker stopped")
                 }
             })?;
-        Ok(Session { commands, deadline })
+        Ok(Session {
+            commands,
+            deadline,
+            association: None,
+        })
     }
 }
 
 impl Session {
+    pub(crate) const fn deadline(&self) -> Instant {
+        self.deadline
+    }
+
+    pub(crate) async fn handoff(&self) -> Result<String, Status> {
+        self.association
+            .as_ref()
+            .ok_or_else(|| Status::failed_precondition("native profile has no response handoff"))?
+            .handoff(self.deadline)
+            .await
+    }
+
     pub(crate) async fn inspect(
         &self,
         message: Option<ProcessingRequest>,

@@ -33,7 +33,10 @@ use tokio_stream::wrappers::TcpListenerStream;
 use tonic::transport::Server;
 
 use modsecurity_connector_envoy_ext_proc::server::{ExtProcProcessor, StreamLimits};
-use modsecurity_connector_envoy_ext_proc::{authz::CompositeAuthorization, native::Engine};
+use modsecurity_connector_envoy_ext_proc::{
+    authz::CompositeAuthorization,
+    native::{CompositeEngine, Engine},
+};
 
 const DEFAULT_LISTEN: &str = "127.0.0.1:9903";
 const DEFAULT_MAX_MESSAGE_BYTES: usize = 4 * 1024 * 1024;
@@ -143,12 +146,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let listener = tokio::net::TcpListener::bind(addr).await?;
     let bound = listener.local_addr()?;
-    let (engine, worker) = if let Some(path) = runtime_config {
-        Engine::start_with_configuration(path)?
-    } else {
-        Engine::start(rules_file.ok_or("rules selection is missing")?)?
-    };
-    let (processor, authorization) = if composite {
+    let (processor, authorization, worker) = if composite {
+        let (engine, worker) = if let Some(path) = runtime_config {
+            CompositeEngine::start_with_configuration(path, limits)?
+        } else {
+            CompositeEngine::start(rules_file.ok_or("rules selection is missing")?, limits)?
+        };
         let authorization = CompositeAuthorization::new(engine, limits);
         (
             ExtProcProcessor::with_composite(authorization.clone(), limits),
@@ -156,9 +159,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 AuthorizationServer::new(authorization)
                     .max_decoding_message_size(max_message_bytes),
             ),
+            worker,
         )
     } else {
-        (ExtProcProcessor::with_native_engine(engine, limits), None)
+        let (engine, worker) = if let Some(path) = runtime_config {
+            Engine::start_with_configuration(path)?
+        } else {
+            Engine::start(rules_file.ok_or("rules selection is missing")?)?
+        };
+        (
+            ExtProcProcessor::with_native_engine(engine, limits),
+            None,
+            worker,
+        )
     };
     let service =
         ExternalProcessorServer::new(processor).max_decoding_message_size(max_message_bytes);

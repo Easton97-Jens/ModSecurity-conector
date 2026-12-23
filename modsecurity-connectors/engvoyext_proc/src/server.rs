@@ -198,7 +198,7 @@ impl ExternalProcessor for ExtProcProcessor {
                         Some(first),
                     )
                 } else {
-                    let (session, deadline) = service.claim(&first)?;
+                    let (session, deadline) = service.claim(&first).await?;
                     drop(opening_permit);
                     (Processing::Native(session), deadline, Some(first))
                 }
