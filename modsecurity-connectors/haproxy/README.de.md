@@ -1,4 +1,4 @@
-# Rust-HAProxy-SPOP-Agent
+# Rust-HAProxy-SPOP-Agent und nativer Response-Observer
 
 **Sprache:** Deutsch | [English](README.md)
 
@@ -6,8 +6,9 @@
 nativen Owner aus. Ein vollständiger SPOP-Request durchläuft P1/P2; ein erlaubter
 Request liefert ein opakes `response_handle` für private MRC1-v3-P3/P4 auf
 demselben ursprünglichen nativen Kontext. Alle Engine-Aufrufe laufen über die
-native Anbindung und modsecurity-rs. Rust-HTX-Filter und vollständige Abnahme
-mit echtem HAProxy bleiben offen.
+native Anbindung und modsecurity-rs. Das optionale Feature `native-htx` stellt
+einen nativen HTTP/1-Response-Companion-Filter bereit. Das separate reine
+Engine-Profil `haproxy-htx` und die vollständige Migration bleiben offen.
 
 ## Start und Konfiguration
 
@@ -106,6 +107,66 @@ bleiben Core-Aufgaben, einschließlich tatsächlichem Ablehnungsgrund vor Cleanu
 eines konsumierten Handoffs. Native Callbacks sind synchron und nicht hart
 unterbrechbar.
 
+## Nativer HTX-Response-Observer
+
+Linux-`native-htx` erzeugt Deklarationen aus den exakt ausgewählten HAProxy-Headern
+und tatsächlichen Build-Flags. Der aktuelle Overlay-Vertrag wählt 3.2.26.
+Der Buildhelfer prüft Archivdigest, jedes Originalmitglied und die materialisierte
+Quellkopie; er kopiert keinen Projekt-C-Filter und patcht keine Quelle.
+Lizenz- und Header-Hinweise des ausgewählten SDK bleiben bei dessen Quellbaum.
+
+Mit frisch entpacktem Originalarchiv, vorhandenem externem `BUILD_ROOT` der
+Aufgabe sowie ausgewählten Rust-/Clang-Werkzeugen und externem Cargo-Cache:
+
+```sh
+rtk bypass python3 modsecurity-connectors/haproxy/tools/build-native.py \
+  --source "$HAPROXY_SOURCE" --archive "$HAPROXY_ARCHIVE" \
+  --build-root "$BUILD_ROOT/haproxy-rust"
+```
+
+Die Ausgabe muss neu, extern und unter `BUILD_ROOT` liegen. Native Make-Pfade
+erlauben ASCII-Buchstaben, Ziffern und `/._-`; eigene C-ABI-/Compiler-/Make-/
+Target-Overrides scheitern. Der Helfer baut `--no-default-features --features
+native-htx`, linkt Rust statisch und erzeugt Quell-/Lock-/Compiler-/Artefaktbezug.
+Ein Build-Review allein qualifiziert kein HTTP-Verhalten.
+
+Den nativen Filter auf dem Frontend nach dem requestseitigen SPOE-Filter setzen:
+
+```haproxy
+filter modsecurity-htx response-companion-socket /private/haproxy/response.sock response-companion-uid 1000 response-companion-gid 1000 response-companion-timeout-ms 2000 phase4-mode safe
+```
+
+Beispiel-UID/GID durch die tatsächliche effektive Dienstidentität ersetzen. Diese
+begrenzte Rolle verwendet dieselbe Identität für HAProxy und privaten Dienst,
+den privaten 0700-Parent und echte Kernel-Credentials. Das Frontend muss weiterhin
+die SPOP-Request-Prüfung senden, deren Sperrentscheidung umsetzen und ohne
+vollständiges ACK sperrend scheitern. Die separat gelieferte On-Demand-Framework-Lane
+enthält die getestete kombinierte Konfiguration in
+[Framework-Draft-PR #307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307).
+
+Der Observer übernimmt `txn.modsec.response_handle` mit Cores vorhandenem
+MRC1-Client. Er erzeugt keine zweite Engine/Transaktion und keine Tokio-Runtime
+in HAProxy. P3 liest nach Zwischenantworten die aktuelle HTX-Analyseposition;
+leere Payload-Callbacks erfinden weder Bytes noch EOS. DATA wird einmal konsumiert;
+echte End-/Reset-/Reply-/Detach-Callbacks erhalten oder beenden den ursprünglichen
+Owner. Frühe Resets behalten ein ungenutztes P3-Handle; Resets nach P3 beenden es
+ohne Wiederholung. Peer-Ownership verlässt vor reentranten Host-Operationen den
+Kontext; Detach leert dessen Zeiger vor der Freigabe.
+
+Header werden vor MRC1-Body-Verarbeitung konservativ an der Weiterleitungsgrenze
+versiegelt; COMMIT allein belegt keinen Client-Write. Späte Off-/Safe-Regeln
+laufen mit explizitem LogOnly-Outcome weiter. Authentifiziertes natives Reject
+stoppt auch unter Safe den eigenen HTTP/1-Stream und die verbleibende Queue;
+die Bestätigung folgt der tatsächlichen Host-Operation. Dies belegt weder TCP-RST
+noch multiplexierten Stream-Reset. Die Backend-Runtime besitzt die Phase-4-Policy.
+Der Filter akzeptiert Off/Safe und lehnt Strict passend zur unveränderten
+Strict-Fähigkeit null ab. Noch nicht implementierte direkte Engine-Optionen wie
+`rules-file` und nicht unterstützte Request-Protokollversionen scheitern sperrend.
+
+Native MRC1-Aufrufe warten synchron innerhalb ihres Budgets auf dem HAProxy-Thread.
+Vier parallele Fixture-Requests qualifizieren weder CPU-Worker noch Isolation
+blockierender oder hart hängender Aufrufe.
+
 ## Prüfung und verbleibende Abnahme
 
 Executable-SDK-Tests nutzen echtes Loopback-TCP/private UDS und libModSecurity
@@ -120,8 +181,19 @@ von HAProxy bleiben separate Nachweise.
 
 `haproxy_spop_request` bleibt ausdrücklich ein reiner Request-Diagnoseeintrag
 für Kompatibilität. Er aktiviert dieses kanonische Companion-Profil nicht.
-Echte Rust-HTX-Callbacks, Host-/C-Peer-Prüfung, vollständige Betriebs-CLI-/
+Reine native HTX-Engine-Verarbeitung, vollständige Host-/C-Peer-Prüfung, Betriebs-CLI-/
 Konfigurations-/Standard-/Worker-Kompatibilität, sämtliche Host-/Protokoll-/
 Versions-/Differential-/Fehler-/Fuzz-/Mutation-/Last-/Reload-Prüfungen sowie
 Multicore und Isolation hängender nativer Aufrufe bleiben erforderlich. Ein
-kompiliertes natives Bibliotheksartefakt belegt keinen HTX-Filter.
+Standard-Bibliotheksbuild aktiviert keine native Filterregistrierung.
+
+Die quellgebundene echte HTTP/1-Lane prüft 45 Requests/45 ursprüngliche native
+Kontexte/220 unabhängig verifizierte Common-Events. Sie umfasst P1/P2-Sperre,
+P3-Sperre/-Redirect, P1-TX-Variablen bis P3/P4, HEAD/204/304, getrennte und gemeinsam
+eintreffende 100-Antworten, erste Client-Bytes vor Upstream-EOS, Off/Safe/natives
+Reject, vier parallele Requests je gewöhnlichem Modus, SIGTERM bei aktivem Owner,
+echte IPC-Deadline mit Erholung, Client-Reset und vorzeitig geschlossenen Upstream.
+Fehler behalten ursprünglichen typisierten Grund und genau ein Cleanup ohne
+erfundenes EOS/Outcomes. Prozesse, Origin-/Relay-Threads und private Sockets werden
+entfernt. Diese begrenzten Fixtures qualifizieren keine vollständige Protokoll-/
+Versions-/Fehler-/Lastmatrix.

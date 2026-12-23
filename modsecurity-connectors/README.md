@@ -17,8 +17,8 @@ replace the composite service or establish production readiness.
 | `engvoyext_proc` | Envoy ext_proc (gRPC) | Native gRPC tests and bounded actual Envoy TLS/H1 tests pass. Full host/protocol parity remains pending. |
 | `engvoyext_proc` | Envoy ext_authz (gRPC composite) | P1/P2 authorization followed by response-only ext_proc on the same Rust transaction. Fresh Envoy host acceptance and separate HTTP/MRC1 service adoption remain open. |
 | `apache` | Apache httpd module | Native Prefork hooks/filters and scoped merging implemented; bounded H1 evidence. Complete host/MPM/configuration parity remains open. |
-| `haproxy` | HAProxy HTX | Request and response head mapping. Native HTX callbacks pending. |
-| `haproxy` | HAProxy SPOE/SPOP | `haproxy_modsecurity_spoa` uses the shared Runtime and original-context MRC1; nine executable/SDK tests pass. Real Rust HTX and complete HAProxy host acceptance remain open. The older request-only diagnostic stays separate. |
+| `haproxy` | HAProxy HTX | Head mapping and optional native response-companion callbacks. Pure direct-engine HTX handling remains required. |
+| `haproxy` | HAProxy SPOE/SPOP | Shared Runtime and original-context MRC1, plus the optional native HTTP/1 observer. Actual host fixtures cover 45 HTTP/45 native contexts/220 original events; complete profile acceptance remains required. The request-only diagnostic stays separate. |
 | `lighttpd` | lighttpd patched | Native request head mapping. Patched module callbacks pending. |
 | `lighttpd` | lighttpd stock/sidecar | Shared Runtime/CLI, private request spool, progressive HTTP/1.1 responses, observed writes and receipts. Complete lighttpd host/differential/load/multicore acceptance remains pending. |
 | `nginx` | NGINX HTTP module | Native registration, hooks and filters implemented; bounded H1 evidence. Complete protocol/host parity remains open. |
@@ -200,7 +200,9 @@ unclaimed handle through complete socket writes without claiming physical HTTP
 output. The unchanged profile refuses Strict at startup; Off/Safe and native
 body-limit protocol outcomes remain distinct. See the [HAProxy guide](haproxy/README.md)
 for exact complete-sample, credential, CLI, quota/deadline and acceptance bounds.
-Real Rust HTX, full operational compatibility and host/load acceptance remain required.
+The optional `native-htx` feature supplies real HTTP/1 response callbacks; see the
+guide for its exact host build and limits. Pure HTX engine handling, full operational
+compatibility and complete host/load acceptance remain required.
 
 ## HAProxy request-only SPOE service
 
@@ -216,8 +218,8 @@ complete fixed-length request sample, as in the
 The frontend must initialize the transaction as blocked and enforce the ACK
 status and blocked variables, including when the agent fails. Use a frame
 limit compatible with HAProxy's buffer size. The host test checked allow and
-rule-based denies in P1 and P2. Companion responses and HTX callbacks have
-their own porting work.
+rule-based denies in P1 and P2. This diagnostic stays request-only; the separate
+shared-Runtime service and native observer provide the companion route above.
 
 The build adapter honors the Framework contract variables
 `MODSECURITY_INCLUDE_DIR` and `MODSECURITY_LIB_DIR`, then tries

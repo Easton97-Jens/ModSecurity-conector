@@ -20,9 +20,9 @@ Originalcheckout bleibt mit Benutzeränderungen auf rust. Isolierter Worktree:
 `codex/rust-migration-20261222`, Rewrite-Basis
 `27fc0e59ffa14042a0fc8eac0930459797af3252`.
 [Parent-Entwurfs-PR580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580)
-hat Ziel rust. Parenta78a66d4 (stock-lighttpd-Streaming-Transport) hat grüne
-Exact-Head-Stable-/MSRV-CI test-rust51246282854. Der nachfolgende HAProxy-Stand
-steht unten; dessen Lieferung/aktuelle CI getrennt abgleichen.
+hat Ziel rust. Parent6461a5b7 (Rust-HAProxy-SPOP-Dienst) hat grüne
+Exact-Head-Stable-/MSRV-CI test-rust51266549903. Der nachfolgende native
+Response-Observer steht unten; dessen Lieferung/aktuelle CI getrennt abgleichen.
 Tatsächliche Git-/PR-Heads und privaten Lieferledger vor Fortsetzung abgleichen.
 
 Framework ist ein eigenes Repository unter modules/ModSecurity-test-Framework,
@@ -97,7 +97,8 @@ Lock-Prüfung690 bestätigt159 unveränderte Pakete/Pins/Quellen/Checksummen und
 nur vier direkte Kanten. Zweisprachige Docs/Links694 bestehen; finale Docs,
 Staging, normale Veröffentlichung und aktuelle CI werden separat verfolgt.
 
-Reine Request-Diagnose bleibt separat. Echtes Rust-HTX, Host-/C-Peer-Prüfung,
+Reine Request-Diagnose bleibt separat. Reine native HTX-Engine-Verarbeitung und
+vollständige Host-/C-Peer-Prüfung,
 volle Betriebs-CLI-/
 Standard-/Worker-Kompatibilität, Multicore/Isolation hängender nativer Aufrufe
 und volle Protokoll-/Konfigurations-/Differential-/Fehler-/Fuzz-/Mutations-/Last-/
@@ -579,3 +580,54 @@ Byte-Zähler und strenge Limit-/Begründungs-/Cleanup-Prüfungen bleiben erhalte
 Die zwei gezielten Fälle ergänzen die zuvor dokumentierten vollständigen
 Workspace-Prüfungen; aktuelle CI wird separat verfolgt. Vollständige Limit-/
 Protokoll-/Fehler-/Fuzz-/Mutations-/Last- und All-Profil-Abnahme bleiben offen.
+
+## Nativer Rust-HAProxy-Response-Companion
+
+Das optionale Linux-Feature `native-htx` registriert echte HAProxy-Callbacks gegen
+generierte Deklarationen der ausgewählten Build-ABI. Parents aktuelles Tupel ist
+offizielles HAProxy3.2.26 mit Archiv760ef35fafc1e05844e73ad07e138e9e96fddbf5de02f606249c027f754827da.
+Der Build prüft jedes Quellmitglied und die materialisierte Kopie, verweigert
+nicht unterstützte Make-/ABI-/Target-Overrides und unsichere Make-Pfade, kopiert
+keinen Projekt-C-Filter und linkt Rust statisch. SDK-Hinweise bleiben bei dessen
+Quellen. Der Host ist Core-MRC1-Client; derselbe ursprüngliche Rust-SPOP-/NativeOps-
+Kontext besitzt libModSecurity3.0.19. HAProxy startet weder zweite Engine noch Tokio.
+
+Aktuelle Rust-Quelle32afbdb2e344b0b5072667f9d7f03501a03fa67a82b725108cccbbfba95410b5
+und Lockae93ccf3b8087dc95030079a2817b3e478981aa35c5f709faf90fda628e90eb0
+bestehen11 Native-Feature-Tests und Feature-Clippy mit Warnungen als Fehler unter
+Stable und echtem Rust1.90. Native Stable752 und echtes MSRV753 bestehen jeweils
+45 HTTP/45 ursprüngliche Kontexte/220 unabhängig verifizierte originale Common-
+Events, sechs Konfigurationskontrollen (eine gültig/fünf Ablehnungen),41 gebundene
+Eingaben sowie vollständiges Prozess-/Thread-/Socket-Cleanup ohne Zwangsbeendigung.
+Receipts haproxy-native-pckuffrm und haproxy-native-acshys89 binden Framework-Quelle
+6cc1c1a0668fa32d33f75e31717ebd034b8d9913584b686bc2bf32ea246dee4f.
+Dies qualifiziert geänderte Quellen; finale Commit-Paar-Veröffentlichung/-Laufzeit/
+CI werden separat verfolgt. HTTP/1-Verkürzung belegt weder TCP-RST noch H2/H3.
+
+Der Observer erhält P1-Variablen bis P3/P4, trennt originale SPOP-/HTTP-IDs,
+verarbeitet leere Daten-Callbacks und aktuelles HTX.first nach getrennten oder
+gemeinsamen100-Antworten und beendet nach P3-Reset einmalig. Vor reentranten
+Host-Aktionen verlässt Peer-Ownership den Kontext; Detach leert vor Free den Zeiger.
+Späte Off-/Safe-Regeln laufen weiter; natives Reject stoppt den eigenen Stream.
+Echte IPC-Deadline, Dienst-SIGTERM bei aktivem Owner, Client-Reset und vorzeitiges
+Upstream-Ende behalten ursprüngliche typisierte Gründe ohne erfundenes EOS/Outcome.
+Beim Client-Reset bleibt der Upstream bis zur Bestätigung des ursprünglichen
+nativen Owners offen. Vollständige und abgebrochene Body-Zähler werden mit den
+Fixture-Bytes geprüft. Private UID/GID und Frame-Budgets bleiben Core-Aufgaben.
+
+Nur bereits ausgewählte direkte bindgen-/libc-Kanten kommen hinzu; sämtliche159
+Paketobjekte, Versionen, Checksummen und Quellen bleiben exakt. Keine C-/Go-Referenz,
+Parent-Gitlink/Pins oder MRTS werden geändert. Native Lane/Guards/Docs/Archiv des
+Frameworks sind ein separates PR307-Inkrement. Vollständige Standard-Workspace-
+Gates Stable754/echtesMSRV755, Native-Feature-Dokumentation756 mit Warnungen als
+Fehler, echter MSRV-All-Target-Build764/Clippy765 und alle sieben finalen Dienst-
+Loader766 bestehen. Parent-Docs760/Change Record761, Framework-Docs763 und
+generiertes Archiv758 bestehen. Veröffentlichung/aktuelle CI bleiben offen.
+Framework-Adapterlauf762 besteht168 von169 Tests: Das unveränderte saubere Paar
+Parent6461a5b7/aufgezeichnetes Framework1fdfcf41 scheitert vor Ausführung, weil sein
+altes Inventar durch den Rust-Rewrite entfernte Pfade bindet. Diese aufgezeichnete
+Pin-Kompatibilitätslücke bleibt erfasst; Tests, Gitlink und Revisionpins werden
+nicht abgeschwächt. Reine direkte HTX-Engine, vollständige
+Betriebs-CLI-/Standard-/Konfigurations-/Worker-Gleichheit sowie H2/H3/TLS/Versions-/
+C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Reload-/Multicore-/Hard-Hang-Abnahme
+und alle übrigen ursprünglichen Migrationsziele bleiben PFLICHT.

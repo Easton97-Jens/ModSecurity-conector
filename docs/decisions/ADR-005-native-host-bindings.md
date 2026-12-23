@@ -39,8 +39,8 @@ experiments do not replace them without demonstrated equivalence.
 | --- | --- | --- |
 | Apache | Native Rust cdylib; real module, hooks, input/output filters, APR ownership and MPM/reload support | Real descriptor/APR/filters and bounded Prefork H1 with Directory/Location fragments; threaded MPMs and .htaccess support remain open |
 | NGINX | Native Rust dynamic module; configuration, access/header/body/log hooks, pools and worker lifecycle | Official ngx bindings, actual descriptor/filters, async body and pool/worker lifecycle; bounded H1 host evidence. Full version/protocol/error/differential acceptance open |
-| HAProxy HTX | Native Rust filter against the matching HAProxy internal ABI/build | Mapping exists; filter integration open |
-| HAProxy SPOE/SPOP | External Rust SPOP agent | Shared Runtime P1/P2/original-context MRC1 P3/P4 and nine executable/SDK tests; real Rust HTX/full operational and host parity open |
+| HAProxy HTX | Native Rust filter against the matching HAProxy internal ABI/build | Optional generated-ABI response-companion callbacks; direct-engine HTX handling still required |
+| HAProxy SPOE/SPOP | External Rust SPOP agent plus native response observer | Shared Runtime and original-context MRC1; bounded actual HTTP/1 host/SDK and original-event proof, with complete operational/protocol/worker parity still required |
 | Envoy ext_proc | External Rust gRPC processing service | Shared Runtime/configuration; 13 executable/SDK tests and bounded actual Envoy TLS/H1 pass. Full host/protocol/late-action acceptance remains open |
 | Envoy ext_authz | Rust authorization plus response companion/composite integration | Composite path exists; shared HTTP service/E4 open |
 | Traefik native UDS | Rust replacement of the Go middleware plus external native engine | Shared Runtime MSE1 CLI/native component checks pass; Go middleware not replaced |

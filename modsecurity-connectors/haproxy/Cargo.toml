@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-build = "../build-support/native-link.rs"
+build = "build.rs"
 
 [lib]
 crate-type = ["cdylib", "staticlib", "rlib"]
@@ -23,16 +23,21 @@ required-features = ["native-engine"]
 [features]
 default = ["native-engine"]
 native-engine = ["dep:futures-util", "dep:modsecurity-connector-native-engine", "dep:tokio", "dep:zeroize"]
+native-htx = ["dep:bindgen", "dep:libc", "dep:zeroize"]
 # Demonstration fixtures only. Never combine with native-engine.
 mock = ["dep:modsecurity-rs", "modsecurity-rs/mock"]
 
 [dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["std", "async-await"], optional = true }
+libc = { version = "0.2", optional = true }
 modsecurity-connector-native-engine = { path = "../native-engine", optional = true }
 modsecurity-core = { path = "../../modsecurity-core" }
 modsecurity-rs = { path = "../../modsecurity-rs", default-features = false, optional = true }
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "signal", "time"], optional = true }
 zeroize = { version = "1.9.2", optional = true }
+
+[build-dependencies]
+bindgen = { version = "=0.73.2", optional = true }
 
 [dev-dependencies]
 serde_json = "1.0.157"

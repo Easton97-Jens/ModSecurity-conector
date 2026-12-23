@@ -743,3 +743,57 @@ HTX, actual-host/C-peer qualification, full operational CLI/default/worker
 compatibility, multicore/hard-hang isolation and full protocol/configuration/
 differential/fault/fuzz/mutation/load/reload acceptance remain required.
 No C/Go reference, Framework source/gitlink/pin or MRTS changes in this increment.
+
+## Native HAProxy HTX response-companion callbacks
+
+The optional Linux native-htx feature now registers actual filter lifecycle,
+header/data/end/reset/reply callbacks through the selected HAProxy ABI. The
+build helper verifies official3.2.26/archive760ef35f, every source member and the
+materialized copy, and generates bindings from actual build flags. It copies no
+project C filter, patches no source and statically links the Rust client. Native
+Make paths/ABI overrides fail safely. Existing bindgen/libc direct edges reuse
+all159 exact previous packages/pins/sources/checksums; lock review passes.
+
+The filter uses the existing Core MRC1 client and original Rust SPOP native
+transaction, with no second engine/codec/Tokio runtime inside HAProxy. Owned
+configuration survives through Arc; no unchecked Send/Sync is introduced. Peer
+ownership leaves the context before reentrant host reply/redirect/stop calls,
+and detach nulls before free. Empty payload callbacks forward zero without
+inventing data/EOS. Header parsing follows active HTX.first after informational
+messages, while body offsets remain relative to head. Pre-P3 resets preserve
+the pending owner; later resets cancel once without replay. Literal redirect
+copies/handles are wiped. Actual host operations precede their MRC1 outcome.
+
+Stable752 and actualRust1.90-native753 each pass45 HTTP/45 original contexts/
+220 independently verified original Common events, six config controls and41
+bound inputs. Actual host/agent child PIDs, selected SDK3.0.19 loaded maps/version,
+original host IDs/headers/P1 variables, P1/P2/P3 deny/redirect, progressive P4,
+Off/Safe/native Reject, HEAD/204/304, separated/coalesced100, four parallel
+requests per ordinary mode, signal/IPC timeout/client/upstream failure and
+recovery are checked. Typed causes, body counters, absent fabricated EOS/outcomes,
+one cleanup and full process/origin/relay/socket teardown pass. HTTP/1 truncation
+proves neither TCP RST nor multiplexed stream reset. The first client-reset
+fixture also closed upstream; its observed upstream cause was retained and the
+fixture now keeps upstream open until original native client-cancel confirmation.
+
+Initial private native runs exposed empty-data and retained-informational-header
+handling errors in the new Rust code; their guards and actual host regressions
+now pass. No C/reference finding or fix is included. Native-feature units11 and
+warning-denied feature Clippy pass on Stable/actualMSRV. Full default Stable754
+and actualMSRV755 workspace gates pass; optional-host/source-bound checks remain
+separate from those default gates. Source32afbdb2e344b0b5072667f9d7f03501a03fa67a82b725108cccbbfba95410b5,
+lockae93ccf3b8087dc95030079a2817b3e478981aa35c5f709faf90fda628e90eb0.
+Final local gates: native-feature warning-denied documentation756, actualMSRV
+all-target build764/Clippy765 and all seven final service loaders766 pass.
+Parent bilingual/docs/links760 and Change Record761, Framework documentation763
+and generated archive758 pass. Adapter run762 passes168 of169 tests; the unchanged
+clean Parent6461a5b7/recorded Framework1fdfcf41 combination fails before execution
+because its old inventory binds paths removed by the Rust rewrite. The failure
+is retained as a recorded-pin compatibility gap, with no test or pin change.
+Delivery/current-head CI and published-pair host receipts are still pending.
+
+The bounded role is haproxy-spoe-spop's response observer. Pure direct-engine
+HTX, full CLI/default/config/worker compatibility, TLS/H2/H3/version/C-differential/
+fault/fuzz/mutation/load/reload/multicore/hard-hang acceptance and all other original
+migration work remain required. Strict capability stays zero/startup refused.
+No C/Go reference, Parent Framework gitlink/revision pin or MRTS changes.

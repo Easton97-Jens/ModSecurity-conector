@@ -784,3 +784,62 @@ Standard-/Worker-Kompatibilität, Multicore/Isolation hängender nativer Aufrufe
 und volle Protokoll-/Konfigurations-/Differential-/Fehler-/Fuzz-/Mutations-/Last-/
 Reload-Abnahme bleiben Pflicht. Keine C-/Go-Referenz, Framework-Quelle/Gitlink/
 Pins oder MRTS werden in diesem Inkrement geändert.
+
+## Native HAProxy-HTX-Response-Companion-Callbacks
+
+Das optionale Linux-Feature native-htx registriert echte Filter-Lifecycle-,
+Header-/Data-/End-/Reset-/Reply-Callbacks über die ausgewählte HAProxy-ABI.
+Der Buildhelfer prüft offizielles3.2.26/Archiv760ef35f, jedes Quellmitglied und
+die materialisierte Kopie und generiert Bindings aus echten Build-Flags. Er
+kopiert keinen Projekt-C-Filter, patcht keine Quelle und linkt den Rust-Client
+statisch. Native Make-Pfade/ABI-Overrides scheitern sicher. Bereits ausgewählte
+direkte bindgen-/libc-Kanten verwenden alle159 bisherigen Pakete/Pins/Quellen/
+Checksummen unverändert; die Lock-Prüfung besteht.
+
+Der Filter nutzt vorhandenen Core-MRC1-Client und ursprüngliche native Rust-SPOP-
+Transaktion ohne zweite Engine/Codec/Tokio-Runtime in HAProxy. Besessene
+Konfiguration bleibt durch Arc gültig; kein ungeprüftes Send/Sync kommt hinzu.
+Vor reentranten Host-Reply-/Redirect-/Stop-Aufrufen verlässt Peer-Ownership den
+Kontext; Detach leert vor Free den Zeiger. Leere Payload-Callbacks reichen null
+weiter, ohne Daten/EOS zu erfinden. Header folgen nach Zwischenantworten aktivem
+HTX.first; Body-Offsets bleiben relativ zu head. Resets vor P3 erhalten den
+wartenden Owner; spätere Resets beenden ihn einmalig ohne Wiederholung. Literale
+Redirect-Kopien/Handles werden gelöscht. Host-Operationen erfolgen vor MRC1-Outcome.
+
+Stable752 und natives echtes Rust1.90-753 bestehen jeweils45 HTTP/45 ursprüngliche
+Kontexte/220 unabhängig verifizierte originale Common-Events, sechs Konfigurations-
+kontrollen und41 gebundene Eingaben. Geprüft werden tatsächliche Host-/Agent-Kind-
+PIDs, geladene Maps/Version von SDK3.0.19, originale Host-IDs/Header/P1-Variablen,
+P1/P2/P3-Sperre/-Redirect, progressives P4, Off/Safe/natives Reject, HEAD/204/304,
+getrennte/gemeinsame100-Antworten, vier parallele Requests je gewöhnlichem Modus,
+Signal-/IPC-Deadline-/Client-/Upstream-Fehler und Erholung. Typisierte Gründe,
+Body-Zähler, fehlende erfundene EOS/Outcomes, genau ein Cleanup und vollständiger
+Prozess-/Origin-/Relay-/Socket-Abbau bestehen. HTTP/1-Verkürzung belegt weder
+TCP-RST noch multiplexierten Stream-Reset. Die erste Client-Reset-Fixture schloss
+zusätzlich den Upstream; der beobachtete Upstream-Grund blieb erhalten. Die
+Fixture hält ihn nun bis zur ursprünglichen nativen Client-Cancel-Bestätigung offen.
+
+Erste private Native-Läufe fanden Fehler der neuen Rust-Verarbeitung bei leeren
+Daten und verbliebenen Zwischenantwort-Headern; Guards und echte Host-Regressionen
+bestehen jetzt. Kein C-/Referenzfinding oder -Fix wird aufgenommen. Elf Native-
+Feature-Tests und Feature-Clippy mit Warnungen als Fehler bestehen unter Stable/
+echtem MSRV. Vollständige Standard-Workspace-Gates Stable754 und echtesMSRV755
+bestehen; optionale Host-/Quellnachweise bleiben davon getrennt. Quelle
+32afbdb2e344b0b5072667f9d7f03501a03fa67a82b725108cccbbfba95410b5,
+Lockae93ccf3b8087dc95030079a2817b3e478981aa35c5f709faf90fda628e90eb0.
+Finale lokale Gates: Native-Feature-Dokumentation756 mit Warnungen als Fehler,
+echter MSRV-All-Target-Build764/Clippy765 und alle sieben finalen Dienst-Loader766
+bestehen. Parent-Zweisprachigkeit/Docs/Links760 und Change Record761,
+Framework-Dokumentation763 und generiertes Archiv758 bestehen. Adapterlauf762
+besteht168 von169 Tests; die unveränderte saubere Kombination Parent6461a5b7/
+aufgezeichnetes Framework1fdfcf41 scheitert vor Ausführung, weil ihr altes Inventar
+durch den Rust-Rewrite entfernte Pfade bindet. Der Fehler bleibt als aufgezeichnete
+Pin-Kompatibilitätslücke erfasst; Tests und Pins werden nicht geändert.
+Veröffentlichung/aktuelle CI und Host-Receipts des veröffentlichten Paars sind offen.
+
+Die begrenzte Rolle ist der Response-Observer von haproxy-spoe-spop. Reine direkte
+HTX-Engine, vollständige CLI-/Standard-/Konfigurations-/Worker-Kompatibilität,
+TLS/H2/H3/Versions-/C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Reload-/Multicore-/
+Hard-Hang-Abnahme und alle anderen ursprünglichen Migrationsziele bleiben Pflicht.
+Strict-Fähigkeit bleibt null/Start abgelehnt. Keine C-/Go-Referenz, Parent-Framework-
+Gitlink/Revisionpins oder MRTS werden geändert.

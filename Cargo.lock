@@ -643,7 +643,9 @@ dependencies = [
 name = "modsecurity-connector-haproxy"
 version = "0.1.0"
 dependencies = [
+ "bindgen",
  "futures-util",
+ "libc",
  "modsecurity-connector-native-engine",
  "modsecurity-core",
  "modsecurity-rs",

@@ -17,8 +17,8 @@ weder den Composite-Dienst noch einen Nachweis der Produktionsreife.
 | `engvoyext_proc` | Envoy ext_proc (gRPC) | Native gRPC-Tests und begrenzte echte Envoy-TLS/H1-Tests bestehen. Vollständige Host-/Protokollparität bleibt offen. |
 | `engvoyext_proc` | Envoy ext_authz (gRPC-Composite) | P1/P2-Autorisierung, danach Response-ext_proc auf derselben Rust-Transaktion. Frische Envoy-Host-Abnahme und separate HTTP-/MRC1-Dienstübernahme bleiben offen. |
 | `apache` | Apache-httpd-Modul | Native Prefork-Hooks/-Filter und Bereichs-Merging implementiert; begrenzte H1-Nachweise. Vollständige Host-/MPM-/Konfigurationsparität bleibt offen. |
-| `haproxy` | HAProxy HTX | Request- und Response-Head-Abbildung. Native HTX-Callbacks offen. |
-| `haproxy` | HAProxy SPOE/SPOP | `haproxy_modsecurity_spoa` nutzt gemeinsame Runtime und MRC1 auf ursprünglichem Kontext; neun Programm-/SDK-Tests bestehen. Echtes Rust-HTX und volle HAProxy-Host-Abnahme bleiben offen. Die ältere reine Request-Diagnose bleibt separat. |
+| `haproxy` | HAProxy HTX | Head-Abbildung und optionale native Response-Companion-Callbacks. Reine direkte HTX-Engine-Verarbeitung bleibt erforderlich. |
+| `haproxy` | HAProxy SPOE/SPOP | Gemeinsame Runtime, MRC1 auf ursprünglichem Kontext und optionaler nativer HTTP/1-Observer. Echte Host-Fixtures prüfen 45 HTTP/45 native Kontexte/220 Originalevents; vollständige Profilabnahme bleibt erforderlich. Die Request-Diagnose bleibt separat. |
 | `lighttpd` | lighttpd gepatcht | Abbildung des nativen Request-Heads. Callbacks des gepatchten Moduls offen. |
 | `lighttpd` | lighttpd stock/Sidecar | Gemeinsame Runtime/CLI, privater Request-Spool, fortlaufende HTTP/1.1-Responses, beobachtete Schreibvorgänge und Receipts. Volle lighttpd-Host-/Differenz-/Last-/Mehrkernabnahme offen. |
 | `nginx` | NGINX-HTTP-Modul | Native Registrierung, Hooks und Filter implementiert; begrenzte H1-Nachweise. Vollständige Protokoll-/Hostparität bleibt offen. |
@@ -208,8 +208,10 @@ ein unbeanspruchtes Handle bis zum vollständigen Socket-Schreiben, ohne
 physische HTTP-Ausgabe zu behaupten. Das unveränderte Profil verweigert Strict
 beim Start; Off/Safe und native Body-Limit-Protokollergebnisse bleiben getrennt.
 Die [HAProxy-Anleitung](haproxy/README.de.md) beschreibt exakte Grenzen für
-vollständige Samples, Credentials, CLI, Quoten/Deadlines und Abnahme. Echtes
-Rust-HTX, volle Betriebskompatibilität und Host-/Lastabnahme bleiben erforderlich.
+vollständige Samples, Credentials, CLI, Quoten/Deadlines und Abnahme.
+Das optionale Feature `native-htx` liefert echte HTTP/1-Response-Callbacks; exakter
+Host-Build und Grenzen stehen in der Anleitung. Reine HTX-Engine-Verarbeitung,
+volle Betriebskompatibilität und vollständige Host-/Lastabnahme bleiben erforderlich.
 
 ## HAProxy-SPOE-Dienst für Requests
 
@@ -226,7 +228,8 @@ enthält die Argumente. Das Frontend muss die Transaktion als gesperrt
 initialisieren und den ACK-Status sowie die Block-Variable auswerten, auch
 wenn der Agent ausfällt. Die Frame-Grenze muss zum HAProxy-Puffer passen. Der
 Host-Test prüfte Allow und regelbasierte Sperren in P1 und P2.
-Response-Companion und HTX-Callbacks werden getrennt portiert.
+Die Diagnose bleibt requestseitig; separater Runtime-Dienst und nativer Observer
+stellen die oben beschriebene Companion-Route bereit.
 
 Der Build-Adapter beachtet die Framework-Vertragsvariablen
 `MODSECURITY_INCLUDE_DIR` und `MODSECURITY_LIB_DIR`, versucht danach
