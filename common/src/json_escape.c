@@ -76,6 +76,26 @@ static void append_json_byte_escape(
     append_json_bytes(sequence, sizeof(sequence), dst, dst_size, position);
 }
 
+/* A byte that is not part of a valid UTF-8 sequence has no code point. Write it
+ * as the visible text \xHH, so a reader cannot take it for the character with
+ * the same number. */
+static void append_json_invalid_byte(
+    unsigned char value,
+    char *dst,
+    size_t dst_size,
+    size_t *position) {
+    static const char hex[] = "0123456789abcdef";
+    char sequence[5] = {
+        '\\',
+        '\\',
+        'x',
+        hex[(value >> 4U) & 0x0fU],
+        hex[value & 0x0fU],
+    };
+
+    append_json_bytes(sequence, sizeof(sequence), dst, dst_size, position);
+}
+
 static int utf8_continuation(unsigned char value) {
     return value >= 0x80U && value <= 0xbfU;
 }
@@ -173,7 +193,7 @@ static size_t append_json_default_value(
         return 1U;
     }
     if (sequence_size == 0U) {
-        append_json_byte_escape(value, dst, dst_size, position);
+        append_json_invalid_byte(value, dst, dst_size, position);
         return 1U;
     }
     if (is_line_separator_sequence(bytes, sequence_size)) {

@@ -1291,7 +1291,9 @@ static msconnector_transaction_correlation_entry *correlation_registry_find_lock
     const char *connector_id,
     const char *host_id,
     int *foreign) {
-    *foreign = 0;
+    if (foreign != NULL) {
+        *foreign = 0;
+    }
     for (size_t index = 0U; index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY;
          ++index) {
         msconnector_transaction_correlation_entry *entry = &registry->entries[index];
@@ -1303,7 +1305,9 @@ static msconnector_transaction_correlation_entry *correlation_registry_find_lock
             same_text(entry->transaction.host_id, host_id)) {
             return entry;
         }
-        *foreign = 1;
+        if (foreign != NULL) {
+            *foreign = 1;
+        }
     }
     return NULL;
 }
@@ -1363,7 +1367,6 @@ int msconnector_transaction_correlation_register_request(
     uint64_t now_ms,
     uint64_t ttl_ms) {
     size_t free_index = 0U;
-    int foreign;
 
     if (registry == NULL || transaction == NULL || ttl_ms == 0U ||
         transaction->completed_phase_mask !=
@@ -1378,7 +1381,7 @@ int msconnector_transaction_correlation_register_request(
     correlation_registry_lock(registry);
     (void)correlation_registry_expire_locked(registry, now_ms);
     if (correlation_registry_find_locked(registry, transaction->transaction_id,
-            transaction->connector_id, transaction->host_id, &foreign) != NULL) {
+            transaction->connector_id, transaction->host_id, NULL) != NULL) {
         correlation_registry_unlock(registry);
         return MSCONNECTOR_TRANSACTION_TRANSITION_DUPLICATE_PHASE;
     }
@@ -1422,8 +1425,7 @@ int msconnector_transaction_correlation_claim_response(
         if (!foreign) {
             (void)correlation_registry_expire_locked(registry, now_ms);
         }
-        result = foreign ? MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH :
-            MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
+        result = MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
     } else if (entry->expires_at_ms <= now_ms) {
         correlation_entry_discard_locked(entry,
             MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED, now_ms);
@@ -1444,7 +1446,6 @@ int msconnector_transaction_correlation_release(
     msconnector_transaction_contract *transaction,
     uint64_t now_ms) {
     msconnector_transaction_correlation_entry *entry;
-    int foreign;
     int result;
 
     if (registry == NULL || transaction == NULL ||
@@ -1455,10 +1456,9 @@ int msconnector_transaction_correlation_release(
     }
     correlation_registry_lock(registry);
     entry = correlation_registry_find_locked(registry, transaction->transaction_id,
-        transaction->connector_id, transaction->host_id, &foreign);
+        transaction->connector_id, transaction->host_id, NULL);
     if (entry == NULL) {
-        result = foreign ? MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH :
-            MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
+        result = MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
     } else if (!same_text(entry->transaction.canonical_transaction_id,
             transaction->canonical_transaction_id)) {
         /* The host reused the ID after this transaction's entry had expired. */
@@ -1485,7 +1485,6 @@ int msconnector_transaction_correlation_revoke_request(
     const char *host_id,
     uint64_t now_ms) {
     msconnector_transaction_correlation_entry *entry;
-    int foreign;
     int result;
 
     if (registry == NULL || text_is_empty(transaction_id) ||
@@ -1494,10 +1493,9 @@ int msconnector_transaction_correlation_revoke_request(
     }
     correlation_registry_lock(registry);
     entry = correlation_registry_find_locked(registry, transaction_id,
-        connector_id, host_id, &foreign);
+        connector_id, host_id, NULL);
     if (entry == NULL) {
-        result = foreign ? MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH :
-            MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
+        result = MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
     } else if (entry->claimed) {
         result = MSCONNECTOR_TRANSACTION_TRANSITION_PREMATURE_CLEANUP;
     } else {

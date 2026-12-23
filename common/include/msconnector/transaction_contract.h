@@ -366,8 +366,9 @@ msconnector_transaction_decision_kind
 msconnector_transaction_decision_kind_from_engine(const msconnector_decision *decision);
 
 /* Entries are keyed by connector, host and host transaction ID. A caller with
- * a different connector or host receives CORRELATION_MISMATCH and can neither
- * expire nor change the entry. No in-tree connector uses this registry. */
+ * a different connector or host receives CORRELATION_MISSING, as if the entry
+ * did not exist, and can neither expire nor change it. No in-tree connector
+ * uses this registry. */
 void msconnector_transaction_correlation_registry_init(
     msconnector_transaction_correlation_registry *registry);
 int msconnector_transaction_correlation_register_request(
