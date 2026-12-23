@@ -39,7 +39,7 @@ Experimente ersetzen sie erst nach nachgewiesener Gleichwertigkeit.
 | --- | --- | --- |
 | Apache | Native Rust-cdylib; echtes Modul, Hooks, Input-/Output-Filter, APR-Besitz und MPM/Reload | Echtes Modul/APR/Filter, begrenztes Prefork-H1 mit Directory-/Location-Fragmenten; Thread-MPMs und .htaccess-Unterstützung offen |
 | NGINX | Natives dynamisches Rust-Modul; Konfiguration, Access/Header/Body/Log, Pools und Worker | Offizielle ngx-Bindings, echter Deskriptor/Filter, asynchroner Body und Pool-/Worker-Lifecycle; begrenzte H1-Nachweise. Volle Versions-/Protokoll-/Fehler-/Differentialabnahme offen |
-| HAProxy HTX | Nativer Rust-Filter gegen passendes internes HAProxy-ABI/Build | Optionale Response-Companion-Callbacks mit generierter ABI; direkte HTX-Engine-Verarbeitung bleibt erforderlich |
+| HAProxy HTX | Nativer Rust-Filter gegen passendes internes HAProxy-ABI/Build | Companion-/Direkt-Callbacks mit generiertem ABI und einem ursprünglichen Core-Owner; begrenzter HTTP/1-Nachweis, vollständige Betriebs-/Protokoll-/Worker-Abnahme bleibt erforderlich |
 | HAProxy SPOE/SPOP | Externer Rust-SPOP-Agent und nativer Response-Observer | Gemeinsame Runtime und MRC1 auf ursprünglichem Kontext; begrenzter echter HTTP/1-Host-/SDK-/Originalevent-Nachweis, vollständige Betriebs-/Protokoll-/Worker-Parität bleibt erforderlich |
 | Envoy ext_proc | Externer Rust-gRPC-Verarbeitungsdienst | Gemeinsame Runtime/Konfiguration; 13 Programm-/SDK-Tests und begrenztes echtes Envoy-TLS/H1 bestehen. Volle Host-/Protokoll-/späte Aktionsabnahme bleibt offen |
 | Envoy ext_authz | Rust-Autorisierung mit Response-Companion-/Composite-Integration | Composite-Pfad vorhanden; gemeinsamer HTTP-Dienst/E4 offen |

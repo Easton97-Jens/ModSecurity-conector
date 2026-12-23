@@ -3,8 +3,8 @@
 //!
 //! HAProxy HTX and SPOE/SPOP adapters for the Rust migration.
 //!
-//! HTX head mapping, the shared-Runtime SPOP/MRC1 service, and an optional
-//! `native-htx` response-companion filter are implemented. The host feature
+//! HTX head mapping, the shared-Runtime SPOP/MRC1 service, and optional
+//! `native-htx` response-companion/direct-engine filters are implemented. The host feature
 //! requires the selected HAProxy SDK/build and separate host qualification;
 //! default library artifacts do not register a native filter. Complete profile
 //! acceptance remains required; see the paired crate guide.
@@ -13,6 +13,15 @@
 //! (`LoadedEngine` / `NativeOps`), which calls libModSecurity via `modsecurity-rs`.
 //! The native response observer calls that backend through Core MRC1.
 
+// SDK component cases in this test process share its exclusive native engine.
+// The futures-aware guard permits the SPOP I/O test to await production delivery
+// while keeping independent libtest threads from starting another SDK owner.
+#[cfg(all(test, feature = "native-engine"))]
+pub(crate) static NATIVE_SDK_TEST_OWNER: futures_util::lock::Mutex<()> =
+    futures_util::lock::Mutex::new(());
+
+#[cfg(feature = "native-engine")]
+pub mod direct_engine;
 pub mod htx;
 #[cfg(all(feature = "native-htx", not(target_os = "linux")))]
 compile_error!("the selected native HAProxy HTX ABI requires Linux");

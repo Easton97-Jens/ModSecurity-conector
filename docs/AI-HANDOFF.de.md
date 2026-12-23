@@ -20,9 +20,10 @@ Originalcheckout bleibt mit Benutzeränderungen auf rust. Isolierter Worktree:
 `codex/rust-migration-20261222`, Rewrite-Basis
 `27fc0e59ffa14042a0fc8eac0930459797af3252`.
 [Parent-Entwurfs-PR580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580)
-hat Ziel rust. Parent6461a5b7 (Rust-HAProxy-SPOP-Dienst) hat grüne
-Exact-Head-Stable-/MSRV-CI test-rust51266549903. Der nachfolgende native
-Response-Observer steht unten; dessen Lieferung/aktuelle CI getrennt abgleichen.
+hat Ziel rust. Früherer Parentfd6f17ed (nativer Rust-HAProxy-Response-Observer) hat grüne
+Exact-Head-Stable-/MSRV-CI test-rust51293198179. Frameworkb07ae5d1 hat grüne
+test-common51297400141/lint51297400239. Frische echte Host-Läufe Stable797/MSRV798
+qualifizieren jenes veröffentlichte Response-Paar; der direkte HTX-Stand folgt unten.
 Tatsächliche Git-/PR-Heads und privaten Lieferledger vor Fortsetzung abgleichen.
 
 Framework ist ein eigenes Repository unter modules/ModSecurity-test-Framework,
@@ -592,7 +593,7 @@ keinen Projekt-C-Filter und linkt Rust statisch. SDK-Hinweise bleiben bei dessen
 Quellen. Der Host ist Core-MRC1-Client; derselbe ursprüngliche Rust-SPOP-/NativeOps-
 Kontext besitzt libModSecurity3.0.19. HAProxy startet weder zweite Engine noch Tokio.
 
-Aktuelle Rust-Quelle32afbdb2e344b0b5072667f9d7f03501a03fa67a82b725108cccbbfba95410b5
+Veröffentlichte Response-Observer-Rust-Quelle32afbdb2e344b0b5072667f9d7f03501a03fa67a82b725108cccbbfba95410b5
 und Lockae93ccf3b8087dc95030079a2817b3e478981aa35c5f709faf90fda628e90eb0
 bestehen11 Native-Feature-Tests und Feature-Clippy mit Warnungen als Fehler unter
 Stable und echtem Rust1.90. Native Stable752 und echtes MSRV753 bestehen jeweils
@@ -631,3 +632,68 @@ nicht abgeschwächt. Reine direkte HTX-Engine, vollständige
 Betriebs-CLI-/Standard-/Konfigurations-/Worker-Gleichheit sowie H2/H3/TLS/Versions-/
 C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Reload-/Multicore-/Hard-Hang-Abnahme
 und alle übrigen ursprünglichen Migrationsziele bleiben PFLICHT.
+
+## Nativer direkter HTX-Zwischenstand
+
+Das frühere veröffentlichte Response-Observer-Paar Parentfd6f17ed/Frameworkb07ae5d1
+besteht Stable797/echtesMSRV798 und dessen Exact-Head-CI. Dieser Zwischenstand
+implementiert zusätzlich direktes `haproxy-htx`-P1-P4 auf der ursprünglichen
+Core-Transaktion. Generierte ABI-Deklarationen des ausgewählten Builds liefern
+echte Endpunkte/Stream-IDs und alle Request-/Response-Callbacks. Core behält
+Policy, Audit und P5-/Free-Ownership. Threadlokaler schwacher nativer Seed und
+self_cell sichern überlappende Konfigurations-/Sitzungslebenszeiten ohne ungeprüftes
+Send/Sync oder produktive Tokio-Runtime.
+
+Direktes HAProxy3.2.26/libModSecurity3.0.19 besteht unter Stable844 und echtem
+Rust1.90-MSRV845 jeweils47 HTTP/47 ursprüngliche native Transaktionen/235 unabhängig
+nachgerechnete Common-Events,11 Konfigurationskontrollen und2 kontrollierte
+Startablehnungen nativer Regeln. Receipts haproxy-direct-native-j4wfg919 /
+haproxy-direct-native-s_fzkrwi binden Parent-Rust-Quelle
+c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5,
+Lock6e9b649cf111fd40b46d5b95b0b5f8904b6dd208b33b0a2bc31cfcd902e54f5f
+und ausführbare Framework-Quelle
+2f98d4e7b2c4c5497d0dbca41f0d84828f9d7b597519803abe050a42afbd419c.
+Jeder Lauf prüft37 gebundene Eingaben, tatsächliche Host-/SDK-Mappings und
+vollständiges Cleanup ohne Zwang. Fälle umfassen P1/P2/P3-Sperre, Redirect,
+P1-TX-Variablen desselben Owners bis P3/P4, HEAD/204/304/100, Off/Safe, natives
+Request-/Response-Reject, spätes Regel-Drop unter Safe, parallele Requests,
+typisierte Client-/Upstream-Fehler, Erholung und Leerlaufen bei aktiver Antwort.
+Ein echtes Sechs-Byte-Client-Präfix geht kontrolliertem Upstream-EOS voraus.
+Die Request-Fixture beobachtet hier null Anwendungsdispatches; streamendes
+direktes P2 verspricht dennoch kein allgemeines Zurückhalten des Requests.
+
+Companion-Regressionen850/851 mit denselben neuen Host-Builds kombinierter Features
+bestehen jeweils45 HTTP/45 ursprüngliche Transaktionen/220 Originalevents.
+Receipts haproxy-native-0ws9lv6z / haproxy-native-njl2gztm binden dasselbe Quellpaar.
+Kombinierte SDK-/ABI-Features832/833 bestehen jeweils20 Tests; Warnungen als Fehler
+835/836 bestehen. Stable-Workspace842 besteht748 Tests (728 native,2 Compile-Fail-
+Doctests,18 Mock); echtesMSRV843 besteht730 native/Doc-Tests ohne ignorierte Fälle.
+Echter MSRV-All-Target-Build847 und alle sieben finalen Dienst-Loader848 bestehen.
+Das reine Client-Feature852/853 besteht13 ABI-Fälle/striktes Clippy. Root-Lock
+erhält alle159 Paketversionen/Quellen/Checksummen; nur die bereits ausgewählte
+direkte self_cell1.3.0-Kante kam hinzu. Framework-Archiv839 erhält9333 Definitionen
+in736 Quellen, ohne80 Standardselektoren/100 eindeutige Standardfälle zu ändern.
+
+Frühere fehlgeschlagene Beobachtungen bleiben erhalten: fehlende vertrauenswürdige
+Komponentenprovenienz, um eine Prozess-Engine konkurrierende SDK-Tests, Annahmen der
+Fixture zu Request-Zählern/Fehlerphase und ein doppeltes Stoppsignal beim Leerlaufen.
+Drei SDK-Komponentenfälle teilen jetzt einen vorhandenen Future-fähigen cfg(test)-
+Guard; produktive Ownership ist unverändert. Drain sendet ein echtes SIGUSR1 bei
+aktiver Antwort und wartet dann auf sauberes Ende; Null-Exit/Prozessgruppen-/P5-
+Prüfungen bleiben erhalten.
+
+Der direkte Owner lässt derzeit nur tatsächliches nbthread1 und Off/Safe zu;
+Strict-Fähigkeit bleibt null. Dies ist ein begrenzter Implementierungsstand.
+Vollständige Direktprofil-/CLI-/Standard-/Konfigurations-/Worker-/Protokoll-/
+Versions-/C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Reload-/Multicore-/Hard-Hang-
+Abnahme bleibt PFLICHT. Die aufgezeichnete1fdf-Inventar-Kompatibilitätslücke
+bleibt; Parent-Gitlink/Revisionspins und MRTS bleiben unverändert. Lokale
+Quellprüfung, Prüfung des veröffentlichten Paars und aktuelle CI sind getrennte
+Liefernachweise.
+
+Als Nächstes diesen Stand liefern und prüfen, danach das noch fehlende native
+gepatchte Rust-lighttpd-Plugin implementieren. Alle übrigen ursprünglichen
+Migrationsziele einschließlich Go-/Framework-Ablösung und Worker-Architektur
+bleiben erforderlich; Gesamtmigration bleibt IN_PROGRESS.
+
+Erweiterte On-Demand-Adaptertests855:173 von174 Tests bestehen; der eine erhaltene Fehler ist die saubere aufgezeichnete Parentfd6f17ed-/Framework1fdf-Inventar-Kompatibilitätslücke vor Ausführung. Tests und Pins werden nicht abgeschwächt. Zusätzliche Fixture-Fehler849 kamen von inkonsistenten deklarierten/Temp-Roots; konsistente Framework-eigene Roots854/855 beheben sie. Striktes reines Client-MSRV-Clippy857 besteht ebenfalls.

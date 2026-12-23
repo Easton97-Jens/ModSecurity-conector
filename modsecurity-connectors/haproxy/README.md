@@ -1,4 +1,4 @@
-# Rust HAProxy SPOP agent and native response observer
+# Rust HAProxy SPOP agent and native HTX filters
 
 **Language:** English | [Deutsch](README.de.md)
 
@@ -6,8 +6,9 @@
 owner. A complete SPOP request runs P1/P2; an allowed request publishes an opaque
 `response_handle` for private MRC1-v3 P3/P4 on the same original native context.
 All engine calls use the native bridge and modsecurity-rs. The optional
-`native-htx` feature supplies a native HTTP/1 response-companion filter. The
-separate pure `haproxy-htx` engine profile and full migration remain unfinished.
+`native-htx` feature supplies a native HTTP/1 response-companion filter. Combined
+with `native-engine`, it also supplies the separate direct `haproxy-htx` engine
+path. Complete profile acceptance and full migration remain unfinished.
 
 ## Start and configuration
 
@@ -148,13 +149,60 @@ with an explicit LogOnly outcome. Authenticated native Reject stops the owned
 HTTP/1 stream and remaining queue even under Safe; confirmation follows the
 actual host operation. This proves neither TCP RST nor multiplexed stream reset.
 The backend Runtime owns phase-4 policy. The filter accepts Off/Safe and refuses
-Strict, matching the unchanged profile's zero Strict capability. Unimplemented
-direct-engine options such as `rules-file` and unsupported request protocol
-versions fail closed.
+Strict, matching the unchanged profile's zero Strict capability. Client-only
+builds refuse `rules-file`; mixed companion/direct options and unsupported
+request protocol versions fail closed.
 
 Native MRC1 calls wait synchronously within their budget on the HAProxy thread.
 Four parallel fixture requests do not qualify CPU workers or blocking/hard-hang
 isolation.
+
+## Native direct HTX engine
+
+With explicit `MODSECURITY_INCLUDE_DIR` and `MODSECURITY_LIB_DIR` selecting the
+reviewed native SDK, add `--direct-engine` to the build helper above and use a
+fresh build directory. This selects `native-htx,native-engine`, links the selected
+SDK with an explicit runpath and records its protected library digest in the
+build review. The default helper invocation remains the companion-only build.
+
+The direct frontend uses these native options:
+
+```haproxy
+global
+    nbthread 1
+# In an HTTP frontend:
+filter modsecurity-htx rules-file /private/haproxy/modsecurity.conf events-file /private/haproxy/events.jsonl phase4-mode safe
+```
+
+`rules-file` is required; `events-file` is optional and `phase4-mode` defaults to
+`off`. Off/Safe are accepted. Strict is refused against the canonical profile's
+unchanged zero capability. Duplicate file options, missing values, unknown
+options and mixed companion/direct configuration are refused. The last explicit
+valid phase-4 setting wins. The current direct owner requires actual
+`global.nbthread=1`; this is an admission boundary pending the required multicore
+implementation, not a replacement for it.
+
+The generated selected-build ABI supplies request/response HTX views, real
+frontend endpoints and `stream.uniq_id`. The event ID is
+`haproxy-htx-<native-stream-id>`, independent of request headers. Optional trusted
+`MSCONNECTOR_HAPROXY_HTX_RUN_ID` identifies operator-selected runs. P1 through
+P4 use one original Core Runtime transaction through modsecurity-rs; P1 TX
+variables remain available to P3/P4. Core retains policy, counters, original
+events and P5/free ownership. Configuration and outstanding sessions retain
+their own ruleset lifetimes while sharing one native process engine. Native
+handles stay on their owner thread; the direct production path starts no Tokio
+runtime.
+
+DATA is offered once, and only real end callbacks finish request/response bodies.
+Direct request inspection streams input: an application may receive request
+bytes before P2 denies. This path does not promise request withholding. Headers
+are conservatively sealed before response body forwarding; this alone proves no
+client write. Off/Safe late continuation uses Core's existing policy; native
+Reject remains terminal under Safe, including after commitment. Physical host
+operations precede outcome acknowledgement. Unknown unfinished ownership records
+a Connector error without inventing client cancellation or EOS. Native SDK
+execution remains synchronous; deadlines, process workers and hard-hang
+isolation still require their separate implementation and acceptance.
 
 ## Verification and remaining acceptance
 
@@ -169,7 +217,7 @@ Common hash recomputation and real HAProxy HTTP action proof remain separate.
 
 The retained `haproxy_spop_request` is explicitly a request-only diagnostic
 compatibility entry. It does not activate this canonical companion profile.
-Pure native HTX engine handling, complete actual-host/C-peer qualification, full operational
+Complete native direct HTX/actual-host/C-peer qualification, full operational
 CLI/config/default/worker compatibility, all host/protocol/version/differential/
 fault/fuzz/mutation/load/reload checks and multicore/hard-hang isolation remain
 required. The default library build does not enable native filter registration.

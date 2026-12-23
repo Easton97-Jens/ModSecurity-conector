@@ -4,6 +4,10 @@
 //! performs the host operation before confirming its outcome.
 
 mod buffer;
+#[cfg(feature = "native-engine")]
+mod direct;
+#[cfg(feature = "native-engine")]
+mod host;
 mod peer;
 
 #[allow(
@@ -44,6 +48,25 @@ struct Config {
     timeout_ms: u64,
     uid: u32,
     gid: u32,
+}
+
+enum Configuration {
+    Companion(Arc<Config>),
+    #[cfg(feature = "native-engine")]
+    Direct(Arc<direct::Config>),
+}
+
+enum StreamContext {
+    Companion(Context),
+    #[cfg(feature = "native-engine")]
+    Direct(direct::Context),
+}
+
+#[cfg(feature = "native-engine")]
+thread_local! {
+    // Native handles are retained only on the admitted owner thread. The
+    // global host configuration contains safe owned values, never this Rc.
+    static DIRECT_ENGINES: std::cell::RefCell<std::collections::BTreeMap<usize, crate::direct_engine::DirectEngine>> = const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
 }
 
 impl Config {
@@ -147,7 +170,31 @@ fn guarded<T>(fallback: T, call: impl FnOnce() -> T) -> T {
 // destroy a stream. The only persisted pointer is HAProxy's owned Box slot.
 unsafe fn context<'a>(filter: *mut ffi::filter) -> Option<&'a mut Context> {
     let filter = unsafe { filter.as_mut() }?;
-    unsafe { filter.ctx.cast::<Context>().as_mut() }
+    match unsafe { filter.ctx.cast::<StreamContext>().as_mut() }? {
+        StreamContext::Companion(context) => Some(context),
+        #[cfg(feature = "native-engine")]
+        StreamContext::Direct(_) => None,
+    }
+}
+
+#[cfg(feature = "native-engine")]
+unsafe fn is_direct(filter: *mut ffi::filter) -> bool {
+    let Some(filter) = (unsafe { filter.as_ref() }) else {
+        return false;
+    };
+    matches!(
+        unsafe { filter.ctx.cast::<StreamContext>().as_ref() },
+        Some(StreamContext::Direct(_))
+    )
+}
+
+#[cfg(feature = "native-engine")]
+unsafe fn direct_context<'a>(filter: *mut ffi::filter) -> Option<&'a mut direct::Context> {
+    let filter = unsafe { filter.as_mut() }?;
+    match unsafe { filter.ctx.cast::<StreamContext>().as_mut() }? {
+        StreamContext::Direct(context) => Some(context),
+        StreamContext::Companion(_) => None,
+    }
 }
 
 unsafe fn argument<'a>(args: *mut *mut c_char, index: usize) -> Result<&'a str, ()> {
@@ -197,7 +244,19 @@ unsafe extern "C" fn parse(
                 options.push((name, value));
                 index += 2;
             }
-            let owned = Box::new(Arc::new(Config::parse(&options)?));
+            let configuration = if options.iter().any(|(name, _)| *name == "rules-file") {
+                #[cfg(feature = "native-engine")]
+                {
+                    Configuration::Direct(Arc::new(direct::Config::parse(&options)?))
+                }
+                #[cfg(not(feature = "native-engine"))]
+                {
+                    return Err(b"modsecurity-htx: direct engine support is not built\0".as_slice());
+                }
+            } else {
+                Configuration::Companion(Arc::new(Config::parse(&options)?))
+            };
+            let owned = Box::new(configuration);
             // Publication happens only after complete validation/allocation.
             unsafe {
                 (*config).id = c"modsecurity-rust-htx".as_ptr();
@@ -225,27 +284,56 @@ unsafe extern "C" fn check(_proxy: *mut ffi::proxy, config: *mut ffi::flt_conf) 
         let Some(config) = (unsafe { config.as_ref() }) else {
             return 1;
         };
-        let Some(config) = (unsafe { config.conf.cast::<Arc<Config>>().as_ref() }) else {
+        let Some(config) = (unsafe { config.conf.cast::<Configuration>().as_ref() }) else {
             return 1;
         };
-        i32::from(!config.check())
+        match config {
+            Configuration::Companion(config) => i32::from(!config.check()),
+            #[cfg(feature = "native-engine")]
+            Configuration::Direct(_) => i32::from(!host::single_thread()),
+        }
     })
 }
 
 unsafe extern "C" fn init(proxy: *mut ffi::proxy, config: *mut ffi::flt_conf) -> c_int {
-    if unsafe { check(proxy, config) } == 0 {
+    guarded(-1, || {
+        if unsafe { check(proxy, config) } != 0 {
+            return -1;
+        }
+        #[cfg(feature = "native-engine")]
+        {
+            let Some(configuration) = (unsafe { (*config).conf.cast::<Configuration>().as_ref() })
+            else {
+                return -1;
+            };
+            if let Configuration::Direct(configuration) = configuration {
+                let key = config as usize;
+                if DIRECT_ENGINES.with(|slot| slot.borrow().contains_key(&key)) {
+                    return 0;
+                }
+                let Ok(engine) =
+                    crate::direct_engine::DirectEngine::prepare(configuration.runtime.clone())
+                else {
+                    return -1;
+                };
+                DIRECT_ENGINES.with(|slot| slot.borrow_mut().insert(key, engine));
+            }
+        }
         0
-    } else {
-        -1
-    }
+    })
 }
 
 unsafe extern "C" fn deinit(_proxy: *mut ffi::proxy, config: *mut ffi::flt_conf) {
     guarded((), || {
         if let Some(config) = unsafe { config.as_mut() } {
             let pointer = std::mem::replace(&mut config.conf, ptr::null_mut());
+            #[cfg(feature = "native-engine")]
+            DIRECT_ENGINES.with(|slot| {
+                slot.borrow_mut()
+                    .remove(&(config as *mut ffi::flt_conf as usize));
+            });
             if !pointer.is_null() {
-                drop(unsafe { Box::from_raw(pointer.cast::<Arc<Config>>()) });
+                drop(unsafe { Box::from_raw(pointer.cast::<Configuration>()) });
             }
         }
     });
@@ -259,21 +347,35 @@ unsafe extern "C" fn attach(_stream: *mut ffi::stream, filter: *mut ffi::filter)
         let Some(config) = (unsafe { filter.config.as_ref() }) else {
             return -1;
         };
-        let Some(config) = (unsafe { config.conf.cast::<Arc<Config>>().as_ref() }) else {
+        let Some(configuration) = (unsafe { config.conf.cast::<Configuration>().as_ref() }) else {
             return -1;
         };
         if !filter.ctx.is_null() {
             return -1;
         }
-        filter.ctx = Box::into_raw(Box::new(Context {
-            config: Arc::clone(config),
-            peer: None,
-            disabled: false,
-            request_http1: false,
-            failed: false,
-            status: 0,
-        }))
-        .cast();
+        let context = match configuration {
+            Configuration::Companion(config) => StreamContext::Companion(Context {
+                config: Arc::clone(config),
+                peer: None,
+                disabled: false,
+                request_http1: false,
+                failed: false,
+                status: 0,
+            }),
+            #[cfg(feature = "native-engine")]
+            Configuration::Direct(config) => {
+                if !host::single_thread() {
+                    return -1;
+                }
+                let Some(engine) = DIRECT_ENGINES
+                    .with(|slot| slot.borrow().get(&(filter.config as usize)).cloned())
+                else {
+                    return -1;
+                };
+                StreamContext::Direct(direct::Context::new(Arc::clone(config), engine))
+            }
+        };
+        filter.ctx = Box::into_raw(Box::new(context)).cast();
         1
     })
 }
@@ -361,11 +463,22 @@ unsafe fn cancel_context(stream: *mut ffi::stream, filter: *mut ffi::filter, dis
 
 unsafe extern "C" fn detach(stream: *mut ffi::stream, filter: *mut ffi::filter) {
     guarded((), || {
-        unsafe { cancel_context(stream, filter, true) };
+        #[cfg(feature = "native-engine")]
+        let direct = unsafe { is_direct(filter) };
+        #[cfg(not(feature = "native-engine"))]
+        let direct = false;
+        if direct {
+            #[cfg(feature = "native-engine")]
+            unsafe {
+                direct_cancel(stream, filter)
+            };
+        } else {
+            unsafe { cancel_context(stream, filter, true) };
+        }
         if let Some(filter) = unsafe { filter.as_mut() } {
             let pointer = std::mem::replace(&mut filter.ctx, ptr::null_mut());
             if !pointer.is_null() {
-                drop(unsafe { Box::from_raw(pointer.cast::<Context>()) });
+                drop(unsafe { Box::from_raw(pointer.cast::<StreamContext>()) });
             }
         }
     });
@@ -471,12 +584,244 @@ unsafe fn terminal(stream: *mut ffi::stream, mut peer: Peer, action: Action) -> 
     }
 }
 
+#[cfg(feature = "native-engine")]
+unsafe fn direct_cancel(stream: *mut ffi::stream, filter: *mut ffi::filter) {
+    let cause = unsafe { cause(stream) };
+    if let Some(context) = unsafe { direct_context(filter) } {
+        context.cancel(cause);
+    }
+}
+
+#[cfg(feature = "native-engine")]
+unsafe fn direct_failure(stream: *mut ffi::stream, filter: *mut ffi::filter) -> c_int {
+    let (mut session, committed) = {
+        let Some(context) = (unsafe { direct_context(filter) }) else {
+            return -1;
+        };
+        context.failure()
+    };
+    // The original owner is outside the context before this reentry point.
+    let applied = if committed {
+        unsafe { stop(stream) }
+    } else {
+        unsafe { deny(stream, 500) }
+    };
+    if let Some(session) = session.as_mut() {
+        if applied {
+            let _ = session.with_transaction_mut(|transaction| {
+                transaction.record_failure_host_action(if committed { 0 } else { 500 }, committed)
+            });
+        }
+        let _ = session.with_transaction_mut(|transaction| transaction.finish());
+    }
+    if committed {
+        -1
+    } else {
+        0
+    }
+}
+
+#[cfg(feature = "native-engine")]
+unsafe fn direct_terminal(stream: *mut ffi::stream, terminal: direct::Terminal) -> c_int {
+    let continuing = matches!(terminal.action, Action::Continue | Action::LogOnly);
+    let stopping = matches!(terminal.action, Action::Stop);
+    let applied = match &terminal.action {
+        Action::Continue | Action::LogOnly => true,
+        Action::Deny(status) => unsafe { deny(stream, *status) },
+        Action::Redirect(status, location) => unsafe { redirect(stream, *status, location) },
+        Action::Stop => unsafe { stop(stream) },
+    };
+    let acknowledged = terminal.finish(applied);
+    if !applied || (continuing && !acknowledged) {
+        unsafe { stop(stream) };
+        return -1;
+    }
+    if stopping {
+        -1
+    } else if continuing {
+        1
+    } else {
+        0
+    }
+}
+
+#[cfg(feature = "native-engine")]
+unsafe fn register_direct_data(
+    stream: *mut ffi::stream,
+    filter: *mut ffi::filter,
+    response: bool,
+) -> Result<(), ()> {
+    let flag = if response {
+        ffi::FLT_FL_IS_RSP_DATA_FILTER
+    } else {
+        ffi::FLT_FL_IS_REQ_DATA_FILTER
+    } as u16;
+    if stream.is_null() || filter.is_null() {
+        return Err(());
+    }
+    unsafe {
+        if (*filter).flags & flag == 0 {
+            if response {
+                (*stream).strm_flt.nb_rsp_data_filters = (*stream)
+                    .strm_flt
+                    .nb_rsp_data_filters
+                    .checked_add(1)
+                    .ok_or(())?;
+            } else {
+                (*stream).strm_flt.nb_req_data_filters = (*stream)
+                    .strm_flt
+                    .nb_req_data_filters
+                    .checked_add(1)
+                    .ok_or(())?;
+            }
+            (*filter).flags |= flag;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(feature = "native-engine")]
+unsafe fn direct_headers(
+    stream: *mut ffi::stream,
+    filter: *mut ffi::filter,
+    message: *mut ffi::http_msg,
+) -> c_int {
+    let work = (|| -> Result<Option<direct::Terminal>, ()> {
+        let context = unsafe { direct_context(filter) }.ok_or(())?;
+        if context.disabled {
+            return Ok(None);
+        }
+        let message = unsafe { message.as_ref() }.ok_or(())?;
+        let channel = unsafe { message.chn.as_ref() }.ok_or(())?;
+        let response = channel.flags & ffi::CF_ISRESP != 0;
+        let view = unsafe { View::from_message(message) }?;
+        let terminal = if response {
+            let head = view.response_head()?;
+            if (100..200).contains(&head.status) && head.status != 101 {
+                return Ok(None);
+            }
+            if head.status == 101 {
+                return Err(());
+            }
+            context.response_headers(&Response {
+                status: i32::from(head.status),
+                http_version: Some(head.version),
+                headers: &head.headers,
+                body: Bytes::EMPTY,
+            })?
+        } else {
+            let head = view.request_head()?;
+            let version = match head.version {
+                b"HTTP/1.0" => b"1.0".as_slice(),
+                b"HTTP/1.1" => b"1.1".as_slice(),
+                _ => return Err(()),
+            };
+            let client = unsafe { host::endpoint(stream, true) }?;
+            let server = unsafe { host::endpoint(stream, false) }?;
+            let identity = format!("haproxy-htx-{}", unsafe { (*stream).uniq_id });
+            let hostname = head
+                .headers
+                .iter()
+                .find(|header| header.name.eq_ignore_ascii_case(b"host"))
+                .and_then(|header| header.value);
+            let request = modsecurity_core::request::Request {
+                method: Some(head.method),
+                uri: Some(head.uri),
+                http_version: Some(version),
+                hostname,
+                client: modsecurity_core::request::Endpoint {
+                    address: Some(&client.address),
+                    port: i32::from(client.port),
+                },
+                server: modsecurity_core::request::Endpoint {
+                    address: Some(&server.address),
+                    port: i32::from(server.port),
+                },
+                headers: &head.headers,
+                body: Bytes::EMPTY,
+            };
+            context.request_headers(&request, &identity)?
+        };
+        if terminal.is_none() {
+            unsafe { register_direct_data(stream, filter, response) }?;
+        }
+        Ok(terminal)
+    })();
+    match work {
+        Ok(None) => 1,
+        Ok(Some(terminal)) => unsafe { direct_terminal(stream, terminal) },
+        Err(()) => unsafe { direct_failure(stream, filter) },
+    }
+}
+
+#[cfg(feature = "native-engine")]
+unsafe fn direct_payload(
+    stream: *mut ffi::stream,
+    filter: *mut ffi::filter,
+    message: *mut ffi::http_msg,
+    offset: u32,
+    length: u32,
+) -> c_int {
+    if length == 0 {
+        return 0;
+    }
+    let work = (|| -> Result<(), ()> {
+        let context = unsafe { direct_context(filter) }.ok_or(())?;
+        let message = unsafe { message.as_ref() }.ok_or(())?;
+        let response = unsafe { message.chn.as_ref() }.ok_or(())?.flags & ffi::CF_ISRESP != 0;
+        let view = unsafe { View::from_message(message) }?;
+        view.payload(offset, length, |data| {
+            if response {
+                context.response_body(data)
+            } else {
+                context.request_body(data)
+            }
+        })
+    })();
+    if work.is_ok() {
+        i32::try_from(length).unwrap_or(-1)
+    } else {
+        unsafe { direct_failure(stream, filter) };
+        -1
+    }
+}
+
+#[cfg(feature = "native-engine")]
+unsafe fn direct_end(
+    stream: *mut ffi::stream,
+    filter: *mut ffi::filter,
+    message: *mut ffi::http_msg,
+) -> c_int {
+    let work = (|| -> Result<Option<direct::Terminal>, ()> {
+        let context = unsafe { direct_context(filter) }.ok_or(())?;
+        if context.disabled {
+            return Ok(None);
+        }
+        let message = unsafe { message.as_ref() }.ok_or(())?;
+        let response = unsafe { message.chn.as_ref() }.ok_or(())?.flags & ffi::CF_ISRESP != 0;
+        if response {
+            context.response_end().map(Some)
+        } else {
+            context.request_end()
+        }
+    })();
+    match work {
+        Ok(None) => 1,
+        Ok(Some(terminal)) => unsafe { direct_terminal(stream, terminal) },
+        Err(()) => unsafe { direct_failure(stream, filter) },
+    }
+}
+
 unsafe extern "C" fn headers(
     stream: *mut ffi::stream,
     filter: *mut ffi::filter,
     message: *mut ffi::http_msg,
 ) -> c_int {
     guarded(-1, || {
+        #[cfg(feature = "native-engine")]
+        if unsafe { is_direct(filter) } {
+            return unsafe { direct_headers(stream, filter, message) };
+        }
         let work = (|| -> Result<Option<(Peer, Action)>, ()> {
             let ctx = unsafe { context(filter) }.ok_or(())?;
             if ctx.failed {
@@ -556,6 +901,10 @@ unsafe extern "C" fn payload(
     length: u32,
 ) -> c_int {
     guarded(-1, || {
+        #[cfg(feature = "native-engine")]
+        if unsafe { is_direct(filter) } {
+            return unsafe { direct_payload(stream, filter, message, offset, length) };
+        }
         // HAProxy invokes data filters with zero bytes while an upstream
         // response is still open. Its HTX buffer may then be entirely empty.
         // There is no payload to inspect, consume or commit in that callback.
@@ -590,6 +939,10 @@ unsafe extern "C" fn end(
     message: *mut ffi::http_msg,
 ) -> c_int {
     guarded(-1, || {
+        #[cfg(feature = "native-engine")]
+        if unsafe { is_direct(filter) } {
+            return unsafe { direct_end(stream, filter, message) };
+        }
         let Some(message) = (unsafe { message.as_ref() }) else {
             return -1;
         };
@@ -648,6 +1001,19 @@ unsafe extern "C" fn reset(
     _message: *mut ffi::http_msg,
 ) {
     guarded((), || {
+        #[cfg(feature = "native-engine")]
+        if unsafe { is_direct(filter) } {
+            if unsafe { direct_context(filter) }
+                .is_some_and(|context| context.before_final_response())
+            {
+                return;
+            }
+            unsafe { direct_cancel(stream, filter) };
+            if let Some(context) = unsafe { direct_context(filter) } {
+                context.failed = true;
+            }
+            return;
+        }
         // An informational response or a preheader retry has consumed no
         // native P3 yet. Keep the same original pending request handle. Once
         // final P3 began, a reset cancels the owner and cannot replay P3.
@@ -668,6 +1034,18 @@ unsafe extern "C" fn reply(
     _message: *const ffi::buffer,
 ) {
     guarded((), || {
+        #[cfg(feature = "native-engine")]
+        if unsafe { is_direct(filter) } {
+            if (100..200).contains(&status)
+                && status != 101
+                && unsafe { direct_context(filter) }
+                    .is_some_and(|context| context.before_final_response())
+            {
+                return;
+            }
+            unsafe { direct_cancel(stream, filter) };
+            return;
+        }
         if (100..200).contains(&status)
             && status != 101
             && unsafe { context(filter) }.is_some_and(|ctx| ctx.before_final_response())

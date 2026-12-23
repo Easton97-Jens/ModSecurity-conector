@@ -843,3 +843,74 @@ TLS/H2/H3/Versions-/C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Reload-/Multic
 Hard-Hang-Abnahme und alle anderen ursprünglichen Migrationsziele bleiben Pflicht.
 Strict-Fähigkeit bleibt null/Start abgelehnt. Keine C-/Go-Referenz, Parent-Framework-
 Gitlink/Revisionpins oder MRTS werden geändert.
+
+### Nativer direkter HAProxy-HTX-Zwischenstand, 2026-12-23
+
+Der direkte Filter führt P1-P4 jetzt auf der ursprünglichen Core-Runtime-
+Transaktion über modsecurity-rs aus. Generierte ABI-Deklarationen des ausgewählten
+Builds liefern echte HTX-Records, Frontend-Endpunkte, Stream-IDs und Lifecycle-
+Callbacks. Sicherer self_cell-/Rc-Owner und verfallender threadlokaler schwacher
+Engine-Seed halten getrennte Regelsätze bei überlappenden Konfigurations-/
+Sitzungslebenszeiten. Core behält Entscheidungen, Limits, ursprüngliche Audit-
+Events und genau einmalige P5-/Free-Ownership. Ungeprüftes Send/Sync oder
+produktive Tokio-Runtime werden nicht eingeführt.
+
+Explizites `--direct-engine` des nativen Builders wählt kombinierte native
+Features und geschützte SDK-Bibliothek/Runpath; Build-Reviews binden den SDK-
+Digest. Direkte Off-/Safe-Optionen und native Regeln laden vor Bereitschaft.
+Strict bleibt gegen die unveränderte Profilfähigkeit null abgelehnt; echtes
+nbthread1 bleibt bis zur weiter erforderlichen Worker-Architektur Pflicht.
+Request-Prüfung streamt Bytes und verspricht kein allgemeines Zurückhalten vor P2.
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| Echter Direkt-Host Stable844 / echtes Rust1.90-MSRV845 | Je47 HTTP,47 ursprüngliche native Transaktionen,235 unabhängig nachgerechnete Common-Events;11 Konfigurationskontrollen,2 kontrollierte Regel-Startablehnungen,37 gebundene Eingaben; vollständiges Cleanup ohne Zwang |
+| Companion-Regression850 /851 mit neuen Host-Builds kombinierter Features | Je45 HTTP,45 ursprüngliche Transaktionen,220 Originalevents; vollständiges Cleanup ohne Zwang |
+| Kombinierte native SDK/ABI832 /833 und striktes Clippy835 /836 | Je20 Tests bestanden,0 ignoriert; Warnungen als Fehler |
+| Vollständiger Stable-Workspace842 |748 bestanden:728 native,2 Compile-Fail-Doctests,18 Mock; Build/Docs/striktes Lint/finale Loader und ungültige Feature-Kontrollen bestehen |
+| Echter MSRV-Workspace843, All-Target-Build847, finale Loader848 |730 native/Doc-Tests bestanden,0 ignoriert; alle sieben finalen Dienstartefakte wählen SDK3.0.19 |
+| Reines optionales Client-Feature852 /853, echtesMSRV856 |13 ABI-Tests und striktes Stable-Clippy bestehen; echtesMSRV besteht13 ABI-Tests |
+| Framework-Archiv839 |9333 erhaltene Definitionen,736 Quellen;80 Standardselektoren/100 eindeutige Standardfälle unverändert |
+
+Direkte Fixtures prüfen P1/P2/P3-Sperre, Redirect, ursprüngliche P1-TX-Variablen
+bis P3/P4, HEAD/204/304/100, Off/Safe, natives Request-/Response-Reject, spätes
+Regel-Drop unter Safe, parallele Requests, echten Client-Reset/Upstream-Close,
+Erholung und Leerlaufen bei aktiver Antwort. Native Limit-/Fehlergründe bleiben
+von gewöhnlichen Regeln getrennt. Echte Client-Präfixbytes gehen kontrolliertem
+Origin-EOS voraus. Ursprüngliche globale Common-Hashes, exakte Phasen,
+Originalzähler/typisierte Gründe, Host-Aktionen und genau ein P5-Cleanup werden
+unabhängig gegen Client-/Zugriffslog-Beobachtungen geprüft. Die drei begrenzten
+P2-Fixtures beobachten null Anwendungsdispatches; das garantiert kein allgemeines
+Zurückhalten des Requests.
+
+Direkte Receipts: `haproxy-direct-native-j4wfg919` /
+`haproxy-direct-native-s_fzkrwi`. Companion-Receipts:
+`haproxy-native-0ws9lv6z` / `haproxy-native-njl2gztm`.
+Sie binden Parent-Rust-Quelle
+`c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5`,
+Lock `6e9b649cf111fd40b46d5b95b0b5f8904b6dd208b33b0a2bc31cfcd902e54f5f`
+und ausführbare Framework-Quelle
+`2f98d4e7b2c4c5497d0dbca41f0d84828f9d7b597519803abe050a42afbd419c`.
+Build-Reviews Stable837/MSRV838 haben Digests
+`a926b8edcd49c6f78b443329de148c225453e15b3720894030e729f9c2ecd94a` /
+`10293e2af1981c64373aec82e5a3655bf37fe8bf5ac679db13b89f204c0770b9`.
+Echt ausgewählte Hosts sind HAProxy3.2.26 und unveränderte libModSecurity3.0.19.
+
+Fehlgeschlagene Zwischenbeobachtungen zu Komponenten/Fixtures bleiben erhalten.
+Isolierte native Tests teilen jetzt einen vorhandenen Future-fähigen cfg(test)-
+Guard für die eine Prozess-SDK-Instanz; produktives Scheduling ist unverändert.
+Die Drain-Fixture sendet ein echtes Stoppsignal bei aktiver Antwort und wartet
+auf sauberes Ende; Null-Exit-/Gruppen-/P5-Kontrollen bleiben erhalten.
+Reader-Leitfäden und ADR-005 liegen EN/DE vor. Alle159 bestehenden Paketversionen/
+Quellen/Checksummen bleiben erhalten; Lock ergänzt nur eine direkte Kante zur
+bereits ausgewählten self_cell1.3.0.
+
+Das ist begrenzte Quellprüfung, getrennt von Prüfung des veröffentlichten Paars
+und dessen CI. Vollständige Direktprofil-/CLI-/Standard-/Konfigurations-/Worker-/
+Protokoll-/Versions-/C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Reload-/Multicore-/
+Hard-Hang-Abnahme, aufgezeichnete Pin-Kompatibilität und jedes weitere
+ursprüngliche Migrationsziel bleiben Pflicht. Framework wird separat geliefert;
+Parent-Gitlink/Revisionspins, MRTS und Referenzquellen bleiben außerhalb der
+Änderungen dieses Zwischenstands.
+
+Erweiterte On-Demand-Adaptertests855:173 von174 Tests bestehen; der eine erhaltene Fehler ist die saubere aufgezeichnete Parentfd6f17ed-/Framework1fdf-Inventar-Kompatibilitätslücke vor Ausführung. Tests und Pins werden nicht abgeschwächt. Zusätzliche Fixture-Fehler849 kamen von inkonsistenten deklarierten/Temp-Roots; konsistente Framework-eigene Roots854/855 beheben sie. Striktes reines Client-MSRV-Clippy857 besteht ebenfalls.

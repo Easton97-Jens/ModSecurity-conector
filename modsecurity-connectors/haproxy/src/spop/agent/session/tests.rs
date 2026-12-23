@@ -48,6 +48,7 @@ impl AsyncWrite for PartialWriter {
 
 #[tokio::test(flavor = "current_thread")]
 async fn partial_ack_error_deadline_and_cancel_keep_native_ownership_until_one_typed_cleanup() {
+    let _owner = crate::NATIVE_SDK_TEST_OWNER.lock().await;
     let path = std::env::temp_dir().join(format!("hs-ack-owner-{}", std::process::id()));
     DirBuilder::new().mode(0o700).create(&path).unwrap();
     let scratch = Scratch(path);

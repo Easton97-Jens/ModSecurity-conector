@@ -649,6 +649,7 @@ dependencies = [
  "modsecurity-connector-native-engine",
  "modsecurity-core",
  "modsecurity-rs",
+ "self_cell",
  "serde_json",
  "tokio",
  "zeroize",

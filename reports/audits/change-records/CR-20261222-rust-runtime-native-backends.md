@@ -797,3 +797,70 @@ HTX, full CLI/default/config/worker compatibility, TLS/H2/H3/version/C-different
 fault/fuzz/mutation/load/reload/multicore/hard-hang acceptance and all other original
 migration work remain required. Strict capability stays zero/startup refused.
 No C/Go reference, Parent Framework gitlink/revision pin or MRTS changes.
+
+### Native direct HAProxy HTX checkpoint, 2026-12-23
+
+The direct filter now runs P1-P4 on the original Core Runtime transaction through
+modsecurity-rs. It uses selected-build generated ABI declarations for actual HTX
+records, frontend endpoints, stream IDs and lifecycle callbacks. A safe self_cell/
+Rc owner and expiring thread-local weak engine seed retain separate rulesets
+across overlapping configuration/session lifetimes. Core retains decisions,
+limits, original audit events and exactly-once P5/free ownership. No unchecked
+Send/Sync or production Tokio runtime is introduced.
+
+The native builder's explicit `--direct-engine` selects combined native features
+and the protected SDK library/runpath; build reviews bind the SDK digest.
+Off/Safe direct options and native rules load before readiness. Strict remains
+refused against the unchanged zero-capability profile; actual nbthread1 is
+required until the still-required worker architecture is implemented. Request
+inspection streams bytes and makes no general pre-P2 withholding promise.
+
+| Validation | Observed result |
+| --- | --- |
+| Direct real-host Stable844 / actual Rust1.90 MSRV845 | Each47 HTTP,47 original native transactions,235 independently recomputed Common events;11 config controls,2 controlled rule-startup refusals,37 bound inputs; complete unforced cleanup |
+| Companion regression850 /851 on the new combined-feature host builds | Each45 HTTP,45 original transactions,220 original events; complete unforced cleanup |
+| Combined native SDK/ABI832 /833 and strict Clippy835 /836 | Each20 tests pass,0 ignored; warnings denied |
+| Complete Stable workspace842 | 748 pass:728 native,2 compile-fail docs,18 mock; build/docs/strict lint/final loaders and invalid-feature controls pass |
+| Actual MSRV workspace843, all-target build847, final loaders848 | 730 native/doc tests pass,0 ignored; all seven final service artifacts select SDK3.0.19 |
+| Client-only optional feature852 /853, actualMSRV856 |13 ABI tests and Stable strict Clippy pass; actualMSRV13 ABI tests pass |
+| Framework archive839 |9333 retained definitions,736 sources;80 default selectors/100 unique default cases unchanged |
+
+Direct fixtures exercise P1/P2/P3 deny, redirect, original P1 TX variables through
+P3/P4, HEAD/204/304/100, Off/Safe, native request/response Reject, Safe late rule
+Drop, parallel requests, real client reset/upstream close, recovery and active
+response drain. Native limit/error causes remain distinct from ordinary rules.
+Actual client prefix bytes precede controlled origin EOS. Original global Common
+hashes, exact phases, original counters/typed causes, host actions and one P5
+cleanup are independently checked against client/access-log observations.
+The three bounded P2 fixtures record zero application dispatches; this is not a
+general request-withholding guarantee.
+
+Direct receipts: `haproxy-direct-native-j4wfg919` /
+`haproxy-direct-native-s_fzkrwi`. Companion receipts:
+`haproxy-native-0ws9lv6z` / `haproxy-native-njl2gztm`.
+They bind Parent Rust source
+`c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5`,
+lock `6e9b649cf111fd40b46d5b95b0b5f8904b6dd208b33b0a2bc31cfcd902e54f5f`,
+and Framework executable source
+`2f98d4e7b2c4c5497d0dbca41f0d84828f9d7b597519803abe050a42afbd419c`.
+Build reviews Stable837/MSRV838 have digests
+`a926b8edcd49c6f78b443329de148c225453e15b3720894030e729f9c2ecd94a` /
+`10293e2af1981c64373aec82e5a3655bf37fe8bf5ac679db13b89f204c0770b9`.
+Actual selected hosts are HAProxy3.2.26 and unchanged libModSecurity3.0.19.
+
+Failed intermediate component/fixture observations remain retained. Isolated
+native tests now share an existing futures-aware cfg(test) guard for the one
+process SDK instance; production scheduling is unchanged. The drain fixture
+sends one actual active-response stop signal and awaits clean exit, retaining
+zero-exit/group/P5 controls. Reader guides and ADR-005 are paired EN/DE.
+All159 existing package versions/sources/checksums are preserved; the lock adds
+only a direct edge to already-selected self_cell1.3.0.
+
+This is bounded source qualification, separate from published-head pair/CI
+verification. Complete direct profile/CLI/default/config/worker/protocol/version/
+C-differential/fault/fuzz/mutation/load/reload/multicore/hard-hang acceptance,
+recorded-pin compatibility and every other original migration goal remain
+required. Framework is delivered independently; Parent gitlink/revision pins,
+MRTS and reference source stay outside this checkpoint's changes.
+
+Expanded on-demand adapter suite855:173 of174 tests pass; the one retained error is the clean recorded Parentfd6f17ed/Framework1fdf inventory compatibility gap before execution. Tests and pins are not weakened. Earlier849 extra fixture failures came from inconsistent declared/temp roots; consistent Framework-owned roots854/855 resolve them. ActualMSRV client-only strict Clippy857 also passes.

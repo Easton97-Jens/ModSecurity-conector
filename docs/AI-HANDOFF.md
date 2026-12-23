@@ -19,9 +19,10 @@ at `/var/tmp/codex/ModSecurity-conector/worktrees/rust-migration-20261222`, bran
 `codex/rust-migration-20261222`, selected rewrite base
 `27fc0e59ffa14042a0fc8eac0930459797af3252`. Parent delivery is
 [Draft PR #580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580).
-Published Parent6461a5b7 (Rust HAProxy SPOP service) has successful exact-head
-Stable/MSRV test-rust51266549903. The subsequent native response-observer
-checkpoint is described below; reconcile its delivery/current-head CI separately.
+Earlier Parentfd6f17ed (native Rust HAProxy response observer) has successful
+exact-head Stable/MSRV test-rust51293198179. Frameworkb07ae5d1 has successful
+test-common51297400141/lint51297400239. Fresh actual-host Stable797/MSRV798
+qualify that published response pair; the direct HTX checkpoint is detailed below.
 Inspect actual Git/PR heads and the private delivery ledger before resuming.
 
 Framework at modules/ModSecurity-test-Framework is a separate repository,
@@ -576,7 +577,7 @@ links the Rust library statically. SDK notices remain with the selected source.
 The host is a Core MRC1 client; the same original Rust SPOP/NativeOps transaction
 owns libModSecurity3.0.19. No second native engine or Tokio runtime runs in HAProxy.
 
-Current working Rust source32afbdb2e344b0b5072667f9d7f03501a03fa67a82b725108cccbbfba95410b5
+Published response-observer Rust source32afbdb2e344b0b5072667f9d7f03501a03fa67a82b725108cccbbfba95410b5
 and lockae93ccf3b8087dc95030079a2817b3e478981aa35c5f709faf90fda628e90eb0
 have11 native-feature unit cases and warning-denied feature Clippy on Stable and
 actual Rust1.90. Stable native752 and actual-MSRV753 each pass45 HTTP/45 original
@@ -612,3 +613,64 @@ recorded-pin compatibility gap; no test, gitlink or revision pin is weakened.
 Pure direct-engine HTX, full operational CLI/default/config/worker equivalence,
 H2/H3/TLS/version/C-differential/fault/fuzz/mutation/load/reload/multicore/hard-hang
 acceptance and all remaining original migration goals remain REQUIRED.
+
+## Native direct HTX checkpoint
+
+The earlier published response-observer pair Parentfd6f17ed/Frameworkb07ae5d1
+passes Stable797/actualMSRV798 and its exact-head CI. This checkpoint additionally
+implements direct `haproxy-htx` P1-P4 on the original Core transaction. Generated
+selected-build ABI declarations supply actual endpoints/stream IDs and all
+request/response callbacks. Core retains policy, audit and P5/free ownership.
+A thread-local weak native seed and self_cell keep overlapping configuration/
+session lifetimes safe without unchecked Send/Sync or a production Tokio runtime.
+
+Actual HAProxy3.2.26/libModSecurity3.0.19 direct Stable844 and actualRust1.90 MSRV845
+each pass47 HTTP/47 original native transactions/235 independently recomputed
+Common events,11 configuration controls and2 controlled native-rule startup
+refusals. Receipts haproxy-direct-native-j4wfg919 / haproxy-direct-native-s_fzkrwi
+bind Parent Rust source
+c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5,
+lock6e9b649cf111fd40b46d5b95b0b5f8904b6dd208b33b0a2bc31cfcd902e54f5f,
+and Framework executable source
+2f98d4e7b2c4c5497d0dbca41f0d84828f9d7b597519803abe050a42afbd419c.
+Each checks37 bound inputs, actual host/SDK mappings and complete unforced cleanup.
+Cases include P1/P2/P3 deny, redirect, same-owner P1 TX variables through P3/P4,
+HEAD/204/304/100, Off/Safe, native request/response Reject, Safe late rule Drop,
+parallel requests, typed client/upstream failure, recovery and active response
+drain. A six-byte actual client prefix precedes controlled upstream EOS. The
+request fixture records zero application dispatches in these bounded runs;
+streaming direct P2 still makes no general request-withholding promise.
+
+Companion regressions850/851 with these same new combined-feature host builds
+each pass45 HTTP/45 original transactions/220 original events. Receipts
+haproxy-native-0ws9lv6z / haproxy-native-njl2gztm bind the same source pair.
+Combined feature SDK/ABI832/833 each pass20 tests; warnings-denied835/836 pass.
+Stable workspace842 passes748 tests (728 native,2 compile-fail docs,18 mock);
+actualMSRV843 passes730 native/doc tests with zero ignored. ActualMSRV all-target
+build847 and all seven final service loaders848 pass. Client-only optional
+feature852/853 passes13 ABI cases/strict Clippy. Root lock retains all159 package
+versions/sources/checksums; only the already-selected self_cell1.3.0 direct edge
+was added. Framework archive839 retains9333 definitions in736 sources without
+changing80 default selectors/100 unique default cases.
+
+Earlier failed observations remain retained: missing trusted component provenance,
+isolated SDK tests racing for one process engine, fixture request-counter/error-
+phase assumptions and a duplicate stop signal during drain. Three SDK component
+cases now share an existing futures-aware cfg(test) guard; production ownership
+is unchanged. Drain sends one actual active-response SIGUSR1 and then awaits
+clean exit, preserving zero-exit/process-group/P5 checks.
+
+The direct owner currently admits only actual nbthread1 and Off/Safe; Strict
+capability remains zero. This is a bounded implementation checkpoint. Full
+direct profile/CLI/default/config/worker/protocol/version/C-differential/fault/
+fuzz/mutation/load/reload/multicore/hard-hang acceptance stays REQUIRED. The
+recorded1fdf inventory compatibility gap remains; Parent gitlink/revision pins
+and MRTS stay unchanged. Local source qualification, published-pair qualification
+and current-head CI are separate delivery evidence.
+
+Next: deliver and verify this checkpoint, then implement the still-missing
+native patched-lighttpd Rust plugin. All other original migration goals,
+including Go/Framework retirement and worker architecture, remain required;
+overall migration is IN_PROGRESS.
+
+Expanded on-demand adapter suite855:173 of174 tests pass; the one retained error is the clean recorded Parentfd6f17ed/Framework1fdf inventory compatibility gap before execution. Tests and pins are not weakened. Earlier849 extra fixture failures came from inconsistent declared/temp roots; consistent Framework-owned roots854/855 resolve them. ActualMSRV client-only strict Clippy857 also passes.

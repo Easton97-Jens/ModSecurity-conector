@@ -27,6 +27,14 @@ pub(super) struct Head<'a> {
     pub(super) headers: Vec<Header<'a>>,
 }
 
+#[cfg(any(test, feature = "native-engine"))]
+pub(super) struct RequestHead<'a> {
+    pub(super) method: &'a str,
+    pub(super) uri: &'a [u8],
+    pub(super) version: &'a [u8],
+    pub(super) headers: Vec<Header<'a>>,
+}
+
 fn word(bytes: &[u8], offset: usize) -> Result<u32, ()> {
     let value = bytes
         .get(offset..offset.checked_add(4).ok_or(())?)
@@ -137,6 +145,68 @@ impl<'a> View<'a> {
                 .get(start..start.checked_add(third).ok_or(())?)
                 .ok_or(())?;
             return Ok(matches!(version, b"HTTP/1.0" | b"HTTP/1.1"));
+        }
+        Err(())
+    }
+
+    #[cfg(any(test, feature = "native-engine"))]
+    pub(super) fn request_head(&self) -> Result<RequestHead<'a>, ()> {
+        let mut line = None;
+        let mut headers = Vec::new();
+        for pos in self.first.ok_or(())?..=self.tail {
+            let block = self.block(pos)?;
+            match block.kind {
+                ffi::htx_blk_type_HTX_BLK_UNUSED => {}
+                ffi::htx_blk_type_HTX_BLK_REQ_SL if line.is_none() && headers.is_empty() => {
+                    let lengths = offset_of!(ffi::htx_sl, len);
+                    let text = offset_of!(ffi::htx_sl, l);
+                    let method_end = text
+                        .checked_add(word(block.data, lengths)? as usize)
+                        .ok_or(())?;
+                    let uri_end = method_end
+                        .checked_add(word(block.data, lengths + 4)? as usize)
+                        .ok_or(())?;
+                    let end = uri_end
+                        .checked_add(word(block.data, lengths + 8)? as usize)
+                        .ok_or(())?;
+                    if method_end == text
+                        || uri_end == method_end
+                        || end == uri_end
+                        || end != block.data.len()
+                    {
+                        return Err(());
+                    }
+                    let method = std::str::from_utf8(block.data.get(text..method_end).ok_or(())?)
+                        .map_err(|_| ())?;
+                    line = Some((
+                        method,
+                        block.data.get(method_end..uri_end).ok_or(())?,
+                        block.data.get(uri_end..end).ok_or(())?,
+                    ));
+                }
+                ffi::htx_blk_type_HTX_BLK_HDR
+                    if line.is_some() && headers.len() < MAX_HEADER_COUNT =>
+                {
+                    let name_len = (block.info & 0xff) as usize;
+                    if name_len == 0 {
+                        return Err(());
+                    }
+                    headers.push(Header {
+                        name: &block.data[..name_len],
+                        value: Some(&block.data[name_len..]),
+                    });
+                }
+                ffi::htx_blk_type_HTX_BLK_EOH => {
+                    let (method, uri, version) = line.ok_or(())?;
+                    return Ok(RequestHead {
+                        method,
+                        uri,
+                        version,
+                        headers,
+                    });
+                }
+                _ => return Err(()),
+            }
         }
         Err(())
     }
@@ -276,6 +346,66 @@ mod tests {
             bytes[base + addr..base + addr + value.len()].copy_from_slice(value);
         }
         bytes
+    }
+
+    fn request_fixture() -> Vec<u8> {
+        let base = offset_of!(ffi::htx, blocks);
+        let mut bytes = vec![0; base + 512];
+        set_word(&mut bytes, offset_of!(ffi::htx, size), 512);
+        set_word(&mut bytes, offset_of!(ffi::htx, head), 0);
+        set_word(&mut bytes, offset_of!(ffi::htx, tail), 2);
+        set_word(&mut bytes, offset_of!(ffi::htx, first), 0);
+        let mut text = offset_of!(ffi::htx_sl, l);
+        for (index, value) in [b"POST".as_slice(), b"/submit?q=1", b"HTTP/1.1"]
+            .into_iter()
+            .enumerate()
+        {
+            set_word(
+                &mut bytes,
+                base + offset_of!(ffi::htx_sl, len) + index * 4,
+                value.len() as u32,
+            );
+            bytes[base + text..base + text + value.len()].copy_from_slice(value);
+            text += value.len();
+        }
+        bytes[base + 128..base + 144].copy_from_slice(b"hostexample.test");
+        for (pos, kind, info, addr) in [
+            (0, ffi::htx_blk_type_HTX_BLK_REQ_SL, text as u32, 0),
+            (1, ffi::htx_blk_type_HTX_BLK_HDR, 4 | (12 << 8), 128),
+            (2, ffi::htx_blk_type_HTX_BLK_EOH, 1, 192),
+        ] {
+            let record = base + 512 - (pos + 1) * size_of::<ffi::htx_blk>();
+            set_word(
+                &mut bytes,
+                record + offset_of!(ffi::htx_blk, info),
+                (kind << 28) | info,
+            );
+            set_word(&mut bytes, record + offset_of!(ffi::htx_blk, addr), addr);
+        }
+        bytes
+    }
+
+    #[test]
+    fn borrows_current_native_request_method_raw_uri_version_and_headers() {
+        let bytes = request_fixture();
+        let head = View::from_bytes(&bytes).unwrap().request_head().unwrap();
+        assert_eq!(head.method, "POST");
+        assert_eq!(head.uri, b"/submit?q=1");
+        assert_eq!(head.version, b"HTTP/1.1");
+        assert_eq!(head.headers.len(), 1);
+        assert_eq!(head.headers[0].name, b"host");
+        assert_eq!(head.headers[0].value, Some(b"example.test".as_slice()));
+    }
+
+    #[test]
+    fn refuses_request_start_line_lengths_outside_its_native_record() {
+        let mut bytes = request_fixture();
+        let base = offset_of!(ffi::htx, blocks);
+        set_word(&mut bytes, base + offset_of!(ffi::htx_sl, len), u32::MAX);
+        assert!(View::from_bytes(&bytes).unwrap().request_head().is_err());
+        let mut bytes = request_fixture();
+        set_word(&mut bytes, offset_of!(ffi::htx, first), u32::MAX);
+        assert!(View::from_bytes(&bytes).unwrap().request_head().is_err());
     }
 
     #[test]

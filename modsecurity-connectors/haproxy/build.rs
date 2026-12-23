@@ -33,13 +33,16 @@ fn native_htx() {
 #include <haproxy/stream.h>
 #include <haproxy/stconn.h>
 #include <haproxy/global-t.h>
+#include <haproxy/tools.h>
+#include <haproxy/session.h>
+#include <haproxy/connection.h>
 "#;
     let bindings = bindgen::Builder::default()
         .header_contents("modsecurity_haproxy_sdk.h", headers)
         .clang_args(flags)
         .allowlist_type("(stream|filter|flt_.*|proxy|http_msg|htx.*|buffer|sample|redirect_rule|sc_flags)")
-        .allowlist_function("(flt_register_keywords|vars_get_by_name|http_reply_and_close|http_error_message|http_set_term_flags|http_apply_redirect_rule|stream_abort|stream_shutdown_self)")
-        .allowlist_var("(FLT_.*|CF_.*|HTX_.*|SMP_.*|SF_.*|SC_.*|REDIRECT_.*)")
+        .allowlist_function("(flt_register_keywords|vars_get_by_name|http_reply_and_close|http_error_message|http_set_term_flags|http_apply_redirect_rule|stream_abort|stream_shutdown_self|addr_to_str)")
+        .allowlist_var("(FLT_.*|CF_.*|HTX_.*|SMP_.*|SF_.*|SC_.*|CO_.*|PROTO_.*|OBJ_.*|AF_.*|REDIRECT_.*|global)")
         .derive_default(true)
         .wrap_unsafe_ops(true)
         .generate_comments(false)
