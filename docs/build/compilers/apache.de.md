@@ -46,6 +46,8 @@ Zuerst libmodsecurity mit der gemeinsamen Anleitung bauen. Danach die dokumentie
 ```sh
 command -v git cc c++ make
 export CONNECTOR_ROOT="$(git rev-parse --show-toplevel)"
+export CONNECTOR_REVISION="$(git -C "$CONNECTOR_ROOT" rev-parse HEAD)"
+export TEST_ROOT="$CONNECTOR_ROOT/modules/ModSecurity-test-Framework"
 test -f "$CONNECTOR_ROOT/Makefile"
 ```
 
@@ -355,6 +357,8 @@ Wenn `apxs -q` auf andere Header oder ein anderes Modulverzeichnis als das laufe
 | run_id | Eindeutige Kennung eines repository-gesteuerten Full-Lifecycle-Laufs. |
 | NO_CRS_RUN_ID | Exportierte Full-Lifecycle-Kennung für den nachfolgenden Make-Aufruf; sie hält Evidence und Laufzeitdaten getrennt. |
 | LD_LIBRARY_PATH | Nur für einen dokumentierten lokalen Modul- oder Servicecheck verwendeter Prozess-Loaderpfad; nicht global setzen. |
+| CONNECTOR_REVISION | Exakter Commit dieses Checkouts; der Materialisierungsschritt verlangt ihn. |
+| TEST_ROOT | Framework-Checkout, das den Materialisierungsschritt bereitstellt. |
 | APXS | APXS desselben Hosts, der das Modul lädt. |
 | CONNECTOR_BUILD_DIR | Externer materialisierter Autotools-Worktree für den Repository-Apache-Adapter. |
 | HTTPD_BIN | httpd-Executable, das beim Configure ausdrücklich mit APXS gepaart wird. |

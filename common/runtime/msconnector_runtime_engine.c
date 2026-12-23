@@ -114,7 +114,7 @@ static void native_capture_rule_id(
     msconnector_native_transaction *native,
     const ModSecurityIntervention *intervention) {
     if (intervention->log != NULL) {
-        (void)msconnector_rule_id_extract_from_message(
+        (void)msconnector_rule_id_extract_for_transaction(native->transaction,
             intervention->log, native->rule_id, sizeof(native->rule_id));
     }
 }
@@ -622,6 +622,15 @@ void msconnector_runtime_destroy(msconnector_runtime **runtime_pointer) {
     }
     runtime = *runtime_pointer;
     msconnector_modsecurity_engine_cleanup(&runtime->engine);
+    if (!msconnector_modsecurity_engine_is_closed(&runtime->engine)) {
+        /* Live transactions still point into the runtime, its rules set and
+         * its event log. Keeping this memory is the safe outcome; the last
+         * transaction releases the native engine. */
+        (void)fprintf(stderr,
+            "msconnector warning: runtime destroyed with live transactions; its memory is kept\n");
+        *runtime_pointer = NULL;
+        return;
+    }
     if (runtime->event_file != NULL) {
         if (fclose(runtime->event_file) != 0) {
             /* destroy() has no error channel; keep a lost final flush of

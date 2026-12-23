@@ -9,19 +9,26 @@ Framework catalog and integration guidance is in
 `modules/ModSecurity-test-Framework/docs/catalog-and-cases.md` and
 `modules/ModSecurity-test-Framework/docs/connector-integration.md`.
 
-- Verify license requirements before importing or adapting any code.
-- Decide dynamic vs static module build strategy.
-- Define capability flags for request body, response body, HTTP/2, audit log,
-  reload, and custom transaction ID.
+- [x] License requirements of the imported code: Apache-2.0, recorded per file
+  in [ORIGIN.md](ORIGIN.md) and `SOURCE_MAP.json`, text in `licenses/nginx/`.
+  Check each further import before adapting it.
+- [x] Module build strategy: the dynamic module is the
+  [supported build](../../docs/build/compilers/nginx.md). `config` keeps a
+  static branch, which the test-only body-buffer fixture uses.
+- [x] Capability flags for request body, response body, HTTP/2, and transaction
+  ID are defined in `capabilities.json`.
+- [ ] Audit log and reload have no capability flag. The flag catalog belongs to
+  the Framework, so it has to define them first.
 - Keep nginx-tests-derived cases in `modules/ModSecurity-test-Framework/tests/cases/connector-specific/nginx/`.
-- Document filter ordering before implementation.
+- [x] Filter ordering is documented under
+  [Filter order](README.md#filter-order).
 
 ## Coverage / Runtime Decision Matrix
 
 The checked-in `capabilities.json` is the source contract for the new baseline.
-It records the native Phase 1-4 paths as `implemented_not_asserted`, except
-for `phase4_pre_commit_deny`, which is `not_implemented` because the body
-filter runs after the response-header path. No value is promoted to `verified`
+It records the native Phase 1-4 paths as `implemented_not_asserted`. That
+includes `phase4_pre_commit_deny`, which covers only local responses up to
+64 KiB with a complete first body chain. No value is promoted to `verified`
 until a current canonical result exists under
 `$EVIDENCE_ROOT/nginx/<run-id>/`.
 
@@ -55,14 +62,15 @@ until a current canonical result exists under
 
 The source contract keeps the executable response-body and late-intervention
 facets at `implemented_not_asserted` until one current canonical NGINX host
-run proves each behavior separately. `phase4_pre_commit_deny` is explicitly
-`not_implemented`: the native body filter has no pre-header response-body
-decision point.
+run proves each behavior separately. `phase4_pre_commit_deny` has the same
+state: Safe and Strict can evaluate Phase 4 before the headers of a small local
+response leave NGINX. Every other response has already released its headers.
 
 - [ ] Record `phase4_rule_observed` with rule `1100301`; a rule observation
       must not be rewritten as a visible 403 requirement.
-- [x] Keep `phase4_deny_before_commit` out of the NGINX runner selection: the
-      Phase-4 body-filter timing cannot establish an uncommitted response.
+- [ ] Record `phase4_deny_before_commit` for that local-response path only. A
+      proxied, larger, or streaming response cannot establish an uncommitted
+      response.
 - [ ] Verify safe post-commit behavior as requested `deny`, actual `log_only`,
       unchanged visible status, and `late_intervention=true`.
 - [ ] Verify strict post-commit behavior as actual `abort_connection` with

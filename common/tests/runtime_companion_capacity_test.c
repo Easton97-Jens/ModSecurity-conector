@@ -57,6 +57,14 @@ static void write_file(const char *path, const char *text) {
     REQUIRE(fclose(file) == 0);
 }
 
+static void write_bytes(const char *path, const char *bytes, size_t size) {
+    FILE *file = fopen(path, "wb");
+
+    REQUIRE(file != NULL);
+    REQUIRE(fwrite(bytes, 1U, size, file) == size);
+    REQUIRE(fclose(file) == 0);
+}
+
 static void read_file(const char *path, char *contents, size_t capacity) {
     FILE *file = fopen(path, "r");
     size_t size;
@@ -137,6 +145,33 @@ static msconnector_runtime_transaction *begin(msconnector_runtime *runtime, cons
     REQUIRE(transaction != NULL);
     REQUIRE(decision.kind == MSCONNECTOR_DECISION_KIND_ALLOW);
     return transaction;
+}
+
+/* A request body with request_body_mode=none fails after the native
+ * transaction started. The decision must not point into that transaction. */
+static void failed_begin_returns_its_own_decision(msconnector_runtime *runtime) {
+    msconnector_runtime_transaction *transaction = NULL;
+    msconnector_request request;
+    msconnector_decision decision;
+    msconnector_error error;
+
+    memset(&request, 0, sizeof(request));
+    request.method = "POST";
+    request.uri = "/begin-failure";
+    request.http_version = "HTTP/1.1";
+    request.client.address = "127.0.0.1";
+    request.client.port = 12345;
+    request.server.address = "127.0.0.1";
+    request.server.port = 8080;
+    request.body.data = (const unsigned char *)"x";
+    request.body.size = 1U;
+    msconnector_decision_init(&decision);
+    REQUIRE(!msconnector_runtime_transaction_begin(runtime, &request,
+        "begin-failure", &transaction, &decision, &error));
+    REQUIRE(transaction == NULL);
+    REQUIRE(error.code == MSCONNECTOR_ERROR_UNSUPPORTED_PHASE);
+    REQUIRE(decision.kind == MSCONNECTOR_DECISION_KIND_ERROR);
+    REQUIRE(strcmp(decision.reason, "transaction begin failed") == 0);
 }
 
 static void hand_off(msconnector_runtime *runtime,
@@ -424,6 +459,31 @@ static void check_runtime_config_snapshot(const char *directory) {
 
 /* The runtime keys select the limits and TTL within their bounds; the
  * defaults apply without them. */
+/* An embedded NUL must not hide the rest of a line, and no message may quote
+ * the text of the file: it could forge log lines. */
+static void check_config_line_text(const char *directory) {
+    static const char nul_line[] = "enabled=on\n# text\0enabled=off\n";
+    static const char nul_last_line[] = "enabled=on\0off";
+    msconnector_runtime *runtime;
+    char path[PATH_SIZE];
+    char error[512];
+
+    REQUIRE_FORMAT(path, "%s/line-text.conf", directory);
+    write_bytes(path, nul_line, sizeof(nul_line) - 1U);
+    REQUIRE(!msconnector_runtime_create("common", path, &runtime, error, sizeof(error)));
+    REQUIRE(strstr(error, "configuration line 2 contains a NUL byte") != NULL);
+    write_bytes(path, nul_last_line, sizeof(nul_last_line) - 1U);
+    REQUIRE(!msconnector_runtime_create("common", path, &runtime, error, sizeof(error)));
+    REQUIRE(strstr(error, "configuration line 1 contains a NUL byte") != NULL);
+
+    REQUIRE(!try_create_runtime(directory, "key\033[31m=1\n", &runtime, error, sizeof(error)));
+    REQUIRE(strcmp(error, "unknown configuration key") == 0);
+    expect_runtime_rejected(directory, "request_body_limit=1\n", "configuration was removed");
+    /* Tabs and both line endings are valid, also without a final newline. */
+    runtime = create_runtime(directory, "#\ttext\r\n\n\tuse_error_log = on\r\n# end");
+    msconnector_runtime_destroy(&runtime);
+}
+
 static void check_runtime_keys(const char *directory) {
     msconnector_runtime *runtime;
 
@@ -493,6 +553,7 @@ int main(int argc, char **argv) {
     REQUIRE(maximum >= MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY);
     runtime = create_runtime(argv[1], "");
     REQUIRE(!msconnector_runtime_response_companion_registry_stats(NULL, NULL));
+    failed_begin_returns_its_own_decision(runtime);
 
     /* Default limits. */
     msconnector_runtime_response_companion_registry_init(&registry);
@@ -519,6 +580,7 @@ int main(int argc, char **argv) {
     msconnector_runtime_destroy(&runtime);
     check_runtime_config_snapshot(argv[1]);
     check_runtime_keys(argv[1]);
+    check_config_line_text(argv[1]);
     (void)printf("runtime companion capacity: PASS (default pending=%u total=%u; "
         "configured 3/5 and %zu/%zu; runtime keys)\n",
         MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY,

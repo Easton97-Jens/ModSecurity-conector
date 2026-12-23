@@ -2,15 +2,20 @@
 /* Common runtime module: runtime configuration file: parser, defaults and validation. */
 #include "msconnector_runtime_internal.h"
 
+/* Configuration whitespace is ASCII and independent of the process locale. */
+static int config_space(unsigned char byte) {
+    return byte == ' ' || byte == '\t' || byte == '\n' ||
+        byte == '\r' || byte == '\f' || byte == '\v';
+}
 static char *trim_left(char *value) {
-    while (*value != '\0' && isspace((unsigned char)*value)) {
+    while (*value != '\0' && config_space((unsigned char)*value)) {
         ++value;
     }
     return value;
 }
 static void trim_right(char *value) {
     size_t size = strlen(value);
-    while (size > 0U && isspace((unsigned char)value[size - 1U])) {
+    while (size > 0U && config_space((unsigned char)value[size - 1U])) {
         value[--size] = '\0';
     }
 }
@@ -18,7 +23,6 @@ static int copy_config_value(
     char *destination,
     size_t destination_size,
     const char *value,
-    const char *key,
     char *error,
     size_t error_len) {
     size_t size;
@@ -28,9 +32,7 @@ static int copy_config_value(
     }
     size = strlen(value);
     if (size >= destination_size) {
-        if (error != NULL && error_len > 0U) {
-            (void)snprintf(error, error_len, "configuration value too long: %s", key);
-        }
+        set_text_error(error, error_len, "configuration value too long");
         return 0;
     }
     memcpy(destination, value, size + 1U);
@@ -121,7 +123,7 @@ static int assign_owned_config_value(
     } else {
         return -1;
     }
-    if (!copy_config_value(destination, destination_size, value, key, error, error_len)) {
+    if (!copy_config_value(destination, destination_size, value, error, error_len)) {
         return 0;
     }
     if (config_value != NULL) {
@@ -281,12 +283,10 @@ static int assign_config_value(
     if (strcmp(key, "request_body_limit") == 0 ||
         strcmp(key, "response_body_limit") == 0 ||
         strcmp(key, "body_limit_action") == 0) {
-        if (error != NULL && error_len > 0U) {
-            (void)snprintf(error, error_len,
-                "unknown configuration key: %s was removed; configure native "
-                "SecRequestBodyLimit/SecRequestBodyLimitAction or "
-                "SecResponseBodyLimit/SecResponseBodyLimitAction in engine rules", key);
-        }
+        set_text_error(error, error_len,
+            "unknown configuration key: connector body-limit configuration was removed; configure native "
+            "SecRequestBodyLimit/SecRequestBodyLimitAction or "
+            "SecResponseBodyLimit/SecResponseBodyLimitAction in engine rules");
         return 0;
     }
     result = assign_boolean_config_value(runtime, key, value, error, error_len);
@@ -314,9 +314,7 @@ static int assign_config_value(
     if (result >= 0) {
         return result;
     }
-    if (error != NULL && error_len > 0U) {
-        (void)snprintf(error, error_len, "unknown configuration key: %s", key);
-    }
+    set_text_error(error, error_len, "unknown configuration key");
     return 0;
 }
 static void runtime_defaults(msconnector_runtime *runtime) {
@@ -467,6 +465,21 @@ static int parse_runtime_config_line(
     }
     return 1;
 }
+/* Read one line and return its length, or 0 at the end of the file and after a
+ * read error. strlen() would stop at an embedded NUL and hide the rest of the
+ * line. fgets() writes its terminator last, so the last NUL marks the end. */
+static size_t read_config_line(FILE *file, char *line, size_t line_size) {
+    size_t length = line_size - 1U;
+
+    memset(line, '\n', line_size);
+    if (fgets(line, (int)line_size, file) == NULL) {
+        return 0U;
+    }
+    while (line[length] != '\0') {
+        --length;
+    }
+    return length;
+}
 int load_runtime_config(
     msconnector_runtime *runtime,
     const char *connector_name,
@@ -476,6 +489,7 @@ int load_runtime_config(
     FILE *file;
     char line[RUNTIME_CONFIG_LINE_SIZE];
     unsigned long line_number = 0UL;
+    size_t length;
 
     if (runtime == NULL || string_is_empty(connector_name) || string_is_empty(config_path)) {
         set_text_error(error, error_len, "connector name and config path are required");
@@ -483,7 +497,7 @@ int load_runtime_config(
     }
     runtime_defaults(runtime);
     if (!copy_config_value(runtime->connector_name, sizeof(runtime->connector_name),
-            connector_name, "connector_name", error, error_len)) {
+            connector_name, error, error_len)) {
         return 0;
     }
     file = fopen(config_path, "r");
@@ -493,8 +507,16 @@ int load_runtime_config(
         }
         return 0;
     }
-    while (fgets(line, sizeof(line), file) != NULL) {
+    while ((length = read_config_line(file, line, sizeof(line))) > 0U) {
         ++line_number;
+        if (strlen(line) != length) {
+            if (error != NULL && error_len > 0U) {
+                (void)snprintf(error, error_len,
+                    "configuration line %lu contains a NUL byte", line_number);
+            }
+            (void)fclose(file);
+            return 0;
+        }
         if (!parse_runtime_config_line(
                 runtime, line, line_number, feof(file), error, error_len)) {
             (void)fclose(file);

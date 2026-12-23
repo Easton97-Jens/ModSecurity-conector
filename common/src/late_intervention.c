@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/late_intervention.h"
 
-#include <string.h>
+#include <stddef.h>
 
 const char *msconnector_protocol_kind_name(
     msconnector_protocol_kind protocol) {
@@ -18,27 +18,61 @@ const char *msconnector_protocol_kind_name(
     }
 }
 
+/* Protocol labels are ASCII. Compare without the process locale. */
+static int protocol_label_equals(const char *left, const char *right)
+{
+    size_t index = 0U;
+
+    while (left[index] != '\0' && right[index] != '\0') {
+        const char lower = left[index] >= 'A' && left[index] <= 'Z' ?
+            (char)(left[index] - 'A' + 'a') : left[index];
+
+        if (lower != right[index]) {
+            return 0;
+        }
+        ++index;
+    }
+    return left[index] == right[index];
+}
+
+typedef struct protocol_alias {
+    const char *label;
+    msconnector_protocol_kind kind;
+} protocol_alias;
+
 msconnector_protocol_kind msconnector_protocol_kind_parse(const char *value) {
-    if (value == 0 || value[0] == '\0') {
+    /* HTTP/1.0 stays unknown: it has no late intervention of its own. */
+    static const protocol_alias aliases[] = {
+        {"1.1", MSCONNECTOR_PROTOCOL_HTTP_1_1},
+        {"http/1.1", MSCONNECTOR_PROTOCOL_HTTP_1_1},
+        {"http 1.1", MSCONNECTOR_PROTOCOL_HTTP_1_1},
+        {"http1", MSCONNECTOR_PROTOCOL_HTTP_1_1},
+        {"h1", MSCONNECTOR_PROTOCOL_HTTP_1_1},
+        {"2", MSCONNECTOR_PROTOCOL_HTTP_2},
+        {"2.0", MSCONNECTOR_PROTOCOL_HTTP_2},
+        {"http/2", MSCONNECTOR_PROTOCOL_HTTP_2},
+        {"http/2.0", MSCONNECTOR_PROTOCOL_HTTP_2},
+        {"http 2", MSCONNECTOR_PROTOCOL_HTTP_2},
+        {"http 2.0", MSCONNECTOR_PROTOCOL_HTTP_2},
+        {"http2", MSCONNECTOR_PROTOCOL_HTTP_2},
+        {"h2", MSCONNECTOR_PROTOCOL_HTTP_2},
+        {"3", MSCONNECTOR_PROTOCOL_HTTP_3},
+        {"3.0", MSCONNECTOR_PROTOCOL_HTTP_3},
+        {"http/3", MSCONNECTOR_PROTOCOL_HTTP_3},
+        {"http/3.0", MSCONNECTOR_PROTOCOL_HTTP_3},
+        {"http 3", MSCONNECTOR_PROTOCOL_HTTP_3},
+        {"http 3.0", MSCONNECTOR_PROTOCOL_HTTP_3},
+        {"http3", MSCONNECTOR_PROTOCOL_HTTP_3},
+        {"h3", MSCONNECTOR_PROTOCOL_HTTP_3}
+    };
+
+    if (value == 0) {
         return MSCONNECTOR_PROTOCOL_UNKNOWN;
     }
-
-    if (strcmp(value, "1.1") == 0 || strcmp(value, "HTTP/1.1") == 0 ||
-        strcmp(value, "HTTP 1.1") == 0 || strcmp(value, "http1") == 0 ||
-        strcmp(value, "h1") == 0) {
-        return MSCONNECTOR_PROTOCOL_HTTP_1_1;
-    }
-    if (strcmp(value, "2") == 0 || strcmp(value, "2.0") == 0 ||
-        strcmp(value, "HTTP/2") == 0 || strcmp(value, "HTTP/2.0") == 0 ||
-        strcmp(value, "HTTP 2") == 0 || strcmp(value, "HTTP 2.0") == 0 ||
-        strcmp(value, "http2") == 0 || strcmp(value, "h2") == 0) {
-        return MSCONNECTOR_PROTOCOL_HTTP_2;
-    }
-    if (strcmp(value, "3") == 0 || strcmp(value, "3.0") == 0 ||
-        strcmp(value, "HTTP/3") == 0 || strcmp(value, "HTTP/3.0") == 0 ||
-        strcmp(value, "HTTP 3") == 0 || strcmp(value, "HTTP 3.0") == 0 ||
-        strcmp(value, "http3") == 0 || strcmp(value, "h3") == 0) {
-        return MSCONNECTOR_PROTOCOL_HTTP_3;
+    for (size_t index = 0U; index < sizeof(aliases) / sizeof(aliases[0]); ++index) {
+        if (protocol_label_equals(value, aliases[index].label)) {
+            return aliases[index].kind;
+        }
     }
     return MSCONNECTOR_PROTOCOL_UNKNOWN;
 }

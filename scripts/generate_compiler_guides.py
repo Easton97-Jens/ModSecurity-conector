@@ -1886,7 +1886,13 @@ MANUAL_GUIDES: dict[str, dict[str, object]] = {
             "A package host can be useful for comparison, but its APXS, headers, module directory, configuration layout, and service name can differ from this source prefix. Query the matching distribution's official package documentation before choosing package names; rebuild the adapter with that package's APXS if that is the intended host.",
             "Ein Pakethost kann zum Vergleich nützlich sein, aber sein APXS, seine Header, sein Modulverzeichnis, Konfigurationslayout und Servicename können von diesem Source-Prefix abweichen. Vor konkreten Paketnamen die offizielle Paketdokumentation der passenden Distribution prüfen; den Adapter mit APXS dieses Pakets neu bauen, wenn er der beabsichtigte Host ist.",
         ),
+        "prerequisite_exports": (
+            'export CONNECTOR_REVISION="$(git -C "$CONNECTOR_ROOT" rev-parse HEAD)"',
+            'export TEST_ROOT="$CONNECTOR_ROOT/modules/ModSecurity-test-Framework"',
+        ),
         "variables": (
+            ("CONNECTOR_REVISION", "Exact commit of this checkout; the materialization step requires it.", "Exakter Commit dieses Checkouts; der Materialisierungsschritt verlangt ihn."),
+            ("TEST_ROOT", "Framework checkout that provides the materialization step.", "Framework-Checkout, das den Materialisierungsschritt bereitstellt."),
             ("HTTPD_VERSION", "Selected Apache 2.4 release; revalidate against the download page.", "Ausgewählter Apache-2.4-Release; gegen die Downloadseite erneut validieren."),
             ("HTTPD_ARCHIVE", "Release archive filename derived from HTTPD_VERSION.", "Aus HTTPD_VERSION abgeleiteter Releasearchivname."),
             ("HTTPD_URL", "Official Apache archive URL.", "Offizielle Apache-Archiv-URL."),
@@ -3172,6 +3178,8 @@ CONFIGURATION_VALIDATIONS: dict[str, tuple[str, ...]] = {
 ACTIVE_MANUAL_VARIABLES: dict[str, frozenset[str]] = {
     "apache": frozenset(
         {
+            "CONNECTOR_REVISION",
+            "TEST_ROOT",
             "APXS",
             "HTTPD_BIN",
             "CONNECTOR_BUILD_DIR",
@@ -3888,6 +3896,7 @@ def source_first_guide(item: dict[str, str], german: bool) -> str:
     prereq_commands = (
         'command -v git cc c++ make',
         'export CONNECTOR_ROOT="$(git rev-parse --show-toplevel)"',
+        *info.get("prerequisite_exports", ()),
         'test -f "$CONNECTOR_ROOT/Makefile"',
     )
     go_prereqs: dict[str, tuple[str, str, tuple[str, ...]]] = {

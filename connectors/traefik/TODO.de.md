@@ -33,8 +33,10 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
 - [x] `ORIGIN.md` hinzugefügt
 - [x] `SOURCE_MAP.json` hinzugefügt
 - [x] `metadata.*` hinzugefügt
-- [ ] Upstream-Traefik-Quellcode dokumentiert
-- [ ] Lizenz für eine Upstream-Traefik-Integration dokumentiert
+- [x] Upstream-Traefik-Quellcode in
+      [ORIGIN.de.md](ORIGIN.de.md#upstream-host) dokumentiert: unverändertes
+      Release-Binary, kein Import
+- [x] Lizenz für eine Upstream-Traefik-Integration dokumentiert: MIT
 
 ## Phase 2: Build / lokaler Starter
 

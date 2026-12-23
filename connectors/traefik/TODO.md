@@ -32,8 +32,9 @@ Global gate definitions are consolidated in
 - [x] `ORIGIN.md` added
 - [x] `SOURCE_MAP.json` added
 - [x] `metadata.*` added
-- [ ] upstream Traefik source documented
-- [ ] license documented for an upstream Traefik integration
+- [x] upstream Traefik source documented in
+      [ORIGIN.md](ORIGIN.md#upstream-host): unmodified release binary, no import
+- [x] license documented for an upstream Traefik integration: MIT
 
 ## Phase 2: Build / Local Starter
 

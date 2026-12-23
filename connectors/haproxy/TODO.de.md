@@ -41,9 +41,10 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
       hinzugefügt
 - [x] `metadata.c` und `metadata.h` hinzugefügt
 - [x] lokaler SPOA-Agent-Starter-Quellcode dokumentiert
-- [ ] Upstream-HAProxy-Quellcode ausgewählt und dokumentiert
-- [ ] Upstream-HAProxy-Integrations-Headers/API dokumentiert
-- [ ] Lizenz für produktiven Quellcode dokumentiert
+- [x] Upstream-HAProxy-Quellcode ausgewählt und in
+      [ORIGIN.de.md](ORIGIN.de.md#upstream-auswahl) dokumentiert
+- [x] Upstream-HAProxy-Integrations-Headers/API dort dokumentiert
+- [x] Lizenz für produktiven Quellcode dort dokumentiert
 
 ## Phase 2: Build
 
@@ -54,11 +55,10 @@ Globale Gate-Definitionen sind in `docs/connectors/README.md` und
 - [x] lokaler SPOA-Agent-Starter-Selbsttest dokumentiert
 - [x] gemeinsame Include-/Source-Pfade dokumentiert
 - [x] Starter-Artefaktpfad dokumentiert
-- [ ] SPOP-Parser-/Library ausgewählt
-- [ ] produktiver HAProxy-Adapter-Build-Ansatz dokumentiert
-- [ ] produktive Include-Pfade dokumentiert
-- [ ] produktive Library-Pfade dokumentiert
-- [ ] produktiver Adapter-Artefaktpfad dokumentiert
+- [x] SPOP-Parser ausgewählt: repository-eigene Runtime-Module, keine Library
+- [x] Build-Ansatz, Include-Pfade, Library-Pfade und Artefaktpfad des nativen
+      HTX-Adapters in den Abschnitten 5, 7 und 9 der
+      [Compiler-Anleitung](../../docs/build/compilers/haproxy.de.md) dokumentiert
 - [ ] produktive Adapter-Build-Logs dokumentiert
 
 ## Phase 3: Harness

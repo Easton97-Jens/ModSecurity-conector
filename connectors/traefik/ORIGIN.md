@@ -55,6 +55,21 @@ bridge without changing capability declarations.
   a local-plugin source package, not upstream SDK source.
 - Traefik plugin/cgo integration source: not present and not selected.
 
+## Upstream Host
+
+The runtime targets start an unmodified Traefik release binary as a separate
+process. This repository neither contains nor links Traefik code.
+
+| Field | Value |
+| --- | --- |
+| Project | [traefik/traefik](https://github.com/traefik/traefik) |
+| Artifact | Official Linux amd64 release archive |
+| Version and SHA-256 | `TRAEFIK_VERSION` and `TRAEFIK_SHA256` in the Framework file `ci/lib/common.sh` |
+| License | [MIT](https://github.com/traefik/traefik/blob/master/LICENSE.md) |
+
+An import of Traefik source or of its SDK would additionally need the MIT
+license text under `licenses/` and an entry per file in the inventory above.
+
 ## Runtime Claim
 
 This file does not make a capability claim. It documents repo-owned source and

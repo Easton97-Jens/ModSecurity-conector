@@ -57,6 +57,22 @@ Capability-Deklarationen zu verändern.
   Upstream-SDK-Quellcode.
 - Traefik-Plugin-/cgo-Integrations-Quellcode: nicht vorhanden und not selected.
 
+## Upstream-Host
+
+Die Runtime-Targets starten ein unverändertes Traefik-Release-Binary als
+eigenen Prozess. Dieses Repository enthält keinen Traefik-Code und linkt auch
+keinen.
+
+| Feld | Wert |
+| --- | --- |
+| Projekt | [traefik/traefik](https://github.com/traefik/traefik) |
+| Artefakt | Offizielles Release-Archiv für Linux amd64 |
+| Version und SHA-256 | `TRAEFIK_VERSION` und `TRAEFIK_SHA256` in der Framework-Datei `ci/lib/common.sh` |
+| Lizenz | [MIT](https://github.com/traefik/traefik/blob/master/LICENSE.md) |
+
+Ein Import von Traefik-Quellcode oder des SDK bräuchte zusätzlich den
+MIT-Lizenztext unter `licenses/` und je Datei einen Eintrag im Inventar oben.
+
 ## Runtime-Claim
 
 Diese Datei erhebt keinen Capability-Claim. Sie dokumentiert nur

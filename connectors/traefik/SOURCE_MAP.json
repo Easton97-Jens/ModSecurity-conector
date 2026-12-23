@@ -6,7 +6,7 @@
     "traefik_source": "not selected",
     "traefik_version": "not selected",
     "integration_api": "Traefik forwardAuth external HTTP authorization service",
-    "license": "not documented"
+    "license": "MIT; unmodified release binary, no source imported"
   },
   "imported_upstream_files": [],
   "repo_owned_files": [

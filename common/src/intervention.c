@@ -33,7 +33,7 @@ int msconnector_intervention_is_request_body_limit_rejection(
     enum msconnector_phase phase,
     const msconnector_intervention *intervention) {
     return intervention != 0 &&
-        intervention->disruptive != 0 &&
+        intervention->disruptive == 1 &&
         phase == MSCONNECTOR_PHASE_REQUEST_BODY &&
         (intervention->status == 403 || intervention->status == 413) &&
         intervention->redirect_url == 0 &&
@@ -58,8 +58,7 @@ int msconnector_intervention_is_response_body_limit_rejection(
 int msconnector_intervention_normalize_status(const char *redirect_url,
     int requested_status, int default_block_status) {
     if (msconnector_intervention_has_redirect_url(redirect_url)) {
-        return requested_status >= 300 && requested_status < 400
-            ? requested_status : 302;
+        return msconnector_intervention_redirect_status(requested_status);
     }
     if (msconnector_block_status_is_allowed(requested_status)) {
         return requested_status;

@@ -21,6 +21,8 @@ typedef struct msconnector_log_record {
     const char *source;
 } msconnector_log_record;
 
+/* A callback contract for host adapters. The Common runtime does not log
+ * through it; it reports through events and msconnector_error. */
 typedef void (*msconnector_log_callback)(
     void *userdata,
     const msconnector_log_record *record);

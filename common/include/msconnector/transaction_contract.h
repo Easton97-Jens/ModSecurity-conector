@@ -275,6 +275,7 @@ int msconnector_transaction_contract_init(msconnector_transaction_contract *cont
     const char *host_id,
     msconnector_transaction_mode mode,
     uint64_t now_ms);
+/* Metadata is stored completely or not at all. */
 int msconnector_transaction_contract_record_request_metadata(
     msconnector_transaction_contract *contract,
     const char *method,
@@ -345,6 +346,10 @@ int msconnector_transaction_contract_finish_request_authorization(
     msconnector_transaction_contract *contract, uint64_t now_ms);
 int msconnector_transaction_contract_finish(msconnector_transaction_contract *contract,
     uint64_t now_ms);
+/* True when finish() would succeed now. finish() itself ends an incomplete
+ * contract as a phase-sequence error. */
+int msconnector_transaction_contract_can_finish(
+    const msconnector_transaction_contract *contract);
 /* An incomplete non-terminal lifecycle first becomes a terminal
  * connector-error decision with CLEANUP_INCOMPLETE before it is marked
  * CLEANED. Callers must treat PREMATURE_CLEANUP as an observable lifecycle
@@ -360,6 +365,9 @@ int msconnector_transaction_contract_decision_policy(
 msconnector_transaction_decision_kind
 msconnector_transaction_decision_kind_from_engine(const msconnector_decision *decision);
 
+/* Entries are keyed by connector, host and host transaction ID. A caller with
+ * a different connector or host receives CORRELATION_MISMATCH and can neither
+ * expire nor change the entry. No in-tree connector uses this registry. */
 void msconnector_transaction_correlation_registry_init(
     msconnector_transaction_correlation_registry *registry);
 int msconnector_transaction_correlation_register_request(
@@ -376,7 +384,10 @@ int msconnector_transaction_correlation_claim_response(
     msconnector_transaction_contract *out);
 /* Releases only a claimed, caller-owned response snapshot. It rejects an
  * unclaimed mapping and wipes the bounded registry entry after deterministic
- * cleanup of the supplied snapshot. */
+ * cleanup of the supplied snapshot. An entry that expired or now belongs to a
+ * newer transaction with the same host ID yields CORRELATION_EXPIRED or
+ * CORRELATION_MISSING and leaves the snapshot unchanged; the caller then has
+ * to pass it to msconnector_transaction_contract_cleanup(). */
 int msconnector_transaction_correlation_release(
     msconnector_transaction_correlation_registry *registry,
     msconnector_transaction_contract *transaction,
