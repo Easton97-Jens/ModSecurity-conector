@@ -45,17 +45,22 @@ inodenbezogenem Cleanup. Die gemeinsame Request-Autorisierung verwendet echte
 P1/P2 und behält Antwortbesitz bis zum vollständigen Schreiben, mit Rücknahme
 bei Fehler. Der begrenzte HTTP-Parser erhält URI-/Host-/Versionsbytes;
 Loopback-TCP-Adapter/-Listener verwenden echte Endpunkte, absolute I/O-Deadlines
-und begrenzte Zulassung. Traefiks ForwardAuth-Controller/CLI und MSE1-Dienst
-verwenden diese Runtime. Weitere Adapterübernahme, begrenzte Mehrkern-Worker
+und begrenzte Zulassung. Traefiks ForwardAuth-Controller/CLI, MSE1-Dienst und
+Envoys nativer ext_proc-Besitzer verwenden diese Runtime. Weitere Adapterübernahme, begrenzte Mehrkern-Worker
 und vollständige Host-Abnahme bleiben offen. Historische Hostberichte
 zertifizieren diese lokalen Änderungen nicht.
 
 ## Envoy ext_proc
 
 `engvoyext_proc` nutzt die offiziellen Envoy-Protos über `envoy-types` 0.8 und
-`tonic` 0.14. Das Binary benötigt `ENGVOYEXT_PROC_RULES_FILE` und prüft die
-geladene libModSecurity-Version, bevor es Verbindungen annimmt. Engine und
-Regeln laufen auf einem eigenen Thread mit einer nativen Transaktion pro Stream.
+`tonic` 0.14. Genau einen nicht leeren Eingang wählen:
+`ENGVOYEXT_PROC_RUNTIME_CONFIG` (gemeinsame Runtime-Konfiguration) oder
+`ENGVOYEXT_PROC_RULES_FILE` (erhaltener reiner Regeleinstieg). Tatsächliche Core
+Runtime/RuntimeTransaction und native Regeln bleiben auf einem eigenen
+Besitzerthread mit einer Transaktion pro zugelassenem Processing-Stream.
+Der bisherige Einstieg behält Streaming-Bodies, `phase4_mode=off` und
+`x-request-id`. Konfiguration, Operator-Provenienz, Grenzen und Nachweisumfang
+stehen im [Envoy-Diensthandbuch](engvoyext_proc/README.de.md).
 
 - Header-Werte werden aus `raw_value` gelesen, dem Feld, das Envoy füllt;
   `value` dient als Rückfall für andere Sender.
@@ -67,13 +72,17 @@ Regeln laufen auf einem eigenen Thread mit einer nativen Transaktion pro Stream.
   `transaction.id`) mit, im Continue- und im Block-Pfad. Envoy übernimmt sie
   nur, wenn `metadata_options.receiving_namespaces.untyped` den Namensraum
   `msconnector` enthält.
-- Die [Envoy-Streaming-Vorlage](../connectors/envoy/config/envoy-ext-proc-streaming.yaml.in)
-  enthält die `STREAMED`-Body-Modi und die benötigten Request-Attribute. Der
-  native Ablauf braucht geordnete Phasen und ein Stream-Ende oder Trailer.
-  Beobachtete Nachrichten bleiben unbeantwortet. Eingreifende Regeln im
-  Response-Body werden nach Freigabe der Header ausgewertet und protokolliert.
-  Das entspricht dem bisherigen P4-Modus `off`. Weitere native Body-Modi
-  und späte Host-Eingriffe brauchen eigene Nachweise.
+- Request-Bodies dürfen streamen oder gepuffert sein; Response-Bodies müssen
+  streamen. Envoys Verarbeitungsmodus an die tatsächliche Runtime-Konfiguration
+  anpassen. Die [Envoy-Streaming-Vorlage](../connectors/envoy/config/envoy-ext-proc-streaming.yaml.in)
+  liefert `STREAMED`-Modi und benötigte Request-Attribute. Der native Ablauf
+  braucht geordnete Phasen und erklärtes EOS oder Trailer; vorgemerkte native
+  Append-Entscheidungen erfinden kein EOS. Beobachtete Nachrichten bleiben
+  unbeantwortet. Späte Regeln liefern RPC-Continue unter Off/Safe und gRPC
+  `ABORTED` unter Strict. Nativer Response-Reject bleibt auch unter Safe
+  terminal. Diese RPC-Ausgänge beweisen kein tatsächliches Downstream-HTTP-
+  Schreiben, Reset oder Host-Aktion; volle Envoy-Host- und physische späte
+  Durchsetzungsabnahme bleiben offen.
 - `ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS` legt das gemeinsame Limit über alle
   gRPC-Verbindungen fest (Standard 64, Obergrenze 128). Ist das Limit erreicht,
   lehnt der Dienst einen neuen Stream mit `RESOURCE_EXHAUSTED` ab, bevor er
@@ -102,6 +111,8 @@ Envoy erhält den einmalig verwendbaren Lease in den untypisierten
 Filtermetadaten. Dieselbe native Transaktion prüft anschließend die Antwort.
 Eine terminale Autorisierungsantwort verwendet einen eigenen Marker und
 hält keinen Response-Lease.
+Die bestehende einmalige Zuordnung bleibt erhalten; kanonischer Core-ext_authz-
+Registry-/Lease-Besitz und der separate HTTP-Dienst bleiben Migrationsarbeit.
 
 ## Traefik native UDS
 

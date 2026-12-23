@@ -2,7 +2,11 @@
 //! `engvoyext_proc` binary: serves the Envoy ext_proc gRPC service.
 //!
 //! Configuration (environment):
-//! - `ENGVOYEXT_PROC_RULES_FILE`: required libModSecurity rules file.
+//! - `ENGVOYEXT_PROC_RUNTIME_CONFIG`: operator shared Runtime configuration.
+//! - `ENGVOYEXT_PROC_RULES_FILE`: legacy libModSecurity rules file; select
+//!   exactly one of these two nonempty inputs.
+//! - `MSCONNECTOR_ENVOY_NATIVE_RUN_ID`: optional operator-owned provenance,
+//!   at most 80 ASCII alphanumeric/._- bytes, never supplied by a request.
 //! - `ENGVOYEXT_PROC_LISTEN`: listen address, default `127.0.0.1:9903`
 //!   (loopback; bind another address explicitly). The service is plaintext
 //!   and unauthenticated, like a local ext_proc sidecar.
@@ -97,9 +101,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     log::set_logger(&LOGGER).map_err(|_| "logger already installed")?;
     log::set_max_level(log::LevelFilter::Info);
 
-    let rules_file = env_text("ENGVOYEXT_PROC_RULES_FILE")?
-        .filter(|value| !value.is_empty())
-        .ok_or("ENGVOYEXT_PROC_RULES_FILE is required")?;
+    let runtime_config = env_text("ENGVOYEXT_PROC_RUNTIME_CONFIG")?;
+    let rules_file = env_text("ENGVOYEXT_PROC_RULES_FILE")?;
+    if !matches!((&runtime_config, &rules_file), (Some(path), None) | (None, Some(path)) if !path.is_empty())
+    {
+        return Err("select exactly one nonempty ENGVOYEXT_PROC_RUNTIME_CONFIG or ENGVOYEXT_PROC_RULES_FILE".into());
+    }
     let listen = env_text("ENGVOYEXT_PROC_LISTEN")?.unwrap_or_else(|| DEFAULT_LISTEN.to_string());
     let addr: std::net::SocketAddr = listen
         .parse()
@@ -136,7 +143,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let listener = tokio::net::TcpListener::bind(addr).await?;
     let bound = listener.local_addr()?;
-    let (engine, worker) = Engine::start(rules_file)?;
+    let (engine, worker) = if let Some(path) = runtime_config {
+        Engine::start_with_configuration(path)?
+    } else {
+        Engine::start(rules_file.ok_or("rules selection is missing")?)?
+    };
     let (processor, authorization) = if composite {
         let authorization = CompositeAuthorization::new(engine, limits);
         (

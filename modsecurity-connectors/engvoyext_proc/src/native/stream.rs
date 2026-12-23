@@ -7,21 +7,21 @@ use envoy_types::pb::envoy::{
         processing_request, processing_response, HttpHeaders, ProcessingRequest,
     },
 };
-use modsecurity_connector_native_engine::{LoadedEngine, NativeOps};
+use modsecurity_connector_native_engine::NativeOps;
 use modsecurity_core::{
     decision::{self, OwnedDecision},
     error::{Error, ErrorCode},
-    modsecurity_engine::Transaction,
+    options::Phase4Mode,
     request::{Bytes, Request},
     response::Response,
+    runtime::connector_runtime::RuntimeTransaction,
+    transaction_contract::ErrorClass,
 };
 use tonic::Status;
+use zeroize::Zeroizing;
 
-use super::metadata;
-use crate::{
-    decision::ModSecurityInspector, protocol_reply, request_head, set_transaction_id, Reply,
-    RequestInspector, StreamState,
-};
+use super::{metadata, runtime::Backend};
+use crate::{protocol_reply, request_head, set_transaction_id, Reply, StreamState};
 
 pub(crate) struct StreamReply {
     pub(crate) reply: Reply,
@@ -39,20 +39,20 @@ enum Stage {
 }
 
 pub(super) struct Stream<'a> {
-    engine: &'a LoadedEngine,
-    transaction: Transaction<'a, NativeOps>,
+    engine: &'a Backend,
+    transaction: Option<RuntimeTransaction<'a, NativeOps>>,
     protocol: StreamState,
     stage: Stage,
-    id: Option<String>,
+    id: Option<Zeroizing<String>>,
     http_version: String,
     observability: Option<bool>,
 }
 
 impl<'a> Stream<'a> {
-    pub(super) fn new(engine: &'a LoadedEngine) -> Self {
+    pub(super) fn new(engine: &'a Backend) -> Self {
         Self {
             engine,
-            transaction: Transaction::default(),
+            transaction: None,
             protocol: StreamState::default(),
             stage: Stage::RequestHeaders,
             id: None,
@@ -84,13 +84,12 @@ impl<'a> Stream<'a> {
             });
         }
         let phase_before = self.stage;
-        let mut append_rejected = false;
         let outcome = match event {
             Event::RequestHeaders(headers) if self.stage == Stage::RequestHeaders => {
                 self.start_request(message, headers)?
             }
             Event::RequestBody(body) if self.stage == Stage::RequestBody => {
-                self.body_chunk(false, &body.body, body.end_of_stream, &mut append_rejected)?
+                self.body_chunk(false, &body.body, body.end_of_stream)?
             }
             Event::RequestTrailers(_) if self.stage == Stage::RequestBody => {
                 self.finish_body(false)?
@@ -99,9 +98,10 @@ impl<'a> Stream<'a> {
                 self.start_response(headers)?
             }
             Event::ResponseBody(body) if self.stage == Stage::ResponseBody => {
-                self.body_chunk(true, &body.body, body.end_of_stream, &mut append_rejected)?
+                self.body_chunk(true, &body.body, body.end_of_stream)?
             }
             Event::ResponseTrailers(_) if self.stage == Stage::ResponseBody => {
+                self.mark_response_commit(false)?;
                 self.finish_body(true)?
             }
             _ => {
@@ -130,10 +130,11 @@ impl<'a> Stream<'a> {
                     complete: true,
                 });
             }
-            if append_rejected {
-                return Err(Status::failed_precondition(
-                    "native response body append was rejected after response headers",
-                ));
+            if self.engine.runtime.configuration().phase4_mode() == Phase4Mode::Strict {
+                // This stops the gRPC stream. Actual downstream HTTP reset is
+                // a separate host observation, never asserted by this reply.
+                logging?;
+                return Err(Status::aborted("late native rule requires stream stop"));
             }
             logging?;
             // Legacy phase-4 mode `off` still evaluates and logs the rule.
@@ -143,7 +144,7 @@ impl<'a> Stream<'a> {
             self.log_and_cleanup()?;
         }
         let id = (phase_before == Stage::RequestHeaders)
-            .then_some(self.id.as_deref())
+            .then_some(self.id.as_ref().map(|value| value.as_str()))
             .flatten();
         Ok(StreamReply {
             reply: protocol_reply(&mut self.protocol, message, id),
@@ -151,8 +152,9 @@ impl<'a> Stream<'a> {
         })
     }
 
-    pub(super) fn eof(&self) -> Result<(), Status> {
-        if self.transaction.has_native() {
+    pub(super) fn eof(&mut self) -> Result<(), Status> {
+        if self.transaction.is_some() {
+            self.fail(ErrorClass::Protocol);
             return Err(Status::failed_precondition(
                 "Envoy ended the stream before the native transaction completed",
             ));
@@ -168,7 +170,11 @@ impl<'a> Stream<'a> {
         let map = header_map(headers)?;
         let head = request_head::decode(map).map_err(Status::invalid_argument)?;
         let transport = metadata::transport(message)?;
-        let native_headers = metadata::ordinary_headers(map, Some(head.hostname))?;
+        let native_headers = metadata::ordinary_headers_with_limits(
+            map,
+            Some(head.hostname),
+            &self.engine.runtime.configuration().limits(),
+        )?;
         let request = Request {
             method: Some(head.method),
             uri: Some(head.target.as_bytes()),
@@ -180,30 +186,24 @@ impl<'a> Stream<'a> {
             body: Bytes::EMPTY,
         };
         self.http_version = transport.protocol.to_owned();
-        self.id = ModSecurityInspector::new().transaction_id(map);
-        let mut error = Error::new(ErrorCode::None);
         let mut decision = OwnedDecision::new();
-        if !self.transaction.init(
-            Some(self.engine.engine()),
-            self.id.as_deref(),
-            Some(&mut error),
-        ) || !self.transaction.process_connection(
-            Some(&request),
-            Some(&mut decision),
-            Some(&mut error),
-        ) {
-            return Err(engine_error(&error));
+        let transaction = if let Some(run_id) = &self.engine.run_id {
+            self.engine
+                .runtime
+                .transaction_begin_request_stream_with_trusted_run_id(
+                    &request,
+                    None,
+                    run_id,
+                    &mut decision,
+                )
+        } else {
+            self.engine
+                .runtime
+                .transaction_begin_request_stream(&request, None, &mut decision)
         }
-        if decision::is_disruptive(Some(&decision.view())) {
-            return Ok(decision);
-        }
-        if !self.transaction.process_request_headers(
-            Some(&request),
-            Some(&mut decision),
-            Some(&mut error),
-        ) {
-            return Err(engine_error(&error));
-        }
+        .map_err(|error| engine_error(&error))?;
+        self.id = Some(Zeroizing::new(transaction.transaction_id().to_owned()));
+        self.transaction = Some(transaction);
         self.stage = Stage::RequestBody;
         if headers.end_of_stream && !decision::is_disruptive(Some(&decision.view())) {
             self.finish_body(false)
@@ -214,7 +214,11 @@ impl<'a> Stream<'a> {
 
     fn start_response(&mut self, headers: &HttpHeaders) -> Result<OwnedDecision, Status> {
         let map = header_map(headers)?;
-        let native_headers = metadata::ordinary_headers(map, None)?;
+        let native_headers = metadata::ordinary_headers_with_limits(
+            map,
+            None,
+            &self.engine.runtime.configuration().limits(),
+        )?;
         let response = Response {
             status: metadata::response_status(map)?,
             http_version: Some(self.http_version.as_bytes()),
@@ -222,14 +226,13 @@ impl<'a> Stream<'a> {
             body: Bytes::EMPTY,
         };
         let mut decision = OwnedDecision::new();
-        let mut error = Error::new(ErrorCode::None);
-        if !self.transaction.process_response_headers(
-            Some(&response),
-            Some(&mut decision),
-            Some(&mut error),
-        ) {
-            return Err(engine_error(&error));
-        }
+        self.transaction
+            .as_mut()
+            .ok_or_else(|| {
+                Status::failed_precondition("native request transaction has not started")
+            })?
+            .process_response_headers(&response, &mut decision)
+            .map_err(|error| engine_error(&error))?;
         self.stage = Stage::ResponseBody;
         if headers.end_of_stream && !decision::is_disruptive(Some(&decision.view())) {
             self.finish_body(true)
@@ -243,24 +246,17 @@ impl<'a> Stream<'a> {
         response: bool,
         bytes: &[u8],
         eos: bool,
-        rejected: &mut bool,
     ) -> Result<OwnedDecision, Status> {
-        let mut error = Error::new(ErrorCode::None);
-        let accepted = if response {
-            self.transaction
-                .append_response_body(bytes, Some(&mut error))
+        if response {
+            self.mark_response_commit(!bytes.is_empty())?;
+            self.transaction()?.append_response_body_chunk(bytes)
         } else {
-            self.transaction
-                .append_request_body(bytes, Some(&mut error))
-        };
-        if !accepted {
-            return Err(engine_error(&error));
+            self.transaction()?.append_request_body_chunk(bytes)
         }
-        *rejected = self
-            .transaction
-            .engine_and_native()
-            .is_some_and(|(_, native)| native.has_pending_append_decision());
-        if eos || *rejected {
+        .map_err(|error| engine_error(&error))?;
+        // The canonical Common bridge completes the body decision at EOS.
+        // A pending native append intervention must not invent an earlier EOS.
+        if eos {
             self.finish_body(response)
         } else {
             Ok(OwnedDecision::new())
@@ -269,16 +265,17 @@ impl<'a> Stream<'a> {
 
     fn finish_body(&mut self, response: bool) -> Result<OwnedDecision, Status> {
         let mut decision = OwnedDecision::new();
-        let mut error = Error::new(ErrorCode::None);
-        let completed = if response {
-            self.transaction
-                .finish_response_body(Some(&mut decision), Some(&mut error))
+        if response {
+            self.transaction()?.finish_response_body(&mut decision)
         } else {
-            self.transaction
-                .finish_request_body(Some(&mut decision), Some(&mut error))
-        };
-        if !completed {
-            return Err(engine_error(&error));
+            self.transaction()?.finish_request_body(&mut decision)
+        }
+        .map_err(|error| engine_error(&error))?;
+        if response && decision.view().body_limit != 0 {
+            self.fail(ErrorClass::BodyLimit);
+            return Err(Status::failed_precondition(
+                "native response body Reject cannot continue after response headers",
+            ));
         }
         self.stage = if response {
             Stage::Complete
@@ -289,18 +286,47 @@ impl<'a> Stream<'a> {
     }
 
     fn log_and_cleanup(&mut self) -> Result<(), Status> {
-        let mut error = Error::new(ErrorCode::None);
-        let logged = self.transaction.process_logging(Some(&mut error));
-        self.transaction.cleanup();
-        if logged {
-            Ok(())
-        } else {
-            Err(engine_error(&error))
+        if let Some(transaction) = self.transaction.take() {
+            let snapshot = transaction
+                .finalize_and_snapshot()
+                .map_err(|error| engine_error(&error))?;
+            if !snapshot.contract.cleanup_complete {
+                return Err(Status::internal("native transaction cleanup is incomplete"));
+            }
+        }
+        Ok(())
+    }
+
+    fn transaction(&mut self) -> Result<&mut RuntimeTransaction<'a, NativeOps>, Status> {
+        self.transaction.as_mut().ok_or_else(|| {
+            Status::failed_precondition("native request transaction has not started")
+        })
+    }
+
+    fn mark_response_commit(&mut self, body_started: bool) -> Result<(), Status> {
+        let transaction = self.transaction()?;
+        let started = body_started || transaction.snapshot().response_body_started;
+        transaction
+            .set_response_commit_state(true, started)
+            .map_err(|error| engine_error(&error))
+    }
+
+    pub(super) fn timed_out(&mut self) {
+        if let Some(transaction) = self.transaction.as_mut() {
+            let _ = transaction.timeout();
+        }
+    }
+
+    pub(super) fn fail(&mut self, cause: ErrorClass) {
+        if let Some(transaction) = self.transaction.as_mut() {
+            if transaction.snapshot().contract.error_class == ErrorClass::None {
+                let _ = transaction.fail(cause);
+            }
         }
     }
 
     fn intervention_reply(&self, decision: &decision::Decision<'_>) -> Reply {
-        let id = self.id.as_deref();
+        let id = self.id.as_ref().map(|value| value.as_str());
         let mut response = if let Some(url) = decision.redirect_url.filter(|url| {
             !url.is_empty()
                 && url.len() <= 2048
@@ -341,7 +367,7 @@ impl<'a> Stream<'a> {
 
 impl Drop for Stream<'_> {
     fn drop(&mut self) {
-        self.transaction.cleanup();
+        self.fail(ErrorClass::Connector);
     }
 }
 
@@ -353,10 +379,11 @@ fn header_map(headers: &HttpHeaders) -> Result<&HeaderMap, Status> {
 }
 
 fn engine_error(error: &Error) -> Status {
-    log::warn!(
-        "engvoyext_proc: native operation failed ({:?}): {}",
-        error.code,
-        error.message.as_deref().unwrap_or("no error text")
-    );
-    Status::internal("ModSecurity transaction processing failed")
+    log::warn!("engvoyext_proc: native operation failed ({:?})", error.code);
+    match error.code {
+        ErrorCode::HeaderTooLarge | ErrorCode::BodyTooLarge | ErrorCode::EventTooLarge => {
+            Status::resource_exhausted("ModSecurity transaction resource limit")
+        }
+        _ => Status::internal("ModSecurity transaction processing failed"),
+    }
 }

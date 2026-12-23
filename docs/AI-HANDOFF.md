@@ -4,7 +4,7 @@
 
 ## Active goal and authority
 
-Snapshot 2026-12-22 UTC. Complete the user's full project-owned C/C++/Go to Rust
+Snapshot 2026-12-23 UTC. Complete the user's full project-owned C/C++/Go to Rust
 migration across all ten profiles and Framework. **Overall work is unfinished.**
 External libModSecurity stays unchanged and is accessed only through modsecurity-rs.
 Preserve references until full matching acceptance. User authorizes normal
@@ -19,21 +19,86 @@ at `/var/tmp/codex/ModSecurity-conector/worktrees/rust-migration-20261222`, bran
 `codex/rust-migration-20261222`, selected rewrite base
 `27fc0e59ffa14042a0fc8eac0930459797af3252`. Parent delivery is
 [Draft PR #580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580).
-Published MTP1 checkpoint6014ebb4 has successful exact-head Stable/MSRV CI,
-following scoped Apache4364f27f. This documentation follow-up preserves Rust
-source identities; inspect the actual head and current CI.
+Published Parent41c896eb (MSE1 shared Runtime) has successful exact-head
+Stable/MSRV test-rust51199336402. The local Envoy shared Runtime increment is
+qualified below and requires its own normal delivery/current-head CI.
 Inspect actual Git/PR heads and the private delivery ledger before resuming.
 
 Framework at modules/ModSecurity-test-Framework is a separate repository,
 branch codex/rust-workspace-support-20261222, base
 `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3`,
 [Draft PR #307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307),
-published checkpoint814fd954; test-common51148997714 and lint51148997592
-both passed. Parent382c4b7f test-rust51150793623 also passed. Parent gitlink/index and revision pins stay at the
+published checkpoint213fa8bf; test-common51184362789 and full lint51184362764
+both passed. Parent gitlink/index and revision pins stay at the
 original selected pin; do not stage the dirty submodule or update pins here.
 Use the dedicated Update-submodules workflow after separate Framework promotion.
 MRTS remains uninitialized/read-only. Both branches need target reconciliation
 before integration; a public checkpoint does not grant merge authority.
+
+## Envoy ext_proc shared Runtime checkpoint
+
+The actual native gRPC owner now uses Core Runtime/RuntimeTransaction instead
+of a separate LoadedEngine/low-level transaction lifecycle. Exactly one
+nonempty ENGVOYEXT_PROC_RUNTIME_CONFIG or retained ENGVOYEXT_PROC_RULES_FILE
+selects startup. The legacy entry preserves streaming bodies, phase4_mode=off
+and x-request-id. Configuration selects real Core header/event budgets, body
+policy and phase4 mode. Canonical event identity is envoy/ext_proc and profile
+envoy-ext-proc; optional operator MSCONNECTOR_ENVOY_NATIVE_RUN_ID enters the
+trusted API with the retained 80-byte ASCII alphanumeric/._- boundary. A request
+cannot select this run identity. Native handles stay on one owner thread;
+bounded channels/local futures provide I/O concurrency, not CPU workers.
+
+Target reconciliation found that the current rust branch already accepts
+Buffered or Streaming request bodies, unlike the selected older bridge.
+The Rust factory preserves both request modes and requires Streaming response
+bodies. An actual SDK buffered P2 case enforces this existing capability.
+Native pending append decisions now wait for declared EOS/trailers. Native
+response Reject stays terminal even in Safe; completed late rules Continue
+under Off/Safe and stop the RPC with ABORTED under Strict. These are RPC
+outcomes, not observations of physical downstream HTTP writes/aborts/actions.
+
+Known local read deadlines reach the original native transaction as engine
+timeout. Invalid order/EOF records protocol failure; unfinished owner Drop
+records connector failure without replacing an already known cause. Core
+owns P5/finalization/cleanup. Existing gRPC composite one-use association keeps
+the same original transaction; an actual SDK case verifies its identity and
+one cleanup. Canonical Core ext_authz registry/lease ownership and the separate
+HTTP service remain required work. Copied transaction/run IDs use the already
+selected zeroize1.9.2. Classified startup/inbound errors omit raw rule text,
+operator paths and peer status messages.
+
+Thirteen actual executable/SDK gRPC tests pass (533, final workspace gates):
+retained P1-P4/audit, buffered P2, configured budgets/admission recovery,
+operator identity, request Reject at EOS, committed response Reject,
+Off/Safe/Strict, observability, idle timeout, composite continuity, startup
+refusal and graceful shutdown. JSON assertions verify identity, event links
+and cleanup counts; independent hash recomputation/full C-event differential
+and actual Envoy host acceptance are separate, still required evidence.
+
+Final Stable make test-rust (537) passes 667 engine tests, two compile-fail
+doctests,18 mock tests, six final service ELF/loader checks, all-target build,
+fmt, warning-denied docs/Clippy and both invalid backend selections.535 first
+failed the same two unchanged foreign-owner chown tests under the sandbox UID
+map;537 passes those checks in their required host context. Actual Rust1.90
+Framework make rust-test (536) passes667 unique tests plus two doctests,
+receipt rust-test-kyicodkb, source
+90ff51ebef4133b974b7663cded0a62785aa812ffbde72e739f568bc7b37ee98.
+Changed-package all-target strict MSRV Clippy (538) passes. Fresh advisory
+database cargo-audit --deny warnings (526) reports zero vulnerabilities/warnings.
+
+The actual test JSON reader adds only dev packages serde1.0.230,
+serde_json1.0.157 and zmij1.0.23; every existing locked package/version stays
+unchanged. Official metadata, archive checksum, actual sources and all five
+applicable license texts were reviewed; their declared Rust1.71 minimum fits
+MSRV1.90. No system toolchain/package or external SDK is changed.
+
+Previous Parent41c896eb test-rust51199336402 passed; Framework213fa8bf
+test-common51184362789 and full lint51184362764 passed. This Envoy increment
+requires its own pushed-head CI. Parent/FW Draft PRs remain580/307, base rust.
+No C/Go reference, Framework source/gitlink/revision pin or MRTS is changed.
+Full Envoy host/physical action, configuration/protocol/fault/fuzz/mutation/load
+parity, multicore/hard native interruption and all remaining profiles remain
+required. Overall migration is unfinished.
 
 ## MSE1 shared Runtime checkpoint
 

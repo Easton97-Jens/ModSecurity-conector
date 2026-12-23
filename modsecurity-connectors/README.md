@@ -45,16 +45,21 @@ cleanup. The shared request-authorization pipeline uses real P1/P2 and retains
 reply ownership until a complete write, with revocation on failure. Its bounded
 HTTP parser preserves URI/Host/version bytes; a loopback TCP adapter/listener
 uses actual endpoints, absolute I/O deadlines and bounded admission. The Traefik
-forwardAuth controller/CLI and MSE1 service use this Runtime. Remaining adapter
-adoption, bounded multicore workers and complete host acceptance remain open.
+forwardAuth controller/CLI, MSE1 service and Envoy ext_proc native owner use
+this Runtime. Remaining adapter adoption, bounded multicore workers and complete
+host acceptance remain open.
 Historical host reports do not certify these local changes.
 
 ## Envoy ext_proc
 
 `engvoyext_proc` uses the official Envoy protos through `envoy-types` 0.8 and
-`tonic` 0.14. The binary requires `ENGVOYEXT_PROC_RULES_FILE` and verifies the
-loaded libModSecurity version before listening. The engine and the rules run
-on a dedicated thread with one native transaction per processing stream.
+`tonic` 0.14. Select exactly one nonempty `ENGVOYEXT_PROC_RUNTIME_CONFIG`
+(shared Runtime configuration) or `ENGVOYEXT_PROC_RULES_FILE` (legacy rules-only
+entry). The actual Core Runtime/RuntimeTransaction and native rules stay on a
+dedicated owner thread, with one transaction per admitted processing stream.
+The legacy entry keeps streaming bodies, `phase4_mode=off` and `x-request-id`.
+See the [Envoy service guide](engvoyext_proc/README.md) for configuration,
+operator provenance, limits and qualification boundaries.
 
 - Header values are read from `raw_value`, the field Envoy fills; `value` is
   a fallback for other senders.
@@ -65,13 +70,16 @@ on a dedicated thread with one native transaction per processing stream.
   `transaction.id`) on the continue path and on the block path. Envoy applies
   it only when `metadata_options.receiving_namespaces.untyped` lists
   `msconnector`.
-- Use `STREAMED` body modes and the request attributes in the
-  [Envoy streaming template](../connectors/envoy/config/envoy-ext-proc-streaming.yaml.in).
-  The native flow requires ordered phases and an end-of-stream marker or
-  trailers. Observed messages get no reply. Response-body interventions are
-  evaluated and logged after the headers pass, with the legacy phase-4
-  `off` policy. Other native body modes and late host enforcement still need
-  verification.
+- Request bodies may be streaming or buffered; response bodies must stream.
+  Match Envoy's processing mode to the actual Runtime configuration. The
+  [Envoy streaming template](../connectors/envoy/config/envoy-ext-proc-streaming.yaml.in)
+  supplies `STREAMED` modes and required request attributes. The native flow
+  requires ordered phases and declared EOS or trailers; pending native append
+  decisions do not invent EOS. Observed messages get no reply. Late rules
+  produce RPC Continue in Off/Safe and gRPC `ABORTED` in Strict. Native response
+  Reject remains terminal even in Safe. These RPC outcomes do not prove an
+  actual downstream HTTP write, reset or host action; full Envoy-host and
+  physical late enforcement acceptance remain open.
 - `ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS` sets the aggregate limit across gRPC
   connections (default 64, capped at 128). At capacity, the service rejects a
   new stream with `RESOURCE_EXHAUSTED` before creating stream state. A completed
@@ -98,6 +106,8 @@ on the loopback service. Point both filters at that listener using the
 Envoy receives the one-use lease in untyped filter metadata, and the same
 native transaction handles the response. A terminal authorization reply
 uses a separate metadata marker and retains no response lease.
+The existing one-use association is preserved; canonical Core ext_authz
+registry/lease ownership and the separate HTTP service remain migration work.
 
 ## Traefik native UDS
 

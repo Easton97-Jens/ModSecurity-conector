@@ -4,7 +4,7 @@
 
 ## Aktives Ziel und Befugnisse
 
-Stand2026-12-22 UTC. Vollständige Migration des projekteigenen C/C++/Go-Codes
+Stand2026-12-23 UTC. Vollständige Migration des projekteigenen C/C++/Go-Codes
 auf Rust über alle zehn Profile und das separate Framework. **Gesamtziel offen.**
 Externe libModSecurity bleibt unverändert und ausschließlich über modsecurity-rs
 angebunden. Referenzen erst nach vollständiger passender Abnahme entfernen.
@@ -20,20 +20,92 @@ Originalcheckout bleibt mit Benutzeränderungen auf rust. Isolierter Worktree:
 `codex/rust-migration-20261222`, Rewrite-Basis
 `27fc0e59ffa14042a0fc8eac0930459797af3252`.
 [Parent-Entwurfs-PR580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580)
-hat Ziel rust. MTP1-Stand6014ebb4 hat nach Apache-Scope4364f27f grüne Stable-/MSRV-CI.
-Dieser Dokumentationsnachtrag erhält Rust-Quellidentitäten. Tatsächliche Git-/PR-Heads
-und privaten Lieferledger vor Fortsetzung abgleichen.
+hat Ziel rust. Parent41c896eb (gemeinsame MSE1-Runtime) hat grüne Exact-Head-
+Stable-/MSRV-CI test-rust51199336402. Das lokale Envoy-Runtime-Inkrement ist
+unten geprüft und benötigt eigene normale Lieferung/CI des aktuellen Heads.
+Tatsächliche Git-/PR-Heads und privaten Lieferledger vor Fortsetzung abgleichen.
 
 Framework ist ein eigenes Repository unter modules/ModSecurity-test-Framework,
 Branch codex/rust-workspace-support-20261222, Basis
 `1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3`.
 [Framework-Entwurfs-PR307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307)
-hat ebenfalls Ziel rust. Stand814fd954: test-common51148997714 und lint51148997592 bestanden.
-Parent382c4b7f test-rust51150793623 bestand ebenfalls.
+hat ebenfalls Ziel rust. Stand213fa8bf: test-common51184362789 und volles
+lint51184362764 bestanden.
 Parent-Gitlink und Revisionspins bleiben gleich; schmutziges Submodul nicht
 stagen. Spätere Einbindung ausschließlich über Update-submodules. MRTS bleibt
 uninitialisiert und schreibgeschützt. Zielbranch-Abgleich bleibt vor Integration
 nötig; Veröffentlichung erteilt keine Merge-Befugnis.
+
+## Envoy-ext_proc-Stand mit gemeinsamer Runtime
+
+Der tatsächliche native gRPC-Besitzer verwendet jetzt Core
+Runtime/RuntimeTransaction statt eines eigenen LoadedEngine-/Low-Level-
+Transaktionslebenszyklus. Genau ein nicht leerer Eingang
+ENGVOYEXT_PROC_RUNTIME_CONFIG oder erhaltener ENGVOYEXT_PROC_RULES_FILE wählt
+den Startup. Der alte Einstieg erhält Streaming-Bodies, phase4_mode=off und
+x-request-id. Konfiguration wählt echte Core-Header-/Eventbudgets, Body-Policy
+und Phase4-Modus. Kanonische Eventidentität ist envoy/ext_proc, Profil
+envoy-ext-proc; optionale Operator-MSCONNECTOR_ENVOY_NATIVE_RUN_ID erreicht die
+Trusted-API mit erhaltener Grenze von80 ASCII-Buchstaben/Ziffern/._-Byte.
+Ein Request kann diese Run-ID nicht auswählen. Native Handles bleiben auf
+einem Besitzerthread; begrenzte Kanäle/lokale Futures liefern I/O-
+Nebenläufigkeit, keine CPU-Worker.
+
+Der Zielbranch-Abgleich zeigte: rust unterstützt bereits Buffered- oder
+Streaming-Request-Bodies, anders als die ausgewählte ältere Bridge. Die
+Rust-Factory erhält beide Request-Modi und verlangt Streaming-Response-Bodies.
+Ein echter SDK-Fall für gepuffertes P2 prüft diese vorhandene Fähigkeit.
+Vorgemerkte native Append-Entscheidungen warten jetzt auf erklärtes EOS/Trailer.
+Nativer Response-Reject bleibt auch unter Safe terminal; abgeschlossene späte
+Regeln erlauben Continue unter Off/Safe und stoppen unter Strict den RPC mit
+ABORTED. Dies sind RPC-Ausgänge, keine Beobachtung physischer Downstream-HTTP-
+Schreibvorgänge, Abbrüche oder Aktionen.
+
+Bekannte lokale Lesefristen erreichen die ursprüngliche native Transaktion als
+Engine-Timeout. Ungültige Reihenfolge/EOF dokumentiert Protokollfehler; Drop
+eines unfertigen Besitzers dokumentiert Connectorfehler ohne bekannte Ursachen
+zu ersetzen. Core besitzt P5/Finalisierung/Cleanup. Die bestehende einmalige
+gRPC-Composite-Zuordnung erhält dieselbe ursprüngliche Transaktion; ein echter
+SDK-Fall prüft Identität und ein Cleanup. Kanonischer Core-ext_authz-Registry-/
+Lease-Besitz und der separate HTTP-Dienst bleiben erforderlich. Kopierte
+Transaktions-/Run-IDs verwenden bereits ausgewähltes zeroize1.9.2.
+Klassifizierte Startup-/Eingangsfehler lassen rohen Regeltext, Operatorpfade
+und Peer-Statusmeldungen weg.
+
+Dreizehn echte Programm-/SDK-gRPC-Tests bestehen (533, finale Workspace-Gates):
+erhaltene P1-P4/Audit, gepuffertes P2, konfigurierte Budgets/Annahmeerholung,
+Operatoridentität, Request-Reject an EOS, committed Response-Reject,
+Off/Safe/Strict, Observability, Idle-Timeout, Composite-Kontinuität,
+Startup-Ablehnung und geordneter Shutdown. JSON-Assertions prüfen Identität,
+Eventverkettung und Cleanup-Anzahl; unabhängige Hash-Neuberechnung/voller
+C-Eventvergleich und echter Envoy-Host bleiben eigene erforderliche Nachweise.
+
+Finales Stable make test-rust (537) besteht667 Engine-Tests, zwei Compile-Fail-
+Doctests,18 Mock-Tests, sechs finale Dienst-ELF-/Loaderprüfungen, All-Target-
+Build, fmt, warnungsfreie Docs/Clippy und beide ungültigen Backend-Auswahlen.
+535 scheiterte zuerst an denselben zwei unveränderten Fremdbesitzer-chown-Tests
+der Sandbox-UID-Abbildung;537 besteht sie im erforderlichen Host-Kontext.
+Echtes Rust1.90 Framework make rust-test (536) besteht667 eindeutige Tests plus
+zwei Doctests, Receipt rust-test-kyicodkb, Quelle
+90ff51ebef4133b974b7663cded0a62785aa812ffbde72e739f568bc7b37ee98.
+Strenges All-Target-MSRV-Clippy des geänderten Pakets (538) besteht.
+cargo-audit --deny warnings mit frischer Advisory-Datenbank (526) meldet
+null Schwachstellen/Warnungen.
+
+Der tatsächliche JSON-Testleser ergänzt nur Dev-Pakete serde1.0.230,
+serde_json1.0.157 und zmij1.0.23; jedes vorhandene gelockte Paket/Version bleibt
+gleich. Offizielle Metadaten, Archivprüfsumme, tatsächliche Quellen und alle
+fünf anwendbaren Lizenztexte wurden geprüft; deklarierte Rust1.71-Mindestversion
+passt zu MSRV1.90. Kein System-Toolchain/-Paket oder externes SDK wird geändert.
+
+Vorheriges Parent41c896eb test-rust51199336402 bestand; Framework213fa8bf
+test-common51184362789 und volles lint51184362764 bestanden. Dieses Envoy-
+Inkrement benötigt eigene CI des gepushten Heads. Parent-/Framework-Entwurfs-
+PRs bleiben580/307 mit Ziel rust. Keine C-/Go-Referenz, Framework-Quelle/
+Gitlink/Revisionspin oder MRTS wird geändert. Volle Envoy-Host-/physische
+Aktions-, Konfigurations-/Protokoll-/Fehler-/Fuzz-/Mutations-/Lastparität,
+Mehrkern-/harte native Unterbrechung und alle übrigen Profile bleiben
+erforderlich. Die Gesamtmigration ist offen.
 
 ## MSE1-Stand mit gemeinsamer Runtime
 

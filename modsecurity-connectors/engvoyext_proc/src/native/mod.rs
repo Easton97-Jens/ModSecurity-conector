@@ -2,12 +2,13 @@
 //! Production engine bridge. Native handles stay on one owner thread.
 
 mod metadata;
+mod runtime;
 mod stream;
 
 use std::thread::{self, JoinHandle};
 
 use envoy_types::pb::envoy::service::ext_proc::v3::ProcessingRequest;
-use modsecurity_connector_native_engine::LoadedEngine;
+use modsecurity_core::transaction_contract::ErrorClass;
 use tokio::{
     sync::{mpsc, oneshot, OwnedSemaphorePermit},
     task::{JoinSet, LocalSet},
@@ -15,6 +16,7 @@ use tokio::{
 };
 use tonic::Status;
 
+use self::runtime::{Backend, Selection};
 use self::stream::Stream;
 pub(crate) use self::stream::StreamReply;
 
@@ -33,6 +35,7 @@ struct Admission {
 
 struct Command {
     message: Option<ProcessingRequest>,
+    failure: Option<ErrorClass>,
     reply: oneshot::Sender<Result<Option<StreamReply>, Status>>,
 }
 
@@ -49,6 +52,19 @@ impl Engine {
     /// Returns an error when the worker or the engine cannot start, the linked
     /// library is incompatible, or the rule file fails to load.
     pub fn start(rules_file: String) -> Result<(Self, JoinHandle<()>), String> {
+        Self::start_selected(Selection::Rules(rules_file))
+    }
+
+    /// Loads an operator's shared Runtime configuration on the native owner.
+    ///
+    /// # Errors
+    /// Returns a classified error for configuration, body-mode, profile,
+    /// native initialization or worker startup failure.
+    pub fn start_with_configuration(path: String) -> Result<(Self, JoinHandle<()>), String> {
+        Self::start_selected(Selection::Configuration(path))
+    }
+
+    fn start_selected(selection: Selection) -> Result<(Self, JoinHandle<()>), String> {
         let (sessions, admitted) = mpsc::channel(crate::server::MAX_ACTIVE_STREAMS.get());
         let (ready, ready_result) = std::sync::mpsc::sync_channel(1);
         let worker = thread::Builder::new()
@@ -59,7 +75,7 @@ impl Engine {
                         .enable_time()
                         .build()
                         .map_err(|error| error.to_string())?;
-                    let engine = LoadedEngine::load("engvoyext_proc (Rust)", &rules_file)?;
+                    let engine = Backend::load(selection)?;
                     Ok::<_, String>((runtime, engine))
                 })();
                 match initialized {
@@ -120,7 +136,11 @@ impl Session {
         let (reply, result) = oneshot::channel();
         let result = timeout_at(self.deadline, async {
             self.commands
-                .send(Command { message, reply })
+                .send(Command {
+                    message,
+                    failure: None,
+                    reply,
+                })
                 .await
                 .map_err(|_| Status::unavailable("native transaction stopped"))?;
             result
@@ -128,15 +148,32 @@ impl Session {
                 .map_err(|_| Status::unavailable("native transaction stopped"))?
         })
         .await
-        .map_err(|_| deadline_exceeded())?;
+        .map_err(|_| {
+            self.fail(ErrorClass::EngineTimeout);
+            deadline_exceeded()
+        })?;
         if Instant::now() >= self.deadline {
+            self.fail(ErrorClass::EngineTimeout);
             return Err(deadline_exceeded());
         }
         result
     }
+
+    /// Preserve a known local protocol/deadline cause before its frontend
+    /// drops the session. This carries no native handle and does not assert
+    /// a physical downstream disconnect. The receive loop is idle at caller
+    /// read deadlines; a stopped owner has already released its transaction.
+    pub(crate) fn fail(&self, cause: ErrorClass) {
+        let (reply, _) = oneshot::channel();
+        let _ = self.commands.try_send(Command {
+            message: None,
+            failure: Some(cause),
+            reply,
+        });
+    }
 }
 
-async fn run(engine: LoadedEngine, mut admitted: mpsc::Receiver<Admission>) {
+async fn run(engine: Backend, mut admitted: mpsc::Receiver<Admission>) {
     let engine = std::rc::Rc::new(engine);
     let mut tasks = JoinSet::new();
     loop {
@@ -160,15 +197,35 @@ async fn run(engine: LoadedEngine, mut admitted: mpsc::Receiver<Admission>) {
     }
 }
 
-async fn run_session(engine: &LoadedEngine, admission: Admission) {
+async fn run_session(engine: &Backend, admission: Admission) {
     let Admission {
         mut commands,
         permit,
         deadline,
     } = admission;
     let mut stream = Stream::new(engine);
-    while let Ok(Some(Command { message, reply })) = timeout_at(deadline, commands.recv()).await {
-        if reply.is_closed() || Instant::now() >= deadline {
+    loop {
+        let Command {
+            message,
+            failure,
+            reply,
+        } = match timeout_at(deadline, commands.recv()).await {
+            Ok(Some(command)) => command,
+            Ok(None) => break,
+            Err(_) => {
+                stream.timed_out();
+                break;
+            }
+        };
+        if Instant::now() >= deadline {
+            stream.timed_out();
+            break;
+        }
+        if let Some(cause) = failure {
+            stream.fail(cause);
+            break;
+        }
+        if reply.is_closed() {
             break;
         }
         let outcome = match message {
@@ -176,8 +233,17 @@ async fn run_session(engine: &LoadedEngine, admission: Admission) {
             None => stream.eof().map(|()| None),
         };
         let result = if Instant::now() >= deadline {
+            stream.timed_out();
             Err(deadline_exceeded())
         } else {
+            if outcome.as_ref().is_err_and(|error| {
+                matches!(
+                    error.code(),
+                    tonic::Code::InvalidArgument | tonic::Code::FailedPrecondition
+                )
+            }) {
+                stream.fail(ErrorClass::Protocol);
+            }
             outcome
         };
         let complete = match &result {

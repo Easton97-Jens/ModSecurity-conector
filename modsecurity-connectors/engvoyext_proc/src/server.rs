@@ -223,6 +223,10 @@ impl ExternalProcessor for ExtProcProcessor {
                     tokio::select! {
                         biased;
                         () = sleep_until(deadline) => {
+                            #[cfg(feature = "native-engine")]
+                            if let Processing::Native(session) = &context.processing {
+                                session.fail(modsecurity_core::transaction_contract::ErrorClass::EngineTimeout);
+                            }
                             let reason = if context.lifetime_deadline <= idle_deadline {
                                 "ext_proc stream maximum lifetime exceeded"
                             } else {
@@ -245,7 +249,16 @@ impl ExternalProcessor for ExtProcProcessor {
                         return None;
                     }
                     Err(status) => {
-                        log::warn!("engvoyext_proc: inbound stream error: {status}");
+                        #[cfg(feature = "native-engine")]
+                        if let Processing::Native(session) = &context.processing {
+                            use modsecurity_core::transaction_contract::ErrorClass;
+                            session.fail(if status.code() == tonic::Code::DeadlineExceeded {
+                                ErrorClass::EngineTimeout
+                            } else {
+                                ErrorClass::Connector
+                            });
+                        }
+                        log::warn!("engvoyext_proc: inbound stream error ({:?})", status.code());
                         return Some((Err(status), None));
                     }
                 };

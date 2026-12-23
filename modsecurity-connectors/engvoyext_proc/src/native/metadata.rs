@@ -131,6 +131,20 @@ pub(super) fn ordinary_headers<'a>(
     Ok(headers)
 }
 
+pub(super) fn ordinary_headers_with_limits<'a>(
+    map: &'a HeaderMap,
+    hostname: Option<&'a str>,
+    limits: &ResourceLimits,
+) -> Result<Vec<Header<'a>>, Status> {
+    let headers = ordinary_headers(map, hostname)?;
+    if !headers_ok(&headers, Some(limits)) {
+        return Err(Status::resource_exhausted(
+            "Envoy headers exceed configured Runtime limits",
+        ));
+    }
+    Ok(headers)
+}
+
 pub(super) fn response_status(map: &HeaderMap) -> Result<i32, Status> {
     let mut fields = map.headers.iter().filter(|header| header.key == ":status");
     let value = fields
