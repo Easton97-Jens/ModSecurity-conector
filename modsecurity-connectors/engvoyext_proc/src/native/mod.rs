@@ -22,6 +22,7 @@ use self::runtime::{Backend, Selection};
 use self::stream::Stream;
 pub(crate) use self::stream::StreamReply;
 pub use composite::Engine as CompositeEngine;
+pub(crate) use composite::PendingHandoff;
 
 /// A handle to the process's libModSecurity worker. The worker holds one
 /// engine and frozen rule set, and creates a transaction per admitted stream.
@@ -142,6 +143,12 @@ impl Session {
     }
 
     pub(crate) async fn handoff(&self) -> Result<String, Status> {
+        self.prepare_handoff()
+            .await
+            .map(PendingHandoff::confirm_internal)
+    }
+
+    pub(crate) async fn prepare_handoff(&self) -> Result<PendingHandoff, Status> {
         self.association
             .as_ref()
             .ok_or_else(|| Status::failed_precondition("native profile has no response handoff"))?

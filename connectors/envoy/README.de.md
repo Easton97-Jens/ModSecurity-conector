@@ -2,6 +2,14 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
+Die migrierenden Rust-Anwendungen, ihr nativer P1–P4-Besitz und die ausdrückliche
+private HTTP-/gRPC-Autorisierungsauswahl stehen im
+[Rust-Envoy-Leitfaden](../../modsecurity-connectors/engvoyext_proc/README.de.md) und
+[Leitfaden des eigenständigen Einstiegs](../../modsecurity-connectors/ext_authz/README.de.md).
+Die nachfolgend dokumentierte Referenzintegration behält ihren eigenen
+Common-/MRC1-Transportvertrag, bis passende vollständige Profilabnahme ihre
+Ablösung erlaubt.
+
 Der Linux-Response-Observer benötigt ein kanonisches Socket-Verzeichnis mit
 Service-UID als Eigentümer und Modus `0700`, procfs-Descriptor-Pfade sowie
 `Renameat2(RENAME_NOREPLACE)`. Er bindet einen privaten temporären Namen und

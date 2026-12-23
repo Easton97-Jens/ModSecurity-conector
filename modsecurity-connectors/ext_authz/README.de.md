@@ -4,7 +4,7 @@
 
 `envoy-ext-authz` ist ein dünner Einstieg in dieselbe native Anwendung wie
 `engvoyext_proc`. Er wählt das kanonische Profil `envoy-ext-authz` und bietet
-sowohl Authorization.Check als auch den verpflichtenden Response-only-
+standardmäßig gRPC-Authorization.Check sowie den verpflichtenden Response-only-
 ext_proc-Observer an. P1/P2 und P3/P4 erhalten dieselbe ursprüngliche Core-
 Transaktion über CompanionRegistry. Alle SDK-Aufrufe laufen über die Native-
 Engine-Brücke und modsecurity-rs; die separate Prototyp-Engine entfällt.
@@ -40,6 +40,17 @@ Operator-Regel-/Konfigurationseingabe. Siehe den
 [gemeinsamen Envoy-Leitfaden](../engvoyext_proc/README.de.md) und das
 [Composite-Template](../../connectors/envoy/config/envoy-ext-authz-composite.yaml.in).
 
+Für private HTTP-Autorisierung ausdrücklich
+`ENGVOYEXT_PROC_AUTHZ_TRANSPORT=http` und einen freien absoluten
+`ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET` wählen. Das
+[HTTP-Template](../../connectors/envoy/config/envoy-http-ext-authz-composite.yaml.in)
+behält den gRPC-Response-Observer. Die HTTP-Verbindung verlangt Linux, einen
+eigenen kanonischen 0700-Elternordner, einen 0600-Socket und dieselbe echte
+Kernel-UID/GID für Envoy und Dienst; es gibt keinen TCP-Fallback. HTTP bietet
+keinen gRPC-Authorization.Check-Dienst. Der gemeinsame Leitfaden beschreibt
+Framing, festen Hostkontext, bewachte Übergabe, Blockierungsstatus-Wiederherstellung
+und verbleibende RPC-Vertrauensgrenzen.
+
 ## Ownership und Grenzen
 
 Die Anwendung teilt nativen Start, einen Owner, Registry-Zulassung/-Ablauf,
@@ -55,6 +66,6 @@ Es entsteht keine zusätzliche direkte SDK-Abhängigkeit oder andere Prüfstreck
 
 Startup-/CLI-Tests und echte Hostvalidierung bleiben getrennte Belegebenen.
 Gewähltes SDK ist 3.0.19; der bestehende Mindest-SDK-Vertrag bleibt unverändert.
-Separates HTTP-ext_authz, experimentelle dynamische Module, vollständige
+Vollständige HTTP-ext_authz-Abnahme, experimentelle dynamische Module, vollständige
 Protokoll-/Versions-/Konfigurations-/Fehler-/Fuzz-/Mutations-/Last-/Worker-/
 Multicore-/Hard-Hang-Abnahme und die Gesamtmigration bleiben erforderlich.

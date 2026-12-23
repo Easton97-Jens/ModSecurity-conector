@@ -13,26 +13,72 @@ kein Merge, Force-Push oder master-Eingriff. C-Befunde gehören nur in die
 ignorierte lokale0600-Datei. Lokales Sonar ist ausgenommen, unabhängige CI bleibt.
 Keine Subagenten sind aktiv oder beauftragt.
 
-## Neueste Qualifikation des eigenständigen Programms
+## Finale HTTP-Quellqualifikation, 2026-12-23
 
-Vorbereitung folgt dem veröffentlichten Parent7e7cc72a/Framework9bd285bd-Stand;
-alle drei CI-Läufe dieser exakten Heads bestehen. Dessen zehn unveränderte
-YAML-Fälle bestehen auf beiden Envoy-Profilen/Compilern (1153:40 HTTP/40 TX/
-128 ursprüngliche Events). Die neue gemeinsame Anwendung ersetzt den separaten
-Rust-Standalone-Prototyp bei erhaltenem nativen Owner/Registry-Verhalten, Namen,
-Demoregeln nur bei fehlender Eingabe und Port50051; eigenständiger Start verlangt
-jetzt kanonisches Loopback und Composite. Hilfsqualifikation1164/1165 besteht je
-766 Tests auf beiden tatsächlichen Compilern. Acht echte Host-/Quellläufe1179
-bestehen118 HTTP/114 native TX/468 Events über alle drei Startmodi/beide Compiler
-und unveränderte eigenständige YAML-Fälle. Exakte Veröffentlichung und aktuelle
-CI bleiben getrennt zu verifizierende Schritte.
+Unabhängiges1282 besteht alle20 finalen Quellläufe:294 HTTP/286 ursprüngliche
+native TX/1060 Originalereignisse, beide tatsächlichen Compiler/fünf Einstiegs-
+Transportvarianten und dieselben zehn unveränderten YAML-Definitionen100-mal.
+Gesamt1257/1258 besteht je787 (769 Workspace/Docs+18 Mocks),0 übersprungen, sieben
+gewählteSDK-Loader/alle Targets/strenge Docs/Clippy/fmt/Backendkontrollen.
+Root280517549d347062094456b1691f2e28909cac27321b1a19ac01a399ba72f6a0 und Frameworkc8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5 binden erhaltenen272-Quellsnapshot.
+Parent-/Framework-Dokumentation und Archiv bestehen; begrenzter Quelldiff21/9
+mit identischem Cargo.lock/159 Paketidentitäten, ohne C/C++/Go-/Pin-/MRTS-Änderung.
+Native Hostartefakte/frühere Fehlläufe bleiben. Kanonisches lokales Framework-
+Lint ist durch automatische Freigabe BLOCKIERT, weil sein Berichtsleser OUTPUT_ROOT
+gleich Quellbesitzer verlangt; ohne ausdrückliche Freigabe weder jene Auswahl
+wiederholen noch indirekt umgehen. Sicheres externes1283 bleibt gesondert und
+belegt kein sauberes Gesamt-PASS. Zuerst unbeeinträchtigte geprüfte Lieferung
+abschließen; blockierte Aktion/Begründung melden und nur nötige konkrete Restaktion
+freigeben lassen. Aus Hilfsläufen folgen keine neue Head-/veröffentlichte Paar-
+Qualifikation. Gesamtmigration bleibt0/10; beide detaillierten PR-Checklisten pflegen.
+
+## Neuester veröffentlichter Stand und HTTP-Arbeit
+
+Der kanonische Standalone-Stand ist auf Parent dd865e50 und Framework e76cd22d
+veröffentlicht. Exakte Parent-CI test-rust51425472621 und Framework-CI
+lint51425388663/test-common51425388783 bestehen. Unabhängiges veröffentlichtes
+Paar1206 prüft alle12 echten Host-/Originalkatalogläufe auf Stable1.100.1 und
+tatsächlichemRust1.90:158 HTTP-Ausführungen,154 native Transaktionen und596
+Originalereignisse. Dieselben zehn ursprünglichen YAML-Definitionen laufen
+über alle drei öffentlichen Startmodi. Gemeinsame Standalone-Qualifikation
+1164/1165 besteht je766 Tests; Quellqualifikation1179 behält acht Läufe118/114/
+468. Historische Fehlläufe bleiben erhalten.
+
+Fortsetzung im isolierten Worktree rust-envoy-http-20261223 und seinem separaten
+Framework-Worktree. Ausdrückliches privates HTTP nutzt denselben nativen Owner
+und verpflichtenden gRPC-Response-Observer, festen Hostkontext, Linux-UID/GID,
+eigenen0700/0600-Socket-Lebenszyklus, bewachte ursprüngliche Kontextübergabe und
+strikte Stringversion getrennt von numerischen gRPC-Metadaten. Natives500–504
+nutzt eine blockierende403-Hülle mit geprüfter Observer-Statuswiederherstellung;
+Protokollfehler vor nativer Zulassung bleiben operative503-Fehler. Keine nativen
+Handles wechseln Threads.
+
+Paketprüfungen1240/1241 bestehen je72, strenges Clippy1243/1244 beide PASS.
+Framework1242 besteht49. Erste unabhängige HTTP-Prüfung1231 prüft vier begrenzte
+Läufe54 HTTP/52 native TX/202 Originalereignisse mit denselben zehn unveränderten
+YAML-Fällen; erste Quellen/Artefakte sind getrennt erhalten. Erweiterte echte
+HTTP-Läufe1248/1249 (Standalone) und1253/1254 (bisheriger Einstieg) bestehen
+je24 HTTP/23 TX/84 Events einschließlich exakter nativer500–504-Bodies, P2-503,
+P1-Redirect und vollständigem Cleanup. OriginalkatalogMSRV1251 besteht10/10/32.
+Stable1250 bleibt FAIL: Originalregel1200/natives403 und normales Cleanup sind
+vorhanden, Client/Envoy erhalten unter parallelen großen Workspace-Builds jedoch
+503/ext_authz_error. Nicht ausnehmen und keine Erwartungen/RPC-Fristen ändern.
+Nach Ende dieser Builds unverändert wiederholen. Workspace1246/1247 wurde mit143 abgebrochen: Die Startkonfiguration wählte ein
+gemeinsames OUTPUT_ROOT; daraus folgt keine Gesamtqualifikation.252 Runtime-Belege
+referenzieren den verworfenen ungeprüften gemeinsamen Cache nicht; alle Logs und
+Belege bleiben. Korrigiertes1257/1258 nutzt getrennte Ausgabe-/Cargo-/Mock-/Temp-
+Wurzeln. HTTP-Erfolg vermeidet zusätzlich eine ungenutzte Protobuf-Lease-Kopie,
+geprüft durch den echtenSDK-Test; finale Quellen benötigen frische v3-Hosttargets
+nach diesen Builds. Finale Regression, Dokumentation/Framework-Gesamtlint,
+Lieferung und neue Head-CI bleiben ausstehend.
 
 Der Benutzer verlangt gepflegte Connector-Checklisten in beiden Entwurfs-PRs.
 Nach Meilensteinen private migration-progress.json und Renderer aktualisieren,
-dann beide Beschreibungen ändern und zurücklesen. Offene Kriterien und
-Evidence-Grenzen erhalten. Gesamtfreigabe bleibt0/10; separates HTTP, dynamische
-Module und übrige Gesamtmigration bleiben offen. Live-Heads/Liefernachweise
-vor weiterer Nutzung prüfen.
+dann beide Beschreibungen ändern und zurücklesen. Veröffentlichtes Paar und
+unveröffentlichte HTTP-Arbeit bleiben getrennt. Gesamtprofilabnahme bleibt0/10.
+Dynamische Module, übrige Protokoll-/Versions-/C-Differenz-/Fehler-/Fuzz-/Mutations-/
+Last-/Worker-/Mehrkern-/Hard-Hang-Kriterien und Gesamtmigration bleiben PFLICHT.
+Live-Heads/Liefernachweise vor weiterer Nutzung prüfen.
 
 ## Checkouts und Lieferung
 

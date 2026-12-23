@@ -63,7 +63,9 @@ remain available:
 | `ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS` | 64, capped at 128 |
 | `ENGVOYEXT_PROC_STREAM_IDLE_TIMEOUT_MS` | 30000 |
 | `ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS` | 300000 from admission |
-| `ENGVOYEXT_PROC_COMPOSITE` | `1` selects canonical gRPC ext_authz with its response companion; default `0` |
+| `ENGVOYEXT_PROC_COMPOSITE` | `1` selects canonical ext_authz with its response companion; default `0` |
+| `ENGVOYEXT_PROC_AUTHZ_TRANSPORT` | `grpc` by default; explicit `http` requires composite mode |
+| `ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET` | Required unused absolute Unix-socket path for HTTP; rejected in gRPC mode |
 
 Core configuration additionally controls ordinary-header and event budgets.
 Existing transport ceilings remain in force. Native inspection limits and
@@ -112,8 +114,9 @@ The composite template buffers a complete request up to33 bytes before the
 gRPC check and rejects larger bodies at Envoy. This is a fixture admission
 bound, separate from libModSecurity inspection policy. Both Runtime request
 modes receive that complete sample; the observer stays request SKIP/NONE.
-Separate HTTP ext_authz/MRC1 adoption and standalone PoC unification remain
-migration work.
+The separate HTTP transport below uses the same native ownership. Both public
+programs now share the application; remaining transport/profile acceptance is
+tracked separately.
 
 Nineteen actual executable/SDK tests cover existing P1-P4/audit behavior,
 buffered P2, configured budgets and admission recovery, operator run identity,
@@ -126,8 +129,8 @@ hash recomputation and complete C/event differential are separate evidence.
 The standard serde_json test reader adds only reviewed dev-graph packages;
 existing locked package versions remain unchanged.
 
-Full Envoy-host/physical late-action acceptance, remaining HTTP/ext_authz
-adoption, comprehensive configuration/protocol/fault/fuzz/mutation/load parity
+Full Envoy-host/physical late-action acceptance, comprehensive HTTP/ext_authz
+configuration/protocol/fault/fuzz/mutation/load parity
 and multicore qualification remain open. Retained C/Go references remain
 available until matching acceptance. Parent gitlink/pins and MRTS are unchanged.
 
@@ -142,3 +145,55 @@ Empty/ambiguous inputs and direct-mode selection are refused. Both entry points
 share limits, original native transactions/registry and graceful shutdown.
 Resolved SDK runtime-path metadata passes through the application library to the
 thin final executable. This does not add another SDK inspection path.
+
+## Private HTTP authorization
+
+Select `ENGVOYEXT_PROC_AUTHZ_TRANSPORT=http` and an explicit
+`ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET` in composite mode. Use the separate
+[HTTP composite template](../../connectors/envoy/config/envoy-http-ext-authz-composite.yaml.in)
+and keep its gRPC response observer enabled. Both public binaries accept this
+selection; the direct request-owner mode refuses it before native startup.
+The HTTP selection does not register gRPC Authorization.Check.
+
+The HTTP socket requires Linux kernel peer credentials, an unused absolute
+UTF-8 path shorter than 108 bytes, a canonical owned 0700 parent and safe
+ancestors. Startup creates a 0600 socket, verifies real kernel UID/GID in a
+self-probe and checks that same service UID/GID on each accepted connection.
+There is no TCP fallback. Run Envoy and the service with that identity in the
+protected deployment. The gRPC observer remains loopback plaintext and needs
+its own protected placement; the HTTP check does not authenticate that link.
+Other workloads with the same UID/GID share the HTTP trust boundary.
+
+The template removes eight reserved x-msconnector-envoy-* context headers and
+the reserved lease header before authorization. Fixed operator formatters
+supply actual endpoints, ports, protocol, TLS scheme and original Content-Length
+presence. Raw header values and the complete request body reach the same native
+P1/P2 path; absent Content-Length stays absent. Helpers and association data must
+reach neither origin nor client. HTTP association version is the exact string `1`;
+gRPC retains its exact numeric `1` contract. The fixture still admits at most 33
+complete request bytes; the private parser separately caps bodies at 1 MiB and
+uses Core header ceilings. These are transport bounds, not native WAF policy.
+
+A pending native handoff stays guarded through the complete bounded HTTP write.
+Partial write, cancellation or expiry cleans an unclaimed original context;
+an observer that already claimed it retains ownership. A complete local write
+does not prove physical Envoy/client delivery. SIGTERM/SIGINT stops both
+listeners, drains bounded HTTP work and removes only the owned socket identity
+before joining the native owner.
+
+Protocol/mapping failures before native admission use a 503 service-error
+envelope and Envoy's internal ext_authz_error cause. Native request denials
+remain separate. For native 500–504 the HTTP link carries a denied 403 envelope
+plus private terminal metadata: the mandatory observer validates exact version,
+no lease, the allowed original status and actual 403/ext_authz_denied host
+attributes, then restores :status before downstream headers. Original denial
+body/header bytes remain intact. A request/upstream header cannot select this
+metadata. Other HTTP terminal statuses keep the native denied/redirect result.
+
+Changed-package tests distinguish startup, parser causes, zero native admission
+for incomplete input, actual shutdown, guarded handoff and status-envelope
+behavior. Real-host/client/origin and unchanged catalogue evidence remains a
+separate layer in the maintained
+[Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.md).
+Dynamic modules, full protocol/version/error matrices, workers/multicore,
+hard native hangs and the complete migration remain open.

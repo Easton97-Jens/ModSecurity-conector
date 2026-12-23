@@ -1005,3 +1005,97 @@ The Framework adds explicit service-entry selection with preserved defaults;
 Parent pins/MRTS/C/C++/Go references remain unchanged. Separate HTTP authorization,
 experimental dynamic modules and every remaining full migration criterion remain
 required; shared startup is not full profile or worker/multicore qualification.
+
+### Private HTTP authorization, 2026-12-23
+
+Explicit HTTP authorization shares the canonical native owner/registry and
+mandatory gRPC response observer with both public Rust programs. It uses an
+owned canonical0700 directory/0600 Unix socket, actual Linux kernel UID/GID
+self-probe and per-connection checks, bounded parsing/admission/deadlines and
+graceful draining. Fixed operator formatters supply endpoints/protocol/TLS and
+original Content-Length presence; reserved context/association headers do not
+reach native request rules, client or origin. HTTP exact string-version metadata
+and existing gRPC numeric-version validation remain separate operator choices.
+An owned zeroizing handoff stays live through the complete HTTP write; partial
+write/cancellation releases an unclaimed original context, while an already
+claimed observer retains it. No SDK handle crosses threads and no local write
+is represented as physical delivery. SDK calls still use modsecurity-rs only.
+
+Native500–504 denials use a403 authorization envelope with private terminal
+metadata. The mandatory observer restores the allowed native status only with
+exact version/no lease and actual403/ext_authz_denied host attributes, preserving
+the original body/header bytes. Protocol/mapping errors before native admission
+use503 operational replies; parser causes400/408/413 remain separately tested.
+The complete33-byte host buffer and existing RPC deadlines remain unchanged.
+
+Initial component1218/1219 PASS59 per compiler. Actual standalone CLI1233/1234
+PASS9 each, covering invalid configuration, absent/unsafe/existing socket paths,
+no gRPC Check in HTTP mode, malformed/oversized/incomplete/timed-out requests
+with zero native transactions and graceful partial-connection shutdown/removal.
+Extended components1240/1241 PASS72 each, strict Clippy1243/1244 both PASS.
+Framework1242 PASS49; archive1252 retains9378 definitions/738 sources and unchanged
+80 default selectors/100 cases. These archive definitions are not runtime passes.
+
+Initial independent1231 rechecks four HTTP/original-YAML closures54 HTTP/52
+native TX/202 original events. Rustc5480ed339faf6d0902241146c4c94cd86b809083524b150a3ee46c4a00e4716
+and Frameworkafd54a06653819d79e0a2988f510f764192fd1f4d4b0098120ad64c30fd94fd9
+identify the retained initial source snapshot. Earlier1224/1225 correctly remain
+FAIL: all ten original assertions passed, but the catalogue's post-exit helper
+omitted the HTTP evidence mode. The corrected call and an actual origin-evidence
+mutation regression pass1226 without weakening original YAML or assertions.
+
+Extended actual Envoy1.40.2/libModSecurity3.0.19 runs1248/1249 standalone and
+1253/1254 existing entry each PASS24 HTTP/23 original TX/84 original events on
+Stable1.100.1 and actualRust1.90. Seven configurations include nativeP1 statuses
+500–504, P2-503, P1 redirect307, exact original denial bytes and host causes,
+no origin admission for blocked requests and complete unforced cleanup.
+Rust150dd6f7bb603bb86226a0af701cc137bbfdfe4b9fa6e6ccfcb37edbd5c744f8 and
+Frameworkc8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5
+identify that v2 source; these targets remain retained. Original-catalogue1251
+MSRV PASS10/10/32. Stable1250 remains FAIL: original native rule1200/403 and normal
+cleanup occurred, while the client/host observed503/ext_authz_error during large
+concurrent builds. The exact I/O/timeout cause is not conclusively measured.
+An unchanged isolated repeat remains required; no deadline/expectation is relaxed.
+
+Full-workspace1246/1247 are ABORTED143 because an incorrect launcher OUTPUT_ROOT
+made both compilers share cargo directories. They are not qualification. Only
+verified task process trees were stopped;252 runtime receipts referenced none
+of the discarded reproducible shared cache. Logs and qualified artifacts remain.
+Corrected1257/1258 use distinct output/cargo/mock/temp roots. Before restart,
+HTTP success also stopped making an unused plain protobuf lease copy; the
+actual native partial-write test now checks that omission. Final sources require
+fresh host targets/regressions and full checks, separate publication and CI.
+Full profile/protocol/version/streaming/header/fault/fuzz/mutation/load/worker/
+multicore/hard-hang acceptance, dynamic modules and the full migration remain open.
+C/C++/Go references, Parent Framework gitlink/pins and MRTS remain unchanged.
+
+Final source qualification1282 PASS: all20 Envoy runs,294 HTTP executions,
+286 original native transactions and1060 independently verified original events.
+Five entry/transport variants each run on Stable1.100.1 and actualRust1.90:
+direct gRPC, composite gRPC through both public programs, and private HTTP
+through both programs. Each variant also executes the same ten unchanged YAML
+definitions:100 catalogue executions,10 unique definitions. HTTP native runs
+remain24/23/84 each; original gRPC direct15/15/64 and composite17/16/69 stay
+unchanged. Exact source/input/artifact/live-mapping/SDK/native-hash/host/origin/
+client/audit closures and complete unforced cleanup pass. The isolated final
+Stable catalogue1264 also passes original expectations and unchanged200ms
+deadlines. Earlier1250 remains a failure with its unmeasured I/O cause.
+
+Final Rust280517549d347062094456b1691f2e28909cac27321b1a19ac01a399ba72f6a0
+and Frameworkc8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5
+identify this auxiliary qualification. The complete272-file source snapshot
+and all three generations of host artifacts are retained. Correct full
+workspace1257/1258 each PASS787 (769 workspace/doctests,18 mocks), zero ignored,
+seven final selected-SDK loaders, all targets and strict docs/Clippy/fmt plus
+both invalid-backend reasons. Parent docs1260, Framework docs1259 and generated
+archive1261 PASS. Scoped review finds21 Parent/9 Framework files, byte-identical
+Cargo.lock and all159 package identities, no C/C++/Go changes and unchanged pins.
+
+Local canonical Framework make lint is BLOCKED by automatic approval: its
+existing read-only report checker requires OUTPUT_ROOT equal the source owner,
+which the approval review prohibits. This command did not execute; no indirect
+retry or validation change follows. Safe external-output aggregate1283 runs the
+unchanged executable checks separately; no complete PASS is claimed in advance.
+Separate delivery, new exact-head CI and published-pair execution are additional
+steps. Overall full-profile acceptance stays0/10; all remaining migration
+requirements and reference-retirement conditions remain open.

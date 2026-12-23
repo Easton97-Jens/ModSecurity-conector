@@ -140,9 +140,42 @@ enum Processing {
     #[cfg(feature = "native-engine")]
     LocalReply {
         headers_seen: bool,
+        restore_status: Option<u16>,
         state: StreamState,
         _permit: OwnedSemaphorePermit,
     },
+}
+
+#[cfg(feature = "native-engine")]
+fn local_reply_response(
+    state: &mut StreamState,
+    request: &ProcessingRequest,
+    status: Option<u16>,
+) -> Reply {
+    use envoy_types::pb::envoy::config::core::v3::{
+        header_value_option::HeaderAppendAction, HeaderValue, HeaderValueOption,
+    };
+    let mut reply = crate::protocol_reply(state, request, None);
+    if let (Some(status), Reply::Send(response)) = (status, &mut reply) {
+        if let Some(processing_response::Response::ResponseHeaders(headers)) =
+            response.response.as_mut()
+        {
+            if let Some(common) = headers.response.as_mut() {
+                let mut header = HeaderValue::default();
+                header.key = ":status".to_owned();
+                header.raw_value = status.to_string().into_bytes();
+                let mut option = HeaderValueOption::default();
+                option.header = Some(header);
+                option.append_action = HeaderAppendAction::OverwriteIfExists as i32;
+                common
+                    .header_mutation
+                    .get_or_insert_with(Default::default)
+                    .set_headers
+                    .push(option);
+            }
+        }
+    }
+    reply
 }
 
 #[tonic::async_trait]
@@ -187,10 +220,11 @@ impl ExternalProcessor for ExtProcProcessor {
                 ) || first.observability_mode {
                     return Err(Status::failed_precondition("expected composite response headers"));
                 }
-                if crate::authz::local_reply(&first) {
+                if let Some(local) = service.local_reply(&first) {
                     (
                         Processing::LocalReply {
                             headers_seen: false,
+                            restore_status: local.restore_status,
                             state: StreamState::default(),
                             _permit: opening_permit,
                         },
@@ -283,6 +317,7 @@ impl ExternalProcessor for ExtProcProcessor {
                     #[cfg(feature = "native-engine")]
                     Processing::LocalReply {
                         headers_seen,
+                        restore_status,
                         state,
                         ..
                     } => {
@@ -303,7 +338,10 @@ impl ExternalProcessor for ExtProcProcessor {
                                 ))
                             }
                         };
-                        (crate::protocol_reply(state, &message, None), final_event)
+                        (
+                            local_reply_response(state, &message, *restore_status),
+                            final_event,
+                        )
                     }
                 };
                 match reply {

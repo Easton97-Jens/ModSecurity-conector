@@ -1070,3 +1070,102 @@ Parent-Pins/MRTS/C/C++/Go-Referenzen bleiben unverändert. Separates HTTP-
 Autorisieren, experimentelle dynamische Module und alle übrigen
 Gesamtmigrationskriterien bleiben erforderlich; gemeinsamer Start ist keine
 vollständige Profil- oder Worker-/Multicore-Abnahme.
+
+### Private HTTP-Autorisierung, 2026-12-23
+
+Ausdrückliche HTTP-Autorisierung teilt kanonischen nativen Owner/Registry und
+verpflichtenden gRPC-Response-Observer mit beiden öffentlichen Rust-Programmen.
+Sie nutzt eigenen kanonischen0700-Ordner/0600-Unix-Socket, echte Linux-Kernel-
+UID/GID-Selbstprüfung und Verbindungskontrolle, begrenztes Parsing/Zulassung/
+Fristen und geordnetes Drainieren. Feste Operator-Formatter liefern Endpunkte/
+Protokoll/TLS und ursprüngliches Content-Length-Vorhandensein; reservierte
+Kontext-/Zuordnungsheader erreichen weder native Request-Regeln noch Client
+oder Origin. Exakte HTTP-Stringversion und numerische gRPC-Version bleiben
+getrennte Operatorauswahlen. Bewachte zeroisierte Übergabe lebt bis zum
+vollständigen HTTP-Schreiben; Teilschreiben/Abbruch gibt nicht übernommene
+ursprüngliche Kontexte frei, bereits übernehmende Observer behalten ihren Besitz.
+Keine SDK-Handles wechseln Threads, lokales Schreiben gilt nicht als physische
+Zustellung. SDK-Aufrufe bleiben ausschließlich hinter modsecurity-rs.
+
+Native500–504-Blockierungen nutzen eine403-Autorisierungshülle mit privaten
+terminalen Metadaten. Der verpflichtende Observer stellt erlaubten nativen Status
+nur mit exakter Version/fehlender Lease und tatsächlichen403/ext_authz_denied-
+Hostattributen wieder her; ursprüngliche Body-/Headerbytes bleiben erhalten.
+Protokoll-/Zuordnungsfehler vor nativer Zulassung liefern operative503-Antworten;
+Parserursachen400/408/413 sind getrennt geprüft. Vollständiger33-Byte-Hostpuffer
+und bisherige RPC-Fristen bleiben gleich.
+
+Erste Paketprüfungen1218/1219 bestehen je59. Echte Standalone-CLI1233/1234 besteht
+je9: ungültige Konfiguration, fehlende/unsichere/belegte Socket-Pfade, kein gRPC-
+Check unter HTTP, fehlerhafte/zu große/unvollständige/zeitüberschrittene Eingaben
+ohne native Transaktion und geordneter Teilverbindungs-Shutdown/Socket-Entfernung.
+Erweiterte Pakete1240/1241 bestehen je72, strenges Clippy1243/1244 beide PASS.
+Framework1242 besteht49; Archiv1252 behält9378 Definitionen/738 Quellen und
+unveränderte80 Standardselektoren/100 Fälle. Archivdefinitionen sind keine Lauf-PASS.
+
+Erstes unabhängiges1231 prüft vier HTTP-/Original-YAML-Abschlüsse54 HTTP/52 native
+TX/202 Originalereignisse. Rustc5480ed339faf6d0902241146c4c94cd86b809083524b150a3ee46c4a00e4716
+und Frameworkafd54a06653819d79e0a2988f510f764192fd1f4d4b0098120ad64c30fd94fd9
+binden den erhaltenen ersten Quellsnapshot. Frühere1224/1225 bleiben korrekt
+FAIL: alle zehn ursprünglichen Assertions bestanden, doch die Katalog-Nachprozess-
+Prüfung ließ den HTTP-Belegmodus aus. Korrigierter Aufruf und echter Originbeleg-
+Mutationstest bestehen1226 ohne geänderte ursprüngliche YAML/Assertions.
+
+Erweiterte echte Envoy1.40.2/libModSecurity3.0.19-Läufe1248/1249 Standalone und
+1253/1254 bisheriger Einstieg bestehen auf Stable1.100.1/tatsächlichemRust1.90
+je24 HTTP/23 ursprüngliche TX/84 Originalereignisse. Sieben Konfigurationen
+enthalten nativesP1-500–504, P2-503, P1-Redirect307, exakte ursprüngliche
+Blockierungsbytes/Hostursachen, keine Originzulassung blockierter Requests und
+vollständig ungezwungenes Cleanup. Rust150dd6f7bb603bb86226a0af701cc137bbfdfe4b9fa6e6ccfcb37edbd5c744f8
+und Frameworkc8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5
+binden jenen erhaltenen v2-Quellstand. Originalkatalog1251 MSRV besteht10/10/32.
+Stable1250 bleibt FAIL: Originalregel1200/natives403 und normales Cleanup sind
+vorhanden, Client/Host erhalten unter parallelen großen Builds jedoch503/
+ext_authz_error. Exakte I/O-/Timeout-Ursache ist nicht abschließend gemessen.
+Unveränderte isolierte Wiederholung bleibt nötig; keine Frist/Erwartung wird gelockert.
+
+Gesamtworkspace1246/1247 ist ABORTED143: falsches Launcher-OUTPUT_ROOT ließ beide
+Compiler Cargo-Verzeichnisse teilen. Das ist keine Qualifikation. Nur geprüfte
+eigene Prozessbäume wurden beendet;252 Runtime-Belege referenzieren keinen der
+verworfenen reproduzierbaren gemeinsamen Caches. Logs/qualifizierte Artefakte
+bleiben erhalten. Korrigiertes1257/1258 nutzt getrennte Ausgabe-/Cargo-/Mock-/Temp-
+Wurzeln. Vor Neustart entfiel zusätzlich eine ungenutzte einfache Protobuf-Lease-
+Kopie im HTTP-Erfolg; der echte native Teilschreibtest prüft das Fehlen.
+Finale Quellen benötigen frische Hosttargets/Regressionen/Gesamtprüfungen sowie
+getrennte Veröffentlichung/CI. Volle Profil-/Protokoll-/Versions-/Streaming-/
+Header-/Fehler-/Fuzz-/Mutations-/Last-/Worker-/Mehrkern-/Hard-Hang-Abnahme,
+dynamische Module und Gesamtmigration bleiben offen. C/C++/Go-Referenzen,
+Parent-Framework-Gitlink/Pins und MRTS bleiben unverändert.
+
+Finale Quellqualifikation1282 PASS: alle20 Envoy-Läufe,294 HTTP-Ausführungen,
+286 ursprüngliche native Transaktionen und1060 unabhängig geprüfte Originalevents.
+Fünf Einstiegs-/Transportvarianten laufen auf Stable1.100.1 und tatsächlichem
+Rust1.90: direktes gRPC, Composite-gRPC über beide öffentlichen Programme und
+privates HTTP über beide Programme. Jede Variante führt außerdem dieselben zehn
+unveränderten YAML-Definitionen aus:100 Katalogausführungen,10 eindeutige
+Definitionen. HTTP-Nativläufe bleiben je24/23/84, gRPC direkt15/15/64 und Composite
+17/16/69 bleiben gleich. Exakte Quell-/Input-/Artefakt-/Live-Mapping-/SDK-/Native-
+Hash-/Host-/Origin-/Client-/Audit-Abschlüsse und vollständig ungezwungenes
+Cleanup bestehen. Finales isoliertes Stable1264 besteht ursprüngliche Erwartungen
+mit unveränderten200ms-Fristen; früheres1250 bleibt Fehler mit ungemessener I/O-Ursache.
+
+Finales Rust280517549d347062094456b1691f2e28909cac27321b1a19ac01a399ba72f6a0
+und Frameworkc8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5
+binden diese Hilfsqualifikation. Vollständiger272-Datei-Quellsnapshot und alle
+drei Hostartefakt-Generationen bleiben erhalten. Korrigierter Gesamtworkspace
+1257/1258 besteht je787 (769 Workspace/Doctests,18 Mocks),0 übersprungen, sieben
+finale gewählteSDK-Loader, alle Targets, strenge Docs/Clippy/fmt und beide
+ungültigen Backendgründe. Parent-Dokumentation1260, Framework1259 und erzeugtes
+Archiv1261 bestehen. Scopeprüfung findet21 Parent-/9 Framework-Dateien,
+byteidentisches Cargo.lock/alle159 Paketidentitäten, keine C/C++/Go-Änderung und
+unveränderte Pins.
+
+Lokales kanonisches Framework-make lint ist durch automatische Freigabe
+BLOCKIERT: Der vorhandene reine Berichtsleser verlangt OUTPUT_ROOT gleich dem
+Quellbesitzer, was die Freigabeprüfung verbietet. Dieser Befehl lief nicht;
+keine indirekte Wiederholung oder Validierungsänderung folgt. Sicherer
+Gesamtlauf1283 mit externer Ausgabe führt unveränderte ausführbare Prüfungen
+gesondert aus; vorab wird kein vollständiges PASS behauptet. Getrennte Lieferung,
+neue exakte Head-CI und Ausführung des veröffentlichten Paars sind zusätzliche
+Schritte. Vollständige Gesamtprofilabnahme bleibt0/10; alle übrigen Migrations-
+anforderungen und Bedingungen der Referenzablösung bleiben offen.

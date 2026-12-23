@@ -46,6 +46,8 @@ pub mod application;
 pub mod authz;
 pub mod decision;
 #[cfg(feature = "native-engine")]
+mod http_authz;
+#[cfg(feature = "native-engine")]
 pub mod native;
 pub mod request_head;
 pub mod server;

@@ -18,6 +18,11 @@
 //! - `ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS`: stream deadline, default 300000.
 //! - `ENGVOYEXT_PROC_COMPOSITE`: `1` for the Envoy ext_authz and response-only
 //!   ext_proc profile. The composite service requires a loopback listener.
+//! - `ENGVOYEXT_PROC_AUTHZ_TRANSPORT`: `grpc` (default) or explicit `http` in
+//!   composite mode. HTTP still requires the gRPC response observer.
+//! - `ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET`: mandatory unused absolute HTTP socket
+//!   path in an owned canonical mode-0700 directory. Linux kernel peer UID/GID
+//!   must match the service; the socket is mode0600, with no TCP fallback.
 //!
 //! SIGTERM and SIGINT start a graceful shutdown: the listener stops and
 //! streams in flight are allowed to finish. TCP keepalive and HTTP/2 pings
@@ -130,6 +135,17 @@ async fn shutdown_signal() {
     }
 }
 
+async fn wait_for_shutdown(mut receiver: tokio::sync::watch::Receiver<bool>) {
+    loop {
+        if *receiver.borrow() {
+            return;
+        }
+        if receiver.changed().await.is_err() {
+            return;
+        }
+    }
+}
+
 /// Run the selected native service with shared limits, owner and shutdown.
 ///
 /// # Errors
@@ -166,6 +182,25 @@ pub async fn serve(invocation: Invocation) -> Result<(), Box<dyn std::error::Err
         Some("0") | None => false,
         Some(_) => return Err("ENGVOYEXT_PROC_COMPOSITE must be 0 or 1".into()),
     };
+    let http = match env_text("ENGVOYEXT_PROC_AUTHZ_TRANSPORT")?.as_deref() {
+        None | Some("grpc") => false,
+        Some("http") if composite => true,
+        Some("http") => return Err("HTTP authorization requires canonical composite mode".into()),
+        Some(_) => return Err("ENGVOYEXT_PROC_AUTHZ_TRANSPORT must be grpc or http".into()),
+    };
+    let http_socket = env_text("ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET")?;
+    let http_listener = match (http, http_socket) {
+        (true, Some(path)) if !path.is_empty() => Some(crate::http_authz::Listener::bind(
+            std::path::Path::new(&path),
+        )?),
+        (true, _) => {
+            return Err("HTTP authorization requires ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET".into())
+        }
+        (false, None) => None,
+        (false, Some(_)) => {
+            return Err("ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET requires HTTP authorization".into())
+        }
+    };
     let max_message_bytes = match env_text("ENGVOYEXT_PROC_MAX_MESSAGE_BYTES")? {
         Some(value) => value
             .parse::<usize>()
@@ -192,21 +227,30 @@ pub async fn serve(invocation: Invocation) -> Result<(), Box<dyn std::error::Err
     };
     let listener = tokio::net::TcpListener::bind(addr).await?;
     let bound = listener.local_addr()?;
-    let (processor, authorization, worker) = if composite {
+    let (processor, authorization, http_authorization, worker) = if composite {
         let (engine, worker) = if let Some(path) = runtime_config {
             CompositeEngine::start_with_configuration(path, limits)?
         } else {
             CompositeEngine::start(rules_file.ok_or("rules selection is missing")?, limits)?
         };
-        let authorization = CompositeAuthorization::new(engine, limits);
-        (
-            ExtProcProcessor::with_composite(authorization.clone(), limits),
-            Some(
-                AuthorizationServer::new(authorization)
-                    .max_decoding_message_size(max_message_bytes),
-            ),
-            worker,
-        )
+        let authorization = if http {
+            CompositeAuthorization::new_http(engine, limits)
+        } else {
+            CompositeAuthorization::new(engine, limits)
+        };
+        let processor = ExtProcProcessor::with_composite(authorization.clone(), limits);
+        let (grpc, http) = if http {
+            (None, Some(authorization))
+        } else {
+            (
+                Some(
+                    AuthorizationServer::new(authorization)
+                        .max_decoding_message_size(max_message_bytes),
+                ),
+                None,
+            )
+        };
+        (processor, grpc, http, worker)
     } else {
         let (engine, worker) = if let Some(path) = runtime_config {
             Engine::start_with_configuration(path)?
@@ -215,6 +259,7 @@ pub async fn serve(invocation: Invocation) -> Result<(), Box<dyn std::error::Err
         };
         (
             ExtProcProcessor::with_native_engine(engine, limits),
+            None,
             None,
             worker,
         )
@@ -225,14 +270,53 @@ pub async fn serve(invocation: Invocation) -> Result<(), Box<dyn std::error::Err
     log::info!(
         "engvoyext_proc serving ext_proc on {bound} (max message {max_message_bytes} bytes)"
     );
-    let served = Server::builder()
-        .tcp_keepalive(Some(Duration::from_secs(60)))
-        .http2_keepalive_interval(Some(Duration::from_secs(30)))
-        .http2_keepalive_timeout(Some(Duration::from_secs(10)))
-        .add_service(service)
-        .add_optional_service(authorization)
-        .serve_with_incoming_shutdown(TcpListenerStream::new(listener), shutdown_signal())
-        .await;
+    let (shutdown, receiver) = tokio::sync::watch::channel(false);
+    let signal_sender = shutdown.clone();
+    let signal_task = tokio::spawn(async move {
+        shutdown_signal().await;
+        let _ = signal_sender.send(true);
+    });
+    let served = {
+        let grpc = Server::builder()
+            .tcp_keepalive(Some(Duration::from_secs(60)))
+            .http2_keepalive_interval(Some(Duration::from_secs(30)))
+            .http2_keepalive_timeout(Some(Duration::from_secs(10)))
+            .add_service(service)
+            .add_optional_service(authorization)
+            .serve_with_incoming_shutdown(
+                TcpListenerStream::new(listener),
+                wait_for_shutdown(receiver.clone()),
+            );
+        let grpc = async move { grpc.await.map_err(|error| error.to_string()) };
+        match (http_listener, http_authorization) {
+            (Some(listener), Some(authorization)) => {
+                log::info!("Envoy private HTTP authorization is active");
+                let http = async move {
+                    listener
+                        .serve(authorization, limits, receiver)
+                        .await
+                        .map_err(|error| error.to_string())
+                };
+                tokio::pin!(grpc, http);
+                tokio::select! {
+                    result = &mut grpc => {
+                        let _ = shutdown.send(true);
+                        let other = http.await;
+                        result.and(other)
+                    }
+                    result = &mut http => {
+                        let _ = shutdown.send(true);
+                        let other = grpc.await;
+                        result.and(other)
+                    }
+                }
+            }
+            (None, None) => grpc.await,
+            _ => Err("inconsistent HTTP authorization startup".to_owned()),
+        }
+    };
+    signal_task.abort();
+    let _ = signal_task.await;
     worker.join().map_err(|_| "ModSecurity worker panicked")?;
     served?;
     log::info!("engvoyext_proc stopped");

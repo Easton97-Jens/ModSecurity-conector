@@ -4,7 +4,7 @@
 
 `envoy-ext-authz` is a thin entry into the same native application as
 `engvoyext_proc`. It selects the canonical `envoy-ext-authz` profile and serves
-both Authorization.Check and the mandatory response-only ext_proc observer.
+gRPC Authorization.Check by default and the mandatory response-only ext_proc observer.
 P1/P2 and P3/P4 keep the original Core transaction through CompanionRegistry.
 All SDK calls use the native-engine bridge and modsecurity-rs; the separate
 prototype engine is removed.
@@ -37,6 +37,16 @@ explicit composite selection and required operator rule/configuration input.
 See the [shared Envoy guide](../engvoyext_proc/README.md) and
 [composite template](../../connectors/envoy/config/envoy-ext-authz-composite.yaml.in).
 
+For private HTTP authorization, explicitly select
+`ENGVOYEXT_PROC_AUTHZ_TRANSPORT=http` and an unused absolute
+`ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET`. The
+[HTTP template](../../connectors/envoy/config/envoy-http-ext-authz-composite.yaml.in)
+keeps the gRPC response observer. Its HTTP link requires Linux, an owned 0700
+canonical parent, a 0600 socket and the same real kernel UID/GID for Envoy and
+service; there is no TCP fallback. HTTP mode does not serve gRPC
+Authorization.Check. The shared guide documents framing, fixed host context,
+guarded handoff, denial status restoration and remaining RPC trust boundaries.
+
 ## Ownership and limits
 
 The application shares native startup, one owner, registry admission/expiry,
@@ -51,6 +61,6 @@ dependency or alternate inspection path is added.
 
 Startup/CLI tests and real-host validation are separate evidence layers.
 The selected SDK is 3.0.19; the existing minimum SDK contract remains unchanged.
-Separate HTTP ext_authz, experimental dynamic modules, full protocol/version/
+Full HTTP ext_authz acceptance, experimental dynamic modules, full protocol/version/
 configuration/fault/fuzz/mutation/load/worker/multicore/hard-hang acceptance
 and the complete migration remain required.

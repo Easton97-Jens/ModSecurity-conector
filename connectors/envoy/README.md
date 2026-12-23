@@ -2,6 +2,13 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
+The migrating Rust applications, their native P1–P4 ownership and the explicit
+private HTTP/gRPC authorization selection are documented in the
+[Rust Envoy guide](../../modsecurity-connectors/engvoyext_proc/README.md) and
+[standalone entry guide](../../modsecurity-connectors/ext_authz/README.md).
+The reference integration documented below retains its own Common/MRC1
+transport contract until matching full-profile acceptance permits retirement.
+
 The Linux response-observer listener requires a canonical service-UID-owned
 `0700` socket directory, procfs descriptor paths and `Renameat2(RENAME_NOREPLACE)`.
 It binds a private temporary name and publishes the configured socket atomically;

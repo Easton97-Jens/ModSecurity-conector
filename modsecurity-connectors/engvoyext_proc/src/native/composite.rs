@@ -25,6 +25,7 @@ use tokio::{
     time::{timeout_at, Instant, MissedTickBehavior},
 };
 use tonic::Status;
+use zeroize::Zeroizing;
 
 use super::{
     deadline_exceeded,
@@ -49,6 +50,43 @@ pub(super) struct Association {
     sender: mpsc::Sender<Control>,
 }
 
+/// Owns an unclaimed transfer until its transport confirms the complete reply.
+/// The cancellation signal and token contain no native SDK handle.
+pub(crate) struct PendingHandoff {
+    handle: Zeroizing<String>,
+    expires: Instant,
+    cancellation: Option<oneshot::Sender<ErrorClass>>,
+}
+
+impl PendingHandoff {
+    pub(crate) fn handle(&self) -> &str {
+        &self.handle
+    }
+
+    pub(crate) const fn expires(&self) -> Instant {
+        self.expires
+    }
+
+    pub(crate) fn confirm_written(mut self) {
+        self.cancellation.take();
+    }
+
+    // gRPC preserves its existing internal-transfer confirmation. This is
+    // deliberately distinct from an HTTP writer's complete-write receipt.
+    pub(super) fn confirm_internal(mut self) -> String {
+        self.cancellation.take();
+        self.handle.to_string()
+    }
+}
+
+impl Drop for PendingHandoff {
+    fn drop(&mut self) {
+        if let Some(cancellation) = self.cancellation.take() {
+            let _ = cancellation.send(ErrorClass::Connector);
+        }
+    }
+}
+
 enum Control {
     Open {
         id: u64,
@@ -56,7 +94,7 @@ enum Control {
     },
     Handoff {
         id: u64,
-        reply: oneshot::Sender<Result<String, Status>>,
+        reply: oneshot::Sender<Result<PendingHandoff, Status>>,
     },
     Claim {
         id: u64,
@@ -69,6 +107,7 @@ enum Control {
 enum Event {
     Command(u64, Box<Command>),
     Closed(u64),
+    TransferResolved(String, Option<ErrorClass>),
 }
 
 struct Active<'s, 'r> {
@@ -230,7 +269,7 @@ impl Engine {
 }
 
 impl Association {
-    pub(super) async fn handoff(&self, deadline: Instant) -> Result<String, Status> {
+    pub(super) async fn handoff(&self, deadline: Instant) -> Result<PendingHandoff, Status> {
         let (reply, result) = oneshot::channel();
         self.sender
             .try_send(Control::Handoff { id: self.id, reply })
@@ -320,10 +359,15 @@ async fn run(
                             let _=registry.revoke_handle_with_error(&handle,ErrorClass::Connector);
                             return Err(Status::unavailable("native response transfer failed"));
                         }
-                        let output=handle.as_str().to_owned();
+                        let output=Zeroizing::new(handle.as_str().to_owned());
                         let expires=(Instant::now()+Duration::from_millis(ttl_ms)).min(deadline);
                         pending.insert(canonical_id.clone(),Pending {metadata,handle,permit,deadline,expires});
-                        Ok((output,canonical_id))
+                        let (cancellation,result)=oneshot::channel();
+                        let identity=canonical_id.clone();
+                        receivers.push(stream::once(async move {
+                            Event::TransferResolved(identity,result.await.ok())
+                        }).boxed());
+                        Ok((PendingHandoff {handle:output,expires,cancellation:Some(cancellation)},canonical_id))
                     })();
                     match result {
                         Ok((handle,id))=>if reply.send(Ok(handle)).is_err() {
@@ -359,6 +403,15 @@ async fn run(
             },
             Some(event)=receivers.next(),if !receivers.is_empty()=>match event {
                 Event::Closed(id)=>{active.remove(&id);}
+                Event::TransferResolved(id,cause)=>{
+                    // A fast legitimate observer may already own the context.
+                    // Cancellation must never revoke an already claimed lease.
+                    if let Some(cause)=cause {
+                        if let Some(entry)=pending.remove(&id) {
+                            let _=registry.revoke_handle_with_error(&entry.handle,cause);
+                        }
+                    }
+                }
                 Event::Command(id,command)=>{
                     let command=*command;
                     let Some(entry)=active.get_mut(&id) else {

@@ -23,7 +23,7 @@ modsecurity-connector-native-engine = { path = "../native-engine", optional = tr
 envoy-types = "0.8"
 tonic = "0.14"
 prost = "0.14"
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-stream = { version = "0.1", features = ["net"] }
 futures-util = { version = "0.3", default-features = false, features = [
     "async-await",

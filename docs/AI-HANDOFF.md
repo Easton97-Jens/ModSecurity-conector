@@ -12,24 +12,68 @@ interim commits/pushes and Draft PRs targeting rust. No merge, force-push or mas
 integration is authorized. C findings belong only in the ignored 0600 local file;
 local Sonar is waived, independent CI remains active. No agents are running.
 
-## Latest canonical standalone qualification
+## Final HTTP source qualification, 2026-12-23
 
-Preparation follows the published Parent7e7cc72a/Framework9bd285bd checkpoint;
-all three exact-head CI runs passed. Its first ten unchanged YAML cases passed
-both Envoy profiles/both compilers (1153:40 HTTP/40 TX/128 original events).
-The new shared application removes the separate Rust-only standalone prototype
-while retaining native owner/registry semantics, names, omitted-only demo rules
-and port50051; canonical standalone now requires loopback and composite mode.
-Auxiliary qualification1164/1165 passes766 tests on each actual compiler.
-Eight real-host/source-qualified runs1179 pass118 HTTP/114 native TX/468 events
-across all three startup modes/both compilers and unchanged standalone YAML
-cases. Exact publication and current-head CI remain separately verified steps.
+Independent1282 passes all20 final-source lanes:294 HTTP/286 original native TX/
+1060 original events, both actual compilers/five entry-transport variants, the
+same ten unchanged YAML definitions executed100 times. Full1257/1258 each PASS787
+(769 workspace/docs+18 mocks),0ignored, seven selected-SDK loaders/all targets/
+strict docs/Clippy/fmt/backend guards. Root280517549d347062094456b1691f2e28909cac27321b1a19ac01a399ba72f6a0 and Frameworkc8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5 bind retained272-source snapshot.
+Parent/Framework docs and archive pass; scoped source diff21/9 with identical
+Cargo.lock/159 package identities, no C/C++/Go/pin/MRTS changes. Native host
+artifacts and earlier failures remain retained. Canonical local Framework lint
+is automatic-approval BLOCKED because its report reader requires source-owner
+OUTPUT_ROOT; do not retry that configuration without explicit approval or bypass
+it indirectly. Safe external-output1283 is separate and not a clean aggregate
+claim. Complete unaffected reviewed delivery first; report the blocked action
+and stated reason, request approval only for the concrete remaining action if
+needed. No new-head or published-pair qualification is inferred from auxiliaries.
+Overall full migration remains0/10; maintain both detailed PR checklists.
+
+## Latest published checkpoint and HTTP work
+
+The canonical standalone checkpoint is published on Parent dd865e50 and Framework
+e76cd22d. Exact-head Parent test-rust51425472621 and Framework lint51425388663/
+test-common51425388783 all passed. Independent published-pair1206 checks all12
+real-host/original-catalogue runs on Stable1.100.1 and actualRust1.90:
+158 HTTP executions,154 native transactions and596 original events. The same
+ten original YAML definitions run through all three public startup modes.
+Shared standalone qualification1164/1165 passes766 tests per compiler;
+source-qualified1179 retains eight runs118/114/468. Historical failures remain.
+
+Work continues in the isolated rust-envoy-http-20261223 worktree and its separate
+Framework worktree. Explicit private HTTP uses the same native owner and mandatory
+gRPC response observer, fixed host context, Linux UID/GID checks, owned0700/0600
+socket lifecycle, guarded original-context handoff and strict string-version
+metadata separate from gRPC numeric metadata. Native500–504 use a denied403
+envelope and validated observer status restoration; protocol failures before
+native admission remain operational503 errors. No native handle crosses threads.
+
+Changed-package1240/1241 each PASS72; strict Clippy1243/1244 both PASS.
+Framework1242 PASS49. Initial independent HTTP1231 checks four bounded runs
+54 HTTP/52 native TX/202 original events with the same ten unchanged YAML cases;
+initial source/artifacts are retained separately. Extended actualHTTP1248/1249
+(standalone) and1253/1254 (existing entry) each PASS24 HTTP/23 TX/84 events,
+including exact native500–504 bodies, P2-503, P1 redirect and complete cleanup.
+Original-catalogueMSRV1251 PASS10/10/32. Stable1250 remains FAIL: original
+rule1200/native403 and normal cleanup occur, but client/Envoy observe503 with
+ext_authz_error during concurrent large workspace builds. Do not waive it or
+change expectations/RPC deadlines. Repeat unchanged after those builds finish.
+Workspace1246/1247 were aborted143: the launcher selected a shared OUTPUT_ROOT,
+so no full-workspace qualification follows. Their unqualified shared cache was
+not referenced by252 runtime receipts and was discarded; all logs/proofs remain.
+Corrected1257/1258 now use separate output/cargo/mock/temp roots. HTTP success
+also omits an unused protobuf lease copy, checked by the actualSDK control;
+final source requires fresh v3 host targets after these builds. Final complete
+regression, docs/Framework aggregate lint, delivery and new-head CI remain pending.
 
 The user requires maintained per-connector GitHub checklists in both Draft PRs.
 Update the private run's migration-progress.json and renderer after milestones,
-then update/read back both descriptions. Preserve unmet criteria and evidence
-scope. Overall acceptance stays0/10; separate HTTP, dynamic modules and the
-remaining full migration are open. Check live heads/delivery records before use.
+then update/read back both descriptions. Current published pair stays distinct
+from unpublished HTTP work. Overall full-profile acceptance stays0/10. Dynamic
+modules, remaining protocol/version/C-differential/fault/fuzz/mutation/load/
+worker/multicore/hard-hang criteria and the complete migration remain required.
+Check live heads/delivery records before use.
 
 ## Checkouts and delivery boundaries
 

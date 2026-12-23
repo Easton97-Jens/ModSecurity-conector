@@ -65,7 +65,9 @@ Einstellungen bleiben verfügbar:
 | `ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS` | 64, begrenzt auf 128 |
 | `ENGVOYEXT_PROC_STREAM_IDLE_TIMEOUT_MS` | 30000 |
 | `ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS` | 300000 ab Zulassung |
-| `ENGVOYEXT_PROC_COMPOSITE` | `1` wählt kanonisches gRPC-ext_authz mit Response-Companion; Standard `0` |
+| `ENGVOYEXT_PROC_COMPOSITE` | `1` wählt kanonisches ext_authz mit Response-Companion; Standard `0` |
+| `ENGVOYEXT_PROC_AUTHZ_TRANSPORT` | Standard `grpc`; ausdrückliches `http` verlangt Composite-Modus |
+| `ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET` | Verpflichtender freier absoluter Unix-Socket-Pfad für HTTP; unter gRPC zurückgewiesen |
 
 Core-Konfiguration steuert zusätzlich normale Header- und Eventbudgets.
 Bestehende Transportobergrenzen bleiben wirksam. Native Inspektionsgrenzen und
@@ -117,8 +119,9 @@ Die Composite-Vorlage puffert vor dem gRPC-Check einen vollständigen Request
 bis33 Byte und lehnt größere Bodies bei Envoy ab. Das ist eine Fixture-
 Zulassungsgrenze, getrennt von libModSecurity-Inspektionspolicy. Beide Runtime-
 Request-Modi erhalten diese vollständige Probe; der Beobachter bleibt für
-Requests SKIP/NONE. Eigene HTTP-ext_authz-/MRC1-Übernahme und Vereinheitlichung
-des separaten PoC bleiben Migrationsarbeit.
+Requests SKIP/NONE. Der separate HTTP-Transport unten nutzt denselben nativen
+Besitz. Beide öffentlichen Programme teilen inzwischen die Anwendung; die
+übrige Transport-/Profilabnahme wird gesondert verfolgt.
 
 Neunzehn echte Programm-/SDK-Tests prüfen vorhandenes P1-P4-/Auditverhalten,
 gepuffertes P2, konfigurierte Budgets und Annahmeerholung, Operator-Run-ID,
@@ -131,8 +134,8 @@ Hash-Neuberechnung und voller C-/Eventvergleich bleiben eigene Nachweise.
 Der standardmäßige serde_json-Testleser ergänzt nur geprüfte Pakete im Dev-
 Graph; vorhandene gelockte Paketversionen bleiben gleich.
 
-Vollständige Envoy-Host-/physische späte Aktionsabnahme, weitere HTTP-/ext_authz-
-Übernahme, umfassende Konfigurations-/Protokoll-/Fehler-/Fuzz-/Mutations-/Lastparität
+Vollständige Envoy-Host-/physische späte Aktionsabnahme, umfassende HTTP-/ext_authz-
+Konfigurations-/Protokoll-/Fehler-/Fuzz-/Mutations-/Lastparität
 und Mehrkernqualifikation bleiben offen. Erhaltene C-/Go-Referenzen bleiben bis
 zur passenden Abnahme verfügbar. Parent-Gitlink/Pins und MRTS bleiben unverändert.
 
@@ -148,3 +151,58 @@ Moduswahl werden zurückgewiesen. Beide Einstiege teilen Grenzen, ursprüngliche
 native Transaktionen/Registry und geordnetes Herunterfahren. Aufgelöste SDK-
 Laufzeitpfade werden als Metadaten durch die Anwendungsbibliothek an das dünne
 finale Programm gereicht. Es entsteht keine weitere SDK-Prüfstrecke.
+
+## Private HTTP-Autorisierung
+
+Im Composite-Modus `ENGVOYEXT_PROC_AUTHZ_TRANSPORT=http` und einen ausdrücklichen
+`ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET` wählen. Das separate
+[HTTP-Composite-Template](../../connectors/envoy/config/envoy-http-ext-authz-composite.yaml.in)
+verwenden und seinen gRPC-Response-Observer aktiv lassen. Beide öffentlichen
+Programme akzeptieren diese Auswahl; der direkte Request-Owner-Modus weist sie
+vor nativem Start zurück. HTTP registriert keinen gRPC-Authorization.Check-Dienst.
+
+Der HTTP-Socket verlangt Linux-Kernel-Peer-Credentials, einen freien absoluten
+UTF-8-Pfad unter 108 Byte, einen kanonischen eigenen 0700-Elternordner und sichere
+Vorfahren. Der Start erstellt einen 0600-Socket, prüft echte Kernel-UID/GID durch
+einen Selbsttest und kontrolliert dieselbe Dienst-UID/GID je angenommener
+Verbindung. Es gibt keinen TCP-Fallback. Envoy und Dienst laufen mit dieser
+Identität in der geschützten Installation. Der gRPC-Observer bleibt unverschlüsselt
+auf Loopback und braucht eine eigene geschützte Platzierung; der HTTP-Check
+authentifiziert diese Verbindung nicht. Andere Prozesse derselben UID/GID teilen
+die HTTP-Vertrauensgrenze.
+
+Das Template entfernt acht reservierte x-msconnector-envoy-*-Kontextheader und
+den reservierten Lease-Header vor der Autorisierung. Feste Operator-Formatter
+liefern tatsächliche Endpunkte, Ports, Protokoll, TLS-Schema und ursprüngliches
+Vorhandensein von Content-Length. Rohe Headerwerte und vollständiger Request-Body
+erreichen denselben nativen P1/P2-Pfad; fehlendes Content-Length bleibt fehlend.
+Hilfs- und Zuordnungsdaten dürfen weder Origin noch Client erreichen. HTTP prüft
+exakt Stringversion `1`, gRPC behält exakt numerische Version `1`. Die Fixture lässt
+weiter höchstens 33 vollständige Request-Byte zu; der private Parser begrenzt
+Bodies gesondert auf 1 MiB und nutzt Core-Headergrenzen. Das sind Transportgrenzen,
+keine native WAF-Policy.
+
+Eine ausstehende native Übergabe bleibt bis zum vollständigen begrenzten
+HTTP-Schreiben bewacht. Teilschreiben, Abbruch oder Ablauf räumt einen noch nicht
+übernommenen ursprünglichen Kontext auf; ein bereits übernehmender Observer
+behält seinen Besitz. Vollständiges lokales Schreiben belegt keine physische
+Envoy-/Client-Zustellung. SIGTERM/SIGINT stoppt beide Listener, drainiert begrenzte
+HTTP-Arbeit und entfernt nur die eigene Socket-Identität vor dem nativen Join.
+
+Protokoll-/Zuordnungsfehler vor nativer Zulassung nutzen eine 503-Dienstfehlerhülle
+und Envoys interne Ursache ext_authz_error. Native Request-Blockierungen bleiben
+getrennt. Für natives 500–504 überträgt HTTP eine blockierende 403-Hülle mit privaten
+terminalen Metadaten: Der verpflichtende Observer prüft exakte Version, fehlende
+Lease, erlaubten ursprünglichen Status und tatsächliche 403/ext_authz_denied-
+Hostattribute und stellt :status vor den Downstream-Headern wieder her.
+Ursprüngliche Blockierungs-Body-/Headerbytes bleiben erhalten. Request-/Upstream-
+Header können diese Metadaten nicht wählen. Andere terminale HTTP-Status behalten
+das native Blockierungs-/Redirect-Ergebnis.
+
+Pakettests trennen Start, Parserursachen, ausbleibende native Zulassung bei
+unvollständiger Eingabe, tatsächliches Herunterfahren, bewachte Übergabe und
+Statushülle. Echte Host-/Client-/Origin- und unveränderte Katalognachweise bleiben
+eine gesonderte Ebene im gepflegten
+[Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).
+Dynamische Module, vollständige Protokoll-/Versions-/Fehlermatrizen,
+Worker/Multicore, harte native Hänger und die Gesamtmigration bleiben offen.
