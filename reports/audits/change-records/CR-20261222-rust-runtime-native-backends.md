@@ -582,7 +582,9 @@ Full Envoy host/physical action, configuration/protocol/fault/fuzz/mutation/load
 parity, multicore/hard native interruption and all remaining profiles remain
 required. Overall migration is unfinished.
 
-## Stock-lighttpd shared Runtime checkpoint
+## Stock-lighttpd shared Runtime checkpoint (17a8ea62)
+
+Historical checkpoint; the streamed-transport section below supersedes its transport description.
 
 The actual Rust sidecar now uses Core Runtime/RuntimeTransaction, canonical
 lighttpd/lighttpd-stock and integration stock-lighttpd-sidecar. Select exactly
@@ -630,3 +632,63 @@ Runtime finalizes before Hyper writes the assembled response, so normal cleanup
 is not a physical reply acknowledgment. Actual lighttpd-host, streaming/spool,
 write/late-action, full differential/fault/fuzz/mutation/load, reload and
 multicore acceptance remain required. Full migration remains unfinished.
+
+## Stock-lighttpd streamed transport checkpoint
+
+The actual Rust entry now composes the existing shared Runtime with canonical
+CLI settings, private spool/replay, bounded raw HTTP/1.1 I/O, observed response
+writes and final live-snapshot receipts. See the [crate guide](../../../modsecurity-connectors/lighttpd/README.md)
+for exact options, defaults and remaining constraints. Canonical CLI requires
+distinct literal `127.0.0.1` endpoints; retained no-argument environment selection
+remains supported. Both native body modes must be streaming.
+
+A pinned private 0700 directory, exclusive lifetime lock, unlinked 0600 request
+files, real preallocation and aggregate/free-space reservations precede native
+ingestion. Accepted P2 replays the complete request, including ProcessPartial.
+The former 1 MiB transport assembly limit is removed. Responses stream in 2 KiB
+blocks; successful partial writes advance commitment. P4 uses actual EOS.
+Ordinary late rules continue under Off/Safe; Strict performs an observed owned
+shutdown. Native Reject remains terminal even in Safe. Successful final chunk
+framing follows accepted P4. Late stop can occur after all fixture payload
+bytes arrived; it does not prove withheld payload or TCP RST.
+
+Core owns P1-P5/finalization/one cleanup and preserves timeout, client-cancel,
+upstream-disconnect, protocol and native-limit causes. Owned shutdown does not
+invent peer disconnects. SIGTERM stops admission/cancels pending exchanges.
+Sixteen local futures/backlog 64 stay on one LocalSet/Rc native owner; synchronous
+native/file calls are not hard-preemptible and this is not CPU-worker acceptance.
+Optional atomic no-replace 0600 receipts use standard SHA-256, omit payloads and
+opaque handles, and come only from the finalized live snapshot.
+
+Corrected locked graph check 619 passes 23 component tests; actual executable/SDK check 627
+passes 17 tests with libModSecurity 3.0.19, including a real client-first-byte
+barrier before origin EOS, Off/Safe/Strict/native Reject, >1 MiB complete replay,
+ProcessPartial, concurrent quota/recovery, interims/HEAD/204/304/close/chunked,
+canonical CLI/receipts, half-close/reset, deadlines/signals and startup refusal.
+Original event identity/global links/one cleanup are checked; independent
+Common hash recomputation is not claimed. Physical action lives on the original
+event type with nonempty actual_action. New harness expectations were corrected
+against existing Runtime event/cleanup names, without weakening product controls.
+
+Only seven reviewed SHA-256 dependency packages are added; all previous package
+pins remain exact. Existing http 1.6.0 replaces obsolete Hyper transport edges;
+httparse/rustix/serde_json reuse the selected graph. Archive/license/MSRV and
+fresh advisory checks passed; strict actual-Rust 1.90 Clippy 629 passes.
+Final Stable make test-rust 633 passes 707 engine tests, two compile-fail
+doctests, 18 mock tests, six final service ELF/loader checks, all-target build,
+formatting and warning-denied docs/Clippy plus both invalid-backend controls.
+Actual Rust 1.90 Framework make rust-test 634 passes 707 unique tests plus two
+doctests, receipt rust-test-d406wl1s; Rust source
+24ad82224983309e5412bd1308a8b37f65c0b256e1e92b75a73606d6358ea32b,
+lock eff4071b6847a54f924608b5196d1a0f4d705c74b750c7ccd0d16085c661ff6c.
+Strict actual-MSRV Clippy 636 passes; fresh complete Root advisory check 635
+reports zero known vulnerabilities/warnings. Stable's new argument-slicing
+lint was corrected without a suppression. Spool deadline errors preserve
+timeout instead of being recast as resource/connector failures.
+Normal Parent delivery/current-head CI remains pending for this transport
+source. Published 17a8ea62 and successful test-rust 51230171543 qualify the
+earlier buffered checkpoint only.
+Complete lighttpd-host/version/protocol/configuration/C-differential/fault/fuzz/
+mutation/load, native plugin, reload and multicore acceptance remain required.
+No C/Go reference, Framework source/gitlink/revision pin or MRTS is changed.
+Full migration remains unfinished.

@@ -611,7 +611,9 @@ Aktions-, Konfigurations-/Protokoll-/Fehler-/Fuzz-/Mutations-/Lastparität,
 Mehrkern-/harte native Unterbrechung und alle übrigen Profile bleiben
 erforderlich. Die Gesamtmigration ist offen.
 
-## Stock-lighttpd-Stand mit gemeinsamer Runtime
+## Stock-lighttpd-Stand mit gemeinsamer Runtime (17a8ea62)
+
+Historischer Stand; der Streaming-Abschnitt unten ersetzt seine Transportbeschreibung.
 
 Der echte Rust-Sidecar verwendet jetzt Core Runtime/RuntimeTransaction,
 kanonisch lighttpd/lighttpd-stock und Integration stock-lighttpd-sidecar.
@@ -663,3 +665,67 @@ normales Cleanup ist keine physische Antwortbestätigung. Echter lighttpd-Host,
 Streaming/Spool, Schreib-/späte Aktionsparität, volle Differential-/Fault-/Fuzz-/
 Mutations-/Lastprüfung, Reload und Mehrkernabnahme bleiben verbindlich.
 Die vollständige Migration bleibt unfertig.
+
+## Stock-lighttpd-Stand mit Streaming-Transport
+
+Der echte Rust-Einstieg verbindet jetzt die bestehende gemeinsame Runtime mit
+kanonischer CLI, privatem Spool/Wiedergabe, begrenztem rohem HTTP/1.1-I/O,
+beobachteten Response-Schreibvorgängen und Receipts aus finalen Live-Snapshots.
+Der [Crate-Leitfaden](../../../modsecurity-connectors/lighttpd/README.de.md) beschreibt
+exakte Optionen, Standards und Grenzen. Die kanonische CLI verlangt verschiedene
+wörtliche `127.0.0.1`-Endpunkte; die bisherige Umgebungswahl ohne Argumente bleibt.
+Beide nativen Body-Modi müssen streaming sein.
+
+Ein über Deskriptor gehaltenes privates 0700-Verzeichnis, exklusive
+Lebensdauersperre, entlinkte 0600-Request-Dateien, echte Vorallokation und
+Gesamt-/Freiplatzreservierungen kommen vor der nativen Übernahme. Nach
+akzeptierter P2 folgt vollständige Wiedergabe, auch bei ProcessPartial.
+Die frühere 1-MiB-Puffergrenze entfällt. Responses fließen in 2 KiB-Blöcken;
+positive Teilschreibvorgänge setzen Commitment. P4 nutzt echtes EOS.
+Gewöhnliche späte Regeln laufen unter Off/Safe weiter; Strict führt ein
+beobachtetes eigenes Shutdown aus. Natives Reject bleibt auch in Safe terminal.
+Erfolgreiches finales Chunk-Framing folgt akzeptierter P4. Ein später Stopp kann
+nach Ankunft aller Fixture-Nutzbytes erfolgen; er beweist weder zurückgehaltene
+Nutzdaten noch TCP-RST.
+
+Core besitzt P1-P5/Finalisierung/ein Cleanup und erhält Frist-, Client-Cancel-,
+Upstream-Disconnect-, Protokoll- und native Limitursachen. Eigenes Shutdown
+erfindet keine Peer-Abbrüche. SIGTERM stoppt Aufnahme/bricht offene Austausche ab.
+16 lokale Futures/Backlog 64 bleiben auf einem LocalSet/Rc-Besitzer; synchrone
+native/Dateiaufrufe sind nicht hart unterbrechbar und belegen keine CPU-Worker.
+Optionale atomare 0600-Receipts ohne Überschreiben nutzen Standard-SHA-256,
+lassen Nutzdaten/opaque Handles weg und stammen nur aus finalen Live-Snapshots.
+
+Der korrigierte gesperrte Graph 619 besteht 23 Komponententests; echte Programm-/
+SDK-Prüfung 627 besteht 17 Tests mit libModSecurity 3.0.19, einschließlich echter
+erster Client-Bytes vor Origin-EOS, Off/Safe/Strict/nativem Reject, vollständiger
+Wiedergabe >1 MiB, ProcessPartial, gleichzeitiger Quote/Erholung, Zwischenantworten/
+HEAD/204/304/Close/Chunked, kanonischer CLI/Receipts, Half-Close/Reset,
+Fristen/Signalen und Startverweigerung. Originale Ereignisidentität/globale
+Verknüpfungen/ein Cleanup werden geprüft; keine unabhängige Common-Hash-
+Neuberechnung wird behauptet. Physische Aktionen stehen im ursprünglichen
+Ereignistyp mit nicht leerem actual_action. Neue Harness-Erwartungen wurden an
+bestehende Runtime-Ereignis-/Cleanup-Namen angepasst, ohne Kontrollen abzuschwächen.
+
+Nur sieben geprüfte SHA-256-Abhängigkeitspakete kommen hinzu; alle bisherigen
+Paketpins bleiben exakt. Bestehendes http 1.6.0 ersetzt alte Hyper-Transportkanten;
+httparse/rustix/serde_json nutzen den gewählten Graph. Archiv-/Lizenz-/MSRV- und
+frische Advisory-Prüfungen bestehen; striktes echtes Rust 1.90-Clippy 629 besteht.
+Finales Stable make test-rust 633 besteht 707 Engine-Tests, zwei Compile-Fail-
+Doctests, 18 Mock-Tests, sechs finale Dienst-ELF-/Loaderprüfungen, All-Target-Build,
+Formatierung und Docs/Clippy mit Warnungen als Fehler plus beide ungültigen
+Backend-Kontrollen. Echtes Rust 1.90 Framework make rust-test 634 besteht 707
+eindeutige Tests plus zwei Doctests, Receipt rust-test-d406wl1s; Rust-Quelle
+24ad82224983309e5412bd1308a8b37f65c0b256e1e92b75a73606d6358ea32b,
+Lock eff4071b6847a54f924608b5196d1a0f4d705c74b750c7ccd0d16085c661ff6c.
+Striktes echtes MSRV-Clippy 636 besteht; frische vollständige Root-Advisory-
+Prüfung 635 meldet null bekannte Schwachstellen/Warnungen. Stables neue
+Argument-Slicing-Lint wurde ohne Unterdrückung behoben. Abgelaufene
+Spool-Fristen behalten Timeout als Ursache statt Ressourcen-/Connectorfehler.
+Normale Parent-Veröffentlichung/aktuelle CI stehen für diesen Transportquellstand
+noch aus. Veröffentlichtes 17a8ea62 und dessen erfolgreiches test-rust 51230171543
+qualifizieren nur den früheren gepufferten Stand.
+Vollständige lighttpd-Host-/Versions-/Protokoll-/
+Konfigurations-/C-Differenz-/Fehler-/Fuzz-/Mutations-/Lastabnahme, natives Plugin,
+Reload und Mehrkernabnahme bleiben Pflicht. Keine C-/Go-Referenz, Framework-
+Quelle/Gitlink/Revisionspins oder MRTS werden geändert. Gesamtmigration unfertig.

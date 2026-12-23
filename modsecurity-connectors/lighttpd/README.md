@@ -2,32 +2,46 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
-`lighttpd_stock_sidecar` uses Core `Runtime`/`RuntimeTransaction` and the
-libModSecurity backend through modsecurity-rs. The current HTTP/1 transport
-buffers each request and response up to 1 MiB and completes P4 before sending
-the response. Canonical C streaming, private spool/replay, CLI and physical
-write/late-action parity remain required migration work. The patched-lighttpd
-native plugin is a separate profile and remains unfinished.
+`lighttpd_stock_sidecar` owns the HTTP/1.1 exchange and uses Core
+`Runtime`/`RuntimeTransaction` with libModSecurity through modsecurity-rs.
+Requests stream into a private disk spool before replay to one fixed origin;
+responses stream progressively in 2 KiB blocks. The native patched-lighttpd
+plugin is a separate, unfinished profile.
 
-Select exactly one nonempty operator input:
-
-- `LIGHTTPD_STOCK_RUNTIME_CONFIG`: an actual shared Runtime configuration;
-- `LIGHTTPD_STOCK_RULES_FILE`: the retained rules-only entry, selecting
-  streaming native body APIs, `phase4_mode=off` and `x-request-id`.
-
-With the explicit SDK include/library directories and external
-`CARGO_TARGET_DIR` configured, build with `cargo build --locked -p
-modsecurity-connector-lighttpd`. For example:
+Build with explicit SDK include/library directories and an external
+`CARGO_TARGET_DIR` using `cargo build --locked -p modsecurity-connector-lighttpd`.
+The operator configuration and rules are trusted inputs. For canonical CLI
+startup, use a private, effective-user-owned directory with mode 0700:
 
 ```sh
-LIGHTTPD_STOCK_RUNTIME_CONFIG=/private/lighttpd/runtime.conf \
-LIGHTTPD_STOCK_LISTEN=127.0.0.1:8081 \
-LIGHTTPD_STOCK_UPSTREAM=127.0.0.1:8082 \
 MSCONNECTOR_LIGHTTPD_STOCK_RUN_ID=operator-run \
-  "$CARGO_TARGET_DIR/debug/lighttpd_stock_sidecar"
+  "$CARGO_TARGET_DIR/debug/lighttpd_stock_sidecar" \
+  --config /private/lighttpd/runtime.conf \
+  --listen 127.0.0.1:8081 --upstream 127.0.0.1:8082 \
+  --spool-directory /private/lighttpd/spool \
+  --spool-capacity-bytes 268435456 \
+  --spool-free-reserve-bytes 67108864 --timeout-ms 10000
 ```
 
-Unset the other input when changing selection. A configuration can contain:
+CLI endpoints must be distinct literal `127.0.0.1` addresses with nonzero ports.
+The first three options are required; the spool defaults to the configuration
+parent. Explicit CLI startup ignores legacy input-selection environment variables.
+With no arguments, select exactly one nonempty `LIGHTTPD_STOCK_RUNTIME_CONFIG`
+or `LIGHTTPD_STOCK_RULES_FILE`. The latter preserves streaming native body APIs,
+`phase4_mode=off` and `x-request-id`. Legacy listener/upstream variables remain:
+
+| Environment setting | Behavior |
+| --- | --- |
+| `LIGHTTPD_STOCK_LISTEN` | Default `127.0.0.1:8081`; loopback only; ephemeral port zero allowed |
+| `LIGHTTPD_STOCK_UPSTREAM` | Required distinct loopback socket address with nonzero port |
+| `LIGHTTPD_STOCK_SPOOL_DIRECTORY` | Private 0700 directory; defaults to selected input's parent |
+| `LIGHTTPD_STOCK_SPOOL_CAPACITY_BYTES` | Aggregate reserved request disk bytes; default 256 MiB |
+| `LIGHTTPD_STOCK_SPOOL_FREE_RESERVE_BYTES` | Filesystem free-space reserve; default 64 MiB |
+| `LIGHTTPD_STOCK_TIMEOUT_MS` | Total admitted exchange deadline; default 10000 ms |
+| `MSCONNECTOR_LIGHTTPD_STOCK_RUN_ID` | Optional trusted operator provenance; at most 80 ASCII alphanumeric/`._-` bytes; empty/unset omits it |
+
+All numeric options are checked positive decimal values. An actual Runtime
+configuration can contain:
 
 ```ini
 enabled=on
@@ -39,58 +53,57 @@ transaction_id_header=x-request-id
 event_path=/private/lighttpd/events.jsonl
 ```
 
-Both native body modes must be `streaming`, matching the canonical integration.
-This names the Core/native API mode; the current HTTP transport still assembles
-the complete body. Use trusted configuration files and Core's existing private
-event-parent/path requirements. Core header/event budgets apply in addition
-to the transport limits. Native inspection limits and Reject/ProcessPartial
-policy belong to libModSecurity. Native body Reject can return 403; the current
-1 MiB HTTP assembly limit returns 413 for a request and 502 for a response.
-These are different policies.
+Both body modes must be `streaming`. Core owns configuration, ordered P1-P5,
+native finalization and cleanup. Header/event budgets and the configured
+128-byte transaction-ID policy apply. Transport headers are additionally
+bounded to 256 fields and 65536 bytes. Event identity is connector `lighttpd`,
+integration `stock-lighttpd-sidecar`, profile `lighttpd-stock`. Request headers
+cannot select operator run provenance.
 
-| Setting or limit | Current behavior |
-| --- | --- |
-| `LIGHTTPD_STOCK_LISTEN` | Default `127.0.0.1:8081`; loopback only; port zero is allowed |
-| `LIGHTTPD_STOCK_UPSTREAM` | Required loopback socket address with nonzero port; cannot equal the listener |
-| `MSCONNECTOR_LIGHTTPD_STOCK_RUN_ID` | Optional operator-only provenance, at most 80 ASCII alphanumeric/`._-` bytes; empty/unset omits it |
-| Concurrent connections | 16 local I/O futures on one current-thread executor |
-| Exchange / connection deadline | 10 seconds / 20 seconds; synchronous native calls cannot be preempted |
-| HTTP headers | 128 fields, 128 KiB parser buffer, plus actual Core budgets |
-| Body assembly | At most 1 MiB per body; no disk spool or progressive response delivery yet |
+The spool pins a validated private directory without following symlinks,
+holds its exclusive lifetime lock, and creates unlinked private 0600 files.
+It reserves aggregate disk and real extents before native ingestion, checks
+available blocks/free reserve, and releases reservations on every owned exit.
+Full replay follows accepted P2, including native `ProcessPartial`; inspection
+limits do not silently truncate the origin request. Native Reject may return
+403. Resource admission may return 503. These policies are distinct. There is
+no retained 1 MiB transport assembly limit.
 
-Native handles remain non-Send on that executor through `Rc`; this is I/O
-concurrency, not qualified multicore workers or hard native interruption.
-Event identity is connector `lighttpd`, integration `stock-lighttpd-sidecar`,
-canonical profile `lighttpd-stock`. Operator run identity enters Core's trusted
-API and cannot be selected by a request. Transaction ID selection now follows
-the configured Core policy, including its 128-byte bound, replacing the older
-prototype's hard-coded 64-byte `x-request-id` selector. Copied operator identity
-uses the already selected zeroize 1.9.2.
+The HTTP parser preserves header bytes/case, validates Host/origin-form targets,
+rejects CONNECT/upgrades, unsupported hop headers, ambiguous framing, Expect
+(417) and trailers. Chunked requests are decoded for spool/replay; responses
+retain chunked, fixed-length or close framing. Interims precede final P3.
+HEAD and 304 retain representation metadata; 204 has no body.
 
-The transport keeps one fixed origin, validates Host/origin-form targets,
-rejects CONNECT/upgrades, removes hop-by-hop fields and refuses trailers.
-HEAD, 204 and 304 responses have no body. HEAD preserves a declared length;
-the existing Hyper transport omits the optional 304 length. This is valid under
-[RFC 9110 section 8.6](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6),
-and does not prove complete reference-header parity. Chunked bodies without
-trailers are accepted and reassembled before inspection/forwarding.
+Response commitment is recorded after positive socket writes, including partial
+writes followed by failure. P4 completes at actual EOS after progressive output.
+Ordinary late rules continue under Off/Safe; Strict performs an observed owned
+shutdown. Native response Reject remains terminal even in Safe. The final
+chunk terminator is sent only after accepted P4. All fixture payload bytes may
+already have arrived before a late stop; incomplete chunk framing does not
+prove withheld payload or TCP RST. A host outcome is carried by the original
+event type with nonempty `actual_action`, not a separate `host_action` event.
+Upstream/client failures, timeouts and owned shutdown keep distinct causes.
 
-Core owns ordered processing, P5/finalization and native cleanup. Known framing
-errors and body limits retain their own cause; an expired exchange records
-timeout. SIGTERM/SIGINT stops admission and cancels pending local connections;
-unfinished owners record connector failure without inventing a client or
-upstream disconnect. Enforceable native denials survive a logging failure.
-Startup/native diagnostics omit raw rule text and operator file paths.
+SIGTERM/SIGINT stops admission and cancels pending local exchanges. One
+current-thread LocalSet/`Rc` owner keeps native handles non-Send, with 16 local
+I/O futures and backlog 64. Deadlines cover awaited operations and checks around
+native/file calls; synchronous calls are not hard-preemptible. CPU workers,
+hard native-hang isolation and reload remain required migration work.
 
-Twelve actual executable/SDK tests exercise P1-P4, redirects, legacy selection,
-configured IDs/header budgets and recovery, native Reject, host body limits,
-chunked/trailer/bodyless HTTP behavior, protocol failure, timeout, SIGTERM and
-startup refusal. JSON checks cover original identities, cross-transaction event
-links and one cleanup per transaction. They do not independently recompute
-hashes. The test-only serde_json edge reuses the already reviewed locked graph.
+Optional `STOCK_SIDECAR_RECEIPT_PATH` and a 64-lowercase-hex operator
+`STOCK_SIDECAR_RECEIPT_BINDING` publish one private atomic no-replace JSON
+receipt from the finalized live snapshot. Both hashes use standard SHA-256.
+Allow requires completed P1-P4, cleanup and completed socket output; non-allow
+retains actual contract state without inventing a host outcome. Receipts persist
+neither bodies nor opaque handles, and are not an authentication mechanism.
 
-The current transaction finalizes before Hyper writes the assembled response.
-There is no physical write acknowledgment or host-action event. These tests
-do not establish an actual lighttpd host, canonical streamed/spooled transport,
-full C differential, faults/fuzz/mutation/load, reload or multicore acceptance.
-All remain required; retained reference code is not retired by this checkpoint.
+Twenty-three component tests and seventeen actual executable/SDK tests cover
+private spool/path/quota behavior, HTTP framing, real first-byte-before-EOS
+delivery, Off/Safe/Strict/native Reject, large replay/ProcessPartial, receipts,
+half-close/reset, timeout, signal cleanup and startup controls. Event tests
+check original identities, global chain links and one cleanup per transaction;
+they do not independently recompute the Common event hash. Qualification used
+libModSecurity 3.0.19. Complete lighttpd-host/version/protocol/configuration,
+C differential, fault/fuzz/mutation/load and multicore acceptance remain open.
+Retained reference code is not retired by this checkpoint.

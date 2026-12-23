@@ -5,7 +5,7 @@ use modsecurity_connector_native_engine::NativeOps;
 use modsecurity_core::{
     body_policy::BodyMode,
     decision::OwnedDecision,
-    error::{Error, ErrorCode},
+    error::Error,
     profile_registry,
     request::Request,
     runtime::connector_runtime::{Runtime, RuntimeConfig, RuntimeTransaction, TransactionSnapshot},
@@ -25,6 +25,25 @@ pub(super) struct Backend {
 }
 
 impl Backend {
+    pub(super) fn configuration(&self) -> &RuntimeConfig {
+        self.runtime.configuration()
+    }
+
+    pub(super) fn error_status(&self, error: &Error) -> u16 {
+        eprintln!(
+            "lighttpd_stock_sidecar: Runtime operation failed ({:?})",
+            error.code
+        );
+        let status = modsecurity_core::runtime::connector_runtime::error_http_status(
+            Some(self.configuration()),
+            error.code,
+        );
+        u16::try_from(status)
+            .ok()
+            .filter(|status| (100..=599).contains(status))
+            .unwrap_or(500)
+    }
+
     pub(super) fn load(selection: Selection) -> Result<Self, String> {
         let run_id = match std::env::var("MSCONNECTOR_LIGHTTPD_STOCK_RUN_ID") {
             Ok(value) if value.is_empty() => None,
@@ -105,6 +124,22 @@ pub(super) struct Session<'a> {
 }
 
 impl<'a> Session<'a> {
+    pub(super) fn cancel(&mut self, upstream: bool) {
+        if let Some(transaction) = self.transaction.as_mut() {
+            if transaction.snapshot().contract.error_class == ErrorClass::None {
+                let _ = transaction.cancel(upstream);
+            }
+        }
+    }
+
+    pub(super) fn timeout(&mut self) {
+        if let Some(transaction) = self.transaction.as_mut() {
+            if transaction.snapshot().contract.error_class == ErrorClass::None {
+                let _ = transaction.timeout();
+            }
+        }
+    }
+
     pub(super) fn transaction(&mut self) -> &mut RuntimeTransaction<'a, NativeOps> {
         self.transaction
             .as_mut()
@@ -138,19 +173,5 @@ impl Drop for Session<'_> {
                 }
             }
         }
-    }
-}
-
-pub(super) fn failure_status(error: &Error) -> hyper::StatusCode {
-    eprintln!(
-        "lighttpd_stock_sidecar: native Runtime operation failed ({:?})",
-        error.code
-    );
-    match error.code {
-        ErrorCode::HeaderTooLarge => hyper::StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE,
-        ErrorCode::BodyTooLarge | ErrorCode::EventTooLarge => {
-            hyper::StatusCode::SERVICE_UNAVAILABLE
-        }
-        _ => hyper::StatusCode::INTERNAL_SERVER_ERROR,
     }
 }

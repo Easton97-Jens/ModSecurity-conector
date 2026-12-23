@@ -20,9 +20,9 @@ Originalcheckout bleibt mit Benutzeränderungen auf rust. Isolierter Worktree:
 `codex/rust-migration-20261222`, Rewrite-Basis
 `27fc0e59ffa14042a0fc8eac0930459797af3252`.
 [Parent-Entwurfs-PR580](https://github.com/Easton97-Jens/ModSecurity-conector/pull/580)
-hat Ziel rust. Parent0e5b33b0 (gemeinsame Envoy-Runtime) hat grüne Exact-Head-
-Stable-/MSRV-CI test-rust51211861833. Das lokale stock-lighttpd-Inkrement unten
-benötigt eigene Abschlussprüfung und normale Lieferung/CI des aktuellen Heads.
+hat Ziel rust. Parent17a8ea62 (gepufferte stock-lighttpd-Runtime) hat grüne
+Exact-Head-Stable-/MSRV-CI test-rust51230171543. Der neue Streaming-Transport
+unten benötigt eigene Abschlussprüfung und normale Lieferung/aktuelle CI.
 Tatsächliche Git-/PR-Heads und privaten Lieferledger vor Fortsetzung abgleichen.
 
 Framework ist ein eigenes Repository unter modules/ModSecurity-test-Framework,
@@ -44,58 +44,69 @@ stagen. Spätere Einbindung ausschließlich über Update-submodules. MRTS bleibt
 uninitialisiert und schreibgeschützt. Zielbranch-Abgleich bleibt vor Integration
 nötig; Veröffentlichung erteilt keine Merge-Befugnis.
 
-## Stock-lighttpd-Stand mit gemeinsamer Runtime
+## Stock-lighttpd-Stand mit Streaming-Transport
 
-Der echte Rust-Sidecar verwendet jetzt Core Runtime/RuntimeTransaction,
-kanonisch lighttpd/lighttpd-stock und Integration stock-lighttpd-sidecar.
-Genau einen nicht leeren Eingang LIGHTTPD_STOCK_RUNTIME_CONFIG oder den
-erhaltenen LIGHTTPD_STOCK_RULES_FILE wählen. Legacy nutzt native Streaming-
-Body-APIs, phase4_mode=off und x-request-id; beide konfigurierten Body-Modi
-müssen streaming sein. Der HTTP-Transport sammelt weiterhin jeden Body bis 1 MiB
-und wertet P4 vor dem Senden der Antwort aus. Dies ist ein begrenzter Stand
-der Runtime-Übernahme; kanonisches Streaming/Spool, physische Schreibparität
-und die C-CLI bleiben erforderlich.
+Der echte Rust-Einstieg verbindet jetzt die bestehende gemeinsame Runtime mit
+kanonischer CLI, privatem Spool/Wiedergabe, begrenztem rohem HTTP/1.1-I/O,
+beobachteten Response-Schreibvorgängen und Receipts aus finalen Live-Snapshots.
+Der [Crate-Leitfaden](../modsecurity-connectors/lighttpd/README.de.md) beschreibt
+exakte Optionen, Standards und Grenzen. Die kanonische CLI verlangt verschiedene
+wörtliche `127.0.0.1`-Endpunkte; die bisherige Umgebungswahl ohne Argumente bleibt.
+Beide nativen Body-Modi müssen streaming sein.
 
-Konfigurierte Core-Header-/Event-Budgets und Transaktions-ID-Auswahl sind aktiv.
-Die konfigurierte 128-Byte-Core-ID-Regel ersetzt den 64-Byte-Prototypselektor.
-Die optionale Operator-Variable MSCONNECTOR_LIGHTTPD_STOCK_RUN_ID nutzt die
-vertrauenswürdige API mit 80 ASCII-alphanumerischen/._-Bytes und ist nicht per
-Request wählbar. Native Handles bleiben nicht-Send auf einem current-thread
-LocalSet/Rc-Besitzer, mit 16 lokalen I/O-Futures sowie 10 s Austausch-/20 s
-Verbindungsfrist. Dies sind keine CPU-Worker oder harte native Unterbrechung.
-Core besitzt P5/Finalisierung/Cleanup. Bekannte Protokoll-/Body-Limit-/Timeout-
-Ursachen bleiben bei Drop erhalten. SIGTERM stoppt die Zulassung und bricht
-laufende lokale Verbindungen als Connector-Fehler ab, ohne physische
-Disconnects zu erfinden. Native Sperren bleiben bei Logging-Fehler erhalten.
+Ein über Deskriptor gehaltenes privates 0700-Verzeichnis, exklusive
+Lebensdauersperre, entlinkte 0600-Request-Dateien, echte Vorallokation und
+Gesamt-/Freiplatzreservierungen kommen vor der nativen Übernahme. Nach
+akzeptierter P2 folgt vollständige Wiedergabe, auch bei ProcessPartial.
+Die frühere 1-MiB-Puffergrenze entfällt. Responses fließen in 2 KiB-Blöcken;
+positive Teilschreibvorgänge setzen Commitment. P4 nutzt echtes EOS.
+Gewöhnliche späte Regeln laufen unter Off/Safe weiter; Strict führt ein
+beobachtetes eigenes Shutdown aus. Natives Reject bleibt auch in Safe terminal.
+Erfolgreiches finales Chunk-Framing folgt akzeptierter P4. Ein später Stopp kann
+nach Ankunft aller Fixture-Nutzbytes erfolgen; er beweist weder zurückgehaltene
+Nutzdaten noch TCP-RST.
 
-Zwölf echte Programm-/SDK-Tests bestehen (583): P1-P4/Redirects, Legacy-Start,
-konfigurierte Identität/Header-Budget und Erholung, natives Reject gegenüber
-Host-Puffergrenzen, Chunked/Trailer/bodylose Antworten, fehlerhafte Upstream-
-Daten, Timeout, SIGTERM und Startup-Verweigerung. Ursprüngliche Event-
-Verknüpfungen werden global über Transaktionen mit je einem Cleanup geprüft;
-keine unabhängige Hash-Neuberechnung behauptet. Neue Testharnessfehler bei
-Readiness/globaler Kette bleiben in 580/581 protokolliert und sind behoben.
-582 verlangte irrtümlich die optionale 304-Länge; RFC 9110 erlaubt Weglassen,
-der erhaltene Hyper 1.13.1-Transport lässt sie weg. HEAD-Länge und bodylose
-204/304 werden geprüft; bytegetreue 304-Parität bleibt offen. Der Lock ändert
-nur Lighttpds direkte bereits ausgewählte zeroize 1.9.2- und reine Test-
-serde_json 1.0.157-Kanten; alle vorhandenen Pakete/Pins bleiben identisch.
+Core besitzt P1-P5/Finalisierung/ein Cleanup und erhält Frist-, Client-Cancel-,
+Upstream-Disconnect-, Protokoll- und native Limitursachen. Eigenes Shutdown
+erfindet keine Peer-Abbrüche. SIGTERM stoppt Aufnahme/bricht offene Austausche ab.
+16 lokale Futures/Backlog 64 bleiben auf einem LocalSet/Rc-Besitzer; synchrone
+native/Dateiaufrufe sind nicht hart unterbrechbar und belegen keine CPU-Worker.
+Optionale atomare 0600-Receipts ohne Überschreiben nutzen Standard-SHA-256,
+lassen Nutzdaten/opaque Handles weg und stammen nur aus finalen Live-Snapshots.
 
-Finales Stable make test-rust (588) besteht679 Engine-Tests, zwei Compile-Fail-
-Doctests,18 Mock-Tests, sechs finale Dienst-ELF-/Loaderprüfungen, All-Target-
-Build, fmt, warnungsfreie Docs/Clippy sowie beide ungültigen Backend-Kontrollen.
-Echtes Rust1.90 Framework make rust-test (589) besteht679 eindeutige Tests plus
-zwei Doctests, Receipt rust-test-rvfgou08, Rust-Quelle
-0f33a5933c7440fb0cf9d98cb9921cedf30964a59166636abe8b4dedf54b32dd.
-Strenges Paket-MSRV-Clippy (587), gepaarte Docs/Links (590) und aktuelle
-Change-Record-Prüfung (591) bestehen.585 beanstandete zuerst eine Allokation im
-neuen Testvergleich; sie wurde ohne Lint-Unterdrückung korrigiert. Normale
-reine Parent-Lieferung/CI des aktuellen Heads bleibt offen.
-Aktuell finalisiert die Runtime vor Hypers Ausgabe der gepufferten Antwort;
-normales Cleanup ist keine physische Antwortbestätigung. Echter lighttpd-Host,
-Streaming/Spool, Schreib-/späte Aktionsparität, volle Differential-/Fault-/Fuzz-/
-Mutations-/Lastprüfung, Reload und Mehrkernabnahme bleiben verbindlich.
-Die vollständige Migration bleibt unfertig.
+Der korrigierte gesperrte Graph 619 besteht 23 Komponententests; echte Programm-/
+SDK-Prüfung 627 besteht 17 Tests mit libModSecurity 3.0.19, einschließlich echter
+erster Client-Bytes vor Origin-EOS, Off/Safe/Strict/nativem Reject, vollständiger
+Wiedergabe >1 MiB, ProcessPartial, gleichzeitiger Quote/Erholung, Zwischenantworten/
+HEAD/204/304/Close/Chunked, kanonischer CLI/Receipts, Half-Close/Reset,
+Fristen/Signalen und Startverweigerung. Originale Ereignisidentität/globale
+Verknüpfungen/ein Cleanup werden geprüft; keine unabhängige Common-Hash-
+Neuberechnung wird behauptet. Physische Aktionen stehen im ursprünglichen
+Ereignistyp mit nicht leerem actual_action. Neue Harness-Erwartungen wurden an
+bestehende Runtime-Ereignis-/Cleanup-Namen angepasst, ohne Kontrollen abzuschwächen.
+
+Nur sieben geprüfte SHA-256-Abhängigkeitspakete kommen hinzu; alle bisherigen
+Paketpins bleiben exakt. Bestehendes http 1.6.0 ersetzt alte Hyper-Transportkanten;
+httparse/rustix/serde_json nutzen den gewählten Graph. Archiv-/Lizenz-/MSRV- und
+frische Advisory-Prüfungen bestehen; striktes echtes Rust 1.90-Clippy 629 besteht.
+Finales Stable make test-rust 633 besteht 707 Engine-Tests, zwei Compile-Fail-
+Doctests, 18 Mock-Tests, sechs finale Dienst-ELF-/Loaderprüfungen, All-Target-Build,
+Formatierung und Docs/Clippy mit Warnungen als Fehler plus beide ungültigen
+Backend-Kontrollen. Echtes Rust 1.90 Framework make rust-test 634 besteht 707
+eindeutige Tests plus zwei Doctests, Receipt rust-test-d406wl1s; Rust-Quelle
+24ad82224983309e5412bd1308a8b37f65c0b256e1e92b75a73606d6358ea32b,
+Lock eff4071b6847a54f924608b5196d1a0f4d705c74b750c7ccd0d16085c661ff6c.
+Striktes echtes MSRV-Clippy 636 besteht; frische vollständige Root-Advisory-
+Prüfung 635 meldet null bekannte Schwachstellen/Warnungen. Stables neue
+Argument-Slicing-Lint wurde ohne Unterdrückung behoben. Abgelaufene
+Spool-Fristen behalten Timeout als Ursache statt Ressourcen-/Connectorfehler.
+Normale Parent-Veröffentlichung/aktuelle CI stehen für diesen Transportquellstand
+noch aus. Veröffentlichtes 17a8ea62 und dessen erfolgreiches test-rust 51230171543
+qualifizieren nur den früheren gepufferten Stand.
+Vollständige lighttpd-Host-/Versions-/Protokoll-/
+Konfigurations-/C-Differenz-/Fehler-/Fuzz-/Mutations-/Lastabnahme, natives Plugin,
+Reload und Mehrkernabnahme bleiben Pflicht. Keine C-/Go-Referenz, Framework-
+Quelle/Gitlink/Revisionspins oder MRTS werden geändert. Gesamtmigration unfertig.
 
 ## Envoy-ext_proc-Stand mit gemeinsamer Runtime
 

@@ -37,7 +37,7 @@ These are interim profile states, not all-protocol or production certification.
 | Traefik native UDS | PARTIALLY_IMPLEMENTED | Rust MSE1 engine service compiles; Go middleware replacement and host qualification remain open. |
 | Traefik forwardAuth | PARTIALLY_IMPLEMENTED | Shared authorization/parser/transport pieces exist; full host middleware/response integration remains open. |
 | lighttpd patched | PARTIALLY_IMPLEMENTED | Mapping compiles; actual native plugin remains open. |
-| lighttpd stock | COMPILED | Rust sidecar service compiles; fresh complete host parity remains open. |
+| lighttpd stock | PARTIALLY_IMPLEMENTED | Shared Runtime/CLI, private request spool, progressive response/observed writes and receipts pass bounded executable/SDK checks; complete host parity remains open. |
 
 ## Implemented packages and next milestones
 

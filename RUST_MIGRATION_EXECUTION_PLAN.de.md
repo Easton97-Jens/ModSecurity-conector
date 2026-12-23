@@ -39,7 +39,7 @@ Dies sind Zwischenstände pro Profil ohne vollständige Protokoll-/Produktionsfr
 | Traefik native UDS | PARTIALLY_IMPLEMENTED | Rust-MSE1-Engine-Dienst kompiliert; Go-Middleware-Ersatz und Host-Qualifikation offen. |
 | Traefik forwardAuth | PARTIALLY_IMPLEMENTED | Gemeinsame Autorisierungs-/Parser-/Transport-Komponenten vorhanden; vollständige Host-Middleware-/Response-Integration offen. |
 | lighttpd patched | PARTIALLY_IMPLEMENTED | Mapping kompiliert; echtes natives Plugin offen. |
-| lighttpd stock | COMPILED | Rust-Sidecar-Dienst kompiliert; frische vollständige Host-Parität offen. |
+| lighttpd stock | PARTIALLY_IMPLEMENTED | Gemeinsame Runtime/CLI, privater Request-Spool, fortlaufende Response/beobachtete Schreibvorgänge und Receipts bestehen begrenzte Programm-/SDK-Prüfungen; volle Host-Parität offen. |
 
 ## Implementierte Pakete und nächste Meilensteine
 

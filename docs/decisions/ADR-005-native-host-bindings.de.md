@@ -46,7 +46,7 @@ Experimente ersetzen sie erst nach nachgewiesener Gleichwertigkeit.
 | Traefik native UDS | Rust-Ersatz der Go-Middleware plus externe native Engine | MSE1-CLI mit gemeinsamer Runtime/native Komponentenprüfungen bestehen; Go-Middleware nicht ersetzt |
 | Traefik forwardAuth | Rust-HTTP-Autorisierung mit erhaltener Response-Inspektion | E4/Host-Ersatz offen |
 | lighttpd patched | Natives Rust-Plugin gegen ausgewählten gepatchten Host | Mapping vorhanden; Plugin-Hooks offen |
-| lighttpd stock | Externer Rust-Sidecar für unveränderten Host | Gemeinsame Runtime/Konfiguration; 12 echte Programm-/SDK-Tests. Kanonisches Streaming/Spool/Schreibbestätigung und volle Host-Abnahme offen |
+| lighttpd stock | Externer Rust-Sidecar für unveränderten Host | Gemeinsame Runtime/CLI, privater Request-Spool, fortlaufende Response/beobachtete Schreibvorgänge und Receipts; 23 Komponenten-/17 echte Programm-SDK-Tests. Volle Host-/Differenz-/Fehler-/Last-/Mehrkernabnahme offen |
 
 Engine-Zugriffe bleiben hinter modsecurity-rs. Core bleibt sicheres Rust;
 notwendige Host-ABI-Operationen benötigen eine schmale geprüfte FFI-Grenze mit

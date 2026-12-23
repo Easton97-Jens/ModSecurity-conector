@@ -20,7 +20,7 @@ replace the composite service or establish production readiness.
 | `haproxy` | HAProxy HTX | Request and response head mapping. Native HTX callbacks pending. |
 | `haproxy` | HAProxy SPOE/SPOP | The `haproxy_spop_request` binary enforces P1 and P2 in a request-only host profile. The production response-companion path is pending. |
 | `lighttpd` | lighttpd patched | Native request head mapping. Patched module callbacks pending. |
-| `lighttpd` | lighttpd stock/sidecar | Shared Runtime/configuration with bounded buffered HTTP/1.1 P1–P4. Canonical streaming/spool and lighttpd host acceptance remain pending. |
+| `lighttpd` | lighttpd stock/sidecar | Shared Runtime/CLI, private request spool, progressive HTTP/1.1 responses, observed writes and receipts. Complete lighttpd host/differential/load/multicore acceptance remains pending. |
 | `nginx` | NGINX HTTP module | Native registration, hooks and filters implemented; bounded H1 evidence. Complete protocol/host parity remains open. |
 | `traefik` | Traefik native UDS | Shared Runtime MSE1 CLI and native component checks pass; existing Go middleware remains. Full Traefik host acceptance is pending. |
 | `traefik` | Traefik forwardAuth | Actual async controller/CLI, private MTP1/MRC1 and bounded Go interoperability pass. Full startup/host parity remains open. |
@@ -181,10 +181,12 @@ LIGHTTPD_STOCK_RUNTIME_CONFIG=/private/lighttpd/runtime.conf \
 Select exactly one nonempty `LIGHTTPD_STOCK_RUNTIME_CONFIG` or retained
 `LIGHTTPD_STOCK_RULES_FILE`. The actual Core Runtime owns native P1-P5,
 configuration, identity and cleanup. The sidecar accepts HTTP/1.1 on loopback
-and connects to one configured loopback origin. It still buffers each body
-up to 1 MiB and evaluates P4 before sending the response. HTTP upgrades and
-trailers are unsupported. Canonical streaming, private spool/replay, CLI,
-physical write acknowledgment and late-action parity remain required work.
+and connects to one configured loopback origin. A pinned private 0700 spool
+reserves request disk before inspection/replay; responses stream in 2 KiB blocks
+with observed write commitment and P4 at EOS. Off/Safe late rules continue;
+Strict/native Reject can stop framing after payload already arrived. CLI and
+optional final-snapshot receipts are supported. HTTP upgrades and trailers are
+unsupported. Complete host/differential/fault/load/multicore acceptance remains open.
 The [stock sidecar guide](lighttpd/README.md) describes settings, executable
 tests and precise acceptance boundaries. Earlier reverse-proxy sidecar tests
 are separate from the current native Apache/NGINX module evidence.

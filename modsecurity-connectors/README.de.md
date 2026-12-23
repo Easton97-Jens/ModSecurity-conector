@@ -20,7 +20,7 @@ weder den Composite-Dienst noch einen Nachweis der Produktionsreife.
 | `haproxy` | HAProxy HTX | Request- und Response-Head-Abbildung. Native HTX-Callbacks offen. |
 | `haproxy` | HAProxy SPOE/SPOP | Das Binary `haproxy_spop_request` setzt P1 und P2 im reinen Request-Profil durch. Der Response-Companion des Produktionsprofils bleibt offen. |
 | `lighttpd` | lighttpd gepatcht | Abbildung des nativen Request-Heads. Callbacks des gepatchten Moduls offen. |
-| `lighttpd` | lighttpd stock/Sidecar | Gemeinsame Runtime/Konfiguration mit begrenzt gepuffertem HTTP/1.1 P1–P4. Kanonisches Streaming/Spool und lighttpd-Host-Abnahme bleiben offen. |
+| `lighttpd` | lighttpd stock/Sidecar | Gemeinsame Runtime/CLI, privater Request-Spool, fortlaufende HTTP/1.1-Responses, beobachtete Schreibvorgänge und Receipts. Volle lighttpd-Host-/Differenz-/Last-/Mehrkernabnahme offen. |
 | `nginx` | NGINX-HTTP-Modul | Native Registrierung, Hooks und Filter implementiert; begrenzte H1-Nachweise. Vollständige Protokoll-/Hostparität bleibt offen. |
 | `traefik` | Traefik native UDS | MSE1-CLI mit gemeinsamer Runtime und native Komponentenprüfungen bestehen; Go-Middleware bleibt erhalten. Volle Traefik-Host-Abnahme ist offen. |
 | `traefik` | Traefik forwardAuth | Echter asynchroner Controller/CLI, privates MTP1/MRC1 und begrenzte Go-Interoperabilität bestehen. Volle Startup-/Hostparität bleibt offen. |
@@ -188,11 +188,14 @@ LIGHTTPD_STOCK_RUNTIME_CONFIG=/private/lighttpd/runtime.conf \
 Genau einen nicht leeren Eingang `LIGHTTPD_STOCK_RUNTIME_CONFIG` oder den
 erhaltenen `LIGHTTPD_STOCK_RULES_FILE` wählen. Die echte Core-Runtime besitzt
 native P1-P5, Konfiguration, Identität und Cleanup. Der Sidecar nimmt HTTP/1.1
-auf Loopback an und verbindet sich mit einem festen Loopback-Origin. Er puffert
-weiterhin jeden Body bis 1 MiB und wertet P4 vor dem Senden der Antwort aus.
-HTTP-Upgrades und Trailer werden nicht unterstützt. Kanonisches Streaming,
-privater Spool/Replay, CLI, physische Schreibbestätigung und späte Aktionen
-bleiben erforderliche Paritätsarbeit. Die [Stock-Sidecar-Anleitung](lighttpd/README.de.md)
+auf Loopback an und verbindet sich mit einem festen Loopback-Origin. Ein
+festgehaltener privater 0700-Spool reserviert Request-Dateiplatz vor Prüfung/
+Wiedergabe; Responses fließen in 2 KiB-Blöcken mit beobachtetem Schreib-Commitment
+und P4 am EOS. Späte Off-/Safe-Regeln laufen weiter; Strict/natives Reject
+können Framing nach bereits angekommenen Nutzdaten stoppen. CLI und optionale
+Receipts aus finalen Snapshots sind vorhanden. HTTP-Upgrades und Trailer werden
+nicht unterstützt. Volle Host-/Differenz-/Fehler-/Last-/Mehrkernabnahme bleibt offen.
+Die [Stock-Sidecar-Anleitung](lighttpd/README.de.md)
 beschreibt Einstellungen, Programmtests und genaue Abnahmegrenzen. Frühere
 Sidecar-Reverse-Proxy-Tests sind von heutigen nativen Apache-/NGINX-Modulnachweisen getrennt.
 
