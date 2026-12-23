@@ -322,7 +322,7 @@ static void registry_keeps_owners_apart(void) {
     /* A stranger learns no state and cannot expire the entry. */
     assert(msconnector_transaction_correlation_claim_response(&registry, "stream-1",
         "haproxy", "h3", 30U, &current) ==
-        MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH);
+        MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING);
 
     /* The host reuses the ID after the first entry expired. */
     assert(msconnector_transaction_correlation_register_request(&registry, &reused,

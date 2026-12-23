@@ -439,14 +439,14 @@ static char *join_path(const char *dir, const char *name) {
 
 /* Keep bounded Rule-ID decoding separate from intervention ownership and
  * enforcement. Missing or malformed IDs must leave the existing ID intact. */
-static void capture_log_rule_id(haproxy_modsecurity_decision *decision,
-        const char *log) {
+static void capture_log_rule_id(const Transaction *transaction,
+        haproxy_modsecurity_decision *decision, const char *log) {
     char common_rule_id[64] = {0};
     char *end = 0;
     long parsed;
 
-    if (msconnector_rule_id_extract_from_message(log, common_rule_id,
-            sizeof(common_rule_id)) <= 0) {
+    if (msconnector_rule_id_extract_for_transaction(transaction, log,
+            common_rule_id, sizeof(common_rule_id)) <= 0) {
         return;
     }
     parsed = strtol(common_rule_id, &end, 10);
@@ -482,6 +482,7 @@ static int capture_intervention_action(
 }
 
 static int capture_intervention_details(
+        const Transaction *transaction,
         const ModSecurityIntervention *intervention,
         int phase, haproxy_modsecurity_decision *decision,
         int response_append_active, int response_body_eos) {
@@ -502,9 +503,9 @@ static int capture_intervention_details(
         common_phase, &common_intervention);
     /* Preserve native NULL versus an invalid empty redirect pointer. */
     common_intervention.redirect_url = intervention->url;
-    capture_log_rule_id(decision, intervention->log);
-    if (msconnector_rule_id_extract_from_message(intervention->log,
-            rule_id, sizeof(rule_id)) < 0 && phase == 4 &&
+    capture_log_rule_id(transaction, decision, intervention->log);
+    if (msconnector_rule_id_extract_for_transaction(transaction,
+            intervention->log, rule_id, sizeof(rule_id)) < 0 && phase == 4 &&
         response_append_active && intervention->disruptive) {
         native_error_decision(decision, "malformed response append metadata");
         return 1;
@@ -560,14 +561,14 @@ static int capture_intervention(
         return 1;
     }
     if (native_result == 1 &&
-        capture_intervention_details(&intervention, phase, decision,
-            response_append_active, response_body_eos) != 0) {
+        capture_intervention_details(transaction, &intervention, phase,
+            decision, response_append_active, response_body_eos) != 0) {
         msc_intervention_cleanup(&intervention);
         return 1;
     }
     /* The structured logged-ID list is not causal metadata: it may contain
-     * earlier non-disruptive matches and omit nolog rules. Never overwrite
-     * the intervention record with an arbitrary list element. */
+     * earlier non-disruptive matches and omit nolog rules. The Common helper
+     * takes its newest entry only for an ambiguous record that names it. */
     msc_intervention_cleanup(&intervention);
     return 0;
 }

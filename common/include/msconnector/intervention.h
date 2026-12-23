@@ -15,9 +15,6 @@ extern "C" {
 #define MSCONNECTOR_REQUEST_BODY_LIMIT_REJECTION_LOG \
     "Request body limit is marked to reject the request"
 
-#define MSCONNECTOR_RESPONSE_BODY_LIMIT_REJECTION_LOG \
-    "Response body limit is marked to reject the request"
-
 typedef struct msconnector_intervention {
     int disruptive;
     int status;
@@ -38,12 +35,12 @@ int msconnector_intervention_is_disruptive(const msconnector_intervention *inter
  * into a host redirect. */
 int msconnector_intervention_has_redirect_url(const char *redirect_url);
 
-/* Status for a redirect with a target. 300, 304, 305 and 306 do not make a
- * client follow Location, so they become 302 like any status outside 3xx. */
+/* Status for a redirect with a target. A client follows Location only for
+ * 301, 302, 303, 307 and 308, so every other status becomes 302. */
 static inline int msconnector_intervention_redirect_status(int status)
 {
-    const int follows_location = status >= 301 && status <= 399 &&
-        !(status >= 304 && status <= 306);
+    const int follows_location = (status >= 301 && status <= 303) ||
+        status == 307 || status == 308;
 
     return follows_location ? status : 302;
 }

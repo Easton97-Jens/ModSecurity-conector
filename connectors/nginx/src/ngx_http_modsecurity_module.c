@@ -656,7 +656,8 @@ ngx_http_modsecurity_extract_intervention_rule_id(ngx_http_modsecurity_ctx_t *ct
     const ModSecurityIntervention *intervention)
 {
     if (intervention->log != NULL) {
-        (void)msconnector_rule_id_extract_from_message(intervention->log,
+        (void)msconnector_rule_id_extract_for_transaction(
+            ctx->modsec_transaction, intervention->log,
             ctx->last_intervention_rule_id,
             sizeof(ctx->last_intervention_rule_id));
     }

@@ -38,11 +38,13 @@ static void decisions_match_their_status(void) {
 
     assert(msconnector_intervention_redirect_status(301) == 301);
     assert(msconnector_intervention_redirect_status(308) == 308);
-    assert(msconnector_intervention_redirect_status(399) == 399);
-    for (int status = 304; status <= 306; ++status) {
-        assert(msconnector_intervention_redirect_status(status) == 302);
+    for (int status = 299; status <= 400; ++status) {
+        const int kept = (status >= 301 && status <= 303) || status == 307 ||
+            status == 308;
+
+        assert(msconnector_intervention_redirect_status(status) ==
+            (kept ? status : 302));
     }
-    assert(msconnector_intervention_redirect_status(300) == 302);
 
     msconnector_decision_set_redirect(&decision, 307, "/login", "900", "rule");
     assert(msconnector_decision_is_redirect(&decision) && decision.http_status == 307);
@@ -220,12 +222,16 @@ static void json_text_is_bounded(void) {
 
     (void)msconnector_json_escape("a\x7f\xe2\x80\xa8\xe2\x80\xa9", out, sizeof(out));
     assert(strcmp(out, "a\\u007f\\u2028\\u2029") == 0);
+    /* The byte 0xe4 is no character. It must not read like a valid U+00E4. */
+    (void)msconnector_json_escape("\xe4|\xc3\xa4|\xc2\x9b", out, sizeof(out));
+    assert(strcmp(out, "\\\\xe4|\xc3\xa4|\xc2\x9b") == 0);
     assert(msconnector_json_escaped_prefix_n("ab\"c", 4U, 3U) == 2U);
     assert(msconnector_json_escaped_prefix_n("ab\"c", 4U, 4U) == 3U);
     /* A valid character is kept or dropped as a whole. */
     assert(msconnector_json_escaped_prefix_n("ab\xe2\x82\xac", 5U, 4U) == 2U);
     assert(msconnector_json_escaped_prefix_n("ab\xe2\x82\xac", 5U, 5U) == 5U);
-    assert(msconnector_json_escaped_prefix_n("ab\xe4", 3U, 7U) == 2U);
+    assert(msconnector_json_escaped_prefix_n("ab\xe4", 3U, 6U) == 2U);
+    assert(msconnector_json_escaped_prefix_n("ab\xe4", 3U, 7U) == 3U);
 }
 
 static void event_with_uri(msconnector_event *event, const char *uri) {

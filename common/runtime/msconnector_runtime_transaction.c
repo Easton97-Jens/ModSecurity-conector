@@ -489,9 +489,7 @@ int msconnector_runtime_transaction_append_request_body_chunk(
             "request body append is outside P2");
     }
     if (transaction->request_body.bytes_seen > SIZE_MAX ||
-        transaction->request_body.bytes_inspected > SIZE_MAX ||
-        size > SIZE_MAX - transaction->request_body.bytes_seen ||
-        size > SIZE_MAX - transaction->request_body.bytes_inspected) {
+        size > SIZE_MAX - transaction->request_body.bytes_seen) {
         if (msconnector_transaction_contract_fail(&transaction->contract,
                 MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR, transaction_now_ms()) ==
             MSCONNECTOR_TRANSACTION_TRANSITION_OK) {
