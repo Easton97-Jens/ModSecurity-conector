@@ -2,14 +2,15 @@ CC ?= cc
 CXX ?= c++
 BUILD_ROOT ?= /src/ModSecurity-conector-build
 REPO_ROOT ?= ../..
+FRAMEWORK_ROOT ?= $(REPO_ROOT)/modules/ModSecurity-test-Framework
 # The Framework checks accept absolute roots only.
-FRAMEWORK_ROOT ?= $(abspath $(REPO_ROOT)/modules/ModSecurity-test-Framework)
+override FRAMEWORK_ROOT := $(abspath $(FRAMEWORK_ROOT))
 
 # Explicit environment for pinned Framework test entrypoints.
 PYTHON ?= python3
 CONNECTOR_ROOT := $(abspath $(CURDIR)/../..)
 CONNECTOR_REVISION := $(shell git -C "$(CONNECTOR_ROOT)" rev-parse HEAD)
-TEST_ROOT := $(abspath $(FRAMEWORK_ROOT))
+TEST_ROOT := $(FRAMEWORK_ROOT)
 CONNECTOR_TEST_PROFILE ?= h1
 CONNECTOR_TEST_OUTPUT_ROOT ?= $(if $(RUNNER_TEMP),$(RUNNER_TEMP),$(TMP_ROOT))
 export CONNECTOR_ROOT CONNECTOR_REVISION FRAMEWORK_ROOT TEST_ROOT CONNECTOR_TEST_PROFILE CONNECTOR_TEST_OUTPUT_ROOT
