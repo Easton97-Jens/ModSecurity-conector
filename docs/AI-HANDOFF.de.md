@@ -4,18 +4,20 @@
 
 ## Stand und Ziel
 
-Stand **2026-12-23 UTC** (Claude Code). Ziel: `master` behält nur die vier
+Stand **2026-12-24 UTC** (Claude Code). Ziel: `master` behält nur die vier
 nativen C/C++-Connectoren Apache, NGINX, HAProxy (HTX) und lighttpd mit
-`common/`, und die Befunde der C-Prüfung sind korrigiert. Der erste Schritt
-enthält nur Korrekturen. Löschungen folgen in eigenen Pull Requests.
+`common/`, und die Befunde der C-Prüfung sind korrigiert. Die Korrekturen sind
+gemergt. Die Löschungen folgen in eigenen Pull Requests.
 
-- Parent-Branch: `claude/master-c-findings-20261223`, Basis
-  `87d2ba3212f7c21bb7d7ab8c0c213da9d33dc2ef`.
-- Framework-Branch: `claude/connector-c-findings-20261223`, Basis
-  `c8a56db5ead33bf7e00fdef61e46c768286ab8b9`.
+- Gemergt am 24.12.2026: Parent #595 (`d702b3fc`) und Framework #314
+  (`90556406`).
+- Offen: Framework #316 und Parent #602, beide auf dem Branch
+  `claude/remove-retired-paths-20261224`.
+- Archiv: Der Branch `master_archiv_20261224` enthält in beiden Repositorys
+  jede entfernte Datei.
 
-Beide werden als Draft-PR geliefert. Vor dem Weiterarbeiten deren aktuellen
-Head sowie CI- und Sonar-Status zurücklesen. Ein Merge ist nicht freigegeben.
+Vor dem Weiterarbeiten aktuellen Head sowie CI- und Sonar-Status zurücklesen.
+Ein Merge von #316 oder #602 ist nicht freigegeben.
 
 ## Relevante Komponenten und umgesetzte Arbeit
 
@@ -32,14 +34,16 @@ Head sowie CI- und Sonar-Status zurücklesen. Ein Merge ist nicht freigegeben.
   Phase 4.
 
 Fakten, Befehle und Laufzeitergebnisse stehen in
-[CR-20261222-common-c-findings](../reports/audits/change-records/CR-20261222-common-c-findings.de.md).
+[CR-20261222-common-c-findings](../reports/audits/change-records/CR-20261222-common-c-findings.de.md)
+und für die Löschungen in
+[CR-20261224-remove-retired-paths](../reports/audits/change-records/CR-20261224-remove-retired-paths.de.md).
 
 ## Für den PR ausgewählte Änderungen
 
-Common, die vier Connectoren, `examples/haproxy/`, die
-Apache-Compiler-Anleitung, das Change-Record-Paar und dieses Handoff-Paar.
-Keine Änderung an Gitlink, Workflows oder MRTS. Der Framework-PR enthält nur
-Testreparaturen.
+Parent #602 entfernt eingestellte Dateien zu Envoy, Traefik und SPOE, 15
+ungenutzte Common-Module, den Job `connector-parser-fuzz` und alte Change
+Records. Framework #316 entfernt die Tests und Werkzeuge für diese Produkte.
+Keine Änderung an Gitlink oder MRTS.
 
 ## Entscheidungen, verworfene Ansätze und offene Arbeit
 
@@ -50,9 +54,12 @@ Testreparaturen.
   zurückhalten können.
 - Die Branches `ModSecurity-conectoren`, `master2`, `rust` und
   `codex/rust-migration-20261222` nicht ändern.
-- Offen: Die Liste „behalten / entfernen / unklar“ braucht vor jeder Löschung
-  eine Freigabe. Vor der ersten Löschung in beiden Repositorys einen neuen
-  Archiv-Branch aus `master` anlegen; `master_archiv` ist veraltet.
+- `response_companion_transport.c` bleibt, weil der HAProxy-Filter
+  `response-companion-socket` weiterhin anbietet. Offen: den Companion-Weg ganz
+  entfernen oder seine Tests reparieren.
+- Offen: Dateien, über die der Eigentümer noch nicht entschieden hat, zum
+  Beispiel `connectors/_template`, die Go-Werkzeugdateien und
+  `.gitleaksignore`. Nicht ohne Freigabe löschen.
 - Offen: Die bekannten Einschränkungen der Hosts stehen im Change Record.
 
 ## Ausgeführte Prüfungen und Grenzen
@@ -77,9 +84,9 @@ Framework im `PYTHONPATH` und `rtk bypass git diff --check`.
 
 ## Nächste Schritte
 
-1. Beide Draft-PRs zurücklesen: Head, CI, Reviews und Sonar Quality Gate. Nur
-   aufgabeneigene Befunde mit Folge-Commits beheben.
-2. Nach Freigabe den Framework-PR mergen und den Pin über den Workflow
-   `Update submodules` aktualisieren.
-3. Nach Freigabe der Liste die Archiv-Branches anlegen und die Löschungen als
-   eigene Draft-PRs vorbereiten.
+1. Nach Freigabe Framework #316 mergen.
+2. Den Pin über den Workflow `Update submodules` aktualisieren. Bis dahin
+   schlägt die CI von Parent #602 fehl, weil das gepinnte Framework die
+   entfernten Dateien noch aufführt.
+3. `master` in den Branch von Parent #602 übernehmen, CI und Sonar prüfen und
+   nach Freigabe mergen.

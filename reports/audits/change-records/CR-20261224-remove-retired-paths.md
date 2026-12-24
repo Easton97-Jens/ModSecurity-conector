@@ -37,10 +37,13 @@ The object files of the four host builds were used to compute which Common sourc
 
 `common/runtime/response_companion_transport.c` stays. The HAProxy HTX filter still offers `response-companion-socket`, and this file is the only counterpart of its client.
 
+Pull request 595 was merged while this one was open. It corrected `adapter.h` and `adapter_contract.c`, which this change removes. The removal stays, because nothing else uses them. The new tests `common_contract_test` and `transaction_lifetime_test` stay in `run-unit-tests.sh`.
+
 ## Changed files
 
 - `common/`, `connectors/haproxy/`, `docs/`, `.codex/` and `.github/workflows/fuzz-common.yml` as listed above
 - `reports/audits/change-records/README.md` with its German companion
+- `docs/AI-HANDOFF.md` with its German companion
 - This Change Record pair
 
 ## Commands executed
@@ -55,6 +58,9 @@ The object files of the four host builds were used to compute which Common sourc
 | All 412 remaining connector test modules of the Framework | no new failing test compared with `87d2ba32`. 160 modules do not pass, and they did not pass before either |
 | `.codex` structure and inheritance checks with 22 tests | exit 0 |
 | `make runtime-smoke-<host>` in the CI directory layout, one run per host | Apache 2 of 2, lighttpd 2 of 2 and HAProxy 10 of 10 cases pass. NGINX passes 1 of 2, with the same case and reason failing on `87d2ba32`. NGINX therefore ends with exit 2. HAProxy and lighttpd end with exit 2 at the evidence validation. Both also happen without this change |
+| After the merge with `master` (595): Common unit tests, plain and with sanitizers | exit 0, 4 tests in both modes |
+| After the merge: build of all four hosts and live HTTP/1.1 requests (Apache 84, NGINX 72, HAProxy 43, lighttpd 67 checks) | all build without a compiler warning; result lists equal to pull request 595 alone. Four lighttpd checks with malformed chunks fail on both |
+| After the merge: 46 parts of `make lint` and all 413 connector test modules, with the merged Framework branch | exit 0 for all 46 parts; no new failing test. 258 modules pass, 155 do not, and those 155 did not pass before either. Three more modules in sub-packages, which the earlier runs missed, fail only tests that also fail on `master` |
 
 ## Security impact
 

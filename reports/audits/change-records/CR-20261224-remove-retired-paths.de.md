@@ -37,10 +37,13 @@ Aus den Objektdateien der vier Host-Builds wurde berechnet, welche Common-Quelle
 
 `common/runtime/response_companion_transport.c` bleibt. Der HAProxy-HTX-Filter bietet weiterhin `response-companion-socket` an, und diese Datei ist die einzige Gegenstelle seines Clients.
 
+Pull Request 595 wurde gemergt, während dieser offen war. Er korrigierte `adapter.h` und `adapter_contract.c`, die diese Änderung entfernt. Die Löschung bleibt, weil nichts anderes sie nutzt. Die neuen Tests `common_contract_test` und `transaction_lifetime_test` bleiben in `run-unit-tests.sh`.
+
 ## Geänderte Dateien
 
 - `common/`, `connectors/haproxy/`, `docs/`, `.codex/` und `.github/workflows/fuzz-common.yml` wie oben aufgeführt
 - `reports/audits/change-records/README.de.md` mit der englischen Fassung
+- `docs/AI-HANDOFF.de.md` mit der englischen Fassung
 - Dieses Change-Record-Paar
 
 ## Ausgeführte Befehle
@@ -55,6 +58,9 @@ Aus den Objektdateien der vier Host-Builds wurde berechnet, welche Common-Quelle
 | Alle 412 verbliebenen Connector-Testmodule des Frameworks | kein neuer fehlschlagender Test gegenüber `87d2ba32`. 160 Module bestehen nicht, sie bestanden auch vorher nicht |
 | `.codex`-Struktur- und Vererbungsprüfung mit 22 Tests | exit 0 |
 | `make runtime-smoke-<host>` im Verzeichnisaufbau der CI, ein Lauf je Host | Apache 2 von 2, lighttpd 2 von 2 und HAProxy 10 von 10 Fällen bestehen. NGINX besteht 1 von 2, auf `87d2ba32` schlägt derselbe Fall aus demselben Grund fehl. NGINX endet deshalb mit exit 2. HAProxy und lighttpd enden mit exit 2 bei der Evidence-Prüfung. Beides geschieht auch ohne diese Änderung |
+| Nach dem Merge mit `master` (595): Common-Unit-Tests, normal und mit Sanitizern | exit 0, 4 Tests in beiden Modi |
+| Nach dem Merge: Build aller vier Hosts und echte HTTP/1.1-Anfragen (Apache 84, NGINX 72, HAProxy 43, lighttpd 67 Prüfungen) | alle bauen ohne Compilerwarnung; Ergebnislisten gleich wie bei Pull Request 595 allein. Vier lighttpd-Prüfungen mit fehlerhaften Chunks schlagen auf beiden fehl |
+| Nach dem Merge: 46 Teile von `make lint` und alle 413 Connector-Testmodule, mit dem zusammengeführten Framework-Branch | exit 0 für alle 46 Teile; kein neuer fehlschlagender Test. 258 Module bestehen, 155 nicht, und diese 155 bestanden auch vorher nicht. Drei weitere Module in Unterpaketen, die in den früheren Läufen fehlten, zeigen nur Fehlschläge, die es auch auf `master` gibt |
 
 ## Security-Auswirkung
 

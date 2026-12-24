@@ -4,18 +4,20 @@
 
 ## Snapshot and goal
 
-Snapshot **2026-12-23 UTC** (Claude Code). Goal: `master` keeps only the four
+Snapshot **2026-12-24 UTC** (Claude Code). Goal: `master` keeps only the four
 native C/C++ connectors Apache, NGINX, HAProxy (HTX) and lighttpd with
-`common/`, and the findings of the C review are corrected. The first step
-contains corrections only. Removals follow in separate pull requests.
+`common/`, and the findings of the C review are corrected. The corrections are
+merged. The removals follow in separate pull requests.
 
-- Parent branch: `claude/master-c-findings-20261223`, base
-  `87d2ba3212f7c21bb7d7ab8c0c213da9d33dc2ef`.
-- Framework branch: `claude/connector-c-findings-20261223`, base
-  `c8a56db5ead33bf7e00fdef61e46c768286ab8b9`.
+- Merged on 2026-12-24: Parent #595 (`d702b3fc`) and Framework #314
+  (`90556406`).
+- Open: Framework #316 and Parent #602, both on the branch
+  `claude/remove-retired-paths-20261224`.
+- Archive: the branch `master_archiv_20261224` in both repositories keeps
+  every removed file.
 
-Both are delivered as Draft PRs. Read back their current head, CI and Sonar
-state before continuing. No merge is authorized.
+Read back the current head, CI and Sonar state before continuing. Merging
+#316 or #602 is not authorized.
 
 ## Relevant components and completed work
 
@@ -30,13 +32,15 @@ state before continuing. No merge is authorized.
 - Each connector README describes the visible result of a Phase 4 match.
 
 Facts, commands and runtime results are in
-[CR-20261222-common-c-findings](../reports/audits/change-records/CR-20261222-common-c-findings.md).
+[CR-20261222-common-c-findings](../reports/audits/change-records/CR-20261222-common-c-findings.md)
+and, for the removals, in
+[CR-20261224-remove-retired-paths](../reports/audits/change-records/CR-20261224-remove-retired-paths.md).
 
 ## Changes selected for the PR
 
-Common, the four connectors, `examples/haproxy/`, the Apache compiler guide,
-the Change Record pair and this handoff pair. No gitlink, workflow or MRTS
-change. The Framework PR contains test repairs only.
+Parent #602 removes retired Envoy, Traefik and SPOE files, 15 unused Common
+modules, the job `connector-parser-fuzz` and old Change Records. Framework #316
+removes the tests and tools for these products. No gitlink or MRTS change.
 
 ## Decisions, rejected approaches and open work
 
@@ -46,9 +50,12 @@ change. The Framework PR contains test repairs only.
   differ in how long they can hold a response.
 - Do not change the branches `ModSecurity-conectoren`, `master2`, `rust` and
   `codex/rust-migration-20261222`.
-- Open: the list of files to keep, to remove or to clarify needs approval
-  before any deletion. Create a new archive branch from `master` in both
-  repositories before the first deletion; `master_archiv` is outdated.
+- `response_companion_transport.c` stays, because the HAProxy filter still
+  offers `response-companion-socket`. Open: remove the complete companion path
+  or repair its tests.
+- Open: files that the owner has not decided on, for example
+  `connectors/_template`, the Go tool files and `.gitleaksignore`. Do not
+  delete them without approval.
 - Open: known limitations of the hosts are listed in the Change Record.
 
 ## Executed checks and limitations
@@ -73,9 +80,9 @@ Framework in `PYTHONPATH`, and `rtk bypass git diff --check`.
 
 ## Next steps
 
-1. Read back both Draft PRs: head, CI, reviews and Sonar Quality Gate.
-   Remediate only task-owned findings with follow-up commits.
-2. After approval, merge the Framework PR and update the pin through the
-   `Update submodules` workflow.
-3. After approval of the list, create the archive branches and prepare the
-   removals as separate Draft PRs.
+1. After approval, merge Framework #316.
+2. Update the pin through the `Update submodules` workflow. Until then the CI
+   of Parent #602 fails, because the pinned Framework still lists the removed
+   files.
+3. Bring `master` into the branch of Parent #602, check CI and Sonar, and merge
+   it after approval.
