@@ -1294,11 +1294,17 @@ func (state *requestMetadataState) addHeader(header Header) error {
 	if err != nil {
 		return err
 	}
+	pseudo := strings.HasPrefix(name, ":")
+	if !pseudo && name != "host" {
+		// Only the request line and the host become metadata. The configured
+		// header limits already bound every other value.
+		return state.addOrdinaryHeader(name, string(header.Value))
+	}
 	value, err := boundedMetadataText(header.Value, name)
 	if err != nil {
 		return err
 	}
-	if strings.HasPrefix(name, ":") {
+	if pseudo {
 		return state.addPseudoHeader(name, value)
 	}
 	return state.addOrdinaryHeader(name, value)
@@ -1493,8 +1499,12 @@ func envoyEndpointAddress(value string) string {
 	return value
 }
 
+// maximumMetadataBytes equals the request-line size that the other hosts accept
+// by default, so a long but valid target reaches the rules on every route.
+const maximumMetadataBytes = 8192
+
 func boundedMetadataText(value []byte, field string) (string, error) {
-	if len(value) > 4096 {
+	if len(value) > maximumMetadataBytes {
 		return "", fmt.Errorf("%s exceeds metadata limit", field)
 	}
 	text := string(value)
