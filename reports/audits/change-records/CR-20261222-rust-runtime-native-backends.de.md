@@ -1422,3 +1422,45 @@ Der Framework-Change-Record erfasst getrennte Native-Worker-Regression und
 aufbewahrte Nicht-PASS. Dieser Parent-Schritt ändert nur bestehende EN/DE-ADRs,
 Übergabe und dieses CR-Paar. Weder C-Fund, Gitlink-/Revisionspin, MRTS noch
 Referenzablösung oder vollständige Profilabnahme werden damit veröffentlicht;0/10 bleiben.
+
+### Aktuelle Stock-NGINX-Native-Matrix, 2026-12-24
+
+Frische offizielle Download-/Releasemetadaten nennen Mainline 1.31.11 und Stable
+1.30.9, beide am 9. Dezember veröffentlicht. Getrennte Stock-Host-Builds1515/1516
+stimmen in offizieller Assetgröße/SHA256 überein und erhalten alle519/504
+ursprünglichen Quelldateien unverändert. Nur generierte Makefiles ergänzen diese
+Dateien; Builds nutzen externe Verzeichnisse, acht erkannte CPUs, Compat-/SSL-/
+H2-/Threadflags und weder Installation noch Host-Patch. Gepaarte Modul-/Versions-
+Dokumentation nennt exakte Archividentitäten. Alle bestehenden Versionstupel,
+Vendored-Fallbacks und geschützten Pins bleiben erhalten.
+
+Vier frische Compiler-/ABI-Targets bestehen striktes Clippy1517/1518/1520/1522
+und je drei vorhandene Modultest-Definitionen1519/1521/1523/1524:12 Ausführungen,
+null ignoriert. Tatsächliche Compilerbelege1525/1526 und ELF-Producer jedes
+geladenen Moduls passen zu Rust 1.90.0/Stable 1.100.1. Parent-Rustbc36454f,
+alle209 Rust-/Cargo-Dateien, Cargo.lock/160 gewählte Pakete und Framework-
+Runtimeb9e1cd70 bleiben unverändert. Frühere vollständige805-Test-Workspaces
+behalten eigene Quell-/Artefaktbindungen; dieser Schritt ändert nur Dokumentation.
+
+Echte aktuelle Host-Lanes1527–1530 am exakten veröffentlichten Paar6272f71b/
+81c5dce5 bestehen je27 HTTP/26 native Transaktionen/123 Originalereignisse.
+Unabhängiges1531 PASS ergibt108 HTTP/104 native Transaktionen/492 Ereignisse
+und16 beobachtete anfängliche/neu geladene Nicht-Root-Worker, alle in vertrauens-
+würdigen ursprünglichen Transaktions-IDs vertreten. Prüfungen erhalten echte
+Modul-/SDK3.0.19-Mappings, ABI-/Header-/Konfigurations-/Regelhashes, frischen
+Root-Master-/UID-GID65534-Lese-/Schreib-/Verweigerungs-Preflight im Startkontext,
+P1/P2/P3/P4/Default/Off/Safe/Strict, Keepalive, geteilten dateibasierten Body,
+internen Redirect,12 parallele Requests, Worker-Ersatz und vollständiges normales
+Cleanup. Alle vier nativen Module und beide Stock-Host-/Quell-/Buildbäume bleiben
+unveränderliche Belege.
+
+Client-Body-Bytes werden vom eingefrorenen Runner live verglichen. Ursprüngliche
+Belege behalten Längen/Status/Verkürzung statt Rohbodies/Body-Hashes; unabhängige
+Prüfung kontrolliert gespeicherte Beobachtungen und kann Client-Rohbytes nicht
+erneut lesen. Strict-Client-Verkürzung ist beobachtet, sein eigener Transport-
+Abort-/Resetevent bleibt unbeobachtet. SSL-/H2-Buildflags belegen kein H2/H3.
+Vollständige C-Parität, Konfigurations-/Protokoll-/Versions-/Fehler-/Fuzz-/Mutations-/
+Langzeitlast-/Ressourcen-/Profilabnahme bleiben Pflicht; keine Referenz wird
+abgelöst. Alle früheren Fehler/Blocker bleiben erhalten. Neue Dokumentations-
+Head-CI/Veröffentlichung wird vom exakten historischen Runtime-Paar getrennt
+verfolgt; vollständige Abnahme0/10.

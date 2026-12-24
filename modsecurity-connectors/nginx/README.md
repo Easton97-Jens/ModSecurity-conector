@@ -12,7 +12,8 @@ retained C connector remains the differential reference.
 
 The workspace selects `ngx` 0.5.1 and pins `nginx-sys` to the official ngx-rust
 commit `1070e741708843c0b1c8fa740df7abf4e0c89e3f`. Its bindgen 0.73.2 generator
-correctly represents the canonical NGINX 1.31.8 request bitfields. A module ABI
+correctly represents the tested NGINX request bitfields, including the stock
+configurations below and the earlier canonical 1.31.8 configuration. A module ABI
 must match the actual host's sources, generated headers, configuration flags
 and patches. The version string and `--with-compat` alone do not prove this.
 
@@ -101,3 +102,39 @@ HTTP/1.0 without Host, Unix listeners, compression, H2/H3, trailers, large-body/
 limit equivalence, fault/cancel/timeout paths, complete Strict transport metadata,
 sanitizers, fuzzing, long-duration load and resource measurements remain required.
 No C reference is removed by this package.
+
+## Current stock host matrix, 2026-12-24
+
+The [official download page](https://nginx.org/en/download.html) identifies
+1.31.11 as Mainline and 1.30.9 as Stable on this date. Exact official release
+archives were checked against GitHub asset size/SHA256, safely extracted and
+built without changing original source files. Generated Makefiles and external
+build directories remain separate from the retained release file manifest.
+
+| Host | Official source archive SHA256 | Actual H1 lanes |
+| --- | --- | --- |
+| Mainline 1.31.11 | `70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e` | Rust1.90.0 and Stable1.100.1 PASS |
+| Stable 1.30.9 | `ac9d2bdee6da1f98e12eedf25775048dab2ca2253a4979f54f0402eaaf414039` | Rust1.90.0 and Stable1.100.1 PASS |
+
+The stock builds use `--with-compat --with-http_ssl_module
+--with-http_v2_module --with-threads`. Each compiler/ABI combination passes
+strict Clippy and the three existing module unit definitions. The four real
+host lanes each pass27 HTTP checks/26 native transactions/123 original events:
+108/104/492 overall. Actual compiler records and each module's ELF producer
+agree. Exact published Parent6272f71b/Framework81c5dce5 binds unchanged Rust
+sourcebc36454f/Framework runtimeb9e1cd70 and native SDK3.0.19.
+
+All16 initial/reloaded worker PIDs are non-root and appear in the original
+native transaction IDs. Fresh same-launcher identity/read/write/deny preflight,
+actual module/SDK mappings, P1/P2/P3/P4/default/Off/Safe/Strict, keepalive,
+asynchronous file-backed request body, internal redirect,12 parallel requests,
+reload and normal cleanup pass. An independent review rechecks the original
+receipts, hashes and stored client observations. Client body bytes are compared
+live; these receipts retain lengths/status/truncation rather than raw bodies or
+body hashes. Strict proves client truncation; its separate transport event is
+still unobserved. SSL/H2 build flags supply no H2/H3 runtime acceptance.
+
+These are explicit additional stock-host compatibility runs. The reviewed
+Framework release tuple, vendored1.30.4 fallback and all dependency/gitlink pins
+keep their existing identities. Full version/configuration/protocol/fault/load
+and profile acceptance, including the remaining items above, stay required.

@@ -1334,3 +1334,41 @@ The Framework Change Record records its separate native-worker regression and
 retained nonpasses. This Parent increment changes existing EN/DE ADRs, handoff
 and this CR pair only. No C finding, gitlink/revision pin, MRTS, reference
 retirement or full-profile acceptance is published by this increment;0/10 remain.
+
+### Current stock NGINX native matrix, 2026-12-24
+
+Fresh official download/release metadata identifies Mainline 1.31.11 and Stable
+1.30.9, both published on December 9. Separate stock-host builds1515/1516 match
+official asset size/SHA256 and retain all519/504 original source files unchanged.
+Only generated Makefiles supplement those files; builds use external directories,
+eight detected CPUs, compat/SSL/H2/thread flags and no installation or host patch.
+The paired module/version-upgrade documentation records exact archive identities.
+All existing version tuples, vendored fallback and protected pins remain intact.
+
+Four fresh compiler/ABI targets pass strict Clippy1517/1518/1520/1522 and the
+three existing module unit definitions per combination1519/1521/1523/1524:
+12 executions, zero ignored. Actual compiler records1525/1526 and each loaded
+module's ELF producer agree with Rust 1.90.0/Stable 1.100.1. Parent Rustbc36454f,
+all209 Rust/Cargo files, Cargo.lock/160 selected packages and Framework runtime
+b9e1cd70 remain unchanged. The earlier full805-test workspaces retain their
+own source/artifacts; this increment changes documentation only.
+
+Actual current-host lanes1527–1530 on exact published6272f71b/81c5dce5 each PASS
+27 HTTP/26 native transactions/123 original events. Independent1531 PASS totals
+108 HTTP/104 native transactions/492 events and16 observed initial/reloaded
+non-root workers, all represented in trusted original transaction IDs. Checks
+retain actual module/SDK3.0.19 mappings, ABI/header/configuration/rule hashes,
+fresh same-launcher root-master/UID-GID65534 read/write/denial preflight, P1/P2/
+P3/P4/default/Off/Safe/Strict, keepalive, split file-backed body, internal redirect,
+12 parallel requests, worker replacement and complete normal cleanup. All four
+native modules and both stock hosts/source/build trees remain immutable evidence.
+
+Client body bytes are compared live by the frozen runner. These original
+receipts retain length/status/truncation rather than raw bodies or body hashes;
+independent review rechecks the stored observations and cannot re-read raw
+client bytes. Strict client truncation is observed, while its separate transport
+abort/reset event remains unobserved. SSL/H2 build flags do not prove H2/H3.
+Full C parity, configuration/protocol/version/fault/fuzz/mutation/soak/resource
+and profile acceptance remain required; no reference is retired. All earlier
+failed/blocked runs remain retained. New documentation-head CI/publication is
+tracked separately from this exact historical runtime pair; full acceptance0/10.

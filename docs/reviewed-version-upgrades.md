@@ -26,3 +26,26 @@ The ModSecurity cache identity includes its actual source commit, submodule stat
 ## Evidence and local Python
 
 Report each exact commit, command, exit status and skipped capability honestly. Privileged namespace tests must use a resolved interpreter in the existing jail runtime allowlist, not an external virtualenv alias. Resolving that alias does not permit mounting its writable parent or weakening the jail. Passing source or filesystem tests is not a native WAF or future-release compatibility claim. GitHub CI and Sonar must be checked on the final PR head before the PR is declared ready.
+
+## Explicit current NGINX compatibility, 2026-12-24
+
+Fresh [official release availability](https://nginx.org/en/download.html) and
+exact GitHub release assets select Mainline1.31.11 and Stable1.30.9 for additional
+task-owned stock-host tests. The archives published2026-12-09 match their exact
+size/SHA256; all519/504 original source files remain unchanged after configure/
+build. Actual host/compiler/module/native SDK identities and the configured
+ABI remain retained. Both Rust1.90.0 and Stable1.100.1 pass strict module Clippy,
+the existing three unit definitions and real H1 native host tests per release.
+
+Four lanes and independent1531 verify108 HTTP/104 native transactions/492
+original events on exact published6272f71b/81c5dce5. See the
+[module matrix and archive identities](../modsecurity-connectors/nginx/README.md#current-stock-host-matrix-2026-12-24)
+and the existing [Change Record](../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.md).
+The native SDK is the selected official libModSecurity3.0.19; Parent Cargo.lock
+and all160 selected package identities stay unchanged. H2/H3, complete C parity,
+configuration/fault/soak coverage and profile acceptance remain separate.
+
+The canonical Framework release tuple and Parent gitlink/revision projections
+are unchanged. Explicit compatibility evidence supplies input to a future
+reviewed release handoff; it does not dispatch the updater, merge a dependency
+PR or replace a protected host's source/authorization contract.

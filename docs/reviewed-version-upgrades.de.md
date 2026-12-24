@@ -26,3 +26,27 @@ Die ModSecurity-Cache-Identität enthält tatsächlichen Quellcommit, Submodulst
 ## Nachweise und lokales Python
 
 Exakten Commit, Befehl, Exitstatus und übersprungene Fähigkeiten ehrlich angeben. Privilegierte Namespace-Tests benötigen einen aufgelösten Interpreter innerhalb der bestehenden Jail-Laufzeitliste statt eines externen virtuellen Alias. Die Aliasauflösung erlaubt weder das Einhängen seines schreibbaren Elternverzeichnisses noch eine Abschwächung der Jail. Erfolgreiche Quell- oder Dateisystemtests belegen weder native WAF-Funktion noch Kompatibilität zukünftiger Releases. GitHub-CI und Sonar müssen am finalen PR-Head geprüft werden, bevor der PR als fertig gilt.
+
+## Ausdrückliche aktuelle NGINX-Kompatibilität, 2026-12-24
+
+Frisch geprüfte [offizielle Release-Verfügbarkeit](https://nginx.org/en/download.html)
+und exakte GitHub-Release-Assets wählen Mainline1.31.11 und Stable1.30.9 für
+zusätzliche taskeigene Stock-Host-Prüfungen. Die am2026-12-09 veröffentlichten
+Archive stimmen in Größe/SHA256 überein; sämtliche519/504 ursprünglichen
+Quelldateien bleiben nach Configure/Build unverändert. Tatsächliche Host- /
+Compiler-/Modul-/Native-SDK-Identitäten und konfigurierte ABI bleiben aufbewahrt.
+Rust1.90.0 und Stable1.100.1 bestehen je Release striktes Modul-Clippy, vorhandene
+drei Unit-Definitionen und echte H1-Native-Hosttests.
+
+Vier Lanes und unabhängiges1531 prüfen108 HTTP/104 native Transaktionen/492
+Originalereignisse am exakten veröffentlichten Paar6272f71b/81c5dce5. Siehe
+[Modulmatrix und Archividentitäten](../modsecurity-connectors/nginx/README.de.md#aktuelle-stock-host-matrix-2026-12-24)
+sowie bestehenden [Change Record](../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).
+Das native SDK ist gewähltes offizielles libModSecurity3.0.19; Parent-Cargo.lock
+und alle160 gewählten Paketidentitäten bleiben gleich. H2/H3, vollständige
+C-Parität, Konfigurations-/Fehler-/Langzeitlastabdeckung und Profilabnahme bleiben getrennt.
+
+Kanonisches Framework-Release-Tupel sowie Parent-Gitlink/Revisionsprojektionen
+bleiben unverändert. Ausdrückliche Kompatibilitätsbelege liefern Eingang für eine
+zukünftige geprüfte Release-Übergabe; sie lösen weder Updater noch Dependency-PR-
+Merge aus und ersetzen keinen Quell-/Freigabevertrag geschützter Hosts.

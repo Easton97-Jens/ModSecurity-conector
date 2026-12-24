@@ -12,6 +12,36 @@ interim commits/pushes and Draft PRs targeting rust. No merge, force-push or mas
 integration is authorized. C findings belong only in the ignored 0600 local file;
 local Sonar is waived, independent CI remains active. No agents are running.
 
+## Current NGINX compatibility checkpoint, 2026-12-24
+
+The exact published Parent6272f71b/Framework81c5dce5 pair now passes current
+official stock NGINX1.31.11 Mainline and1.30.9 Stable on both actual compilers.
+Stock builds1515/1516 preserve519/504 original source files and exact official
+asset digests. Four strict Clippy and four existing three-test module checks
+pass; actual compiler records/ELF producers confirm Rust1.90.0/Stable1.100.1.
+Actual native1527–1530 and independent1531 PASS108 HTTP/104 nativeTX/492 original
+events. All16 initial/reload workers have kernel UID/GID65534 and original
+native transaction IDs; actual SDK3.0.19/module mappings, fresh same-launcher
+root-master/path preflight, P1–P4/default/Off/Safe/Strict, keepalive, async file
+body, internal redirect,12 parallel requests, reload and normal cleanup pass.
+
+The runner checks client bytes live, but receipts keep length/status/truncation
+rather than raw bodies or body hashes. Independent review rechecks the stored
+observations; it cannot re-read raw bytes. Strict client truncation is observed,
+its separate transport-abort event is not. H2/H3, full C parity, old product-case
+coverage, configuration/fault/fuzz/mutation/load/resource/profile acceptance
+remain open. The new runs reuse the existing NGINX fixture, not the entire
+archived YAML corpus.
+
+Current documentation-only follow-up owns eight existing Parent and four
+Framework EN/DE files. Rust/Cargo209 files/sourcebc36454f/160 selected packages
+and Framework runtimeb9e1cd70 stay unchanged; the canonical version tuple and
+protected gitlink/MRTS pins stay unchanged. Preserve both stock host/source/build
+trees and all four qualified nginx-current ABI targets; never recompile them.
+Later documentation heads and their CI stay separate from the exact6272/81
+runtime pair. Both DraftPR580/307 keep per-profile checklists; full acceptance0/10.
+The earlier SDK/worker checkpoint below retains its own source/artifact history.
+
 ## Current published checkpoint and qualified sources, 2026-12-24
 
 Published worker baseline Parenta7bef1f6/Framework61c86424 has successful exact-

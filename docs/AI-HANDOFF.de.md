@@ -13,6 +13,37 @@ kein Merge, Force-Push oder master-Eingriff. C-Befunde gehören nur in die
 ignorierte lokale0600-Datei. Lokales Sonar ist ausgenommen, unabhängige CI bleibt.
 Keine Subagenten sind aktiv oder beauftragt.
 
+## Aktueller NGINX-Kompatibilitätsstand, 2026-12-24
+
+Das exakte veröffentlichte Paar Parent6272f71b/Framework81c5dce5 besteht nun
+aktuelle offizielle Stock-NGINX1.31.11 Mainline und1.30.9 Stable mit beiden echten
+Compilern. Stock-Builds1515/1516 erhalten519/504 ursprüngliche Quelldateien und
+exakte offizielle Assetprüfwerte. Vier strikte Clippy- und vier bestehende
+Dreitest-Modulprüfungen bestehen; Compilerbelege/ELF-Producer bestätigen
+Rust1.90.0/Stable1.100.1. Echte Native1527–1530 und unabhängiges1531 bestehen108
+HTTP/104 nativeTX/492 Originalereignisse. Alle16 anfänglichen/neu geladenen Worker
+haben Kernel-UID/GID65534 und ursprüngliche native Transaktions-IDs; tatsächliche
+SDK3.0.19-/Modul-Mappings, frischer Root-Master-/Pfad-Preflight im Startkontext,
+P1–P4/Default/Off/Safe/Strict, Keepalive, asynchroner Dateibody, interner Redirect,
+12 parallele Requests, Reload und normales Cleanup bestehen.
+
+Der Runner prüft Client-Bytes live, Belege behalten aber Längen/Status/Verkürzung
+statt Rohbodies oder Body-Hashes. Unabhängige Prüfung kontrolliert gespeicherte
+Beobachtungen und kann Rohbytes nicht erneut lesen. Strict-Client-Verkürzung ist
+beobachtet, sein eigener Transport-Abortevent nicht. H2/H3, vollständige C-Parität,
+alte Produktfallabdeckung, Konfigurations-/Fehler-/Fuzz-/Mutations-/Last-/
+Ressourcen-/Profilabnahme bleiben offen. Neue Läufe verwenden die bestehende
+NGINX-Fixture, nicht den gesamten archivierten YAML-Korpus.
+
+Der aktuelle reine Dokumentationsnachtrag besitzt acht bisherige Parent- und
+vier Framework-EN/DE-Dateien. Rust-/Cargo209 Dateien/Quellebc36454f/160 gewählte
+Pakete und Framework-Runtimeb9e1cd70 bleiben unverändert; kanonisches Versionstupel
+und geschützte Gitlink-/MRTS-Pins bleiben gleich. Beide Stock-Host-/Quell-/Buildbäume
+und alle vier geprüften nginx-current-ABI-Targets erhalten und niemals neu
+kompilieren. Spätere Dokumentations-Heads samt CI bleiben vom exakten6272/81-
+Runtime-Paar getrennt. Beide DraftPR580/307 behalten Profilchecklisten; volle
+Abnahme0/10. Früherer SDK-/Worker-Stand unten behält eigene Quell-/Artefakthistorie.
+
 ## Aktueller veröffentlichter Stand und geprüfte Quellen, 2026-12-24
 
 Die veröffentlichte Worker-Basis Parenta7bef1f6/Framework61c86424 hat erfolgreiche

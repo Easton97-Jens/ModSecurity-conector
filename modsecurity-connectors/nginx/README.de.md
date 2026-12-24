@@ -12,8 +12,9 @@ C-Connector bleibt Differentialreferenz.
 
 Der Workspace verwendet `ngx` 0.5.1 und bindet `nginx-sys` an den offiziellen
 ngx-rust-Commit `1070e741708843c0b1c8fa740df7abf4e0c89e3f`. Dessen Generator
-bindgen 0.73.2 bildet die Request-Bitfelder des kanonischen NGINX 1.31.8 korrekt
-ab. Das Modul-ABI muss tatsächlichen Host-Quellen, generierten Headern,
+bindgen 0.73.2 bildet die geprüften NGINX-Request-Bitfelder korrekt ab,
+einschließlich der Stock-Konfigurationen unten und der früheren kanonischen
+1.31.8-Konfiguration. Das Modul-ABI muss tatsächlichen Host-Quellen, generierten Headern,
 Konfigurationsflags und Patches entsprechen. Versionsstring und `--with-compat`
 allein belegen dies nicht.
 
@@ -104,3 +105,41 @@ Subrequests, HTTP/1.0 ohne Host, Unix-Listener, Kompression, H2/H3, Trailer,
 große Bodies/Limit-Parität, Fehler-/Cancel-/Timeout-Pfade, vollständige Strict-
 Transportmetadaten, Sanitizer, Fuzzing, Langzeitlast und Ressourcenmessungen
 bleiben erforderlich. Dieses Paket entfernt keine C-Referenz.
+
+## Aktuelle Stock-Host-Matrix, 2026-12-24
+
+Die [offizielle Downloadseite](https://nginx.org/en/download.html) nennt an diesem
+Datum1.31.11 als Mainline und1.30.9 als Stable. Exakte offizielle Release-Archive
+wurden gegen GitHub-Assetgröße/SHA256 geprüft, sicher entpackt und ohne Änderung
+ursprünglicher Quelldateien gebaut. Generierte Makefiles und externe Build-
+Verzeichnisse bleiben vom aufbewahrten Release-Dateimanifest getrennt.
+
+| Host | Offizieller Quellarchiv-SHA256 | Echte H1-Lanes |
+| --- | --- | --- |
+| Mainline 1.31.11 | `70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e` | Rust1.90.0 und Stable1.100.1 PASS |
+| Stable 1.30.9 | `ac9d2bdee6da1f98e12eedf25775048dab2ca2253a4979f54f0402eaaf414039` | Rust1.90.0 und Stable1.100.1 PASS |
+
+Die Stock-Builds verwenden `--with-compat --with-http_ssl_module
+--with-http_v2_module --with-threads`. Jede Compiler-/ABI-Kombination besteht
+striktes Clippy und die drei vorhandenen Modul-Testdefinitionen. Vier echte
+Host-Lanes bestehen je27 HTTP-Prüfungen/26 native Transaktionen/123 Original-
+ereignisse, insgesamt108/104/492. Tatsächliche Compilerbelege und ELF-Producer
+jedes Moduls stimmen überein. Das exakte veröffentlichte Paar Parent6272f71b/
+Framework81c5dce5 bindet unveränderte Rust-Quellebc36454f/Framework-Runtimeb9e1cd70
+und natives SDK3.0.19.
+
+Alle16 anfänglichen/neu geladenen Worker-PIDs sind nicht Root und kommen in
+ursprünglichen nativen Transaktions-IDs vor. Frischer Startkontext-/Identitäts-/
+Lese-/Schreib-/Verweigerungs-Preflight, echte Modul-/SDK-Mappings, P1/P2/P3/P4/
+Default/Off/Safe/Strict, Keepalive, asynchroner dateibasierter Requestbody,
+interner Redirect,12 parallele Requests, Reload und normales Cleanup bestehen.
+Unabhängige Prüfung kontrolliert ursprüngliche Belege, Hashes und gespeicherte
+Client-Beobachtungen erneut. Client-Body-Bytes werden live verglichen; diese
+Belege behalten Längen/Status/Verkürzung statt Rohbodies oder Body-Hashes.
+Strict belegt Client-Verkürzung; sein eigener Transportevent bleibt unbeobachtet.
+SSL-/H2-Buildflags liefern keine H2/H3-Runtime-Abnahme.
+
+Dies sind ausdrückliche zusätzliche Stock-Host-Kompatibilitätsläufe. Das geprüfte
+Framework-Release-Tupel, vendored1.30.4-Fallback und sämtliche Abhängigkeits-/
+Gitlink-Pins behalten ihre bisherigen Identitäten. Vollständige Versions-/
+Konfigurations-/Protokoll-/Fehler-/Last-/Profilabnahme samt obiger Restpunkte bleibt nötig.
