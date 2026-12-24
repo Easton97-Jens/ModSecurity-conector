@@ -72,7 +72,7 @@ Die lokalen Host-Läufe sind Entwicklungsprüfungen. Es wurde keine laufbezogene
 
 ## Bekannte Einschränkungen
 
-Die Änderung braucht die Framework-Revision, die die entfernten Dateien nicht mehr baut. Mit dem aktuellen Pin suchen die Framework-Prüfungen noch danach.
+Die Änderung braucht die Framework-Revision `03227e48`, die die entfernten Dateien nicht mehr baut. `master` pinnt sie seit Pull Request 604.
 
 ## Verbleibende Risiken
 

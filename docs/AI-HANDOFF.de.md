@@ -7,17 +7,19 @@
 Stand **2026-12-24 UTC** (Claude Code). Ziel: `master` behält nur die vier
 nativen C/C++-Connectoren Apache, NGINX, HAProxy (HTX) und lighttpd mit
 `common/`, und die Befunde der C-Prüfung sind korrigiert. Die Korrekturen sind
-gemergt. Die Löschungen folgen in eigenen Pull Requests.
+gemergt. Die Löschungen folgen in eigenen Pull Requests. Danach erhalten alle
+vier Connectoren dasselbe sichtbare Verhalten, soweit die Hosts es erlauben.
 
-- Gemergt am 24.12.2026: Parent #595 (`d702b3fc`) und Framework #314
-  (`90556406`).
-- Offen: Framework #316 und Parent #602, beide auf dem Branch
-  `claude/remove-retired-paths-20261224`.
+- Gemergt am 24.12.2026: Parent #595 (`d702b3fc`), Framework #314
+  (`90556406`), Framework #316 (`03227e48`) und die Pin-Aktualisierung,
+  Parent #604 (`7423095b`).
+- Offen: Parent #602 auf dem Branch `claude/remove-retired-paths-20261224`.
 - Archiv: Der Branch `master_archiv_20261224` enthält in beiden Repositorys
   jede entfernte Datei.
 
 Vor dem Weiterarbeiten aktuellen Head sowie CI- und Sonar-Status zurücklesen.
-Ein Merge von #316 oder #602 ist nicht freigegeben.
+Der Eigentümer hat am 24.12.2026 erlaubt, die Pull Requests dieser Aufgabe in
+beiden Repositorys zu mergen, sobald CI und Sonar grün sind.
 
 ## Relevante Komponenten und umgesetzte Arbeit
 
@@ -42,24 +44,27 @@ und für die Löschungen in
 
 Parent #602 entfernt eingestellte Dateien zu Envoy, Traefik und SPOE, 15
 ungenutzte Common-Module, den Job `connector-parser-fuzz` und alte Change
-Records. Framework #316 entfernt die Tests und Werkzeuge für diese Produkte.
+Records. Framework #316 hat die Tests und Werkzeuge für diese Produkte entfernt.
 Keine Änderung an Gitlink oder MRTS.
 
 ## Entscheidungen, verworfene Ansätze und offene Arbeit
 
 - Der Apache-Ausgabefilter bleibt vor `mod_headers`. Hinter `mod_deflate`
   würde Phase 4 komprimierte Bodys prüfen.
-- Die Ergebnisse von Phase 4 sind je Host dokumentiert und nicht
-  vereinheitlicht, weil die Hosts eine Response unterschiedlich lange
-  zurückhalten können.
+- Entscheidung des Eigentümers vom 24.12.2026: Jeder Connector soll eine
+  Response bis 64 KiB zurückhalten, bis Phase 4 entschieden ist, damit alle mit
+  403 antworten. Die README-Dateien beschreiben den heutigen Stand, der sich je
+  Host noch unterscheidet.
 - Die Branches `ModSecurity-conectoren`, `master2`, `rust` und
   `codex/rust-migration-20261222` nicht ändern.
-- `response_companion_transport.c` bleibt, weil der HAProxy-Filter
-  `response-companion-socket` weiterhin anbietet. Offen: den Companion-Weg ganz
-  entfernen oder seine Tests reparieren.
-- Offen: Dateien, über die der Eigentümer noch nicht entschieden hat, zum
-  Beispiel `connectors/_template`, die Go-Werkzeugdateien und
-  `.gitleaksignore`. Nicht ohne Freigabe löschen.
+- `response_companion_transport.c` bleibt in #602, weil der HAProxy-Filter
+  `response-companion-socket` weiterhin anbietet. Der Eigentümer hat
+  freigegeben, den Companion-Weg in einem späteren Pull Request ganz zu
+  entfernen.
+- Ebenfalls für spätere Pull Requests freigegeben, jeweils mit Nachweis, dass
+  nichts die Dateien braucht: `connectors/_template`, die Go-Werkzeugdateien,
+  ungenutzte Common-Quellen und eine kürzere `.gitleaksignore`.
+- HTTP/2 und HTTP/3 sind gewünscht, wo der Host sie anbietet.
 - Offen: Die bekannten Einschränkungen der Hosts stehen im Change Record.
 
 ## Ausgeführte Prüfungen und Grenzen
@@ -84,9 +89,7 @@ Framework im `PYTHONPATH` und `rtk bypass git diff --check`.
 
 ## Nächste Schritte
 
-1. Nach Freigabe Framework #316 mergen.
-2. Den Pin über den Workflow `Update submodules` aktualisieren. Bis dahin
-   schlägt die CI von Parent #602 fehl, weil das gepinnte Framework die
-   entfernten Dateien noch aufführt.
-3. `master` in den Branch von Parent #602 übernehmen, CI und Sonar prüfen und
-   nach Freigabe mergen.
+1. CI und Sonar von Parent #602 prüfen und den Pull Request mergen.
+2. Das gemeinsame Verhalten in Phase 4 ausliefern, Framework-Änderungen zuerst.
+3. Die freigegebenen Löschungen und die Statustabelle in `README.de.md`
+   ausliefern.
