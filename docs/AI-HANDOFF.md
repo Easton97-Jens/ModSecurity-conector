@@ -67,17 +67,11 @@ Git-blob verified. Unchanged default-feature library checks 1318/1319 pass on ac
 Stable 1.100.1 and Rust 1.90 with identical private 37-package lock, warnings denied
 and separate targets. Fresh RustSec 1320 denies warnings/no ignores and passes;
 graph/source/lock review 1321 passes. Product Cargo.lock/all 159 package identities
-remain unchanged. This proves SDK compilation only, no module load/callback/WAF.
+remain unchanged. These checks prove SDK compilation; the additional example's ABI/load evidence follows below.
 
-Next: isolated experimental native module contract/worktree, matched-host ABI
-load/registration/callbacks, then original Core P1-P5 through modsecurity-rs with
-bounded ownership/queues/deadlines/cleanup. Respect thread-local/re-entrant hooks
-and host buffer borrows; no unchecked Send/Sync or Tokio in Envoy callbacks.
-SDK ABI version text is diagnostic, not a safety/compatibility gate. The module
-remains experimental for trusted controlled traffic; external gRPC production
-targets stay required. Native worker/broker/multicore/hard-hang, full protocols/
-versions/configurations/legacy catalogue/C-differential/fault/fuzz/mutation/load
-and all other migration requirements remain open. Full acceptance is 0/10.
+The additional native SDK investigation is now independently verified: unchanged official response_mutation Rust builds/exports pass 1330/1331, current no-ignore/warnings-denied 33-package audit 1332 passes, actual Envoy1333/1334 each passes 8 HTTP / 3startuprefusals and independent 1335 confirms 16 HTTP / 6refusals with exact source/SDK/compiler/artifact/live mappings, original client/origin/access bytes and full unforced cleanup. Original Rust SHA 001d0645be8f0099af5ec2cf10777238fc3bc267f7900bf64c4c5a0a1f3d82f4 stays unchanged. Its downloaded manifest's726d7acb73934085cbbccc83ea47fdd78b583d7e SDK is explicitly replaced only in a separate task build adapter with selected b2d89e0ae53916f28770771fbdd49c5c99c5c5a2. Adapter lock 59a4e07aad3aff0365f7dbe86d919f60ced0602cb55a241de523bdbb56b6d52a is separate from the SDK's 37-package and product 159-package locks.
+
+This is a trusted controlled loopback HTTP/1 SDK example, zero native WAF transactions and no libModSecurity mapping. Only actual response-header/body callbacks are observed; no original Core P1-P5, native WAF, hard-hang, multicore, TLS/H2/H3 or production claim. Original user wording requires an additional native-module investigation; do not silently make a complete native WAF implementation a new mandatory blocker. That would be optional further work under its own contract. Keep external gRPC production targets. The required next product work is shared native workers/broker/multicore/hard-hang and remaining existing-profile acceptance, full applicable legacy catalogue/C-differential/configuration/protocol/version/fault/fuzz/mutation/load/retirement. Full acceptance remains 0/10.
 
 The user requires maintained per-connector GitHub checklists in both Draft PRs.
 Update the private run's migration-progress.json and renderer after milestones,

@@ -1157,3 +1157,17 @@ recorded separately. Overall full-profile acceptance stays 0/10. This note
 does not authorize merge/master or reference retirement.
 
 Documentation validation1322 PASS: unchanged repository-native make check-bilingual-docs check-doc-links, including repository-path references; git diff --check PASS. This docs-only change reuses the separately bound product proofs above and does not claim another execution of the787test workspace or20host lanes.
+
+
+## Additional official Envoy native SDK investigation, 2026-12-23
+
+The additional native SDK investigation is now independently verified: unchanged official response_mutation Rust builds/exports pass 1330/1331, current no-ignore/warnings-denied 33-package audit 1332 passes, actual Envoy1333/1334 each passes 8 HTTP / 3startuprefusals and independent 1335 confirms 16 HTTP / 6refusals with exact source/SDK/compiler/artifact/live mappings, original client/origin/access bytes and full unforced cleanup. Original Rust SHA 001d0645be8f0099af5ec2cf10777238fc3bc267f7900bf64c4c5a0a1f3d82f4 stays unchanged. Its downloaded manifest's726d7acb73934085cbbccc83ea47fdd78b583d7e SDK is explicitly replaced only in a separate task build adapter with selected b2d89e0ae53916f28770771fbdd49c5c99c5c5a2. Adapter lock 59a4e07aad3aff0365f7dbe86d919f60ced0602cb55a241de523bdbb56b6d52a is separate from the SDK's 37-package and product 159-package locks.
+
+This is a trusted controlled loopback HTTP/1 SDK example, zero native WAF transactions and no libModSecurity mapping. Only actual response-header/body callbacks are observed; no original Core P1-P5, native WAF, hard-hang, multicore, TLS/H2/H3 or production claim. Original user wording requires an additional native-module investigation; do not silently make a complete native WAF implementation a new mandatory blocker. That would be optional further work under its own contract. Keep external gRPC production targets. The required next product work is shared native workers/broker/multicore/hard-hang and remaining existing-profile acceptance, full applicable legacy catalogue/C-differential/configuration/protocol/version/fault/fuzz/mutation/load/retirement. Full acceptance remains 0/10.
+
+| Compiler | Module SHA256 | HTTP | Startup refusals | Native WAF TX |
+| --- | --- | --- | --- | --- |
+| 1.100.1 | fb7e1d67b6a00e68936678bbc603eec650eb699e2c0b2e373ff27dbd51e92714 | 8 | 3 | 0 |
+| 1.90.0 | 0b923aa6f88854347b7e081a003e664c74850566825eb478f154e8ccac75fcd1 | 8 | 3 | 0 |
+
+The original user request was reconciled verbatim: investigate an additional native module, evaluate 14 candidates, prefer the matching official SDK, preserve external gRPC and experimental trust limits. This investigation satisfies that bounded requirement; full native WAF implementation is not silently added to mandatory scope. Eight paired existing documentation files record this result; product Rust/manifests/Cargo.lock/159 identities, Framework/pins/MRTS and reference code remain unchanged. Current product/documentation checkpoint 2e506b41 CI 51464073281 is SUCCESS on both compilers; the new documentation commit has its own later CI. Canonical local Framework lint remains automatic-approval BLOCKED, safe external1283 remains FAIL at report-owner path after 771 tests / 19 groups; same Framework head remote CI SUCCESS stays separate.

@@ -81,7 +81,7 @@ die vollständige Host-/Profilabnahme.
   ist ein lesender Mirror mit Verweis auf das aktive GitHub-Projekt. Ein Hub-
   Plugin lädt der externe Hub, nicht HAProxy direkt. Lua, HTX und Hub bleiben
   in Tests und Status getrennt.
-- Envoys [passendes offizielles Rust-SDK](https://github.com/envoyproxy/envoy/tree/b2d89e0ae53916f28770771fbdd49c5c99c5c5a2/source/extensions/dynamic_modules/sdk/rust) besteht unveränderte Default-Bibliotheksprüfungen auf tatsächlichem Rust 1.90/Stable; siehe [ADR-006](ADR-006-rust-library-selection.de.md). Die [Sicherheitsdokumentation der gewählten Version](https://www.envoyproxy.io/docs/envoy/v1.40.2/intro/arch_overview/advanced/dynamic_modules) beschreibt voll vertrauenswürdige Module mit Envoys Prozessrechten. Diese Migration beschränkt native Versuche auf vertrauenswürdigen kontrollierten Traffic; externe gRPC-Produktionsziele bleiben erforderlich. Tatsächliches Modulladen/Callback/native WAF-Abnahme bleibt offen.
+- Envoys [passendes offizielles Rust-SDK](https://github.com/envoyproxy/envoy/tree/b2d89e0ae53916f28770771fbdd49c5c99c5c5a2/source/extensions/dynamic_modules/sdk/rust) besteht unveränderte Default-Bibliotheksprüfungen auf tatsächlichem Rust 1.90/Stable; siehe [ADR-006](ADR-006-rust-library-selection.de.md). Die [Sicherheitsdokumentation der gewählten Version](https://www.envoyproxy.io/docs/envoy/v1.40.2/intro/arch_overview/advanced/dynamic_modules) beschreibt voll vertrauenswürdige Module mit Envoys Prozessrechten. Diese Migration beschränkt native Versuche auf vertrauenswürdigen kontrollierten Traffic; externe gRPC-Produktionsziele bleiben erforderlich. Die zusätzliche ABI-/Ladeuntersuchung des offiziellen Beispiels besteht 16 HTTP/sechs Startablehnungen auf beiden Compilern ohne native WAF-Transaktionen; weitere native WAF-Anbindung ist optionale Arbeit und dadurch nicht erledigt.
 - [Traefiks WASM-Beispiel](https://github.com/traefik/plugindemowasm) und
   [http-wasm-guest](https://github.com/blndfsk/http-wasm-guest) belegen einen zu
   evaluierenden Rust-Guest-Pfad. Host-ABI, Chunk-/Body-Verhalten und tatsächliches
@@ -108,7 +108,7 @@ Abhängigkeiten, Advisories und benötigtes API-Verhalten prüfen (ADR-006):
   envoy-ext-proc-stubs, envoy-dummy-stats, evoxy-abi, xds-api, xfcc-parser,
   proxy-wasm, envoy-sdk und offizielles revisionsgebundenes SDK.
   Aufruferentscheidungen und Compiler-Nachweise des offiziellen SDK stehen in
-  [ADR-006](ADR-006-rust-library-selection.de.md); native Modul-/Host-Abnahme bleibt offen.
+  [ADR-006](ADR-006-rust-library-selection.de.md); zusätzliche ABI-/Host-Untersuchung des offiziellen Beispiels ist jetzt begrenzt geprüft; sie ersetzt nicht die erforderlichen externen Dienste.
 - Traefik: http-wasm-guest und tatsächliche Host-Kommunikations-APIs.
 - lighttpd: bindgen, rustix, hyper, hyper-util, pingora-proxy, http-body,
   http-body-util.

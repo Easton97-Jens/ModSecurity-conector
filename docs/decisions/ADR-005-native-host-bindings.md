@@ -81,7 +81,7 @@ evaluation and do not certify every candidate or host/profile acceptance.
   identifies a read-only mirror and links to the active GitHub project. A hub
   plugin is loaded by the external hub, not directly by HAProxy. Keep Lua, HTX
   and hub experiments separate in tests and status.
-- Envoy's [version-matched official Rust SDK](https://github.com/envoyproxy/envoy/tree/b2d89e0ae53916f28770771fbdd49c5c99c5c5a2/source/extensions/dynamic_modules/sdk/rust) passes unchanged default-library compiler checks on actual Rust 1.90/Stable; see [ADR-006](ADR-006-rust-library-selection.md). The [selected-version safety documentation](https://www.envoyproxy.io/docs/envoy/v1.40.2/intro/arch_overview/advanced/dynamic_modules) describes fully trusted modules sharing Envoy's process privileges. This migration keeps native experiments restricted to trusted controlled traffic; external gRPC production targets stay required. Actual module load/callback/native-WAF acceptance remains open.
+- Envoy's [version-matched official Rust SDK](https://github.com/envoyproxy/envoy/tree/b2d89e0ae53916f28770771fbdd49c5c99c5c5a2/source/extensions/dynamic_modules/sdk/rust) passes unchanged default-library compiler checks on actual Rust 1.90/Stable; see [ADR-006](ADR-006-rust-library-selection.md). The [selected-version safety documentation](https://www.envoyproxy.io/docs/envoy/v1.40.2/intro/arch_overview/advanced/dynamic_modules) describes fully trusted modules sharing Envoy's process privileges. This migration keeps native experiments restricted to trusted controlled traffic; external gRPC production targets stay required. The additional official-example ABI/load investigation passes 16 HTTP/six startup refusals on both compilers with no native WAF transactions; further native WAF integration is optional work, not completed by this investigation.
 - [Traefik's WASM example](https://github.com/traefik/plugindemowasm) and
   [http-wasm-guest](https://github.com/blndfsk/http-wasm-guest) establish a Rust
   guest route to evaluate. Verify actual host ABI, chunk/body behavior and
@@ -109,7 +109,7 @@ advisories and needed API behavior before adoption or rejection (ADR-006):
   envoy-ext-proc-stubs, envoy-dummy-stats, evoxy-abi, xds-api, xfcc-parser,
   proxy-wasm, envoy-sdk and the official revision-matched SDK.
   Current-call-site decisions and official SDK compiler evidence are recorded in
-  [ADR-006](ADR-006-rust-library-selection.md); native module/host acceptance remains open.
+  [ADR-006](ADR-006-rust-library-selection.md); additional official-example ABI/host investigation is now bounded and verified; it does not replace the required external services.
 - Traefik: http-wasm-guest and actual host communication APIs.
 - lighttpd: bindgen, rustix, hyper, hyper-util, pingora-proxy, http-body,
   http-body-util.

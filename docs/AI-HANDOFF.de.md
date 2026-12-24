@@ -75,18 +75,11 @@ sind gegen Git-Blobs geprüft. Unveränderte Default-Feature-Bibliotheksprüfung
 privater 37-Paket-Lockdatei, Warnungen als Fehler und getrennten Targets.
 Frisches RustSec 1320 weist Warnungen ohne Ausnahmen ab und besteht;
 Graph-/Quell-/Lockprüfung 1321 besteht. Produkt-Cargo.lock/alle 159 Paketidentitäten
-bleiben unverändert. Das belegt nur SDK-Kompilierung, kein Modulladen/Callback/WAF.
+bleiben unverändert. Diese Prüfungen belegen SDK-Kompilierung; zusätzliche ABI-/Ladenachweise des Beispiels folgen unten.
 
-Nächster Schritt: Vertrag/Worktree für isolierten experimentellen nativen Versuch,
-ABI-Laden/Registrierung/Callbacks im passenden Host, dann ursprüngliches
-Core-P1-P5 über modsecurity-rs mit begrenztem Besitz/Queues/Fristen/Cleanup.
-Threadlokale/wiedereintretende Hooks und geliehene Hostpuffer beachten; kein
-ungeprüftes Send/Sync oder Tokio in Envoy-Callbacks. SDK-ABI-Versionstext ist
-Diagnose statt Sicherheits-/Kompatibilitäts-Gate. Das Modul bleibt experimentell
-für vertrauenswürdigen kontrollierten Traffic; externe gRPC-Produktionsziele
-bleiben erforderlich. Native Worker/Broker/Mehrkern/Hard-Hang, vollständige
-Protokolle/Versionen/Konfigurationen/Altfälle/C-Differenz/Fehler/Fuzz/Mutation/Last
-und alle übrigen Migrationsanforderungen bleiben offen. Volle Abnahme ist 0/10.
+Die zusätzliche native SDK-Untersuchung ist jetzt unabhängig geprüft: unverändertes offizielles response_mutation-Rust besteht Build/Exporte 1330/1331, aktueller 33Paket-Audit 1332 ohne Ausnahmen mit Warnungen als Fehler besteht, echte Envoy-Läufe1333/1334 bestehen je 8 HTTP / 3Startablehnungen und unabhängiges 1335 bestätigt 16 HTTP / 6Ablehnungen mit exakter Quell-/SDK-/Compiler-/Artefakt-/Live-Mapping-Bindung, ursprünglichen Client-/Origin-/Accessbytes und vollständigem ungezwungenem Cleanup. Ursprüngliches Rust-SHA 001d0645be8f0099af5ec2cf10777238fc3bc267f7900bf64c4c5a0a1f3d82f4 bleibt unverändert. Das SDK 726d7acb73934085cbbccc83ea47fdd78b583d7e des heruntergeladenen Manifests wird ausdrücklich nur in einem separaten tasklokalen Buildadapter durch gewähltes b2d89e0ae53916f28770771fbdd49c5c99c5c5a2 ersetzt. Adapter-Lock 59a4e07aad3aff0365f7dbe86d919f60ced0602cb55a241de523bdbb56b6d52a bleibt getrennt von SDK 37-Paket- und Produkt 159-Paket-Lockdateien.
+
+Das ist ein vertrauenswürdiges kontrolliertes Loopback-HTTP/1-SDK-Beispiel mit null nativen WAF-Transaktionen und ohne libModSecurity-Mapping. Nur tatsächliche Responseheader-/Body-Callbacks sind beobachtet; keine Behauptung über ursprüngliches Core P1-P5, nativen WAF, Hard-Hang, Mehrkern, TLS/H2/H3 oder Produktion. Der ursprüngliche Benutzerauftrag verlangt eine zusätzliche native Moduluntersuchung; einen vollständigen nativen WAF nicht stillschweigend als neuen Pflichtblocker hinzufügen. Das wäre optionale weitere Arbeit mit eigenem Vertrag. Externe gRPC-Produktionsziele erhalten. Verbindliche nächste Produktarbeit sind gemeinsame native Worker/Broker/Mehrkern/Hard-Hang sowie übrige bestehende Profilabnahme, vollständiger anwendbarer Altkatalog/C-Differenz/Konfiguration/Protokoll/Version/Fehler/Fuzz/Mutation/Last/Referenzablösung. Volle Abnahme bleibt 0/10.
 
 Der Benutzer verlangt gepflegte Connector-Checklisten in beiden Entwurfs-PRs.
 Nach Meilensteinen private migration-progress.json und Renderer aktualisieren,
