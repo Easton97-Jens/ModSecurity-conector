@@ -133,10 +133,24 @@ Response-Header tatsächlich geschrieben wurden, und den Body-Start erst nach
 gesendeten Bytes.
 
 Es gibt höchstens 16 abgetrennte Austausch-Worker. Ein siebzehnter
-gleichzeitiger Client erhält 503, ohne Transaktionsstate anzulegen. Jeder
+gleichzeitiger Client erhält 503, ohne Transaktionsstate anzulegen, sofern
+kein langsamer Client seinen Platz abgeben kann. Jeder
 Worker besitzt genau eine Transaktion, terminalisiert und zerstört sie und
 dekrementiert die Active-Anzahl, bevor ein Prozess-Shutdown die gemeinsame
 Runtime zerstören kann.
+
+Nur wenn alle 16 Worker belegt sind, trennt der Sidecar den Client, der am
+weitesten hinter einer Rate von 16 Byte je Millisekunde zurückliegt, sobald der
+Rückstand mindestens einer Sekunde Wartezeit entspricht. Das gilt für
+Request-Header, Request-Bodys und Responses, die der Client nicht liest;
+Wartezeit auf den Upstream oder die Engine zählt nicht. Der getrennte Austausch
+endet wie nach jeder Trennung durch den Client, und der neue Client wartet
+höchstens 100 ms auf den Platz. Ein langsamer Client blockiert andere dadurch
+etwa eine Sekunde statt der gesamten Austausch-Deadline. Eine
+Verbindungsbegrenzung ersetzt das nicht: Clients, die sich sofort neu verbinden
+oder über der Rate bleiben, können weiterhin alle Worker belegen. Begrenzen Sie
+Verbindungen je Client und puffern Sie Requests in der Komponente vor dem
+Sidecar.
 
 ## Build und lokaler Komponententest
 

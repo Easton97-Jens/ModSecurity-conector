@@ -667,6 +667,9 @@ func (middleware *Middleware) releaseHoldSlot() {
 
 func (middleware *Middleware) prepareHeldRequest(writer http.ResponseWriter, request *http.Request, source *inspectingRequestBody) (*http.Request, func()) {
 	if !middleware.acquireHoldSlot() {
+		// Without request EOS the engine refuses FINISH, and that failure would
+		// abort the connection before the client receives this status.
+		source.state.markResponseIncomplete()
 		http.Error(writer, "modsecurity request hold capacity exhausted", http.StatusServiceUnavailable)
 		return nil, nil
 	}
@@ -682,6 +685,7 @@ func (middleware *Middleware) prepareHeldRequest(writer http.ResponseWriter, req
 		if decision.disruptive() {
 			source.state.writeDecision(request.Context(), writer, decision)
 		} else {
+			source.state.markResponseIncomplete()
 			http.Error(writer, "modsecurity request hold failed", http.StatusInternalServerError)
 		}
 		return nil, nil

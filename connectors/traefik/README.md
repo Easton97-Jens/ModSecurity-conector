@@ -181,6 +181,17 @@ an expired client. Concurrent workers are bounded to 64 by default and 256 at
 most. Set this with the service CLI option `--max-workers N`; it is not a
 Traefik YAML field. During shutdown, active sockets are signalled and internal
 finalization is deferred until workers exit safely.
+
+A request keeps its worker until the response is complete, so slow uploads and
+slow readers occupy workers for as long as Traefik keeps their connections.
+When all workers are busy, further requests fail closed with `500`; with
+`requestHoldDirectory`, at most eight request bodies are held at the same time
+and further ones receive `503`. Limit this in Traefik itself: place the
+`inFlightReq` middleware with `sourceCriterion.ipStrategy` before this plugin,
+and set `respondingTimeouts` of the entry point. In Traefik 3.7.17
+`readTimeout` defaults to 60 seconds, but `writeTimeout` has no limit by
+default; a limit there also ends long downloads.
+
 For a sandboxed local test only, `TRAEFIK_ENGINE_SOCKET_TEST_PARENT` is
 required and must name an existing canonical, symlink-free,
 current-user-owned `0700` parent whose complete ancestor chain cannot be

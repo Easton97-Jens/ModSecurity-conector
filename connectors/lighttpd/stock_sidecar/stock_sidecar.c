@@ -43,6 +43,11 @@
 #define SIDECAR_DEFAULT_TIMEOUT_MS 10000U
 #define SIDECAR_BACKLOG 64
 #define SIDECAR_MAX_PARALLEL 16U
+/* With every worker busy, the client furthest behind this rate yields its
+ * place once it is behind by at least this much waiting time. */
+#define SIDECAR_SLOW_CLIENT_BYTES_PER_MS 16U
+#define SIDECAR_SLOW_CLIENT_WAIT_MS 1000U
+#define SIDECAR_YIELD_WAIT_MS 100U
 #define SIDECAR_DEFAULT_SPOOL_CAPACITY (256U * 1024U * 1024U)
 #define SIDECAR_DEFAULT_SPOOL_FREE_RESERVE (64U * 1024U * 1024U)
 #define SIDECAR_RECEIPT_HEX_SIZE (SHA256_DIGEST_LENGTH * 2U)
@@ -73,17 +78,32 @@ typedef struct sidecar_owned_socket_stop {
     int succeeded;
 } sidecar_owned_socket_stop;
 
+/* Backlog of one client: waiting for it adds SIDECAR_SLOW_CLIENT_BYTES_PER_MS
+ * for each millisecond, moved bytes reduce it, never below zero. Upstream and
+ * engine time do not count. The runtime context lock guards every member
+ * except the constant ones, lock and fd. */
+typedef struct sidecar_client_progress {
+    pthread_mutex_t *lock;
+    int fd;
+    int yielded;
+    uint64_t waiting_since_ms;
+    uint64_t backlog;
+} sidecar_client_progress;
+
 typedef struct sidecar_runtime_context {
     const sidecar_options *options;
     msconnector_runtime *runtime;
     unsigned int active;
     pthread_mutex_t lock;
+    pthread_cond_t worker_finished;
+    sidecar_client_progress *clients[SIDECAR_MAX_PARALLEL];
     sidecar_spool_budget spool_budget;
 } sidecar_runtime_context;
 
 typedef struct sidecar_worker {
     sidecar_runtime_context *context;
     int client;
+    sidecar_client_progress progress;
 } sidecar_worker;
 
 typedef enum sidecar_failure_origin {
@@ -119,6 +139,7 @@ typedef struct sidecar_client_monitor {
 typedef struct sidecar_deadline {
     uint64_t at_ms;
     sidecar_client_monitor *client_monitor;
+    sidecar_client_progress *client_progress;
 } sidecar_deadline;
 
 /* RFC 9112 chunked transfer coding is decoded incrementally from the fixed IO
@@ -229,13 +250,44 @@ static int sidecar_wait_once(int fd, short events, const sidecar_deadline *deadl
     return -1;
 }
 
+static sidecar_client_progress *sidecar_progress_for(int fd, const sidecar_deadline *deadline) {
+    sidecar_client_progress *progress = deadline == NULL ? NULL : deadline->client_progress;
+    return progress != NULL && progress->fd == fd ? progress : NULL;
+}
+
+static void sidecar_progress_wait_begin(sidecar_client_progress *progress) {
+    if (progress == NULL) return;
+    (void)pthread_mutex_lock(progress->lock);
+    progress->waiting_since_ms = sidecar_now_ms();
+    (void)pthread_mutex_unlock(progress->lock);
+}
+
+static void sidecar_progress_wait_end(sidecar_client_progress *progress) {
+    if (progress == NULL) return;
+    (void)pthread_mutex_lock(progress->lock);
+    progress->backlog += (sidecar_now_ms() - progress->waiting_since_ms) *
+        SIDECAR_SLOW_CLIENT_BYTES_PER_MS;
+    progress->waiting_since_ms = 0U;
+    (void)pthread_mutex_unlock(progress->lock);
+}
+
+static void sidecar_progress_add(sidecar_client_progress *progress, size_t bytes) {
+    if (progress == NULL) return;
+    (void)pthread_mutex_lock(progress->lock);
+    progress->backlog -= progress->backlog < bytes ? progress->backlog : bytes;
+    (void)pthread_mutex_unlock(progress->lock);
+}
+
 static int sidecar_wait(int fd, short events, const sidecar_deadline *deadline) {
     sidecar_client_monitor *monitor = deadline == NULL ? NULL : deadline->client_monitor;
+    sidecar_client_progress *progress = sidecar_progress_for(fd, deadline);
     int watch_client = monitor != NULL && monitor->fd != fd;
     int result;
+    sidecar_progress_wait_begin(progress);
     do {
         result = sidecar_wait_once(fd, events, deadline, monitor, watch_client);
     } while (result < 0);
+    sidecar_progress_wait_end(progress);
     return result;
 }
 
@@ -255,6 +307,7 @@ static int sidecar_send_all_observed(int fd, const unsigned char *data, size_t s
         } while (written < 0 && errno == EINTR && sidecar_remaining(deadline) > 0);
         if (written > 0) {
             offset += (size_t)written;
+            sidecar_progress_add(sidecar_progress_for(fd, deadline), (size_t)written);
             if (bytes_sent != NULL) *bytes_sent = offset;
             continue;
         }
@@ -288,6 +341,9 @@ static int sidecar_recv_some_with_flags(int fd, unsigned char *data,
         } while (result < 0 && errno == EINTR && sidecar_remaining(deadline) > 0);
         if (result > 0) {
             *received = (size_t)result;
+            if ((flags & MSG_PEEK) == 0) {
+                sidecar_progress_add(sidecar_progress_for(fd, deadline), *received);
+            }
             return 1;
         }
         if (result < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) continue;
@@ -2163,12 +2219,14 @@ static void sidecar_exchange_error(sidecar_exchange_state *state) {
 }
 
 static int sidecar_exchange(int client, const sidecar_options *options,
-                            msconnector_runtime *runtime, sidecar_spool_budget *budget) {
+                            msconnector_runtime *runtime, sidecar_spool_budget *budget,
+                            sidecar_client_progress *progress) {
     sidecar_exchange_state state;
     msconnector_runtime_transaction_snapshot receipt_snapshot;
     int receipt_ready = 0;
     sidecar_exchange_state_init(&state, client, options, runtime);
     state.dependencies.spool_budget = budget;
+    state.deadline.client_progress = progress;
     state.result = sidecar_exchange_request(&state) && sidecar_exchange_response(&state) &&
         sidecar_chunked_finish_response(&state);
     if (!state.result && !state.handled) {
@@ -2199,19 +2257,46 @@ static int sidecar_exchange(int client, const sidecar_options *options,
     return state.result;
 }
 
+/* The caller holds the context lock and has already counted this worker. */
+static void sidecar_register_client(sidecar_runtime_context *context,
+                                    sidecar_client_progress *progress) {
+    for (size_t index = 0U; index < SIDECAR_MAX_PARALLEL; ++index) {
+        if (context->clients[index] == NULL) {
+            context->clients[index] = progress;
+            return;
+        }
+    }
+}
 
+static void sidecar_unregister_client(sidecar_runtime_context *context,
+                                      const sidecar_client_progress *progress) {
+    (void)pthread_mutex_lock(&context->lock);
+    for (size_t index = 0U; index < SIDECAR_MAX_PARALLEL; ++index) {
+        if (context->clients[index] == progress) context->clients[index] = NULL;
+    }
+    (void)pthread_mutex_unlock(&context->lock);
+}
+
+static void sidecar_release_worker_place(sidecar_runtime_context *context) {
+    (void)pthread_mutex_lock(&context->lock);
+    --context->active;
+    (void)pthread_cond_signal(&context->worker_finished);
+    (void)pthread_mutex_unlock(&context->lock);
+}
 
 static void *sidecar_worker_main(void *argument) {
     sidecar_worker *worker = argument;
     sidecar_runtime_context *context = worker->context;
-    (void)sidecar_exchange(worker->client, context->options, context->runtime, &context->spool_budget);
+    (void)sidecar_exchange(worker->client, context->options, context->runtime,
+        &context->spool_budget, &worker->progress);
+    /* Only registered descriptors may be stopped by the listener thread, so
+     * leave the table before close can release the number for reuse. */
+    sidecar_unregister_client(context, &worker->progress);
     /* Exchange owns the single shutdown attempt for normal, rejected and
      * failed requests. Close only releases the descriptor. */
     close(worker->client);
-    (void)pthread_mutex_lock(&context->lock);
-    --context->active;
-    (void)pthread_mutex_unlock(&context->lock);
     free(worker);
+    sidecar_release_worker_place(context);
     return NULL;
 }
 
@@ -2262,36 +2347,92 @@ static int sidecar_prepare_client(int client) {
     return 1;
 }
 
-static int sidecar_dispatch_client(sidecar_runtime_context *context, int client) {
-    pthread_t thread;
-    sidecar_worker *worker;
-    int create_result;
-    (void)pthread_mutex_lock(&context->lock);
+/* Selects the slowest client its worker is waiting for right now. */
+static sidecar_client_progress *sidecar_slowest_client(const sidecar_runtime_context *context) {
+    sidecar_client_progress *slowest = NULL;
+    uint64_t largest = SIDECAR_SLOW_CLIENT_WAIT_MS * SIDECAR_SLOW_CLIENT_BYTES_PER_MS;
+    uint64_t now = sidecar_now_ms();
+    for (size_t index = 0U; index < SIDECAR_MAX_PARALLEL; ++index) {
+        sidecar_client_progress *progress = context->clients[index];
+        uint64_t backlog;
+        if (progress == NULL || progress->yielded || progress->waiting_since_ms == 0U) continue;
+        backlog = progress->backlog +
+            (now - progress->waiting_since_ms) * SIDECAR_SLOW_CLIENT_BYTES_PER_MS;
+        if (backlog >= largest) {
+            largest = backlog;
+            slowest = progress;
+        }
+    }
+    return slowest;
+}
+
+/* Counts one more worker. At capacity a slow client is disconnected first; its
+ * worker then ends as after any client disconnect. The caller holds the lock. */
+static int sidecar_claim_worker_place(sidecar_runtime_context *context) {
     if (context->active >= SIDECAR_MAX_PARALLEL) {
-        (void)pthread_mutex_unlock(&context->lock);
-        sidecar_close_client(client, 1);
-        return 0;
+        /* Without a clock value this limit has passed, so the wait ends at once. */
+        struct timespec limit = {0};
+        sidecar_client_progress *slowest = sidecar_slowest_client(context);
+        int wait_result = 0;
+        if (slowest == NULL) return 0;
+        slowest->yielded = 1;
+        /* ENOTCONN means the client is already gone and its worker is ending.
+         * After any other failure no place becomes free, so do not wait. */
+        if (shutdown(slowest->fd, SHUT_RDWR) != 0 && errno != ENOTCONN) return 0;
+        (void)clock_gettime(CLOCK_MONOTONIC, &limit);
+        limit.tv_nsec += (long)SIDECAR_YIELD_WAIT_MS * 1000000L;
+        if (limit.tv_nsec >= 1000000000L) {
+            limit.tv_nsec -= 1000000000L;
+            ++limit.tv_sec;
+        }
+        while (context->active >= SIDECAR_MAX_PARALLEL && wait_result == 0) {
+            wait_result = pthread_cond_timedwait(&context->worker_finished, &context->lock, &limit);
+        }
+        if (context->active >= SIDECAR_MAX_PARALLEL) return 0;
     }
     ++context->active;
+    return 1;
+}
+
+static int sidecar_start_worker(sidecar_runtime_context *context, int client) {
+    pthread_t thread;
+    sidecar_worker *worker = calloc(1U, sizeof(*worker));
+    if (worker == NULL) return 0;
+    worker->context = context;
+    worker->client = client;
+    worker->progress.lock = &context->lock;
+    worker->progress.fd = client;
+    (void)pthread_mutex_lock(&context->lock);
+    sidecar_register_client(context, &worker->progress);
     (void)pthread_mutex_unlock(&context->lock);
-    worker = calloc(1U, sizeof(*worker));
-    if (worker != NULL) {
-        worker->context = context;
-        worker->client = client;
-        create_result = pthread_create(&thread, NULL, sidecar_worker_main, worker);
-    } else {
-        create_result = ENOMEM;
-    }
-    if (worker == NULL || create_result != 0) {
+    if (pthread_create(&thread, NULL, sidecar_worker_main, worker) != 0) {
+        sidecar_unregister_client(context, &worker->progress);
         free(worker);
-        (void)pthread_mutex_lock(&context->lock);
-        --context->active;
-        (void)pthread_mutex_unlock(&context->lock);
-        sidecar_close_client(client, 1);
         return 0;
     }
     (void)pthread_detach(thread);
     return 1;
+}
+
+static int sidecar_dispatch_client(sidecar_runtime_context *context, int client) {
+    int claimed;
+    (void)pthread_mutex_lock(&context->lock);
+    claimed = sidecar_claim_worker_place(context);
+    (void)pthread_mutex_unlock(&context->lock);
+    if (claimed && sidecar_start_worker(context, client)) return 1;
+    if (claimed) sidecar_release_worker_place(context);
+    sidecar_close_client(client, 1);
+    return 0;
+}
+
+static int sidecar_worker_condition_init(pthread_cond_t *condition) {
+    pthread_condattr_t attributes;
+    int result;
+    if (pthread_condattr_init(&attributes) != 0) return 0;
+    result = pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC) == 0 &&
+        pthread_cond_init(condition, &attributes) == 0;
+    (void)pthread_condattr_destroy(&attributes);
+    return result;
 }
 
 static void sidecar_wait_for_workers(sidecar_runtime_context *context) {
@@ -2331,13 +2472,19 @@ int msconnector_stock_sidecar_main(int argc, char **argv) {
         msconnector_runtime_destroy(&runtime);
         return 78;
     }
+    memset(&context, 0, sizeof(context));
+    if (!sidecar_worker_condition_init(&context.worker_finished)) {
+        close(options.spool_directory_fd);
+        msconnector_runtime_destroy(&runtime);
+        return 71;
+    }
     listener = sidecar_listener(options.listen);
     if (listener < 0) {
+        (void)pthread_cond_destroy(&context.worker_finished);
         close(options.spool_directory_fd);
         msconnector_runtime_destroy(&runtime);
         return 69;
     }
-    memset(&context, 0, sizeof(context));
     context.options = &options;
     context.runtime = runtime;
     context.spool_budget.capacity = options.spool_capacity_bytes;
@@ -2361,6 +2508,7 @@ int msconnector_stock_sidecar_main(int argc, char **argv) {
     close(options.spool_directory_fd);
     (void)pthread_mutex_destroy(&context.spool_budget.lock);
     (void)pthread_mutex_destroy(&context.lock);
+    (void)pthread_cond_destroy(&context.worker_finished);
     msconnector_error_init(&error);
     msconnector_runtime_destroy(&runtime);
     return accept_status;
