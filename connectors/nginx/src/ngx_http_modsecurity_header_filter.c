@@ -35,6 +35,7 @@
 #include "ngx_http_modsecurity_mapper.h"
 #include "msconnector/event.h"
 #include "msconnector/event_jsonl.h"
+#include "ngx_http_modsecurity_phase4_error.h"
 
 static ngx_http_output_header_filter_pt ngx_http_next_header_filter;
 #if (NGX_HTTP_MODSECURITY_EARLY_HINTS)
@@ -1003,8 +1004,11 @@ static ngx_int_t
 ngx_http_modsecurity_finalize_response_block(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx, ngx_int_t status)
 {
-    ngx_int_t rc = ngx_http_filter_finalize_request(r,
-        &ngx_http_modsecurity_module, status);
+    ngx_int_t rc;
+
+    ngx_http_modsecurity_keep_replacement_page(r);
+    rc = ngx_http_filter_finalize_request(r, &ngx_http_modsecurity_module,
+        status);
     if (rc == NGX_AGAIN) {
         /* The error page is queued but another module's context may have
          * been cleared by finalization. Stop unsafe content handlers. */

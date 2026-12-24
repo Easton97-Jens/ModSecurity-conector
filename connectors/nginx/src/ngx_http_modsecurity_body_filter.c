@@ -872,7 +872,9 @@ ngx_http_modsecurity_forward_response_body_prefix(ngx_http_request_t *r,
     segment_previous->next = NULL;
     prefix_ret = ngx_http_next_body_filter(r, segment_start);
     segment_previous->next = chain;
-    if (prefix_ret != NGX_OK) {
+    /* NGX_AGAIN only says that a slow client has not taken everything yet.
+     * NGINX keeps those bytes; the terminal part must still follow them. */
+    if (prefix_ret != NGX_OK && prefix_ret != NGX_AGAIN) {
         return prefix_ret;
     }
     *terminal_input = chain;
