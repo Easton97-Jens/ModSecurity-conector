@@ -2,7 +2,7 @@ name: Connector runtime with CRS and no MRTS
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, ModSecurity-conectoren]
     paths:
       - .github/workflows/test-connectors-with-crs-no-mrts.yml
       - tests/test_ci_security_workflows.py
