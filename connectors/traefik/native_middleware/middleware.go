@@ -48,6 +48,7 @@ const (
 	defaultMaxResponseChunkBytes  = 32 << 10
 	defaultRequestBodyIdleTimeout = 1 * time.Second
 	maximumRequestBodyIdleTimeout = 60 * time.Second
+	maximumHeldRequests           = 8
 )
 
 var (
@@ -356,11 +357,12 @@ type outcomeAcknowledger interface {
 // New always creates the configured UDS bridge. Package tests use
 // newWithEngine to supply a recording engine.
 type Middleware struct {
-	holdSlots chan struct{}
-	next      http.Handler
-	config    Config
-	engine    TransactionOpener
-	name      string
+	// heldRequests counts the requests that currently use the hold directory.
+	heldRequests atomic.Int32
+	next         http.Handler
+	config       Config
+	engine       TransactionOpener
+	name         string
 }
 
 // New is Traefik's Go plugin entry point. Its http.Handler return signature is
@@ -550,17 +552,13 @@ func newMiddleware(next http.Handler, config Config, name string, engine Transac
 	if engine == nil {
 		return nil, errors.New("modsecurity native middleware: engine is required")
 	}
-	middleware := &Middleware{next: next, config: config, engine: engine, name: name}
-	if config.RequestHoldDirectory != "" {
-		middleware.holdSlots = make(chan struct{}, 8)
-	}
-	return middleware, nil
+	return &Middleware{next: next, config: config, engine: engine, name: name}, nil
 }
 
 // ServeHTTP evaluates bounded chunks. Opt-in request holding spools inspected
 // bytes to private disk before forwarding; responses remain incremental.
 func (middleware *Middleware) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
-	if middleware.holdSlots != nil && (request.Method == http.MethodConnect || request.Header.Get("Upgrade") != "") {
+	if middleware.holdsRequests() && (request.Method == http.MethodConnect || request.Header.Get("Upgrade") != "") {
 		http.Error(writer, "modsecurity request hold does not support protocol upgrades", http.StatusNotImplemented)
 		return
 	}
@@ -627,7 +625,7 @@ func (middleware *Middleware) serveApplication(writer http.ResponseWriter, reque
 	if originalBody != nil {
 		inspectingBody := &inspectingRequestBody{request: request, source: originalBody, state: state}
 		state.requestBody = inspectingBody
-		if middleware.holdSlots != nil && !requestEnd {
+		if middleware.holdsRequests() && !requestEnd {
 			held, cleanup := middleware.prepareHeldRequest(writer, request, inspectingBody)
 			if held == nil {
 				return
@@ -643,18 +641,39 @@ func (middleware *Middleware) serveApplication(writer http.ResponseWriter, reque
 	response.finish()
 }
 
+func (middleware *Middleware) holdsRequests() bool {
+	return middleware.config.RequestHoldDirectory != ""
+}
+
+// acquireHoldSlot admits at most maximumHeldRequests requests. A counter
+// replaces a buffered channel because Yaegi, which runs this plugin in Traefik,
+// blocks when a deferred call runs a stored function that receives from a
+// channel.
+func (middleware *Middleware) acquireHoldSlot() bool {
+	for {
+		held := middleware.heldRequests.Load()
+		if held >= maximumHeldRequests {
+			return false
+		}
+		if middleware.heldRequests.CompareAndSwap(held, held+1) {
+			return true
+		}
+	}
+}
+
+func (middleware *Middleware) releaseHoldSlot() {
+	middleware.heldRequests.Add(-1)
+}
+
 func (middleware *Middleware) prepareHeldRequest(writer http.ResponseWriter, request *http.Request, source *inspectingRequestBody) (*http.Request, func()) {
-	select {
-	case middleware.holdSlots <- struct{}{}:
-	default:
+	if !middleware.acquireHoldSlot() {
 		http.Error(writer, "modsecurity request hold capacity exhausted", http.StatusServiceUnavailable)
 		return nil, nil
 	}
-	release := func() { <-middleware.holdSlots }
 	transferred := false
 	defer func() {
 		if !transferred {
-			release()
+			middleware.releaseHoldSlot()
 		}
 	}()
 	held, cleanup, err := holdInspectedRequest(middleware.config.RequestHoldDirectory, source)
@@ -672,7 +691,7 @@ func (middleware *Middleware) prepareHeldRequest(writer http.ResponseWriter, req
 	clone.GetBody = nil
 	transferred = true
 	return clone, func() {
-		defer release()
+		defer middleware.releaseHoldSlot()
 		cleanup()
 	}
 }
