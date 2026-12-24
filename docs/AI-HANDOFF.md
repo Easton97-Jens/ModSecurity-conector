@@ -7,17 +7,18 @@
 Snapshot **2026-12-24 UTC** (Claude Code). Goal: `master` keeps only the four
 native C/C++ connectors Apache, NGINX, HAProxy (HTX) and lighttpd with
 `common/`, and the findings of the C review are corrected. The corrections are
-merged. The removals follow in separate pull requests.
+merged. The removals follow in separate pull requests. After that, all four
+connectors get the same visible behaviour where the hosts allow it.
 
-- Merged on 2026-12-24: Parent #595 (`d702b3fc`) and Framework #314
-  (`90556406`).
-- Open: Framework #316 and Parent #602, both on the branch
-  `claude/remove-retired-paths-20261224`.
+- Merged on 2026-12-24: Parent #595 (`d702b3fc`), Framework #314 (`90556406`),
+  Framework #316 (`03227e48`) and the pin update, Parent #604 (`7423095b`).
+- Open: Parent #602 on the branch `claude/remove-retired-paths-20261224`.
 - Archive: the branch `master_archiv_20261224` in both repositories keeps
   every removed file.
 
-Read back the current head, CI and Sonar state before continuing. Merging
-#316 or #602 is not authorized.
+Read back the current head, CI and Sonar state before continuing. On
+2026-12-24 the owner allowed merging the pull requests of this task in both
+repositories once CI and Sonar are green.
 
 ## Relevant components and completed work
 
@@ -40,22 +41,24 @@ and, for the removals, in
 
 Parent #602 removes retired Envoy, Traefik and SPOE files, 15 unused Common
 modules, the job `connector-parser-fuzz` and old Change Records. Framework #316
-removes the tests and tools for these products. No gitlink or MRTS change.
+removed the tests and tools for these products. No gitlink or MRTS change.
 
 ## Decisions, rejected approaches and open work
 
 - The Apache output filter stays before `mod_headers`. Behind `mod_deflate`,
   Phase 4 would inspect compressed bodies.
-- Phase 4 results are documented per host and not unified, because the hosts
-  differ in how long they can hold a response.
+- Owner decision of 2026-12-24: every connector shall hold a response of up to
+  64 KiB until Phase 4 is decided, so that all of them answer with 403. The
+  README files describe the current state, which still differs per host.
 - Do not change the branches `ModSecurity-conectoren`, `master2`, `rust` and
   `codex/rust-migration-20261222`.
-- `response_companion_transport.c` stays, because the HAProxy filter still
-  offers `response-companion-socket`. Open: remove the complete companion path
-  or repair its tests.
-- Open: files that the owner has not decided on, for example
-  `connectors/_template`, the Go tool files and `.gitleaksignore`. Do not
-  delete them without approval.
+- `response_companion_transport.c` stays in #602, because the HAProxy filter
+  still offers `response-companion-socket`. The owner has approved removing the
+  complete companion path in a later pull request.
+- Also approved for later pull requests, each with proof that nothing needs the
+  files: `connectors/_template`, the Go tool files, unused Common sources and a
+  shorter `.gitleaksignore`.
+- HTTP/2 and HTTP/3 support is wanted where the host offers it.
 - Open: known limitations of the hosts are listed in the Change Record.
 
 ## Executed checks and limitations
@@ -80,9 +83,6 @@ Framework in `PYTHONPATH`, and `rtk bypass git diff --check`.
 
 ## Next steps
 
-1. After approval, merge Framework #316.
-2. Update the pin through the `Update submodules` workflow. Until then the CI
-   of Parent #602 fails, because the pinned Framework still lists the removed
-   files.
-3. Bring `master` into the branch of Parent #602, check CI and Sonar, and merge
-   it after approval.
+1. Check CI and Sonar of Parent #602 and merge it.
+2. Deliver the common Phase 4 behaviour, Framework changes first.
+3. Deliver the approved removals and the status table in `README.md`.

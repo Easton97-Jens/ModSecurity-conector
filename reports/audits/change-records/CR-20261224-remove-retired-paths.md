@@ -72,7 +72,7 @@ The local host runs are development checks. No run-scoped runtime evidence was c
 
 ## Known limitations
 
-The change needs the Framework revision that no longer builds the removed files. With the current pin the Framework checks still look for them.
+The change needs the Framework revision `03227e48`, which no longer builds the removed files. `master` pins it since pull request 604.
 
 ## Remaining risks
 
