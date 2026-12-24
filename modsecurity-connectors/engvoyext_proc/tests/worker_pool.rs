@@ -18,6 +18,7 @@ use std::{
     os::unix::fs::DirBuilderExt,
     path::{Path, PathBuf},
     process::Stdio,
+    sync::atomic::{AtomicUsize, Ordering},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio::{
@@ -32,13 +33,34 @@ use tokio_stream::wrappers::ReceiverStream;
 use tonic::{transport::Channel, Code, Request, Streaming};
 
 struct Fixture(PathBuf);
+static NEXT_FIXTURE: AtomicUsize = AtomicUsize::new(0);
 impl Fixture {
     fn new() -> Self {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let directory = std::env::temp_dir().join(format!("ewp-{}-{stamp}", std::process::id()));
+        Self::at(stamp)
+    }
+    fn at(stamp: u128) -> Self {
+        // A wall-clock sample can be equal across parallel test threads.
+        let mut current = NEXT_FIXTURE.load(Ordering::Relaxed);
+        let sequence = loop {
+            let next = current
+                .checked_add(1)
+                .expect("fixture identity sequence exhausted");
+            match NEXT_FIXTURE.compare_exchange_weak(
+                current,
+                next,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(previous) => break previous,
+                Err(observed) => current = observed,
+            }
+        };
+        let directory =
+            std::env::temp_dir().join(format!("ewp-{}-{stamp}-{sequence}", std::process::id()));
         fs::DirBuilder::new()
             .mode(0o700)
             .create(&directory)
@@ -71,6 +93,38 @@ impl Fixture {
             .kill_on_drop(true);
         command
     }
+}
+
+#[test]
+fn simultaneous_fixtures_at_the_same_clock_tick_have_distinct_private_paths() {
+    use std::{collections::BTreeSet, os::unix::fs::PermissionsExt, sync::Arc};
+
+    let barrier = Arc::new(std::sync::Barrier::new(8));
+    let threads: Vec<_> = (0..8)
+        .map(|_| {
+            let barrier = Arc::clone(&barrier);
+            std::thread::spawn(move || {
+                barrier.wait();
+                Fixture::at(0)
+            })
+        })
+        .collect();
+    // Join every thread before asserting, including the pre-fix failure path.
+    let results: Vec<_> = threads.into_iter().map(|thread| thread.join()).collect();
+    let mut paths = BTreeSet::new();
+    for fixture in results.iter().filter_map(|result| result.as_ref().ok()) {
+        assert_eq!(
+            fs::metadata(&fixture.0).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        paths.insert(fixture.0.clone());
+        fs::remove_dir_all(&fixture.0).unwrap();
+    }
+    assert!(
+        results.iter().all(Result::is_ok),
+        "same-clock fixtures collided"
+    );
+    assert_eq!(paths.len(), 8);
 }
 
 fn pids(lines: &[String]) -> Vec<u32> {

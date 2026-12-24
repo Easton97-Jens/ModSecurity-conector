@@ -1415,3 +1415,43 @@ configuration/fault/fuzz/mutation/version or full-profile acceptance. The source
 qualified6d570be1/b61835bc candidate remains distinct from later publication
 heads and exact-head CI. Normal separate Framework/Parent publication, current
 CI and both maintained PR readbacks are recorded separately. Full acceptance0/10.
+
+### Parallel worker-fixture identity, 2026-12-24
+
+Parent864afcb6 Stable CI51537650413/job159278686466 failed at exclusive fixture
+directory creation (`AlreadyExists`) before native worker launch. Rust1.90 and
+both Framework043b67fe CI jobs passed. The original CI log remains retained.
+The PID plus wall-clock nanosecond name did not guarantee uniqueness across
+parallel tests. Controlled pre-fix1566 creates eight fixtures at the same clock
+tick and reproduces seven exclusive-create collisions; all threads are joined,
+and the original source, ELF and failure log remain available.
+
+The test helper now includes a checked process-local atomic sequence in the
+private directory name. A compare-exchange loop supports both compilers without
+allowing counter wrap. Exclusive creation and0700 stay strict; there is no retry,
+reuse or removal of a pre-existing path. The eight-thread same-tick regression
+checks eight distinct private directories and removes only its owned fixtures.
+All seven existing native worker assertions/deadlines remain unchanged.
+
+Corrected1568 passes all eight worker tests on actual Stable1.100.1. Complete
+Root1571/1573 runs on actual Stable1.100.1/Rust1.90.0 each pass806 tests with
+zero ignored, all-target builds, seven actual SDK/ELF loaders, strict formatting,
+rustdoc/Clippy and expected backend-selection refusals. SDK3.0.19 and all160
+selected package identities remain unchanged. Existing installed formatters/
+compilers are used; no toolchain or package is installed for this repair.
+
+The first full local1569 run retains FAIL:545/547 Core tests passed, while two
+unchanged foreign-owner controls could not chown to an unmapped UID in the
+restricted execution context (`EINVAL`). Fresh actual-root/chown preflights
+1570/1572 pass before the identical full runs; no owner assertion is skipped or
+relaxed. The old failure remains distinct from those context-correct results.
+
+Only the existing worker_pool.rs fixture differs in the209-file Rust/Cargo snapshot; all208
+other files and product/dependency inputs match the precedingbc36454f snapshot.
+The complete Rust source digest consequently changes for the test file. Earlier
+NGINX H1/H2, Envoy and SDK artifacts/receipts keep their original source identity;
+they are neither overwritten nor relabelled as a new exact-head runtime pair.
+Framework043b67fe/runtimeef51d8a8, gitlink/MRTS pins and local C findings stay
+unchanged. New-head CI and both maintained PR readbacks are recorded separately.
+The original full migration, clean Rust combination contract and profile
+acceptance remain unfinished; full acceptance0/10.

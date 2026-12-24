@@ -206,3 +206,47 @@ eine gesonderte Ebene im gepflegten
 [Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).
 Dynamische Module, vollständige Protokoll-/Versions-/Fehlermatrizen,
 Worker/Multicore, harte native Hänger und die Gesamtmigration bleiben offen.
+
+### Parallele Worker-Fixture-Identität, 2026-12-24
+
+Parent864afcb6 Stable-CI51537650413/Job159278686466 scheiterte beim exklusiven
+Anlegen eines Fixture-Verzeichnisses (`AlreadyExists`) vor dem nativen Start.
+Rust1.90 und beide Framework043b67fe-CI-Jobs bestanden. Das ursprüngliche CI-Log
+bleibt erhalten. PID plus Wallclock-Nanosekunden garantierten bei parallelen
+Tests keine Eindeutigkeit. Die kontrollierte Vorher-Gegenprobe1566 erzeugt acht
+Fixtures zum selben Uhrzeit-Tick und reproduziert sieben Exklusivanlage-Kollisionen.
+Alle Threads werden gejoint; ursprüngliche Quellen, ELF und Fehlprotokoll bleiben
+verfügbar.
+
+Der Testhelfer ergänzt einen geprüften prozesslokalen atomaren Zähler im privaten
+Verzeichnisnamen. Eine Compare-Exchange-Schleife unterstützt beide Compiler ohne
+Zählerüberlauf. Exklusivanlage und0700 bleiben strikt; kein Retry, keine Wieder-
+verwendung und kein Entfernen vorbestehender Pfade. Die Acht-Thread-Gegenprobe
+prüft acht unterschiedliche private Verzeichnisse und entfernt nur ihre eigenen
+Fixtures. Alle sieben bestehenden nativen Worker-Assertions/-Fristen bleiben
+unverändert.
+
+Korrigierte1568 besteht alle acht Worker-Tests auf tatsächlichem Stable1.100.1.
+Vollständige Root1571/1573 auf tatsächlichem Stable1.100.1/Rust1.90.0 bestehen
+je806 Tests, null ignoriert, All-Target-Builds, sieben echte SDK-/ELF-Loader,
+strikte Format-/Rustdoc-/Clippy-Prüfungen und erwartete Backend-Ablehnungen.
+SDK3.0.19 und alle160 gewählten Paketidentitäten bleiben unverändert. Verwendet
+werden vorhandene installierte Formatter/Compiler; für diese Reparatur wird
+weder eine Toolchain noch ein Paket installiert.
+
+Der erste vollständige lokale1569 bleibt FAIL:545/547 Core-Tests bestanden;
+zwei unveränderte Fremdeigentümer-Kontrollen konnten im eingeschränkten Kontext
+nicht auf eine ungemappte UID chownen (`EINVAL`). Frische tatsächliche Root-/
+chown-Preflights1570/1572 bestehen vor denselben vollständigen Läufen; keine
+Eigentümer-Assertion wird übersprungen oder gelockert. Der alte Fehllauf bleibt
+von den Ergebnissen im korrekten Kontext getrennt.
+
+Im209-Datei-Rust-/Cargo-Snapshot unterscheidet sich nur die bestehende worker_pool.rs-Fixture;
+alle208 übrigen Dateien sowie Produkt-/Abhängigkeitseingaben entsprechen dem
+vorherigenbc36454f-Snapshot. Der vollständige Rust-Quellhash ändert sich dadurch
+für die Testdatei. Frühere NGINX-H1-/H2-, Envoy- und SDK-Artefakte/-Belege behalten
+ihre ursprüngliche Quellenidentität; sie werden weder überschrieben noch als
+neues exaktes Head-Runtime-Paar umetikettiert. Framework043b67fe/runtimeef51d8a8,
+Gitlink-/MRTS-Pins und lokale C-Befunde bleiben unverändert. Neue Head-CI und beide
+gepflegten PR-Rücklesungen werden gesondert erfasst. Ursprüngliche Gesamtmigration,
+sauberer Rust-Kombinationsvertrag und Profilabnahme bleiben unvollständig;0/10.
