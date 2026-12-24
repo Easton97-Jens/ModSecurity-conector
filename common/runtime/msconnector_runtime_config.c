@@ -465,6 +465,23 @@ static int parse_runtime_config_line(
     }
     return 1;
 }
+/* fgets() hides an embedded NUL and the rest of such a line would be dropped
+ * without notice. Read the line byte by byte and report the NUL instead. */
+static int read_config_line(FILE *file, char *line, size_t line_size, int *has_nul) {
+    size_t length = 0U;
+    int value = 0;
+
+    *has_nul = 0;
+    while (value != EOF && value != '\n' && length + 1U < line_size) {
+        value = getc(file);
+        if (value != EOF) {
+            *has_nul = *has_nul || value == 0;
+            line[length++] = (char)value;
+        }
+    }
+    line[length] = '\0';
+    return length > 0U && !ferror(file);
+}
 int load_runtime_config(
     msconnector_runtime *runtime,
     const char *connector_name,
@@ -474,6 +491,7 @@ int load_runtime_config(
     FILE *file;
     char line[RUNTIME_CONFIG_LINE_SIZE];
     unsigned long line_number = 0UL;
+    int has_nul;
 
     if (runtime == NULL || string_is_empty(connector_name) || string_is_empty(config_path)) {
         set_text_error(error, error_len, "connector name and config path are required");
@@ -491,8 +509,16 @@ int load_runtime_config(
         }
         return 0;
     }
-    while (fgets(line, sizeof(line), file) != NULL) {
+    while (read_config_line(file, line, sizeof(line), &has_nul)) {
         ++line_number;
+        if (has_nul) {
+            if (error != NULL && error_len > 0U) {
+                (void)snprintf(error, error_len,
+                    "configuration line %lu contains a NUL byte", line_number);
+            }
+            (void)fclose(file);
+            return 0;
+        }
         if (!parse_runtime_config_line(
                 runtime, line, line_number, feof(file), error, error_len)) {
             (void)fclose(file);

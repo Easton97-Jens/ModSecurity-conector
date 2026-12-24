@@ -490,7 +490,7 @@ static int apache_store_native_intervention(msc_t *msr, request_rec *r,
         msr->native_event_phase, &common_intervention);
     status = msconnector_intervention_normalize_status(intervention->url,
             intervention->status, default_block_status);
-    if (msconnector_rule_id_extract_from_message(intervention->log,
+    if (msconnector_rule_id_extract_for_transaction(msr->t, intervention->log,
             rule_id, sizeof(rule_id)) < 0 && msr->response.body_append_active) {
         return apache_record_failure(msr, r,
             MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE);

@@ -148,6 +148,13 @@ int msconnector_json_utf8_is_valid_n(const char *src, size_t src_size) {
     return 1;
 }
 
+/* U+2028 and U+2029 are valid in JSON strings, but log viewers and JavaScript
+ * consumers treat them as line breaks. */
+static int is_line_separator_sequence(const unsigned char *bytes, size_t size) {
+    return size == 3U && bytes[0] == 0xe2U && bytes[1] == 0x80U &&
+        (bytes[2] == 0xa8U || bytes[2] == 0xa9U);
+}
+
 static size_t append_json_default_value(
     const unsigned char *bytes,
     size_t remaining,
@@ -157,7 +164,7 @@ static size_t append_json_default_value(
     size_t *position) {
     const size_t sequence_size = valid_utf8_sequence_size(bytes, remaining);
 
-    if (value < 0x20U) {
+    if (value < 0x20U || value == 0x7fU) {
         append_json_byte_escape(value, dst, dst_size, position);
         return 1U;
     }
@@ -169,9 +176,43 @@ static size_t append_json_default_value(
         append_json_byte_escape(value, dst, dst_size, position);
         return 1U;
     }
+    if (is_line_separator_sequence(bytes, sequence_size)) {
+        append_json_bytes(bytes[2] == 0xa8U ? "\\u2028" : "\\u2029", 6U,
+            dst, dst_size, position);
+        return sequence_size;
+    }
 
     append_json_bytes((const char *)bytes, sequence_size, dst, dst_size, position);
     return sequence_size;
+}
+
+/* Append one input character and return the number of input bytes used. */
+static size_t append_json_value(
+    const unsigned char *bytes,
+    size_t remaining,
+    char *dst,
+    size_t dst_size,
+    size_t *position) {
+    switch (bytes[0]) {
+    case '"':
+        append_json_escape_sequence('"', dst, dst_size, position);
+        return 1U;
+    case '\\':
+        append_json_escape_sequence('\\', dst, dst_size, position);
+        return 1U;
+    case '\n':
+        append_json_escape_sequence('n', dst, dst_size, position);
+        return 1U;
+    case '\r':
+        append_json_escape_sequence('r', dst, dst_size, position);
+        return 1U;
+    case '\t':
+        append_json_escape_sequence('t', dst, dst_size, position);
+        return 1U;
+    default:
+        return append_json_default_value(bytes, remaining, bytes[0], dst,
+            dst_size, position);
+    }
 }
 
 size_t msconnector_json_escape_n(
@@ -189,30 +230,8 @@ size_t msconnector_json_escape_n(
     bytes = (const unsigned char *)(src == NULL ? "" : src);
 
     while (index < src_size) {
-        const unsigned char value = bytes[index];
-        switch (value) {
-        case '"':
-            append_json_escape_sequence('"', dst, dst_size, &position);
-            break;
-        case '\\':
-            append_json_escape_sequence('\\', dst, dst_size, &position);
-            break;
-        case '\n':
-            append_json_escape_sequence('n', dst, dst_size, &position);
-            break;
-        case '\r':
-            append_json_escape_sequence('r', dst, dst_size, &position);
-            break;
-        case '\t':
-            append_json_escape_sequence('t', dst, dst_size, &position);
-            break;
-        default:
-            index += append_json_default_value(bytes + index, src_size - index,
-                value, dst, dst_size, &position) - 1U;
-            break;
-        }
-
-        ++index;
+        index += append_json_value(bytes + index, src_size - index, dst,
+            dst_size, &position);
     }
 
     if (dst != 0 && dst_size != 0) {
@@ -220,6 +239,29 @@ size_t msconnector_json_escape_n(
     }
 
     return position;
+}
+
+size_t msconnector_json_escaped_prefix_n(
+    const char *src,
+    size_t src_size,
+    size_t max_escaped) {
+    size_t position = 0U;
+    size_t index = 0U;
+
+    if (src == NULL) {
+        return 0U;
+    }
+    while (index < src_size) {
+        const size_t used = append_json_value(
+            (const unsigned char *)src + index, src_size - index, NULL, 0U,
+            &position);
+
+        if (position > max_escaped) {
+            break;
+        }
+        index += used;
+    }
+    return index;
 }
 
 size_t msconnector_json_escape(

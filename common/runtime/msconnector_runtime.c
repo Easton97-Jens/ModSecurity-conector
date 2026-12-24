@@ -273,6 +273,10 @@ int validate_request_input(
         return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
             "request headers are required when header_count is nonzero", "runtime");
     }
+    if (!msconnector_headers_are_nul_free(request->headers, request->header_count)) {
+        return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
+            "request header contains a NUL byte", "runtime");
+    }
     if (request->body.size > 0U && request->body.data == NULL) {
         return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
             "request body data is required when body size is nonzero", "runtime");
@@ -290,6 +294,10 @@ int validate_response_input(
     if (response->header_count > 0U && response->headers == NULL) {
         return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
             "response headers are required when header_count is nonzero", "runtime");
+    }
+    if (!msconnector_headers_are_nul_free(response->headers, response->header_count)) {
+        return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
+            "response header contains a NUL byte", "runtime");
     }
     if (response->body.size > 0U && response->body.data == NULL) {
         return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,

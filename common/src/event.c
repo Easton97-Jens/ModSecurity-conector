@@ -360,8 +360,8 @@ static void sanitize_event_protocol_fields(
     }
 }
 
-static int event_serialization_is_valid(const msconnector_event *event) {
-    return event_fields_are_lossless(event) &&
+int msconnector_event_is_serializable(const msconnector_event *event) {
+    return event != NULL && event_fields_are_lossless(event) &&
         msconnector_event_transport_provenance_is_valid(event) &&
         (event->meta.transport_case_id == NULL ||
             event->meta.transport_case_id[0] == '\0' ||
@@ -510,6 +510,73 @@ int msconnector_event_uri_redact_query(const char *uri, char *dst, size_t dst_si
     return msconnector_event_uri_redact_query_ex(uri, dst, dst_size, NULL);
 }
 
+int msconnector_event_uri_bound(
+    const char *uri,
+    char *dst,
+    size_t dst_size,
+    int *truncated) {
+    static const char marker[] = "?" MSCONNECTOR_EVENT_URI_REDACTION;
+    size_t input_size;
+    size_t query_offset;
+    size_t path_size;
+    size_t available;
+    size_t kept;
+    int redacted;
+
+    if (truncated != NULL) {
+        *truncated = 0;
+    }
+    if (dst == NULL || dst_size < MSCONNECTOR_EVENT_URI_SAFE_BUFFER_SIZE) {
+        if (dst != NULL && dst_size > 0U) {
+            dst[0] = '\0';
+        }
+        if (truncated != NULL) {
+            *truncated = 1;
+        }
+        return 0;
+    }
+    if (uri == NULL) {
+        dst[0] = '\0';
+        return 0;
+    }
+    redacted = event_uri_query_is_redacted(uri, &input_size, &query_offset);
+    path_size = redacted ? query_offset : input_size;
+    available = dst_size - 1U - (redacted ? sizeof(marker) - 1U : 0U);
+    kept = msconnector_json_escaped_prefix_n(uri, path_size, available);
+    memmove(dst, uri, kept);
+    if (redacted) {
+        memcpy(dst + kept, marker, sizeof(marker));
+    } else {
+        dst[kept] = '\0';
+    }
+    if (truncated != NULL && (kept < path_size ||
+            (!redacted && input_size == EVENT_TEXT_INPUT_SIZE))) {
+        *truncated = 1;
+    }
+    return redacted;
+}
+
+int msconnector_event_copy_with_bounded_uri(
+    const msconnector_event *source,
+    msconnector_event *projected,
+    char *uri,
+    size_t uri_size) {
+    int truncated = 0;
+    int redacted;
+
+    if (source == NULL || projected == NULL || uri == NULL ||
+        uri_size < MSCONNECTOR_EVENT_URI_SAFE_BUFFER_SIZE) {
+        return 0;
+    }
+    *projected = *source;
+    redacted = msconnector_event_uri_bound(source->request.uri, uri, uri_size,
+        &truncated);
+    projected->request.uri = uri;
+    projected->flags.redacted = source->flags.redacted != 0 || redacted != 0;
+    projected->flags.truncated = source->flags.truncated != 0 || truncated != 0;
+    return 1;
+}
+
 static int event_redacted_for_serialization(
     const msconnector_event *event,
     int uri_redacted) {
@@ -533,6 +600,8 @@ static int append_escaped_protocol_string(
     written = snprintf(dst + *offset, dst_size - *offset,
         ",\"%s\":\"%s\"", name, value);
     if (written < 0 || (size_t)written >= dst_size - *offset) {
+        /* Never leave a partial member behind the last complete one. */
+        dst[*offset] = '\0';
         return 0;
     }
     *offset += (size_t)written;
@@ -551,6 +620,7 @@ static int append_protocol_bool(
     }
     written = snprintf(dst + *offset, dst_size - *offset, ",\"%s\":%s", name, json_bool(value));
     if (written < 0 || (size_t)written >= dst_size - *offset) {
+        dst[*offset] = '\0';
         return 0;
     }
     *offset += (size_t)written;
@@ -699,6 +769,27 @@ static int is_bounded_transport_value(const char *value) {
         EVENT_TRANSPORT_PROVENANCE_MAX_LENGTH);
 }
 
+int msconnector_event_transport_case_id_is_valid(const char *value) {
+    return is_bounded_transport_case_id(value);
+}
+
+const char *msconnector_event_safe_connection_id(const msconnector_event *event) {
+    const char *value = event == NULL ? NULL : event->protocol.connection_id;
+
+    if (value == NULL) {
+        return NULL;
+    }
+    if ((event->protocol.negotiated_protocol != NULL &&
+            strcmp(event->protocol.negotiated_protocol, "h3") == 0) ||
+        (event->protocol.downstream_protocol != NULL &&
+            strcmp(event->protocol.downstream_protocol, "h3") == 0) ||
+        (event->protocol.transport != NULL &&
+            strcmp(event->protocol.transport, "quic_udp") == 0)) {
+        return is_nonreversible_quic_connection_id(value) ? value : NULL;
+    }
+    return value;
+}
+
 int msconnector_event_transport_provenance_is_valid(const msconnector_event *event) {
     return event != NULL &&
         is_bounded_transport_value(event->protocol.stream_reset_code) &&
@@ -776,16 +867,17 @@ const char *msconnector_event_default_level(const char *message_id) {
         strcmp(message_id, MSCONN_EVENT_ENGINE_UNAVAILABLE) == 0 ||
         strcmp(message_id, MSCONN_EVENT_INVALID_ENGINE_RESPONSE) == 0 ||
         strcmp(message_id, MSCONN_EVENT_CONNECTOR_ERROR) == 0 ||
-        strcmp(message_id, MSCONN_EVENT_PROTOCOL_ERROR) == 0) {
+        strcmp(message_id, MSCONN_EVENT_PROTOCOL_ERROR) == 0 ||
+        strcmp(message_id, MSCONN_EVENT_CLIENT_CANCEL) == 0 ||
+        strcmp(message_id, MSCONN_EVENT_UPSTREAM_DISCONNECT) == 0) {
+        /* Both transport losses are published with status `error`. */
         return "error";
     }
     if (strcmp(message_id, MSCONN_EVENT_REQUEST_BLOCKED) == 0 ||
         strcmp(message_id, MSCONN_EVENT_RESPONSE_BLOCKED) == 0 ||
         strcmp(message_id, MSCONN_EVENT_BODY_LIMIT) == 0 ||
         strcmp(message_id, MSCONN_EVENT_PHASE4_LATE_INTERVENTION) == 0 ||
-        strcmp(message_id, MSCONN_EVENT_UNSUPPORTED_CAPABILITY) == 0 ||
-        strcmp(message_id, MSCONN_EVENT_CLIENT_CANCEL) == 0 ||
-        strcmp(message_id, MSCONN_EVENT_UPSTREAM_DISCONNECT) == 0) {
+        strcmp(message_id, MSCONN_EVENT_UNSUPPORTED_CAPABILITY) == 0) {
         return "warn";
     }
     return "info";
@@ -886,7 +978,7 @@ static int initialize_event_json_output(
     if (event == 0 || dst == 0 || dst_size == 0) {
         return 0;
     }
-    if (!event_serialization_is_valid(event)) {
+    if (!msconnector_event_is_serializable(event)) {
         if (truncated != 0) {
             *truncated = 1;
         }
@@ -903,6 +995,7 @@ static int write_event_json_parts(
     int serialization_truncated,
     int *truncated) {
     const int required = format_event_json(0, 0, parts);
+    int written;
 
     if (required < 0 || (size_t)required >= dst_size) {
         dst[0] = '\0';
@@ -913,7 +1006,7 @@ static int write_event_json_parts(
     }
 
     parts->flags[EVENT_JSON_TRUNCATED] = json_bool(was_truncated);
-    const int written = format_event_json(dst, dst_size, parts);
+    written = format_event_json(dst, dst_size, parts);
     if (written < 0 || (size_t)written >= dst_size) {
         dst[0] = '\0';
         if (truncated != 0) {

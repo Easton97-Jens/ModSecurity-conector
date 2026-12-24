@@ -246,6 +246,43 @@ evidence exists. The focused H1/H2 evidence placeholder is
 its run-scoped artifacts after execution. This source contract does not label
 either H1 or H2 as passed.
 
+## Phase-4 result by response type
+
+A rule such as `phase:4,deny,status:403` can only change the status while no
+part of the response has been forwarded. The connectors differ in how long
+they can wait, so the same rule can have a different visible result on each
+host. Compare the same section in the [NGINX](../nginx/README.md#phase-4-result-by-response-type),
+[HAProxy](../haproxy/README.md#phase-4-result-by-response-type) and
+[lighttpd](../lighttpd/README.md#phase-4-result-by-response-type) README.
+
+| Response | `safe` | `off` and `strict` |
+| --- | --- | --- |
+| The end of the response arrives together with its first data, for example a static file of any size | `403` | `403` |
+| Data was already forwarded, for example a large or chunked backend response | Complete response with its original status; the match is logged | The connection is closed and the response is incomplete |
+
+A small backend response can end up in either row. It depends on whether
+`mod_proxy` passes data and end of response in one step. Do not rely on `403`
+for backend responses. Bytes that were already sent cannot be recalled in any
+mode.
+
+## Phase-3 rules and `mod_headers`
+
+Phase 3 runs before `mod_headers` applies its `Header` directives. The module
+registers its output filter at `AP_FTYPE_CONTENT_SET - 3`; `mod_headers` and
+`mod_deflate` run later at `AP_FTYPE_CONTENT_SET`. A `phase:3` rule therefore
+sees the headers of the handler or backend. It does not see a header that
+`Header set` adds, and it still sees a header that `Header unset` removes.
+This order is intentional: behind `mod_deflate`, Phase 4 would inspect
+compressed response bodies.
+
+## Compiler options of the module
+
+`build/apxs-wrapper` compiles with `-O2` after the flags that APXS reports for
+the installed httpd. The earlier `-O0` disabled `_FORTIFY_SOURCE`, which needs
+optimization. The wrapper adds no other hardening option. Stack protector,
+`_FORTIFY_SOURCE` and RELRO come from the compiler defaults and the httpd
+flags. Check the built module with `readelf` when a deployment requires them.
+
 ## Phase-4 mode and response-body limit ownership
 
 Response-body inspection limit and action are configured exclusively through

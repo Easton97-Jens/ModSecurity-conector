@@ -13,6 +13,9 @@
 extern "C" {
 #endif
 
+/* Callback table of the adapter contract check. No in-tree connector is driven
+ * through it. Integer callbacks return 1 on success and 0 on failure; on
+ * failure they set `error`. `tx`, `decision` and `error` are never NULL. */
 typedef struct msconnector_adapter {
     const msconnector_adapter_metadata *(*metadata)(void *userdata);
     const msconnector_capabilities *(*capabilities)(void *userdata);

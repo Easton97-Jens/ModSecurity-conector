@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 #define _POSIX_C_SOURCE 200809L
 
 #include "response_companion_client.h"
@@ -282,7 +284,9 @@ static int valid_status_for_success(uint8_t opcode, msconnector_decision_kind ki
     uint16_t status)
 {
     if (status >= 100U && status <= 599U) {
-        return 1;
+        /* A denied or failed response never carries a success status. */
+        return (kind != MSCONNECTOR_DECISION_KIND_DENY &&
+            kind != MSCONNECTOR_DECISION_KIND_ERROR) || status >= 400U;
     }
     if ((opcode == MRC1_CANCEL || opcode == MRC1_RELEASE) &&
         kind == MSCONNECTOR_DECISION_KIND_ERROR) {
@@ -614,9 +618,13 @@ int msconnector_response_companion_client_claim(
 {
     const size_t size = bounded_string_size(handle,
         MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_HANDLE_SIZE);
-    if (!client_is_open(client) || handle == NULL || size !=
-        MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_HANDLE_SIZE - 1U ||
-        client->claimed) {
+    if (!client_is_open(client) || client->claimed) {
+        set_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+            "MRC1 CLAIM is out of sequence");
+        return 0;
+    }
+    if (handle == NULL || size !=
+        MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_HANDLE_SIZE - 1U) {
         set_error(error, MSCONNECTOR_ERROR_PROTOCOL,
             "MRC1 CLAIM arguments are invalid");
         return 0;
@@ -709,7 +717,7 @@ int msconnector_response_companion_client_commit(
     unsigned char payload[2];
     if (!client_is_open(client) || !client->claimed || !client->response_headers ||
         client->committed || client->outcome_recorded || client->response_eos ||
-        !headers_sent || headers_sent > 1 ||
+        headers_sent != 1 ||
         body_started < 0 || body_started > 1) {
         set_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE, "MRC1 COMMIT is invalid");
         return 0;

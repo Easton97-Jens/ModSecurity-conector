@@ -8,8 +8,10 @@ extern "C" {
 #endif
 /*
  * Compatibility phase flags plus the canonical P1–P4 contract.  The legacy
- * transaction_id remains borrowed for ABI compatibility; the contract owns a
- * bounded copy of its identifier and metadata.
+ * transaction_id remains borrowed for ABI compatibility and may dangle once
+ * the caller's string ends; read contract.transaction_id, an owned bounded
+ * copy, instead.  response_headers_committed, response_body_started and
+ * response_body_truncated carry no decision; the runtime keeps its own state.
  */
 typedef struct msconnector_transaction_state {
     const char *transaction_id;

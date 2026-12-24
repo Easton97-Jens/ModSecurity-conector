@@ -9,11 +9,16 @@ Framework catalog and integration guidance is in
 `modules/ModSecurity-test-Framework/docs/catalog-and-cases.md` and
 `modules/ModSecurity-test-Framework/docs/connector-integration.md`.
 
-- Verify license requirements before importing or adapting any code.
-- Validate the PoC Autotools/APXS helper on a host with Apache development
-  tools installed.
-- Define capability flags for request body, response body, audit log, reload,
-  and custom transaction ID.
+- [x] License requirements of the imported code: Apache-2.0, recorded per file
+  in [ORIGIN.md](ORIGIN.md) and `SOURCE_MAP.json`, text in `licenses/apache/`.
+  Check each further import before adapting it.
+- [x] The Autotools/APXS build works on a host with Apache development tools:
+  materialized, configured, and built on 2026-12-22 with Apache 2.4.66 and
+  libModSecurity 3.0.18. This proves the build, not the runtime behavior.
+- [x] Capability flags for request body, response body, and transaction ID are
+  defined in `capabilities.json`.
+- [ ] Audit log and reload have no capability flag. The flag catalog belongs to
+  the Framework, so it has to define them first.
 - Port only proven Apache-specific tests into `modules/ModSecurity-test-Framework/tests/upstream/connector-specific/apache/`.
 - Document every reused concept as `connector-specific` or `engine-specific`.
 - Turn the minimal smoke harness into a connector-specific regression test only

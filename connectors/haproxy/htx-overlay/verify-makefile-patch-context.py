@@ -34,7 +34,8 @@ def main() -> int:
     actual = tuple(lines[ANCHOR_LINE - 1 : ANCHOR_LINE - 1 + len(EXPECTED_LINES)])
     if actual != EXPECTED_LINES:
         print(
-            "HAProxy Makefile does not match the exact 3.2.22 overlay anchor; "
+            "HAProxy Makefile does not match the overlay anchor for the release "
+            "in version-contract.json; "
             "refusing offset or fuzzy patch application",
             file=sys.stderr,
         )

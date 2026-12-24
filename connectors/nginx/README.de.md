@@ -689,14 +689,33 @@ NGINX verantwortet weiterhin die Ablehnung ungültigen HTTPs und eines fehlenden
 Host-Headers. Diese technischen Mappingfehler führen keine WAF-Bodygrenze oder
 Regelentscheidung ein.
 
+## Filter-Reihenfolge
+
+NGINX führt Ausgabefilter in umgekehrter Reihenfolge ihrer Initialisierung aus.
+Die Liste `ngx_module_order` in `config` ordnet den Connector so ein, dass eine
+Response die Filter in dieser Reihenfolge durchläuft:
+
+1. `ngx_http_copy_filter_module` und die Inhaltsfilter, etwa Headers, Userid,
+   Gunzip, Addition, Sub, Image, XSLT, Charset, SSI und Postpone;
+2. `ngx_http_modsecurity_module`;
+3. Gzip, Range-Header, HTTP/2 und Chunked, danach das Schreiben auf den Socket.
+
+Regeln sehen die Response daher, nachdem die Inhaltsfilter sie geändert haben
+und bevor NGINX sie komprimiert oder rahmt. NGINX wendet diese Liste auf
+dynamische Module an. Ein statischer Build trägt sich stattdessen in
+`HTTP_FILTER_MODULES` ein.
+
 ## Kanonische Phase-4-Grenze
 
 NGINX verwendet einen begrenzten nativen Response-Body-Filter. Seine
 Anwesenheit beweist weder eine tatsächliche Phase-4-Regelauswertung noch einen
-veränderlichen Response-Status zum Zeitpunkt der Intervention.
-`phase4_pre_commit_deny` ist daher `not_implemented`: Die native
-Phase-4-Entscheidung wird im Body-Filter nach dem Response-Header-Pfad
-getroffen. `response_body_buffered`, `phase4`, `phase4_rule_evaluation`,
+veränderlichen Response-Status zum Zeitpunkt der Intervention. In Safe und
+Strict hält der Connector die Header einer lokalen Response des Haupt-Requests
+mit einem `Content-Length` von höchstens 64 KiB bis zur ersten Body-Chain
+zurück. Ist diese Chain vollständig, entscheidet Phase 4 vor jeder Ausgabe; das
+beschreibt `phase4_pre_commit_deny`. Jede andere Response hat ihre Header dann
+bereits freigegeben. `phase4_pre_commit_deny`, `response_body_buffered`,
+`phase4`, `phase4_rule_evaluation`,
 `late_intervention`, `late_intervention_log_only`, `late_intervention_abort`
 und `late_intervention_status_metadata` bleiben `implemented_not_asserted`,
 bis ein aktueller kanonischer Real-Host-Lauf das jeweilige Verhalten beweist.
@@ -746,8 +765,8 @@ Eine Regelübereinstimmung muss unabhängig von einem sichtbaren 403 gemeldet
 werden. Kanonische Ereignisse bewahren den ursprünglichen Host-Status, den
 angeforderten WAF-Status, den sichtbaren Client-Status, die angeforderte und
 die tatsächliche Aktion, Header-/Commit-Timing und das Ergebnis eines
-Verbindungsabbruchs. Dieser NGINX-Body-Filter-Pfad beansprucht keine
-Pre-Commit-Deny. Ein sicheres Post-Commit-Ergebnis ist `log_only` mit
+Verbindungsabbruchs. Außerhalb des oben beschriebenen Pfads kleiner lokaler
+Responses beansprucht dieser NGINX-Body-Filter kein Pre-Commit-Deny. Ein sicheres Post-Commit-Ergebnis ist `log_only` mit
 unverändertem sichtbarem Status; ein striktes Ergebnis ist
 `abort_connection` mit bereits sichtbarem Status und einem bestätigten
 Verbindungsabbruch. Keines von beiden ist ein getarnter erfolgreicher
@@ -766,6 +785,25 @@ aber die nichtfatale `ProcessPartial`-Behandlung bei. Kein gültiger
 Phase-4-Modus fügt ein Connector-eigenes kumuliertes
 Response-Inspection-Budget hinzu; Engine-Policy sowie Zähler- und
 Datei-Read-Sicherheitsprüfungen gelten weiterhin.
+
+## Phase-4-Ergebnis je Antworttyp
+
+Eine Regel wie `phase:4,deny,status:403` kann den Status nur ändern, solange
+noch kein Teil der Antwort weitergegeben wurde. Die Connectoren können
+unterschiedlich lange warten. Dieselbe Regel kann deshalb je Host ein anderes
+sichtbares Ergebnis haben. Vergleiche denselben Abschnitt in der README für
+[Apache](../apache/README.de.md#phase-4-ergebnis-je-antworttyp),
+[HAProxy](../haproxy/README.de.md#phase-4-ergebnis-je-antworttyp) und
+[lighttpd](../lighttpd/README.de.md#phase-4-ergebnis-je-antworttyp).
+
+| Antwort | `off` | `safe` | `strict` |
+| --- | --- | --- | --- |
+| Lokale Antwort mit einem `Content-Length` von höchstens 64 KiB, zum Beispiel eine kleine statische Datei | Die Verbindung wird ohne Antwort geschlossen | `403` | `403` |
+| Größere lokale Antwort und jede `proxy_pass`-Antwort | Die Verbindung wird geschlossen | Vollständige Antwort mit ursprünglichem Status; der Treffer wird protokolliert | Die Verbindung wird geschlossen |
+
+Wird die Verbindung geschlossen, hat der Client möglicherweise nichts, einen
+Teil der Antwort oder bei einer Backend-Antwort schon den vollständigen Body
+erhalten. Bereits gesendete Bytes lassen sich in keinem Modus zurückholen.
 
 ## Phase-4-Modus und Eigentümerschaft von Response-Body-Limits
 

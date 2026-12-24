@@ -1116,12 +1116,17 @@ ngx_http_modsecurity_create_ctx(ngx_http_request_t *r)
         ctx->event_transaction_id.data = transaction_id;
         ctx->event_transaction_id.len = s.len;
     } else {
-        transaction_id = ngx_pnalloc(r->pool, 64U);
+        /* The connection counter restarts with the master process, so the
+         * request start time and the worker PID keep the identifier distinct
+         * across restarts. */
+        transaction_id = ngx_pnalloc(r->pool,
+            MSCONNECTOR_MAX_TRANSACTION_ID_LENGTH);
         if (transaction_id == NULL) {
             return NULL;
         }
-        transaction_id_end = ngx_snprintf(transaction_id, 64U, "%ui-%ui",
-            (ngx_uint_t) r->connection->number,
+        transaction_id_end = ngx_snprintf(transaction_id,
+            MSCONNECTOR_MAX_TRANSACTION_ID_LENGTH - 1U, "%T.%03M-%P-%uA-%ui",
+            r->start_sec, r->start_msec, ngx_pid, r->connection->number,
             r->connection->requests);
         *transaction_id_end = '\0';
         ctx->event_transaction_id.data = transaction_id;
