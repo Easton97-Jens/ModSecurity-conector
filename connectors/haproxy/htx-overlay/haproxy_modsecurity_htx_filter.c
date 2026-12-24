@@ -1116,7 +1116,7 @@ static int haproxy_modsecurity_htx_apply_precommit_decision_or_fail_closed(
     return 0;
 }
 
-/* HTX carries the actual frontend protocol version, including HTTP/2.0.
+/* HTX carries the actual frontend protocol version, including HTTP/2.0 and 3.0.
  * Keep an owned bare version for the synchronous native request mapper. */
 static int haproxy_modsecurity_htx_request_version(struct ist version, char output[4])
 {
@@ -1125,7 +1125,8 @@ static int haproxy_modsecurity_htx_request_version(struct ist version, char outp
         memcmp(version.ptr, "HTTP/", 5U) != 0 ||
         (memcmp(version.ptr + 5U, "1.0", 3U) != 0 &&
          memcmp(version.ptr + 5U, "1.1", 3U) != 0 &&
-         memcmp(version.ptr + 5U, "2.0", 3U) != 0)) {
+         memcmp(version.ptr + 5U, "2.0", 3U) != 0 &&
+         memcmp(version.ptr + 5U, "3.0", 3U) != 0)) {
         return -1;
     }
     memcpy(output, version.ptr + 5U, 3U);
@@ -2055,6 +2056,30 @@ static void haproxy_modsecurity_htx_apply_held_decision(
     }
 }
 
+/* A backend can end its response by closing the connection. HAProxy's QUIC mux
+ * then resets the stream and drops queued bytes when a filter has seen the
+ * payload. An explicit end of message lets the client receive all of it. */
+static void haproxy_modsecurity_htx_mark_quic_response_end(
+    const struct stream *s, const struct http_msg *msg)
+{
+    const struct connection *connection =
+        s->scf != NULL && s->scf->sedesc != NULL ? sc_conn(s->scf) : NULL;
+    struct htx *htx;
+
+    if ((msg->flags & HTTP_MSGF_XFER_LEN) || connection == NULL ||
+            strcmp(conn_get_mux_name(connection), "QUIC") != 0 ||
+            s->txn->meth == HTTP_METH_CONNECT || s->txn->status == 101 ||
+            (s->scb->flags & SC_FL_ERROR) ||
+            b_alloc(&msg->chn->buf, DB_CHANNEL) == NULL) {
+        return;
+    }
+    htx = htx_from_buf(&msg->chn->buf);
+    if (htx_add_endof(htx, HTX_BLK_EOT) != NULL) {
+        htx->flags |= HTX_FL_EOM;
+    }
+    htx_to_buf(htx, &msg->chn->buf);
+}
+
 static int haproxy_modsecurity_htx_finish_response(
     struct stream *s, struct filter *filter, struct http_msg *msg,
     struct haproxy_modsecurity_htx_filter_context *ctx)
@@ -2137,6 +2162,8 @@ static int haproxy_modsecurity_htx_finish_response(
     if (haproxy_modsecurity_htx_finish_context(ctx) != 0) {
         haproxy_modsecurity_htx_fail_closed_postcommit(s, ctx,
             "response terminal completion");
+    } else {
+        haproxy_modsecurity_htx_mark_quic_response_end(s, msg);
     }
     unregister_data_filter(s, msg->chn, filter);
     return ctx->lifecycle.fail_closed ? -1 : 1;
