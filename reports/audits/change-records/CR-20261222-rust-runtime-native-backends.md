@@ -1225,3 +1225,43 @@ warning-denied rustdoc/Clippy/fmt and both invalid-backend reasons. MSRV1382
 retains its unchanged lighttpd five-second shutdown failure; exact case1383 and
 the complete unchanged1384 rerun pass after the Stable build ended. This does
 not establish a root cause or erase the nonpass. No timeout/assertion is relaxed.
+
+### Observed worker startup-log corruption, 2026-12-24
+
+Framework candidatec21599f2 passes69 Envoy guards and all seven CI-selected
+component modules. Against Parent24254ef2, actualStable1395/MSRV1396 each pass
+15 HTTP/15 nativeTX/64 original events; MSRV1401 passes the same ten unchanged
+original YAML cases. Stable1399 remains FAIL after seven cases, before the
+eighth host starts: stderr formatting from two child processes interleaves
+inside the required loaded-version token. Both selected3.0.19 values remain
+visible in the original log; no version or artifact check is relaxed.
+
+The Parent repair changes only `modsecurity-connectors/engvoyext_proc/src/application.rs`: materialize
+a newline-terminated record, then give its complete buffer to the writer.
+Level/target/message and fatal write-error behavior remain. A writer-boundary
+regression rejects fragmented formatting. This is not a cross-process lock or
+an atomicity guarantee for arbitrary oversized records; observed startup
+records are short. Native ownership, SDK/RwLock, protocol, limits and original
+event-chain semantics stay unchanged.
+
+Repair sourcebc36454fd99b672bbff4235f0ceb1f1f2964c124f21675372f260c3151a8ca45
+is retained as209-file snapshote93cc789bd5e2137d20fb0e4dbc007d77aac39fb2ab876d136eadc1df3531307,
+with unchanged Cargo.lock/160 selected package identities. Earlier source/ELF/
+receipts stay immutable. Full Stable1404/actualMSRV1409 each PASS805 (787 native/
+doctests+18 mocks), zero ignored, all-target build/seven selected SDK loaders,
+warning-denied rustdoc/Clippy/fmt and both invalid-backend reasons. Actual candidate
+host/catalogue1411–1414 and independent1415 PASS50 HTTP/50 nativeTX/192 original
+events with60 configured children/38 actually executing native transactions.
+Four multi-case native scenarios per compiler use both workers; each original
+single-case catalogue scenario can use one. Ten unchanged definitions execute20
+times across both compilers. Source/ELF/SDK/kernel/original-event/client/host/
+origin/audit and complete unforced cleanup all pass. Normal separate delivery,
+new-head CI and published-pair execution remain required; no CPU/resource/full
+profile qualification follows. Earlier804-test results retain their own source.
+
+The existing paired handoff records current progress; no new report is added.
+Both maintained Rust-target Draft PR bodies were updated/read back exactly.
+Framework1398's broad236/239 remains non-PASS: two missing external RUNNER_TEMP
+settings pass unchanged targeted1402; one recorded-pin lookup still requires
+a missing old Parent workflow. That separate integration contract stays open.
+Full original profile/CPU/resources/hard-hang/reference retirement remains0/10.

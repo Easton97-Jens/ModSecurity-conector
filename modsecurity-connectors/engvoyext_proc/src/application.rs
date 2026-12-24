@@ -98,6 +98,21 @@ const DEFAULT_MAX_MESSAGE_BYTES: usize = 4 * 1024 * 1024;
 /// Minimal stderr logger so the binary has no extra dependencies.
 struct StderrLogger;
 
+fn write_log_record(
+    writer: &mut impl std::io::Write,
+    record: &log::Record<'_>,
+) -> std::io::Result<()> {
+    // A formatted write can emit several fragments. Worker processes share
+    // stderr, so materialize the complete record before the I/O boundary.
+    let line = format!(
+        "{} [{}] {}\n",
+        record.level(),
+        record.target(),
+        record.args()
+    );
+    writer.write_all(line.as_bytes())
+}
+
 impl log::Log for StderrLogger {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
         metadata.level() <= log::Level::Info
@@ -105,7 +120,8 @@ impl log::Log for StderrLogger {
 
     fn log(&self, record: &log::Record) {
         if self.enabled(record.metadata()) {
-            eprintln!("{} [{}] {}", record.level(), record.target(), record.args());
+            write_log_record(&mut std::io::stderr().lock(), record)
+                .expect("failed writing service log");
         }
     }
 
@@ -351,4 +367,41 @@ pub async fn serve(invocation: Invocation) -> Result<(), Box<dyn std::error::Err
     served?;
     log::info!("engvoyext_proc stopped");
     Ok(())
+}
+
+#[cfg(test)]
+mod log_tests {
+    use super::write_log_record;
+    use std::io::{self, Write};
+
+    #[test]
+    fn formatted_startup_record_crosses_the_writer_as_one_complete_buffer() {
+        #[derive(Default)]
+        struct RecordWriter(Vec<u8>);
+        impl Write for RecordWriter {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                assert!(self.0.is_empty(), "a process log record was fragmented");
+                self.0.extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        let version = "3.0.19";
+        let mut output = RecordWriter::default();
+        write_log_record(
+            &mut output,
+            &log::Record::builder()
+                .level(log::Level::Info)
+                .target("native-worker")
+                .args(format_args!("loaded ModSecurity v{version} (Linux)"))
+                .build(),
+        )
+        .unwrap();
+        assert_eq!(
+            output.0,
+            b"INFO [native-worker] loaded ModSecurity v3.0.19 (Linux)\n"
+        );
+    }
 }

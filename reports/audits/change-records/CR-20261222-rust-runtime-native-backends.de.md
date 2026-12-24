@@ -1307,3 +1307,46 @@ Shutdown-Fehler an fünf Sekunden; genauer Fall1383 und vollständiger
 unveränderter1384-Wiederholungslauf bestehen nach Ende des Stable-Builds.
 Das belegt keine Ursache und entfernt den Nicht-PASS nicht. Keine Frist/
 Assertion wurde abgeschwächt.
+
+### Beobachtete Beschädigung nativer Worker-Startlogs, 2026-12-24
+
+Framework-Kandidatc21599f2 besteht69 Envoy-Gegenproben und alle sieben für CI
+ausgewählten Komponentenmodule. Gegen Parent24254ef2 bestehen ActualStable1395/
+MSRV1396 je15 HTTP/15 nativeTX/64 Originalereignisse; MSRV1401 besteht dieselben
+zehn unveränderten ursprünglichen YAML-Fälle. Stable1399 bleibt FAIL nach sieben
+Fällen vor dem achten Hoststart: stderr-Formatierung zweier Kindprozesse
+verschränkt sich im erforderlichen Versionstoken. Beide ausgewählten3.0.19-Werte
+bleiben im Originallog sichtbar; keine Versions-/Artefaktprüfung wird gelockert.
+
+Die Parent-Reparatur ändert nur `modsecurity-connectors/engvoyext_proc/src/application.rs`: Einen mit
+Zeilenumbruch abgeschlossenen Datensatz vorformatieren, dann seinen vollständigen
+Puffer an den Writer geben. Level/Ziel/Meldung und fatales Schreibfehlerverhalten
+bleiben. Eine Regression an der Schreibgrenze weist fragmentierte Formatierung
+ab. Das ist keine Prozesssperre oder Atomaritätsgarantie für beliebig große
+Datensätze; beobachtete Startmeldungen sind kurz. Native Eigentümerschaft,
+SDK/RwLock, Protokoll, Grenzen und Originalereignisketten bleiben unverändert.
+
+Reparaturquellebc36454fd99b672bbff4235f0ceb1f1f2964c124f21675372f260c3151a8ca45
+bleibt als209-Datei-Snapshote93cc789bd5e2137d20fb0e4dbc007d77aac39fb2ab876d136eadc1df3531307
+erhalten, Cargo.lock/160 ausgewählte Paketidentitäten unverändert. Alte Quellen/
+ELFs/Belege bleiben unverändert. Vollständiges Stable1404/tatsächlichesMSRV1409
+besteht je805 (787 native/Doctests+18 Mock), null übersprungen, All-Target-Build/
+sieben ausgewählte SDK-Loader, Rustdoc/Clippy/Fmt mit Warnungen als Fehler und
+beide ungültigen Backend-Gründe. Echte Kandidaten-Host-/Katalogläufe1411–1414 und
+unabhängiges1415 bestehen50 HTTP/50 nativeTX/192 Originalereignisse mit60
+konfigurierten Kindern/38 tatsächlich nativ ausführenden Prozessen. Vier native
+Szenarien mit mehreren Fällen pro Compiler nutzen beide Worker; ursprüngliche
+Katalogszenarien mit einem Fall dürfen einen nutzen. Zehn unveränderte Definitionen
+laufen20-mal auf beiden Compilern. Quellen/ELF/SDK/Kernel/Originalevents/Client/
+Host/Ursprung/Audit und vollständiges ungezwungenes Cleanup bestehen. Normale
+getrennte Lieferung, neue Head-CI und veröffentlichte Paarausführung bleiben nötig;
+keine CPU-/Ressourcen-/Vollprofilfreigabe folgt. Frühere804-Test-Ergebnisse
+behalten ihre Quellbindung.
+
+Die bestehende zweisprachige Übergabe hält den Stand fest; kein neuer Bericht
+kommt hinzu. Beide gepflegten Rust-Draft-PR-Beschreibungen wurden aktualisiert
+und exakt zurückgelesen. Breites Framework1398 mit236/239 bleibt Nicht-PASS:
+Zwei fehlende externe RUNNER_TEMP-Angaben bestehen unverändertes gezieltes1402;
+ein aufgezeichneter Pin verlangt weiter eine fehlende alte Parent-Workflow-Datei.
+Dieser separate Integrationsvertrag bleibt offen. Vollständige ursprüngliche
+Profil-/CPU-/Ressourcen-/Hard-Hang-/Referenzablösung bleibt0/10.

@@ -4,7 +4,7 @@
 
 ## Active goal and authority
 
-Snapshot 2026-12-23 UTC. Complete the user's full project-owned C/C++/Go to Rust
+Snapshot 2026-12-24 UTC. Complete the user's full project-owned C/C++/Go to Rust
 migration across all ten profiles and Framework. **Overall work is unfinished.**
 External libModSecurity stays unchanged and is accessed only through modsecurity-rs.
 Preserve references until full matching acceptance. User authorizes normal
@@ -12,7 +12,41 @@ interim commits/pushes and Draft PRs targeting rust. No merge, force-push or mas
 integration is authorized. C findings belong only in the ignored 0600 local file;
 local Sonar is waived, independent CI remains active. No agents are running.
 
-## Last runtime-qualified HTTP product checkpoint, 2026-12-23
+## Active worker evidence and startup-log repair, 2026-12-24
+
+Published Parent24254ef2/Frameworkf4faafae remain in Draft PR580/307, target rust;
+ParentCI51486406857 and the same Framework's lint/test-common are SUCCESS.
+Read live heads before delivery. Framework work remains a local candidate:
+sourcec21599f2,69 Envoy guards and all seven selected CI component modules pass.
+Each child has actual kernel/parent/group/birth/executable/live-SDK evidence,
+rechecked after requests, and a separate original journal with aggregate4MiB
+limit, continuous hash chain and transaction affinity.
+
+Before the repair, actualStable1395/MSRV1396 each pass15 HTTP/15 TX/64 events
+with two workers. MSRV1401 passes the same ten original YAML cases. Stable1399
+remains FAIL after seven cases: multiple child stderr format fragments corrupt
+the required SDK-version token before case8. Preserve that failure. Parent now
+formats the full log record before its write boundary; a regression guard
+rejects fragmented writes. No SDK/native/protocol/limit/verifier is relaxed.
+Repair Rustbc36454f and209-file snapshote93cc789 pass both complete805-test
+workspaces1404/1409, zero ignored, all targets/seven SDK loaders/strict checks.
+Fresh candidate host/catalogue1411–1414 and independent1415 PASS50 HTTP/50 TX/
+192 original events:60 configured children,38 with actual native transactions.
+The same ten original YAML definitions run20 times across both compilers.
+Separate normal delivery/new-head CI/published-pair execution remain required.
+This is no CPU benchmark or full five-variant/profile acceptance. Preserve all
+earlier bound artifacts.
+Temporary110GiB Parent peak has measured preflight1403 and a retention reason;
+original hard/free thresholds remain unchanged.
+
+Broad Framework1398 passes236/239 with three errors: two missing RUNNER_TEMP
+settings pass unchanged targeted1402 with external Framework TMP; the remaining
+recorded-pin integration still expects a missing old Parent workflow before
+runtime. Its Rust contract remains separate required work. Both PR checklists
+were updated/read back exactly, fully accepted0/10. Native CPU/resources/reload/
+hard-hang, remaining profiles and all original acceptance/retirement stay open.
+
+## Last fully qualified five-variant HTTP checkpoint, 2026-12-23
 
 Parent 2d4489f585c7bb8f515b62eacb10cba8aa3dd58b and Framework
 f4faafaecd294fdf37e20f1904a06ce740d705ac are published in Draft PR #580/#307, target

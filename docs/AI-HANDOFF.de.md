@@ -4,7 +4,7 @@
 
 ## Aktives Ziel und Befugnisse
 
-Stand2026-12-23 UTC. Vollständige Migration des projekteigenen C/C++/Go-Codes
+Stand2026-12-24 UTC. Vollständige Migration des projekteigenen C/C++/Go-Codes
 auf Rust über alle zehn Profile und das separate Framework. **Gesamtziel offen.**
 Externe libModSecurity bleibt unverändert und ausschließlich über modsecurity-rs
 angebunden. Referenzen erst nach vollständiger passender Abnahme entfernen.
@@ -13,7 +13,43 @@ kein Merge, Force-Push oder master-Eingriff. C-Befunde gehören nur in die
 ignorierte lokale0600-Datei. Lokales Sonar ist ausgenommen, unabhängige CI bleibt.
 Keine Subagenten sind aktiv oder beauftragt.
 
-## Zuletzt laufzeitgeprüfter HTTP-Produktstand, 2026-12-23
+## Aktuelle Worker-Nachweise und Startlog-Reparatur, 2026-12-24
+
+Veröffentlichtes Parent24254ef2/Frameworkf4faafae bleibt in Draft PR580/307, Ziel
+rust; ParentCI51486406857 und Lint/test-common desselben Frameworks sind SUCCESS.
+Live-Heads vor der Lieferung prüfen. Framework-Arbeit bleibt lokaler Kandidat:
+Quellec21599f2,69 Envoy-Gegenproben und alle sieben ausgewählten CI-Komponentenmodule
+bestehen. Jedes Kind besitzt echte Kernel-/Elternprozess-/Gruppen-/Prozessstart-/
+ELF-/Live-SDK-Belege, nach Requests erneut geprüft, und ein separates Originaljournal
+mit gemeinsamem4MiB-Limit, kontinuierlicher Hashkette und Transaktionsaffinität.
+
+Vor der Reparatur bestehen ActualStable1395/MSRV1396 je15 HTTP/15 TX/64 Events
+mit zwei Workern. MSRV1401 besteht dieselben zehn ursprünglichen YAML-Fälle.
+Stable1399 bleibt FAIL nach sieben Fällen: stderr-Formatfragmente mehrerer Kinder
+zerstören vor Fall8 das erforderliche SDK-Versionstoken. Den Fehler erhalten.
+Parent formatiert nun den vollständigen Logdatensatz vor seiner Schreibgrenze;
+eine Regression weist fragmentierte Schreibvorgänge ab. Keine SDK-/Native-/
+Protokoll-/Grenzwert-/Prüferkontrolle wird gelockert. Reparatur-Rustbc36454f und
+209-Datei-Snapshote93cc789 bestehen beide vollständigen805-Test-Workspaces1404/
+1409, null übersprungen, alle Targets/sieben SDK-Loader/strenge Checks.
+Frische Kandidaten-Host-/Katalogläufe1411–1414 und unabhängiges1415 bestehen50
+HTTP/50 TX/192 Originalereignisse:60 konfigurierte Kinder,38 mit echten nativen
+Transaktionen. Dieselben zehn ursprünglichen YAML-Definitionen laufen20-mal auf
+beiden Compilern. Normale getrennte Lieferung/neue Head-CI/Ausführung des
+veröffentlichten Paars bleiben nötig. Kein CPU-Benchmark oder vollständige
+Fünfvarianten-/Profilabnahme. Alle alten gebundenen Artefakte erhalten.
+Temporärer Parent-Peak110GiB hat gemessenen Preflight1403
+samt Aufbewahrungsbegründung; ursprüngliche Hard-/Freiplatzgrenzen bleiben.
+
+Breites Framework1398 besteht236/239 mit drei Fehlern: Zwei fehlende RUNNER_TEMP-
+Angaben bestehen unverändertes gezieltes1402 mit externer Framework-Tempwurzel;
+der verbleibende aufgezeichnete Integrationspin verlangt vor Laufzeit weiter
+eine fehlende alte Parent-Workflow-Datei. Sein Rust-Vertrag bleibt separate
+Pflichtarbeit. Beide PR-Checklisten wurden aktualisiert und exakt zurückgelesen,
+0/10 vollständig abgenommen. Native CPU/Ressourcen/Reload/Hard-Hang, übrige
+Profile und alle ursprünglichen Abnahme-/Ablösungskriterien bleiben offen.
+
+## Zuletzt vollständig geprüfter HTTP-Stand mit fünf Varianten, 2026-12-23
 
 Parent 2d4489f585c7bb8f515b62eacb10cba8aa3dd58b und Framework
 f4faafaecd294fdf37e20f1904a06ce740d705ac sind in Draft PR #580/#307 mit Ziel rust
