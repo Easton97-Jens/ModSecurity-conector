@@ -15,16 +15,15 @@ transaction and deterministic cleanup, so this topology needs no cross-process
 correlation handle or TTL registry. Event JSONL contains bounded metadata and
 counters only; request and response body payloads are never emitted.
 
-For P4, the sidecar uses one bounded response chunk at a time: it appends that
-chunk once to Common/libModSecurity and forwards it immediately to the client;
-only response EOS invokes the final P4 decision. After a committed prefix,
-Safe records `log_only` and continues, while Strict shuts down the client
-connection. With the selected fixed `Content-Length` transport, every declared
-entity byte can already have reached the client before that decision. A late
-Strict match can therefore yield the original `200`, the complete entity and
-EOF. Ordinary completion also uses `Connection: close` and socket shutdown.
-The EOF alone cannot distinguish those outcomes. Qualification correlates the
-P4 decision, executed host action, sent bytes and client completion time.
+For P4, the sidecar reads one bounded response chunk at a time and appends it
+once to Common/libModSecurity. In `safe` and `strict` it keeps up to 64 KiB of a
+response back until Phase 4 has decided, see the
+[response hold](../../docs/phase4-mode-budget.md#response-hold). A longer response is forwarded chunk by chunk, and
+only response EOS invokes the final P4 decision. Safe then records `log_only`
+and continues. Strict keeps the last data back until the decision and closes the
+client connection on a match, so a response with `Content-Length` or chunk
+framing arrives incomplete. A response that ends with the connection gives the
+client no way to recognize that abort.
 Stock host qualification additionally requires a real backend run in the
 intended service context.
 
@@ -214,8 +213,10 @@ occur later, so their retries cannot re-submit the entity range. This is
 incremental body ingestion with end-of-stream Phase-4 evaluation; it is not a
 claim that rules run per chunk.
 
-The selected patched scope covers HTTP/1.1 identity entity output. Safe records
-late rule interventions as `log_only`. Off preserves native handling.
+The selected patched scope covers HTTP/1.1 identity entity output. In Safe and
+Strict the module keeps up to 64 KiB of a response in the host's write queue
+until Phase 4 has decided, see the [response hold](../../docs/phase4-mode-budget.md#response-hold). Safe records later
+rule interventions as `log_only`. Off preserves native handling.
 A native response-body-limit Reject after commit uses the H1 abort helper in
 both Safe and Strict; it is never downgraded to a late rule log-only event.
 Technical/API/audit failures retain their failure paths. The

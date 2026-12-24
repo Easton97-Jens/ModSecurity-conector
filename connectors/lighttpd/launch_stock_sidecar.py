@@ -38,7 +38,8 @@ def read_arguments(profile: str, install_root: Path = Path("/")) -> list[str]:
     expected = {"--config": f"/etc/lighttpd/msconnector-stock-{CONFIG_NAMES[profile]}.conf",
                 "--listen": "127.0.0.1:8080", "--upstream": "127.0.0.1:8081",
                 "--spool-directory": f"/var/lib/msconnector/lighttpd-stock/{profile}"}
-    numeric = {"--timeout-ms", "--spool-capacity-bytes", "--spool-free-reserve-bytes"}
+    numeric = {"--timeout-ms", "--spool-capacity-bytes", "--spool-free-reserve-bytes",
+               "--max-connections"}
     values = dict(zip(arguments[::2], arguments[1::2]))
     if expected.keys() - values.keys() or values.keys() - (expected.keys() | numeric):
         raise ValueError("argv record violates the closed Stock option contract")

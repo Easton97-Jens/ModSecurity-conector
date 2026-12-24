@@ -57,9 +57,10 @@ through `SecRuleEngine Off`.
 
 [rules/request-only.conf](rules/request-only.conf) enables request inspection.
 [rules/p1-p4-safe.conf](rules/p1-p4-safe.conf) adds response inspection and
-local illustration rule `9001801`. The P4 body filter runs after the
-response-header path. Safe records late outcomes after output has started.
-A replacement client-visible 403 requires an earlier decision.
+local illustration rule `9001801`. A response of up to 64 KiB waits for Phase 4,
+so the rule selects its status. A longer response has already started; Safe
+records the match as `log_only` and continues. See the
+[response hold](../../docs/phase4-mode-budget.md#response-hold).
 
 ## Strict profile boundary <a id="strict-profile-boundary"></a>
 

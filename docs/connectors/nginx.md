@@ -133,14 +133,13 @@ them for P4, even for small local responses. This inherited flag defaults
 to `off` for compatibility; an explicit child `off` restores the behavior
 below. The setting does not change request inspection or the P4 mode.
 
-For a local 200 response in Safe or Strict mode with the flag off, the connector can defer
-header output until the first body chain. A known positive Content-Length
-of at most 64 KiB, a matching complete chain and main-request EOS allow
-the connector to evaluate P4 before sending headers or body. A deny uses
-the native NGINX error response. An incomplete first chain releases the
-headers and resumes streaming. Proxied, header-only and larger responses
-take their existing output paths. The selected run's capability manifest
-records the scope of any canonically validated promotion.
+In Safe or Strict mode with the flag off, the connector keeps the headers and up
+to 64 KiB of the body of a main-request response back, local or proxied. If the
+response ends within that limit, P4 decides before any output, and a deny uses
+the native NGINX error response. A longer response is released and streams on.
+The [response hold](../phase4-mode-budget.md#response-hold) describes the rule for all connectors. The selected
+run's capability manifest records the scope of any canonically validated
+promotion.
 
 For a new main-request body read, decoded ingress bytes reach ModSecurity
 as NGINX receives them. The connector evaluates P2 when the complete body

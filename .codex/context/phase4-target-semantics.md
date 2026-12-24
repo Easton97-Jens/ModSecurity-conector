@@ -49,8 +49,12 @@ must be documented as host/transport capacity, not as ModSecurity inspection
 policy, and must not become stricter merely because Phase-4 mode is `safe` or
 `strict`.
 
-Streaming/native connectors should not add whole-response buffering solely to
-support Phase 4. File-backed bodies may be materialized through a fixed,
+In `safe` and `strict` a connector keeps back the headers and at most
+`MSCONNECTOR_PHASE4_HOLD_BYTES` (64 KiB) of a response until Phase 4 has
+decided. This bounded delivery hold is shared by all connectors, does not limit
+inspection, and does not apply to event streams, gRPC, or `off`. Streaming/native
+connectors should not add whole-response buffering beyond it solely to support
+Phase 4. File-backed bodies may be materialized through a fixed,
 reusable scratch buffer before `msc_append_response_body`; that scratch size is
 a working-buffer bound, not a response-body inspection limit.
 
@@ -74,11 +78,11 @@ The additional Phase-4 intervention policy is disabled. The evidenced native/his
 
 ### safe
 
-Explicit opt-in. Enforce a requested intervention while the response can still be changed correctly. If it is too late, truthfully record that it was not enforced and do not abort the response solely because of that late rule intervention.
+Explicit opt-in. Enforce a requested intervention while the response can still be changed correctly, which includes every response that ends within the delivery hold. If it is too late, truthfully record that it was not enforced and do not abort the response solely because of that late rule intervention.
 
 ### strict
 
-Explicit opt-in. Enforce while possible. After response commit, use only a host/stream abort mechanism that is actually supported and appropriate. If no such mechanism exists, expose that limitation and actual result; do not silently downgrade while claiming strict success.
+Explicit opt-in. Enforce while possible. Keep the end of a longer response back until Phase 4 has decided. After response commit, use only a host/stream abort mechanism that is actually supported and appropriate. If no such mechanism exists, expose that limitation and actual result; do not silently downgrade while claiming strict success.
 
 ## Commit and errors
 

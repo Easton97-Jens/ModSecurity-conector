@@ -58,9 +58,10 @@ Engine-Auswertung über `SecRuleEngine Off`.
 
 [rules/request-only.conf](rules/request-only.conf) aktiviert Request-Inspektion.
 [rules/p1-p4-safe.conf](rules/p1-p4-safe.conf) ergänzt Response-Inspektion und
-die lokale Beispielregel `9001801`. Der P4-Body-Filter läuft nach dem
-Response-Header-Pfad. Safe zeichnet späte Ergebnisse nach Ausgabebeginn auf.
-Ein client-sichtbarer Ersatz-403 benötigt eine frühere Entscheidung.
+die lokale Beispielregel `9001801`. Eine Antwort bis 64 KiB wartet auf Phase 4,
+die Regel bestimmt also ihren Status. Eine längere Antwort hat bereits begonnen;
+Safe zeichnet den Treffer als `log_only` auf und setzt fort. Siehe
+[Rückhalt der Antwort](../../docs/phase4-mode-budget.de.md#rückhalt-der-antwort).
 
 ## Strict-Profilgrenze <a id="strict-profilgrenze"></a>
 

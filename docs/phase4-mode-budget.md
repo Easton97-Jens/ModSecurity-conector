@@ -20,6 +20,42 @@ engine. Omitted directives retain native libModSecurity semantics.
 | Late P4 handling | Connector/host | `off`, `safe`, `strict` select supported host intervention handling, never a body size or limit action. |
 | Safety | Connector/host | Retain checked arithmetic, valid pointers, bounded individual frames/messages, descriptors, file ranges, metadata, timeouts and bounded working memory. |
 
+## Response hold
+
+Phase 4 runs at the end of a response, but a status can change only while nothing has
+reached the client. With `safe` and `strict` a connector therefore keeps back the headers
+and up to 64 KiB of the body until Phase 4 has decided. The shared limit is
+`MSCONNECTOR_PHASE4_HOLD_BYTES` in `common/include/msconnector/phase4_hold.h`. It limits
+delivery, not inspection: the engine still receives every byte, and `SecResponseBodyLimit`
+stays the only inspection limit.
+
+| Response | `off` | `safe` | `strict` |
+| --- | --- | --- | --- |
+| Ends within 64 KiB | Native handling | Status or redirect of the rule | Status or redirect of the rule |
+| Longer than 64 KiB | Native handling | Delivered, the match is only logged | The connection closes before the response ends |
+| `text/event-stream`, `application/grpc` | Native handling | As a longer response | As a longer response |
+| Engine reports `Reject` for the body limit | Native handling | Status within the hold, otherwise the connection closes | Status within the hold, otherwise the connection closes |
+
+A declared `Content-Length` above 64 KiB releases the response at its first body data. In
+`strict` the connector keeps the last data of a longer response back until Phase 4 has
+decided, so the client can recognize the response as incomplete.
+
+Consequences for operation:
+
+- A response of up to 64 KiB that the application sends slowly arrives in one piece at its
+  end. Use `off` for a location that needs its partial output earlier.
+- If the application aborts a held response, the client receives an error status instead of
+  a truncated `200`.
+- Each waiting response needs up to 64 KiB of memory.
+
+| Connector | Hold |
+| --- | --- |
+| Apache | yes |
+| NGINX | yes, except where `modsecurity_phase4_streaming_only on` is set |
+| lighttpd patched | yes |
+| lighttpd Stock sidecar | yes; a response without `Content-Length` and chunk framing ends with the connection, so a client cannot recognize a `strict` abort there |
+| HAProxy, Envoy, Traefik | not yet; a Phase 4 match follows the late policy as soon as the response has started |
+
 ## Removed configuration
 
 Remove `request_body_limit`, `body_limit_action`,

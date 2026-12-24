@@ -53,11 +53,9 @@ evaluation through `SecRuleEngine Off`.
 
 [rules/request-only.conf](rules/request-only.conf) enables request inspection.
 [rules/p1-p4-safe.conf](rules/p1-p4-safe.conf) adds response inspection and local
-illustration rule `9002801`. Apache appends each data bucket to the engine
-and forwards nonterminal brigades immediately. If the current brigade contains
-EOS before commitment, Apache finishes P4 before forwarding any of its data.
-The connector retains no response brigades across filter calls. After response
-commitment, Safe records a disruptive result as `log_only` and continues.
+illustration rule `9002801`. A response of up to 64 KiB waits for Phase 4, so the
+rule selects its status. A longer response has already started; Safe records the
+match as `log_only` and continues. See the [response hold](../../docs/phase4-mode-budget.md#response-hold).
 
 ## Strict profile boundary <a id="strict-profile-boundary"></a>
 

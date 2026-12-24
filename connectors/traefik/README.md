@@ -185,8 +185,8 @@ finalization is deferred until workers exit safely.
 A request keeps its worker until the response is complete, so slow uploads and
 slow readers occupy workers for as long as Traefik keeps their connections.
 When all workers are busy, further requests fail closed with `500`; with
-`requestHoldDirectory`, at most eight request bodies are held at the same time
-and further ones receive `503`. Limit this in Traefik itself: place the
+`requestHoldDirectory`, at most `maxHeldRequests` request bodies are held at the
+same time (128 by default, 4096 at most) and further ones receive `503`. Limit this in Traefik itself: place the
 `inFlightReq` middleware with `sourceCriterion.ipStrategy` before this plugin,
 and set `respondingTimeouts` of the entry point. In Traefik 3.7.17
 `readTimeout` defaults to 60 seconds, but `writeTimeout` has no limit by

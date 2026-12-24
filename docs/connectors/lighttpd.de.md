@@ -99,7 +99,8 @@ dies ist ein Source-/Static-Vertrag, kein Fault-Injection-Runtime-Claim.
 | P4-Frage | Aktuelle Grenze |
 | --- | --- |
 | Response-Body-Hook | Gepatchter Identity-Entity-Body-Source-Pfad existiert |
-| Safe-Policy-Ergebnis | Sichtbare Response erhalten und konservatives <code>log_only</code>-Verhalten aufzeichnen |
+| Antwort bis 64 KiB in Safe und Strict | Wartet auf P4, eine Regel bestimmt den Status; siehe [Rückhalt der Antwort](../phase4-mode-budget.de.md#rückhalt-der-antwort) |
+| Safe-Policy-Ergebnis nach dem Rückhalt | Sichtbare Response erhalten und konservatives <code>log_only</code>-Verhalten aufzeichnen |
 | Strict-Ergebnis | Zusätzlicher H1-Host-Abort-Helper verwirft ungesendete Queuedaten und wählt nativen Verbindungsabschluss; begrenzte native H1-Diagnose beobachtete 21/49 Bytes und gesunden Folgeverkehr; kanonische Abnahme ausstehend |
 | Nativer Response-Limit-Reject | Abbruch nach Commit in Safe und Strict; begrenzte Candidate4-H1-Diagnose beobachtete 65535/65537 Bytes, korreliertes `body_limit` und Host-`abort_connection` sowie gesunden Folgeverkehr; kanonische Abnahme ausstehend |
 | Streaming/Limits | Braucht ein reales ausgewähltes Host-/Client-Artefakt zur Promotion |
@@ -108,12 +109,11 @@ gzip/br, HTTP/2, nicht untersuchte File-/Zero-Copy-Ausgabe, Short-Write-
 Fault-Injection und nicht ausgewählte Buffering-Modi liegen außerhalb des
 ausgewählten Vertrags.
 
-Der ausgewählte Stock-Sidecar reicht alle Entitybytes mit fester
-`Content-Length` vor seiner EOS-Entscheidung weiter. Ein spätes Strict-Match
-kann `200`, eine vollständige Entity und EOF liefern. Auch der reguläre
-Abschluss schließt die Verbindung. Die Abnahme muss Regel, Hostaktion, Bytezahl
-und Clientende korrelieren. Patched-Strict benötigt
-`response_body_mode=streaming` und einen Host mit dem Export
+In Strict halten beide Routen die letzten Daten einer längeren Antwort bis zur
+EOS-Entscheidung zurück. Ein Treffer lässt eine Antwort mit `Content-Length` oder
+Chunk-Framing dann unvollständig. Hinter dem Stock-Sidecar kann ein Client den
+Abbruch nicht erkennen, wenn die Antwort mit der Verbindung endet. Patched-Strict
+benötigt `response_body_mode=streaming` und einen Host mit dem Export
 `http_chunk_msconnector_abort_response()` samt passendem Modul.
 
 Beide Routen wählen derzeit H1. Stock-H2 benötigt einen eigenen streamfähigen

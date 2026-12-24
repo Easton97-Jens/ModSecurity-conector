@@ -227,8 +227,9 @@ Finalisierung wird sicher bis zum Ende der Worker aufgeschoben.
 Ein Request behält seinen Worker bis zum Ende der Response. Langsame Uploads
 und langsame Leser belegen Worker daher so lange, wie Traefik ihre Verbindungen
 hält. Sind alle Worker belegt, scheitern weitere Requests fail-closed mit `500`;
-mit `requestHoldDirectory` werden höchstens acht Request-Bodys gleichzeitig
-gehalten, weitere erhalten `503`. Begrenzen Sie das in Traefik selbst: Setzen
+mit `requestHoldDirectory` werden höchstens `maxHeldRequests` Request-Bodys
+gleichzeitig gehalten (Standard 128, höchstens 4096), weitere erhalten `503`.
+Begrenzen Sie das in Traefik selbst: Setzen
 Sie die Middleware `inFlightReq` mit `sourceCriterion.ipStrategy` vor dieses
 Plugin und legen Sie `respondingTimeouts` am Entry-Point fest. In Traefik 3.7.17
 beträgt `readTimeout` standardmäßig 60 Sekunden, `writeTimeout` ist dagegen
