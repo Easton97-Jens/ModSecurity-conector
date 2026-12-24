@@ -618,6 +618,37 @@ impl RuntimeConfig {
         }
     }
 
+    /// Partition an unopened event destination for an independent process owner.
+    ///
+    /// Each process owns its own predecessor chain; sharing an append path does
+    /// not coordinate that chain. The suffix is appended to the operator path,
+    /// and all ordinary destination validation and private-file checks remain.
+    /// An absent or empty event destination stays disabled.
+    ///
+    /// # Errors
+    /// An unsafe partition identifier or resulting runtime configuration.
+    pub fn with_event_partition(mut self, partition: &str) -> Result<Self, String> {
+        if partition.is_empty()
+            || partition.len() > 32
+            || !partition
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        {
+            return Err("event partition requires 1..=32 ASCII identifier bytes".to_owned());
+        }
+        if let Some(path) = self
+            .owned
+            .event_path
+            .as_mut()
+            .filter(|path| !path.is_empty())
+        {
+            path.push_str(".worker-");
+            path.push_str(partition);
+        }
+        self.validate()?;
+        Ok(self)
+    }
+
     /// The connector name given to [`RuntimeConfig::load`].
     #[must_use]
     pub fn connector_name(&self) -> &str {
@@ -2469,5 +2500,48 @@ mod tests {
             wipe(&mut value);
             assert!(value.is_empty());
         }
+    }
+}
+
+#[cfg(test)]
+mod event_partition_tests {
+    use super::{RuntimeConfig, RUNTIME_PATH_SIZE};
+
+    #[test]
+    fn partitions_are_separate_validated_destinations_without_enabling_events() {
+        let config = RuntimeConfig::from_pairs(
+            "envoy",
+            &[("enabled", "off"), ("event_path", "/var/log/events.jsonl")],
+        )
+        .unwrap();
+        let other = config.clone().with_event_partition("1-123").unwrap();
+        assert_eq!(
+            config.config().phase4_log_path,
+            Some("/var/log/events.jsonl")
+        );
+        assert_eq!(
+            other.config().phase4_log_path,
+            Some("/var/log/events.jsonl.worker-1-123")
+        );
+        for partition in ["", "../other", "x/y", "x.y", "x\\ny", &"x".repeat(33)] {
+            assert!(config.clone().with_event_partition(partition).is_err());
+        }
+        let absent = RuntimeConfig::from_pairs("envoy", &[("enabled", "off")]).unwrap();
+        assert_eq!(
+            absent
+                .with_event_partition("0-1")
+                .unwrap()
+                .config()
+                .phase4_log_path,
+            None
+        );
+        assert!(
+            RuntimeConfig::from_pairs("envoy", &[("enabled", "off"), ("event_path", "")]).is_err()
+        );
+        let long = "x".repeat(RUNTIME_PATH_SIZE - 1);
+        let config =
+            RuntimeConfig::from_pairs("envoy", &[("enabled", "off"), ("event_path", &long)])
+                .unwrap();
+        assert!(config.with_event_partition("0-1").is_err());
     }
 }

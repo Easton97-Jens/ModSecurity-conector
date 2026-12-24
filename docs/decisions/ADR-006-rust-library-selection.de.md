@@ -131,6 +131,39 @@ Beide tatsächlichen Compiler bauen ELF64/x86_64-cdylibs mit erforderlichen ABI-
 
 Das sind 16 HTTP-Fälle/sechs Startablehnungen und null native WAF-Transaktionen. Das Beispiel überschreibt Responseheader-/Body-Hooks; eigenständig beobachtete Requesthooks, Core P1-P5, libModSecurity-Integration, Hard-Hang-Isolation, Mehrkern, H2/H3/TLS und Produktionsverhalten werden daraus nicht abgeleitet. Dieses Beispiel linkt und mappt keine libModSecurity. Die zusätzliche SDK-Untersuchung des ursprünglichen Auftrags ist abgeschlossen; ein vollständiger nativer WAF-Filter wäre eine getrennte optionale Umsetzung mit obiger Besitz-/Lifecycle-/Worker-Abnahme. Verbindliche Fertigstellung externer ext_proc/ext_authz und die Abnahme aller zehn Migrationsprofile bleiben offen. Das Beispiel bleibt experimentell für vertrauenswürdigen kontrollierten Traffic und ersetzt keine externen gRPC-Produktionsziele.
 
+## Geprüfte Parallelitätskandidaten, 2026-12-24
+
+Für die neun verlangten Kandidaten wurden Release-Archive per Prüfsumme,
+Manifeste, enthaltene Lizenztexte/README und öffentliche APIs geprüft. Die sieben
+zugehörigen GitHub-Repositories waren beim Review verfügbar und nicht archiviert.
+OSV-Abfragen der genauen neun Releases lieferten keine indizierten IDs; das ist
+kein Audit eines aufgelösten transitiven Graphen, vollständiger Source-Review
+oder Sicherheitszertifikat. Festgehaltene Release-/MSRV-/Lizenzdaten:
+
+| Kandidat | Geprüftes Release / deklarierte MSRV / Lizenz | Aktuelle Entscheidung |
+| --- | --- | --- |
+| rayon | 1.12.0 / 1.80 / MIT OR Apache-2.0 | Parallele Iteratoren benötigen einen konkreten unabhängigen CPU-Schritt. Sie können vorhandene threadgebundene native Handles nicht verschieben. Keine Übernahme oder Geschwindigkeitsbehauptung. |
+| tokio | 1.55.0 / 1.85 / MIT | Ausgewähltes Tokio 1.54.2 bleibt für vorhandene asynchrone I/O und begrenzte Kindprozesse erhalten. io-std/process-Features gelten im Native-Engine-Modus. Das neuere verfügbare Release wird ohne stilles Upgrade des geprüften Graphen festgehalten. |
+| tokio-util | 0.7.20 / 1.85 / MIT | Direkt ausgewählt, optional mit native-engine: TaskTracker/CancellationToken besitzen, beenden und warten begrenzte Relay-Jobs vor Kind-Shutdown ab. Das unterbricht keinen nativen Callback und belegt allein kein P5. Das rt-Feature ergänzt ein Buildzeit-futures-macro0.3.34 (MSRV1.71, MIT OR Apache-2.0); keine ursprüngliche ausgewählte Version wird geändert. |
+| crossbeam | 0.8.5 / 1.61 / MIT OR Apache-2.0 | Kein festgestellter Bedarf für eine zusätzliche synchrone Parallelitätsfassade im asynchronen Prozess-Piloten. |
+| crossbeam-channel | 0.5.17 / 1.60 / MIT OR Apache-2.0 | Begrenzte Kanäle sind für passende Thread-Grenzen nützlich; Blockieren asynchroner/nativer Host-Event-Loops wird nicht akzeptiert. Vorhandene Tokio-Kanäle bedienen diesen Piloten. |
+| parking_lot | 0.13.0 / 1.95 / MIT OR Apache-2.0 | Neueste Version überschreitet Workspace-MSRV1.90; kein Ersatz des erforderlichen RwLock und keine ungemessene Sperr-Leistungsbehauptung. |
+| dashmap | 6.2.1 / 1.65 / MIT | Reine Metadaten-Maps belegen weder Teilen nativer Handles noch entfallen die Single-Claim-/Gesamtbudget-Invarianten. Keine erforderliche Aufrufstelle. |
+| arc-swap | 1.9.5 / nicht angegeben / MIT OR Apache-2.0 | Möglich für künftige unveränderliche Generations-Snapshots; Retirement muss echte native Besitzer weiterhin bis zum Cleanup halten. Hier nicht übernommen. |
+| loom | 0.7.3 / 1.73 / MIT | Kandidat für Modellprüfung reiner Zulassungsmetadaten nach Stabilisierung der API. Gewöhnliche Acht-Thread-Tests sind kein Loom-/Modellprüfungs-Ergebnis. |
+
+Der Prozess-Pilot verwendet std Arc/Mutex und deklariert bereits aufgelöste
+hyper-util0.1.22/Tower0.5.3 direkt in der importierenden Envoy-Crate, optional
+mit native-engine. Die ursprünglichen 159 Paketidentitäten bleiben unverändert; tokio-util/rt
+ergänzt das einzelne Buildzeit-futures-macro0.3.34, insgesamt160 aufgelöste Pakete.
+Manifest, Lizenztexte und Abhängigkeits-/API-Umfang wurden geprüft; frischer
+vollständiger Lock-Audit1377 weist Warnungen ohne Ausnahmen ab und meldet keinen
+bekannten indizierten Advisory. Die
+Protokollumsetzung bleibt besessen und begrenzt; native Handles und Callbacks
+bleiben außerhalb des Metadaten-Mutex. Echte 1/2/4/CPU-Anzahl-Leistung,
+Sperrkonkurrenz, Langzeit-/native Heap-Messungen und breitere Besitz-/Modelltests
+bleiben gemäß ADR-007 erforderlich.
+
 ## Alternativen
 
 Automatische Übernahme aller Kandidaten fügt Abhängigkeiten ohne Bedarfsnachweis hinzu. Pauschale Ablehnung anhand alter MSRV, transitiver Präsenz oder Artefakttyp ist ebenfalls unbelegt. Gegen einen konkreten Vertrag auswählen und verifizieren.
@@ -141,8 +174,8 @@ Folgende Kandidaten gelten ohne konkrete Bewertung weder als verworfen noch ange
 
 - Runtime: bitflags, scopeguard, smallvec, memchr, nom, winnow sowie weitere
   bytes-/http-Nutzung; Sicherheit: secrecy, getrandom, tempfile, cap-std, ipnet.
-- Transport: socket2, tokio-util, http-body, http-body-util, tower,
-  rustls und weitere rustix-/Hyper-Nutzung. TLS-Eignung folgt dem tatsächlichen
+- Transport: socket2, http-body, http-body-util, rustls und weitere
+  tokio-util-/Tower-/rustix-/Hyper-Nutzung über den begrenzten Adapter oben hinaus. TLS-Eignung folgt dem tatsächlichen
   Listener-/Peer-Vertrag, keiner pauschalen Zuständigkeit aller Hosts für TLS.
 - FFI: bindgen, cbindgen, libloading, static_assertions, trybuild. Generierte
   Deklarationen sind zulässig; jede FFI benötigt ABI-, Pointer-, Unwind- und
@@ -151,8 +184,8 @@ Folgende Kandidaten gelten ohne konkrete Bewertung weder als verworfen noch ange
 - Konfiguration/Framework: serde, serde_json, toml, schemars, jsonschema, clap,
   tracing, tracing-subscriber, metrics und metrics-exporter-prometheus. Ein
   manueller Writer/Parser ist nicht automatisch sicherer, schneller oder bytegleich.
-- Parallelität: Rayon, crossbeam/channel, parking_lot, dashmap, arc-swap und loom
-  benötigen die Besitz- und Messarbeit aus ADR-007.
+- Parallelität: Die oben geprüften Kandidaten benötigen vor jeder zusätzlichen
+  Übernahme weiterhin die übrige Besitz- und Messarbeit aus ADR-007.
 
 Pro Kandidat Version/Revision, Wartungsbeleg, Lizenz, MSRV, Abhängigkeitskosten,
 Advisories, benötigte Features und gemessene Ressourcenwirkung festhalten.

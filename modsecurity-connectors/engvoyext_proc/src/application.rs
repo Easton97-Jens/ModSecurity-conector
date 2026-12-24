@@ -23,6 +23,24 @@
 //! - `ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET`: mandatory unused absolute HTTP socket
 //!   path in an owned canonical mode-0700 directory. Linux kernel peer UID/GID
 //!   must match the service; the socket is mode0600, with no TCP fallback.
+//! - `ENGVOYEXT_PROC_ENGINE_WORKERS`: explicit `auto` or 1..=128, also bounded
+//!   by active-stream capacity. Unset retains the single native owner. The
+//!   process-pool pilot currently accepts direct ext_proc only.
+//! - `ENGVOYEXT_PROC_ENGINE_SOCKET_DIR`: mandatory unused absolute directory
+//!   for a pool; created mode0700 under protected canonical ancestors. Each
+//!   child endpoint is mode0600 and checks the exact parent/child kernel PID.
+//! - `ENGVOYEXT_PROC_WORKER_BUFFER_BYTES`: total relay wire-frame reservations,
+//!   default eight maximum messages per active stream. Child shares never round
+//!   the total up; one stream reserves eight maximum messages. Native heaps and
+//!   protocol allocation overhead are not measured by this counter.
+//! - `ENGVOYEXT_PROC_WORKER_SHUTDOWN_MS`: grace per frontend/relay/child drain stage,
+//!   default10000, range1..=300000, followed by bounded kill/reap on failure.
+//! - `ENGVOYEXT_PROC_WORKER_STALL_MS`: native-owner health deadline, default30000,
+//!   range1..=300000. A stuck isolated owner exits abnormally; no P5 is invented.
+//!
+//! In process-pool mode each configured Core event destination becomes
+//! `<event_path>.worker-<slot>-<pid>`, preserving an independent integrity chain.
+//! The operator's base event path and configuration file are not rewritten.
 //!
 //! SIGTERM and SIGINT start a graceful shutdown: the listener stops and
 //! streams in flight are allowed to finish. TCP keepalive and HTTP/2 pings
@@ -117,7 +135,7 @@ fn stream_limit<T: std::str::FromStr>(name: &str, default: T) -> Result<T, Strin
 }
 
 /// Resolves when SIGTERM or SIGINT arrives.
-async fn shutdown_signal() {
+pub(crate) async fn shutdown_signal() {
     use tokio::signal::unix::{signal, SignalKind};
 
     let mut terminate = match signal(SignalKind::terminate()) {
@@ -135,7 +153,7 @@ async fn shutdown_signal() {
     }
 }
 
-async fn wait_for_shutdown(mut receiver: tokio::sync::watch::Receiver<bool>) {
+pub(crate) async fn wait_for_shutdown(mut receiver: tokio::sync::watch::Receiver<bool>) {
     loop {
         if *receiver.borrow() {
             return;
@@ -225,6 +243,18 @@ pub async fn serve(invocation: Invocation) -> Result<(), Box<dyn std::error::Err
             defaults.max_lifetime_ms,
         )?,
     };
+    if crate::worker_pool::serve_if_configured(
+        addr,
+        composite,
+        runtime_config.clone(),
+        rules_file.clone(),
+        limits,
+        max_message_bytes,
+    )
+    .await?
+    {
+        return Ok(());
+    }
     let listener = tokio::net::TcpListener::bind(addr).await?;
     let bound = listener.local_addr()?;
     let (processor, authorization, http_authorization, worker) = if composite {

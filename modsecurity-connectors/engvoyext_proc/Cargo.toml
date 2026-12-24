@@ -15,7 +15,7 @@ required-features = ["native-engine"]
 
 [features]
 default = ["native-engine"]
-native-engine = ["dep:modsecurity-connector-native-engine", "dep:zeroize"]
+native-engine = ["dep:modsecurity-connector-native-engine", "dep:zeroize", "dep:hyper-util", "dep:tower", "dep:tokio-util", "tokio/io-std", "tokio/process"]
 
 [dependencies]
 modsecurity-core = { path = "../../modsecurity-core" }
@@ -24,6 +24,9 @@ envoy-types = "0.8"
 tonic = "0.14"
 prost = "0.14"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+hyper-util = { version = "0.1", features = ["tokio"], optional = true }
+tower = { version = "0.5", features = ["util"], optional = true }
+tokio-util = { version = "0.7", features = ["rt"], optional = true }
 tokio-stream = { version = "0.1", features = ["net"] }
 futures-util = { version = "0.3", default-features = false, features = [
     "async-await",

@@ -130,6 +130,37 @@ Both actual compilers build ELF64/x86_64 cdylibs with the required ABI exports (
 
 This is 16 HTTP cases/six startup refusals and zero native WAF transactions. The example overrides response-header/body hooks; independently observed request hooks, Core P1-P5, libModSecurity integration, hard-hang isolation, multicore, H2/H3/TLS and production behavior are not inferred. No libModSecurity is linked or mapped by this example. The additional SDK investigation is complete for the original request; a complete native WAF filter would be separate optional implementation requiring the ownership/lifecycle/worker acceptance above. Required external ext_proc/ext_authz completion and all-ten-profile migration acceptance remain open. The example stays experimental for trusted controlled traffic and does not replace the external gRPC production targets.
 
+## Concurrency candidates reviewed, 2026-12-24
+
+The nine requested candidates have checksum-verified release archives,
+manifests, packaged license texts/README and public API inspection. Seven
+corresponding GitHub repositories were available and not archived at review.
+Exact-version OSV queries returned no indexed IDs for these nine releases;
+this is not a resolved transitive audit, exhaustive source review or safety
+certificate. Recorded release/MSRV/license facts are:
+
+| Candidate | Reviewed release / declared MSRV / license | Current decision |
+| --- | --- | --- |
+| rayon | 1.12.0 / 1.80 / MIT OR Apache-2.0 | Parallel iterators need a concrete independent CPU stage. They cannot move the existing thread-affine native handles. No adoption or speed claim. |
+| tokio | 1.55.0 / 1.85 / MIT | Retain selected Tokio 1.54.2 for existing async I/O and bounded child processes. io-std/process features apply to native-engine mode. A newer available release is recorded without silently upgrading the qualified graph. |
+| tokio-util | 0.7.20 / 1.85 / MIT | Selected directly, optional with native-engine: TaskTracker/CancellationToken own, cancel and await bounded relay jobs before child shutdown. This does not interrupt native callbacks or prove P5 by itself. The rt feature adds one build-time futures-macro0.3.34 (MSRV1.71, MIT OR Apache-2.0); no original selected version is changed. |
+| crossbeam | 0.8.5 / 1.61 / MIT OR Apache-2.0 | No identified need for an additional synchronous concurrency facade in the async process pilot. |
+| crossbeam-channel | 0.5.17 / 1.60 / MIT OR Apache-2.0 | Bounded channels are useful for suitable thread boundaries; blocking async/native host event loops is not accepted. Existing Tokio channels serve this pilot. |
+| parking_lot | 0.13.0 / 1.95 / MIT OR Apache-2.0 | Latest release exceeds workspace MSRV1.90; no replacement of the required RwLock or unmeasured lock-performance claim. |
+| dashmap | 6.2.1 / 1.65 / MIT | Metadata-only maps do not establish native handle sharing or eliminate the single-claim/total-budget invariants. No required call site. |
+| arc-swap | 1.9.5 / unspecified / MIT OR Apache-2.0 | Possible future immutable generation snapshots; retirement must still retain actual native owners through cleanup. Not adopted here. |
+| loom | 0.7.3 / 1.73 / MIT | Candidate for model-checking pure admission metadata after the API stabilizes. Ordinary eight-thread tests are not a Loom/model-checking result. |
+
+The process pilot reuses std Arc/Mutex and declares already-resolved
+hyper-util0.1.22/Tower0.5.3 directly in the importing Envoy crate, optional with
+native-engine. The original 159 package identities remain unchanged; tokio-util/rt adds the
+single build-time futures-macro0.3.34, making 160 resolved packages. Its manifest,
+license texts and dependency/API scope were reviewed; fresh complete lock audit
+1377 denies warnings/uses no ignores and reports no known indexed advisory. Protocol conversion stays owned
+and bounded; native handles and callbacks remain outside the metadata mutex.
+Actual 1/2/4/CPU-count performance, lock contention, long-duration/native heap
+measurement and broader ownership/model tests remain required by ADR-007.
+
 ## Alternatives
 
 Automatic adoption adds dependencies without proving need. Blanket rejection by old MSRV, transitive presence or artifact type is also unsupported. Select against a concrete contract and verify it.
@@ -140,8 +171,8 @@ Do not treat the following as rejected or adopted without a concrete assessment:
 
 - Runtime: bitflags, scopeguard, smallvec, memchr, nom, winnow and additional
   bytes/http use; security: secrecy, getrandom, tempfile, cap-std, ipnet.
-- Transport: socket2, tokio-util, http-body, http-body-util, tower,
-  rustls and any additional rustix/Hyper use. TLS suitability depends on the
+- Transport: socket2, http-body, http-body-util, rustls and additional
+  tokio-util/Tower/rustix/Hyper use beyond the bounded adapter above. TLS suitability depends on the
   actual listener/peer contract, not a blanket claim that hosts handle all TLS.
 - FFI: bindgen, cbindgen, libloading, static_assertions, trybuild. Generated
   declarations are allowed; generated or handwritten FFI still needs an ABI,
@@ -150,8 +181,8 @@ Do not treat the following as rejected or adopted without a concrete assessment:
 - Configuration/framework: serde, serde_json, toml, schemars, jsonschema, clap,
   tracing, tracing-subscriber, metrics and metrics-exporter-prometheus. A manual
   writer/parser is not automatically safer, faster or byte-compatible.
-- Parallelism: Rayon, crossbeam/channel, parking_lot, dashmap, arc-swap and loom
-  require the ownership and measurement work in ADR-007.
+- Parallelism: the reviewed candidates above still require the remaining
+  ownership and measurement work in ADR-007 before any additional adoption.
 
 For every candidate record version/revision, maintenance evidence, license,
 MSRV, dependency cost, advisories, needed features and measured resource impact.

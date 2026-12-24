@@ -1246,3 +1246,64 @@ Das ist ein vertrauenswürdiges kontrolliertes Loopback-HTTP/1-SDK-Beispiel mit 
 | 1.90.0 | 0b923aa6f88854347b7e081a003e664c74850566825eb478f154e8ccac75fcd1 | 8 | 3 | 0 |
 
 Der ursprüngliche Benutzerauftrag wurde wortgetreu abgeglichen: zusätzliches natives Modul untersuchen, 14 Kandidaten bewerten, passendes offizielles SDK bevorzugen, externe gRPC-Profile und experimentelle Vertrauensgrenzen erhalten. Diese Untersuchung erfüllt jene begrenzte Anforderung; eine vollständige native WAF-Implementierung wird nicht stillschweigend Pflichtumfang. Acht bestehende zweisprachige Dokumentationsdateien halten das Ergebnis fest; Produkt-Rust/Manifeste/Cargo.lock/159 Identitäten, Framework/Pins/MRTS und Referenzcode bleiben unverändert. Aktueller Produkt-/Dokustand 2e506b41 CI 51464073281 ist auf beiden Compilern SUCCESS; der neue Dokumentationscommit hat eigene spätere CI. Kanonisches lokales Framework-Lint bleibt durch automatische Freigabe BLOCKIERT, sicheres externes1283 bleibt FAIL am Berichtspfad nach 771 Tests / 19 Gruppen; Remote-CI desselben Framework-Heads SUCCESS bleibt gesondert.
+
+## Native Envoy-Prozess-Worker, 2026-12-24
+
+[ADR-007](../../../docs/decisions/ADR-007-parallel-processing.de.md) dokumentiert den ausdrücklich
+gewählten direkten ext_proc-Prozess-Piloten: ENGINE_WORKERS=auto|N, unbenutztes
+privates Socket-Verzeichnis, exakte Kernel-PID/UID/GID, feste vollständige Streams,
+konservative Zulassung und Relay-Reservierung von acht maximalen Nachrichten.
+Das Frontend erzeugt keine native Runtime; jedes Kind desselben Programms nutzt
+seinen ursprünglichen modsecurity-rs-Besitzer. Native Handles/RwLock/Prozessbesitz
+bleiben unverändert. Core-Ereignisziele werden als
+<event_path>.worker-<slot>-<pid> mit unabhängigen Integritätsketten partitioniert;
+Betreiberkonfiguration/Basisdatei werden nicht umgeschrieben.
+
+Sieben echte SDK3.0.19-Dienst-/Prozess-Tests bestehen auf beiden tatsächlichen
+Compilern: zwei native PIDs über eine Frontend-HTTP/2-Verbindung, P1-/P2-Sperren,
+P1-P4/Cleanup, Budget-/Fremdpeer-/Health-Spoof-Ablehnung, normaler Drain,
+ausgefallenes/angehaltenes Kind und ungültiger Start. Live-Grace-Regression1372
+belegte zuerst einen Rust-Shutdown-Fehler; nachverfolgter Relay-Abbruch/Wait lässt
+gesunde Kinder jetzt echtes Cleanup vor ihrem Ende ausgeben. Fehlende ausdrückliche
+Relay-Endbestätigung wird ein gRPC-Fehler; die Queue hält ihre Byte-Reservierung
+bis zur Freigabe. Task-Zulassung/Schließen teilen eine kurze Sperre ohne Await,
+nativen Callback oder Payload-Decoding. Abbruch unterbricht keine native FFI;
+Besitzer-/Parent-Wächter und begrenztes abnormales Kill/Reap bleiben von normalem
+P5 getrennt.
+
+[ADR-006](../../../docs/decisions/ADR-006-rust-library-selection.de.md) hält alle neun
+Parallelitätskandidaten mit genauer Quell-/Archiv-/API-/Lizenz-/MSRV-/Wartungs-/
+OSV-Grenze fest. Ausgewähltes tokio-util0.7.20/rt liefert tatsächliche
+TaskTracker-/CancellationToken-Aufrufstellen. Hinzu kommt ein
+Buildzeit-futures-macro0.3.34 (MSRV1.71, MIT OR Apache-2.0); ursprüngliche159
+Identitäten bleiben ausgewählt, insgesamt160. Frischer vollständiger
+Lock-Audit1377 besteht ohne Ausnahmen mit Warnungen als Fehler. Daraus folgt
+keine Drittanbieter-Unsafe-Zertifizierung oder CPU-Geschwindigkeitsmessung.
+
+Vollständige Workspace-Validierung der aktuellen Quellen steht im bestehenden
+Change Record. Frühere1369/1370 bestanden je784 native/Doctests, blieben aber
+Gesamt-FAIL an neuer Modulkommentar-Formatierung vor Mock-Tests; keine Prüfung
+wurde abgeschwächt. Diese Nicht-PASS und die jetzt behobene1372-Regression
+erhalten. Aktueller eingefrorener Rust-/Cargo-Snapshot:209 Dateien, Digest
+c1553cefe2b2764caa0d4dde1ac793638f18ecc02a0c06453c41ac0abf94f4c3.
+Älteres qualifiziertes HTTP-Paar2d4489f5/f4faafae und seine Artefakte bleiben
+getrennt.
+
+Das belegt begrenztes natives Dienst-/Prozess-Verhalten, keinen echten
+Envoy-Host-Worker-Benchmark, gleichzeitige native CPU-Skalierung, vollständige
+Speicherbilanz oder Produktionsfreigabe. Composite-/ext_authz-Pool-Modus verweigert
+bis zur Companion-/Token-Zuordnung den Start. Verbindlich als Nächstes:
+Framework-Worker-/Host-Provenienz und unveränderte Altfälle,
+1/2/4/CPU-Anzahl-Leistung und p50/p95/p99/RSS, native Heaps/Audit/Collections,
+Reload-/Modell-/Fehlerabdeckung, andere externe Profile und alle ursprünglichen
+Abnahme-/Ablösebedingungen. Volle Abnahme bleibt0/10. Beide Rust-Ziel-Entwurfs-PR-
+Checklisten pflegen und zurücklesen.
+
+Finale Validierung der aktuellen Quellen:1381 Stable und1384 tatsächliches
+Rust1.90 bestehen je804 Tests (786 native/Doctests,18 Mock), All-Target-Build/sieben
+ausgewählte SDK-Loader, Rustdoc/Clippy/Fmt mit Warnungen als Fehler und beide
+ungültigen Backend-Gründe. MSRV1382 behält seinen unveränderten lighttpd-
+Shutdown-Fehler an fünf Sekunden; genauer Fall1383 und vollständiger
+unveränderter1384-Wiederholungslauf bestehen nach Ende des Stable-Builds.
+Das belegt keine Ursache und entfernt den Nicht-PASS nicht. Keine Frist/
+Assertion wurde abgeschwächt.

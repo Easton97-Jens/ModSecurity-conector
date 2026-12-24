@@ -51,6 +51,8 @@ mod http_authz;
 pub mod native;
 pub mod request_head;
 pub mod server;
+#[cfg(feature = "native-engine")]
+mod worker_pool;
 
 /// `BodySendMode::FULL_DUPLEX_STREAMED` from the ext_proc filter config
 /// (`envoy.extensions.filters.http.ext_proc.v3.ProcessingMode`).

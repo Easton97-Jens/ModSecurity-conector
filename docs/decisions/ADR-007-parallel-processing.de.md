@@ -16,6 +16,9 @@ accepted
 
 ## Context
 
+Dies akzeptiert die Zielarchitektur; die projektweite Mehrkern-Implementierung
+bleibt unvollständig.
+
 Unabhängige Transaktionen sollen mehrere CPU-Kerne nutzen, während P1–P5 je
 Transaktion strikt geordnet bleiben. Native Host-Event-Loops und Worker-Modelle
 bleiben maßgeblich. Externe Dienste benötigen begrenzte Zulassung, Warteschlangen,
@@ -32,7 +35,7 @@ verwarf Rayon anhand einer unbelegten Aussage zur CPU-Last der Regelauswertung.
   Anlegen, Ändern und Cleanup von Engine/Regeln nehmen die prozessweite Schreibsperre;
   Transaktionsaufrufe nehmen die Lesesperre. Diese serialisiert unabhängige
   Transaktionsaufrufe nicht grundsätzlich.
-- Aktuelle externe Dienste halten native Handles auf einem Besitzerthread.
+- Externe Dienste halten standardmäßig native Handles auf einem Besitzerthread.
   Tokio übernimmt asynchrone Netzwerkverarbeitung; das liefert allein keine
   parallele native Engine-Auswertung auf mehreren CPU-Kernen.
 - Die native Anbindung hält eine Prozessbesitz-Reservierung bis zum Ende des
@@ -51,6 +54,80 @@ verwarf Rayon anhand einer unbelegten Aussage zur CPU-Last der Regelauswertung.
   Registry-Sperren schützen Zulassungs-/Besitzmetadaten; native Callbacks und
   Cleanup laufen außerhalb. Pending und aktive Reservierungen teilen ein
   begrenztes Gesamtbudget.
+
+## Direkter Envoy-Prozess-Pool als Pilot, 2026-12-24
+
+Direktes `engvoyext_proc` hat jetzt einen ausdrücklich gewählten Prozess-Pool.
+Jedes Kind führt dasselbe Programm aus, initialisiert seine ursprüngliche native
+Runtime über modsecurity-rs und hält sämtliche Phasen eines Streams bei diesem
+Besitzer. Das Frontend enthält Kanäle und Zulassungsmetadaten und initialisiert
+keine native Runtime. Eine SDK-Abbildung im Frontend allein belegt keine
+Ausführung im Kind. Vorhandener RwLock, Prozessbesitz-Reservierung und native
+`!Send`-/`!Sync`-Verträge bleiben erhalten. Host-Worker von NGINX/Apache bleiben
+maßgeblich.
+
+| Betreiberoption | Implementiertes Verhalten |
+| --- | --- |
+| `ENGVOYEXT_PROC_ENGINE_WORKERS` | Ohne Angabe bleibt der bisherige einzelne Besitzer. Ausdrückliches `auto` erkennt verfügbare CPUs mit Rückfall auf einen Worker; eine genaue Anzahl liegt innerhalb 1..=128 und des Budgets aktiver Streams. |
+| `ENGVOYEXT_PROC_ENGINE_SOCKET_DIR` | Erforderliches unbenutztes absolutes Verzeichnis, mit Modus0700 unter geschützten kanonischen Vorfahren angelegt. Bestehende Pfade werden abgewiesen. Jeder Kind-Socket mit Modus0600 prüft auf beiden Seiten exakte Kernel-PID/UID/GID. |
+| `ENGVOYEXT_PROC_WORKER_BUFFER_BYTES` | Gesamtbudget ausdrücklicher Relay-Drahtrahmen-Reservierungen; standardmäßig acht maximale Nachrichten je aktivem Stream. Jeder zugelassene Stream reserviert acht maximale Nachrichten. Worker-Anteile runden die Summe niemals auf. Der Zähler misst weder native Heaps noch gRPC-Transportpuffer oder Protokoll-Allokationsaufwand. |
+| `ENGVOYEXT_PROC_WORKER_SHUTDOWN_MS` | Schonfrist je Frontend-/Relay-/Kind-Drain-Stufe, standardmäßig 10000, Bereich 1..=300000. Fristverletzung führt zu begrenzter abnormaler Beendigung/Reap und fehlgeschlagenem Dienstende. |
+| `ENGVOYEXT_PROC_WORKER_STALL_MS` | Gesundheitsfrist des nativen Besitzers, standardmäßig 30000, Bereich 1..=300000. Ein payloadfreies begrenztes Besitzer-Postfach liefert die Bestätigung. Ein hängender isolierter Besitzer endet abnormal; natives P5 wird nicht erfunden. |
+
+Der Supervisor lässt vor geprüfter Kind-Bereitschaft keinen Stream zu, weist
+eine feste Generation zu, erhält geordnete Protobuf-Nachrichten, begrenzt aktive
+Streams und verweigert erschöpfte Kapazität vor der Weiterleitung. Frontend-
+Metadaten können die private Gesundheitsoperation des Kinds nicht auswählen.
+EOF an der vom Parent gehaltenen Kind-Standardeingabe fordert Drain an und
+deckt auch das Ende des Parents ab. Startfehler schließen/reapen bereits
+erzeugte Kinder. Ein unerwartet beendetes oder nicht antwortendes Kind stoppt die
+Pool-Zulassung und beendet den Dienst; automatischer Neustart und Reload sind
+in diesem Piloten nicht implementiert.
+
+Relay-Tasks sind über tokio-util TaskTracker/CancellationToken besessen und
+werden vor Kind-Shutdown abgebrochen/abgewartet, auch wenn ein Client keine
+Antworten mehr liest. Eine kurze gemeinsame Registrierungssperre schließt
+Zulassung und Task-Tracker atomar; unter ihr laufen kein Await, Payload-Decoding
+oder nativer Callback. Die begrenzte Antwortqueue hält ihre Byte-Reservierung
+bis zur Freigabe. Ein fehlendes ausdrückliches Ende wird als gRPC-Fehler
+behandelt. Ein eigener Test prüft diesen Fehlerpfad und den Queue-Besitz.
+Ein lebender P1-Stream nach Ablauf der Frontend-Schonfrist wird nun abgebrochen,
+mit echtem nativen Cleanup und sauber beendeten gesunden Kindern; der abgelaufene
+Frontend-Drain meldet weiterhin Fehler. Kinder behalten Dienst-UID/GID; diese
+Lebenszeit-/Hängeisolation ist keine Privilegien-Sandbox.
+
+Jedes Core-Ereignisziel wird zu
+`<event_path>.worker-<slot>-<pid>`, damit unabhängige Besitzer unabhängige
+Vorgängerketten behalten. Basis-Ereignisdatei und Betreiberkonfiguration werden
+nicht umgeschrieben. Gewöhnliche Prüfungen privater Dateien/Pfade gelten weiter.
+Worker-übergreifende Audit-Ziele, Collections und vollständige native
+Speicherbilanz benötigen eigene Abnahme; Relay-Reservierungen zertifizieren sie
+nicht.
+
+Das gemeinsame Native-Engine-Modul liefert geprüfte Anzahlen, konservative
+Transaktions-/Byte-Anteile, nicht klonbare feste Leases, getrennte besessene
+Byte-Reservierungen und Generations-/Gesundheits-/Drain-Metadaten. Unter seinem
+Metadaten-Mutex laufen weder native Handles noch Payloads, Callbacks oder
+Prozessstarter. Ein abgegebener Lease belegt kein natives P5. Reservierte Bytes
+können ihn überleben und verhindern vorzeitige Wiederverwendung einer Generation.
+
+Sieben Dienst-/Prozess-Tests mit echtem SDK bestehen auf Stable 1.100.1 und
+tatsächlichem Rust 1.90: zwei getrennte native Kind-PIDs über eine Frontend-
+HTTP/2-Verbindung, feste lebende Transaktionen/P1-P4 und Cleanup, echte P1-/P2-
+Sperren, aktive/Relay-Budgetverweigerung, Fremdprozess-/private-Health-Spoof-
+Ablehnung, normaler Drain, Beendigung ausgefallener/angehaltener Kinder und
+ungültige Starts/Pfade/Optionen. Acht gemeinsame Metadaten-Tests und ein
+Ereignispartitionierungs-Konfigurationstest bestehen ebenfalls. Ein angehaltenes
+inaktives Kind erzeugt keine erfundene Transaktion/Cleanup. Dies sind native
+Diensttests, kein echter Envoy-Host-Benchmark oder Beweis gleichzeitiger nativer
+CPU-Ausführung. Vollständige Workspace-Ergebnisse stehen im bestehenden Change
+Record.
+
+Composite-/ext_authz-Pool-Modus verweigert den Start ausdrücklich, bis Companion-/
+Token-Zuordnung implementiert ist. Andere externe Dienste, native Host-MPMs,
+1/2/4/CPU-Anzahl-Leistung, p50/p95/p99, Langzeitspeicher, Reload, breite Fehler-/
+Fuzz-/Mutationstests und vollständige ursprüngliche Profilabnahme bleiben offen.
+Eine projektweite Mehrkern- oder Produktionsabnahme wird nicht behauptet.
 
 ## Entscheidung
 

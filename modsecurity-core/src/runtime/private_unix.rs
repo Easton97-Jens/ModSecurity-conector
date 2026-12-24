@@ -28,6 +28,21 @@ fn refused(kind: ErrorKind, message: &'static str) -> io::Error {
 }
 
 impl PrivateListener {
+    /// Duplicate the owned nonblocking listener for an async protocol adapter.
+    ///
+    /// Keep this path owner alive until the duplicate stops accepting. The
+    /// adapter must verify kernel peer credentials before reading any payload;
+    /// `accept` performs that verification for synchronous callers.
+    ///
+    /// # Errors
+    /// The listener has stopped or the descriptor cannot be duplicated.
+    pub fn duplicate_nonblocking_listener(&self) -> io::Result<UnixListener> {
+        self.listener
+            .as_ref()
+            .ok_or_else(|| refused(ErrorKind::NotConnected, "private socket is stopped"))?
+            .try_clone()
+    }
+
     /// Bind an unused absolute path in a canonical service-owned 0700 directory
     /// with protected ancestors. The socket is 0600, nonblocking and CLOEXEC;
     /// backlog is explicitly bounded to 1..=128. Nothing existing is removed.

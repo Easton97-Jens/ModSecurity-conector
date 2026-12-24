@@ -34,7 +34,7 @@ on an unmeasured assertion that rule evaluation was not CPU-bound.
   Engine/rule creation, mutation and cleanup take the process-wide write lock;
   transaction calls take its read side. Independent transaction calls are not
   inherently serialized by that read lock.
-- Current external services keep native handles on an owner thread. Tokio
+- Default external services keep native handles on an owner thread. Tokio
   handles asynchronous networking; this alone does not provide parallel native
   engine evaluation on multiple CPU cores.
 - The native bridge retains a process-ownership reservation until native engine
@@ -52,6 +52,73 @@ on an unmeasured assertion that rule evaluation was not CPU-bound.
   phase transitions. Companion sessions own live transactions. Registry locks
   protect admission/ownership metadata; native callbacks and cleanup run outside
   the mutex. Pending and active reservations share a bounded total budget.
+
+## Direct Envoy process-pool pilot, 2026-12-24
+
+Direct `engvoyext_proc` now has an explicit process-pool mode. Each child runs
+the same executable, initializes its own original native Runtime through
+modsecurity-rs and keeps all phases of a stream on that owner. The frontend
+contains channels and admission metadata, and does not initialize a native
+Runtime. A mapped SDK in the frontend alone is not evidence of child execution.
+The existing RwLock, process-owner reservation and native `!Send`/`!Sync`
+contracts remain intact. Host-managed NGINX/Apache workers remain authoritative.
+
+| Operator option | Implemented behavior |
+| --- | --- |
+| `ENGVOYEXT_PROC_ENGINE_WORKERS` | Unset preserves the existing single owner. Explicit `auto` detects available CPUs with a one-worker fallback; an exact count is within 1..=128 and the active-stream budget. |
+| `ENGVOYEXT_PROC_ENGINE_SOCKET_DIR` | Required unused absolute directory, created mode0700 under protected canonical ancestors. Existing paths are refused. Each mode0600 child socket checks exact kernel PID/UID/GID on both sides. |
+| `ENGVOYEXT_PROC_WORKER_BUFFER_BYTES` | Aggregate explicit relay wire-frame reservations; default eight maximum messages per active stream. Each admitted stream reserves eight maximum messages. Worker shares never round the total up. This counter does not measure native heaps, gRPC transport buffers or protocol allocation overhead. |
+| `ENGVOYEXT_PROC_WORKER_SHUTDOWN_MS` | Grace per frontend/relay/child drain stage, default 10000, range 1..=300000. Deadline failure triggers bounded abnormal termination/reap and a failed service exit. |
+| `ENGVOYEXT_PROC_WORKER_STALL_MS` | Native-owner health deadline, default 30000, range 1..=300000. A payload-free bounded owner mailbox supplies health acknowledgement. A stuck isolated owner exits abnormally; no native P5 is synthesized. |
+
+The supervisor admits no stream before verified child readiness, assigns one
+sticky generation, preserves ordered protobuf messages, bounds active streams
+and refuses exhausted capacity before forwarding. Frontend metadata cannot
+select the child's private health operation. Parent stdin EOF requests child
+drain and also covers parent death. Startup failure closes/reaps children already
+created. An unexpected or unresponsive child stops pool admission and ends the
+service; automatic restart and reload are not implemented by this pilot.
+
+Relay tasks are owned with tokio-util TaskTracker/CancellationToken and
+cancelled/awaited before child shutdown, including when a client stops reading
+responses. A short common registration gate closes admission and the tracker
+atomically; no await, payload decoding or native callback runs under it. The
+bounded response queue retains its byte reservation until release. A missing
+explicit terminal acknowledgement becomes a gRPC error. A separate test checks
+this failure path and queued ownership. A live P1 stream after frontend grace
+expiry now cancels with actual native cleanup and clean healthy-child exits;
+the expired frontend drain still reports failure. Children retain the service
+UID/GID; this lifetime/hang isolation is not a privilege sandbox.
+
+Each Core event destination becomes
+`<event_path>.worker-<slot>-<pid>` so independent owners retain independent
+predecessor chains. The base event file and operator configuration are not
+rewritten. Ordinary private-file/path checks still apply. Cross-worker audit
+destinations, collections and complete native memory accounting need their own
+acceptance; relay reservations do not certify them.
+
+The shared native-engine module supplies validated counts, conservative
+transaction/byte shares, non-cloneable sticky leases, separate owned byte
+reservations and generation/health/drain metadata. No native handle, payload,
+callback or process launcher runs under its metadata mutex. Dropping such a
+lease is not evidence of native P5. Reserved bytes may outlive that lease and
+prevent premature generation reuse.
+
+Seven actual-SDK service/process tests pass on Stable 1.100.1 and actual Rust 1.90:
+two distinct native child PIDs on one frontend HTTP/2 connection, sticky live
+transactions/P1-P4 and cleanup, real P1/P2 denials, active/relay-budget refusal,
+foreign-process/private-health-spoof refusal, normal drain, failed/suspended
+child termination and invalid startup/path/options. Eight shared metadata tests
+and an event-partition configuration test also pass. A suspended idle child
+produces no invented transaction/cleanup. These are native service tests, not
+an actual Envoy host benchmark or proof of simultaneous native CPU execution.
+Complete workspace results are recorded in the existing Change Record.
+
+Composite/ext_authz pool mode explicitly refuses startup until companion/token
+affinity is implemented. Other external services, native-host MPM coverage,
+1/2/4/CPU-count performance, p50/p95/p99, long-duration memory, reload, broad
+fault/fuzz/mutation and full original-profile acceptance remain open. No
+project-wide multicore or production acceptance is claimed.
 
 ## Decision
 

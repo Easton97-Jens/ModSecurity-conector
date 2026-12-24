@@ -29,6 +29,7 @@ pub(crate) use composite::PendingHandoff;
 #[derive(Clone)]
 pub struct Engine {
     sessions: mpsc::Sender<Admission>,
+    health: mpsc::Sender<oneshot::Sender<()>>,
 }
 
 struct Admission {
@@ -69,8 +70,16 @@ impl Engine {
         Self::start_selected(Selection::Configuration(path))
     }
 
+    pub(crate) fn start_process_worker(
+        path: String,
+        index: usize,
+    ) -> Result<(Self, JoinHandle<()>), String> {
+        Self::start_selected(Selection::WorkerConfiguration(path, index))
+    }
+
     fn start_selected(selection: Selection) -> Result<(Self, JoinHandle<()>), String> {
         let (sessions, admitted) = mpsc::channel(crate::server::MAX_ACTIVE_STREAMS.get());
+        let (health, probes) = mpsc::channel(1);
         let (ready, ready_result) = std::sync::mpsc::sync_channel(1);
         let worker = thread::Builder::new()
             .name("envoy-modsecurity".into())
@@ -86,7 +95,7 @@ impl Engine {
                 match initialized {
                     Ok((runtime, engine)) => {
                         if ready.send(Ok(())).is_ok() {
-                            LocalSet::new().block_on(&runtime, run(engine, admitted));
+                            LocalSet::new().block_on(&runtime, run(engine, admitted, probes));
                         }
                     }
                     Err(error) => {
@@ -97,7 +106,7 @@ impl Engine {
             .map_err(|error| error.to_string())?;
 
         match ready_result.recv() {
-            Ok(Ok(())) => Ok((Self { sessions }, worker)),
+            Ok(Ok(())) => Ok((Self { sessions, health }, worker)),
             Ok(Err(error)) => {
                 let _ = worker.join();
                 Err(error)
@@ -107,6 +116,20 @@ impl Engine {
                 Err("native worker exited during startup".to_owned())
             }
         }
+    }
+
+    /// Observe the existing owner scheduler without creating a transaction.
+    /// Only the isolated worker supervisor turns an unanswered probe into
+    /// process failure; no native completion or cleanup is synthesized.
+    pub(crate) async fn probe(&self) -> Result<(), Status> {
+        let (reply, result) = oneshot::channel();
+        self.health
+            .send(reply)
+            .await
+            .map_err(|_| Status::unavailable("native owner stopped"))?;
+        result
+            .await
+            .map_err(|_| Status::unavailable("native owner stopped"))
     }
 
     pub(crate) fn admit(
@@ -200,11 +223,16 @@ impl Session {
     }
 }
 
-async fn run(engine: Backend, mut admitted: mpsc::Receiver<Admission>) {
+async fn run(
+    engine: Backend,
+    mut admitted: mpsc::Receiver<Admission>,
+    mut health: mpsc::Receiver<oneshot::Sender<()>>,
+) {
     let engine = std::rc::Rc::new(engine);
     let mut tasks = JoinSet::new();
     loop {
         tokio::select! {
+            Some(reply) = health.recv() => { let _ = reply.send(()); },
             admission = admitted.recv() => match admission {
                 Some(admission) => {
                     let engine = engine.clone();

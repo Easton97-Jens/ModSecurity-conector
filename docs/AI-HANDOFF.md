@@ -80,6 +80,60 @@ from the exact runtime-qualified product pair and source evidence. Preserve
 all reference-retirement conditions; do not treat this documentation checkpoint
 as completion of the full migration.
 
+## Direct Envoy native process-worker checkpoint, 2026-12-24
+
+[ADR-007](decisions/ADR-007-parallel-processing.md) documents the explicit direct
+ext_proc process pilot: ENGINE_WORKERS=auto|N, unused private socket directory,
+exact kernel PID/UID/GID, sticky complete streams, conservative admission and
+eight-maximum-message relay reservations. The frontend creates no native
+Runtime; each same-binary child uses its original modsecurity-rs owner.
+Native handles/RwLock/process reservation remain unchanged. Core event paths
+are partitioned as <event_path>.worker-<slot>-<pid>, with independent integrity
+chains and no rewrite of the operator configuration/base file.
+
+Seven real SDK3.0.19 service/process tests pass on both actual compilers,
+including two native PIDs through one frontend HTTP/2 connection, P1/P2 denials,
+P1-P4/cleanup, budget/foreign-peer/health-spoof refusals, normal drain, failed or
+suspended child and invalid startup. Live-grace regression1372 first proved a
+Rust shutdown gap; tracked relay cancellation/wait now lets healthy children
+emit actual cleanup before exit. Missing explicit relay terminal acknowledgement
+is a gRPC error; its queue keeps the byte reservation until release. Task
+admission/close share a short gate with no await/native callback/payload decode.
+Cancellation does not interrupt native FFI; owner/parent watchdogs and bounded
+abnormal kill/reap remain distinct from normal P5.
+
+[ADR-006](decisions/ADR-006-rust-library-selection.md) records all nine concurrency
+candidates, exact source/archive/API/license/MSRV/maintenance/OSV scope.
+Selected tokio-util0.7.20/rt supplies actual TaskTracker/CancellationToken call
+sites. It adds one build-time futures-macro0.3.34 (MSRV1.71, MIT OR Apache-2.0);
+the original159 identities remain selected, total160. Fresh complete lock
+audit1377 passes with warnings denied/no ignores. No third-party unsafe-code
+certification or CPU speed result is inferred.
+
+Full current-source workspace validation is recorded in the existing Change
+Record. Earlier1369/1370 each passed784 native/doctests but remained aggregate
+FAIL at new module-comment formatting before mock tests; no check was relaxed.
+Keep those nonpasses and the now-fixed1372 regression. Current frozen Rust/Cargo
+snapshot has209 files, digest
+c1553cefe2b2764caa0d4dde1ac793638f18ecc02a0c06453c41ac0abf94f4c3.
+The older qualified HTTP pair2d4489f5/f4faafae and its artifacts stay separate.
+
+This proves bounded native service/process behavior, not an actual Envoy host
+worker benchmark, simultaneous native CPU scaling, complete memory accounting or
+production approval. Composite/ext_authz pool mode refuses startup pending
+companion/token affinity. Required next work: Framework worker/host provenance
+and unchanged legacy cases, 1/2/4/CPU-count performance and p50/p95/p99/RSS,
+native heap/audit/collections, reload/model/fault coverage, other external
+profiles and every original acceptance/retirement criterion. Full acceptance
+remains0/10. Keep both Rust-target Draft PR checklists current and read them back.
+
+Final current-source validation:1381 Stable and1384 actual Rust1.90 each PASS804
+tests (786 native/doctests,18 mock), all-target build/seven selected SDK loaders,
+warning-denied rustdoc/Clippy/fmt and both invalid-backend reasons. MSRV1382
+retains its unchanged lighttpd five-second shutdown failure; exact case1383 and
+the complete unchanged1384 rerun pass after the Stable build ended. This does
+not establish a root cause or erase the nonpass. No timeout/assertion is relaxed.
+
 ## Checkouts and delivery boundaries
 
 Original checkout remains on rust with user changes preserved. Work is isolated

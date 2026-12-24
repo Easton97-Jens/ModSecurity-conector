@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod host_runtime;
+pub mod workers;
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};

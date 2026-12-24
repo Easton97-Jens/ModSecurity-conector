@@ -12,6 +12,7 @@ use zeroize::Zeroizing;
 pub(super) enum Selection {
     Rules(String),
     Configuration(String),
+    WorkerConfiguration(String, usize),
 }
 
 pub(super) struct Backend {
@@ -55,6 +56,13 @@ impl Backend {
             Selection::Configuration(path) => {
                 Runtime::create("envoy", &path, |_| NativeOps::new("envoy"))
             }
+            Selection::WorkerConfiguration(path, index) => RuntimeConfig::load("envoy", &path)
+                .and_then(|configuration| {
+                    configuration.with_event_partition(&format!("{index}-{}", std::process::id()))
+                })
+                .and_then(|configuration| {
+                    Runtime::from_configuration(configuration, |_| NativeOps::new("envoy"))
+                }),
         };
         let mut runtime =
             native.map_err(|_| "native Runtime configuration/rules startup failed".to_owned())?;
