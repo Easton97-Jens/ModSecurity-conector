@@ -48,7 +48,8 @@ const (
 	defaultMaxResponseChunkBytes  = 32 << 10
 	defaultRequestBodyIdleTimeout = 1 * time.Second
 	maximumRequestBodyIdleTimeout = 60 * time.Second
-	maximumHeldRequests           = 8
+	defaultMaxHeldRequests        = 128
+	maximumHeldRequests           = 4096
 )
 
 var (
@@ -75,9 +76,11 @@ type Config struct {
 	// RequestHoldDirectory opts into disk-backed pre-upstream Phase 2 gating.
 	// Use a private, quota-managed directory owned by the Traefik process.
 	RequestHoldDirectory string `json:"requestHoldDirectory,omitempty"`
-	MaxHeaderCount       int    `json:"maxHeaderCount,omitempty"`
-	MaxHeaderBytes       int    `json:"maxHeaderBytes,omitempty"`
-	MaxRequestChunkBytes int    `json:"maxRequestChunkBytes,omitempty"`
+	// MaxHeldRequests bounds the request bodies held on disk at the same time.
+	MaxHeldRequests      int `json:"maxHeldRequests,omitempty"`
+	MaxHeaderCount       int `json:"maxHeaderCount,omitempty"`
+	MaxHeaderBytes       int `json:"maxHeaderBytes,omitempty"`
+	MaxRequestChunkBytes int `json:"maxRequestChunkBytes,omitempty"`
 	// Decoder tombstone: every supplied legacy value is rejected; never a limit.
 	MaxResponseBodyBytes         *int64 `json:"maxResponseBodyBytes,omitempty"`
 	MaxRequestBodyBytes          *int64 `json:"maxRequestBodyBytes,omitempty"`
@@ -121,6 +124,7 @@ func (config *Config) UnmarshalJSON(data []byte) error {
 // plugin configuration entry point.
 func CreateConfig() *Config {
 	return &Config{
+		MaxHeldRequests:              defaultMaxHeldRequests,
 		MaxHeaderCount:               defaultMaxHeaderCount,
 		MaxHeaderBytes:               defaultMaxHeaderBytes,
 		MaxRequestChunkBytes:         defaultMaxRequestChunkBytes,
@@ -150,6 +154,9 @@ func normalizedConfig(config *Config) (Config, error) {
 func applyConfigDefaults(value *Config) {
 	if value == nil {
 		return
+	}
+	if value.MaxHeldRequests == 0 {
+		value.MaxHeldRequests = defaultMaxHeldRequests
 	}
 	if value.MaxHeaderCount == 0 {
 		value.MaxHeaderCount = defaultMaxHeaderCount
@@ -182,6 +189,9 @@ func applyConfigDefaults(value *Config) {
 func validateConfigLimits(value Config) error {
 	if value.RequestHoldDirectory != "" && !filepath.IsAbs(value.RequestHoldDirectory) {
 		return errors.New("modsecurity native middleware: requestHoldDirectory must be absolute")
+	}
+	if value.MaxHeldRequests < 1 || value.MaxHeldRequests > maximumHeldRequests {
+		return fmt.Errorf("modsecurity native middleware: maxHeldRequests must be between 1 and %d", maximumHeldRequests)
 	}
 	if value.MaxHeaderCount <= 0 || value.MaxHeaderBytes <= 0 ||
 		value.MaxRequestChunkBytes <= 0 ||
@@ -645,14 +655,14 @@ func (middleware *Middleware) holdsRequests() bool {
 	return middleware.config.RequestHoldDirectory != ""
 }
 
-// acquireHoldSlot admits at most maximumHeldRequests requests. A counter
+// acquireHoldSlot admits at most maxHeldRequests requests. A counter
 // replaces a buffered channel because Yaegi, which runs this plugin in Traefik,
 // blocks when a deferred call runs a stored function that receives from a
 // channel.
 func (middleware *Middleware) acquireHoldSlot() bool {
 	for {
 		held := middleware.heldRequests.Load()
-		if held >= maximumHeldRequests {
+		if held >= int32(middleware.config.MaxHeldRequests) {
 			return false
 		}
 		if middleware.heldRequests.CompareAndSwap(held, held+1) {
