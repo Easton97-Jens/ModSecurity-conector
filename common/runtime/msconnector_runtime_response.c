@@ -33,6 +33,11 @@ static int validate_and_record_response_headers(
     if (!validate_response_input(response, error) ||
         !msconnector_dos_guard_check_response(&headers_only, &runtime->limits,
             error)) {
+        /* Status 431 tells a client that its own headers are too large. Too
+         * many upstream headers are a server-side failure instead. */
+        if (error != NULL && error->code == MSCONNECTOR_ERROR_HEADER_TOO_LARGE) {
+            error->code = MSCONNECTOR_ERROR_HOST_API_FAILURE;
+        }
         status = msconnector_runtime_error_http_status(runtime,
             error == NULL ? MSCONNECTOR_ERROR_INTERNAL : error->code);
         msconnector_decision_set_error(decision, status,

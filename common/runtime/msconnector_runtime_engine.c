@@ -367,6 +367,16 @@ static int native_append_response_body(
     }
     return 1;
 }
+int msconnector_runtime_transaction_response_body_rejected(
+    const msconnector_runtime_transaction *transaction) {
+    const msconnector_native_transaction *native;
+
+    if (transaction == NULL) {
+        return 0;
+    }
+    native = transaction->modsecurity.native_transaction;
+    return native != NULL && native->response_decision_pending;
+}
 static int native_finish_response_body(
     void *userdata,
     void *native_transaction,

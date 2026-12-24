@@ -353,6 +353,13 @@ int msconnector_runtime_transaction_append_response_body_chunk(
     size_t size,
     msconnector_error *error);
 
+/* Nonzero once the engine rejected the response at an append, which happens
+ * when SecResponseBodyLimit is reached with SecResponseBodyLimitAction Reject.
+ * The rest of the body cannot change that result, so a host finishes the body
+ * phase at once and does not deliver the remaining bytes. */
+int msconnector_runtime_transaction_response_body_rejected(
+    const msconnector_runtime_transaction *transaction);
+
 int msconnector_runtime_transaction_finish_response_body(
     msconnector_runtime_transaction *transaction,
     msconnector_decision *decision,
