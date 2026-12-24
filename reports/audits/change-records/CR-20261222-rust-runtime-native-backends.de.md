@@ -1350,3 +1350,75 @@ Zwei fehlende externe RUNNER_TEMP-Angaben bestehen unverändertes gezieltes1402;
 ein aufgezeichneter Pin verlangt weiter eine fehlende alte Parent-Workflow-Datei.
 Dieser separate Integrationsvertrag bleibt offen. Vollständige ursprüngliche
 Profil-/CPU-/Ressourcen-/Hard-Hang-/Referenzablösung bleibt0/10.
+
+### Gemessene Worker-Grenzen und Traefik-SDK-Pfad, 2026-12-24
+
+Die veröffentlichte Worker-Basis Parenta7bef1f6/Framework61c86424 besteht exakte
+Head-Parent-CI51498605445 auf Stable/MSRV und Framework-test-common51499949956/
+lint51499950021. Echte veröffentlichte Paarläufe1432–1435 und unabhängiges1436
+bestehen50 HTTP/50 nativeTX/192 Originalereignisse,60 konfigurierte Kinder/38 mit
+nativen Transaktionen einschließlich20 Ausführungen zehn unveränderter alter
+YAML-Definitionen. Frühere test-common51498307101-/1424-Fehler bleiben erhalten;
+die isolierte Testkontext-Reparatur erhält ursprüngliche Ablehnungs-/Nichtausführungsprüfungen.
+
+Private quell-/artefaktgebundene Messungen1444–1455 verwenden512 gewöhnliche
+No-Match-Regeln,32KiB-Requests,8 Clients/8 Envoy-Threads, aggregiertes Aktivstream-
+Limit8, Debug-Builds und eine neue TLS-Verbindung je Request. Jede bestandene
+Zeile enthält drei Wiederholungen mit je200 Requests. Unabhängige Kontrollen
+erhalten Originalereignisketten, tatsächliche Owner-PID/TID/Birth/CPU-Ticks,
+physische Client-Bytes/Framing/Zeiten, Host-/Origin-Abschluss und vollständiges
+normales Cleanup. Folgende Mediane wurden gemessen; CPU bezeichnet mittlere
+native Owner-Kerne, RSS/PSS die Spitze der je Abtastung summierten Prozesse von Workern,
+Frontend und Envoy in dezimalen MB.
+
+| Compiler | Worker | Ergebnis | Requests/s | p50/p95/p99 ms | Native CPU | RSS/PSS MB |
+| --- | ---: | --- | ---: | --- | ---: | --- |
+| Stable1.100.1 | 1 | 600/600 PASS | 64.97 | 120.0/173.6/202.2 | 0.74 | 132.1/103.5 |
+| Stable1.100.1 | 2 | 600/600 PASS | 70.41 | 108.5/170.7/187.7 | 0.90 | 159.3/108.7 |
+| Stable1.100.1 | 4 | 600/600 PASS | 61.41 | 126.1/188.8/202.9 | 0.94 | 213.1/118.3 |
+| Stable1.100.1 | 8 | 600/600 PASS | 59.80 | 123.2/213.0/278.1 | 1.04 | 321.4/137.8 |
+| Rust1.90.0 | 1 | FAIL, weitere400 nicht ausgeführt | – | – | – | – |
+| Rust1.90.0 | 2 | 600/600 PASS | 70.38 | 109.3/173.4/193.0 | 0.87 | 159.2/109.3 |
+| Rust1.90.0 | 4 | 600/600 PASS | 64.28 | 117.7/181.8/207.5 | 0.86 | 212.6/118.4 |
+| Rust1.90.0 | 8 | 600/600 PASS | 75.48 | 97.5/179.7/198.5 | 1.05 | 320.7/137.5 |
+
+Die sieben bestandenen Zeilen ergeben4200 HTTP/nativeTX und21000 Originalereignisse.
+Die ersten200 Requests der gescheiterten MSRV-Einworkerzeile liefern191 HTTP200,
+sieben Host-Nachrichten-Timeout504 und zwei gRPC-Zulassungsfehler500; die weiteren
+Wiederholungen laufen nicht. Damit gibt es weder gültige MSRV-Einworkerbasis noch
+Beschleunigungsfaktor. Stable-Achtworker-Durchsatz reicht von39.40 bis71.49
+Requests/s; allgemeine Mehrkernskalierung oder statistische Signifikanz ist nicht
+belegt. RSS enthält geteilte Mappings; PSS ist getrennt, keines begrenzt nativen
+Heap/Audit/Collections. Frühere Pilotfehler und das bei FAIL fehlende Abschlussfeld
+des privaten Prüfers1453 bleiben erhalten;1454 ordnet diesen Fehler getrennt ein,
+ohne PASS-Prüfungen zu ändern.
+
+Aktuelles Traefik3.8.3, tatsächliches Programm und SDK-/WASI-Kandidatenquellen sind
+an offiziellen Releases/Registries geprüft. ADR005/006 erfassen gewählte Versionen,
+Lizenzen, deklarierte/fehlende MSRVs, exakte Archivprüfwerte, wirkliche ABI und
+Pufferungsgrenzen. Preview2-wasi ersetzt Preview1 nicht. Parent-Produkt-Rust bleibt
+bc36454f; Cargo.lock/160 gewählte Paketidentitäten bleiben gleich. Die neue
+Framework-eigene Rust-Fixture ergänzt ihrem getrennten15-Paket-Registrygraphen
+nur das geprüfte Gast-SDK; Engine-Zugriff bleibt modsecurity-rs.
+
+Framework-strictClippy1481/1482, fokussierte25 Schutztests1485 und eigenständige
+Achtmodul-Auswahl1486 mit130 Schutztests bestehen. Echtes Traefik1487/1488 plus
+unabhängige kompilierte Wasm-ABI1491/Hostprüfung1492 bestehen40 HTTP/64 ausgehende
+Callback-Versuche/16 beabsichtigte Peerfehler502 über Unix/TCP und gepufferte/
+ungepufferte Antwortmodi. Private ursprüngliche1474–1476 haben getrennte Quellen/
+Artefakte und dieselben begrenzten Anzahlen. Beide Untersuchungen führen null
+native WAF-Transaktionen/Ereignisse aus. Die neue Framework-Parser-Gegenprobe
+weist physisch zu kurze Content-Length-Nachrichten ab und erhält gültigen
+Chunked-Abschluss. Alle Request-Fixture-Threads, Kernel-Peer-/TCP-FD-Identität,
+Quell-/Input-Hashes vor/nach Ausführung, First-Prefix-Barrieren, feste Gastfristen
+von500ms und ungezwungenes Host-Cleanup sind geprüft.
+
+Ungepufferter Modus liest bewusst keinen Antwortbody. Quellvertrag und echte
+gepufferte Beobachtung verlangen vollständige Antwortpufferung vor diesem
+bodylesenden Callback. Native MSE1-Semantik, echter Rust-Ersatz für Go-Middleware/
+Response-Observer, P3/P4/Late-Actions und physischer nativer Lebenszyklusabschluss
+brauchen weiterhin Implementierung und passende echte Host-/Altfallbelege.
+Der Framework-Change-Record erfasst getrennte Native-Worker-Regression und
+aufbewahrte Nicht-PASS. Dieser Parent-Schritt ändert nur bestehende EN/DE-ADRs,
+Übergabe und dieses CR-Paar. Weder C-Fund, Gitlink-/Revisionspin, MRTS noch
+Referenzablösung oder vollständige Profilabnahme werden damit veröffentlicht;0/10 bleiben.

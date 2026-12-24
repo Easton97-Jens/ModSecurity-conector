@@ -1265,3 +1265,72 @@ Framework1398's broad236/239 remains non-PASS: two missing external RUNNER_TEMP
 settings pass unchanged targeted1402; one recorded-pin lookup still requires
 a missing old Parent workflow. That separate integration contract stays open.
 Full original profile/CPU/resources/hard-hang/reference retirement remains0/10.
+
+### Measured worker limits and Traefik SDK path, 2026-12-24
+
+The published worker baseline Parenta7bef1f6/Framework61c86424 passes exact-head
+ParentCI51498605445 on Stable/MSRV and Framework test-common51499949956/
+lint51499950021. Actual published-pair1432–1435 and independent1436 pass50 HTTP/
+50 nativeTX/192 original events,60 configured children/38 executing native
+transactions, including20 executions of ten unchanged original YAML definitions.
+Earlier test-common51498307101/1424 failures remain documented; the standalone
+test context fix preserves the original rejection and no-execution assertions.
+
+Private source/artifact-bound measurements1444–1455 use512 ordinary no-match
+rules,32KiB requests,8 clients/8 Envoy threads, aggregate active-stream limit8,
+debug builds and a new TLS connection per request. Each successful row has
+three200-request repetitions. Independent checks retain original event chains,
+actual owner PID/TID/birth/CPU ticks, physical client bytes/framing/timings,
+host/origin closure and complete normal cleanup. These measurements give the
+following medians; CPU is native owner average cores, RSS/PSS is the peak of sampled sums
+across worker/frontend/Envoy processes in decimal MB.
+
+| Compiler | Workers | Result | Requests/s | p50/p95/p99 ms | Native CPU | RSS/PSS MB |
+| --- | ---: | --- | ---: | --- | ---: | --- |
+| Stable1.100.1 | 1 | 600/600 PASS | 64.97 | 120.0/173.6/202.2 | 0.74 | 132.1/103.5 |
+| Stable1.100.1 | 2 | 600/600 PASS | 70.41 | 108.5/170.7/187.7 | 0.90 | 159.3/108.7 |
+| Stable1.100.1 | 4 | 600/600 PASS | 61.41 | 126.1/188.8/202.9 | 0.94 | 213.1/118.3 |
+| Stable1.100.1 | 8 | 600/600 PASS | 59.80 | 123.2/213.0/278.1 | 1.04 | 321.4/137.8 |
+| Rust1.90.0 | 1 | FAIL, later400 not run | – | – | – | – |
+| Rust1.90.0 | 2 | 600/600 PASS | 70.38 | 109.3/173.4/193.0 | 0.87 | 159.2/109.3 |
+| Rust1.90.0 | 4 | 600/600 PASS | 64.28 | 117.7/181.8/207.5 | 0.86 | 212.6/118.4 |
+| Rust1.90.0 | 8 | 600/600 PASS | 75.48 | 97.5/179.7/198.5 | 1.05 | 320.7/137.5 |
+
+The seven passing rows total4200 HTTP/nativeTX and21000 original events. The
+failed MSRV one-worker row's first200 requests produce191 HTTP200, seven host
+per-message timeout504 and two gRPC admission500; remaining repetitions do not
+run. This supplies no valid MSRV one-worker baseline or speedup factor. Stable
+eight-worker throughput spans39.40–71.49 requests/s; no general multicore
+scaling or statistical significance is claimed. RSS includes shared mappings;
+PSS is separate and neither bounds native heap/audit/collection use. All earlier
+pilot failures and private verifier1453's missing final field on FAIL remain
+retained;1454 classifies that failure separately without changing PASS checks.
+
+Current Traefik3.8.3, its actual executable and SDK/WASI candidate sources were
+reviewed from official releases/registries. ADR005/006 record selected versions,
+licenses, declared/undeclared MSRVs, exact archive checksums, actual ABI and
+buffering limits. Preview2 wasi is not substituted for Preview1. Parent product
+Rust remainsbc36454f; Cargo.lock/160 selected package identities stay unchanged.
+The new Framework-owned Rust fixture adds only the reviewed registry guest SDK
+to its separate15-package registry graph; engine access stays modsecurity-rs.
+
+Framework strictClippy1481/1482, focused25 guards1485 and standalone eight-module
+130-guard selection1486 pass. Actual Traefik1487/1488 plus independent compiled
+Wasm ABI1491/host1492 pass40 HTTP/64 outbound callback attempts/16 intended
+peer-error502 controls across Unix/TCP and buffered/unbuffered response modes.
+Private original1474–1476 has its separate source/artifacts and same bounded
+counts. Both investigations have zero native WAF transactions/events. The new
+Framework parser regression rejects physically short Content-Length messages,
+while retaining legitimate chunked completion. All request fixture threads,
+kernel peer/TCP FD identity, before/after source/input hashes, first-prefix
+barriers, fixed500ms guest deadlines and unforced host cleanup are checked.
+
+Unbuffered mode deliberately reads no response body. The source contract and
+actual buffered observation require complete-response buffering before that
+body-reading callback. Native MSE1 semantics, a real Rust replacement for the
+Go middleware/response observer, P3/P4/late actions and physical native lifecycle
+completion still need implementation and matching real-host/old-case evidence.
+The Framework Change Record records its separate native-worker regression and
+retained nonpasses. This Parent increment changes existing EN/DE ADRs, handoff
+and this CR pair only. No C finding, gitlink/revision pin, MRTS, reference
+retirement or full-profile acceptance is published by this increment;0/10 remain.

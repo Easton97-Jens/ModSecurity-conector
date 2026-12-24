@@ -148,3 +148,32 @@ Directory-/Location-Vererbung und requesteigene Merges der im Master vorbereitet
 Regelfragmente/Event-Handles sind beobachtet. Generierte Deklarationen umfassen
 auch Apaches ausdrückliche NOT_IN_HTACCESS-Kontextprüfung. Thread-MPMs und
 dynamische .htaccess-Policies werden bis zum jeweiligen Port abgewiesen.
+
+## Traefik-Host-API-Beobachtung, 2026-12-24
+
+Das tatsächliche offizielle Traefik-3.8.3-Programm, Release-Commit
+`c2f95b0c01003af5c1807f2fe7d1ab75948b8de0`, lädt einen Rust-
+`http-wasm-guest 1.2.0`-Preview1-Gast mit Rust 1.90 und Stable 1.100.1.
+Seine WasmEdgeV2-Socket-Imports unterstützen die beobachteten Unix- und Loopback-
+TCP-Austausche. Acht echte Host-Instanzen über beide Compiler bestehen 40 HTTP-
+Prüfungen, 64 ausgehende Callback-Versuche und 16 beabsichtigte 502-Peerfehler-
+Kontrollen. Kernel-Unix-Peeridentität oder verbundener TCP-Host-FD, Binärdaten,
+eine absolute Gastfrist von 500 ms, physischer HTTP-Abschluss, frischer Startkontext-
+Preflight und normales Host-/Fixture-Cleanup sind unabhängig geprüft.
+
+Die wiederverwendbare Framework-Lane nennt diese Belege
+`sdk_host_api_investigation`: Die native Engine wird nicht ausgeführt, native
+Transaktionen/Ereignisse sind null. Die Unix-/TCP-Echo-Fixture belegt keine MSE1-
+Semantik und ersetzt keine Go-Middleware. Native libModSecurity bleibt außerhalb
+von Wasm und muss weiterhin über Rust-Runtime und modsecurity-rs erreicht werden.
+
+Traefiks gewähltes `http-wasm-host-go 0.7.0` puffert die vollständige Antwort vor
+dem bodylesenden Antwortcallback. Im ungepufferten Probeversuch erhält der Client
+den ersten Prefix vor Origin-EOS, während der Gast bewusst keinen Antwortbody
+liest. Die gepufferte Variante liest den exakten vollständigen Body und hält
+diesen Prefix bis Origin-EOS zurück. Keine der Beobachtungen belegt inkrementelle
+Antwortbody-Prüfung, eine Meldung des physischen Abschlusses an die native
+Transaktion oder vollständige P3/P4-/Late-Action-Parität. Die endgültige Rust-
+Middleware und ihr Antwortbegleiter-/Lebenszyklusvertrag brauchen Implementierung
+und passende Host-Abnahme vor Ablösung einer Go-Referenz. Siehe
+[ADR-006](ADR-006-rust-library-selection.de.md#traefik-wasm-kandidaten-2026-12-24).

@@ -234,3 +234,36 @@ hinzu. zeroize 1.9.2 löscht den begrenzten Spool-Scratch. Es gibt keinen zweite
 APR-Pool-Owner und keine handgeschriebenen Struktur-Offsets. Aktuelle Versionen
 aller verwalteten Pakete wurden separat gegen offizielle Register geprüft;
 neuere Releases sind kein automatischer MSRV-/ABI-/Freigabenachweis.
+
+## Traefik-Wasm-Kandidaten, 2026-12-24
+
+Der aktuelle offizielle Host ist Traefik 3.8.3, unabhängig mit veröffentlichtem
+Archivprüfwert und tatsächlichem Programm/Version aufbewahrt. Registry-
+`http-wasm-guest 1.2.0` (MIT, deklarierte MSRV 1.85.1, Standard-Loggingfeature)
+ist für eine eigenständige Framework-API-Fixture gewählt. Sein Prüfwert lautet
+`12b3699eceda2bc9a34ecf1682aee225032f3a3d53dea5db59bc6843c56a6e53`.
+Tatsächliche Rust 1.90 und Stable 1.100.1 kompilieren die gesperrte Fixture mit
+strengem Clippy und laden ihr Wasm im echten gewählten Host. Die Fixture hat
+15 Registry-Pakete: 14 exakte Parent-Identitäten plus dieses SDK. Parent-Cargo.lock
+und seine 160 gewählten Paketidentitäten bleiben gleich.
+
+Das bereits im Parent gewählte `wasi 0.11.1+wasi-snapshot-preview1` liefert die
+Preview1-ABI. Sein Crate enthält MIT-/Apache-2.0-/Apache-LLVM-Lizenzmaterial und
+deklariert keine MSRV. Das neueste `wasi 0.14.7+wasi-0.2.4` ist Preview2 und
+ersetzt es nicht allein aufgrund der neueren Version. Geprüftes
+`wasmedge_wasi_socket 0.5.5` (Apache-2.0, undeklarierte MSRV) ergänzt bytes/
+dns-parser/libc/rand und bietet IP-Sockets statt der benötigten Unix-Pfad-API;
+es wird weder übernommen noch als compilergeprüft bezeichnet. Frische OSV-
+Abfragen der exakten Kandidatenversionen liefern keine indizierten Advisories;
+das ist weder transitives Audit noch Zertifizierung lokalen Codes.
+
+Der gewählte Host verwendet `http-wasm-host-go 0.7.0` und `wasi-go 0.8.0`.
+Tatsächlich kompilierte Imports passen zu seiner WasmEdgeV2-Erweiterung; schmale
+geprüfte Gast-FFI liefert Unix-/IP-Connect, nichtblockierende Preview1-Ein-/Ausgabe
+und Polling mit einer absoluten Frist. Host-Socket-Optionen für Empfangs-/Sende-
+Timeouts sind nicht unterstützt. Das gepflegte `wasi-go`-Repository ist zu
+dispatchrun umgezogen; seine geprüfte Quellrevision ist
+`43bb9af840990928135ff2d372d2af8648431680`. Paket-/Quell-/API-Prüfung und echte
+Host-Ergebnisse sind getrennt aufgezeichnet. Diese Auswahl nur für die Fixture
+übernimmt weder Produktionsmiddleware noch schließt sie die
+[Antwortstrom-/Lebenszyklusanforderungen](ADR-005-native-host-bindings.de.md#traefik-host-api-beobachtung-2026-12-24) ab.

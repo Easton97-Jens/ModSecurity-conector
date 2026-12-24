@@ -149,3 +149,32 @@ Prefork H1 is observed, including Directory/Location inheritance and request-own
 merges of master-prepared rule fragments/event handles. Generated declarations
 also cover Apache's explicit NOT_IN_HTACCESS context check. Threaded MPMs and
 dynamic .htaccess policies remain rejected pending their own implementations.
+
+## Traefik host API observation, 2026-12-24
+
+The actual official Traefik 3.8.3 executable, release commit
+`c2f95b0c01003af5c1807f2fe7d1ab75948b8de0`, loads a Rust
+`http-wasm-guest 1.2.0` Preview1 guest on both Rust 1.90 and Stable 1.100.1.
+Its WasmEdgeV2 socket imports support the observed Unix and loopback TCP
+exchanges. Eight real host instances across both compilers pass 40 HTTP checks,
+64 outbound callback attempts and 16 intended 502 peer-error controls. Kernel
+Unix peer identity or connected TCP host FD, binary bytes, an absolute 500 ms
+guest deadline, physical HTTP completion, fresh execution-context preflight and
+normal host/fixture cleanup are independently checked.
+
+The reusable Framework lane names this evidence `sdk_host_api_investigation`:
+native engine exercised is false, with zero native transactions/events.
+The Unix/TCP echo fixture does not establish MSE1 semantics or replace the Go
+middleware. Native libModSecurity stays outside Wasm and must still be reached
+through the Rust runtime and modsecurity-rs.
+
+Traefik's selected `http-wasm-host-go 0.7.0` buffers the complete response before
+the body-reading response callback. In the unbuffered probe the client receives
+the first prefix before origin EOS, while the guest deliberately reads no
+response body. The buffered variant reads the exact complete body and holds
+that prefix until origin EOS. Neither observation establishes incremental
+response-body inspection, physical-completion notification to the native
+transaction or complete P3/P4/late-action parity. The final Rust middleware and
+its response companion/lifecycle contract require implementation and matching
+host acceptance before any Go reference is retired. See
+[ADR-006](ADR-006-rust-library-selection.md#traefik-wasm-candidates-2026-12-24).

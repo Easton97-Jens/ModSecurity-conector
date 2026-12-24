@@ -13,41 +13,55 @@ kein Merge, Force-Push oder master-Eingriff. C-Befunde gehören nur in die
 ignorierte lokale0600-Datei. Lokales Sonar ist ausgenommen, unabhängige CI bleibt.
 Keine Subagenten sind aktiv oder beauftragt.
 
-## Aktuelle Worker-Nachweise und Startlog-Reparatur, 2026-12-24
+## Aktueller veröffentlichter Stand und geprüfte Quellen, 2026-12-24
 
-Veröffentlichtes Parent24254ef2/Frameworkf4faafae bleibt in Draft PR580/307, Ziel
-rust; ParentCI51486406857 und Lint/test-common desselben Frameworks sind SUCCESS.
-Live-Heads vor der Lieferung prüfen. Framework-Arbeit bleibt lokaler Kandidat:
-Quellec21599f2,69 Envoy-Gegenproben und alle sieben ausgewählten CI-Komponentenmodule
-bestehen. Jedes Kind besitzt echte Kernel-/Elternprozess-/Gruppen-/Prozessstart-/
-ELF-/Live-SDK-Belege, nach Requests erneut geprüft, und ein separates Originaljournal
-mit gemeinsamem4MiB-Limit, kontinuierlicher Hashkette und Transaktionsaffinität.
+Die veröffentlichte Worker-Basis Parenta7bef1f6/Framework61c86424 hat erfolgreiche
+exakte Head-Parent-CI51498605445 (Stable/MSRV) und Framework-test-common51499949956/
+lint51499950021. Echte veröffentlichte Paarläufe1432–1436 bestehen unabhängig50
+HTTP/50 nativeTX/192 Originalereignisse,60 konfigurierte Kinder/38 mit nativen
+Transaktionen und20 Ausführungen zehn unveränderter alter YAML-Definitionen.
+Parent-Rustbc36454f bleibt die805-Test-Quelle (1404/1409); alle160 gewählten
+Paketidentitäten und209 Rust-/Cargo-Dateien bleiben bei diesem Dokuschritt gleich.
 
-Vor der Reparatur bestehen ActualStable1395/MSRV1396 je15 HTTP/15 TX/64 Events
-mit zwei Workern. MSRV1401 besteht dieselben zehn ursprünglichen YAML-Fälle.
-Stable1399 bleibt FAIL nach sieben Fällen: stderr-Formatfragmente mehrerer Kinder
-zerstören vor Fall8 das erforderliche SDK-Versionstoken. Den Fehler erhalten.
-Parent formatiert nun den vollständigen Logdatensatz vor seiner Schreibgrenze;
-eine Regression weist fragmentierte Schreibvorgänge ab. Keine SDK-/Native-/
-Protokoll-/Grenzwert-/Prüferkontrolle wird gelockert. Reparatur-Rustbc36454f und
-209-Datei-Snapshote93cc789 bestehen beide vollständigen805-Test-Workspaces1404/
-1409, null übersprungen, alle Targets/sieben SDK-Loader/strenge Checks.
-Frische Kandidaten-Host-/Katalogläufe1411–1414 und unabhängiges1415 bestehen50
-HTTP/50 TX/192 Originalereignisse:60 konfigurierte Kinder,38 mit echten nativen
-Transaktionen. Dieselben zehn ursprünglichen YAML-Definitionen laufen20-mal auf
-beiden Compilern. Normale getrennte Lieferung/neue Head-CI/Ausführung des
-veröffentlichten Paars bleiben nötig. Kein CPU-Benchmark oder vollständige
-Fünfvarianten-/Profilabnahme. Alle alten gebundenen Artefakte erhalten.
-Temporärer Parent-Peak110GiB hat gemessenen Preflight1403
-samt Aufbewahrungsbegründung; ursprüngliche Hard-/Freiplatzgrenzen bleiben.
+Framework81c5dce5 ist separat im bestehenden DraftPR307, Basis rust, committed/gepusht.
+Seine neue ausdrückliche Rust-/Wasm-SDK-Test-Fixture/Lane ist an eingefrorenem
+Frameworkb9e1cd70,82-Datei-Snapshotf156aff8 quellgeprüft. Beide Compiler bestehen
+striktes Fixture-Clippy,25 neue Schutztests und eigenständige130-Test-CI-Auswahl.
+Echtes Traefik3.8.3/SDK1.2.0 plus unabhängige1491/1492 bestehen40 HTTP/64 ausgehende
+Callbacks/16 erwartete Peerfehler-Kontrollen, null native Transaktionen/Ereignisse.
+Private ursprüngliche1474–1476 bleiben getrennt. Unix-/TCP-Kernel-/FD-Identität,
+exaktes Binär-/Framing-/First-Prefix-Verhalten,500ms absolute Frist und begrenzte
+Request-Threads/normales Host-Cleanup sind geprüft. Der gewählte Host puffert die
+ganze Antwort vor seinem bodylesenden Callback; ungepufferter Modus liest bewusst
+keinen Antwortbody. Rust-Native-/MSE1-Middleware und Antwortbeobachter, Go-Ersatz,
+gestreamte P3/P4/Late-Actions und physischer nativer Abschluss bleiben offen.
 
-Breites Framework1398 besteht236/239 mit drei Fehlern: Zwei fehlende RUNNER_TEMP-
-Angaben bestehen unverändertes gezieltes1402 mit externer Framework-Tempwurzel;
-der verbleibende aufgezeichnete Integrationspin verlangt vor Laufzeit weiter
-eine fehlende alte Parent-Workflow-Datei. Sein Rust-Vertrag bleibt separate
-Pflichtarbeit. Beide PR-Checklisten wurden aktualisiert und exakt zurückgelesen,
-0/10 vollständig abgenommen. Native CPU/Ressourcen/Reload/Hard-Hang, übrige
-Profile und alle ursprünglichen Abnahme-/Ablösungskriterien bleiben offen.
+Envoy-Regression der neuen Framework-Quelle1490/1494/1497/1498 plus unabhängiges1499
+bestehen50/50/192 und dieselben ursprünglichen zehn Definitionen mit beiden Compilern.
+MSRV1493 bleibt tatsächlicher Host-Nachrichten-Timeout504 statt erwartetem403;
+vollständiges unverändertes serielles1497 besteht ohne bewiesene Ursache oder
+gelockerte Frist/Assertion. Bisherige1399,51498307101/1424 und weitere Fehler
+bleiben aufbewahrt. Neue Belege binden ihre eingefrorene Quelle vor Veröffentlichung;
+passender veröffentlichter Byteinhalt macht daraus kein neues exaktes Head-Runtime-Paar.
+Neue Framework81-Head-CI-test-common51521434516/lint51521434403 wird getrennt geprüft.
+
+Native Messung1444–1455 qualifiziert unabhängig4200 erfolgreiche HTTP/nativeTX/
+21000 Originalereignisse aus sieben bestandenen Zeilen. Stable1/2/4/8 undMSRV2/4/8
+laufen je3x200 Requests; MSRV1 scheitert mit191 HTTP200/sieben504/zwei500 und lässt
+weitere400 aus. Weder gültige MSRV1-Basis noch allgemeiner CPU-Gewinn oder native
+Speicherobergrenze folgt. Der bestehende Change Record nennt p50/p95/p99/CPU/RSS/PSS
+und Grenzen.9424 verfügbare Framework-Definitionen/740 Quellen sind keine ausgeführte
+WAF-Abdeckung;80 Standardselektoren/100 Fälle bleiben gleich.
+
+Beide gepflegten DraftPR580/307 behalten zehn ausdrückliche Profilchecklisten,
+geprüfte Teilschritte, CI-Links, aufbewahrte Fehler und Restarbeit; volle Abnahme0/10.
+Das frühere geprüfte HTTP-Paar mit fünf Varianten unten bleibt getrennt. Alte
+aufgezeichnete Pin-Integration erwartet weiter einen entfernten Parent-Workflow;
+lokales Gesamtlint mit kanonischer Quell-Output-Wurzel bleibt durch automatische
+Freigabeprüfung blockiert und wird weder wiederholt noch umgangen. Ursprüngliche
+Host-/Protokoll-/Konfigurations-/Versions-/Fehler-/Fuzz-/Mutations-/Last-/Worker-/
+Native-Speicher-/Reload-/Hard-Hang-/Referenzablösung bleibt Pflicht. Geschützter
+Gitlink/Pins/MRTS und lokale C-Befunde bleiben unverändert.
 
 ## Zuletzt vollständig geprüfter HTTP-Stand mit fünf Varianten, 2026-12-23
 

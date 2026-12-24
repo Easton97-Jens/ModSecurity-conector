@@ -229,3 +229,35 @@ zeroize 1.9.2 erases bounded spool scratch. No second APR pool owner or handwrit
 structure offsets are introduced. A separate official-registry audit covers
 managed package availability; newer releases do not prove MSRV/ABI/release
 compatibility.
+
+## Traefik Wasm candidates, 2026-12-24
+
+The current official host is Traefik 3.8.3, independently retained with its
+published archive checksum and actual executable/version. Registry
+`http-wasm-guest 1.2.0` (MIT, declared MSRV 1.85.1, default logging feature)
+is selected for a standalone Framework API fixture. Its checksum is
+`12b3699eceda2bc9a34ecf1682aee225032f3a3d53dea5db59bc6843c56a6e53`.
+Both actual Rust 1.90 and Stable 1.100.1 compile the locked fixture with strict
+Clippy and load its Wasm in the real selected host. The fixture has 15 registry
+packages: 14 exact Parent identities plus this SDK. Parent Cargo.lock and its
+160 selected package identities do not change.
+
+`wasi 0.11.1+wasi-snapshot-preview1`, already selected in Parent, supplies the
+Preview1 ABI. Its crate retains MIT/Apache-2.0/Apache-LLVM license material and
+does not declare an MSRV. Latest `wasi 0.14.7+wasi-0.2.4` is Preview2 and cannot
+replace it solely because the version is newer. Reviewed
+`wasmedge_wasi_socket 0.5.5` (Apache-2.0, undeclared MSRV) adds bytes/dns-parser/
+libc/rand and exposes IP sockets rather than the needed Unix-path API; it is
+not adopted or claimed compiler-qualified. Fresh exact-version OSV queries
+report no indexed advisory for these candidates; this is no transitive audit
+or local-code certification.
+
+The selected host uses `http-wasm-host-go 0.7.0` and `wasi-go 0.8.0`. Actual
+compiled imports match its WasmEdgeV2 extension; narrow reviewed guest FFI
+provides Unix/IP connect, nonblocking Preview1 I/O and polling with one absolute
+deadline. Host socket receive/send timeout options are unsupported. The
+maintained `wasi-go` repository moved to dispatchrun; its inspected source
+revision is `43bb9af840990928135ff2d372d2af8648431680`. Package/source/API review
+and real host results are recorded separately. This fixture-only selection
+does not adopt a production middleware or complete
+[response-stream/lifecycle requirements](ADR-005-native-host-bindings.md#traefik-host-api-observation-2026-12-24).

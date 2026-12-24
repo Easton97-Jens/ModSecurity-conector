@@ -12,39 +12,54 @@ interim commits/pushes and Draft PRs targeting rust. No merge, force-push or mas
 integration is authorized. C findings belong only in the ignored 0600 local file;
 local Sonar is waived, independent CI remains active. No agents are running.
 
-## Active worker evidence and startup-log repair, 2026-12-24
+## Current published checkpoint and qualified sources, 2026-12-24
 
-Published Parent24254ef2/Frameworkf4faafae remain in Draft PR580/307, target rust;
-ParentCI51486406857 and the same Framework's lint/test-common are SUCCESS.
-Read live heads before delivery. Framework work remains a local candidate:
-sourcec21599f2,69 Envoy guards and all seven selected CI component modules pass.
-Each child has actual kernel/parent/group/birth/executable/live-SDK evidence,
-rechecked after requests, and a separate original journal with aggregate4MiB
-limit, continuous hash chain and transaction affinity.
+Published worker baseline Parenta7bef1f6/Framework61c86424 has successful exact-
+head ParentCI51498605445 (Stable/MSRV) and Frameworktest-common51499949956/
+lint51499950021. Actual published-pair1432–1436 independently passes50 HTTP/
+50 nativeTX/192 original events,60 configured children/38 executing native
+transactions and20 executions of ten unchanged original YAML definitions.
+Parent Rustbc36454f remains the805-test source (1404/1409); all160 selected
+package identities and209 Rust/Cargo files remain unchanged by this docs increment.
 
-Before the repair, actualStable1395/MSRV1396 each pass15 HTTP/15 TX/64 events
-with two workers. MSRV1401 passes the same ten original YAML cases. Stable1399
-remains FAIL after seven cases: multiple child stderr format fragments corrupt
-the required SDK-version token before case8. Preserve that failure. Parent now
-formats the full log record before its write boundary; a regression guard
-rejects fragmented writes. No SDK/native/protocol/limit/verifier is relaxed.
-Repair Rustbc36454f and209-file snapshote93cc789 pass both complete805-test
-workspaces1404/1409, zero ignored, all targets/seven SDK loaders/strict checks.
-Fresh candidate host/catalogue1411–1414 and independent1415 PASS50 HTTP/50 TX/
-192 original events:60 configured children,38 with actual native transactions.
-The same ten original YAML definitions run20 times across both compilers.
-Separate normal delivery/new-head CI/published-pair execution remain required.
-This is no CPU benchmark or full five-variant/profile acceptance. Preserve all
-earlier bound artifacts.
-Temporary110GiB Parent peak has measured preflight1403 and a retention reason;
-original hard/free thresholds remain unchanged.
+Framework81c5dce5 is separately committed/pushed in existing DraftPR307, base rust.
+Its new explicit Rust/Wasm SDK test fixture/runner is source-qualified against
+frozen Frameworkb9e1cd70,82-file snapshotf156aff8. Both compilers pass strict
+fixture Clippy,25 new guards and the130-guard standalone CI selection. Actual
+Traefik3.8.3/SDK1.2.0 plus independent1491/1492 checks pass40 HTTP/64 outbound
+callbacks/16 expected peer-error controls, zero native transactions/events.
+Private original1474–1476 remains separate. Unix/TCP kernel/FD identity, exact
+binary/framing/first-prefix behavior,500ms absolute deadline and bounded
+request-thread/normal host cleanup are checked. The selected host buffers the
+whole response before its body-reading callback; unbuffered mode deliberately
+reads no response body. Rust native/MSE1 middleware and response observer,
+Go replacement, streamed P3/P4/late actions and physical native completion remain open.
 
-Broad Framework1398 passes236/239 with three errors: two missing RUNNER_TEMP
-settings pass unchanged targeted1402 with external Framework TMP; the remaining
-recorded-pin integration still expects a missing old Parent workflow before
-runtime. Its Rust contract remains separate required work. Both PR checklists
-were updated/read back exactly, fully accepted0/10. Native CPU/resources/reload/
-hard-hang, remaining profiles and all original acceptance/retirement stay open.
+New-Framework-source Envoy regression1490/1494/1497/1498 plus independent1499
+passes50/50/192 and the same original ten definitions on both compilers.
+MSRV1493 retains actual host per-message timeout504 instead of expected403;
+the complete unchanged serial1497 passes with no proved root cause or relaxed
+deadline/assertion. Existing1399,51498307101/1424 and other failures remain
+retained. The new receipts bind their frozen pre-publication source; matching
+published byte content does not turn them into a new exact-head runtime pair.
+Framework81 new-head test-common51521434516/lint51521434403 are checked separately.
+
+Native measurement1444–1455 independently qualifies4200 successful HTTP/nativeTX/
+21000 original events across seven passing rows. Stable1/2/4/8 andMSRV2/4/8
+each run3x200 requests; MSRV1 fails191 HTTP200/seven504/two500 and omits the
+remaining400. No valid MSRV1 baseline, general CPU speedup or native memory
+ceiling follows. The existing Change Record gives p50/p95/p99/CPU/RSS/PSS and limits.
+Current total available Framework definitions9424/740 sources is not executed
+WAF coverage;80 default selectors/100 cases remain unchanged.
+
+Both maintained DraftPR580/307 keep ten explicit per-profile checklists, tested
+partial milestones, CI links, retained failures and remaining work; full acceptance0/10.
+The earlier qualified five-variant HTTP pair below remains separate. The old
+recorded-pin integration still expects a removed Parent workflow; canonical
+source-output local aggregate lint remains blocked by automatic approval review
+and is not retried/bypassed. Remaining original host/protocol/config/version/
+fault/fuzz/mutation/load/worker/native memory/reload/hard-hang/reference retirement
+criteria stay required. Protected gitlink/pins/MRTS and local C findings stay unchanged.
 
 ## Last fully qualified five-variant HTTP checkpoint, 2026-12-23
 
