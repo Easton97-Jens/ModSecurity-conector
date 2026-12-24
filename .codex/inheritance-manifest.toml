@@ -79,7 +79,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-INDEX"
 source = ".codex/context/index.md"
-sha256 = "4dbe973ce8204b2b42312fe1cf7b096fabebd7dbfe3cc1115f609db0deb5cf81"
+sha256 = "023fb39d797eea2136fdc9779d27de84fa79be7a036ba2505f71ee24c9910a13"
 inheritable = true
 
 [[policies]]
@@ -91,7 +91,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-PHASE4-TARGET-SEMANTICS"
 source = ".codex/context/phase4-target-semantics.md"
-sha256 = "98c1428686983164ffec5f5199ada02608a7ff9b8a7924f37f54536f72734150"
+sha256 = "684147dfa6c51dd11b6a8c76fdfd3822a51ed53f4c348df2d50381240e056fc4"
 inheritable = true
 
 [[policies]]

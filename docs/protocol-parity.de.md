@@ -3,8 +3,8 @@
 **Sprache:** [English](protocol-parity.md) | Deutsch
 
 Dies ist ein unabhängiger laufender Parent-Workstream. Er dokumentiert die
-aktuelle Evidence für HTTP/2- und HTTP/3-Lifecycle-Parität über die sechs
-ausgewählten Connectoren. Dies ist keine Abschlussbehauptung. HTTP/1.1 bleibt
+aktuelle Evidence für HTTP/2- und HTTP/3-Lifecycle-Parität über die vier
+nativen Connectoren. Dies ist keine Abschlussbehauptung. HTTP/1.1 bleibt
 die Regressions-Baseline.
 
 ## Aktualisierung am 2026-11-02: Fixture-Integration, keine Protokollpromotion
@@ -328,53 +328,19 @@ keine Runtime-Pässe.
 | Apache | contract_verified (source only) | configured_not_exercised | not_run | not_implemented | runtime_skipped_missing_client / runtime_not_verified | not_run | not_run | contract_verified (source only; protocol from `ap_get_protocol(r->connection)` plus canonical HTTP/1 `r->proto_num`; unknown fails closed) | not_run | not_run | source-level fixed / runtime not verified |
 | NGINX | contract_verified (historical source only) | implemented_not_asserted | not_run | implemented_not_runtime_verified (authority-to-Host mapping) | runtime_not_verified (deferred) | implemented_not_runtime_verified | not_run | not_run | not_run | not_run | source-level fixed / runtime not verified |
 | HAProxy | not_run | not_implemented | not_run | not_implemented | runtime_skipped_missing_client / runtime_not_verified | not_run | not_run | not_run | not_run | not_run | not_implemented |
-| Envoy | not_run | configured_not_exercised | not_run | not_implemented | runtime_skipped_missing_client / runtime_not_verified | not_run | not_run | not_run | not_run | not_run | source-level configured / runtime not verified |
-| Traefik | contract_verified (source only) | not_implemented | not_run | not_implemented | runtime_skipped_missing_client / runtime_not_verified | not_run | not_run | not_run | not_run | contract_verified (source only) | source-level fixed / runtime not verified |
 | lighttpd | not_run | unsupported_by_host_model | not_run | not_implemented | runtime_skipped_missing_client / runtime_not_verified | not_run | not_run | not_run | not_run | not_run | not_implemented |
 
 Die Apache-P3-Änderung leitet das Protokoll jetzt aus
 `ap_get_protocol(r->connection)` plus kanonischem HTTP/1-`r->proto_num` ab und
 schlägt bei unbekanntem Protokoll fail closed fehl. NGINX erzeugt für H2-Streams
-kein `Transfer-Encoding` mehr und besitzt einen geschützten H3-Pfad. Traefik
-markiert einen initialen nicht-EOF-`ReadFrom`-Source-Fehler (mit oder ohne Bytes) als
-unvollständig und verhindert, dass ein Response-Body-Engine-Fehler nach Commit
-ein synthetisches EOS auslöst. Die ursprüngliche direkte Post-Commit-
-Engine-Error-Reproduktion und die neue Initial-ReadFrom-Source-Error-
-Reproduktion schlugen vor der Reparatur fehl; die fokussierte Post-Patch-Go-
-Auswahl bestand. Es wird keine H2/H3-Traffic-Behauptung aufgestellt und die
-tatsächliche Traefik-H2/H3-Runtime wurde nicht ausgeführt. Sein
-`responseIncomplete`-Zustand unterdrückt falsches EOS und normales FINISH bei
-Host-, Engine-, Commit- und Source-Fehlern. `finish()` markiert einen nach
-Commit fehlgeschlagenen EOS-Callback als `responseIncomplete`; fehlgeschriebene
-oder nicht bestätigte Pre-Commit-Deny-/Fehlerantworten werden ebenfalls als
-unvollständig markiert. Ein initiales `(0,nil)` ReaderFrom delegiert nicht vor
-Pre-Commit-Kontrollen. Es wird kein falsches EOS- oder normales FINISH-Verhalten
-behauptet. Ein Pre-Commit-EOS-Enginefehler markiert den Abschluss trotz eines
-sichtbaren Fallbacks als unvollständig. Fehlende Applied- oder Late-Log-Only-
-Acknowledgements markieren den Abschluss ebenfalls als unvollständig, sodass
-kein normales FINISH behauptet wird. Bei Late-Log-Only-Ack-Fehlern erzeugt auch
-der delegierte ReaderFrom-EOF-Pfad kein synthetisches EOS.
-
-Envoy besitzt jetzt getrennt materialisierte Downstream-Profile `http1` und
-`h2`: `http1` wählt ausschließlich ALPN `http/1.1` und den HTTP/1-HCM-Codec,
-während `h2` ALPN `h2`, den HTTP/2-HCM-Codec und
-`http2_protocol_options` wählt. Der Materializer weist jeden anderen Wert
-zurück, statt zurückzufallen. Sein vorhandener Python-Runtime-Helper bleibt
-ausdrücklich HTTP/1.1-only. Fokussierte Go-Contract-Tests für den
-`ext_proc`-Request-Header-Adapterpfad bewahren einen von Envoy gelieferten
-Metadatenwert `HTTP/2` und weisen doppelte, großgeschriebene oder nicht
-unterstützte Request-Pseudo-Header, CR/LF/NUL-Headerwerte,
-Connection-spezifische Header für moderne Protokolle und ungültige `TE`-Werte
-zurück, wenn das gelieferte Protokoll HTTP/2 oder HTTP/3 ist. Dies sind ausschließlich Source-/Konfigurations- und
-Adaptergrenzprüfungen: Es wurde weder ein Envoy-Binary-/Config-Load noch
-Client-ausgehandelter H2-Traffic ausgeführt.
+kein `Transfer-Encoding` mehr und besitzt einen geschützten H3-Pfad. Es wird
+keine H2-/H3-Traffic-Behauptung aufgestellt.
 
 Die Matrix bewahrt die getrennten Angaben aus
 `connectors/*/capabilities.json`: Apache H2 ist
 `configured_not_exercised` und sein H3-Host-Pfad ist `not_implemented`; NGINX
-H2 und H3 sind `implemented_not_asserted`; HAProxy und Traefik sind für die
-ausgewählten nativen Modern-Protocol-Profile `not_implemented`; Envoy
-Downstream-H2 und TLS/ALPN sind `configured_not_exercised`; lighttpd H2 ist
+H2 und H3 sind `implemented_not_asserted`; HAProxy ist für die ausgewählten
+nativen Modern-Protocol-Profile `not_implemented`; lighttpd H2 ist
 `unsupported_by_host_model` und H3 ist `not_implemented`.
 
 Kein Security-Finding ist vollständig verifiziert. Die zutreffende

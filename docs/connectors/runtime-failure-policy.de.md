@@ -2,9 +2,8 @@
 
 **Sprache:** [English](runtime-failure-policy.md) | Deutsch
 
-**Scope:** Apache, NGINX, HAProxy HTX, HAProxy SPOE/SPOP, Envoy `ext_authz`,
-Envoy `ext_proc`, Traefik `forwardAuth`, Traefik Native UDS, lighttpd Stock
-und lighttpd Patched.
+**Scope:** Apache, NGINX, HAProxy HTX, HAProxy SPOE/SPOP, lighttpd Stock und
+lighttpd Patched.
 
 Dieses Dokument ist der gemeinsame Vertrag für Fehler-, Verfügbarkeits- und
 Cleanup-Pfade. Es trennt die beabsichtigte Policy (`implemented policy`) von
@@ -54,7 +53,7 @@ Zustand zu zerstören.
 
 | Klasse | Fail-Modus | Hostaktion | HTTP-/Protokollstatus | Event | Wirkung | Cleanup | Folgeanfrage |
 |---|---|---|---|---|---|---|---|
-| E — Engine-Fehler | closed | Aktuelle Entscheidung abbrechen und Transaktion beenden | Apache/NGINX/lighttpd: `500`; HAProxy/Traefik: `500`/`503`; Envoy: gRPC `Unavailable`/`DeadlineExceeded` | `engine_error` plus Fehlerlog | Anfrage scheitert sichtbar; Betreiber erhält Fehler | Engine-Transaktion, Buffer und fehlerhaften Stream freigeben | Neue Anfrage darf starten |
+| E — Engine-Fehler | closed | Aktuelle Entscheidung abbrechen und Transaktion beenden | Apache/NGINX/lighttpd: `500`; HAProxy: `500`/`503` | `engine_error` plus Fehlerlog | Anfrage scheitert sichtbar; Betreiber erhält Fehler | Engine-Transaktion, Buffer und fehlerhaften Stream freigeben | Neue Anfrage darf starten |
 | P — Peer-/Protokollabbruch | closed für betroffene Transaktion | Nur betroffenen Peer/Stream schließen; keine Teilentscheidung fortsetzen | HTTP `400`/`502`/`503`; gRPC `Cancelled`/`Unavailable`; SPOP disconnect/closed ACK. Sind HTTP-Header bereits committed, den unvollständigen Transfer mit diesem committed Status beenden; keinen rückwirkenden Statuswechsel erfinden. | Connector-eigener Peer: `peer_error` oder `protocol_error`; host-eigener Upstream: transaktionsgebundener Host-/Proxy-Error-Record. Fehlender Record ist eine Evidenzlücke und wird nie abgeleitet. | Ein Peer scheitert, andere bleiben verfügbar | Cancel, FD schließen, Teilframe verwerfen, Transaktionszustand entfernen | Frischer Peer wird angenommen; keine globale Blockade |
 | I — Ungültiges/unvollständiges Ergebnis | closed | Ergebnis verwerfen und aktuelle Transaktion abbrechen | Wie E; kein teilweises Allow | `invalid_engine_response`/`incomplete_engine_response` | Fehlerhafte Engine-Daten werden nie vertraut | Parser-/Ergebnisbuffer freigeben, genau einmal zerstören | Neue Engine-Transaktion |
 | C — Cancel/Shutdown | closed für laufende Arbeit | Cancel weitergeben, Stream schließen, neue Arbeit stoppen | HTTP `499`/`503`; gRPC `Cancelled` | `cancelled` oder `shutdown` | Laufende Arbeit endet; begrenzter Shutdown oder Neustart | Idempotentes Cancel, Worker-/FD-/UDS-Cleanup; ggf. Neustart | Nach Neustart neue Kontrollanfrage |
@@ -314,132 +313,6 @@ wenn Build- und Runtime-Root explizit task-eigen sind. Der Harness prüft
 Response-Guard `503`, echten Block `403` und frisches Allow `200` und beendet
 den Agenten anschließend im Cleanup-Pfad.
 
-### Envoy `ext_authz`
-
-| V | Klasse | Lokaler Nachweis |
-|---|---|---|
-| V1 | E | SOURCE_VALIDATED: Common-Authorization-Service weist nicht verfügbare Engine ab |
-| V2 | E | SOURCE_VALIDATED: Worker liefert geschlossenes Authorization-Ergebnis |
-| V3 | E | SOURCE_VALIDATED: begrenztes Connection-/Worker-Warten; Live-Envoy NOT_EXECUTED |
-| V4 | I | SOURCE_VALIDATED: ungültige Authorization-Antwort ist kein Allow |
-| V5 | I | SOURCE_VALIDATED: unvollständige Antwort schließt Authorization-Anfrage |
-| V6 | P | SOURCE_VALIDATED: Peer-lokaler Read-/`send_all`-Fehler schließt Worker |
-| V7 | P | NOT_EXECUTED: Live-Envoy-Upstream-Close |
-| V8 | P | NOT_APPLICABLE: HTTP-Authorization, kein SPOE-HELLO |
-| V9 | P | SOURCE_VALIDATED: `MSG_NOSIGNAL`; Live-Reset NOT_EXECUTED |
-| V10 | P | SOURCE_VALIDATED: unvollständige Authorization-Anfrage abgewiesen |
-| V11 | P | NOT_APPLICABLE: kein Upstream-Response-Body |
-| V12 | C | SOURCE_VALIDATED: begrenzter Worker-Shutdown |
-| V13 | C | SOURCE_VALIDATED: Worker-Ende ist kein Allow |
-| V14 | L | SOURCE_VALIDATED: begrenzte Worker-Aufnahme; paralleler Envoy-Run NOT_EXECUTED |
-| V15 | L | SOURCE_VALIDATED: Header-/Body-Grenzen vor Allokation |
-| V16 | A | SOURCE_VALIDATED: Security-Header-Kontrollen erhalten |
-| V17 | U | SOURCE_VALIDATED: Worker-Sockets; Live-Prozess-/FD-Audit NOT_EXECUTED |
-
-### Envoy `ext_proc`
-
-Die aktuellen Follow-up-Testfixtures prüfen nach Rückkehr eines Idle-Handlers
-`pendingReceives == 0` und belegen sowohl Cancel-Cleanup als auch einen gültigen
-Folgestream. Der getaggte Common-Runtime-Test hält den nativen Mutex und
-belegt, dass jede wartende Operation mit ihrer Engine-Context-Deadline
-zurückkehrt, ohne nativen Code zu betreten; der Service ordnet dies gRPC
-`DeadlineExceeded` zu, zeichnet `processor_error` auf, emittiert keine
-Allow-Antwort, gibt die Zulassung frei und erlaubt einen gültigen Folgestream.
-Mutex- und Forced-Stop-Wartezeiten sind durch Deadlines begrenzt. Ein bereits
-laufender, nicht unterbrechbarer nativer CGo-Aufruf oder Destruktor bleibt ein
-kontrollierter Nonzero-Restart, nicht als in-process abbrechbar behauptet.
-
-| V | Klasse | Lokaler Nachweis |
-|---|---|---|
-| V1 | E | SOURCE_VALIDATED: Service-Konfiguration/Startup weist ungültige Engine ab |
-| V2 | E | SELF_TEST_PASS: Enginefehler liefert gRPC-Fehler, kein Allow |
-| V3 | E | SELF_TEST_PASS: getaggtes `TestCommonRuntimeEngineOperationsHonorMutexContext` begrenzt wartende native-Mutex-Operationen; `TestProcessMapsEngineTimeoutToDeadlineExceededAndAllowsFollowUp` liefert gRPC `DeadlineExceeded`, zeichnet `processor_error` auf, gibt Zulassung frei und nimmt einen gültigen Folgestream an. Getrennt von Stream-Idle. |
-| V4 | I | SOURCE_VALIDATED: ungültige Processing-Antwort schlägt Stream fehl |
-| V5 | I | SOURCE_VALIDATED: unvollständige Processing-Nachricht schlägt Stream fehl |
-| V6 | P | SELF_TEST_PASS: `TestCancellationCleansUpWithoutAttributingTheHTTPReset` schließt als `grpc_context_canceled_unattributed`; Cancel gibt Zustand frei und erfindet keine HTTP-Reset-Attribution |
-| V7 | P | NOT_EXECUTED: Live-Upstream-Close |
-| V8 | P | NOT_APPLICABLE: gRPC-Stream ohne HTTP-Agent-HELLO |
-| V9 | P | SOURCE_VALIDATED: gRPC-Reset ist Streamfehler; Live-Reset NOT_EXECUTED |
-| V10 | P | SOURCE_VALIDATED: Request-Body-EOF ist unvollständiger Stream |
-| V11 | P | SOURCE_VALIDATED: Response-Body-EOF ist unvollständiger Stream |
-| V12 | C | SELF_TEST_PASS: `TestCommonRuntimeEngineCloseHonorsShutdownContext` begrenzt einen mutexgehaltenen Shutdown; `TestCommonRuntimeEngineCloseRejectsCanceledContextBeforeDestroy` belegt keinen nativen Destroy nach bereits abgebrochenem Shutdown-Context; `TestWaitForServerTerminationStopsOnFatalCleanupFailure` belegt, dass main den Listener stoppt und für unsicheres Cleanup kontrolliert mit Exit `1` zurückkehrt |
-| V13 | C | SELF_TEST_PASS: `TestGRPCServerStopCancelsIdleStreamAndReleasesAdmission` belegt Cleanup bei Connector-/Agent-Terminierung; `TestCleanupFailureTriggersControlledRestartAndRejectsFollowUp` belegt, dass unsicheres natives Cleanup main benachrichtigt, Admission freigibt, eine Folgeanfrage mit `Unavailable` abweist und den begrenzten kontrollierten Exit `1` ohne paralleles Native-Free nutzt |
-| V14 | L | SELF_TEST_PASS: `go test -race ./...`; parallele Streams sind begrenzt und Cancel gibt den Zulassungsslot frei |
-| V15 | L | SOURCE_VALIDATED: `max_concurrent_streams <= 1024`, Überbelegung `ResourceExhausted` |
-| V16 | A | SELF_TEST_PASS: `TestProcessMapsEngineTimeoutToDeadlineExceededAndAllowsFollowUp` und Idle-Timeout-Kontrollen belegen einen gültigen Stream nach Timeout-Cleanup |
-| V17 | U | SELF_TEST_PASS: getaggte native Common-Runtime-Mutex- und Shutdown-Context-Tests belegen begrenztes Cleanup/keinen Destroy bei Cancel; Live-Envoy-FD-Audit NOT_EXECUTED |
-
-Engine-Operation-Timeout und serverseitiges Stream-Idle-Timeout sind getrennt.
-Eine vollständige `ProcessingRequest` plus Antwort zählt als Aktivität und setzt
-den Idle-Timer zurück. Aktive Langzeitstreams werden daher bei regelmäßiger
-Aktivität nicht wegen des Engine-Timeouts beendet. Admission ist durch
-`MaxConcurrentStreams` und das Service-Limit begrenzt.
-
-### Traefik `forwardAuth`
-
-| V | Klasse | Lokaler Nachweis |
-|---|---|---|
-| V1 | E | SOURCE_VALIDATED: Common-Service schlägt bei nicht verfügbarer Engine fail-closed fehl |
-| V2 | E | SOURCE_VALIDATED: Worker-/Authorization-Fehler ist kein Allow |
-| V3 | E | SOURCE_VALIDATED: begrenztes Worker-Timeout; Live-Traefik NOT_EXECUTED |
-| V4 | I | SOURCE_VALIDATED: ungültige Authorization-Antwort wird abgewiesen |
-| V5 | I | SOURCE_VALIDATED: unvollständige Authorization-Antwort wird abgewiesen |
-| V6 | P | SOURCE_VALIDATED: Peer-lokale Authorization-Verbindung wird geschlossen |
-| V7 | P | NOT_EXECUTED: Live-Upstream-Close |
-| V8 | P | NOT_APPLICABLE: kein SPOE-HELLO |
-| V9 | P | SOURCE_VALIDATED: `MSG_NOSIGNAL`; Live-Reset NOT_EXECUTED |
-| V10 | P | SOURCE_VALIDATED: unvollständige Authorization-Anfrage abgewiesen |
-| V11 | P | NOT_APPLICABLE: kein Upstream-Response-Body |
-| V12 | C | SOURCE_VALIDATED: begrenzter Authorization-Worker-Shutdown |
-| V13 | C | SOURCE_VALIDATED: Worker-Ende kann kein Allow werden |
-| V14 | L | SOURCE_VALIDATED: begrenzte Worker-Aufnahme; paralleler Traefik-Run NOT_EXECUTED |
-| V15 | L | SOURCE_VALIDATED: begrenzte Header-/Body-Behandlung |
-| V16 | A | SOURCE_VALIDATED: normale Authorization-Kontrolle unverändert |
-| V17 | U | SOURCE_VALIDATED: Worker-Sockets; Live-Traefik-FD-Audit NOT_EXECUTED |
-
-### Traefik Native UDS
-
-| V | Klasse | Lokaler Nachweis |
-|---|---|---|
-| V1 | E | SELF_TEST_PASS: Engine-Service-Startup/-Konfiguration ist begrenzt |
-| V2 | E | SELF_TEST_PASS: Enginefehler wird als Protokollfehler zurückgegeben |
-| V3 | E | SELF_TEST_PASS: ein stiller UDS-Peer erreicht den konfigurierten Transaktions-Timeout, schließt nur diesen FD, macht die Transaktion terminal und eine neue Allow-Transaktion gelingt |
-| V4 | I | SELF_TEST_PASS: ein valide geframtes, aber ungültiges RESULT-Opcode wird abgewiesen, verworfen und von einer frischen Allow-Transaktion gefolgt |
-| V5 | I | SELF_TEST_PASS: ein abgeschnittenes RESULT-Frame wird abgewiesen, verworfen und von einer frischen Allow-Transaktion gefolgt |
-| V6 | P | SELF_TEST_PASS: Request-Context-Cancellation unterbricht blockierte UDS-Reads und -Writes, schließt nur diese Verbindung und eine frische Allow-Transaktion gelingt; es wird kein HTTP-Client-Reset attribuiert |
-| V7 | P | NOT_EXECUTED: Live-Upstream-Close |
-| V8 | P | SELF_TEST_PASS: unvollständiges Framing wird abgewiesen |
-| V9 | P | SELF_TEST_PASS: UDS-Reset und RESULT-Writes von 64 nicht lesenden Peers beenden Service nicht |
-| V10 | P | SOURCE_VALIDATED: unvollständiger Request-Frame wird abgewiesen |
-| V11 | P | SELF_TEST_PASS: unvollständige/überlange Response wird abgewiesen |
-| V12 | C | SOURCE_VALIDATED: aktive Sockets werden beim Service-Stop beendet |
-| V13 | C | SOURCE_VALIDATED: festhängende Engine nutzt kontrollierten Neustart |
-| V14 | L | SELF_TEST_PASS: 64 nicht lesende Peers füllen die Worker-Grenze; ein zusätzlicher Peer wird vor der Write-Deadline nicht bedient |
-| V15 | L | SELF_TEST_PASS: Response- und Frame-Limits werden erzwungen |
-| V16 | A | SELF_TEST_PASS: eine frische Allow-Transaktion gelingt nach Timeout, Cancel, ungültigem Result, unvollständigem Result, Reset und der 31,0-Sekunden-Deadline eines nicht lesenden Peers |
-| V17 | U | SELF_TEST_PASS: Cancel-Read/-Write-, Timeout-, ungültiges/unvollständiges-Result-, Reset-, Write-Deadline- und Ownership-Replacement-Pfade hinterlassen keinen eigenen UDS oder Prozess; wiederholtes Close nach Cancel ist sicher |
-
-Der UDS-Shutdown begrenzt das Worker-Warten. Bei einem nicht unterbrechbaren
-Engine-Aufruf entfernt der Service seinen eigenen Socket und beendet sich über
-den kontrollierten Neustartpfad, ohne Worker-erreichbaren Zustand freizugeben.
-
-Die Peer-Output-Write-Deadline ist eine eigene monotone 30-Sekunden-Deadline,
-kein Engine-Operations- oder Receive-Timeout. `poll(POLLOUT)` plus
-nicht-blockierendes `MSG_NOSIGNAL | MSG_DONTWAIT` schließt bei Ablauf nur den
-nicht lesenden Peer. Der aktuelle native Service-Test füllte alle 64 Worker,
-beobachtete vor Ablauf keinen bedienten Folgepeer, danach bei 31,0 Sekunden
-eine frische Anfrage sowie vollständiges Socket-/Prozess-Cleanup; derselbe
-Fall bestand unter ASan/UBSan.
-
-Der Go-Native-UDS-Client besitzt einen getrennten Engine-Timeout pro Exchange
-und einen Request-Context-Cancellation-Pfad. Er verwendet die frühere Deadline
-am Socket, bricht ein blockiertes Read oder Write bei Cancellation ab, schließt
-und verwirft die fehlerhafte Transaktionsverbindung und verwendet keinen
-Teilframe wieder. Component-Tests belegen Timeout, Cancel-Read, Cancel-Write,
-ungültiges/abgeschnittenes RESULT, idempotentes Close, Cleanup und frische
-Allow-Folgeanfragen. Sie behaupten weder ein Live-Traefik-Client-Cancel-Ereignis,
-einen rückwirkenden HTTP-Status nach Commit noch einen Host-FD-Audit.
-
 ### lighttpd Stock
 
 | V | Klasse | Lokaler Nachweis |
@@ -528,17 +401,15 @@ Upstream-/Frontend-Closure-Harness.
 
 Die generierten Dateien unter `examples/*/configuration-reference*.md` wurden
 nicht geändert. Generator und CI-Prüfungen lagen außerhalb dieses Tasks. Die
-SPOP-Source-/Direktdokumentation sowie Envoy-`ext_proc`-Service-JSONs und
-Direktdokumentation sind für die neuen Defaults maßgeblich, bis ein separat
-autorisierter CI-Task den Generator ändern darf. Das ist eine Evidence-Grenze,
+SPOP-Source-/Direktdokumentation ist für die neuen Defaults maßgeblich, bis ein
+separat autorisierter CI-Task den Generator ändern darf. Das ist eine Evidence-Grenze,
 kein Claim, dass generierte Referenzen aktuell sind.
 
 ## Restrisiken und Folge-Evidence
 
 Source- und fokussierte Selbsttests decken die implementierten Kontrollen ab,
-darunter SPOP-Peer-Isolation, Traefik-UDS-Runtime-Test und Envoy
-`go test -race ./...`. Vollständige Live-Host-Runs für alle zehn Routen,
-TLS-/HTTP/2-/HTTP/3-Matrizen sowie Prozess-/FD-Leak-Audits bleiben oben als
+darunter die SPOP-Peer-Isolation. Vollständige Live-Host-Runs für alle
+aufgeführten Routen, TLS-/HTTP/2-/HTTP/3-Matrizen sowie Prozess-/FD-Leak-Audits bleiben oben als
 `BLOCKED_ENVIRONMENT` oder `NOT_EXECUTED` markiert. Ein nicht unterbrechbarer
 nativer Engine-Aufruf darf erst nach host-spezifischem Nachweis als graceful
 In-Process-Cancel gelten; bis dahin gilt der kontrollierte Neustartpfad.

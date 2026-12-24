@@ -54,7 +54,7 @@ Connector deltas list the common security checks they require. Do not load every
 
 Common modules live under `security/checks/`. Connector-specific deltas live under `security/connectors/`.
 
-The six host families are Apache, NGINX, HAProxy, Envoy, Traefik, and lighttpd. Their ten logical profiles are listed in `security/connectors/README.md` and remain separate evidence claims.
+The four host families are Apache, NGINX, HAProxy, and lighttpd. Their six logical profiles are listed in `security/connectors/README.md` and remain separate evidence claims.
 
 ## Repository-native authority
 

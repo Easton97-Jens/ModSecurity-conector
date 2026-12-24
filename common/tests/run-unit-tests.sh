@@ -1,7 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Build and run the Common unit tests and the connector decoder unit tests
-# (review items B5 and B10).
+# Build and run the Common unit tests (review item B5).
 #
 # Required: MODSECURITY_INCLUDE_DIR and MODSECURITY_LIB_DIR of the pinned
 # libModSecurity build, and an absolute OUTPUT_ROOT (default: RUNNER_TEMP)
@@ -17,10 +16,6 @@
 #                                   limits (default and configured), the
 #                                   response_companion_* runtime keys,
 #                                   rejection counters, warning line
-# common/tests/http_authorization_request_test
-#                                   Common authorization request parser:
-#                                   request line, headers, body framing, URI
-#                                   override, duplicates and Host
 # common/tests/common_contract_test
 #                                   Common value contracts: decisions, mappers,
 #                                   limits, log text, JSON events and hash chain
@@ -57,7 +52,6 @@ for source in "$repo_root"/common/runtime/msconnector_runtime*.c \
 done
 tests="common/tests/runtime_companion_capacity_test
 common/tests/phase_release_test
-common/tests/http_authorization_request_test
 common/tests/common_contract_test
 common/tests/transaction_lifetime_test"
 
