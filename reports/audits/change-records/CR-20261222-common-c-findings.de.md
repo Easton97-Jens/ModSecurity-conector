@@ -90,6 +90,9 @@ Gesamte Änderung, auf `87d2ba32` mit dem gepinnten Framework `c8a56db5`:
 | Builds aller vier Connectoren für httpd 2.4.72, NGINX 1.31.11, HAProxy 3.2.28 mit HTX-Overlay und lighttpd 1.4.85 | Exit-Code 0, keine Warnungen im Projektcode; HAProxy hatte vorher 9 |
 | `haproxy -c` für die drei korrigierten Beispielkonfigurationen | gültig; vorher abgelehnt |
 | 427 Framework-Testmodule, 4908 Tests, auf der Basisrevision und mit dieser Änderung | 250 Module bestehen auf beiden. Mit der Änderung schlägt ein Modul zusätzlich fehl: die zwei archivierten Apache-Fälle unten. Ein zweiter Unterschied kommt von der virtuellen Umgebung des Checkouts |
+| 20 Adapter-Testdateien des Frameworks, auf der Basisrevision und mit dieser Änderung | gleiches Ergebnis in jeder Datei. Eine festgelegte Makefile-Zeile, die diese Änderung zuerst angepasst hatte, ist wiederhergestellt |
+| Aktive No-CRS-Gruppe von Apache mit dem gepinnten Framework | Exit-Code 0 |
+| Aktive No-CRS-Gruppen von NGINX, HAProxy und lighttpd mit dem gepinnten Framework | Exit-Code 2. Die Hosts beantworten 2 von 2, 10 von 10 und 2 von 2 Fällen wie erwartet; die Evidence-Prüfung des Frameworks weist die Läufe ab, siehe unten |
 | `gitleaks` 8.30.1 für die neuen Commits und den Dateibaum | keine Funde |
 
 ## Security-Auswirkung
@@ -146,6 +149,7 @@ Draft #564 bearbeitet dieselben TODO-Dateien und muss mit dieser Änderung zusam
 - HTTP/3 und lange Lasttests: Dafür wurde kein lokaler Build oder Lauf vorbereitet.
 - Entfernen von ungenutztem Common-Code und übrigen Resten eingestellter Pfade: Das braucht zuerst eine freigegebene Liste und gehört nicht zu dieser Änderung.
 - Die Fuzzing-Skripte für Header und Parser waren nicht Teil des lokalen Laufs.
+- `make test-no-crs` besteht nicht für alle vier Hosts. Beide Gründe liegen im Framework. Die Evidence-Prüfung für HAProxy und lighttpd erkennt das ausgewählte Profil nur an einem abweichenden `integration_mode`; beide Werte sind gleich, und diese Änderung passt die Capability-Dateien nicht an. Der NGINX-Harness schaltet das Ereignisprotokoll in dieser Stufe nicht ein, deshalb fehlt die Regel-ID; die Basisrevision liefert bei NGINX dasselbe Ergebnis.
 
 ## Finaler Diff- und Review-Status
 

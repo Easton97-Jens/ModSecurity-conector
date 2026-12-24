@@ -90,6 +90,9 @@ Complete change, on `87d2ba32` with the pinned Framework `c8a56db5`:
 | Builds of all four connectors for httpd 2.4.72, NGINX 1.31.11, HAProxy 3.2.28 with HTX overlay and lighttpd 1.4.85 | exit 0, no warnings in project code; HAProxy had 9 before |
 | `haproxy -c` for the three corrected example configurations | valid; rejected before |
 | 427 Framework test modules, 4908 tests, on the base revision and on this change | 250 modules pass on both. The change adds one failing module: the two archived Apache cases below. A second difference comes from the virtual environment of the checkout |
+| 20 Framework adapter test files, on the base revision and on this change | same result in every file. A pinned Makefile line that this change had altered first is restored |
+| Active no-CRS group of Apache with the pinned Framework | exit 0 |
+| Active no-CRS groups of NGINX, HAProxy and lighttpd with the pinned Framework | exit 2. The hosts answer 2 of 2, 10 of 10 and 2 of 2 cases as expected; the Framework evidence check rejects the runs, see below |
 | `gitleaks` 8.30.1 for the new commits and the tree | no leaks |
 
 ## Security impact
@@ -146,6 +149,7 @@ Draft #564 edits the same TODO files and needs a merge with this change. The lif
 - HTTP/3 and long load tests: no local build or run was prepared for them.
 - Removal of unused Common code and of remaining retired paths: it needs an approved list first and is not part of this change.
 - Header and parser fuzzing scripts were not part of the local run.
+- `make test-no-crs` does not pass for all four hosts, for two reasons in the Framework. The evidence check for HAProxy and lighttpd recognizes the selected profile only by a different `integration_mode`; both values are equal, and this change does not alter the capability files. The NGINX harness does not enable the event log in this stage, so the rule ID is missing; the base revision gives the same NGINX result.
 
 ## Final diff and review status
 
