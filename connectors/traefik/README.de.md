@@ -223,6 +223,17 @@ ist standardmäßig auf 64 und höchstens auf 256 begrenzt. Dies wird über die
 Service-CLI-Option `--max-workers N` gesetzt, nicht über ein Traefik-YAML-Feld.
 Beim Herunterfahren werden aktive Sockets signalisiert; die interne
 Finalisierung wird sicher bis zum Ende der Worker aufgeschoben.
+
+Ein Request behält seinen Worker bis zum Ende der Response. Langsame Uploads
+und langsame Leser belegen Worker daher so lange, wie Traefik ihre Verbindungen
+hält. Sind alle Worker belegt, scheitern weitere Requests fail-closed mit `500`;
+mit `requestHoldDirectory` werden höchstens acht Request-Bodys gleichzeitig
+gehalten, weitere erhalten `503`. Begrenzen Sie das in Traefik selbst: Setzen
+Sie die Middleware `inFlightReq` mit `sourceCriterion.ipStrategy` vor dieses
+Plugin und legen Sie `respondingTimeouts` am Entry-Point fest. In Traefik 3.7.17
+beträgt `readTimeout` standardmäßig 60 Sekunden, `writeTimeout` ist dagegen
+standardmäßig unbegrenzt; ein Limit dort beendet auch lange Downloads.
+
 Nur für einen lokalen Sandbox-Test ist `TRAEFIK_ENGINE_SOCKET_TEST_PARENT`
 erforderlich und muss einen bestehenden kanonischen, symlinkfreien, dem
 aktuellen Benutzer gehörenden `0700`-Elternpfad benennen, dessen vollständige

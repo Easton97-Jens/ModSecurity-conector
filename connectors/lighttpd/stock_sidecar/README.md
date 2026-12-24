@@ -121,9 +121,22 @@ response headers were actually written, and records body start only after bytes
 were sent.
 
 There are at most 16 detached exchange workers. A seventeenth simultaneous
-client receives 503 without creating transaction state. Every worker owns one
+client receives 503 without creating transaction state, unless a slow client
+can yield its place. Every worker owns one
 transaction, terminalizes it, destroys it, and decrements the active count
 before process shutdown can destroy the shared Runtime.
+
+Only while all 16 workers are busy, the sidecar disconnects the client that is
+furthest behind a rate of 16 bytes per millisecond, once it is behind by at
+least one second of waiting. This applies to request headers, request bodies,
+and responses that the client does not read; time spent on the upstream or the
+engine does not count. The disconnected exchange ends as after any client
+disconnect, and the new client waits at most 100 ms for the place. A slow
+client therefore blocks others for about one second instead of the whole
+exchange deadline. This does not replace a connection limit: clients that
+reconnect at once or stay above the rate can still use up all workers. Limit
+connections per client and buffer requests in the component in front of the
+sidecar.
 
 ## Build and local component test
 
