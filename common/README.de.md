@@ -37,8 +37,8 @@ ihr erstes oder letztes Element ist daher kein sicherer Ersatz.
 \`common/\` enthält wiederverwendbare connector-neutrale Contracts und Helfer,
 die Adapter-Implementierungen gemeinsam verwenden. Es kann Request-, Response-,
 Transaction-, Intervention-, Status-, Origin-, Logging-, Capability- und
-Evidence-Shapes modellieren, ohne von einem Apache-, NGINX-, HAProxy-, Envoy-,
-Traefik- oder lighttpd-SDK abzuhängen.
+Evidence-Shapes modellieren, ohne von einem Apache-, NGINX-, HAProxy- oder
+lighttpd-SDK abzuhängen.
 
 Es ist weder ein universeller Host-Adapter noch eine Server-ABI oder ein
 Runtime-Nachweis. Host-Lifecycle-Hooks, Protocol-Framing,
@@ -55,7 +55,7 @@ ist kein Production-, CRS-, Full-Matrix- oder Runtime-Verification-Claim.
 | \`runtime/\` | Wiederverwendbare lokale Decision-Service-/Runtime-Unterstützung | Muss host-neutral bleiben und darf nicht zu einer Server-Hook-Implementierung werden. |
 | \`rules/\` | Eingecheckte targeted smoke rules | Repository-Testinputs, keine Aussage über vollständige Rule-Coverage. |
 | \`scripts/\` | Lokale Test-/Evidence-Helfer | Nur portable Helfer ohne Host-SDK- oder System-Path-Abhängigkeit ergänzen. |
-| \`tests/\` | Parent-lokale Prüfungen der Common-Runtime | \`runtime_concurrency_bench.c\` und \`run-runtime-concurrency.sh\` treiben echte Transaktionen mit 1 bis N Threads; siehe \`make test-common-runtime-concurrency\`. \`runtime_companion_capacity_test.c\` und \`http_authorization_request_test.c\` sind Unit-Tests; siehe \`make test-common-unit\`. Derselbe Runner baut die Connector-Decoder-Tests in \`connectors/haproxy/tests/\`; sie liegen bei ihren Connectoren, weil Common-C-Quellen keinen Connector-Code einbinden dürfen. |
+| \`tests/\` | Parent-lokale Prüfungen der Common-Runtime | \`runtime_concurrency_bench.c\` und \`run-runtime-concurrency.sh\` treiben echte Transaktionen mit 1 bis N Threads; siehe \`make test-common-runtime-concurrency\`. \`runtime_companion_capacity_test.c\` und \`phase_release_test.c\` sind Unit-Tests; siehe \`make test-common-unit\`. |
 | \`docs/\` | Aktuelle Common-Grenznotiz | Die [Common-Designnotiz](docs/design.de.md) fasst die aktuelle Common-Grenze zusammen; die [Common-Architektur](../docs/architecture.de.md) bleibt der aktuelle Dokumentationsindex für Grenzen und Ownership. |
 
 Die eingecheckten Header und der Source sind maßgeblich für den Shared-Code-
@@ -72,9 +72,8 @@ connector-neutralen Owner hat. Einen portablen Smoke-/Evidence-Helfer in
 Designentscheidungen in \`docs/\` und der aktuellen Architekturdokumentation
 festhalten.
 
-Keine Apache-Module, NGINX-Direktiven, HAProxy-SPOE-/HTX-Verarbeitung,
-Envoy-Filter, Traefik-Middleware, lighttpd-Module-Hooks, Host-Build-Glue oder
-Server-Header hier ablegen. Keine Runtime-Ausgaben, Caches, externen
+Keine Apache-Module, NGINX-Direktiven, HAProxy-HTX-Verarbeitung,
+lighttpd-Module-Hooks, Host-Build-Glue oder Server-Header hier ablegen. Keine Runtime-Ausgaben, Caches, externen
 Source-Trees, Download-Artefakte, Secrets oder connector-lokalen Test-Cases
 committen.
 
@@ -108,7 +107,7 @@ aufnehmen.
 | \`make check-common-flow-integrity\` | Prüft Flow-/Ownership-Wiring auf Contract-Ebene. |
 | \`make check-directive-parity\` | Prüft die Parität gemeinsamer Directive-Specs; connector-spezifisches Host-Parsing bleibt außerhalb von \`common/\`. |
 | \`make test-common-runtime-concurrency\` | Baut den Nebenläufigkeits-Harness gegen die gepinnte libModSecurity (\`MODSECURITY_INCLUDE_DIR\`, \`MODSECURITY_LIB_DIR\`), meldet den Durchsatz für 1 bis \`THREADS\` Threads, prüft die Hash-Kette der Events und führt einen ThreadSanitizer-Build aus. Das Ausgabeverzeichnis (\`OUTPUT_ROOT\` oder \`RUNNER_TEMP\`) muss absolut sein und außerhalb des Checkouts liegen. Der Durchsatz wird gemeldet, nicht geprüft; er ist keine Host- oder CRS-Performance-Evidence. Der Workflow \`common-runtime-concurrency.yml\` führt ihn wöchentlich und bei jedem Pull-Request aus. |
-| \`make test-common-unit\` | Baut die Common-Unit-Tests gegen die gepinnte libModSecurity (dieselben Variablen wie oben) als normalen und als AddressSanitizer-/UndefinedBehaviorSanitizer-Build. \`runtime_companion_capacity_test\` füllt Response-Companion-Registries über die öffentliche Runtime-API bis zu ihren Pending- und Gesamtgrenzen: die Standardwerte (64 und 128), konfigurierte Grenzen bis zum Maximum von 1024 und die Runtime-Schlüssel \`response_companion_*\` mit ihren Grenzen. Er prüft beide Ablehnungszähler und die Warnzeile (Review-Punkt B5). \`http_authorization_request_test\` führt 31 Fälle durch den Common-Autorisierungs-Request-Parser: Request-Line, Header-Syntax, Body-Framing, URI-Override, doppelte Sicherheits-Header und Host (Review-Punkt B10). \`haproxy_spop_payload_test\` (77 Fälle) prüft die SPOP-Decoder für Varint, HELLO und NOTIFY (Review-Punkt B10). Derselbe Workflow führt diese Tests vor dem Benchmark aus, wöchentlich und bei jedem Pull-Request. CI baut mit GCC; Clangs \`-Wconversion\` meldet zusätzlich Vorzeichenwechsel von Enum nach int in bestehenden HAProxy-Quellen, daher braucht der SPOP-Test GCC. |
+| \`make test-common-unit\` | Baut die Common-Unit-Tests gegen die gepinnte libModSecurity (dieselben Variablen wie oben) als normalen und als AddressSanitizer-/UndefinedBehaviorSanitizer-Build. \`runtime_companion_capacity_test\` füllt Response-Companion-Registries über die öffentliche Runtime-API bis zu ihren Pending- und Gesamtgrenzen: die Standardwerte (64 und 128), konfigurierte Grenzen bis zum Maximum von 1024 und die Runtime-Schlüssel \`response_companion_*\` mit ihren Grenzen. Er prüft beide Ablehnungszähler und die Warnzeile (Review-Punkt B5). Derselbe Workflow führt diese Tests vor dem Benchmark aus, wöchentlich und bei jedem Pull-Request. CI baut mit GCC. |
 | \`make lint\` | Enthält diese Strukturchecks plus weitere Repository-Checks; erzeugt keine kanonische Runtime-Evidence. |
 
 Vor der Wertung eines Ergebnisses als Implementierungs- oder Runtime-Claim die

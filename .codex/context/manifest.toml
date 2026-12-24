@@ -22,8 +22,6 @@ strict_completeness = ".codex/context/profiles/strict-completeness-assessment.md
 apache = ".codex/context/security/connectors/apache.md"
 nginx = ".codex/context/security/connectors/nginx.md"
 haproxy = ".codex/context/security/connectors/haproxy.md"
-envoy = ".codex/context/security/connectors/envoy.md"
-traefik = ".codex/context/security/connectors/traefik.md"
 lighttpd = ".codex/context/security/connectors/lighttpd.md"
 
 [inheritance]

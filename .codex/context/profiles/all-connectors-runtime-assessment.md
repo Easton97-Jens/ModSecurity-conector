@@ -6,7 +6,7 @@ Load `../command-execution-policy.md` before issuing local shell/project command
 
 Run `connector-runtime-assessment.md` independently for the six host families while retaining all ten logical profile identities.
 
-Assess at least the selected core route for Apache, NGINX, HAProxy, Envoy, Traefik, and lighttpd. Assess companion/compatibility logical profiles separately when the request or repository claim includes them.
+Assess at least the selected core route for Apache, NGINX, HAProxy, and lighttpd. Assess companion/compatibility logical profiles separately when the request or repository claim includes them.
 
 Use one parent run with connector/profile children. Sequence host/runtime work unless isolation of ports, roots, caches, processes, evidence, and resource budgets is proven.
 

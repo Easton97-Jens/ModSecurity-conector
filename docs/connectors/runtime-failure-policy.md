@@ -2,9 +2,8 @@
 
 **Language:** English | [Deutsch](runtime-failure-policy.de.md)
 
-**Scope:** Apache, NGINX, HAProxy HTX, HAProxy SPOE/SPOP, Envoy `ext_authz`,
-Envoy `ext_proc`, Traefik `forwardAuth`, Traefik Native UDS, lighttpd Stock,
-and lighttpd Patched.
+**Scope:** Apache, NGINX, HAProxy HTX, HAProxy SPOE/SPOP, lighttpd Stock, and
+lighttpd Patched.
 
 This document is the shared semantic contract for failures, availability, and
 cleanup. It separates the intended policy (`implemented policy`) from what was
@@ -53,7 +52,7 @@ connector row that references the class.
 
 | Class | Fail mode | Host action | HTTP/protocol status | Event | User/operator effect | Cleanup | Follow-up |
 |---|---|---|---|---|---|---|---|
-| E — engine failure | closed | Abort the current decision and terminate the transaction | Apache/NGINX/lighttpd: `500`; HAProxy/Traefik: configured closed error (`500`/`503`); Envoy: gRPC `Unavailable`/`DeadlineExceeded`, host closed response | `engine_error` plus connector error log | Current request is denied or fails visibly; operator gets an actionable error | Destroy engine transaction, release body/response buffers, close failed backend/agent stream | New request may start and is tested where `SELF_TEST_PASS` is shown |
+| E — engine failure | closed | Abort the current decision and terminate the transaction | Apache/NGINX/lighttpd: `500`; HAProxy: configured closed error (`500`/`503`) | `engine_error` plus connector error log | Current request is denied or fails visibly; operator gets an actionable error | Destroy engine transaction, release body/response buffers, close failed backend/agent stream | New request may start and is tested where `SELF_TEST_PASS` is shown |
 | P — peer/protocol abort | closed for the affected transaction; peer-local close is allowed | Close/reset only the affected peer/stream; never continue with a partial decision | HTTP `400`/`502`/`503` as applicable; gRPC `Cancelled`/`Unavailable`; SPOP protocol disconnect/closed ACK. If HTTP headers are already committed, terminate the incomplete transfer with that committed status; do not invent a retroactive status rewrite. | Connector-owned peer: `peer_error` or `protocol_error`; host-owned upstream: transaction-bound host/proxy error record. A missing record is an evidence gap, never inferred. | One request/peer fails; other peers remain eligible | Cancel stream, close FD, discard partial frame/body, remove transaction state | A fresh peer/request is accepted; no global accept-loop block |
 | I — invalid/incomplete engine result | closed | Treat the result as unusable and abort the current transaction | Same closed status as E; no partial allow | `invalid_engine_response` or `incomplete_engine_response` | Request is denied; malformed engine data is never trusted | Free parser/result buffers and destroy transaction exactly once | Follow-up request gets a fresh engine transaction |
 | C — cancel/shutdown | closed for in-flight work | Propagate cancellation, close stream/connection, and stop accepting new work during shutdown | HTTP `499`/`503` or host-specific closed status; gRPC `Cancelled` | `cancelled` or `shutdown` | Current work ends; operator sees bounded shutdown or controlled restart | Idempotent cancellation, bounded worker wait, FD/UDS removal; controlled restart if an engine call remains stuck | After restart/new listener, a control request is accepted |
@@ -299,131 +298,6 @@ and runtime roots are explicitly task-owned. It asserts the response-guard
 `503`, real Block `403`, and fresh Allow `200`, then terminates the agent in
 its cleanup path.
 
-### Envoy `ext_authz`
-
-| Vector | Class | Local evidence |
-|---|---|---|
-| V1 | E | SOURCE_VALIDATED: common HTTP authorization service rejects unavailable engine |
-| V2 | E | SOURCE_VALIDATED: worker returns closed authorization result |
-| V3 | E | SOURCE_VALIDATED: bounded connection/worker wait; live Envoy run NOT_EXECUTED |
-| V4 | I | SOURCE_VALIDATED: invalid authorization response is not an allow |
-| V5 | I | SOURCE_VALIDATED: incomplete response closes authorization request |
-| V6 | P | SOURCE_VALIDATED: peer-local `send_all`/read failure closes worker connection |
-| V7 | P | NOT_EXECUTED: Envoy upstream-close run |
-| V8 | P | NOT_APPLICABLE: ext_authz uses HTTP authorization, not SPOE HELLO |
-| V9 | P | SOURCE_VALIDATED: per-write `MSG_NOSIGNAL`; live reset NOT_EXECUTED |
-| V10 | P | SOURCE_VALIDATED: incomplete request is denied |
-| V11 | P | NOT_APPLICABLE: ext_authz does not process upstream response body |
-| V12 | C | SOURCE_VALIDATED: bounded worker shutdown and socket cancellation |
-| V13 | C | SOURCE_VALIDATED: worker termination returns failure, not allow |
-| V14 | L | SOURCE_VALIDATED: bounded worker admission; parallel Envoy run NOT_EXECUTED |
-| V15 | L | SOURCE_VALIDATED: header/body bounds are enforced before allocation |
-| V16 | A | SOURCE_VALIDATED: duplicate security-header controls remain enforced |
-| V17 | U | SOURCE_VALIDATED: worker socket cleanup; live process/FD audit NOT_EXECUTED |
-
-### Envoy `ext_proc`
-
-The current follow-up fixtures assert `pendingReceives == 0` after an idle
-handler returns and prove both cancellation cleanup and a valid following
-stream. The tagged Common-Runtime test holds the native mutex and proves that
-every queued operation returns its engine context deadline without entering
-native code; the service maps that result to gRPC `DeadlineExceeded`, records
-`processor_error`, emits no allow response, releases admission, and permits a
-valid following stream. Mutex and forced-stop waits are deadline-bounded. An
-already-running uninterruptible native CGo operation or destructor remains a
-controlled nonzero restart path, not an in-process cancellation claim.
-
-| Vector | Class | Local evidence |
-|---|---|---|
-| V1 | E | SOURCE_VALIDATED: service config/startup rejects invalid engine setup |
-| V2 | E | SELF_TEST_PASS: engine failure returns a gRPC failure, not an allow |
-| V3 | E | SELF_TEST_PASS: tagged `TestCommonRuntimeEngineOperationsHonorMutexContext` bounds queued native-mutex waits; `TestProcessMapsEngineTimeoutToDeadlineExceededAndAllowsFollowUp` returns gRPC `DeadlineExceeded`, records `processor_error`, releases admission, and admits a valid follow-up. It is separate from stream idle. |
-| V4 | I | SOURCE_VALIDATED: invalid processing result fails the stream |
-| V5 | I | SOURCE_VALIDATED: incomplete processing message fails the stream |
-| V6 | P | SELF_TEST_PASS: `TestCancellationCleansUpWithoutAttributingTheHTTPReset` closes as `grpc_context_canceled_unattributed`; cancellation releases state and has no synthetic HTTP reset attribution |
-| V7 | P | NOT_EXECUTED: live Envoy upstream-close run |
-| V8 | P | NOT_APPLICABLE: ext_proc is gRPC, not an HTTP agent HELLO protocol |
-| V9 | P | SOURCE_VALIDATED: gRPC reset maps to stream failure; live Envoy reset NOT_EXECUTED |
-| V10 | P | SOURCE_VALIDATED: request-body EOF is a failed/incomplete processing stream |
-| V11 | P | SOURCE_VALIDATED: response-body EOF is a failed/incomplete processing stream |
-| V12 | C | SELF_TEST_PASS: `TestCommonRuntimeEngineCloseHonorsShutdownContext` bounds a mutex-held shutdown; `TestCommonRuntimeEngineCloseRejectsCanceledContextBeforeDestroy` proves no native destroy after an already canceled shutdown context; `TestWaitForServerTerminationStopsOnFatalCleanupFailure` proves the main process stops the listener and returns controlled exit `1` for an unsafe cleanup |
-| V13 | C | SELF_TEST_PASS: `TestGRPCServerStopCancelsIdleStreamAndReleasesAdmission` proves connector/agent termination cleanup; `TestCleanupFailureTriggersControlledRestartAndRejectsFollowUp` proves an unsafe native cleanup notifies main, releases admission, rejects a follow-up with `Unavailable`, and uses the bounded controlled-exit `1` path without concurrent native free |
-| V14 | L | SELF_TEST_PASS: `go test -race ./...`; max concurrent streams is bounded and cancellation releases its admission slot |
-| V15 | L | SOURCE_VALIDATED: `max_concurrent_streams <= 1024`; oversized admission is `ResourceExhausted` |
-| V16 | A | SELF_TEST_PASS: `TestProcessMapsEngineTimeoutToDeadlineExceededAndAllowsFollowUp` and idle-timeout controls prove a valid stream after timeout cleanup |
-| V17 | U | SELF_TEST_PASS: tagged native Common-Runtime mutex and shutdown-context tests prove bounded cleanup/no canceled-context destroy; live Envoy FD audit NOT_EXECUTED |
-
-The engine operation timeout and server-side stream-idle timeout are separate.
-Activity is one complete `ProcessingRequest`; a valid message and its response
-reset the idle timer. Regularly active long-lived streams are therefore not
-expired merely because the engine operation timeout exists. Admission is
-bounded by gRPC `MaxConcurrentStreams` and the service limit.
-
-### Traefik `forwardAuth`
-
-| Vector | Class | Local evidence |
-|---|---|---|
-| V1 | E | SOURCE_VALIDATED: common authorization service fails closed on engine unavailability |
-| V2 | E | SOURCE_VALIDATED: worker/authorization failure is not an allow |
-| V3 | E | SOURCE_VALIDATED: bounded worker timeout; live Traefik forwardAuth run NOT_EXECUTED |
-| V4 | I | SOURCE_VALIDATED: invalid auth response is rejected |
-| V5 | I | SOURCE_VALIDATED: incomplete auth response is rejected |
-| V6 | P | SOURCE_VALIDATED: peer-local authorization connection closes |
-| V7 | P | NOT_EXECUTED: live upstream-close run |
-| V8 | P | NOT_APPLICABLE: forwardAuth has no SPOE HELLO |
-| V9 | P | SOURCE_VALIDATED: per-write `MSG_NOSIGNAL`; live reset NOT_EXECUTED |
-| V10 | P | SOURCE_VALIDATED: incomplete authorization request is denied |
-| V11 | P | NOT_APPLICABLE: forwardAuth does not inspect upstream response body |
-| V12 | C | SOURCE_VALIDATED: bounded authorization worker shutdown |
-| V13 | C | SOURCE_VALIDATED: worker exit cannot become an allow |
-| V14 | L | SOURCE_VALIDATED: bounded worker admission; live parallel run NOT_EXECUTED |
-| V15 | L | SOURCE_VALIDATED: bounded header/body handling |
-| V16 | A | SOURCE_VALIDATED: normal authorization control remains unchanged |
-| V17 | U | SOURCE_VALIDATED: worker sockets are closed; live Traefik FD audit NOT_EXECUTED |
-
-### Traefik Native UDS
-
-| Vector | Class | Local evidence |
-|---|---|---|
-| V1 | E | SELF_TEST_PASS: engine service startup/configuration checks are bounded |
-| V2 | E | SELF_TEST_PASS: engine failure is returned as a protocol error |
-| V3 | E | SELF_TEST_PASS: a silent UDS peer reaches the configured transaction timeout, closes only that FD, makes the transaction terminal, and a new Allow transaction succeeds |
-| V4 | I | SELF_TEST_PASS: a validly framed but invalid RESULT opcode is rejected, discarded, and followed by a fresh Allow transaction |
-| V5 | I | SELF_TEST_PASS: a truncated RESULT frame is rejected, discarded, and followed by a fresh Allow transaction |
-| V6 | P | SELF_TEST_PASS: request-context cancellation interrupts blocked UDS reads and writes, closes only that connection, and a fresh Allow transaction succeeds; it does not attribute an HTTP client reset |
-| V7 | P | NOT_EXECUTED: live Traefik upstream-close run |
-| V8 | P | SELF_TEST_PASS: framed protocol validation rejects incomplete input |
-| V9 | P | SELF_TEST_PASS: UDS reset and 64 non-reading peer RESULT writes do not kill the service |
-| V10 | P | SOURCE_VALIDATED: incomplete request frame is rejected |
-| V11 | P | SELF_TEST_PASS: incomplete/oversized response is rejected |
-| V12 | C | SOURCE_VALIDATED: active sockets are shut down during service stop |
-| V13 | C | SOURCE_VALIDATED: bounded worker wait uses controlled restart on stuck engine |
-| V14 | L | SELF_TEST_PASS: 64 non-reading peers fill the worker bound; an additional peer is not served before the write deadline |
-| V15 | L | SELF_TEST_PASS: response and frame limits are enforced |
-| V16 | A | SELF_TEST_PASS: a fresh Allow transaction succeeds after timeout, cancel, invalid result, incomplete result, reset, and the 31.0-second non-reading-peer deadline |
-| V17 | U | SELF_TEST_PASS: cancel read/write, timeout, invalid/incomplete result, reset, write-deadline, and ownership-replacement paths leave no owned UDS or process; repeated Close after cancel is safe |
-
-The Native UDS shutdown path bounds the worker wait. If an uninterruptible
-engine call remains after active sockets are shut down, the service removes its
-owned socket and exits through the documented controlled-restart path; it does
-not free state still reachable by a worker.
-
-The peer-output write deadline is a separate 30-second monotonic deadline,
-not an engine-operation or receive timeout. `poll(POLLOUT)` plus nonblocking
-`MSG_NOSIGNAL | MSG_DONTWAIT` closes only a non-reading peer at expiry. The
-current native service test filled all 64 workers, observed no early follow-up
-service, then observed a fresh request at 31.0 seconds and complete socket and
-process cleanup; the same case passed under ASan/UBSan.
-
-The Go Native UDS client has a distinct per-exchange engine timeout and
-request-context cancellation path. It applies the earlier deadline to the
-socket, aborts a blocked read or write on cancellation, closes and discards the
-failed transaction connection, and never reuses a partial frame. Component
-tests prove timeout, cancel-read, cancel-write, invalid/truncated RESULT,
-idempotent Close, cleanup, and fresh Allow follow-ups. They do not claim a live
-Traefik client-cancel event, a post-commit retroactive HTTP status, or a host
-FD audit.
-
 ### lighttpd Stock
 
 | Vector | Class | Local evidence |
@@ -508,18 +382,15 @@ the required raw upstream/frontend closure harness.
 The generated files under `examples/*/configuration-reference*.md` were not
 edited. Their generator and its CI checks are outside this task's scope.
 `connectors/haproxy` source/direct documentation is canonical for the SPOP
-worker default and bounds, and the Envoy `ext_proc` service JSON/direct
-documentation is canonical for stream-idle and concurrent-stream settings until
-the generator can be changed in a separately authorized CI task. This is a
-documented evidence boundary, not an assertion that generated references are
-current.
+worker default and bounds until the generator can be changed in a separately
+authorized CI task. This is a documented evidence boundary, not an assertion
+that generated references are current.
 
 ## Residual risks and required next evidence
 
 The local source and focused self-tests cover the implemented safety controls,
-including the SPOP peer-isolation runtime test, Traefik UDS runtime test, and
-Envoy `go test -race ./...`. Full live host runs for all ten routes, complete
-TLS/HTTP/2/HTTP/3 matrices, and process/FD leak audits remain
+including the SPOP peer-isolation runtime test. Full live host runs for all
+listed routes, complete TLS/HTTP/2/HTTP/3 matrices, and process/FD leak audits remain
 `BLOCKED_ENVIRONMENT` or `NOT EXECUTED` where shown above. In particular,
 uninterruptible native engine calls can require the documented controlled
 restart; they must not be described as graceful in-process cancellation until a

@@ -6,7 +6,7 @@ This is a target/migration contract. It defines the desired Phase-4 semantics an
 
 ## Scope
 
-The target applies to Apache, NGINX, HAProxy, Envoy, Traefik, and lighttpd across Common Runtime, native integrations, bridges/sidecars, and response observers, subject to actual host capabilities.
+The target applies to Apache, NGINX, HAProxy, and lighttpd across Common Runtime, native integrations, bridges/sidecars, and response observers, subject to actual host capabilities.
 
 ## Response inspection versus intervention
 

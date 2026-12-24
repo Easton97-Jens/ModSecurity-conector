@@ -33,8 +33,6 @@ required end state and the acceptance evidence that promotes a route to it.
 | lighttpd Stock sidecar | Sidecar spools the body privately, replays after a P2 allow | Already holds | Documented RST-delivery gap remains open |
 | lighttpd patched | Host retains the request queue until native P2 completes | Already holds | None stated beyond existing evidence limits |
 | HAProxy HTX | <code>option http-buffer-request</code> plus <code>request-body-mode buffered</code> | Selected by the blocking example bundles (`safe`, `strict`, `all`); streaming remains for `off`/DetectionOnly and the SPOP route | Backend-receipt and chunked-body acceptance evidence to follow |
-| Envoy ext_proc | Render with <code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code> | Built-in template and blocking bundles default to buffered; streaming remains for `off`/DetectionOnly | Buffered host run with the receipt probe; chunked-body case to follow |
-| Traefik native UDS | Request hold with private spool (<code>requestHoldDirectory</code>) | Selected by the blocking example bundles; streaming remains for `off`/DetectionOnly | Backend-receipt and chunked-body acceptance evidence to follow; host-level validation of the hold remains outstanding |
 | Apache native | Pre-forward verdict gate | Design only, not executed | Gate implementation and host acceptance required; until then Apache does not satisfy this policy |
 
 ## Acceptance evidence per route
