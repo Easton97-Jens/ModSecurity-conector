@@ -94,6 +94,7 @@ SETDEFAULTS_FUNC(mod_msconnector_set_defaults);
 REQUEST_FUNC(mod_msconnector_handle_uri_clean);
 REQUEST_FUNC(mod_msconnector_handle_response_start);
 REQUEST_FUNC(mod_msconnector_handle_request_reset);
+REQUEST_FUNC(mod_msconnector_request_reset_hook);
 #ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION
 static handler_t mod_msconnector_handle_request_body(
     request_st *r,
@@ -124,7 +125,7 @@ static const plugin mod_msconnector_plugin = {
   .set_defaults                 = mod_msconnector_set_defaults,
   .handle_uri_clean             = mod_msconnector_handle_uri_clean,
   .handle_response_start        = mod_msconnector_handle_response_start,
-  .handle_request_reset         = mod_msconnector_handle_request_reset,
+  .handle_request_reset         = mod_msconnector_request_reset_hook,
 #ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION
   .handle_request_body          = mod_msconnector_handle_request_body,
   .handle_response_body         = mod_msconnector_handle_response_body,
@@ -1392,4 +1393,13 @@ REQUEST_FUNC(mod_msconnector_handle_request_reset) {
     }
     handler_ctx_destroy(ctx_slot);
     return result;
+}
+
+/* lighttpd stops the reset hooks at the first result other than
+ * HANDLER_GO_ON and runs them in reverse module order. An error here would
+ * skip the reset of mod_proxy and leave its backend state on the request, which
+ * lighttpd reuses. Failures are logged where they occur, so the chain goes on. */
+REQUEST_FUNC(mod_msconnector_request_reset_hook) {
+    (void)mod_msconnector_handle_request_reset(r, p_d);
+    return HANDLER_GO_ON;
 }
