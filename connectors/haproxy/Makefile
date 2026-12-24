@@ -3,6 +3,8 @@ CXX ?= c++
 BUILD_ROOT ?= /src/ModSecurity-conector-build
 REPO_ROOT ?= ../..
 FRAMEWORK_ROOT ?= $(REPO_ROOT)/modules/ModSecurity-test-Framework
+# The Framework checks accept absolute roots only.
+override FRAMEWORK_ROOT := $(abspath $(FRAMEWORK_ROOT))
 
 # Explicit environment for pinned Framework test entrypoints.
 PYTHON ?= python3

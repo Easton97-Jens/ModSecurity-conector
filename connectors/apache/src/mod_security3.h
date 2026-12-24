@@ -79,6 +79,8 @@ typedef struct
     int body_processed;
     int body_intervention_sent;
     int body_eos_released;
+    /* Set while MODSECURITY_IN waits for its upstream input filter. */
+    int body_read_active;
 } msc_request_state;
 
 typedef struct
@@ -197,6 +199,7 @@ typedef struct
 #define request_body_processed request.body_processed
 #define request_body_intervention_sent request.body_intervention_sent
 #define request_body_eos_released request.body_eos_released
+#define request_body_read_active request.body_read_active
 #define response_headers_snapshot_taken response_headers.headers_snapshot_taken
 #define response_headers_snapshot response_headers.headers_snapshot
 #define response_err_headers_snapshot response_headers.err_headers_snapshot

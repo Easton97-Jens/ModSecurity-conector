@@ -2,16 +2,6 @@
 #include "msconnector/log_sanitize.h"
 #include <stdio.h>
 
-static char sanitized_char(char value)
-{
-    const unsigned char ch = (unsigned char)value;
-
-    if (ch < 32U || ch == 127U) {
-        return ' ';
-    }
-    return value;
-}
-
 size_t msconnector_sanitize_log_message(
     const char *src,
     size_t src_size,
@@ -19,33 +9,7 @@ size_t msconnector_sanitize_log_message(
     size_t dst_size,
     int *truncated)
 {
-    size_t written = 0;
-
-    if (truncated != 0) {
-        *truncated = 0;
-    }
-    if (dst != 0 && dst_size > 0U) {
-        dst[0] = '\0';
-    }
-    if (src == 0) {
-        return 0;
-    }
-
-    for (size_t index = 0; index < src_size; ++index) {
-        const char out = sanitized_char(src[index]);
-
-        if (dst != 0 && dst_size > 0U && written + 1U < dst_size) {
-            dst[written] = out;
-        } else if (truncated != 0) {
-            *truncated = 1;
-        }
-        ++written;
-    }
-    if (dst != 0 && dst_size > 0U) {
-        const size_t nul_index = written < dst_size ? written : dst_size - 1U;
-        dst[nul_index] = '\0';
-    }
-    return written;
+    return msconnector_log_copy_text(src, src_size, dst, dst_size, truncated);
 }
 
 size_t msconnector_redact_body_snippet(

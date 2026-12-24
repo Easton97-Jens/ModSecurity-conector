@@ -46,6 +46,8 @@ static inline const char *msconnector_event_protocol_action(const char *action)
     return action;
 }
 
+/* A client cancel and an upstream disconnect end the transaction without a
+ * verdict. They are published as errors with their own event name. */
 static inline const char *msconnector_event_protocol_error_name(const char *id)
 {
     if (msconnector_event_protocol_equal(id, MSCONN_EVENT_ENGINE_TIMEOUT)) {
@@ -96,9 +98,7 @@ static inline int msconnector_event_protocol_known(const char *id,
     return error_name != NULL || msconnector_event_protocol_rule_event(id) ||
         msconnector_event_protocol_equal(id, MSCONN_EVENT_BODY_LIMIT) ||
         msconnector_event_protocol_equal(id, MSCONN_EVENT_UNSUPPORTED_CAPABILITY) ||
-        msconnector_event_protocol_equal(id, "MSCONN_EVENT_RULE_MATCHED") ||
-        msconnector_event_protocol_equal(id, MSCONN_EVENT_CLIENT_CANCEL) ||
-        msconnector_event_protocol_equal(id, MSCONN_EVENT_UPSTREAM_DISCONNECT);
+        msconnector_event_protocol_equal(id, "MSCONN_EVENT_RULE_MATCHED");
 }
 
 static inline const char *msconnector_event_protocol_phase_event(
@@ -178,9 +178,6 @@ static inline void msconnector_event_protocol_decision_view(msconnector_event *e
         event->meta.event = "unsupported_capability";
         event->decision.status = MSCONNECTOR_STATUS_UNSUPPORTED;
         event->decision.reason = event->meta.event;
-    } else {
-        event->meta.event = msconnector_event_protocol_equal(id, MSCONN_EVENT_CLIENT_CANCEL)
-            ? "client_cancel" : "upstream_disconnect";
     }
 }
 

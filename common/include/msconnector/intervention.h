@@ -38,6 +38,20 @@ int msconnector_intervention_is_disruptive(const msconnector_intervention *inter
  * into a host redirect. */
 int msconnector_intervention_has_redirect_url(const char *redirect_url);
 
+/* Status for a redirect with a target. 300, 304, 305 and 306 do not make a
+ * client follow Location, so they become 302 like any status outside 3xx. */
+static inline int msconnector_intervention_redirect_status(int status)
+{
+    const int follows_location = status >= 301 && status <= 399 &&
+        !(status >= 304 && status <= 306);
+
+    return follows_location ? status : 302;
+}
+
+/* Both body-limit predicates match one exact native shape: a normalized
+ * disruptive flag of 1 and no URL pointer at all. An empty URL is not part of
+ * that shape and leaves the intervention to ordinary rule validation. */
+
 /* Returns true only for libModSecurity's exact P2 request-body-limit reject
  * signature.  This deliberately does not broaden ordinary rule-ID validation
  * for other disruptive interventions. */
@@ -57,7 +71,7 @@ int msconnector_intervention_is_response_body_limit_rejection(
     int response_body_eos);
 
 /* Map one disruptive native intervention onto the canonical host status.
- * Redirects retain a valid 3xx status or use 302; status-only interventions
+ * Redirects retain a status that follows Location or use 302; status-only interventions
  * retain an allowed blocking status or use the selected default block status.
  * URL syntax/ownership remains the adapter's responsibility. */
 int msconnector_intervention_normalize_status(const char *redirect_url,

@@ -21,3 +21,26 @@ Für Laufzeit- und Capability-Aussagen sind aktuelle Artefakte nötig; siehe
 Upstream-HAProxy-Quellen werden hier nicht vendort. Herkunft und Version
 stehen in [ORIGIN](ORIGIN.de.md) und
 [`htx-overlay/version-contract.json`](htx-overlay/version-contract.json).
+
+## Phase-4-Ergebnis je Antworttyp
+
+Eine Regel wie `phase:4,deny,status:403` kann den Status nur ändern, solange
+noch kein Teil der Antwort weitergegeben wurde. Die Connectoren können
+unterschiedlich lange warten. Dieselbe Regel kann deshalb je Host ein anderes
+sichtbares Ergebnis haben. Vergleiche denselben Abschnitt in der README für
+[Apache](../apache/README.de.md#phase-4-ergebnis-je-antworttyp),
+[NGINX](../nginx/README.de.md#phase-4-ergebnis-je-antworttyp) und
+[lighttpd](../lighttpd/README.de.md#phase-4-ergebnis-je-antworttyp).
+
+Der HTX-Filter gibt Antwortdaten weiter, während er sie prüft. Ein
+Phase-4-Treffer erzeugt hier deshalb nie ein `403`, auch nicht bei einer
+kleinen Antwort.
+
+| `phase4-mode` | Ergebnis eines Phase-4-Treffers |
+| --- | --- |
+| `off` und `safe` | Vollständige Antwort mit ursprünglichem Status; der Treffer wird protokolliert |
+| `strict` | Die Verbindung wird geschlossen; der Client erhält keine oder eine unvollständige Antwort |
+
+Verwende `strict`, wenn ein Treffer die Antwort stoppen muss. Verwende
+Phase 3, wenn sich die Entscheidung aus den Response-Headern ableiten lässt;
+Phase 3 kann noch mit `403` antworten.

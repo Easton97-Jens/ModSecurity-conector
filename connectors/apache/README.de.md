@@ -257,6 +257,45 @@ Late-Intervention-Facetten bis zu aktueller Real-Host-Evidence als
 Ausführung werden dessen laufbezogene Artefakte erfasst. Dieser Source-Contract
 bezeichnet weder H1 noch H2 als bestanden.
 
+## Phase-4-Ergebnis je Antworttyp
+
+Eine Regel wie `phase:4,deny,status:403` kann den Status nur ändern, solange
+noch kein Teil der Antwort weitergegeben wurde. Die Connectoren können
+unterschiedlich lange warten. Dieselbe Regel kann deshalb je Host ein anderes
+sichtbares Ergebnis haben. Vergleiche denselben Abschnitt in der README für
+[NGINX](../nginx/README.de.md#phase-4-ergebnis-je-antworttyp),
+[HAProxy](../haproxy/README.de.md#phase-4-ergebnis-je-antworttyp) und
+[lighttpd](../lighttpd/README.de.md#phase-4-ergebnis-je-antworttyp).
+
+| Antwort | `safe` | `off` und `strict` |
+| --- | --- | --- |
+| Das Ende der Antwort kommt zusammen mit den ersten Daten an, zum Beispiel bei einer statischen Datei beliebiger Größe | `403` | `403` |
+| Es wurden bereits Daten weitergegeben, zum Beispiel bei einer großen oder gechunkten Backend-Antwort | Vollständige Antwort mit ursprünglichem Status; der Treffer wird protokolliert | Die Verbindung wird geschlossen, die Antwort ist unvollständig |
+
+Eine kleine Backend-Antwort kann in beide Zeilen fallen. Das hängt davon ab,
+ob `mod_proxy` Daten und Antwortende in einem Schritt weitergibt. Verlass dich
+bei Backend-Antworten nicht auf `403`. Bereits gesendete Bytes lassen sich in
+keinem Modus zurückholen.
+
+## Phase-3-Regeln und `mod_headers`
+
+Phase 3 läuft, bevor `mod_headers` seine `Header`-Direktiven anwendet. Das
+Modul registriert seinen Ausgabefilter bei `AP_FTYPE_CONTENT_SET - 3`;
+`mod_headers` und `mod_deflate` laufen später bei `AP_FTYPE_CONTENT_SET`. Eine
+`phase:3`-Regel sieht deshalb die Header des Handlers oder Backends. Einen
+Header, den `Header set` hinzufügt, sieht sie nicht. Einen Header, den
+`Header unset` entfernt, sieht sie dagegen noch. Diese Reihenfolge ist Absicht:
+Hinter `mod_deflate` würde Phase 4 komprimierte Response-Bodys prüfen.
+
+## Compiler-Optionen des Moduls
+
+`build/apxs-wrapper` kompiliert mit `-O2`, nach den Flags, die APXS für den
+installierten httpd meldet. Das frühere `-O0` schaltete `_FORTIFY_SOURCE` ab,
+weil diese Option Optimierung braucht. Der Wrapper ergänzt keine weiteren
+Härtungsoptionen. Stack-Protector, `_FORTIFY_SOURCE` und RELRO kommen aus den
+Compiler-Standardwerten und den httpd-Flags. Prüfe das gebaute Modul mit
+`readelf`, wenn ein Deployment sie verlangt.
+
 ## Phase-4-Modus und Eigentümerschaft von Response-Body-Limits
 
 Response-Body-Inspection-Limit und Limit-Aktion werden ausschließlich durch

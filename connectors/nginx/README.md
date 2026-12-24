@@ -640,13 +640,31 @@ its existing unlimited meaning. NGINX still owns malformed HTTP and missing
 Host rejection. These technical mapping failures introduce no WAF body limit
 or rule decision.
 
+## Filter order
+
+NGINX runs output filters in the reverse of their initialization order. The
+`ngx_module_order` list in `config` places the connector so that a response
+passes through the filters in this order:
+
+1. `ngx_http_copy_filter_module` and the content filters, such as headers,
+   userid, gunzip, addition, sub, image, xslt, charset, SSI, and postpone;
+2. `ngx_http_modsecurity_module`;
+3. gzip, range header, HTTP/2, and chunked, followed by the socket write.
+
+Rules therefore see the response after the content filters have changed it and
+before NGINX compresses or frames it. NGINX applies this list to dynamic
+modules. A static build joins `HTTP_FILTER_MODULES` instead.
+
 ## Canonical Phase-4 boundary
 
 NGINX uses a bounded native response-body filter.  Its presence does not prove
 either a real Phase-4 rule evaluation or a mutable response status at the
-moment of intervention.  `phase4_pre_commit_deny` is therefore
-`not_implemented`: the native Phase-4 decision is made in the body filter,
-after the response-header path.  `response_body_buffered`, `phase4`,
+moment of intervention.  In Safe and Strict mode the connector holds the
+headers of a local main-request response with a `Content-Length` of at most
+64 KiB until its first body chain.  If that chain is complete, Phase 4 decides
+before any output, which is what `phase4_pre_commit_deny` describes.  Every
+other response has released its headers by then.  `phase4_pre_commit_deny`,
+`response_body_buffered`, `phase4`,
 `phase4_rule_evaluation`, `late_intervention`, `late_intervention_log_only`,
 `late_intervention_abort`, and `late_intervention_status_metadata` remain
 `implemented_not_asserted` until a current canonical real-host run proves the
@@ -692,7 +710,8 @@ integration evidence; it is not the independent protected-host attestation.
 A rule match must be reported independently from a visible 403.  Canonical
 events preserve the original host status, requested WAF status, visible client
 status, requested action, actual action, header/commit timing, and connection
-abort result.  This NGINX body-filter path does not claim a pre-commit deny. A
+abort result.  Outside the small local-response path described above, this
+NGINX body filter does not claim a pre-commit deny. A
 post-commit safe result is `log_only` with an unchanged visible status; a
 strict result is `abort_connection` with an already-visible status and a
 confirmed aborted connection.  Neither is a disguised successful 403 case.
@@ -707,6 +726,24 @@ fail-closed in every mode. `msc_append_response_body()` rejects negative
 results but retains nonfatal `ProcessPartial` handling for a zero result.
 No valid Phase-4 mode adds a connector-owned cumulative response-inspection
 budget; engine policy and accounting/file-read safety checks continue to apply.
+
+## Phase-4 result by response type
+
+A rule such as `phase:4,deny,status:403` can only change the status while no
+part of the response has been forwarded. The connectors differ in how long
+they can wait, so the same rule can have a different visible result on each
+host. Compare the same section in the [Apache](../apache/README.md#phase-4-result-by-response-type),
+[HAProxy](../haproxy/README.md#phase-4-result-by-response-type) and
+[lighttpd](../lighttpd/README.md#phase-4-result-by-response-type) README.
+
+| Response | `off` | `safe` | `strict` |
+| --- | --- | --- | --- |
+| Local response with a `Content-Length` of at most 64 KiB, for example a small static file | The connection is closed without a response | `403` | `403` |
+| Larger local response, and every `proxy_pass` response | The connection is closed | Complete response with its original status; the match is logged | The connection is closed |
+
+When the connection is closed, the client may have received nothing, a part of
+the response or, for a backend response, already the complete body. Bytes that
+were already sent cannot be recalled in any mode.
 
 ## Phase-4 mode and response-body limit ownership
 

@@ -1146,8 +1146,7 @@ REQUEST_FUNC(mod_msconnector_handle_uri_clean) {
     contract.request_body = MSCONNECTOR_MAPPER_UNSUPPORTED;
 #endif
     if (p->header_count_limit > 0U &&
-        (contract.max_header_count == 0U ||
-         p->header_count_limit < contract.max_header_count)) {
+        p->header_count_limit < contract.max_header_count) {
         contract.max_header_count = p->header_count_limit;
     }
     if (!lighttpd_modsecurity_map_request(
@@ -1257,8 +1256,7 @@ REQUEST_FUNC(mod_msconnector_handle_response_start) {
     contract.response_body = MSCONNECTOR_MAPPER_UNSUPPORTED;
 #endif
     if (p->header_count_limit > 0U &&
-        (contract.max_header_count == 0U ||
-         p->header_count_limit < contract.max_header_count)) {
+        p->header_count_limit < contract.max_header_count) {
         contract.max_header_count = p->header_count_limit;
     }
     if (!lighttpd_modsecurity_map_response(
