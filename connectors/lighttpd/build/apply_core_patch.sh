@@ -60,13 +60,13 @@ verify_patched_abi() {
     header=$1
     awk '
         $1 == "#define" && $2 == "LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION" {
-            if ($3 != "2") exit 1
+            if ($3 != "3") exit 1
             count++
         }
         END {
             if (count != 1) exit 1
         }
-    ' "$header" || blocked "patched plugin header does not declare exactly ABI v2"
+    ' "$header" || blocked "patched plugin header does not declare exactly ABI v3"
     grep -Fq 'LIGHTTPD_MSCONNECTOR_PLUGIN_ABI_VERSION' "$header" || \
         blocked "patched plugin ABI formula is missing from $header"
 }

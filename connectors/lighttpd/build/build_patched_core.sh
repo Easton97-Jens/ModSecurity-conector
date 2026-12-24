@@ -125,8 +125,8 @@ verify_core() {
     [ -f "$CORE_BUILD_DIR/config.h" ] || blocked "patched generated config.h is missing: $CORE_BUILD_DIR/config.h"
     hook_abi=$(hook_abi_from_header "$PATCHED_SOURCE_DIR/src/plugin.h") || \
         blocked "patched plugin ABI marker is missing or ambiguous in $PATCHED_SOURCE_DIR/src/plugin.h"
-    [ "$hook_abi" = 2 ] || \
-        blocked "patched core requires response-abort hook ABI v2, found v$hook_abi"
+    [ "$hook_abi" = 3 ] || \
+        blocked "patched core requires response-inspection hook ABI v3, found v$hook_abi"
     grep -Fq 'LIGHTTPD_MSCONNECTOR_PLUGIN_ABI_VERSION' "$PATCHED_SOURCE_DIR/src/plugin.h" || \
         blocked "patched plugin ABI formula is missing from $PATCHED_SOURCE_DIR/src/plugin.h"
     "$CORE_BIN" -v 2>&1 | grep -Fq "lighttpd/$LIGHTTPD_VERSION" || \
@@ -191,8 +191,8 @@ if [ -f "$CORE_MANIFEST" ]; then
         blocked "existing patched core manifest has an unexpected lighttpd version"
     [ "$(manifest_value patch_sha256)" = "$PATCH_SHA256" ] || \
         blocked "existing patched core was built with a different patch; clean $PATCHED_ROOT first"
-    [ "$(manifest_value plugin_hook_abi)" = 2 ] || \
-        blocked "existing patched core manifest does not prove response-abort hook ABI v2"
+    [ "$(manifest_value plugin_hook_abi)" = 3 ] || \
+        blocked "existing patched core manifest does not prove response-inspection hook ABI v3"
     verify_core
     [ "$(manifest_value binary_sha256)" = "$(sha256_file "$CORE_BIN")" ] || \
         blocked "staged patched binary does not match its build manifest"
@@ -235,9 +235,9 @@ MANIFEST_TMP=$CORE_MANIFEST.tmp.$$
     printf 'stage_root=%s\n' "$STAGE_ROOT"
     printf 'binary=%s\n' "$CORE_BIN"
     printf 'binary_sha256=%s\n' "$(sha256_file "$CORE_BIN")"
-    printf 'plugin_hook_abi=2\n'
-    printf 'response_hook_contract=http1_entity_body_before_transfer_encoding\n'
-    printf 'strict_post_commit_action=abort_connection\n'
+    printf 'plugin_hook_abi=3\n'
+    printf 'response_hook_contract=entity_body_before_protocol_framing\n'
+    printf 'strict_post_commit_action=http1_abort_connection_http2_stream_reset\n'
     printf 'response_content_encoding_scope=identity_only_until_evidenced\n'
 } > "$MANIFEST_TMP"
 mv "$MANIFEST_TMP" "$CORE_MANIFEST"
