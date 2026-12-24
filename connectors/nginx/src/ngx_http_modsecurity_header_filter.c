@@ -927,23 +927,28 @@ ngx_http_modsecurity_cache_hit(const ngx_http_request_t *r)
 #endif
 }
 
-/* A small local body may arrive complete in the first output chain. Decide
- * before sending headers only in that case; streaming release is immediate
- * on the first nonterminal body call. */
+/* Safe and Strict keep the headers and up to MSCONNECTOR_PHASE4_HOLD_BYTES of
+ * the body back, so that Phase 4 can still select the status. The body filter
+ * releases a response that grows beyond the limit. A 1xx status covers
+ * protocol upgrades; 204 and 304 have no body that would end the hold. */
 static ngx_int_t
 ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx)
 {
     const ngx_http_modsecurity_conf_t *mcf = ctx->lifetime.conf;
 
-    if (!ctx->response_body_encoded && r == r->main && r->upstream == NULL &&
+    if (!ctx->response_body_encoded && r == r->main &&
         r->method != NGX_HTTP_HEAD && !r->header_only &&
         !r->header_sent && !r->error_page &&
-        r->headers_out.status == NGX_HTTP_OK &&
-        r->headers_out.content_length_n > 0 &&
-        r->headers_out.content_length_n <= 65536 && mcf != NULL &&
+        r->headers_out.status >= NGX_HTTP_OK &&
+        r->headers_out.status != NGX_HTTP_NO_CONTENT &&
+        r->headers_out.status != NGX_HTTP_NOT_MODIFIED && mcf != NULL &&
         !mcf->phase4_streaming_only &&
-        mcf->phase4_mode != MSCONNECTOR_PHASE4_MODE_OFF) {
+        msconnector_phase4_hold_applies(
+            (enum msconnector_phase4_mode)mcf->phase4_mode,
+            (const char *)r->headers_out.content_type.data,
+            r->headers_out.content_type.len,
+            (int64_t)r->headers_out.content_length_n)) {
         ctx->response_headers_pending = 1;
         return NGX_OK;
     }
