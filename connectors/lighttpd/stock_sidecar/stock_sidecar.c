@@ -1246,6 +1246,9 @@ typedef struct sidecar_exchange_state {
     int response_rejected;
     int response_blocked;
     int client_response_started;
+    /* Set once the start of the body is recorded, or once a Phase 4 decision
+     * has closed the contract, which then accepts no commit state. */
+    int commit_state_final;
     int failure_status;
     int handled;
     sidecar_failure_origin failure_origin;
@@ -1725,12 +1728,14 @@ static int sidecar_send_response_chunk(sidecar_exchange_state *state,
         state->failure_origin = SIDECAR_FAILURE_CLIENT;
         return 0;
     }
+    if (state->commit_state_final) return 1;
     if (msconnector_runtime_transaction_set_response_commit_state_checked(
             state->transaction, 1, 1, &state->error) != 1) {
         state->failure_status = msconnector_runtime_error_http_status(
             state->dependencies.runtime, state->error.code);
         return 0;
     }
+    state->commit_state_final = 1;
     return 1;
 }
 
@@ -2261,6 +2266,7 @@ static int sidecar_exchange_response(sidecar_exchange_state *state) {
                 MSCONNECTOR_DECISION_ACTION_LOG_ONLY,
                 state->payload.response_headers.status_code, "log_only", 0,
                 &state->error) != 1) return 0;
+        state->commit_state_final = 1;
     }
     return sidecar_release_held_response(state);
 }
