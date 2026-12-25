@@ -58,10 +58,12 @@ failure or an invalid resolved identifier is an enabled primary-request
 construction error: the connector returns HTTP 500, closes keepalive, and does
 not fall back to an uninspected request.
 
-`modsecurity_use_error_log off` suppresses Apache error-log forwarding from the
-libmodsecurity log callback only. It does not change audit logging,
+`modsecurity_use_error_log` controls the Apache error log as the general log.
+With `on` (the default), the error log receives the messages of the
+libmodsecurity log callback and the message of every rule decision (deny or
+redirect). `off` suppresses both. It does not change audit logging,
 intervention behavior, request or response handling, hooks, filters, buckets,
-or transaction ownership.
+or transaction ownership; `modsecurity_phase4_log` still receives its events.
 
 The Phase-4 mode controls additional intervention handling only. No mode adds
 a connector-owned cumulative response-inspection budget; configured engine

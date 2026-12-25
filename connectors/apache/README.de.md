@@ -60,10 +60,13 @@ ein Aufbaufehler für eine aktivierte primäre Anfrage: Der Connector liefert HT
 500, schließt Keepalive und fällt nicht auf eine nicht untersuchte Anfrage
 zurück.
 
-`modsecurity_use_error_log off` unterdrückt die Weiterleitung von Apache-Fehlerprotokollen vom
-Nur libmodsecurity-Protokollrückruf. Es ändert nichts an der Überwachungsprotokollierung.
-Interventionsverhalten, Anfrage- oder Antwortbehandlung, Hooks, Filter, Buckets,
-oder Transaktionseigentum.
+`modsecurity_use_error_log` steuert das Apache-Fehlerlog als allgemeines Log.
+Mit `on` (Standard) erhält das Fehlerlog die Meldungen des
+libmodsecurity-Log-Callbacks und die Meldung jeder Regelentscheidung (ablehnen
+oder umleiten). `off` unterdrückt beides. Es ändert nichts an der
+Audit-Protokollierung, am Interventionsverhalten, an der Anfrage- oder
+Antwortbehandlung, an Hooks, Filtern, Buckets oder am Transaktionseigentum;
+`modsecurity_phase4_log` erhält seine Ereignisse weiterhin.
 
 Der Phase-4-Modus steuert nur die zusätzliche Interventionsbehandlung. Kein
 Modus fügt ein Connector-eigenes kumuliertes Response-Inspection-Budget hinzu;

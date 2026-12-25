@@ -12,7 +12,8 @@ data and translates an engine decision into a host action.
 
 As of 2026-12-25. All four connectors passed the local live tests: Phases 1 to
 4, the three Phase 4 modes, and the OWASP CRS. None of them is approved for
-production use yet.
+production use yet. [ADR-006](docs/decisions/ADR-006-production-readiness-criteria.md)
+lists the criteria that a connector must meet first.
 
 | Connector | Status | Tested host and protocols | Next open work |
 | --- | --- | --- | --- |

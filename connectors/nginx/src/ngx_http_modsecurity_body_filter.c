@@ -686,6 +686,20 @@ ngx_http_modsecurity_process_final_response_body(ngx_http_request_t *r,
     ret = ngx_http_modsecurity_process_intervention(ctx->modsec_transaction, r,
         0);
     if (ret < 0) {
+        /* Off cannot change a committed response; the native path cuts it
+         * off as a technical failure. The own Phase-4 log still names the
+         * rule that caused it before the failure is recorded. */
+        if (mcf != NULL && mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF &&
+                r->header_sent && ctx->last_intervention_rule_id[0] != '\0' &&
+                !ctx->phase4_intervention) {
+            ctx->phase4_intervention = 1;
+            (void) ngx_http_modsecurity_phase4_log_event(r, mcf,
+                ctx->last_intervention_status >= 300 &&
+                    ctx->last_intervention_status < 400 ? "redirect" : "deny",
+                msconnector_late_intervention_action_name(
+                    MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION),
+                "response_committed_off");
+        }
         return ngx_http_modsecurity_phase4_fail_control(r, mcf, ctx,
             MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE);
     }
@@ -693,6 +707,19 @@ ngx_http_modsecurity_process_final_response_body(ngx_http_request_t *r,
         return NGX_OK;
     }
     if (mcf != NULL && mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF) {
+        /* Off keeps the native dispatch of a response that is not
+         * committed yet. The own Phase-4 log still records the decision
+         * once, like Safe and Strict do. */
+        if (!ctx->phase4_intervention) {
+            const char *wanted = ret >= 300 && ret < 400 ? "redirect" : "deny";
+
+            ctx->phase4_intervention = 1;
+            if (ngx_http_modsecurity_phase4_log_event(r, mcf, wanted, wanted,
+                    "response_not_committed") != NGX_OK) {
+                return ngx_http_modsecurity_phase4_fail_control(r, mcf, ctx,
+                    MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);
+            }
+        }
         return ret;
     }
 

@@ -12,7 +12,8 @@ Die Engine wertet Regeln aus; der native Connector liefert die Hostdaten und
 
 Stand: 25.12.2026. Alle vier Connectoren haben die lokalen Live-Tests bestanden:
 Phase 1 bis 4, die drei Phase-4-Modi und das OWASP CRS. Für den Produktivbetrieb
-ist noch keiner freigegeben.
+ist noch keiner freigegeben. [ADR-006](docs/decisions/ADR-006-production-readiness-criteria.de.md)
+nennt die Kriterien, die ein Connector dafür erst erfüllen muss.
 
 | Connector | Status | Getesteter Server und Protokolle | Nächste offene Arbeit |
 | --- | --- | --- | --- |
