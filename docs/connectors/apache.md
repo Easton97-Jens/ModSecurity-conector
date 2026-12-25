@@ -33,22 +33,20 @@ metadata, and payload-safe event primitives; it does not own Apache objects.
 
 | Lifecycle area | Selected Apache responsibility | Boundary |
 | --- | --- | --- |
-| P1/P2 | Map request metadata and process request bodies through the input path | Finalize request-body processing at EOS |
+| P1/P2 | Map request metadata, hold the request body and process it through the input path | Finalize request-body processing at EOS, before a handler runs |
 | P3 | Map response headers before the committed response boundary | Preserve original and visible status context |
 | P4 | Append each bounded data bucket once; hold a response of up to 64 KiB, forward a larger one while it is inspected | One Phase-4 finish at the end of the response; passing data to the next filter is the commitment boundary |
 | Logging | Emit metadata-only events and release transaction state | Event payloads do not contain response bodies |
 
 ### Request body before the Phase 2 verdict
 
-In the selected streaming mode the input filter forwards every inspected
-bucket to its reader immediately and finalizes P2 at end of stream. A
-consuming handler such as <code>mod_proxy</code> can therefore receive body
-bytes before the P2 verdict: a P2 block aborts the request, but buckets
-already forwarded are not recalled. The opt-in pre-forward verdict gate
-that would hold the body until the P2 result exists as
-[design only](apache-phase-gate-plan.md) and is not executed. Blocking
-profiles do not keep the request body from the handler until that gate is
-implemented and verified on a host run.
+The module reads the complete request body before any handler runs and decides
+P2 at its end. A handler such as <code>mod_proxy</code> gets the same bytes only
+after P2 allowed the request; a denied request reaches no backend and no
+script. [Request body hold](../../connectors/apache/README.md#request-body-hold)
+describes the storage, the limits, and what does not work with it. The
+[request-body hold policy](request-body-hold-policy.md) applies to all
+connectors.
 
 Each successfully created native <code>Transaction</code> is owned by the
 primary Apache request that created it. The adapter publishes it only after

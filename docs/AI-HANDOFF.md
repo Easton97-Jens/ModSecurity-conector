@@ -10,9 +10,9 @@ hosts allow it, and the documentation says what each of them can do.
 
 - Merged: the corrections of the C review (Parent #595, Framework #314) and
   the removal of the retired connectors (Parent #602, Framework #316, #318).
-- In this change: the common Phase 4 behavior, HTTP/2 and HTTP/3, the same
-  request view for rules, and the table in the
-  [README](../README.md#what-each-connector-can-do).
+- Merged: the common Phase 4 behavior, HTTP/2 and HTTP/3, the same request view
+  for rules, and the tables in the [README](../README.md) (Parent #607).
+- In this change: Apache holds the request body until Phase 2 is decided.
 - Archive: the branch `master_archiv_20261224` in both repositories keeps
   every removed file.
 
@@ -24,7 +24,8 @@ repositories once CI and Sonar are green.
 
 - Common: `response_hold.h` holds the limit of 64 KiB and the media types that
   are never held.
-- Apache: `connectors/apache/src/msc_filters.c` holds the response;
+- Apache: `connectors/apache/src/msc_filters.c` holds the response and
+  `msc_request_hold.c` the request body;
   `msc_apache_mapper.c` maps the path and the accepting address.
 - NGINX: `ngx_http_modsecurity_body_filter.c` and
   `ngx_http_modsecurity_header_filter.c`.
@@ -63,9 +64,7 @@ Framework in `PYTHONPATH`, and `rtk bypass git diff --check`.
 
 ## Next steps
 
-1. Hold the Apache request body until Phase 2 is decided, see the
-   [design](connectors/apache-phase-gate-plan.md).
-2. Deliver the approved removals, Framework references first.
-3. Remove the branches for the earlier Connector from the Framework tests.
-4. Repair the opt-in HTTP/2 acceptance run for HAProxy in the Framework.
-5. Run the canonical evidence targets of all four hosts.
+1. Deliver the approved removals, Framework references first.
+2. Remove the branches for the earlier Connector from the Framework tests.
+3. Repair the opt-in HTTP/2 acceptance run for HAProxy in the Framework.
+4. Run the canonical evidence targets of all four hosts.

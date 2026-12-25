@@ -17,6 +17,7 @@
 #include "msc_apache_mapper.h"
 #include "msc_utils.h"
 #include "msc_config.h"
+#include "msc_request_hold.h"
 #include "msconnector/intervention.h"
 #include "msconnector/limits.h"
 #include "msconnector/options.h"
@@ -1223,8 +1224,7 @@ static int hook_request_late(request_rec *r)
 #endif
 
     /* No-body requests have no input EOS to drive the filter. Complete P2
-     * here; requests that advertise a body remain streaming until
-     * MODSECURITY_IN receives EOS (or Apache drains an unread body). */
+     * here. hook_hold_request_body() completes it for requests with a body. */
     if (!ap_request_has_body(r))
     {
         it = msc_finalize_request_body(msr, r);
@@ -1235,6 +1235,29 @@ static int hook_request_late(request_rec *r)
     }
 
     return DECLINED;
+}
+
+
+/*
+ * Decide Phase 2 before any handler runs, so that a denied request reaches
+ * neither a backend nor a script. The insert_filter hook has already attached
+ * MODSECURITY_IN, which inspects the body while it is read here.
+ */
+static int hook_hold_request_body(request_rec *r)
+{
+    msc_t *msr;
+
+    /* The same requests as in hook_request_late(). */
+    if (r->main != NULL || r->prev != NULL || !ap_request_has_body(r))
+    {
+        return DECLINED;
+    }
+    msr = retrieve_tx_context(r);
+    if (msr == NULL || msr->request_body_processed)
+    {
+        return DECLINED;
+    }
+    return msc_hold_request_body(msr, r);
 }
 
 
@@ -1604,6 +1627,8 @@ static void msc_register_hooks(apr_pool_t *pool)
     ap_hook_insert_filter(hook_insert_filter, NULL, NULL, APR_HOOK_FIRST);
     ap_hook_handler(hook_phase4_redirect_handler, NULL, NULL,
         APR_HOOK_REALLY_FIRST);
+    ap_hook_handler(hook_hold_request_body, NULL, NULL,
+        APR_HOOK_REALLY_FIRST);
 
     /* Logging */
     /* ap_hook_error_log is called for every error log entry that apache writes.
@@ -1617,6 +1642,7 @@ static void msc_register_hooks(apr_pool_t *pool)
     /* request body */
     ap_register_input_filter("MODSECURITY_IN", input_filter,
         NULL, AP_FTYPE_CONTENT_SET);
+    msc_register_request_hold();
 
     /* response body */
     ap_register_output_filter("MODSECURITY_OUT", output_filter,

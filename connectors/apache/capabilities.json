@@ -9,6 +9,7 @@
     "connectors/apache/metadata.c",
     "connectors/apache/src/mod_security3.c",
     "connectors/apache/src/msc_filters.c",
+    "connectors/apache/src/msc_request_hold.c",
     "connectors/apache/src/msc_config.c",
     "connectors/apache/harness/run_apache_smoke.sh",
     "ci/runtime/lifecycle/run-apache-phase4-response-regression.sh"
@@ -32,7 +33,7 @@
     },
     "request_body_buffered": {
       "state": "implemented_not_asserted",
-      "reason": "The Apache input filter borrows each current request bucket and completes request-body processing at EOS; canonical body evidence is pending."
+      "reason": "The module holds the complete request body until Phase 2 is decided, in memory up to 64 KiB and in a temporary file above. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "request_body_streaming": {
       "state": "not_implemented",
@@ -56,7 +57,7 @@
     },
     "phase2": {
       "state": "implemented_not_asserted",
-      "reason": "Phase 2 decides the request body, with a Content-Length and chunked. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
+      "reason": "Phase 2 decides the request body, with a Content-Length and chunked, before a handler or backend sees the request. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "phase3": {
       "state": "implemented_not_asserted",

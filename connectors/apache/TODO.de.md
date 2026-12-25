@@ -13,12 +13,11 @@ ist.
 
 | Nr. | Aufgabe | Priorität |
 | --- | --- | --- |
-| 1 | [Den Anfrage-Body bis zur Phase-2-Entscheidung zurückhalten](#1-den-anfrage-body-bis-zur-phase-2-entscheidung-zurückhalten) | Hoch |
-| 2 | [Nachweislauf für Apache aufzeichnen](#2-nachweislauf-für-apache-aufzeichnen) | Hoch |
-| 3 | [Den Live-Test in das Framework übernehmen](#3-den-live-test-in-das-framework-übernehmen) | Mittel |
-| 4 | [Lasttests durchführen](#4-lasttests-durchführen) | Mittel |
-| 5 | [Fehlschlagende Apache-Testmodule reparieren oder entfernen](#5-fehlschlagende-apache-testmodule-reparieren-oder-entfernen) | Mittel |
-| 6 | [Capability-Flags für Audit-Log und Reload ergänzen](#6-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
+| 1 | [Nachweislauf für Apache aufzeichnen](#1-nachweislauf-für-apache-aufzeichnen) | Hoch |
+| 2 | [Den Live-Test in das Framework übernehmen](#2-den-live-test-in-das-framework-übernehmen) | Mittel |
+| 3 | [Lasttests durchführen](#3-lasttests-durchführen) | Mittel |
+| 4 | [Fehlschlagende Apache-Testmodule reparieren oder entfernen](#4-fehlschlagende-apache-testmodule-reparieren-oder-entfernen) | Mittel |
+| 5 | [Capability-Flags für Audit-Log und Reload ergänzen](#5-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
 ## Erledigt
 
@@ -27,10 +26,11 @@ Alle genannten Prüfungen sind bestanden.
 
 | Bereich | Was geprüft wurde |
 | --- | --- |
-| Phasen 1 bis 4 | 237 Prüfungen in jedem der Modi `safe`, `strict` und `off`: erlauben, mit `403` sperren und umleiten |
+| Phasen 1 bis 4 | 239 Prüfungen in jedem der Modi `safe`, `strict` und `off`: erlauben, mit `403` sperren und umleiten |
 | Protokolle | HTTP/1.1 und HTTP/2, jeweils mit und ohne TLS |
 | Antwortgrößen | Antworten von 0 Byte bis 16 MB; bis 64 KiB sieht der Client immer die Entscheidung, darüber gilt der gewählte Modus |
 | Anfrage-Bodys | `Content-Length` und Chunked, langsame Clients, Bodys über dem Limit, fehlerhafte Chunks und beide Header zugleich |
+| Zurückhalten des Anfrage-Bodys | 126 Prüfungen mit eigenem Backend und eigenem Handler: Eine von Phase 2 gesperrte Anfrage erreicht weder ein Backend noch ein Skript. Ein erlaubter Body kommt unverändert an. Siehe die [README](README.de.md#request-body-zurückhalten). |
 | Kompression durch den Host | 63 Prüfungen. Phase 4 sieht den unkomprimierten Text, auch wenn `mod_deflate` die Antwort komprimiert. |
 | OWASP CRS 4.30.0 | 24 Prüfungen: normale Anfragen gehen durch, Angriffe werden gesperrt |
 | Betrieb | 8 Prüfungen: Audit-Log, Reload unter Last ohne fehlgeschlagene Anfrage, Ablehnung einer fehlerhaften Regeldatei |
@@ -46,35 +46,7 @@ Code und Build:
 
 ## Offene Aufgaben im Einzelnen
 
-### 1. Den Anfrage-Body bis zur Phase-2-Entscheidung zurückhalten
-
-**Warum:** Apache leitet Teile des Bodys weiter, während es ihn noch liest. Das
-Backend kann deshalb den Anfang einer Anfrage bekommen, die Phase 2 später
-sperrt. Die anderen drei Connectoren können das verhindern.
-
-**Stand:** Auf einem eigenen Branch umgesetzt und getestet, aber nicht Teil
-dieser Revision. Ein eigener Pull Request folgt. Die erste Idee beschreibt die
-[Entwurfsnotiz](../../docs/connectors/apache-phase-gate-plan.de.md).
-
-**Schritte:**
-
-- [ ] Den vollständigen Body lesen, bevor der Handler läuft: bis 64 KiB im
-  Speicher, darüber in einer temporären Datei.
-- [ ] Einen Body über `LimitRequestBody` mit `413` beantworten.
-- [ ] Phase 2 genau einmal abschließen und den Body erst nach der Freigabe
-  weitergeben.
-- [ ] Einen Framework-Test mit langsamem Client ergänzen, der prüft, was das
-  Backend bekommen hat.
-- [ ] Die README-Tabelle für Apache von „Nein, geplant“ auf „Ja“ ändern.
-
-**Dateien:** [`src/mod_security3.c`](src/mod_security3.c),
-[`src/msc_filters.c`](src/msc_filters.c), neue Datei für das Zurückhalten
-
-**Erledigt, wenn:** Eine von Phase 2 gesperrte Anfrage erreicht das Backend
-nie, mit `Content-Length` und mit Chunked-Kodierung, über HTTP/1.1 und HTTP/2.
-Ein erlaubter Body kommt unverändert an.
-
-### 2. Nachweislauf für Apache aufzeichnen
+### 1. Nachweislauf für Apache aufzeichnen
 
 **Warum:** Die lokalen Live-Tests sind bestanden, lassen sich aber aus dem
 Repository heraus nicht nachprüfen. Erst ein aufgezeichneter Lauf darf ein Flag
@@ -102,13 +74,14 @@ für die aktuelle Revision **NOT EXECUTED** (nicht ausgeführt). Deshalb steht i
 **Erledigt, wenn:** Beide Befehle enden für dieselbe Revision mit Exit-Code 0,
 und jedes Flag mit `verified` nennt den Lauf.
 
-### 3. Den Live-Test in das Framework übernehmen
+### 2. Den Live-Test in das Framework übernehmen
 
-**Warum:** Die 237 Prüfungen je Modus liefen mit einem lokalen Skript, das
-nicht zum Repository gehört. Eine spätere Änderung kann dieses Verhalten
-brechen, ohne dass ein Test fehlschlägt.
+**Warum:** Die 239 Prüfungen je Modus und die 126 Prüfungen zum Zurückhalten
+des Anfrage-Bodys liefen mit lokalen Skripten, die nicht zum Repository
+gehören. Eine spätere Änderung kann dieses Verhalten brechen, ohne dass ein
+Test fehlschlägt.
 
-**Stand:** Nicht begonnen. Die Bereiche des Skripts stehen unter
+**Stand:** Nicht begonnen. Die Bereiche der Skripte stehen unter
 [Erledigt](#erledigt).
 
 **Schritte:**
@@ -119,6 +92,8 @@ brechen, ohne dass ein Test fehlschlägt.
   kein HTTP/3 hat.
 - [ ] Einen Runner ergänzen, der Apache mit einem Test-Backend in `safe`,
   `strict` und `off` startet.
+- [ ] Das Zurückhalten des Anfrage-Bodys mit einem langsamen Client und einem
+  Backend testen, das aufzeichnet, was es bekommen hat.
 - [ ] Ein Verhalten absichtlich brechen und prüfen, dass der Test dann
   fehlschlägt.
 
@@ -128,7 +103,7 @@ brechen, ohne dass ein Test fehlschlägt.
 **Erledigt, wenn:** Ein Framework-Befehl wiederholt die Prüfungen, und sein
 Ergebnis bleibt als Artefakt erhalten.
 
-### 4. Lasttests durchführen
+### 3. Lasttests durchführen
 
 **Warum:** Es ist nicht bekannt, wie viele parallele Anfragen der Connector
 verarbeitet, wie viel Speicher er dabei braucht und wie viel Zeit die Regeln
@@ -159,7 +134,7 @@ Sicherheit](../../docs/operations-and-security.de.md)
 und Deskriptoren gehen nach der Last auf den Ausgangswert zurück, und die
 Zahlen sind dokumentiert.
 
-### 5. Fehlschlagende Apache-Testmodule reparieren oder entfernen
+### 4. Fehlschlagende Apache-Testmodule reparieren oder entfernen
 
 **Warum:** Viele dieser Module gehören zu einem früheren Abnahmelauf (`i12`).
 Ein fehlschlagender Test, den niemand beachtet, verdeckt echte Fehler.
@@ -188,7 +163,7 @@ Connector-Änderungen so. Die CI führt sie nicht aus.
 **Erledigt, wenn:** Jedes Apache-Modul besteht oder wird mit Begründung
 übersprungen.
 
-### 6. Capability-Flags für Audit-Log und Reload ergänzen
+### 5. Capability-Flags für Audit-Log und Reload ergänzen
 
 **Warum:** Beides funktioniert im Live-Test. `capabilities.json` kann das aber
 nicht ausdrücken, weil es dafür kein Flag gibt.
