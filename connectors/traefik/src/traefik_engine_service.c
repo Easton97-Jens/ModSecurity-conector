@@ -10,7 +10,7 @@
 
 #include "common/runtime/msconnector_runtime.h"
 #include "connectors/profile_registry.h"
-#include "msconnector/stale_socket.h"
+#include "common/runtime/stale_socket.h"
 
 #include <errno.h>
 #include <fcntl.h>

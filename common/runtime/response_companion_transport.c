@@ -9,7 +9,7 @@
 #include "msconnector/limits.h"
 #include "msconnector/memory.h"
 #include "msconnector/response_helpers.h"
-#include "msconnector/stale_socket.h"
+#include "stale_socket.h"
 #include "msconnector/transaction_contract.h"
 
 #include <errno.h>

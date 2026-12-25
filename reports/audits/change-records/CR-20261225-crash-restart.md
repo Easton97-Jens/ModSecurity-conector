@@ -28,7 +28,7 @@ This replaces the earlier rule that a service never removes a path that it did n
 
 ## Changed files
 
-- `common/include/msconnector/stale_socket.h`, `common/runtime/response_companion_transport.c`, `common/tests/common_contract_test.c`
+- `common/runtime/stale_socket.h`, `common/runtime/response_companion_transport.c`, `common/tests/common_contract_test.c`
 - `connectors/traefik/src/traefik_engine_service.c`
 - `connectors/envoy/ext_proc/internal/privatesocket/`, `connectors/envoy/ext_proc/internal/compositetraefik/uds.go`, `connectors/envoy/ext_proc/cmd/msconnector-envoy-response-observer/main.go`
 - `docs/operations-and-security.md` and `docs/operations-and-security.de.md`

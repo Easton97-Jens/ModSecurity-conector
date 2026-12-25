@@ -32,7 +32,7 @@
 #include "msconnector/resource_limits.h"
 #include "msconnector/rule_id.h"
 #include "msconnector/rule_loader.h"
-#include "msconnector/stale_socket.h"
+#include "common/runtime/stale_socket.h"
 
 #define HEADER(name, value) {name, sizeof(name) - 1U, value, sizeof(value) - 1U}
 
@@ -381,16 +381,18 @@ static int listen_at(const char *path) {
 }
 
 static void only_a_leftover_socket_is_removed(void) {
-    char directory[] = "/tmp/msconnector-socket.XXXXXX";
+    char directory[] = "msconnector-socket.XXXXXX";
     char path[64];
     char link_path[64];
+    char file_path[64];
     struct stat status;
-    FILE *file;
+    int file_fd;
     int listener_fd;
 
     assert(mkdtemp(directory) != NULL);
     (void)snprintf(path, sizeof(path), "%s/s", directory);
     (void)snprintf(link_path, sizeof(link_path), "%s/l", directory);
+    (void)snprintf(file_path, sizeof(file_path), "%s/f", directory);
     assert(!msconnector_remove_stale_socket(NULL));
     assert(msconnector_remove_stale_socket(path));
 
@@ -405,13 +407,15 @@ static void only_a_leftover_socket_is_removed(void) {
     assert(msconnector_remove_stale_socket(path));
     assert(lstat(path, &status) != 0 && errno == ENOENT);
 
-    file = fopen(path, "w");
-    assert(file != NULL && fclose(file) == 0);
-    assert(!msconnector_remove_stale_socket(path));
-    assert(unlink(path) == 0 && rmdir(directory) == 0);
+    file_fd = open(file_path, O_CREAT | O_EXCL | O_WRONLY, 0600);
+    assert(file_fd >= 0 && close(file_fd) == 0);
+    assert(!msconnector_remove_stale_socket(file_path));
+    assert(unlink(file_path) == 0 && rmdir(directory) == 0);
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    /* The runner passes a private directory; relative names keep socket paths short. */
+    assert(argc < 2 || chdir(argv[1]) == 0);
     only_a_leftover_socket_is_removed();
     decisions_match_their_status();
     mappers_fail_closed();
