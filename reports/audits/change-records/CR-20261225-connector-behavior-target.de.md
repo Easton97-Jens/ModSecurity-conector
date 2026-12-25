@@ -18,7 +18,7 @@ Die README zeigt, worin sich die Connectoren unterscheiden, aber keine Seite sag
 
 - Eine Seite nennt das erwartete Ergebnis für jede Phase und für `off`, `safe` und `strict`.
 - Die Seite trennt das Ziel vom heutigen Stand.
-- `envoy-ext-authz` ist als eingeschränkte Variante benannt.
+- `envoy-ext-authz` und `traefik-forwardauth` sind als eingeschränkte Varianten benannt.
 - HTTP/3 ist ein Ziel für jeden Host, der es unterstützt.
 - Der Betreiber kann das Phase-4-Log in ein separates Log oder in das allgemeine Log schreiben lassen oder abschalten.
 

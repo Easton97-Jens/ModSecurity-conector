@@ -15,14 +15,14 @@ The target applies to these profiles:
 `apache`, `nginx`, `haproxy-htx`, `envoy-ext-proc`, `traefik-native-uds`,
 `lighttpd-patched`, `lighttpd-stock`
 
-Envoy meets the target with `envoy-ext-proc`. `envoy-ext-authz` is a limited
-variant: its authorization service cannot abort a late response, so it has no
-`strict` mode, cannot enforce a late match in `off`, and does not change the
-status of a response in Phase 4. Use `envoy-ext-proc` where all connectors must
-behave the same.
+Envoy meets the target with `envoy-ext-proc` and Traefik with `traefik-native-uds`.
+`envoy-ext-authz` and `traefik-forwardauth` are limited variants. They block in
+phases 1 to 3, but cannot abort a late response. Therefore they have no `strict`
+mode, cannot enforce a late match in `off`, and do not change the status of a
+response in Phase 4. Use the full variants where all connectors must behave the
+same.
 
-`haproxy-spoe-spop` is being removed. `traefik-forwardauth` has no target yet,
-because its example does not start.
+`haproxy-spoe-spop` is being removed.
 
 ## Rules and responses
 

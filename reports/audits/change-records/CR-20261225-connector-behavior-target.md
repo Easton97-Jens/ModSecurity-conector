@@ -18,7 +18,7 @@ The README shows how the connectors differ, but no page says which behavior is c
 
 - One page names the expected result for every phase and for `off`, `safe`, and `strict`.
 - The page separates the target from the current state.
-- `envoy-ext-authz` is named as a limited variant.
+- `envoy-ext-authz` and `traefik-forwardauth` are named as limited variants.
 - HTTP/3 is a target for every host that supports it.
 - The operator can send the Phase 4 log to a separate log, to the general log, or switch it off.
 

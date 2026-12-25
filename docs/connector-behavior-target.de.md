@@ -15,15 +15,14 @@ Das Ziel gilt für diese Profile:
 `apache`, `nginx`, `haproxy-htx`, `envoy-ext-proc`, `traefik-native-uds`,
 `lighttpd-patched`, `lighttpd-stock`
 
-Envoy erfüllt das Ziel mit `envoy-ext-proc`. `envoy-ext-authz` ist eine
-eingeschränkte Variante: Der Autorisierungsdienst kann eine späte Antwort nicht
-abbrechen. Deshalb hat er keinen Modus `strict`, setzt einen späten Treffer in `off`
-nicht durch und ändert den Status einer Antwort
-in Phase 4 nicht. Wo alle Connectoren sich gleich verhalten müssen,
-`envoy-ext-proc` verwenden.
+Envoy erfüllt das Ziel mit `envoy-ext-proc` und Traefik mit `traefik-native-uds`.
+`envoy-ext-authz` und `traefik-forwardauth` sind eingeschränkte Varianten. Sie
+blockieren in Phase 1 bis 3, können eine späte Antwort aber nicht abbrechen. Deshalb
+haben sie keinen Modus `strict`, setzen einen späten Treffer in `off` nicht durch und
+ändern den Status einer Antwort in Phase 4 nicht. Wo alle Connectoren sich gleich
+verhalten müssen, die vollen Varianten verwenden.
 
-`haproxy-spoe-spop` wird entfernt. Für `traefik-forwardauth` gibt es noch kein
-Ziel, weil das Beispiel nicht startet.
+`haproxy-spoe-spop` wird entfernt.
 
 ## Regeln und Antworten
 
