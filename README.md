@@ -58,7 +58,7 @@ libModSecurity 3.0.18. "Yes" means that the test passed in the modes `safe`,
 | The backend gets the request body only after Phase 2 | No, planned | Yes | Yes, with [two settings](connectors/haproxy/README.md#phase-4-result-by-response-type) | Yes |
 | [HTTP/2](docs/protocol-parity.md) with and without TLS | Yes | Yes | Yes | Yes; TLS needs a build option |
 | [HTTP/3](docs/protocol-parity.md) | The host has none | Yes | Yes, with a build option | The host has none |
-| Response compression by the host (gzip) | Yes | Yes | Yes | Yes |
+| Response compression by the host (gzip) | Yes | Yes | Yes | Yes; backend responses over 64 KiB can stay uncompressed |
 | OWASP CRS 4.30.0 | Yes | Yes | Yes | Yes |
 | Audit log, and reload without a failed request | Yes | Yes | Yes | Yes |
 | The host refuses to start or reload with a broken rules file | Yes | Yes | Yes | Yes |

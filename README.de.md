@@ -59,7 +59,7 @@ libModSecurity 3.0.18 getestet. „Ja“ heißt: Der Test war in den Modi `safe`
 | Das Backend bekommt den Request-Body erst nach Phase 2 | Nein, geplant | Ja | Ja, mit [zwei Einstellungen](connectors/haproxy/README.de.md#phase-4-ergebnis-je-antworttyp) | Ja |
 | [HTTP/2](docs/protocol-parity.de.md) mit und ohne TLS | Ja | Ja | Ja | Ja; TLS braucht eine Build-Option |
 | [HTTP/3](docs/protocol-parity.de.md) | Kann der Server nicht | Ja | Ja, mit einer Build-Option | Kann der Server nicht |
-| Der Server komprimiert Antworten (gzip) | Ja | Ja | Ja | Ja |
+| Der Server komprimiert Antworten (gzip) | Ja | Ja | Ja | Ja; Backend-Antworten über 64 KiB bleiben teils unkomprimiert |
 | OWASP CRS 4.30.0 | Ja | Ja | Ja | Ja |
 | Audit-Log und Neuladen ohne fehlgeschlagene Anfrage | Ja | Ja | Ja | Ja |
 | Der Server lehnt eine fehlerhafte Regeldatei beim Start und beim Neuladen ab | Ja | Ja | Ja | Ja |

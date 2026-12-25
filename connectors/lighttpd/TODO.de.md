@@ -17,7 +17,9 @@ Connectors und libModSecurity 3.0.18:
 - [x] Phase-4-Ergebnis für kleine und große Antworten in `safe`, `strict` und
   `off`
 - [x] HTTP/1.1 und HTTP/2, mit und ohne TLS
-- [x] Antworten, die der Server mit gzip komprimiert
+- [x] Antworten, die der Server mit gzip komprimiert. lighttpd komprimiert nur
+  Antworten, die schon vollständig vorliegen. Backend-Antworten über 64 KiB
+  können den Client deshalb unkomprimiert erreichen.
 - [x] OWASP CRS 4.30.0: normale Anfragen gehen durch, Angriffe werden gesperrt
 - [x] Audit-Log, Neuladen unter Last und Ablehnen einer fehlerhaften Regeldatei
 - [x] Abgebrochene Client-Verbindungen hinterlassen keine offenen Deskriptoren

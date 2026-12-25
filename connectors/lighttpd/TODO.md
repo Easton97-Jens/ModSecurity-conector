@@ -16,7 +16,9 @@ and libModSecurity 3.0.18:
 - [x] Phase 4 result for small and large responses in `safe`, `strict`, and
   `off`
 - [x] HTTP/1.1 and HTTP/2, with and without TLS
-- [x] Responses that the host compresses with gzip
+- [x] Responses that the host compresses with gzip. lighttpd compresses only a
+  response that is already complete, so backend responses over 64 KiB can
+  reach the client uncompressed.
 - [x] OWASP CRS 4.30.0: normal requests pass, attacks are blocked
 - [x] Audit log, reload under traffic, and refusal of a broken rules file
 - [x] Aborted client connections leave no open descriptors behind
