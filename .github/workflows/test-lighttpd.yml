@@ -28,6 +28,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-lighttpd/lighttpd-contract@1108696afd4303826873952ae8d9538e48dd834b
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-lighttpd/lighttpd-contract@a91e1bcb4744e4f5f9f289d21a73c4a3e1c1780a
         with:
-          framework-revision: 1108696afd4303826873952ae8d9538e48dd834b
+          framework-revision: a91e1bcb4744e4f5f9f289d21a73c4a3e1c1780a
