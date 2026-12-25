@@ -14,9 +14,9 @@
     "connectors/nginx/harness/run_nginx_smoke.sh"
   ],
   "host_model_constraints": [
-    "NGINX receives the request body after host preparation, but its response body filter incrementally feeds each current chain buffer to the active P4 phase and forwards the chain without retaining a cross-callback response body.",
+    "NGINX receives the request body after host preparation. Its response body filter incrementally feeds each current chain buffer to the active P4 phase. In safe and strict mode it holds the headers and up to 64 KiB of a main-request response until the P4 decision; a longer response is released at the limit and then forwarded per chain.",
     "The connector JSONL writer is used for request-rule and Phase-3/4 intervention metadata; source wiring alone does not prove canonical event coverage for every phase.",
-    "A Phase-4 decision can be observed after NGINX has sent response headers and is then governed by the late-intervention policy."
+    "A Phase-4 decision for a response longer than 64 KiB is observed after NGINX has sent response headers and is then governed by the late-intervention policy."
   ],
   "capabilities": {
     "connection_metadata": {
@@ -45,7 +45,7 @@
     },
     "response_body_streaming": {
       "state": "implemented_not_asserted",
-      "reason": "The response body filter appends NGINX's memory-authoritative current range or file-only ranges through a reusable bounded scratch buffer to the active P4 phase and forwards the current chain without retaining a connector-owned full response; current native-host evidence is pending."
+      "reason": "The response body filter appends NGINX's memory-authoritative current range or file-only ranges through a reusable bounded scratch buffer to the active P4 phase. In safe and strict mode it holds responses of up to 64 KiB until the decision; longer responses and mode off are forwarded progressively. Current native-host evidence is pending."
     },
     "phase1": {
       "state": "implemented_not_asserted",
@@ -69,7 +69,7 @@
     },
     "phase4_pre_commit_deny": {
       "state": "implemented_not_asserted",
-      "reason": "Safe and Strict evaluate P4 before output for local responses up to 64 KiB with a complete first main-request body chain."
+      "reason": "In safe and strict mode a main-request response of up to 64 KiB is held until the P4 decision, so a match returns the status or redirect of the rule. Canonical host evidence is pending."
     },
     "late_intervention": {
       "state": "implemented_not_asserted",
@@ -77,7 +77,7 @@
     },
     "late_intervention_log_only": {
       "state": "implemented_not_asserted",
-      "reason": "The safe post-commit policy is wired to record a log-only outcome, but no canonical event proves requested deny, actual log_only, late_intervention=true, and an unchanged visible status."
+      "reason": "In safe mode a match in a response longer than 64 KiB is recorded as a log-only outcome, but no canonical event proves requested deny, actual log_only, late_intervention=true, and an unchanged visible status."
     },
     "late_intervention_abort": {
       "state": "implemented_not_asserted",
@@ -161,11 +161,11 @@
     },
     "no_full_response_buffering": {
       "state": "implemented_not_asserted",
-      "reason": "The response filter processes and forwards current chain buffers rather than accumulating a connector-owned full response; file-only ranges use one reusable bounded scratch buffer and synchronized proof is pending."
+      "reason": "The response filter holds at most 64 KiB of a response; file-only ranges use one reusable bounded scratch buffer and synchronized proof is pending."
     },
     "first_byte_before_response_end": {
       "state": "implemented_not_asserted",
-      "reason": "The pass-through filter wiring permits downstream delivery before end of stream, but the synchronized first-byte test has not run."
+      "reason": "Responses longer than 64 KiB and mode off reach the client before end of stream; shorter responses wait for the P4 decision in safe and strict mode. The synchronized first-byte test has not run."
     },
     "http1_content_length": {
       "state": "configured_not_exercised",

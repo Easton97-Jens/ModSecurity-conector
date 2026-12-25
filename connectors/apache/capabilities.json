@@ -14,7 +14,7 @@
     "ci/runtime/lifecycle/run-apache-phase4-response-regression.sh"
   ],
   "host_model_constraints": [
-    "Apache incrementally appends each response-data bucket, preserves pre-EOS FLUSH and metadata, and immediately forwards normalized nonterminal brigades to the next filter. Before commitment, it completes P4 on the current EOS-containing brigade before forwarding its data; after commitment, it splits at EOS and completes P4 on the terminal fragment. No response brigade is retained across filter calls.",
+    "Apache incrementally appends each response-data bucket and preserves metadata buckets. In safe and strict mode the output filter holds the headers and up to 64 KiB of the body until the P4 decision; a longer response is released at the limit and then forwarded per brigade, with P4 completed on the terminal EOS fragment. Mode off forwards each brigade immediately.",
     "ModSecurity owns response MIME inspection through SecResponseBodyMimeType and SecResponseBodyAccess. The connector-owned modsecurity_phase4_content_types_file option has been removed; Apache offers every response through the bounded P4 input path. Complete chunks are passed with checked counters and no connector inspection-size policy.",
     "Normal r->prev and pre-output ErrorDocument redirects fail closed because the connector cannot safely rebind a source transaction to a target URI/ruleset. During terminal output EMITTING, exactly one Apache-core-marked local ErrorDocument hop is allowed with no_local_copy plus matching immediate predecessor status and REDIRECT_STATUS.",
     "The connector JSONL writer also emits request-phase decision metadata; source wiring alone does not prove canonical event coverage for every phase.",
@@ -43,11 +43,11 @@
     },
     "response_body_buffered": {
       "state": "not_implemented",
-      "reason": "The output filter uses the current brigade without retaining a full response across callbacks; an uncommitted EOS-containing brigade is inspected before forwarding."
+      "reason": "The output filter holds at most 64 KiB of a response until the P4 decision and never retains a longer response."
     },
     "response_body_streaming": {
       "state": "implemented_not_asserted",
-      "reason": "Each response-data bucket is appended once. Nonterminal brigades are forwarded immediately; an uncommitted EOS-containing brigade is held until the P4 decision. A real-host progressive-output result is pending."
+      "reason": "Each response-data bucket is appended once. In safe and strict mode the output filter holds responses of up to 64 KiB until the P4 decision; longer responses and mode off are forwarded progressively. Canonical host evidence is pending."
     },
     "phase1": {
       "state": "implemented_not_asserted",
@@ -63,15 +63,15 @@
     },
     "phase4": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter incrementally ingests body buckets and invokes response-body processing exactly once at EOS. Before commitment, it completes processing on the current EOS-containing brigade before forwarding its data; after commitment, it completes processing on the terminal EOS fragment. Canonical real-host evidence is pending."
+      "reason": "The output filter incrementally ingests body buckets and invokes response-body processing exactly once at EOS. In safe and strict mode a response of up to 64 KiB is held until that decision; longer responses are already committed when it is made. Canonical host evidence is pending."
     },
     "phase4_rule_evaluation": {
       "state": "implemented_not_asserted",
       "reason": "The native output-filter path is wired for incremental ingestion and one terminal EOS evaluation, but no current canonical real-host run proves that Phase-4 rule 1100301 was evaluated."
     },
     "phase4_pre_commit_deny": {
-      "state": "not_implemented",
-      "reason": "Because the progressive output filter can pass a pre-EOS prefix before the EOS-only P4 decision, it does not claim a reliable pre-commit P4 deny or redirect."
+      "state": "implemented_not_asserted",
+      "reason": "In safe and strict mode a response of up to 64 KiB is held until the P4 decision, so a match returns the status or redirect of the rule. Longer responses are governed by the late-intervention policy. Canonical host evidence is pending."
     },
     "late_intervention": {
       "state": "implemented_not_asserted",
@@ -79,7 +79,7 @@
     },
     "late_intervention_log_only": {
       "state": "implemented_not_asserted",
-      "reason": "The configured safe late-intervention branch preserves a progressively forwarded prefix and records a log-only result; canonical event evidence is pending."
+      "reason": "In safe mode a match in a response longer than 64 KiB is recorded as a log-only result and the response is delivered; canonical event evidence is pending."
     },
     "late_intervention_abort": {
       "state": "implemented_not_asserted",
@@ -143,7 +143,7 @@
     },
     "phase4_end_of_stream_evaluation": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter invokes response-body processing exactly once at EOS, using the current EOS-containing brigade before commitment or the terminal EOS fragment after commitment. An uncommitted brigade is processed before its data is forwarded; canonical Phase-4 evidence is pending."
+      "reason": "The output filter invokes response-body processing exactly once at EOS, before a held response is released or on the terminal EOS fragment of a response that is already committed. Canonical Phase-4 evidence is pending."
     },
     "content_type_scope": {
       "state": "implemented_not_asserted",
@@ -163,11 +163,11 @@
     },
     "no_full_response_buffering": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter retains no response brigade across filter calls; it completes P4 using the current EOS-containing brigade before commitment or the terminal EOS fragment after commitment."
+      "reason": "The output filter holds at most 64 KiB; a longer response is released at the limit and then forwarded per brigade."
     },
     "first_byte_before_response_end": {
       "state": "implemented_not_asserted",
-      "reason": "The source passes a normalized pre-EOS prefix to the next filter, but no canonical client-visible first-byte-before-EOS run is attached."
+      "reason": "Responses longer than 64 KiB and mode off reach the next filter before EOS; shorter responses wait for the P4 decision in safe and strict mode. No canonical client-visible run is attached."
     },
     "http1_content_length": {
       "state": "configured_not_exercised",
@@ -243,11 +243,11 @@
     },
     "protocol_first_byte_before_response_end": {
       "state": "implemented_not_asserted",
-      "reason": "The source passes a pre-EOS prefix to the next filter, but no protocol-scoped client-visible first-byte result is attached."
+      "reason": "Responses longer than 64 KiB and mode off reach the next filter before EOS, but no protocol-scoped client-visible first-byte result is attached."
     },
     "protocol_no_full_response_buffering": {
       "state": "implemented_not_asserted",
-      "reason": "The source does not retain a full normalized response brigade, but no protocol-scoped runtime result is attached."
+      "reason": "The source holds at most 64 KiB of a response, but no protocol-scoped runtime result is attached."
     },
     "client_abort": {
       "state": "implemented_not_asserted",
