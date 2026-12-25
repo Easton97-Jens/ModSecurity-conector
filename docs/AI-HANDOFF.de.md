@@ -13,6 +13,8 @@ soweit die Server es zulassen. Die Dokumentation sagt, was jeder kann.
 - Gemergt: das gemeinsame Verhalten in Phase 4, HTTP/2 und HTTP/3, dieselbe
   Sicht der Regeln auf eine Anfrage und die Tabellen in der
   [README](../README.de.md) (Parent #607).
+- Gemergt: Apache hält den Request-Body zurück, bis Phase 2 entschieden ist
+  (Parent #613).
 - In dieser Änderung: Der ungenutzte Response-Companion ist entfernt. HAProxy
   prüft alles im eigenen Prozess.
 - Archiv: Der Branch `master_archiv_20261224` in beiden Repositories enthält
@@ -26,7 +28,8 @@ beiden Repositories zu mergen, sobald CI und Sonar grün sind.
 
 - Common: `response_hold.h` enthält die Grenze von 64 KiB und die Medientypen,
   die nie zurückgehalten werden.
-- Apache: `connectors/apache/src/msc_filters.c` hält die Antwort zurück;
+- Apache: `connectors/apache/src/msc_filters.c` hält die Antwort zurück und
+  `msc_request_hold.c` den Request-Body;
   `msc_apache_mapper.c` übergibt den Pfad und die annehmende Adresse.
 - NGINX: `ngx_http_modsecurity_body_filter.c` und
   `ngx_http_modsecurity_header_filter.c`.
@@ -54,8 +57,9 @@ Ergebnisse stehen in
   `codex/rust-migration-20261222` nicht ändern.
 - Von der Eigentümerseite für spätere Pull Requests freigegeben, jeweils mit
   Nachweis, dass nichts die Dateien braucht: `connectors/_template`, die
-  Go-Werkzeugdateien,
-  ungenutzte Common-Quellen und eine kürzere `.gitleaksignore`.
+  Go-Werkzeugdateien, ungenutzte Common-Quellen und eine kürzere
+  `.gitleaksignore`. Seit dem 2026-12-25 auch die veralteten Produktangaben in
+  `.codex/context/`; die Regeln in diesen Dateien bleiben unverändert.
 
 ## Start-, Build- und Testbefehle aus dem Repository
 
@@ -67,9 +71,7 @@ Framework im `PYTHONPATH` und `rtk bypass git diff --check`.
 
 ## Nächste Schritte
 
-1. Den Request-Body bei Apache zurückhalten, bis Phase 2 entschieden ist, siehe
-   [Entwurf](connectors/apache-phase-gate-plan.de.md).
-2. Die freigegebenen Löschungen liefern, zuerst die Verweise im Framework.
-3. Die Zweige für den früheren Connector aus den Framework-Tests entfernen.
-4. Den optionalen HTTP/2-Abnahmelauf für HAProxy im Framework reparieren.
-5. Die kanonischen Nachweisläufe für alle vier Server ausführen.
+1. Die freigegebenen Löschungen liefern, zuerst die Verweise im Framework.
+2. Die Zweige für den früheren Connector aus den Framework-Tests entfernen.
+3. Den optionalen HTTP/2-Abnahmelauf für HAProxy im Framework reparieren.
+4. Die kanonischen Nachweisläufe für alle vier Server ausführen.

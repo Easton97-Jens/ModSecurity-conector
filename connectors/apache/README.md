@@ -185,6 +185,35 @@ APLOG logging, return-code mapping, and APXS/autotools build inputs.
 This Common SDK adoption does not claim production readiness, CRS coverage,
 full-matrix coverage, or new runtime verification behavior.
 
+## Request body hold
+
+The module reads the complete request body before any handler runs. Phase 2 is
+decided at the end of the body. If it allows the request, the handler reads the
+same bytes. If it denies the request, no handler runs, so a backend or a script
+never sees the request. This applies in every mode and needs no setting.
+
+- Up to 64 KiB wait in memory. A larger body goes to a temporary file in the
+  directory that the environment variable `TMPDIR` names, or in `/tmp`. The
+  file is readable only for the user of the server and is removed with the
+  request. If it cannot be written, the client gets a `500`.
+- `SecRequestBodyLimit` with `SecRequestBodyLimitAction Reject` refuses a body
+  that is too large for the engine. Nothing is stored beyond this limit.
+- `LimitRequestBody` limits the size of the body as usual. Apache does not apply
+  it to proxied requests. Because the module stores their body, it refuses a
+  proxied body over 1 GiB with a `413`. A `LimitRequestBody` above 1 GiB raises
+  this limit, `0` removes it, and a smaller value has no effect on proxied
+  requests.
+- If the client does not finish its body in time, the client gets a `408` and
+  the backend sees nothing.
+- A client that sends `Expect: 100-continue` gets the `100` from Apache.
+- An application that must answer while the client is still sending its body,
+  such as bidirectional gRPC, does not work behind this module. Use
+  `modsecurity off` for its location. WebSocket is not affected, because its
+  request has no body.
+
+The code is in `src/msc_request_hold.c`. The filter `MODSECURITY_HOLD` sits
+directly above `MODSECURITY_IN`, which inspects the body.
+
 ## Canonical Phase-4 boundary
 
 Apache's output filter evaluates Phase-4 rules once, at the end of the

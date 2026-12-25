@@ -29,9 +29,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@dfb33f43815ffb22cdd609bf10a7c8d66f62f40a
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@0cfd1963e859ff87f77a71a4abb4535464927abe
         with:
-          framework-revision: dfb33f43815ffb22cdd609bf10a7c8d66f62f40a
+          framework-revision: 0cfd1963e859ff87f77a71a4abb4535464927abe
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -67,9 +67,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@dfb33f43815ffb22cdd609bf10a7c8d66f62f40a
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@0cfd1963e859ff87f77a71a4abb4535464927abe
         with:
-          framework-revision: dfb33f43815ffb22cdd609bf10a7c8d66f62f40a
+          framework-revision: 0cfd1963e859ff87f77a71a4abb4535464927abe
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -93,6 +93,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@dfb33f43815ffb22cdd609bf10a7c8d66f62f40a
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@0cfd1963e859ff87f77a71a4abb4535464927abe
         with:
-          framework-revision: dfb33f43815ffb22cdd609bf10a7c8d66f62f40a
+          framework-revision: 0cfd1963e859ff87f77a71a4abb4535464927abe

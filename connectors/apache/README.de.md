@@ -191,6 +191,37 @@ APLOG-Protokollierung, Rückkehrcode-Zuordnung und APXS/Autotools-Build-Eingaben
 Diese Common SDK-Einführung erhebt keinen Anspruch auf Produktionsbereitschaft, CRS-Abdeckung,
 vollständige Matrixabdeckung oder neues Laufzeitüberprüfungsverhalten.
 
+## Request-Body zurückhalten
+
+Das Modul liest den vollständigen Request-Body, bevor ein Handler läuft. Phase 2
+wird am Ende des Bodys entschieden. Erlaubt sie die Anfrage, liest der Handler
+dieselben Bytes. Sperrt sie die Anfrage, läuft kein Handler; ein Backend oder
+ein Skript sieht die Anfrage also nie. Das gilt in jedem Modus und braucht keine
+Einstellung.
+
+- Bis 64 KiB warten im Speicher. Ein größerer Body geht in eine temporäre Datei
+  in dem Verzeichnis, das die Umgebungsvariable `TMPDIR` nennt, sonst in `/tmp`.
+  Die Datei ist nur für den Benutzer des Servers lesbar und verschwindet mit der
+  Anfrage. Lässt sie sich nicht schreiben, bekommt der Client einen `500`.
+- `SecRequestBodyLimit` mit `SecRequestBodyLimitAction Reject` lehnt einen Body
+  ab, der für die Engine zu groß ist. Über diese Grenze hinaus wird nichts
+  gespeichert.
+- `LimitRequestBody` begrenzt die Größe des Bodys wie gewohnt. Auf
+  Proxy-Anfragen wendet Apache es nicht an. Weil das Modul deren Body speichert,
+  lehnt es einen Proxy-Body über 1 GiB mit `413` ab. Ein `LimitRequestBody` über
+  1 GiB hebt diese Grenze an, `0` entfernt sie, und ein kleinerer Wert wirkt auf
+  Proxy-Anfragen nicht.
+- Beendet der Client seinen Body nicht rechtzeitig, bekommt er einen `408`, und
+  das Backend sieht nichts.
+- Ein Client, der `Expect: 100-continue` sendet, bekommt die `100` von Apache.
+- Eine Anwendung, die antworten muss, während der Client noch sendet, etwa
+  bidirektionales gRPC, funktioniert hinter diesem Modul nicht. Dafür in ihrer
+  Location `modsecurity off` setzen. WebSocket ist nicht betroffen, weil dessen
+  Anfrage keinen Body hat.
+
+Der Code steht in `src/msc_request_hold.c`. Der Filter `MODSECURITY_HOLD` liegt
+direkt über `MODSECURITY_IN`, das den Body prüft.
+
 ## Kanonische Phase-4-Grenze
 
 Der Apache-Ausgabefilter wertet Phase-4-Regeln einmal aus, am Ende der Antwort.
