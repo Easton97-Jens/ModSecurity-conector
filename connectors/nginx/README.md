@@ -31,21 +31,16 @@ Implemented now:
 - Source-derived shared imported cases for raw JSON body matching, simple
   multipart text-field matching, and response-body pass-through.
 
-Not implemented:
+Not claimed:
 
 - No broad NGINX module rewrite beyond the controlled adapter-owned migration.
-- No full NGINX regression suite.
-- No broad runtime promotion is claimed. One selected native no-CRS/no-MRTS H1
-  Phase-4 out-of-scope case passed under the focused task evidence; that result
-  does not establish the canonical lifecycle, a complete matrix, or transport
-  coverage.
-- Full response-body promotion is not claimed. Phase 4 / RESPONSE_BODY remains
-  non-promoted; source-level strict-mode wiring is not canonical runtime
-  evidence.
-- No HTTP/2, HTTP/3, remote-rule, Helgrind, or canonical Memcheck result is
-  claimed by this source/provenance update. The retained direct H1
-  post-suppression Memcheck artifact below is pre-hardening, noncanonical
-  historical evidence, not final proof of the current connector or harness.
+- No full NGINX regression suite, no canonical lifecycle run, and no clean
+  canonical Memcheck or Helgrind run for the current revision.
+- Loading rules from a URL is rejected, see below.
+
+The [README table](../../README.md#what-each-connector-can-do) shows what was
+tested on a running host, including HTTP/2, HTTP/3, and Phase 4. The dated
+sections below describe earlier revisions.
 
 ## Redirect, audit and response-event behavior
 
@@ -659,11 +654,10 @@ modules. A static build joins `HTTP_FILTER_MODULES` instead.
 
 NGINX uses a bounded native response-body filter.  Its presence does not prove
 either a real Phase-4 rule evaluation or a mutable response status at the
-moment of intervention.  In Safe and Strict mode the connector holds the
-headers of a local main-request response with a `Content-Length` of at most
-64 KiB until its first body chain.  If that chain is complete, Phase 4 decides
-before any output, which is what `phase4_pre_commit_deny` describes.  Every
-other response has released its headers by then.  `phase4_pre_commit_deny`,
+moment of intervention.  In every mode the connector holds the headers and the
+body of a main-request response of up to 64 KiB until the response is complete.
+Phase 4 then decides before any output, which is what `phase4_pre_commit_deny`
+describes.  A larger response has released its headers by then.  `phase4_pre_commit_deny`,
 `response_body_buffered`, `phase4`,
 `phase4_rule_evaluation`, `late_intervention`, `late_intervention_log_only`,
 `late_intervention_abort`, and `late_intervention_status_metadata` remain
@@ -710,8 +704,8 @@ integration evidence; it is not the independent protected-host attestation.
 A rule match must be reported independently from a visible 403.  Canonical
 events preserve the original host status, requested WAF status, visible client
 status, requested action, actual action, header/commit timing, and connection
-abort result.  Outside the small local-response path described above, this
-NGINX body filter does not claim a pre-commit deny. A
+abort result.  For a response that was already released, this NGINX body
+filter does not claim a pre-commit deny. A
 post-commit safe result is `log_only` with an unchanged visible status; a
 strict result is `abort_connection` with an already-visible status and a
 confirmed aborted connection.  Neither is a disguised successful 403 case.
@@ -729,21 +723,23 @@ budget; engine policy and accounting/file-read safety checks continue to apply.
 
 ## Phase-4 result by response type
 
-A rule such as `phase:4,deny,status:403` can only change the status while no
-part of the response has been forwarded. The connectors differ in how long
-they can wait, so the same rule can have a different visible result on each
-host. Compare the same section in the [Apache](../apache/README.md#phase-4-result-by-response-type),
-[HAProxy](../haproxy/README.md#phase-4-result-by-response-type) and
-[lighttpd](../lighttpd/README.md#phase-4-result-by-response-type) README.
+A response of up to 64 KiB waits until Phase 4 is decided. The client then
+receives the status or the redirect of the rule, in every mode. A larger
+response is forwarded while it is inspected; a late match gets the result of
+the selected mode. All four connectors follow this rule. The table, the
+exceptions, and the error statuses are in
+[What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
 
-| Response | `off` | `safe` | `strict` |
-| --- | --- | --- | --- |
-| Local response with a `Content-Length` of at most 64 KiB, for example a small static file | The connection is closed without a response | `403` | `403` |
-| Larger local response, and every `proxy_pass` response | The connection is closed | Complete response with its original status; the match is logged | The connection is closed |
+On NGINX:
 
-When the connection is closed, the client may have received nothing, a part of
-the response or, for a backend response, already the complete body. Bytes that
-were already sent cannot be recalled in any mode.
+- Only the main response is held. Its bytes are copied, at most 64 KiB per
+  response, so the backend buffers stay free.
+- `strict` and `off` also withhold the last bytes of a larger backend response
+  with a `Content-Length`.
+- A backend can turn the wait off with `X-Accel-Buffering: no`, the
+  configuration with `modsecurity_phase4_streaming_only on`.
+- HTTP/2 needs `--with-http_v2_module`. HTTP/3 needs `--with-http_v3_module`
+  and a TLS library with QUIC support.
 
 ## Phase-4 mode and response-body limit ownership
 

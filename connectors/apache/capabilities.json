@@ -14,11 +14,12 @@
     "ci/runtime/lifecycle/run-apache-phase4-response-regression.sh"
   ],
   "host_model_constraints": [
-    "Apache incrementally appends each response-data bucket, preserves pre-EOS FLUSH and metadata, and immediately forwards normalized nonterminal brigades to the next filter. Before commitment, it completes P4 on the current EOS-containing brigade before forwarding its data; after commitment, it splits at EOS and completes P4 on the terminal fragment. No response brigade is retained across filter calls.",
+    "Apache passes a response through the output filters in brigades. The connector holds up to 64 KiB until Phase 4 is decided and forwards a larger response while it is inspected.",
     "ModSecurity owns response MIME inspection through SecResponseBodyMimeType and SecResponseBodyAccess. The connector-owned modsecurity_phase4_content_types_file option has been removed; Apache offers every response through the bounded P4 input path. Complete chunks are passed with checked counters and no connector inspection-size policy.",
     "Normal r->prev and pre-output ErrorDocument redirects fail closed because the connector cannot safely rebind a source transaction to a target URI/ruleset. During terminal output EMITTING, exactly one Apache-core-marked local ErrorDocument hop is allowed with no_local_copy plus matching immediate predecessor status and REDIRECT_STATUS.",
     "The connector JSONL writer also emits request-phase decision metadata; source wiring alone does not prove canonical event coverage for every phase.",
-    "Phase-4 rule evaluation remains EOS-only. After a pre-EOS prefix reaches the next filter, Safe records log_only and Strict uses abort_connection rather than attempting to rewrite bytes that may already be visible."
+    "Apache has no HTTP/3.",
+    "Results of local live tests are not canonical run evidence."
   ],
   "capabilities": {
     "connection_metadata": {
@@ -43,47 +44,47 @@
     },
     "response_body_buffered": {
       "state": "not_implemented",
-      "reason": "The output filter uses the current brigade without retaining a full response across callbacks; an uncommitted EOS-containing brigade is inspected before forwarding."
+      "reason": "The output filter holds at most 64 KiB and never collects a larger response, so it offers no buffer for the full response."
     },
     "response_body_streaming": {
       "state": "implemented_not_asserted",
-      "reason": "Each response-data bucket is appended once. Nonterminal brigades are forwarded immediately; an uncommitted EOS-containing brigade is held until the P4 decision. A real-host progressive-output result is pending."
+      "reason": "Each response-data bucket is appended once. A response is held up to 64 KiB; a larger one is forwarded while it is inspected (progressive pre-EOS output). A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "phase1": {
       "state": "implemented_not_asserted",
-      "reason": "The early request hook processes URI and request headers before request handling; the canonical Phase-1 baseline has not been run here."
+      "reason": "Phase 1 decides the request line and headers before the request reaches the backend. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "phase2": {
       "state": "implemented_not_asserted",
-      "reason": "The late request hook and input filter complete request-body processing; canonical Phase-2 evidence is pending."
+      "reason": "Phase 2 decides the request body, with a Content-Length and chunked. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "phase3": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter invokes response-header processing before body processing; canonical Phase-3 evidence is pending."
+      "reason": "Phase 3 decides the status and headers of the response before they are sent. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "phase4": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter incrementally ingests body buckets and invokes response-body processing exactly once at EOS. Before commitment, it completes processing on the current EOS-containing brigade before forwarding its data; after commitment, it completes processing on the terminal EOS fragment. Canonical real-host evidence is pending."
+      "reason": "The output filter appends each body bucket and finishes Phase 4 exactly once at the end of the response. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "phase4_rule_evaluation": {
       "state": "implemented_not_asserted",
-      "reason": "The native output-filter path is wired for incremental ingestion and one terminal EOS evaluation, but no current canonical real-host run proves that Phase-4 rule 1100301 was evaluated."
+      "reason": "A Phase-4 rule on the response body is evaluated once at the end of the response. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "phase4_pre_commit_deny": {
-      "state": "not_implemented",
-      "reason": "Because the progressive output filter can pass a pre-EOS prefix before the EOS-only P4 decision, it does not claim a reliable pre-commit P4 deny or redirect."
+      "state": "implemented_not_asserted",
+      "reason": "A response of up to 64 KiB is held until Phase 4 is decided, so the status or redirect of the rule replaces it before commitment. Streaming media types are exempt. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "late_intervention": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter resolves disruptive EOS decisions through the shared post-commit policy once a prefix may have reached the next filter; behavioral evidence is pending."
+      "reason": "After a part of the response was forwarded, safe logs the match, and strict and off cut off the response. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "late_intervention_log_only": {
       "state": "implemented_not_asserted",
-      "reason": "The configured safe late-intervention branch preserves a progressively forwarded prefix and records a log-only result; canonical event evidence is pending."
+      "reason": "In safe mode a match after commitment is logged and the complete response is delivered. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "late_intervention_abort": {
       "state": "implemented_not_asserted",
-      "reason": "Strict has distinct terminal transport handling: H1 closes its connection; H2 signals the affected mod_http2 stream and seals its secondary conn_rec. Native request flags do not imply physical multiplexed-session closure; matching independent host evidence remains required."
+      "reason": "In strict and off mode a match after commitment cuts off the response: HTTP/1 closes the connection and HTTP/2 resets the stream. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "late_intervention_status_metadata": {
       "state": "implemented_not_asserted",
@@ -91,11 +92,11 @@
     },
     "deny": {
       "state": "implemented_not_asserted",
-      "reason": "Disruptive ModSecurity statuses are returned through the Apache hook/filter path; canonical deny evidence is pending."
+      "reason": "A deny rule answers with its status in all four phases before commitment. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "redirect": {
       "state": "implemented_not_asserted",
-      "reason": "The intervention mapper sets Apache Location output and returns supported redirect statuses; canonical redirect evidence is pending."
+      "reason": "A redirect rule answers with its status and the Location header in all four phases before commitment. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "drop": {
       "state": "not_implemented",
@@ -103,11 +104,11 @@
     },
     "abort_connection": {
       "state": "implemented_not_asserted",
-      "reason": "Strict Phase-4 policy has an explicit post-commit connection-abort path; transport-level canonical evidence is pending."
+      "reason": "A match after commitment in strict or off mode cuts off the response: HTTP/1 closes the connection and HTTP/2 resets the stream. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "log_only": {
       "state": "implemented_not_asserted",
-      "reason": "Non-disruptive rules remain allowed and Phase-4 policy can record log-only outcomes; canonical evidence is pending."
+      "reason": "A rule that does not block leaves the request and the response unchanged. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "transaction_id": {
       "state": "implemented_not_asserted",
@@ -115,7 +116,7 @@
     },
     "event_jsonl": {
       "state": "implemented_not_asserted",
-      "reason": "A bounded common JSONL event serializer is used for Phase-4 interventions, but request-phase event coverage must still be exercised."
+      "reason": "Decisions are written to a bounded JSONL file with metadata only, without body contents. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "config_inline_rules": {
       "state": "implemented_not_asserted",
@@ -123,7 +124,7 @@
     },
     "config_rules_file": {
       "state": "implemented_not_asserted",
-      "reason": "The modsecurity_rules_file directive loads local rules files; canonical positive and negative config evidence is pending."
+      "reason": "The connector loads its rules from a local file. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "config_remote_rules": {
       "state": "not_implemented",
@@ -139,11 +140,11 @@
     },
     "response_body_incremental_ingest": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter appends each data bucket incrementally and passes the normalized pre-EOS prefix to the next filter; runtime evidence is pending."
+      "reason": "The output filter appends each data bucket once, before it is forwarded. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "phase4_end_of_stream_evaluation": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter invokes response-body processing exactly once at EOS, using the current EOS-containing brigade before commitment or the terminal EOS fragment after commitment. An uncommitted brigade is processed before its data is forwarded; canonical Phase-4 evidence is pending."
+      "reason": "The output filter finishes Phase 4 exactly once at the end of the response, before a held response is released. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "content_type_scope": {
       "state": "implemented_not_asserted",
@@ -163,35 +164,35 @@
     },
     "no_full_response_buffering": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter retains no response brigade across filter calls; it completes P4 using the current EOS-containing brigade before commitment or the terminal EOS fragment after commitment."
+      "reason": "The connector holds at most 64 KiB until Phase 4 is decided and forwards a larger response while it is inspected. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "first_byte_before_response_end": {
       "state": "implemented_not_asserted",
-      "reason": "The source passes a normalized pre-EOS prefix to the next filter, but no canonical client-visible first-byte-before-EOS run is attached."
+      "reason": "A response larger than 64 KiB and an event stream reach the client before the backend has ended them. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "http1_content_length": {
-      "state": "configured_not_exercised",
-      "reason": "Apache can serve HTTP/1.1 responses through the progressive Phase-4 source path; the focused H1 run has not yet produced canonical run-scoped evidence."
+      "state": "implemented_not_asserted",
+      "reason": "Responses with a Content-Length arrive unchanged or with the status of the rule. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "http1_chunked": {
-      "state": "configured_not_exercised",
-      "reason": "Apache filter wiring can receive chunked output, but no canonical transport result is attached."
+      "state": "implemented_not_asserted",
+      "reason": "Chunked requests and responses arrive unchanged or with the status of the rule. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "keep_alive": {
-      "state": "configured_not_exercised",
-      "reason": "No canonical sequential-request keep-alive run is attached."
+      "state": "implemented_not_asserted",
+      "reason": "Several requests on one connection keep separate decisions. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "parallel_requests": {
-      "state": "not_implemented",
-      "reason": "The full-lifecycle parallel-request evidence path is not implemented."
+      "state": "implemented_not_asserted",
+      "reason": "Allowed and blocked requests with 32 parallel clients keep separate decisions. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "http2": {
-      "state": "configured_not_exercised",
-      "reason": "No Apache HTTP/2 full-lifecycle result is attached; ci/runtime/lifecycle/run-apache-phase4-response-regression.sh is the task-local H1/H2 evidence placeholder, not a pass claim."
+      "state": "implemented_not_asserted",
+      "reason": "Phases 1 to 4 decide HTTP/2 requests over TLS and h2c. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "http2_downstream": {
       "state": "implemented_not_asserted",
-      "reason": "The separate native Apache H2 adapter selects pinned mod_http2 with TLS and verifies actual protocol/stream identity; qualification requires its matching host run."
+      "reason": "Phases 1 to 4 decide HTTP/2 requests of the client. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "http2_upstream": {
       "state": "not_implemented",
@@ -199,19 +200,19 @@
     },
     "http2_tls_alpn": {
       "state": "implemented_not_asserted",
-      "reason": "The separate native H2 adapter verifies TLS1.3 and ALPN h2 with the configured CA; configuration alone is not runtime evidence."
+      "reason": "HTTP/2 over TLS is negotiated with ALPN. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "http2_cleartext_h2c": {
-      "state": "not_implemented",
-      "reason": "The pinned Apache harness has no h2c prior-knowledge listener."
+      "state": "implemented_not_asserted",
+      "reason": "HTTP/2 without TLS works with prior knowledge. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "http2_multiplexing": {
       "state": "implemented_not_asserted",
-      "reason": "The separate H2 adapter checks target, held simultaneous peer and follow-up on one physical H2 session with distinct native transactions."
+      "reason": "Allowed, blocked, and cut-off streams on one connection keep separate decisions. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "http2_stream_reset": {
       "state": "implemented_not_asserted",
-      "reason": "The H2-only terminal branch passes a native error/FLUSH brigade to mod_http2 before marking the secondary conn_rec aborted. Actual target RST_STREAM and surviving peer must be established independently; this does not close the physical session."
+      "reason": "A match after commitment resets only its own stream; the other streams of the connection complete. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "http3_downstream": {
       "state": "not_implemented",
@@ -238,8 +239,8 @@
       "reason": "No Apache H3 stream-reset API has been audited or wired."
     },
     "protocol_transaction_isolation": {
-      "state": "not_implemented",
-      "reason": "Protocol-specific multiplexed transaction-isolation evidence is not implemented."
+      "state": "implemented_not_asserted",
+      "reason": "Each HTTP/2 stream has its own transaction. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "protocol_first_byte_before_response_end": {
       "state": "implemented_not_asserted",
@@ -251,11 +252,11 @@
     },
     "client_abort": {
       "state": "implemented_not_asserted",
-      "reason": "The separate H2 adapter sends a target-stream cancel and requires native request-pool cleanup before peer release."
+      "reason": "When the client disconnects during a request body, a held response, or a large response, the transaction ends and its descriptors are released. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "upstream_abort": {
       "state": "implemented_not_asserted",
-      "reason": "The separate H2 adapter controls an incomplete upstream response and requires actual target reset, healthy peer/follow-up and native cleanup."
+      "reason": "When the backend ends a held response too early, the client receives 502. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "response_body_decompression": {
       "state": "not_implemented",

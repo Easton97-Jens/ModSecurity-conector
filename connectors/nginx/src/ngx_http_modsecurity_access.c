@@ -515,6 +515,18 @@ ngx_http_modsecurity_process_request_uri(ngx_http_request_t *r,
         return NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
 
+    if (uri[0] == '?') {
+        /* "http://host?query" has an empty path, which stands for "/". */
+        char *target = ngx_pnalloc(r->pool, r->unparsed_uri.len + 2U);
+
+        if (target == NULL) {
+            return NGX_HTTP_INTERNAL_SERVER_ERROR;
+        }
+        target[0] = '/';
+        ngx_memcpy(target + 1, uri, r->unparsed_uri.len + 1U);
+        uri = target;
+    }
+
     old_pool = ngx_http_modsecurity_pcre_malloc_init(r->pool);
     ctx->native_event_phase = MSCONNECTOR_PHASE_REQUEST_HEADERS;
     ctx->native_event_phase_active = 1;

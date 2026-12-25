@@ -323,6 +323,13 @@ static int native_process_response_headers(
     msconnector_error *error) {
     msconnector_native_transaction *native = native_transaction;
     const msconnector_runtime *runtime = userdata;
+    char protocol[16];
+    const int protocol_size = snprintf(protocol, sizeof(protocol), "HTTP/%s",
+        http_version_without_prefix(response->http_version));
+    if (protocol_size < 0 || (size_t)protocol_size >= sizeof(protocol)) {
+        return runtime_error(error, MSCONNECTOR_ERROR_PROTOCOL,
+            "response protocol is too long", "response");
+    }
     for (size_t index = 0U; index < response->header_count; ++index) {
         const msconnector_header *header = &response->headers[index];
         if (msc_add_n_response_header(native->transaction,
@@ -333,7 +340,7 @@ static int native_process_response_headers(
         }
     }
     if (msc_process_response_headers(native->transaction, response->status,
-            http_version_without_prefix(response->http_version)) != 1) {
+            protocol) != 1) {
         return runtime_error(error, MSCONNECTOR_ERROR_MODSECURITY_FAILURE,
             "response header processing failed", "libmodsecurity");
     }

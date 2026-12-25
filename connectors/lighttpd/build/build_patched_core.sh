@@ -18,6 +18,8 @@ CC_BIN=${CC:-cc}
 MAKE_BIN=${MAKE:-make}
 NM_BIN=${NM:-nm}
 MAKE_JOBS=${LIGHTTPD_MAKE_JOBS:-2}
+# 1 also builds mod_openssl, which HTTPS and HTTP/2 over TLS (ALPN) need.
+WITH_OPENSSL=${LIGHTTPD_PATCHED_OPENSSL:-0}
 
 blocked() {
     reason=$1
@@ -125,8 +127,8 @@ verify_core() {
     [ -f "$CORE_BUILD_DIR/config.h" ] || blocked "patched generated config.h is missing: $CORE_BUILD_DIR/config.h"
     hook_abi=$(hook_abi_from_header "$PATCHED_SOURCE_DIR/src/plugin.h") || \
         blocked "patched plugin ABI marker is missing or ambiguous in $PATCHED_SOURCE_DIR/src/plugin.h"
-    [ "$hook_abi" = 2 ] || \
-        blocked "patched core requires response-abort hook ABI v2, found v$hook_abi"
+    [ "$hook_abi" = 3 ] || \
+        blocked "patched core requires response-inspection hook ABI v3, found v$hook_abi"
     grep -Fq 'LIGHTTPD_MSCONNECTOR_PLUGIN_ABI_VERSION' "$PATCHED_SOURCE_DIR/src/plugin.h" || \
         blocked "patched plugin ABI formula is missing from $PATCHED_SOURCE_DIR/src/plugin.h"
     "$CORE_BIN" -v 2>&1 | grep -Fq "lighttpd/$LIGHTTPD_VERSION" || \
@@ -141,6 +143,10 @@ verify_core() {
 case "$MAKE_JOBS" in
     [1-9]|[1-9][0-9]*) ;;
     *) blocked "LIGHTTPD_MAKE_JOBS must be a positive integer" ;;
+esac
+case "$WITH_OPENSSL" in
+    0|1) ;;
+    *) blocked "LIGHTTPD_PATCHED_OPENSSL must be 0 or 1" ;;
 esac
 command -v "$CC_BIN" >/dev/null 2>&1 || blocked "missing C compiler: $CC_BIN"
 command -v "$MAKE_BIN" >/dev/null 2>&1 || blocked "missing make command: $MAKE_BIN"
@@ -191,8 +197,12 @@ if [ -f "$CORE_MANIFEST" ]; then
         blocked "existing patched core manifest has an unexpected lighttpd version"
     [ "$(manifest_value patch_sha256)" = "$PATCH_SHA256" ] || \
         blocked "existing patched core was built with a different patch; clean $PATCHED_ROOT first"
-    [ "$(manifest_value plugin_hook_abi)" = 2 ] || \
-        blocked "existing patched core manifest does not prove response-abort hook ABI v2"
+    [ "$(manifest_value plugin_hook_abi)" = 3 ] || \
+        blocked "existing patched core manifest does not prove response-inspection hook ABI v3"
+    # A core manifest without this key comes from a build without OpenSSL.
+    existing_openssl=$(manifest_value openssl)
+    [ "${existing_openssl:-0}" = "$WITH_OPENSSL" ] || \
+        blocked "existing patched core was built with LIGHTTPD_PATCHED_OPENSSL=${existing_openssl:-0}; clean $PATCHED_ROOT first"
     verify_core
     [ "$(manifest_value binary_sha256)" = "$(sha256_file "$CORE_BIN")" ] || \
         blocked "staged patched binary does not match its build manifest"
@@ -207,20 +217,19 @@ fi
 
 ensure_configure
 mkdir -p "$CORE_BUILD_DIR"
+set -- --prefix="$STAGE_ROOT" \
+    --bindir="$STAGE_ROOT/bin" \
+    --sbindir="$STAGE_ROOT/bin" \
+    --libdir="$STAGE_ROOT/lib"
+[ "$WITH_OPENSSL" = 0 ] || set -- "$@" --with-openssl
 if [ -n "${LIGHTTPD_PATCHED_CFLAGS:-}" ]; then
     (cd "$CORE_BUILD_DIR" && \
         CC="$CC_BIN" CFLAGS="$LIGHTTPD_PATCHED_CFLAGS" "$PATCHED_SOURCE_DIR/configure" \
-            --prefix="$STAGE_ROOT" \
-            --bindir="$STAGE_ROOT/bin" \
-            --sbindir="$STAGE_ROOT/bin" \
-            --libdir="$STAGE_ROOT/lib") >"$CORE_BUILD_DIR/configure.log" 2>&1
+            "$@") >"$CORE_BUILD_DIR/configure.log" 2>&1
 else
     (cd "$CORE_BUILD_DIR" && \
         CC="$CC_BIN" "$PATCHED_SOURCE_DIR/configure" \
-            --prefix="$STAGE_ROOT" \
-            --bindir="$STAGE_ROOT/bin" \
-            --sbindir="$STAGE_ROOT/bin" \
-            --libdir="$STAGE_ROOT/lib") >"$CORE_BUILD_DIR/configure.log" 2>&1
+            "$@") >"$CORE_BUILD_DIR/configure.log" 2>&1
 fi
 "$MAKE_BIN" -C "$CORE_BUILD_DIR" -j "$MAKE_JOBS" >"$CORE_BUILD_DIR/make.log" 2>&1
 "$MAKE_BIN" -C "$CORE_BUILD_DIR" install >"$CORE_BUILD_DIR/install.log" 2>&1
@@ -235,9 +244,10 @@ MANIFEST_TMP=$CORE_MANIFEST.tmp.$$
     printf 'stage_root=%s\n' "$STAGE_ROOT"
     printf 'binary=%s\n' "$CORE_BIN"
     printf 'binary_sha256=%s\n' "$(sha256_file "$CORE_BIN")"
-    printf 'plugin_hook_abi=2\n'
-    printf 'response_hook_contract=http1_entity_body_before_transfer_encoding\n'
-    printf 'strict_post_commit_action=abort_connection\n'
+    printf 'plugin_hook_abi=3\n'
+    printf 'openssl=%s\n' "$WITH_OPENSSL"
+    printf 'response_hook_contract=entity_body_before_protocol_framing\n'
+    printf 'strict_post_commit_action=http1_abort_connection_http2_stream_reset\n'
     printf 'response_content_encoding_scope=identity_only_until_evidenced\n'
 } > "$MANIFEST_TMP"
 mv "$MANIFEST_TMP" "$CORE_MANIFEST"

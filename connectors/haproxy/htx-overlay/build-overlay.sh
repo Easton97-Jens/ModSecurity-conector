@@ -17,6 +17,8 @@ MODSECURITY_INCLUDE_DIR=${MODSECURITY_INCLUDE_DIR:?set MODSECURITY_INCLUDE_DIR}
 MODSECURITY_LIB_DIR=${MODSECURITY_LIB_DIR:?set MODSECURITY_LIB_DIR}
 HAPROXY_MODSECURITY_BINDING_CPPFLAGS=${HAPROXY_MODSECURITY_BINDING_CPPFLAGS:-}
 MAKE_JOBS=${MAKE_JOBS:-2}
+# HTTP/3 needs the QUIC API of OpenSSL 3.5 or newer, so it is opt-in.
+HAPROXY_HTX_QUIC=${HAPROXY_HTX_QUIC:-0}
 CONTRACT_FILE="$SCRIPT_DIR/version-contract.json"
 CONTRACT_PARSER="$SCRIPT_DIR/version_contract.py"
 PATCH_CONTEXT_CHECKER="$SCRIPT_DIR/verify-makefile-patch-context.py"
@@ -83,6 +85,11 @@ require_file "$SCRIPT_DIR/$MAKEFILE_PATCH" "HAProxy Makefile overlay"
 require_file "$PATCH_CONTEXT_CHECKER" "HAProxy Makefile patch context checker"
 command -v sha256sum >/dev/null 2>&1 || die "sha256sum is required for overlay build provenance"
 
+case "$HAPROXY_HTX_QUIC" in
+    0|1) ;;
+    *) die "HAPROXY_HTX_QUIC must be 0 or 1: $HAPROXY_HTX_QUIC" ;;
+esac
+
 version=$(tr -d '[:space:]' < "$SOURCE_DIR/VERSION")
 [ "$version" = "$HAPROXY_VERSION" ] || die "expected HAProxy $HAPROXY_VERSION, found '$version'"
 
@@ -142,6 +149,7 @@ done
 
 make -C "$WORKTREE" TARGET=linux-glibc -j "$MAKE_JOBS" \
 	USE_OPENSSL=1 \
+	USE_QUIC="$HAPROXY_HTX_QUIC" \
     CFLAGS="-I$WORKTREE/src/connectors -I$MODSECURITY_INCLUDE_DIR $HAPROXY_MODSECURITY_BINDING_CPPFLAGS" \
     ADDLIB="$modsecurity_library -Wl,-rpath,$MODSECURITY_LIB_DIR -lstdc++" \
     haproxy
@@ -149,6 +157,7 @@ make -C "$WORKTREE" TARGET=linux-glibc -j "$MAKE_JOBS" \
 [ -x "$WORKTREE/haproxy" ] || die "HAProxy build did not produce $WORKTREE/haproxy"
 {
     printf 'haproxy_version=%s\n' "$version"
+    printf 'quic=%s\n' "$HAPROXY_HTX_QUIC"
     printf 'source_dir=%s\n' "$SOURCE_DIR"
     printf 'source_makefile_sha256=%s\n' "$(sha256_of "$SOURCE_DIR/Makefile")"
     printf 'overlay_filter_sha256=%s\n' "$(sha256_of "$SCRIPT_DIR/haproxy_modsecurity_htx_filter.c")"

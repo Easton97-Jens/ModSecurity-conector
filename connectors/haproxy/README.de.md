@@ -24,23 +24,30 @@ stehen in [ORIGIN](ORIGIN.de.md) und
 
 ## Phase-4-Ergebnis je Antworttyp
 
-Eine Regel wie `phase:4,deny,status:403` kann den Status nur ändern, solange
-noch kein Teil der Antwort weitergegeben wurde. Die Connectoren können
-unterschiedlich lange warten. Dieselbe Regel kann deshalb je Host ein anderes
-sichtbares Ergebnis haben. Vergleiche denselben Abschnitt in der README für
-[Apache](../apache/README.de.md#phase-4-ergebnis-je-antworttyp),
-[NGINX](../nginx/README.de.md#phase-4-ergebnis-je-antworttyp) und
-[lighttpd](../lighttpd/README.de.md#phase-4-ergebnis-je-antworttyp).
+Eine Antwort bis 64 KiB wartet, bis Phase 4 entschieden ist. Der Client erhält
+dann in jedem Modus den Status oder die Weiterleitung der Regel. Eine größere
+Antwort wird weitergeleitet, während sie geprüft wird; für einen späten Treffer
+gilt der gewählte Modus. Alle vier Connectoren folgen dieser Regel. Tabelle,
+Ausnahmen und Fehlerstatus stehen in
+[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
 
-Der HTX-Filter gibt Antwortdaten weiter, während er sie prüft. Ein
-Phase-4-Treffer erzeugt hier deshalb nie ein `403`, auch nicht bei einer
-kleinen Antwort.
+Bei HAProxy gilt:
 
-| `phase4-mode` | Ergebnis eines Phase-4-Treffers |
-| --- | --- |
-| `off` und `safe` | Vollständige Antwort mit ursprünglichem Status; der Treffer wird protokolliert |
-| `strict` | Die Verbindung wird geschlossen; der Client erhält keine oder eine unvollständige Antwort |
-
-Verwende `strict`, wenn ein Treffer die Antwort stoppen muss. Verwende
-Phase 3, wenn sich die Entscheidung aus den Response-Headern ableiten lässt;
-Phase 3 kann noch mit `403` antworten.
+- `tune.bufsize` auf mindestens `81920` setzen. Die zurückgehaltene Antwort
+  wartet samt ihren Headern in diesem Puffer. Bei einem kleineren Wert warnt
+  HAProxy beim Start und gibt jede Antwort frei, die nicht hineinpasst.
+- Damit das Backend eine Anfrage erst nach der Entscheidung von Phase 2
+  erhält, `option http-buffer-request` im Proxy und `request-body-mode
+  buffered` am Filter setzen. Die Beispielkonfigurationen tun das. Ein Body,
+  der nicht in den Puffer passt, erhält dann `413`. Ohne diese Einstellungen
+  wird der Body weitergeleitet, während er geprüft wird. Ein P2-Treffer kann
+  dann kommen, nachdem das Backend die Anfrage erhalten hat.
+- `filter modsecurity-htx` im Frontend und vor `filter compression`
+  deklarieren. Die Filter laufen in dieser Reihenfolge, und hinter dem
+  Kompressionsfilter sähen die Regeln nur komprimierte Bytes. HAProxy startet
+  nicht, wenn die Reihenfolge innerhalb eines Proxys falsch ist.
+- `haproxy -c` lädt auch die Regeldatei und nennt Datei und Zeile eines
+  Fehlers.
+- HTTP/2 braucht keine weitere Build-Option. Für HTTP/3 das Overlay mit
+  `HAPROXY_HTX_QUIC=1` bauen; das braucht die QUIC-API von OpenSSL 3.5 oder
+  neuer.

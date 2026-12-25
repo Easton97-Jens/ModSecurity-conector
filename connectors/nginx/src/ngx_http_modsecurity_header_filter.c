@@ -35,6 +35,7 @@
 #include "ngx_http_modsecurity_mapper.h"
 #include "msconnector/event.h"
 #include "msconnector/event_jsonl.h"
+#include "ngx_http_modsecurity_phase4_error.h"
 
 static ngx_http_output_header_filter_pt ngx_http_next_header_filter;
 #if (NGX_HTTP_MODSECURITY_EARLY_HINTS)
@@ -927,23 +928,46 @@ ngx_http_modsecurity_cache_hit(const ngx_http_request_t *r)
 #endif
 }
 
-/* A small local body may arrive complete in the first output chain. Decide
- * before sending headers only in that case; streaming release is immediate
- * on the first nonterminal body call. */
+/* Responses that are delivered piece by piece by intent are never held: the
+ * protocol, the media type or the backend (X-Accel-Buffering: no) says so. */
+static ngx_uint_t
+ngx_http_modsecurity_response_streams(const ngx_http_request_t *r)
+{
+    const ngx_http_upstream_t *u = r->upstream;
+
+    if (u != NULL &&
+        (u->upgrade || (u->conf->buffering && !u->buffering))) {
+        return 1;
+    }
+#ifdef NGX_HTTP_CONNECT
+    if (r->method == NGX_HTTP_CONNECT) {
+        return 1;
+    }
+#endif
+    return msconnector_response_hold_exempt_type(
+        (const char *)r->headers_out.content_type.data,
+        r->headers_out.content_type.len);
+}
+
+/* Keep the headers back while the body may still be small enough to be
+ * inspected completely before anything reaches the client. */
 static ngx_int_t
 ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx)
 {
     const ngx_http_modsecurity_conf_t *mcf = ctx->lifetime.conf;
 
-    if (!ctx->response_body_encoded && r == r->main && r->upstream == NULL &&
+    if (!ctx->response_body_encoded && r == r->main &&
         r->method != NGX_HTTP_HEAD && !r->header_only &&
         !r->header_sent && !r->error_page &&
-        r->headers_out.status == NGX_HTTP_OK &&
-        r->headers_out.content_length_n > 0 &&
-        r->headers_out.content_length_n <= 65536 && mcf != NULL &&
+        r->headers_out.status >= NGX_HTTP_OK &&
+        r->headers_out.status != NGX_HTTP_NO_CONTENT &&
+        r->headers_out.status != NGX_HTTP_NOT_MODIFIED &&
+        r->headers_out.content_length_n != 0 &&
+        r->headers_out.content_length_n <=
+            (off_t)MSCONNECTOR_RESPONSE_HOLD_LIMIT && mcf != NULL &&
         !mcf->phase4_streaming_only &&
-        mcf->phase4_mode != MSCONNECTOR_PHASE4_MODE_OFF) {
+        !ngx_http_modsecurity_response_streams(r)) {
         ctx->response_headers_pending = 1;
         return NGX_OK;
     }
@@ -961,12 +985,30 @@ ngx_http_modsecurity_release_response_headers(ngx_http_request_t *r,
     return ngx_http_modsecurity_forward_headers(r, ctx);
 }
 
+/* Replace the prepared response with a redirect to the Location that the
+ * connector has installed. The body filter drains the old response. */
+ngx_int_t
+ngx_http_modsecurity_send_redirect(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_int_t status)
+{
+    ctx->response_replaced = 1;
+    r->headers_out.status = (ngx_uint_t)status;
+    ngx_str_null(&r->headers_out.status_line);
+    ngx_http_clear_content_length(r);
+    r->headers_out.content_length_n = 0;
+    r->header_only = 1;
+    return ngx_http_next_header_filter(r);
+}
+
 static ngx_int_t
 ngx_http_modsecurity_finalize_response_block(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx, ngx_int_t status)
 {
-    ngx_int_t rc = ngx_http_filter_finalize_request(r,
-        &ngx_http_modsecurity_module, status);
+    ngx_int_t rc;
+
+    ngx_http_modsecurity_keep_replacement_page(r);
+    rc = ngx_http_filter_finalize_request(r, &ngx_http_modsecurity_module,
+        status);
     if (rc == NGX_AGAIN) {
         /* The error page is queued but another module's context may have
          * been cleared by finalization. Stop unsafe content handlers. */
@@ -1028,12 +1070,7 @@ ngx_http_modsecurity_handle_response_header_intervention(ngx_http_request_t *r,
          * response replacement.  A status-only intervention may retain an
          * upstream Location and must use finalization, which cleans that
          * pending response's headers. */
-        ctx->response_replaced = 1;
-        r->headers_out.status = ret;
-        ngx_str_null(&r->headers_out.status_line);
-        r->headers_out.content_length_n = 0;
-        r->header_only = 1;
-        return ngx_http_next_header_filter(r);
+        return ngx_http_modsecurity_send_redirect(r, ctx, ret);
     }
     return ngx_http_modsecurity_finalize_response_block(r, ctx, ret);
 }
@@ -1190,15 +1227,15 @@ ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
 
     /* The WAF-visible response version must match the negotiated request
      * protocol, including the native HTTP/3 mapping where available. */
-    http_response_ver = "HTTP 1.1";
+    http_response_ver = "HTTP/1.1";
 #if (NGX_HTTP_V2)
     if (r->stream) {
-        http_response_ver = "HTTP 2.0";
+        http_response_ver = "HTTP/2.0";
     }
 #endif
 #if defined(nginx_version) && nginx_version >= 1025000
     if (r->http_version == NGX_HTTP_VERSION_30) {
-        http_response_ver = "HTTP 3.0";
+        http_response_ver = "HTTP/3.0";
     }
 #endif
 

@@ -19,7 +19,7 @@ Dies ist die vollständige aktuelle `key=value`-Parseroberfläche von `common/ru
 | [`max_header_value_size`](#max-header-value-size) | Common Runtime | positive dezimale Byteanzahl | nein | 8192 | Common-Runtime-key=value-Datei | Begrenzt die Größe jedes Headerwerts. |
 | [`max_total_header_bytes`](#max-total-header-bytes) | Common Runtime | positive dezimale Byteanzahl | nein | 65536 | Common-Runtime-key=value-Datei | Begrenzt die gesamte Header-Byteanzahl. |
 | [`phase4_event_log`](#phase4-event-log) | Common Runtime | Pfad-Alias | nein | none | Common-Runtime-key=value-Datei | Alias für event_path. |
-| [`phase4_mode`](#phase4-mode) | Common Runtime | Aufzählung | nein | off | Common-Runtime-key=value-Datei | Speichert die späte P4-Policy. Common allein besitzt keine Host-Abbruchprimitive. |
+| [`phase4_mode`](#phase4-mode) | Common Runtime | Aufzählung | nein | off | Common-Runtime-key=value-Datei | Speichert die P4-Policy für eine Response über 64 KiB. Das native lighttpd-Plugin hält eine kleinere Response zurück, bis P4 entschieden hat; der Modus ändert ihr Ergebnis daher nicht. Common allein besitzt keine Host-Abbruchoperation. |
 | [`request_body_mode`](#request-body-mode) | Common Runtime | Aufzählung | nein | buffered | Common-Runtime-key=value-Datei | Wählt den Common-Modus zur Request-Body-Verarbeitung; ein bestimmter Host unterstützt möglicherweise nur eine Teilmenge. |
 | [`response_body_mode`](#response-body-mode) | Common Runtime | Aufzählung | nein | none | Common-Runtime-key=value-Datei | Wählt den Common-Modus zur Response-Body-Verarbeitung; ein bestimmter Host unterstützt möglicherweise nur eine Teilmenge. |
 | [`response_companion_pending_limit`](#response-companion-pending-limit) | Common Runtime | positive dezimale Anzahl | nein | 64 | Common-Runtime-key=value-Datei | Begrenzt nicht abgeholte Response-Companion-Übergaben der gemeinsamen C-HTTP-Autorisierungsdienste. |
@@ -645,7 +645,7 @@ Limits begrenzen den Ressourcenverbrauch. Alias für event_path.
 
 ### Kurzbeschreibung
 
-Speichert die späte P4-Policy. Common allein besitzt keine Host-Abbruchprimitive.
+Speichert die P4-Policy für eine Response über 64 KiB. Das native lighttpd-Plugin hält eine kleinere Response zurück, bis P4 entschieden hat; der Modus ändert ihr Ergebnis daher nicht. Common allein besitzt keine Host-Abbruchoperation.
 
 ### Syntax
 
@@ -679,7 +679,7 @@ Zusammenführung: Wenn ein Host msconnector_config verwendet, überschreiben Ska
 
 P1–P4-Relevanz: Siehe Runtime-Wirkung; Body-Modi betreffen P2 und P4, Header-Limits P1 und P3.
 
-Speichert die späte P4-Policy. Common allein besitzt keine Host-Abbruchprimitive.
+Speichert die P4-Policy für eine Response über 64 KiB. Das native lighttpd-Plugin hält eine kleinere Response zurück, bis P4 entschieden hat; der Modus ändert ihr Ergebnis daher nicht. Common allein besitzt keine Host-Abbruchoperation.
 
 ### Validierung und Fehler
 
@@ -693,7 +693,7 @@ Quellenbasiertes Beispiel: [examples/lighttpd/patched/safe/msconnector-runtime.c
 
 ### Sicherheit und Betrieb
 
-Limits begrenzen den Ressourcenverbrauch. Speichert die späte P4-Policy. Common allein besitzt keine Host-Abbruchprimitive.
+Limits begrenzen den Ressourcenverbrauch. Dieser Wert speichert die P4-Policy für eine Response über 64 KiB; er ändert das Ergebnis einer kleineren Response nicht. Common allein besitzt keine Host-Abbruchoperation.
 
 <a id="request-body-mode"></a>
 ## `request_body_mode`

@@ -12,6 +12,7 @@
 #endif
 
 #include "msc_filters.h"
+#include "msc_apache_mapper.h"
 #include "msc_config.h"
 #include "msc_utils.h"
 #include "http_protocol.h"
@@ -20,6 +21,7 @@
 #include "msconnector/late_intervention.h"
 #include "msconnector/limits.h"
 #include "msconnector/options.h"
+#include "msconnector/response_hold.h"
 #include "msconnector/rule_id.h"
 #include "msconnector/body_policy.h"
 #include "msconnector/native_result.h"
@@ -807,7 +809,7 @@ static msconnector_error_code apache_log_intervention_event(msc_t *msr, request_
         /* Keep the protocol error event within the URI serialization bound. */
         event.flags.truncated = 1;
     } else {
-        event.request.uri = r->unparsed_uri;
+        event.request.uri = msc_apache_request_target(r);
     }
     event.body.content_type = apache_intervention_content_type(r, input->phase);
     event.body.bytes_seen = apache_intervention_body_bytes_seen(msr,
@@ -990,7 +992,7 @@ msconnector_error_code apache_log_rule_match_event(msc_t *msr, request_rec *r,
     event.decision.reason = "non_disruptive_rule_match";
     event.http.transport_result = "not_observable";
     event.request.method = r->method;
-    event.request.uri = r->unparsed_uri;
+    event.request.uri = msc_apache_request_target(r);
     event.body.content_type = phase == MSCONNECTOR_PHASE_REQUEST_HEADERS ||
         phase == MSCONNECTOR_PHASE_REQUEST_BODY
         ? apache_request_content_type(r) : apache_response_content_type(r);
@@ -2008,12 +2010,12 @@ static const char *apache_response_protocol(const request_rec *r)
     if (strcmp(connection_protocol, "h2") == 0 ||
         strcmp(connection_protocol, "h2c") == 0)
     {
-        return "HTTP 2.0";
+        return "HTTP/2.0";
     }
     if (strncmp(connection_protocol, "h3", 2) == 0 &&
         (connection_protocol[2] == '\0' || connection_protocol[2] == '-'))
     {
-        return "HTTP 3.0";
+        return "HTTP/3.0";
     }
     if (strcmp(connection_protocol, AP_PROTOCOL_HTTP1) != 0)
     {
@@ -2022,9 +2024,9 @@ static const char *apache_response_protocol(const request_rec *r)
     switch (r->proto_num)
     {
         case HTTP_VERSION(1, 0):
-            return "HTTP 1.0";
+            return "HTTP/1.0";
         case HTTP_VERSION(1, 1):
-            return "HTTP 1.1";
+            return "HTTP/1.1";
         default:
             return NULL;
     }
@@ -2422,11 +2424,31 @@ static apr_status_t apache_phase4_handle_intervention(msc_t *msr,
     return apache_send_precommit_terminal_error(msr, f, NULL, intervention);
 }
 
+/* Finish P4 once and apply its decision. Success means that the brigade may
+ * still be forwarded. */
+static apr_status_t apache_phase4_decide(msc_t *msr, const msc_conf_t *conf,
+    ap_filter_t *f, apr_bucket_brigade *bb_in)
+{
+    int intervention = N_INTERVENTION_STATUS;
+    apr_status_t rc;
+
+    if (msr->response_body_processed)
+    {
+        return APR_SUCCESS;
+    }
+    rc = apache_phase4_finish_response_body(msr, f, bb_in, &intervention);
+    if (rc != APR_SUCCESS || intervention == N_INTERVENTION_STATUS)
+    {
+        return rc;
+    }
+    return apache_phase4_handle_intervention(msr, conf, f, bb_in,
+        intervention);
+}
+
 static apr_status_t apache_output_filter_finish_response(msc_t *msr,
     const msc_conf_t *conf, ap_filter_t *f, apr_bucket_brigade *bb_in,
     apr_bucket_brigade *terminal_brigade)
 {
-    int intervention = N_INTERVENTION_STATUS;
     apr_status_t rc;
 
     if (terminal_brigade != NULL)
@@ -2443,26 +2465,119 @@ static apr_status_t apache_output_filter_finish_response(msc_t *msr,
         }
     }
 
-    if (!msr->response_body_processed)
+    rc = apache_phase4_decide(msr, conf, f, bb_in);
+    if (rc != APR_SUCCESS)
     {
-        rc = apache_phase4_finish_response_body(msr, f, bb_in,
-            &intervention);
-        if (rc != APR_SUCCESS)
+        return rc;
+    }
+    return apache_phase4_release_response_brigade(msr, f, terminal_brigade,
+        1);
+}
+
+/* The Content-Length of the response, or -1 without a valid one. */
+static apr_off_t apache_response_announced_length(const request_rec *r)
+{
+    const char *value = apr_table_get(r->headers_out, "Content-Length");
+    char *end = NULL;
+    apr_off_t length = 0;
+
+    if (value == NULL ||
+        apr_strtoff(&length, value, &end, 10) != APR_SUCCESS ||
+        end == value || *end != '\0' || length < 0)
+    {
+        return -1;
+    }
+    return length;
+}
+
+/* Whether the part of the response seen so far still has to wait for its
+ * Phase-4 decision. Afterwards nothing can change the status any more. */
+static int apache_phase4_holds_response(const msc_t *msr,
+    const request_rec *r)
+{
+    const char *type = apache_response_content_type(r);
+
+    if (apache_phase4_response_committed(msr, r) ||
+        msr->response_body_bytes_seen > MSCONNECTOR_RESPONSE_HOLD_LIMIT ||
+        ap_is_HTTP_INFO(r->status) || r->method_number == M_CONNECT ||
+        msconnector_response_hold_exempt_type(type,
+            type != NULL ? strlen(type) : 0U))
+    {
+        return 0;
+    }
+    return apache_response_announced_length(r) <=
+        (apr_off_t)MSCONNECTOR_RESPONSE_HOLD_LIMIT;
+}
+
+/* mod_proxy passes the last byte of a backend response of known length before
+ * EOS. Decide P4 with that byte, so that Strict can still withhold it. */
+static int apache_phase4_backend_body_complete(const msc_t *msr,
+    const request_rec *r)
+{
+    const apr_off_t announced = apache_response_announced_length(r);
+
+    return r->proxyreq != PROXYREQ_NONE && announced > 0 &&
+        !msr->response_body_processed &&
+        msr->response_body_bytes_seen == (uint64_t)announced;
+}
+
+/* Move the brigade behind the bytes that are already held. The engine has
+ * read every data bucket, so the bytes are in memory; copying them joins the
+ * many small buckets of a slow producer. FLUSH has no meaning while nothing
+ * may be sent, and the end of the response flushes anyway. */
+static apr_status_t apache_phase4_hold_brigade(msc_t *msr, request_rec *r,
+    apr_bucket_brigade *bb_in)
+{
+    if (msr->response_brigade == NULL)
+    {
+        msr->response_brigade = apr_brigade_create(r->pool,
+            r->connection->bucket_alloc);
+    }
+    while (!APR_BRIGADE_EMPTY(bb_in))
+    {
+        apr_bucket *bucket = APR_BRIGADE_FIRST(bb_in);
+        const char *data = NULL;
+        apr_size_t length = 0;
+        apr_status_t rc;
+
+        if (APR_BUCKET_IS_METADATA(bucket) && !APR_BUCKET_IS_FLUSH(bucket))
         {
-            return rc;
+            rc = apr_bucket_setaside(bucket, r->pool);
+            if (rc != APR_SUCCESS && rc != APR_ENOTIMPL)
+            {
+                return rc;
+            }
+            APR_BUCKET_REMOVE(bucket);
+            APR_BRIGADE_INSERT_TAIL(msr->response_brigade, bucket);
+            continue;
         }
-        if (intervention != N_INTERVENTION_STATUS)
+        if (!APR_BUCKET_IS_METADATA(bucket))
         {
-            rc = apache_phase4_handle_intervention(msr, conf, f, bb_in,
-                intervention);
+            rc = apr_bucket_read(bucket, &data, &length, APR_BLOCK_READ);
+            if (rc == APR_SUCCESS && length > 0)
+            {
+                rc = apr_brigade_write(msr->response_brigade, NULL, NULL,
+                    data, length);
+            }
             if (rc != APR_SUCCESS)
             {
                 return rc;
             }
         }
+        apr_bucket_delete(bucket);
     }
-    return apache_phase4_release_response_brigade(msr, f, terminal_brigade,
-        1);
+    return APR_SUCCESS;
+}
+
+/* Put the held bytes in front of the brigade that ends the waiting. */
+static void apache_phase4_take_held_brigade(msc_t *msr,
+    apr_bucket_brigade *bb_in)
+{
+    if (msr->response_brigade != NULL)
+    {
+        APR_BRIGADE_PREPEND(bb_in, msr->response_brigade);
+        msc_discard_response_brigade(msr);
+    }
 }
 
 apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)
@@ -2472,7 +2587,6 @@ apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)
     const msc_conf_t *conf = NULL;
     apr_status_t rc;
     apr_bucket *eos_bucket = NULL;
-    apr_bucket_brigade *terminal_brigade = NULL;
     int terminal_handled;
 
     /* Do we have the context? */
@@ -2534,10 +2648,10 @@ apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)
 
     /* Response body. The C API does not expose libModSecurity's effective
      * SecResponseBodyMimeType selection, so every response remains in the
-     * bounded Common inspection path. Forward nonterminal brigades at once.
-     * If the current brigade already contains EOS and no response has been
-     * committed, decide P4 before forwarding any of its data. No body data
-     * is retained across output-filter calls. */
+     * bounded Common inspection path. A response of up to
+     * MSCONNECTOR_RESPONSE_HOLD_LIMIT bytes is held until EOS, so that P4 is
+     * decided before any of its data is forwarded. A larger one is released
+     * and its later brigades are forwarded at once. */
     rc = apache_output_filter_prepare_response_brigade(msr, conf, f, &bb_in,
         &eos_bucket);
     if (rc != APR_SUCCESS)
@@ -2551,30 +2665,27 @@ apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)
          * response boundary before the terminal P4 decision. */
         return APR_SUCCESS;
     }
+    if (eos_bucket == NULL && apache_phase4_holds_response(msr, r))
+    {
+        rc = apache_phase4_hold_brigade(msr, r, bb_in);
+        return rc == APR_SUCCESS ? APR_SUCCESS
+            : apache_phase4_fail_closed(msr, f, bb_in,
+                "response could not be held for the Phase 4 decision");
+    }
+    apache_phase4_take_held_brigade(msr, bb_in);
     if (eos_bucket == NULL)
     {
+        if (apache_phase4_backend_body_complete(msr, r))
+        {
+            rc = apache_phase4_decide(msr, conf, f, bb_in);
+            if (rc != APR_SUCCESS)
+            {
+                return rc;
+            }
+        }
         return apache_phase4_release_response_brigade(msr, f, bb_in, 0);
     }
-    if (!apache_phase4_response_committed(msr, r))
-    {
-        return apache_output_filter_finish_response(msr, conf, f,
-            bb_in, bb_in);
-    }
-    terminal_brigade = apr_brigade_split_ex(bb_in, eos_bucket, NULL);
-    if (terminal_brigade == NULL)
-    {
-        return apache_phase4_fail_closed(msr, f, bb_in,
-            "failed to split response brigade at EOS");
-    }
-    if (APR_BRIGADE_FIRST(bb_in) != APR_BRIGADE_SENTINEL(bb_in))
-    {
-        rc = apache_phase4_release_response_brigade(msr, f, bb_in, 0);
-        if (rc != APR_SUCCESS)
-        {
-            apr_brigade_cleanup(terminal_brigade);
-            return rc;
-        }
-    }
-    return apache_output_filter_finish_response(msr, conf, f,
-        terminal_brigade, terminal_brigade);
+    /* The data that arrives together with EOS waits for the decision as well:
+     * Strict can only withhold what has not been forwarded yet. */
+    return apache_output_filter_finish_response(msr, conf, f, bb_in, bb_in);
 }

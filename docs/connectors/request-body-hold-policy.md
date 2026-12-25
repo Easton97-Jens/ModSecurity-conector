@@ -29,11 +29,15 @@ required end state and the acceptance evidence that promotes a route to it.
 
 | Route | Hold mechanism | Current default | Gap to this policy |
 | --- | --- | --- | --- |
-| NGINX native | Access phase reads the complete body before upstream dispatch | Already holds | None for HTTP/1.1; HTTP/2 streaming is not implemented and stays outside the claim |
-| lighttpd Stock sidecar | Sidecar spools the body privately, replays after a P2 allow | Already holds | Documented RST-delivery gap remains open |
-| lighttpd patched | Host retains the request queue until native P2 completes | Already holds | None stated beyond existing evidence limits |
-| HAProxy HTX | <code>option http-buffer-request</code> plus <code>request-body-mode buffered</code> | Selected by the blocking example bundles (`safe`, `strict`, `all`); streaming remains for `off`/DetectionOnly and the SPOP route | Backend-receipt and chunked-body acceptance evidence to follow |
-| Apache native | Pre-forward verdict gate | Design only, not executed | Gate implementation and host acceptance required; until then Apache does not satisfy this policy |
+| NGINX native | Access phase reads the complete body before upstream dispatch | Already holds, also for HTTP/2 and HTTP/3 | None |
+| lighttpd patched | Host retains the request queue until native P2 completes | Already holds | None |
+| HAProxy HTX | <code>option http-buffer-request</code> plus <code>request-body-mode buffered</code> | Selected by the blocking example configurations (`safe`, `strict`, `all`); without these settings the body is streamed | None with these settings. A body that does not fit into `tune.bufsize` gets `413` |
+| Apache native | Pre-forward verdict gate | Design only, not implemented | Gate implementation and host acceptance required; until then Apache does not satisfy this policy |
+
+The local tests of 2026-12-25 observed the backend directly: with NGINX,
+lighttpd, and HAProxy in the setting above, a denied request did not reach it,
+neither with a `Content-Length` nor with chunks. With Apache, a denied request
+with a chunked body reached it.
 
 ## Acceptance evidence per route
 
@@ -55,7 +59,7 @@ the following. Component or source evidence does not substitute.
 
 - Each connector flips its blocking-profile default and adds its acceptance
   evidence in its own change, with the pinned Framework cases involved
-  Framework-first. NGINX and lighttpd need only the receipt probe evidence.
+  Framework-first. Only Apache is left.
 - After a route satisfies the policy, its guide, capability manifest, and
   the [body-inspection review matrix](../body-inspection-review-matrix.md)
   reference this document instead of describing the streaming boundary as

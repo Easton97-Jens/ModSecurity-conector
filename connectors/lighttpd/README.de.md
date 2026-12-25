@@ -23,29 +23,26 @@ Das Modul ist repository-eigen. Die Hostherkunft steht in
 
 ## Phase-4-Ergebnis je Antworttyp
 
-Eine Regel wie `phase:4,deny,status:403` kann den Status nur ändern, solange
-noch kein Teil der Antwort weitergegeben wurde. Die Connectoren können
-unterschiedlich lange warten. Dieselbe Regel kann deshalb je Host ein anderes
-sichtbares Ergebnis haben. Vergleiche denselben Abschnitt in der README für
-[Apache](../apache/README.de.md#phase-4-ergebnis-je-antworttyp),
-[NGINX](../nginx/README.de.md#phase-4-ergebnis-je-antworttyp) und
-[HAProxy](../haproxy/README.de.md#phase-4-ergebnis-je-antworttyp).
+Eine Antwort bis 64 KiB wartet, bis Phase 4 entschieden ist. Der Client erhält
+dann in jedem Modus den Status oder die Weiterleitung der Regel. Eine größere
+Antwort wird weitergeleitet, während sie geprüft wird; für einen späten Treffer
+gilt der gewählte Modus. Alle vier Connectoren folgen dieser Regel. Tabelle,
+Ausnahmen und Fehlerstatus stehen in
+[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
 
-Die Tabelle gilt für HTTP/1.1-Antworten eines Backends über `mod_proxy`. Das
-Ergebnis hängt von `server.stream-response-body` ab.
+Bei lighttpd gilt:
 
-| `server.stream-response-body` | `off` und `safe` | `strict` |
-| --- | --- | --- |
-| `0` (lighttpd-Standard) | `403` | `403` |
-| `1`, Antwortende vor dem Senden der Header erreicht | `403` | `403` |
-| `1`, Header bereits gesendet | Vollständige Antwort mit ursprünglichem Status; der Treffer wird protokolliert | Die Verbindung wird geschlossen, die Antwort ist unvollständig |
-
-Mit `1` kann eine kleine Antwort in beide unteren Zeilen fallen. Setze `0`,
-wenn ein Phase-4-Treffer ein `403` erzeugen muss.
+- Das Warten gilt bei jedem Wert von `server.stream-response-body`. Bei `0`,
+  der Voreinstellung von lighttpd, sammelt der Host die ganze Antwort. Dann
+  erhält auch eine größere Antwort den Status der Regel.
+- Bei `2` puffert das Modul eine geprüfte Antwort wie bei `1`, außer das
+  Backend verlangt schrittweise Auslieferung.
+- lighttpd bietet HTTP/1.1 und mit `mod_h2` auch HTTP/2. HTTP/3 gibt es dort
+  nicht.
 
 ## Redirect-Regeln
 
-Eine Regel mit `redirect:` leitet unter lighttpd nicht um. Das Modul antwortet
-mit `403` und sendet keinen `Location`-Header; die Anfrage bleibt blockiert.
-Siehe den Eintrag `redirect` in der
-[Capability-Deklaration](capabilities.json).
+Eine Regel mit `redirect:` antwortet in allen vier Phasen mit dem Status der
+Weiterleitung und dem `Location`-Header, solange noch kein Teil der Antwort
+weitergeleitet wurde. Ein Ziel mit einem Zeilenumbruch wird abgelehnt; der
+Client erhält dann `400` ohne `Location`-Header.

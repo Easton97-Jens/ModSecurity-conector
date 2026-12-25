@@ -13,6 +13,8 @@ CORE_BIN=$STAGE_ROOT/bin/lighttpd
 MODULE_DIR=$STAGE_ROOT/modules
 MODULE_PATH=$MODULE_DIR/mod_msconnector.so
 PROXY_MODULE_PATH=$MODULE_DIR/mod_proxy.so
+H2_MODULE_PATH=$MODULE_DIR/mod_h2.so
+OPENSSL_MODULE_PATH=$MODULE_DIR/mod_openssl.so
 CONNECTOR_BUILD_DIR=$PATCHED_ROOT/connector-build
 CORE_MANIFEST=$PATCHED_ROOT/patched-core-build-info.txt
 HOST_MANIFEST=$PATCHED_ROOT/patched-host-build-info.txt
@@ -50,7 +52,7 @@ hook_abi_from_header() {
 [ -f "$PATCHED_SOURCE_DIR/src/plugin.h" ] || blocked "patched plugin headers are missing"
 HOOK_ABI=$(hook_abi_from_header "$PATCHED_SOURCE_DIR/src/plugin.h") || \
     blocked "patched plugin ABI marker is missing or ambiguous"
-[ "$HOOK_ABI" = 2 ] || blocked "patched host requires response-abort hook ABI v2, found v$HOOK_ABI"
+[ "$HOOK_ABI" = 3 ] || blocked "patched host requires response-inspection hook ABI v3, found v$HOOK_ABI"
 grep -Fq 'LIGHTTPD_MSCONNECTOR_PLUGIN_ABI_VERSION' "$PATCHED_SOURCE_DIR/src/plugin.h" || \
     blocked "patched plugin ABI formula is missing"
 [ -n "$(sed -n 's/^patch_sha256=//p' "$CORE_MANIFEST" | sed -n '1p')" ] || \
@@ -62,7 +64,7 @@ grep -Fq 'LIGHTTPD_MSCONNECTOR_PLUGIN_ABI_VERSION' "$PATCHED_SOURCE_DIR/src/plug
 command -v "$NM_BIN" >/dev/null 2>&1 || blocked "missing nm command: $NM_BIN"
 command -v sha256sum >/dev/null 2>&1 || blocked "missing sha256sum command"
 
-for symbol in plugins_call_handle_request_body plugins_call_handle_response_body plugins_call_handle_response_abort http_chunk_msconnector_abort_response; do
+for symbol in plugins_call_handle_request_body plugins_call_handle_response_body plugins_call_handle_response_abort http_chunk_msconnector_abort_response http_response_msconnector_inspect; do
     "$NM_BIN" -D "$CORE_BIN" | grep -Eq "[[:space:]][Tt][[:space:]]$symbol$" || \
         blocked "patched core does not export required hook symbol: $symbol"
 done
@@ -81,21 +83,33 @@ sh "$SCRIPT_DIR/build_module.sh"
 "$NM_BIN" -D "$MODULE_PATH" | grep -Eq '[[:space:]][Tt][[:space:]]mod_msconnector_plugin_init$' || \
     blocked "staged patched module does not export mod_msconnector_plugin_init"
 
-# The full-lifecycle entity-body proof uses lighttpd's native HTTP/1.1 reverse
-# proxy.  Keep that module next to mod_msconnector so the explicit -m runtime
-# directory loads only the staged patched-host modules, never a system copy.
-PROXY_MODULE_SOURCE=
-for candidate in "$STAGE_ROOT/lib/mod_proxy.so" "$STAGE_ROOT/lib/lighttpd/mod_proxy.so"; do
-    if [ -f "$candidate" ]; then
-        PROXY_MODULE_SOURCE=$candidate
-        break
-    fi
-done
-[ -n "$PROXY_MODULE_SOURCE" ] || blocked "staged patched lighttpd mod_proxy module is missing"
-cp "$PROXY_MODULE_SOURCE" "$PROXY_MODULE_PATH"
-[ -f "$PROXY_MODULE_PATH" ] || blocked "staged proxy module copy is missing: $PROXY_MODULE_PATH"
-"$NM_BIN" -D "$PROXY_MODULE_PATH" | grep -Eq '[[:space:]][Tt][[:space:]]mod_proxy_plugin_init$' || \
-    blocked "staged proxy module does not export mod_proxy_plugin_init"
+# The native reverse proxy and HTTP/2 are separate lighttpd modules.  Keep them
+# next to mod_msconnector so the explicit -m runtime directory loads only the
+# staged patched-host modules, never a system copy.  Lighttpd turns HTTP/2 off
+# without an error when mod_h2 is missing there.
+stage_core_module() {
+    module_name=$1
+    module_target=$2
+    module_source=
+    for candidate in "$STAGE_ROOT/lib/$module_name.so" "$STAGE_ROOT/lib/lighttpd/$module_name.so"; do
+        if [ -f "$candidate" ]; then
+            module_source=$candidate
+            break
+        fi
+    done
+    [ -n "$module_source" ] || blocked "staged patched lighttpd $module_name module is missing"
+    cp "$module_source" "$module_target"
+    [ -f "$module_target" ] || blocked "staged module copy is missing: $module_target"
+    "$NM_BIN" -D "$module_target" | grep -Eq "[[:space:]][Tt][[:space:]]${module_name}_plugin_init$" || \
+        blocked "staged module does not export ${module_name}_plugin_init"
+}
+stage_core_module mod_proxy "$PROXY_MODULE_PATH"
+stage_core_module mod_h2 "$H2_MODULE_PATH"
+# Only a core built with LIGHTTPD_PATCHED_OPENSSL=1 has mod_openssl.
+CORE_OPENSSL=$(sed -n 's/^openssl=//p' "$CORE_MANIFEST" | sed -n '1p')
+if [ "${CORE_OPENSSL:-0}" = 1 ]; then
+    stage_core_module mod_openssl "$OPENSSL_MODULE_PATH"
+fi
 
 HOST_MANIFEST_TMP=$HOST_MANIFEST.tmp.$$
 {
@@ -107,12 +121,18 @@ HOST_MANIFEST_TMP=$HOST_MANIFEST.tmp.$$
     printf 'module_sha256=%s\n' "$(sha256_file "$MODULE_PATH")"
     printf 'proxy_module=%s\n' "$PROXY_MODULE_PATH"
     printf 'proxy_module_sha256=%s\n' "$(sha256_file "$PROXY_MODULE_PATH")"
+    printf 'h2_module=%s\n' "$H2_MODULE_PATH"
+    printf 'h2_module_sha256=%s\n' "$(sha256_file "$H2_MODULE_PATH")"
+    if [ "${CORE_OPENSSL:-0}" = 1 ]; then
+        printf 'openssl_module=%s\n' "$OPENSSL_MODULE_PATH"
+        printf 'openssl_module_sha256=%s\n' "$(sha256_file "$OPENSSL_MODULE_PATH")"
+    fi
     printf 'module_build_dir=%s\n' "$CONNECTOR_BUILD_DIR"
     printf 'modsecurity_lib_dir=%s\n' "$MODSECURITY_LIB_DIR"
     printf 'plugin_hook_abi=%s\n' "$HOOK_ABI"
     printf 'response_body_mode=none\n'
-    printf 'response_hook_contract=http1_entity_body_before_transfer_encoding\n'
-    printf 'strict_post_commit_action=abort_connection\n'
+    printf 'response_hook_contract=entity_body_before_protocol_framing\n'
+    printf 'strict_post_commit_action=http1_abort_connection_http2_stream_reset\n'
     printf 'phase4_runtime_evidence=not_executed\n'
 } > "$HOST_MANIFEST_TMP"
 mv "$HOST_MANIFEST_TMP" "$HOST_MANIFEST"

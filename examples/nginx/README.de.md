@@ -58,9 +58,10 @@ Engine-Auswertung über `SecRuleEngine Off`.
 
 [rules/request-only.conf](rules/request-only.conf) aktiviert Request-Inspektion.
 [rules/p1-p4-safe.conf](rules/p1-p4-safe.conf) ergänzt Response-Inspektion und
-die lokale Beispielregel `9001801`. Der P4-Body-Filter läuft nach dem
-Response-Header-Pfad. Safe zeichnet späte Ergebnisse nach Ausgabebeginn auf.
-Ein client-sichtbarer Ersatz-403 benötigt eine frühere Entscheidung.
+die lokale Beispielregel `9001801`. NGINX hält eine Response bis 64 KiB zurück,
+bis P4 entschieden hat; eine Ablehnung ersetzt sie dann durch einen 403. Eine
+größere Response wird weitergeleitet, während sie geprüft wird; Safe zeichnet
+ein spätes Ergebnis dann nur auf.
 
 ## Strict-Profilgrenze <a id="strict-profilgrenze"></a>
 

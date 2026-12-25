@@ -10,9 +10,10 @@ Response-Beobachtungen beschreibt der [Verhaltensvertrag des Connectors](../../c
 
 NGINX verwendet den ausgewählten Pfad <code>native-nginx-http-module</code>.
 Das dynamische HTTP-Modul mappt NGINX-Request-/Response-Zustand über
-connector-eigene Phasen und Filter auf libmodsecurity v3. Dieser Guide deckt
-nur den ausgewählten HTTP/1.1-P1--P4-Kern ab und behauptet weder Produktion,
-CRS, vollständige Matrix, HTTP/2, HTTP/3 noch Strict für alle Connectoren.
+connector-eigene Phasen und Filter auf libmodsecurity v3. Die
+[Tabelle in der README](../../README.de.md#was-jeder-connector-kann) zeigt, was
+mit HTTP/1.1, HTTP/2 und HTTP/3 getestet wurde. Diese Anleitung behauptet weder
+Produktionsreife noch eine vollständige Matrix.
 
 ## Architektur und Ownership
 
@@ -36,9 +37,8 @@ Parser-, Mapping-, Limit-, Event- und Metadatenverträge, ohne
 Die Access-Phase liest den vollständigen Request-Body, bevor der Request
 einen Upstream erreichen kann: der Connector wertet P2 erst aus, wenn der
 vollständige Body vorliegt, ein P2-Block verhindert also, dass das Backend
-diesen Body sieht. Bodylose Requests werden bei P1 entschieden. Diese
-Aussage deckt die ausgewählte HTTP/1.1-Route ab; HTTP/2-Multiplexing und
-Request-Streaming sind nicht implementiert und liegen außerhalb.
+diesen Body sieht. Bodylose Requests werden bei P1 entschieden. Das gilt
+für HTTP/1.1, HTTP/2 und HTTP/3.
 
 ## Selektive Upstream-Aufnahme
 
@@ -71,13 +71,6 @@ aufgezeichnet:
   Workflow, Valgrind-/Helgrind-Konfiguration oder Runtime-Ergebnis wird
   importiert oder behauptet.
 
-Die fokussierte Task-Evidence umfasst einen strikten isolierten Rebuild,
-bestandene C17-/C23-/c2y-Checks, eine neu materialisierte Build-Source-SHA, die
-dem Task-Filter entsprach, sowie einen bestandenen ausgewählten nativen
-H1-Out-of-Scope-Fall ohne CRS und ohne MRTS. Sie behauptet keinen kanonischen
-Lifecycle-, HTTP/2-, HTTP/3-, Remote-Rule-, Soak-, kanonischen Memcheck-,
-Helgrind- oder Delivery-Erfolg.
-
 ## Build
 
 Der [NGINX-Compiler-Guide](../build/compilers/nginx.de.md) beschreibt
@@ -86,11 +79,6 @@ C17-Prüfungen sind Struktur-/Compile-Nachweise; optionale neuere
 Sprachprüfungen bedeuten keine Laufzeitverifikation. Der
 [NGINX-Source-Guide](../../connectors/nginx/README.de.md) bleibt der
 code-nahe Einstieg.
-
-Für diese Task bestanden der strikte isolierte Rebuild sowie C17, C23 und c2y;
-die neu materialisierte Build-Source-SHA entsprach dem Task-Filter. Diese
-beobachtete Build-Evidence ersetzt weder einen kanonischen Lifecycle-Lauf noch
-einen finalen Exact-Head-Proof.
 
 ## Konfiguration
 
@@ -119,9 +107,8 @@ bestehen; das neue Tupel ist `NOT_RUN`.
 ## P1--P4-Lifecycle und Protokollgrenze
 
 P3-Entscheidungen gehören in den Response-Header-Pfad vor dem Header-Commit.
-Der Response-Body-Filter ist ein separates P4-Timing-Modell. Ein P4-Regelmatch
-belegt ohne passende Host-/Client-Artefakte weder sichtbares 403 noch Abort oder
-HTTP/2- oder HTTP/3-Ergebnis.
+Der Response-Body-Filter führt Phase 4 aus. Der Client sieht den Status einer
+P4-Regel nur, solange kein Teil der Antwort NGINX verlassen hat.
 
 Der Connector übergibt begrenzte Response-Chunks in jedem P4-Modus
 inkrementell an libModSecurity. libModSecurity steuert die Response-Body-Prüfung
@@ -134,21 +121,18 @@ ModSecurity-Regelsatz konfiguriert. Finales
 <code>ProcessPartial</code>-Verhalten bleibt für akzeptierte Engine-Chunks
 absichtlich nicht fatal.
 
-Mit `modsecurity_phase4_streaming_only on;` in `http`, `server` oder
-`location` gehen freigegebene Antwort-Header nach P3 weiter, ohne auf P4 zu
-warten. Das gilt auch für kleine lokale Antworten. Die geerbte Einstellung
-ist standardmäßig `off`; ein ausdrückliches `off` im Kind stellt das
-bisherige Verhalten wieder her. Anfrageprüfung und P4-Modus bleiben gleich.
+Der Connector hält Header und Body einer Hauptantwort bis 64 KiB zurück, bis P4
+entschieden ist. Das gilt in jedem Modus und für lokale und weitergeleitete
+Antworten. Bei einem Treffer erhält der Client den Status oder die Umleitung
+der Regel. Eine größere Antwort wird während der Prüfung weitergeleitet, und
+ein später Treffer bekommt das Ergebnis des Modus. Siehe
+[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../phase4-response-result.de.md).
 
-Für lokale HTTP-200-Antworten im Safe- oder Strict-Modus kann der Connector bei
-deaktivierter Einstellung
-die Header bis zur ersten Body-Chain zurückhalten. Ein bekannter positiver
-Content-Length bis 64 KiB, eine vollständige Chain mit passender Länge und
-EOS der Hauptanfrage erlauben die P4-Entscheidung vor der Ausgabe. Bei Deny
-sendet NGINX seine native Fehlerantwort. Ist die erste Chain unvollständig,
-gibt der Connector die Header frei und setzt das Streaming fort. Proxied,
-Header-only und größere Antworten verwenden ihre bestehenden Ausgabepfade.
-Das Laufmanifest hält den Umfang einer kanonischen Freigabe fest.
+`modsecurity_phase4_streaming_only on;` in `http`, `server` oder `location`
+schaltet das Warten ab und gibt freigegebene Antwort-Header nach P3 weiter. Ein
+später Treffer in einer kleinen Antwort bekommt dann ebenfalls das Ergebnis des
+Modus. Die Einstellung wird vererbt und ist standardmäßig `off`.
+Anfrageprüfung und P4-Modus ändern sich dadurch nicht.
 
 Bei einem neuen Body-Lesevorgang der Hauptanfrage erreichen dekodierte
 Eingabebytes ModSecurity, sobald NGINX sie empfängt. Die P2-Auswertung folgt
@@ -160,9 +144,7 @@ Clientbeleg stammt aus den tatsächlich empfangenen Bytes.
 Auf Source-Ebene erhält ein Pre-Commit-Redirect seinen `Location`-Header,
 verwirft obsolet gewordene Entity-Metadaten und veranlasst den Body-Filter, den
 ersetzten Response-Body zu drainen. Ein terminaler P4-Finalization-Guard stoppt
-Reinspection, leitet aber die verbleibende NGINX-Chain weiterhin weiter. Keine
-der beiden Aussagen ist ein client-sichtbares Redirect-, Body-Filter-, Safe-
-oder Strict-Runtime-Ergebnis.
+Reinspection, leitet aber die verbleibende NGINX-Chain weiterhin weiter.
 
 | P4-Frage | Erforderliche Beobachtung |
 | --- | --- |
@@ -171,24 +153,10 @@ oder Strict-Runtime-Ergebnis.
 | Safe Late Result | Angeforderte Aktion, tatsächliches <code>log_only</code>, unveränderter sichtbarer Status und Late-Flag |
 | Strict Late Result | Tatsächliche Abort-Aktion, erhaltener bereits sichtbarer Status und Client-/Hostnachweis |
 
-Der historisch ausgewählte native H1-Out-of-Scope-Fall ohne CRS und ohne MRTS
-bestand. Die ausgewählten Parent-Safe-/Strict-Ergebnisse wurden als Safe
-<code>log_only</code> mit unverändertem sichtbarem Status und Strict
-<code>abort_connection</code> nach Commit beobachtet. Der vollständige
-historische Runner endete nichtnull, weil seine Framework-Fixtures den Modus
-als Safe-Reason und einen stabilen <code>403</code>/eine obsolete Strict-Action
-trotz Connection-Abort erwarteten. Der Befund wurde als
-`FND-FRAMEWORK-0058` (`blocked`, `out_of_scope`) erfasst. Diese Beobachtungen
-behalten ihre aufgezeichnete Revisionsbindung. Der kanonische Ergebnisdatensatz
-und das Manifest des ausgewählten Laufs bestimmen dessen aktuellen
-Lifecycle-Status.
-
-Ein HTTP/2- oder HTTP/3-Build-Flag ist kein Transportnachweis. Source-Level-
-Negotiated-Version-Mapping und die Auslassung synthetischer HTTP/1.x-Hop-by-
-Hop-Header belegen kein Host-Transport-Ergebnis. Wenn ein Hostlauf ein HTTP/2-
-oder HTTP/3-Applicability-Artefakt schreibt, bleibt ein nicht verfügbares
-Feature nicht anwendbar und ein nicht ausgeführter Protocol-Case nicht
-ausgeführt.
+HTTP/2 und HTTP/3 hängen von den Build-Optionen von NGINX ab, siehe
+[Unterstützung von HTTP/2 und HTTP/3](../protocol-parity.de.md). Ein Build-Flag
+allein belegt nicht, dass ein Protokoll funktioniert; ein Lauf hält fest,
+welches Protokoll verwendet wurde.
 
 ## Tests und Nachweise
 
@@ -198,11 +166,8 @@ Hostlauf aus. Result, Event, effektive Konfiguration, Hostversion und
 Protocol-Applicability-Artefakte der ausgewählten Run-ID sind zu prüfen. Das
 gemeinsame Modell steht unter [Tests und Nachweise](../testing-and-evidence.de.md).
 
-Die kanonische Lifecycle-Containment- und die schmale Worker-sichtbare
-Docroot-Projektion befinden sich unter `FND-PARENT-0078` weiterhin in Arbeit.
-Daher berichtet dieser Guide keinen Erfolg für <code>runtime-smoke-nginx</code>,
-Soak, kanonischen Memcheck, H2/H3, Remote-CI, SonarQube, Pull Request oder
-Delivery.
+Für den aktuellen Stand gibt es keinen kanonischen Lifecycle-Lauf, keinen
+Soak-Lauf und keinen kanonischen Memcheck-Lauf.
 
 ### Grenze der direkten H1-Memcheck-Diagnose
 
@@ -265,11 +230,7 @@ Apache-Ausdrucksdirektiven dürfen nicht nach NGINX kopiert werden. Response-
 Body, Strict Late Action, First Byte, No-Full-Buffer und Protocol-Eigenschaften
 bleiben einzeln evidence-gesteuert. Der opt-in bounded native soak und die H1-
 Memcheck-Diagnose sind bei Ausführung Source-verkabelte Lifecycle-Probes, kein
-Leak-Freedom- oder Transport-Claim; native Ausführung bleibt getrennt nötig.
-`FND-PARENT-0080` bleibt im kanonischen Parent-Tracking `validated`, weil
-aktuelles `master` weiterhin das frühere In-Scope-Ingestion-Verhalten enthält;
-die Korrektur im Task-Worktree benötigt noch finalen Current-Head-Nachweis.
-`FND-PARENT-0078` bleibt in Arbeit.
+Leak-Freedom-Claim.
 
 ## Verwandte Referenzen
 

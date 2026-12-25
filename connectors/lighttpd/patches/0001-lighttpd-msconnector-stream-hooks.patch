@@ -1,241 +1,64 @@
 # ModSecurity connector local lighttpd extension
 #
 # Target: the lighttpd source version selected by lighttpd-version.contract.
-# ABI: LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION=2.
+# ABI: LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION=3.
 #
 # This is deliberately incompatible with stock dynamic modules.  It adds
-# synchronous, borrowed request-body and HTTP/1.x entity-body/EOS callbacks.
-# The response hook runs before HTTP/1 transfer framing, not in the socket
-# queue. HTTP/2 is intentionally excluded because its connection queue
-# contains multiplexed framed bytes. EAGAIN and short writes happen after the
-# one-time entity callback, so they cannot duplicate body inspection.
-# The additive H1 abort symbol is required by the current module.
+# synchronous, borrowed request-body and response entity-body/EOS callbacks for
+# HTTP/1.x and HTTP/2.  The response hook runs before HTTP/1 transfer framing
+# and before HTTP/2 frames are built, not in the socket queue.  EAGAIN and
+# short writes happen after the one-time entity callback, so they cannot
+# duplicate body inspection.
 #
---- a/src/http_chunk.h
-+++ b/src/http_chunk.h
-@@ -17,6 +17,8 @@
- int http_chunk_append_file_ref(request_st *r, struct stat_cache_entry *sce); /* copies "fn" */
- void http_chunk_append_file_fd_range(request_st *r, const buffer *fn, int fd, off_t offset, off_t len); /* copies "fn" */
- void http_chunk_append_file_ref_range(request_st *r, struct stat_cache_entry *sce, off_t offset, off_t len); /* copies "fn" */
-+int http_chunk_msconnector_entity_close(request_st *r);
-+int http_chunk_msconnector_abort_response(request_st *r);
- void http_chunk_close(request_st *r);
+# Local files and other entities that reach the queue without an append
+# callback are visited before the response headers are sent.  While a plugin
+# asked for inspection, a response of up to 64 KiB is held back until it is
+# complete, so its status can still change.
+#
+# Stopping a committed response closes an HTTP/1.x connection and resets only
+# the stream with HTTP/2.
+#
+--- a/src/request.h
++++ b/src/request.h
+@@ -189,11 +189,18 @@
+     array resp_headers;
+     char resp_body_finished;
+     char resp_body_started;
+-    char resp_send_chunked;
+-    char resp_decode_chunked;
+-    char resp_header_repeated;
++	char resp_send_chunked;
++	char resp_decode_chunked;
++	char resp_header_repeated;
++	char reqbody_hook_eos_sent;
++	/* set by a plugin that inspects this response entity; see plugins.h */
++	char resp_body_entity_hook_wanted;
++	char resp_body_entity_hook_eos_sent;
++	char resp_body_entity_hook_suppressed;
++	off_t reqbody_hook_next_offset;
++	off_t resp_body_entity_hook_next_offset;
  
- #endif
---- a/src/http_chunk.c
-+++ b/src/http_chunk.c
-@@ -12,12 +12,75 @@
- #include "http_header.h"
- #include "stat_cache.h"
- #include "log.h"
-+#include "plugins.h"
- #include "request.h"
-+#include "response.h"
+-    char loops_per_request;  /* catch endless loops in a single request */
++	char loops_per_request;  /* catch endless loops in a single request */
+     int8_t keep_alive; /* only request.c can enable it, others may disable */
  
- #include "sys-unistd.h" /* <unistd.h> */
+     buffer *tmp_buf;                    /* shared; same as srv->tmp_buf */
+--- a/src/reqpool.c
++++ b/src/reqpool.c
+@@ -126,8 +126,11 @@
+     /*con->proto_default_port = 80;*//*set to default in connection_accepted()*/
  
- #include <string.h>
+     r->http_host = NULL;
+-    r->reqbody_length = 0;
+-    r->resp_body_scratchpad = -1;
++	r->reqbody_length = 0;
++	r->reqbody_hook_eos_sent = 0;
++	r->reqbody_hook_next_offset = 0;
++	r->resp_body_entity_hook_wanted = 0;
++	r->resp_body_scratchpad = -1;
+     r->rqst_htags = 0;
  
-+/*
-+ * Local ModSecurity ABI bridge: inspect the current HTTP/1.x entity range
-+ * before this file adds Transfer-Encoding framing.  The callback receives the
-+ * application's borrowed bytes and no lighttpd queue is copied or retained.
-+ * Socket short writes and EAGAIN occur later, after this one-time callback,
-+ * so they cannot re-submit an entity range to the rule engine.
-+ */
-+static int
-+http_chunk_msconnector_entity_body (request_st * const r,
-+                                    const unsigned char * const data,
-+                                    const size_t len,
-+                                    const int eos)
-+{
-+    plugin_body_hook_result rc;
-+
-+    if (r->http_version > HTTP_VERSION_1_1
-+        || r->resp_body_entity_hook_eos_sent
-+        || r->resp_body_entity_hook_suppressed)
-+        return 0;
-+    if (0 == len && !eos)
-+        return 0;
-+    if ((0 != len && NULL == data)
-+        || len > (size_t)INT64_MAX
-+        || r->resp_body_entity_hook_next_offset
-+             > (off_t)(INT64_MAX - (int64_t)len))
-+        return -1;
-+
-+    rc = plugins_call_handle_response_body(r, data, len,
-+             r->resp_body_entity_hook_next_offset, eos);
-+    if (rc != PLUGIN_BODY_HOOK_CONTINUE)
-+        return -1;
-+    r->resp_body_entity_hook_next_offset += (off_t)len;
-+    if (eos)
-+        r->resp_body_entity_hook_eos_sent = 1;
-+    return 0;
-+}
-+
-+int
-+http_chunk_msconnector_entity_close (request_st * const r)
-+{
-+    return http_chunk_msconnector_entity_body(r, NULL, 0, 1);
-+}
-+
-+int
-+http_chunk_msconnector_abort_response (request_st * const r)
-+{
-+    chunkqueue * const cq = &r->write_queue;
-+    const off_t written = cq->bytes_out;
-+    if (r->http_version > HTTP_VERSION_1_1 || !r->resp_body_started
-+        || written <= 0)
-+        return 0;
-+
-+    /* Drop unsent entity data and transfer framing. Keep the actual write
-+     * count for request completion and access logging. The native backend
-+     * error path disables keep-alive and suppresses the final chunk. */
-+    chunkqueue_reset(cq);
-+    cq->bytes_in = cq->bytes_out = written;
-+    http_response_backend_error(r);
-+    return 1;
-+}
-+
- __attribute_noinline__
- static void http_chunk_len_append(chunkqueue * const cq, uintmax_t len) {
-     char buf[24]; /* 64-bit (8 bytes) is 16 hex chars (+2 \r\n, +1 \0 = 19) */
-@@ -208,6 +270,10 @@
- 
-     chunkqueue * const cq = &r->write_queue;
- 
-+    if (0 != http_chunk_msconnector_entity_body(r,
-+            (const unsigned char *)mem->ptr, len, 0))
-+        return -1;
-+
-     if (http_chunk_uses_tempfile(cq, len)) {
-         int rc = http_chunk_append_to_tempfile(r, mem->ptr, len);
-         buffer_clear(mem);
-@@ -232,6 +298,10 @@
- 
-     chunkqueue * const cq = &r->write_queue;
- 
-+    if (0 != http_chunk_msconnector_entity_body(r,
-+            (const unsigned char *)mem, len, 0))
-+        return -1;
-+
-     if (http_chunk_uses_tempfile(cq, len))
-         return http_chunk_append_to_tempfile(r, mem, len);
- 
-@@ -344,8 +415,11 @@
- 
-     if (r->resp_send_chunked) {
-         /* send trailers */
-+        int rc;
-         r->resp_send_chunked = 0;
--        int rc = http_chunk_append_mem(r, trailers, tlen);
-+        r->resp_body_entity_hook_suppressed = 1;
-+        rc = http_chunk_append_mem(r, trailers, tlen);
-+        r->resp_body_entity_hook_suppressed = 0;
-         r->resp_send_chunked = 1;
-         if (0 != rc) return -1;
-     } /*(else discard trailers if response not chunked)*/
-@@ -363,6 +437,7 @@
-     off_t te_chunked = r->gw_dechunk->gw_chunked;
-     const char *mem = mb->ptr;
-     uint32_t len = buffer_clen(mb);
-+    int eos = 0;
-     while (len) {
-         if (0 == te_chunked) {
-             const char *p;
-@@ -455,9 +530,12 @@
-                 }
- 
-                 if (r->resp_send_chunked && mem - mb->ptr) {
-+                    int rc;
-                     r->resp_send_chunked = 0;
--                    int rc = http_chunk_append_mem(r, mb->ptr,
--                                                   (size_t)(mem - mb->ptr));
-+                    r->resp_body_entity_hook_suppressed = 1;
-+                    rc = http_chunk_append_mem(r, mb->ptr,
-+                                                (size_t)(mem - mb->ptr));
-+                    r->resp_body_entity_hook_suppressed = 0;
-                     r->resp_send_chunked = 1;
-                     if (0 != rc)
-                         return -1;
-@@ -480,8 +558,12 @@
-             uint32_t clen = te_chunked - 2 <= (off_t)len
-               ? (uint32_t)(te_chunked - 2)
-               : len;
--            if (!r->resp_send_chunked
--                && 0 != http_chunk_append_mem(r, mem, clen))
-+            if (r->resp_send_chunked) {
-+                if (0 != http_chunk_msconnector_entity_body(r,
-+                        (const unsigned char *)mem, clen, 0))
-+                    return -1;
-+            }
-+            else if (0 != http_chunk_append_mem(r, mem, clen))
-                 return -1;
-             mem += clen;
-             len -= clen;
-@@ -510,8 +592,10 @@
-             te_chunked = 0;
-         }
-     }
--    if (r->gw_dechunk->done)
-+    if (r->gw_dechunk->done) {
-         r->resp_body_finished = 1;
-+        eos = 1;
-+    }
-     r->gw_dechunk->gw_chunked = te_chunked;
- 
-     /* no need to decode chunked to immediately re-encode chunked;
-@@ -523,16 +607,20 @@
-      * which is when Transfer-Encoding: chunked might be chosen */
-     if (r->resp_send_chunked) {
-         r->resp_send_chunked = 0;
-+        r->resp_body_entity_hook_suppressed = 1;
-         int rc = mb->size  /* might append to tmpfile; check rc */
-           ? http_chunk_append_buffer(r, mb)
-           : http_chunk_append_mem(r, BUF_PTR_LEN(mb));
-+        r->resp_body_entity_hook_suppressed = 0;
-         r->resp_send_chunked = 1;
--        return rc;
-+        if (0 != rc || !eos)
-+            return rc;
-+        return http_chunk_msconnector_entity_close(r);
-     }
-     /*else if (mb->size)*//*(not worth the conditional)*/
-     buffer_clear(mb);
- 
--    return 0;
-+    return eos ? http_chunk_msconnector_entity_close(r) : 0;
- }
- 
- int http_chunk_decode_append_buffer(request_st * const r, buffer * const mem)
---- a/src/gw_backend.c
-+++ b/src/gw_backend.c
-@@ -11,4 +11,5 @@
- #include "gw_backend.h"
- 
- #include <sys/types.h>
-+#include "plugins.h"
- #include "sys-socket.h"
-@@ -2433,4 +2433,18 @@
-     case HANDLER_FINISHED:
-         /*hctx->read_ts =*/ proc->last_used = log_monotonic_secs;
- 
-+        if (r->resp_body_started
-+            && (r->resp_body_scratchpad > 0
-+                || (r->resp_decode_chunked && r->gw_dechunk != NULL
-+                    && !r->gw_dechunk->done))) {
-+            if (!r->resp_body_entity_hook_eos_sent) {
-+                r->resp_body_entity_hook_eos_sent = 1;
-+                (void)plugins_call_handle_response_abort(
-+                    r, PLUGIN_RESPONSE_ABORT_UPSTREAM_EOF);
-+            }
-+            http_response_backend_error(r);
-+            gw_connection_close(hctx, r);
-+            return HANDLER_FINISHED;
-+        }
-+
-         if (hctx->gw_mode == GW_AUTHORIZER
-
+     r->error_handler_saved_status = 0;
 --- a/src/plugin.h
 +++ b/src/plugin.h
 @@ -5,6 +5,32 @@
@@ -245,15 +68,15 @@
 +/*
 + * Local ABI extension for the ModSecurity connector patch set.  The source
 + * patch is release-pinned by the Parent version contract, and its plugin ABI
-+ * must not mix with a stock process or a stock dynamic module: the callback fields below
-+ * change sizeof(struct plugin).  Keep the existing version comparison in
++ * must not mix with a stock process or a stock dynamic module: the callback
++ * fields below change sizeof(struct plugin), and request_st has new fields.  Keep the existing version comparison in
 + * plugin.c effective by deriving a distinct version id here, where both the
 + * patched core and every rebuilt module see it.
 + */
-+#define LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION 2
++#define LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION 3
 +enum { LIGHTTPD_MSCONNECTOR_BASE_VERSION_ID = LIGHTTPD_VERSION_ID };
 +#define LIGHTTPD_MSCONNECTOR_PLUGIN_ABI_VERSION \
-+  ((size_t)0x4d530200U | (size_t)LIGHTTPD_MSCONNECTOR_BASE_VERSION_ID)
++  ((size_t)0x4d530300U | (size_t)LIGHTTPD_MSCONNECTOR_BASE_VERSION_ID)
 +#undef LIGHTTPD_VERSION_ID
 +#define LIGHTTPD_VERSION_ID LIGHTTPD_MSCONNECTOR_PLUGIN_ABI_VERSION
 +
@@ -271,7 +94,7 @@
  
  #define SERVER_FUNC(x) \
  		static handler_t x(server *srv, void *p_d)
-@@ -68,6 +91,27 @@
+@@ -68,6 +94,28 @@
  	const char *name;/* name of the plugin */
  	size_t version;
  	void *lib;       /* deprecated; do not use */
@@ -279,8 +102,9 @@
 +	/*
 +	 * Borrowed, synchronous body ranges for this local ABI extension.
 +	 * Request callbacks visit a lighttpd-owned queue range.  Response
-+	 * callbacks receive a current HTTP/1.x entity-body range before transfer
-+	 * encoding is added. `stream_offset` is monotonic.  Callbacks must not
++	 * callbacks receive a current entity-body range before transfer encoding
++	 * is added or HTTP/2 frames are built. `stream_offset` is monotonic and
++	 * restarts at 0 only when an unsent response is replaced.  Callbacks must not
 +	 * retain bytes, mutate queues, or perform deferred access. A NULL data
 +	 * pointer is valid only for an empty response EOS notification.
 +	 */
@@ -338,7 +162,7 @@
  	PLUGIN_FUNC_HANDLE_REQUEST_DONE,
  	PLUGIN_FUNC_HANDLE_REQUEST_RESET,
  	PLUGIN_FUNC_HANDLE_REQUEST_ENV,
-@@ -301,10 +303,36 @@
+@@ -301,10 +304,36 @@
  } plugin_fn_srv_data;
  
  typedef struct {
@@ -377,7 +201,10 @@
  __attribute_hot__
  static handler_t plugins_call_fn_req_data(request_st * const r, const int e) {
      const void * const plugin_slots = r->con->plugin_slots;
-@@ -402,1 +402,67 @@
+@@ -399,6 +428,72 @@
+  * - void *p_d (plugin_data *)
+  */
+ 
 +handler_t
 +plugins_call_handle_request_body (request_st * const r,
 +                                  const struct chunkqueue * const cq,
@@ -445,7 +272,9 @@
 +	return rc;
 +}
  handler_t plugins_call_set_defaults(server *srv) {
-@@ -462,6 +531,54 @@
+     return plugins_call_fn_srv_data(srv, PLUGIN_FUNC_SET_DEFAULTS);
+ }
+@@ -462,6 +557,54 @@
      }
  }
  
@@ -500,7 +329,7 @@
  handler_t plugins_call_init(server *srv) {
  	/* note: p->init() is called during plugins_load() -> plugin_data_init()
  	 * but the historical name of this function remains */
-@@ -501,6 +602,12 @@
+@@ -501,6 +644,12 @@
  			++offsets[PLUGIN_FUNC_HANDLE_SUBREQUEST_START];
  		if (p->handle_response_start)
  			++offsets[PLUGIN_FUNC_HANDLE_RESPONSE_START];
@@ -513,7 +342,7 @@
  		if (p->handle_docroot)
  			++offsets[PLUGIN_FUNC_HANDLE_DOCROOT];
  		if (p->handle_physical)
-@@ -577,5 +682,11 @@
+@@ -577,6 +726,12 @@
  					offsets[PLUGIN_FUNC_HANDLE_SUBREQUEST_START]);
  		plugins_call_init_slot(srv, (pl_cb_t)p->handle_response_start, pd,
  					offsets[PLUGIN_FUNC_HANDLE_RESPONSE_START]);
@@ -526,176 +355,6 @@
  		plugins_call_init_slot(srv, (pl_cb_t)p->handle_docroot, pd,
  					offsets[PLUGIN_FUNC_HANDLE_DOCROOT]);
  		plugins_call_init_slot(srv, (pl_cb_t)p->handle_physical, pd,
---- a/src/request.h
-+++ b/src/request.h
-@@ -189,11 +189,15 @@
-     array resp_headers;
-     char resp_body_finished;
-     char resp_body_started;
--    char resp_send_chunked;
--    char resp_decode_chunked;
--    char resp_header_repeated;
-+	char resp_send_chunked;
-+	char resp_decode_chunked;
-+	char resp_header_repeated;
-+	char reqbody_hook_eos_sent;
-+	char resp_body_entity_hook_eos_sent;
-+	char resp_body_entity_hook_suppressed;
-+	off_t resp_body_entity_hook_next_offset;
- 
--    char loops_per_request;  /* catch endless loops in a single request */
-+	char loops_per_request;  /* catch endless loops in a single request */
-     int8_t keep_alive; /* only request.c can enable it, others may disable */
- 
-     buffer *tmp_buf;                    /* shared; same as srv->tmp_buf */
---- a/src/http-header-glue.c
-+++ b/src/http-header-glue.c
-@@ -15,6 +15,7 @@
- #include "http_etag.h"
- #include "http_header.h"
- #include "http_status.h"
-+#include "plugins.h"
- #include "plugin_config.h" /* config_feature_bool */
- #include "sock_addr.h"
- #include "stat_cache.h"
-@@ -320,8 +321,11 @@
- void http_response_body_clear (request_st * const r, int preserve_length) {
-     r->resp_body_finished = 0;
-     r->resp_body_started = 0;
--    r->resp_send_chunked = 0;
--    r->resp_body_scratchpad = -1;
-+	r->resp_send_chunked = 0;
-+	r->resp_body_scratchpad = -1;
-+	r->resp_body_entity_hook_eos_sent = 0;
-+	r->resp_body_entity_hook_suppressed = 0;
-+	r->resp_body_entity_hook_next_offset = 0;
-     if (light_btst(r->resp_htags, HTTP_HEADER_TRANSFER_ENCODING)) {
-         http_header_response_unset(r, HTTP_HEADER_TRANSFER_ENCODING,
-                                    CONST_STR_LEN("Transfer-Encoding"));
-@@ -783,6 +787,8 @@
- static int http_response_append_buffer(request_st * const r, buffer * const mem, const int simple_accum) {
-     /* Note: this routine is separate from http_response_append_mem() to
-      * potentially avoid copying buffer by using http_chunk_append_buffer(). */
-+    int eos = 0;
-+    int rc;
- 
-     if (r->resp_decode_chunked)
-         return http_chunk_decode_append_buffer(r, mem);
-@@ -799,6 +805,7 @@
-         }
-         else { /* (r->resp_body_scratchpad <= 0) */
-             r->resp_body_finished = 1;
-+            eos = 1;
-             if (__builtin_expect( (r->resp_body_scratchpad < 0), 0)) {
-                 /*(silently truncate if data exceeds Content-Length)*/
-                 len += r->resp_body_scratchpad;
-@@ -816,7 +823,10 @@
-              && http_response_append_buffer_simple_accum(r, buffer_clen(mem))) {
-         return 0; /*(accumulate small reads in buffer)*/
-     }
--    return http_chunk_append_buffer(r, mem);
-+    rc = http_chunk_append_buffer(r, mem);
-+    if (0 != rc || !eos)
-+        return rc;
-+    return http_chunk_msconnector_entity_close(r);
- }
- 
- 
-@@ -824,32 +834,35 @@
- static int http_response_append_splice(request_st * const r, http_response_opts * const opts, buffer * const b, const int fd, unsigned int toread) {
-+    /* Splice bypasses userspace entity callbacks; keep consumers observable. */
-+    if (plugins_response_body_hook_registered(r))
-+        return 0;
-     /* check if worthwhile to splice() to avoid copying through userspace */
-     /*assert(opts->simple_accum);*//*(checked in caller)*/
-     if (r->resp_body_scratchpad >= toread
-         && (toread > 32768
-             || (toread >= 8192 /*(!http_response_append_buffer_simple_accum())*/
-                 && r->write_queue.last && r->write_queue.last->file.is_temp))) {
- 
-         if (!buffer_is_blank(b)) {
-             /*(flush small reads previously accumulated in b)*/
-             int rc = http_response_append_buffer(r, b, 0); /*(0 to flush)*/
-             chunk_buffer_yield(b); /*(improve large buf reuse)*/
-             if (__builtin_expect( (0 != rc), 0)) return -1; /* error */
-         }
- 
-         /*assert(opts->fdfmt == S_IFSOCK || opts->fdfmt == S_IFIFO);*/
-         ssize_t n = (opts->fdfmt == S_IFSOCK)
-           ? chunkqueue_append_splice_sock_tempfile(
-               &r->write_queue, fd, toread, r->conf.errh)
-           : chunkqueue_append_splice_pipe_tempfile(
-               &r->write_queue, fd, toread, r->conf.errh);
-         if (__builtin_expect( (n >= 0), 1)) {
-             if (0 == (r->resp_body_scratchpad -= n))
-                 r->resp_body_finished = 1;
-             return 1; /* success */
-         }
-         else if (n != -EINVAL)
-             return -1; /* error */
-         /*(fall through; target filesystem w/o splice() support)*/
-     }
-     return 0; /* not handled */
- }
-@@ -857,6 +870,9 @@
- 
- 
- static int http_response_append_mem(request_st * const r, const char * const mem, uint32_t len) {
-+    int eos = 0;
-+    int rc;
-+
-     if (r->resp_decode_chunked)
-         return http_chunk_decode_append_mem(r, mem, len);
- 
-@@ -864,6 +880,7 @@
-         r->resp_body_scratchpad -= (off_t)len;
-         if (r->resp_body_scratchpad <= 0) {
-             r->resp_body_finished = 1;
-+            eos = 1;
-             if (__builtin_expect( (r->resp_body_scratchpad < 0), 0)) {
-                 /*(silently truncate if data exceeds Content-Length)*/
-                 len = (size_t)(r->resp_body_scratchpad + (off_t)len);
-@@ -875,7 +892,10 @@
-         /*(silently truncate if data exceeds Content-Length)*/
-         return 0;
-     }
--    return http_chunk_append_mem(r, mem, len);
-+    rc = http_chunk_append_mem(r, mem, len);
-+    if (0 != rc || !eos)
-+        return rc;
-+    return http_chunk_msconnector_entity_close(r);
- }
- 
- 
-@@ -1501,8 +1521,13 @@
-                 /* check if Content-Length provided and response body received
-                  * (done here instead of http_response_process_headers() since
-                  *  backends which set opts->parse() might handle differently)*/
--                if (0 == r->resp_body_scratchpad)
-+                if (0 == r->resp_body_scratchpad) {
-                     r->resp_body_finished = 1;
-+                    /* A real CL0 completion has no entity append to deliver
-+                     * EOS. Observe it here, never synthesize EOS from reset. */
-+                    if (0 != http_chunk_msconnector_entity_close(r))
-+                        return HANDLER_ERROR;
-+                }
-                 /* enable simple accumulation of small reads in some situations
-                  * no Content-Length (will read to EOF)
-                  * Content-Length (will read until r->resp_body_scratchpad == 0)
---- a/src/reqpool.c
-+++ b/src/reqpool.c
-@@ -126,8 +126,9 @@
-     /*con->proto_default_port = 80;*//*set to default in connection_accepted()*/
- 
-     r->http_host = NULL;
--    r->reqbody_length = 0;
--    r->resp_body_scratchpad = -1;
-+	r->reqbody_length = 0;
-+	r->reqbody_hook_eos_sent = 0;
-+	r->resp_body_scratchpad = -1;
-     r->rqst_htags = 0;
- 
-     r->error_handler_saved_status = 0;
 --- a/src/h1.c
 +++ b/src/h1.c
 @@ -21,6 +21,7 @@
@@ -745,16 +404,635 @@
          /* Content is ready */
          r->conf.stream_request_body &= ~FDEVENT_STREAM_REQUEST_POLLIN;
          if (r->state == CON_STATE_READ_POST) {
-	char reqbody_hook_eos_sent;
-	char resp_body_entity_hook_eos_sent;
-	char resp_body_entity_hook_suppressed;
-	off_t resp_body_entity_hook_next_offset;
+--- a/src/h2.c
++++ b/src/h2.c
+@@ -24,6 +24,7 @@
+ #include "http_header.h"
+ #include "http_status.h"
+ #include "log.h"
++#include "plugins.h"    /* plugins_call_handle_request_body() */
+ #include "request.h"
+ #include "response.h"   /* http_dispatch[] http_response_omit_header() */
+ 
+@@ -1386,6 +1387,25 @@
+ 
+     /* h2_recv_data() places frame payload directly into r->reqbody_queue */
+ 
++    {
++        const chunkqueue * const cq = &r->reqbody_queue;
++        const off_t body_before = r->reqbody_hook_next_offset;
++        const off_t body_after = cq->bytes_in;
++        const int eos = !r->reqbody_hook_eos_sent
++          && r->reqbody_length >= 0
++          && body_after == (off_t)r->reqbody_length;
++        if (body_after > body_before || eos) {
++            const handler_t hook_rc = plugins_call_handle_request_body(r, cq,
++              body_before - cq->bytes_out, body_after - body_before,
++              body_before, eos);
++            if (hook_rc != HANDLER_GO_ON)
++                return hook_rc;
++            r->reqbody_hook_next_offset = body_after;
++            if (eos)
++                r->reqbody_hook_eos_sent = 1;
++        }
++    }
++
+     if (r->reqbody_queue.bytes_in == (off_t)r->reqbody_length) {
+         /*r->conf.stream_request_body &= ~FDEVENT_STREAM_REQUEST_POLLIN;*/
+         if (r->state == CON_STATE_READ_POST) /* content is ready */
+--- a/src/http_chunk.h
++++ b/src/http_chunk.h
+@@ -17,6 +17,11 @@
+ int http_chunk_append_file_ref(request_st *r, struct stat_cache_entry *sce); /* copies "fn" */
+ void http_chunk_append_file_fd_range(request_st *r, const buffer *fn, int fd, off_t offset, off_t len); /* copies "fn" */
+ void http_chunk_append_file_ref_range(request_st *r, struct stat_cache_entry *sce, off_t offset, off_t len); /* copies "fn" */
++int http_chunk_msconnector_entity_close(request_st *r);
++/* visit entity bytes queued in r->write_queue without an append callback;
++ * returns 0 to continue, 1 if a plugin replaced the response, -1 on error */
++int http_chunk_msconnector_entity_pending(request_st *r);
++int http_chunk_msconnector_abort_response(request_st *r);
+ void http_chunk_close(request_st *r);
+ 
+ #endif
+--- a/src/http_chunk.c
++++ b/src/http_chunk.c
+@@ -12,12 +12,195 @@
+ #include "http_header.h"
+ #include "stat_cache.h"
+ #include "log.h"
++#include "plugins.h"
+ #include "request.h"
++#include "response.h"
+ 
+ #include "sys-unistd.h" /* <unistd.h> */
+ 
+ #include <string.h>
+ 
++/*
++ * Local ModSecurity ABI bridge: inspect the current entity range before this
++ * file adds Transfer-Encoding framing or HTTP/2 frames are built.  Callbacks
++ * receive borrowed bytes and no lighttpd queue is copied or retained.
++ * Socket short writes and EAGAIN occur later, after this one-time callback,
++ * so they cannot re-submit an entity range to the rule engine.
++ */
++static plugin_body_hook_result
++http_chunk_msconnector_entity_visit (request_st * const r,
++                                     const unsigned char * const data,
++                                     const size_t len,
++                                     const int eos)
++{
++    plugin_body_hook_result rc;
++
++    if ((0 != len && NULL == data)
++        || len > (size_t)INT64_MAX
++        || r->resp_body_entity_hook_next_offset
++             > (off_t)(INT64_MAX - (int64_t)len))
++        return PLUGIN_BODY_HOOK_ERROR;
++
++    rc = plugins_call_handle_response_body(r, data, len,
++             r->resp_body_entity_hook_next_offset, eos);
++    if (rc != PLUGIN_BODY_HOOK_CONTINUE)
++        return rc;
++    r->resp_body_entity_hook_next_offset += (off_t)len;
++    if (eos)
++        r->resp_body_entity_hook_eos_sent = 1;
++    return PLUGIN_BODY_HOOK_CONTINUE;
++}
++
++/* A file is read in small pieces, so memory use does not grow with its size. */
++__attribute_noinline__
++static plugin_body_hook_result
++http_chunk_msconnector_entity_file (request_st * const r, chunk * const c,
++                                    off_t offset, off_t len)
++{
++    unsigned char buf[16384];
++
++    if (0 != chunk_open_file_chunk(c, r->conf.errh))
++        return PLUGIN_BODY_HOOK_ERROR;
++    for (offset += c->offset; len > 0; ) {
++        const size_t want = len < (off_t)sizeof(buf) ? (size_t)len : sizeof(buf);
++        const ssize_t rd = chunk_file_pread(c->file.fd, buf, want, offset);
++        plugin_body_hook_result rc;
++        if (rd <= 0) {
++            log_error(r->conf.errh, __FILE__, __LINE__,
++              "response entity could not be read for inspection");
++            return PLUGIN_BODY_HOOK_ERROR;
++        }
++        rc = http_chunk_msconnector_entity_visit(r, buf, (size_t)rd, 0);
++        if (rc != PLUGIN_BODY_HOOK_CONTINUE)
++            return rc;
++        offset += rd;
++        len -= rd;
++    }
++    return PLUGIN_BODY_HOOK_CONTINUE;
++}
++
++/* Visit a range of a queue that holds entity bytes without any framing.
++ * A callback may replace the queue; stop at its first other result. */
++static plugin_body_hook_result
++http_chunk_msconnector_entity_queue (request_st * const r,
++                                     const chunkqueue * const cq,
++                                     off_t offset, off_t len)
++{
++    for (chunk *c = cq->first; c && len > 0; c = c->next) {
++        plugin_body_hook_result rc;
++        off_t avail = (c->type == MEM_CHUNK
++          ? (off_t)buffer_clen(c->mem) : c->file.length) - c->offset;
++        if (offset >= avail) {
++            offset -= avail;
++            continue;
++        }
++        avail -= offset;
++        if (avail > len) avail = len;
++        rc = c->type == MEM_CHUNK
++          ? http_chunk_msconnector_entity_visit(r,
++              (const unsigned char *)c->mem->ptr + c->offset + offset,
++              (size_t)avail, 0)
++          : http_chunk_msconnector_entity_file(r, c, offset, avail);
++        if (rc != PLUGIN_BODY_HOOK_CONTINUE)
++            return rc;
++        offset = 0;
++        len -= avail;
++    }
++    return 0 == len ? PLUGIN_BODY_HOOK_CONTINUE : PLUGIN_BODY_HOOK_ERROR;
++}
++
++static int
++http_chunk_msconnector_entity_ignored (const request_st * const r)
++{
++    /* before a status is selected, bytes stay queued and are visited later */
++    return r->resp_body_entity_hook_eos_sent
++        || r->resp_body_entity_hook_suppressed
++        || 0 == r->http_status;
++}
++
++/* Local files and other direct writers of r->write_queue use no append
++ * callback.  Until response headers are sent, the queue holds the entity from
++ * its first byte, so bytes that were not visited yet are found by offset. */
++static plugin_body_hook_result
++http_chunk_msconnector_entity_backlog (request_st * const r)
++{
++    const off_t offset = r->resp_body_entity_hook_next_offset;
++    off_t len;
++
++    if (!r->resp_body_entity_hook_wanted || r->resp_header_len
++        || r->http_method == HTTP_METHOD_HEAD)
++        return PLUGIN_BODY_HOOK_CONTINUE;
++    len = chunkqueue_length(&r->write_queue) - offset;
++    return len > 0
++      ? http_chunk_msconnector_entity_queue(r, &r->write_queue, offset, len)
++      : PLUGIN_BODY_HOOK_CONTINUE;
++}
++
++static int
++http_chunk_msconnector_entity_body (request_st * const r,
++                                    const unsigned char * const data,
++                                    const size_t len,
++                                    const int eos)
++{
++    if ((0 == len && !eos) || http_chunk_msconnector_entity_ignored(r))
++        return 0;
++    return http_chunk_msconnector_entity_backlog(r) == PLUGIN_BODY_HOOK_CONTINUE
++        && http_chunk_msconnector_entity_visit(r, data, len, eos)
++             == PLUGIN_BODY_HOOK_CONTINUE ? 0 : -1;
++}
++
++static int
++http_chunk_msconnector_entity_cq (request_st * const r,
++                                  const chunkqueue * const cq,
++                                  const off_t len)
++{
++    if (!r->resp_body_entity_hook_wanted
++        || http_chunk_msconnector_entity_ignored(r))
++        return 0;
++    return http_chunk_msconnector_entity_backlog(r) == PLUGIN_BODY_HOOK_CONTINUE
++        && http_chunk_msconnector_entity_queue(r, cq, 0, len)
++             == PLUGIN_BODY_HOOK_CONTINUE ? 0 : -1;
++}
++
++int
++http_chunk_msconnector_entity_close (request_st * const r)
++{
++    return http_chunk_msconnector_entity_body(r, NULL, 0, 1);
++}
++
++int
++http_chunk_msconnector_entity_pending (request_st * const r)
++{
++    plugin_body_hook_result rc;
++
++    if (!r->resp_body_entity_hook_wanted
++        || http_chunk_msconnector_entity_ignored(r))
++        return 0;
++    rc = http_chunk_msconnector_entity_backlog(r);
++    if (rc == PLUGIN_BODY_HOOK_CONTINUE && r->resp_body_finished == 1)
++        rc = http_chunk_msconnector_entity_visit(r, NULL, 0, 1);
++    return rc == PLUGIN_BODY_HOOK_CONTINUE ? 0
++         : rc == PLUGIN_BODY_HOOK_ABORT ? 1 : -1;
++}
++
++int
++http_chunk_msconnector_abort_response (request_st * const r)
++{
++    chunkqueue * const cq = &r->write_queue;
++    const off_t written = cq->bytes_out;
++    if (!r->resp_body_started || 0 == r->resp_header_len || written <= 0)
++        return 0;
++
++    /* Drop unsent entity data and transfer framing. Keep the actual write
++     * count for request completion and access logging. The native backend
++     * error path disables keep-alive and suppresses the final chunk; HTTP/2
++     * resets only this stream and keeps the connection. */
++    chunkqueue_reset(cq);
++    cq->bytes_in = cq->bytes_out = written;
++    http_response_backend_error(r);
++    return 1;
++}
++
+ __attribute_noinline__
+ static void http_chunk_len_append(chunkqueue * const cq, uintmax_t len) {
+     char buf[24]; /* 64-bit (8 bytes) is 16 hex chars (+2 \r\n, +1 \0 = 19) */
+@@ -208,6 +391,10 @@
+ 
+     chunkqueue * const cq = &r->write_queue;
+ 
++    if (0 != http_chunk_msconnector_entity_body(r,
++            (const unsigned char *)mem->ptr, len, 0))
++        return -1;
++
+     if (http_chunk_uses_tempfile(cq, len)) {
+         int rc = http_chunk_append_to_tempfile(r, mem->ptr, len);
+         buffer_clear(mem);
+@@ -232,6 +419,10 @@
+ 
+     chunkqueue * const cq = &r->write_queue;
+ 
++    if (0 != http_chunk_msconnector_entity_body(r,
++            (const unsigned char *)mem, len, 0))
++        return -1;
++
+     if (http_chunk_uses_tempfile(cq, len))
+         return http_chunk_append_to_tempfile(r, mem, len);
+ 
+@@ -251,6 +442,9 @@
+ 
+     chunkqueue * const cq = &r->write_queue;
+ 
++    if (0 != http_chunk_msconnector_entity_cq(r, src, (off_t)len))
++        return -1;
++
+     if (http_chunk_uses_tempfile(cq, len))
+         return http_chunk_append_cq_to_tempfile(r, src, len);
+ 
+@@ -344,8 +538,11 @@
+ 
+     if (r->resp_send_chunked) {
+         /* send trailers */
++        int rc;
+         r->resp_send_chunked = 0;
+-        int rc = http_chunk_append_mem(r, trailers, tlen);
++        r->resp_body_entity_hook_suppressed = 1;
++        rc = http_chunk_append_mem(r, trailers, tlen);
++        r->resp_body_entity_hook_suppressed = 0;
+         r->resp_send_chunked = 1;
+         if (0 != rc) return -1;
+     } /*(else discard trailers if response not chunked)*/
+@@ -363,6 +560,7 @@
+     off_t te_chunked = r->gw_dechunk->gw_chunked;
+     const char *mem = mb->ptr;
+     uint32_t len = buffer_clen(mb);
++    int eos = 0;
+     while (len) {
+         if (0 == te_chunked) {
+             const char *p;
+@@ -455,9 +653,12 @@
+                 }
+ 
+                 if (r->resp_send_chunked && mem - mb->ptr) {
++                    int rc;
+                     r->resp_send_chunked = 0;
+-                    int rc = http_chunk_append_mem(r, mb->ptr,
+-                                                   (size_t)(mem - mb->ptr));
++                    r->resp_body_entity_hook_suppressed = 1;
++                    rc = http_chunk_append_mem(r, mb->ptr,
++                                                (size_t)(mem - mb->ptr));
++                    r->resp_body_entity_hook_suppressed = 0;
+                     r->resp_send_chunked = 1;
+                     if (0 != rc)
+                         return -1;
+@@ -480,8 +681,12 @@
+             uint32_t clen = te_chunked - 2 <= (off_t)len
+               ? (uint32_t)(te_chunked - 2)
+               : len;
+-            if (!r->resp_send_chunked
+-                && 0 != http_chunk_append_mem(r, mem, clen))
++            if (r->resp_send_chunked) {
++                if (0 != http_chunk_msconnector_entity_body(r,
++                        (const unsigned char *)mem, clen, 0))
++                    return -1;
++            }
++            else if (0 != http_chunk_append_mem(r, mem, clen))
+                 return -1;
+             mem += clen;
+             len -= clen;
+@@ -510,8 +715,10 @@
+             te_chunked = 0;
+         }
+     }
+-    if (r->gw_dechunk->done)
++    if (r->gw_dechunk->done) {
+         r->resp_body_finished = 1;
++        eos = 1;
++    }
+     r->gw_dechunk->gw_chunked = te_chunked;
+ 
+     /* no need to decode chunked to immediately re-encode chunked;
+@@ -523,16 +730,20 @@
+      * which is when Transfer-Encoding: chunked might be chosen */
+     if (r->resp_send_chunked) {
+         r->resp_send_chunked = 0;
++        r->resp_body_entity_hook_suppressed = 1;
+         int rc = mb->size  /* might append to tmpfile; check rc */
+           ? http_chunk_append_buffer(r, mb)
+           : http_chunk_append_mem(r, BUF_PTR_LEN(mb));
++        r->resp_body_entity_hook_suppressed = 0;
+         r->resp_send_chunked = 1;
+-        return rc;
++        if (0 != rc || !eos)
++            return rc;
++        return http_chunk_msconnector_entity_close(r);
+     }
+     /*else if (mb->size)*//*(not worth the conditional)*/
+     buffer_clear(mb);
+ 
+-    return 0;
++    return eos ? http_chunk_msconnector_entity_close(r) : 0;
+ }
+ 
+ int http_chunk_decode_append_buffer(request_st * const r, buffer * const mem)
+--- a/src/response.h
++++ b/src/response.h
+@@ -69,6 +69,8 @@
+ void http_response_send_file (request_st *r, const buffer *path, struct stat_cache_entry *sce);
+ void http_response_backend_done (request_st *r);
+ void http_response_backend_error (request_st *r);
++/* called by a plugin that inspects the response entity of this request */
++void http_response_msconnector_inspect (request_st *r);
+ void http_response_upgrade_read_body_unknown(request_st *r);
+ int http_response_transfer_cqlen(request_st *r, struct chunkqueue *cq, size_t len);
+ 
 --- a/src/response.c
 +++ b/src/response.c
-@@ -490,5 +490,5 @@
+@@ -489,7 +489,7 @@
+      * and will always end the for() loop, if reached in fn ptrs */
      handler_t rc;
      for (; (rc = plfd->fn(r, plfd->data)) == HANDLER_GO_ON; ++plfd)
 -        ++r->resp_fn_step;
 +        r->resp_fn_step += sizeof(*plfd);
      return rc;
  }
+ 
+@@ -707,6 +707,68 @@
+ }
+ 
+ 
++/* Response bytes to queue before the response headers are sent, so that a
++ * response up to this size is inspected in full while its status can change. */
++#define HTTP_RESPONSE_MSCONNECTOR_HOLD 65536
++
++void
++http_response_msconnector_inspect (request_st * const r)
++{
++    r->resp_body_entity_hook_wanted = 1;
++    /* The minimal-buffering mode stops reading from the backend below the
++     * hold size and would wait for a client that has not been sent anything. */
++    r->conf.stream_response_body &= ~FDEVENT_STREAM_RESPONSE_BUFMIN;
++}
++
++__attribute_pure__
++static int
++http_response_msconnector_hold (const request_st * const r)
++{
++    const buffer *type;
++
++    /* Minimal buffering is only set again for a protocol upgrade or when the
++     * backend asks for incremental delivery.  Neither is held back. */
++    if (!r->resp_body_entity_hook_wanted
++        || r->resp_body_entity_hook_eos_sent
++        || (r->conf.stream_response_body & FDEVENT_STREAM_RESPONSE_BUFMIN)
++        || light_btst(r->resp_htags, HTTP_HEADER_UPGRADE)
++        || r->http_method == HTTP_METHOD_CONNECT
++        || chunkqueue_length(&r->write_queue) > HTTP_RESPONSE_MSCONNECTOR_HOLD)
++        return 0;
++    /* a stream can stay open without ever reaching the hold size */
++    type = http_header_response_get(r, HTTP_HEADER_CONTENT_TYPE,
++                                    CONST_STR_LEN("Content-Type"));
++    return NULL == type
++        || (!buffer_eq_icase_ssn(type->ptr, CONST_STR_LEN("text/event-stream"))
++            && !buffer_eq_icase_ssn(type->ptr, CONST_STR_LEN("application/grpc"))
++            && !buffer_eq_icase_ssn(type->ptr,
++                 CONST_STR_LEN("multipart/x-mixed-replace")));
++}
++
++/* Visit entity bytes that reached the queue without an append callback, for
++ * example a local file, while the response can still be replaced. */
++__attribute_noinline__
++static int
++http_response_msconnector_visit (request_st * const r)
++{
++    const int rc = http_chunk_msconnector_entity_pending(r);
++
++    if (0 == rc)
++        return 1;
++    if (rc < 0) {
++        /* never send the uninspected entity; keep a selected error status */
++        if (r->http_status < 400)
++            return 0;
++        r->handler_module = NULL;
++        http_response_body_clear(r, 0);
++        r->resp_body_finished = 1;
++    }
++    if (r->http_status >= 400)
++        http_response_static_errdoc(r);
++    return 1;
++}
++
++
+ __attribute_noinline__
+ static handler_t
+ http_response_write_prepare(request_st * const r)
+@@ -739,6 +801,9 @@
+     if (r->gw_dechunk && !buffer_is_blank(&r->gw_dechunk->b))
+         http_response_merge_trailers(r);
+ 
++    if (!http_response_msconnector_visit(r))
++        return HANDLER_ERROR;
++
+     /* Allow filter plugins to change response headers */
+     switch (plugins_call_handle_response_start(r)) {
+       case HANDLER_GO_ON:
+@@ -993,7 +1058,8 @@
+             && (!r->resp_body_started
+                 || 0 == (r->conf.stream_response_body
+                          & (FDEVENT_STREAM_RESPONSE
+-                           |FDEVENT_STREAM_RESPONSE_BUFMIN))))
++                           |FDEVENT_STREAM_RESPONSE_BUFMIN))
++                || http_response_msconnector_hold(r)))
+             return HANDLER_WAIT_FOR_EVENT; /* come back here */
+         /* response headers received from backend; start response */
+         __attribute_fallthrough__
+--- a/src/http-header-glue.c
++++ b/src/http-header-glue.c
+@@ -15,6 +15,7 @@
+ #include "http_etag.h"
+ #include "http_header.h"
+ #include "http_status.h"
++#include "plugins.h"
+ #include "plugin_config.h" /* config_feature_bool */
+ #include "sock_addr.h"
+ #include "stat_cache.h"
+@@ -320,8 +321,11 @@
+ void http_response_body_clear (request_st * const r, int preserve_length) {
+     r->resp_body_finished = 0;
+     r->resp_body_started = 0;
+-    r->resp_send_chunked = 0;
+-    r->resp_body_scratchpad = -1;
++	r->resp_send_chunked = 0;
++	r->resp_body_scratchpad = -1;
++	r->resp_body_entity_hook_eos_sent = 0;
++	r->resp_body_entity_hook_suppressed = 0;
++	r->resp_body_entity_hook_next_offset = 0;
+     if (light_btst(r->resp_htags, HTTP_HEADER_TRANSFER_ENCODING)) {
+         http_header_response_unset(r, HTTP_HEADER_TRANSFER_ENCODING,
+                                    CONST_STR_LEN("Transfer-Encoding"));
+@@ -708,6 +712,14 @@
+ 		__attribute_fallthrough__
+ 	case CON_STATE_WRITE:
+ 		if (!r->resp_body_finished) {
++			/* The backend ended the response without a length or a final
++			 * chunk.  Report the end of the entity before it is framed. */
++			if ((!r->gw_dechunk || r->gw_dechunk->done)
++			    && 0 != http_chunk_msconnector_entity_close(r)) {
++				if (!r->resp_body_finished)
++					http_response_backend_error(r);
++				break;
++			}
+ 			if (r->http_version == HTTP_VERSION_1_1)
+ 				http_chunk_close(r);
+ 		  #if 0
+@@ -783,6 +795,8 @@
+ static int http_response_append_buffer(request_st * const r, buffer * const mem, const int simple_accum) {
+     /* Note: this routine is separate from http_response_append_mem() to
+      * potentially avoid copying buffer by using http_chunk_append_buffer(). */
++    int eos = 0;
++    int rc;
+ 
+     if (r->resp_decode_chunked)
+         return http_chunk_decode_append_buffer(r, mem);
+@@ -799,6 +813,7 @@
+         }
+         else { /* (r->resp_body_scratchpad <= 0) */
+             r->resp_body_finished = 1;
++            eos = 1;
+             if (__builtin_expect( (r->resp_body_scratchpad < 0), 0)) {
+                 /*(silently truncate if data exceeds Content-Length)*/
+                 len += r->resp_body_scratchpad;
+@@ -816,12 +831,18 @@
+              && http_response_append_buffer_simple_accum(r, buffer_clen(mem))) {
+         return 0; /*(accumulate small reads in buffer)*/
+     }
+-    return http_chunk_append_buffer(r, mem);
++    rc = http_chunk_append_buffer(r, mem);
++    if (0 != rc || !eos)
++        return rc;
++    return http_chunk_msconnector_entity_close(r);
+ }
+ 
+ 
+ #ifdef HAVE_SPLICE
+ static int http_response_append_splice(request_st * const r, http_response_opts * const opts, buffer * const b, const int fd, unsigned int toread) {
++    /* Splice bypasses userspace entity callbacks; keep consumers observable. */
++    if (plugins_response_body_hook_registered(r))
++        return 0;
+     /* check if worthwhile to splice() to avoid copying through userspace */
+     /*assert(opts->simple_accum);*//*(checked in caller)*/
+     if (r->resp_body_scratchpad >= toread
+@@ -857,6 +878,9 @@
+ 
+ 
+ static int http_response_append_mem(request_st * const r, const char * const mem, uint32_t len) {
++    int eos = 0;
++    int rc;
++
+     if (r->resp_decode_chunked)
+         return http_chunk_decode_append_mem(r, mem, len);
+ 
+@@ -864,6 +888,7 @@
+         r->resp_body_scratchpad -= (off_t)len;
+         if (r->resp_body_scratchpad <= 0) {
+             r->resp_body_finished = 1;
++            eos = 1;
+             if (__builtin_expect( (r->resp_body_scratchpad < 0), 0)) {
+                 /*(silently truncate if data exceeds Content-Length)*/
+                 len = (size_t)(r->resp_body_scratchpad + (off_t)len);
+@@ -875,7 +900,10 @@
+         /*(silently truncate if data exceeds Content-Length)*/
+         return 0;
+     }
+-    return http_chunk_append_mem(r, mem, len);
++    rc = http_chunk_append_mem(r, mem, len);
++    if (0 != rc || !eos)
++        return rc;
++    return http_chunk_msconnector_entity_close(r);
+ }
+ 
+ 
+@@ -1501,8 +1529,13 @@
+                 /* check if Content-Length provided and response body received
+                  * (done here instead of http_response_process_headers() since
+                  *  backends which set opts->parse() might handle differently)*/
+-                if (0 == r->resp_body_scratchpad)
++                if (0 == r->resp_body_scratchpad) {
+                     r->resp_body_finished = 1;
++                    /* A real CL0 completion has no entity append to deliver
++                     * EOS. Observe it here, never synthesize EOS from reset. */
++                    if (0 != http_chunk_msconnector_entity_close(r))
++                        return HANDLER_ERROR;
++                }
+                 /* enable simple accumulation of small reads in some situations
+                  * no Content-Length (will read to EOF)
+                  * Content-Length (will read until r->resp_body_scratchpad == 0)
+--- a/src/gw_backend.c
++++ b/src/gw_backend.c
+@@ -9,6 +9,7 @@
+ #include "gw_backend.h"
+ 
+ #include <sys/types.h>
++#include "plugins.h"
+ #include "sys-socket.h"
+ #include "sys-stat.h"
+ #include "sys-unistd.h" /* <unistd.h> */
+@@ -2433,6 +2434,23 @@
+     case HANDLER_FINISHED:
+         /*hctx->read_ts =*/ proc->last_used = log_monotonic_secs;
+ 
++        /* A response without content may still announce its length. */
++        if (r->resp_body_started
++            && r->http_method != HTTP_METHOD_HEAD
++            && r->http_status != 204 && r->http_status != 304
++            && (r->resp_body_scratchpad > 0
++                || (r->resp_decode_chunked && r->gw_dechunk != NULL
++                    && !r->gw_dechunk->done))) {
++            if (!r->resp_body_entity_hook_eos_sent) {
++                r->resp_body_entity_hook_eos_sent = 1;
++                (void)plugins_call_handle_response_abort(
++                    r, PLUGIN_RESPONSE_ABORT_UPSTREAM_EOF);
++            }
++            http_response_backend_error(r);
++            gw_connection_close(hctx, r);
++            return HANDLER_FINISHED;
++        }
++
+         if (hctx->gw_mode == GW_AUTHORIZER
+             && (200 == r->http_status || 0 == r->http_status))
+             return gw_authorizer_ok(hctx, r);

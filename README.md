@@ -8,6 +8,23 @@ configuration examples, build orchestration, and tools for checking their
 behavior. The engine evaluates rules; each native connector supplies host
 data and translates an engine decision into a host action.
 
+## Status of each connector
+
+As of 2026-12-25. All four connectors passed the local live tests: Phases 1 to
+4, the three Phase 4 modes, and the OWASP CRS. None of them is approved for
+production use yet.
+
+| Connector | Status | Tested host and protocols | Next open work |
+| --- | --- | --- | --- |
+| Apache | Works, with one known gap | 2.4.72: HTTP/1.1, HTTP/2 | The backend can receive parts of the request body before Phase 2 is decided ([TODO](connectors/apache/TODO.md)) |
+| NGINX | Works | 1.31.11: HTTP/1.1, HTTP/2, HTTP/3 | Run the HTTP/2 and HTTP/3 tests through the Framework ([TODO](connectors/nginx/TODO.md)) |
+| HAProxy | Works, needs the patched build | 3.2.28: HTTP/1.1, HTTP/2, HTTP/3 | Remove the unused companion path; accept rules directly in the HAProxy configuration ([TODO](connectors/haproxy/TODO.md)) |
+| lighttpd | Works, needs the patched build | 1.4.85: HTTP/1.1, HTTP/2 | Only the work listed below for all four ([TODO](connectors/lighttpd/TODO.md)) |
+
+Missing for all four: a recorded evidence run, load tests, and capability flags
+for audit log and reload. The section
+[What each connector can do](#what-each-connector-can-do) lists the details.
+
 **New to the project?** Read [Getting started](docs/getting-started.md), then
 choose a host in [Examples](examples/README.md). For an existing installation,
 read [Migration](docs/migration.md) before reusing its configuration.
@@ -25,6 +42,41 @@ The [connector index](docs/connectors/README.md) records each route's build
 boundary. Source presence and build success do not establish host runtime
 behavior; consult the [body-inspection matrix](docs/body-inspection-review-matrix.md)
 and current run evidence for such claims.
+
+## What each connector can do
+
+As of 2026-12-25. All four connectors were tested on a running host with
+libModSecurity 3.0.18. "Yes" means that the test passed in the modes `safe`,
+`strict`, and `off`.
+
+| Capability | Apache | NGINX | HAProxy | lighttpd |
+| --- | --- | --- | --- | --- |
+| Tested host version | 2.4.72 | 1.31.11 | 3.2.28, patched build | 1.4.85, patched build |
+| Allow, deny, and redirect in Phases 1 to 4 | Yes | Yes | Yes | Yes |
+| [Responses up to 64 KiB wait for Phase 4](docs/phase4-response-result.md) | Yes | Yes | Yes, with `tune.bufsize 81920` | Yes |
+| A late match is logged (`safe`) or cuts off the response (`strict`, `off`) | Yes | Yes | Yes | Yes |
+| The backend gets the request body only after Phase 2 | No, planned | Yes | Yes, with [two settings](connectors/haproxy/README.md#phase-4-result-by-response-type) | Yes |
+| [HTTP/2](docs/protocol-parity.md) with and without TLS | Yes | Yes | Yes | Yes; TLS needs a build option |
+| [HTTP/3](docs/protocol-parity.md) | The host has none | Yes | Yes, with a build option | The host has none |
+| Response compression by the host (gzip) | Yes | Yes | Yes | Yes; backend responses over 64 KiB can stay uncompressed |
+| OWASP CRS 4.30.0 | Yes | Yes | Yes | Yes |
+| Audit log, and reload without a failed request | Yes | Yes | Yes | Yes |
+| The host refuses to start or reload with a broken rules file | Yes | Yes | Yes | Yes |
+| Open work | [TODO](connectors/apache/TODO.md) | [TODO](connectors/nginx/TODO.md) | [TODO](connectors/haproxy/TODO.md) | [TODO](connectors/lighttpd/TODO.md) |
+
+Not covered on any host:
+
+- Rules do not see the text of a response that the backend has already
+  compressed. Remove `Accept-Encoding` from the request to the backend and let
+  the host compress.
+- Loading rules from a URL is switched off.
+- These were local tests. There is no signed evidence run, no load test, and no
+  approval for production use. The capability files therefore say
+  `implemented_not_asserted`, not `verified`.
+
+The hosts prepare a request differently before the rules see it. The
+[connector index](docs/connectors/README.md#what-rules-see) lists the
+differences.
 
 ## Quick start
 

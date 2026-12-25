@@ -8,6 +8,23 @@ Konfigurationsbeispiele, Build-Steuerung und Werkzeuge zur Verhaltensprüfung.
 Die Engine wertet Regeln aus; der native Connector liefert die Hostdaten und
 übersetzt eine Entscheidung in eine Hostaktion.
 
+## Status je Connector
+
+Stand: 25.12.2026. Alle vier Connectoren haben die lokalen Live-Tests bestanden:
+Phase 1 bis 4, die drei Phase-4-Modi und das OWASP CRS. Für den Produktivbetrieb
+ist noch keiner freigegeben.
+
+| Connector | Status | Getesteter Server und Protokolle | Nächste offene Arbeit |
+| --- | --- | --- | --- |
+| Apache | Funktioniert, mit einer bekannten Lücke | 2.4.72: HTTP/1.1, HTTP/2 | Das Backend kann Teile des Request-Bodys bekommen, bevor Phase 2 entschieden ist ([TODO](connectors/apache/TODO.de.md)) |
+| NGINX | Funktioniert | 1.31.11: HTTP/1.1, HTTP/2, HTTP/3 | Die HTTP/2- und HTTP/3-Tests über das Framework ausführen ([TODO](connectors/nginx/TODO.de.md)) |
+| HAProxy | Funktioniert, braucht den gepatchten Build | 3.2.28: HTTP/1.1, HTTP/2, HTTP/3 | Den ungenutzten Companion-Pfad entfernen; Regeln direkt in der HAProxy-Konfiguration annehmen ([TODO](connectors/haproxy/TODO.de.md)) |
+| lighttpd | Funktioniert, braucht den gepatchten Build | 1.4.85: HTTP/1.1, HTTP/2 | Nur die unten genannten Punkte für alle vier ([TODO](connectors/lighttpd/TODO.de.md)) |
+
+Bei allen vier fehlen ein aufgezeichneter Nachweislauf, Lasttests und
+Capability-Flags für Audit-Log und Neuladen. Die Einzelheiten stehen unter
+[Was jeder Connector kann](#was-jeder-connector-kann).
+
 **Neu im Projekt?** Mit [Einstieg](docs/getting-started.de.md) beginnen und danach
 unter [Beispiele](examples/README.de.md) einen Host wählen. Für eine vorhandene
 Installation vor der Wiederverwendung der Konfiguration die
@@ -26,6 +43,41 @@ Der [Connector-Index](docs/connectors/README.de.md) beschreibt die Build-Grenze
 jedes Wegs. Quellcode und Build-Erfolg belegen kein Host-Laufzeitverhalten;
 dafür die [Body-Inspection-Matrix](docs/body-inspection-review-matrix.de.md)
 und aktuelle Laufnachweise heranziehen.
+
+## Was jeder Connector kann
+
+Stand: 25.12.2026. Alle vier Connectoren wurden an einem laufenden Server mit
+libModSecurity 3.0.18 getestet. „Ja“ heißt: Der Test war in den Modi `safe`,
+`strict` und `off` erfolgreich.
+
+| Fähigkeit | Apache | NGINX | HAProxy | lighttpd |
+| --- | --- | --- | --- | --- |
+| Getestete Serverversion | 2.4.72 | 1.31.11 | 3.2.28, gepatchter Build | 1.4.85, gepatchter Build |
+| Erlauben, Sperren und Umleiten in Phase 1 bis 4 | Ja | Ja | Ja | Ja |
+| [Antworten bis 64 KiB warten auf Phase 4](docs/phase4-response-result.de.md) | Ja | Ja | Ja, mit `tune.bufsize 81920` | Ja |
+| Ein später Treffer wird protokolliert (`safe`) oder bricht die Antwort ab (`strict`, `off`) | Ja | Ja | Ja | Ja |
+| Das Backend bekommt den Request-Body erst nach Phase 2 | Nein, geplant | Ja | Ja, mit [zwei Einstellungen](connectors/haproxy/README.de.md#phase-4-ergebnis-je-antworttyp) | Ja |
+| [HTTP/2](docs/protocol-parity.de.md) mit und ohne TLS | Ja | Ja | Ja | Ja; TLS braucht eine Build-Option |
+| [HTTP/3](docs/protocol-parity.de.md) | Kann der Server nicht | Ja | Ja, mit einer Build-Option | Kann der Server nicht |
+| Der Server komprimiert Antworten (gzip) | Ja | Ja | Ja | Ja; Backend-Antworten über 64 KiB bleiben teils unkomprimiert |
+| OWASP CRS 4.30.0 | Ja | Ja | Ja | Ja |
+| Audit-Log und Neuladen ohne fehlgeschlagene Anfrage | Ja | Ja | Ja | Ja |
+| Der Server lehnt eine fehlerhafte Regeldatei beim Start und beim Neuladen ab | Ja | Ja | Ja | Ja |
+| Offene Arbeiten | [TODO](connectors/apache/TODO.de.md) | [TODO](connectors/nginx/TODO.de.md) | [TODO](connectors/haproxy/TODO.de.md) | [TODO](connectors/lighttpd/TODO.de.md) |
+
+Auf keinem Server abgedeckt:
+
+- Hat das Backend eine Antwort bereits komprimiert, sehen die Regeln ihren Text
+  nicht. `Accept-Encoding` aus der Anfrage an das Backend entfernen und den
+  Server komprimieren lassen.
+- Das Laden von Regeln über eine URL ist abgeschaltet.
+- Es waren lokale Tests. Es gibt keinen signierten Nachweislauf, keinen Lasttest
+  und keine Freigabe für den Produktivbetrieb. In den Capability-Dateien steht
+  deshalb `implemented_not_asserted` und nicht `verified`.
+
+Die Server bereiten eine Anfrage unterschiedlich auf, bevor die Regeln sie
+sehen. Die Unterschiede stehen im
+[Connector-Index](docs/connectors/README.de.md#was-die-regeln-sehen).
 
 ## Schnellstart
 

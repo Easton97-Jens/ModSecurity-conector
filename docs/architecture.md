@@ -47,10 +47,13 @@ selected host build. Each has one selected native profile.
 
 | Host integration | Current host-family core route | Response-body boundary |
 | --- | --- | --- |
-| Apache | Native HTTPD module | Progressive pre-EOS forwarding; the terminal EOS fragment waits for the final P4 decision |
+| Apache | Native HTTPD module | Output filter and end of the response brigade |
 | NGINX | Native HTTP module | Response filter and request/subrequest end-of-stream |
 | HAProxy | Native HTX filter | HTX end-of-stream |
 | lighttpd | Patched native module | Decoded entity-body EOS in the matched patched host |
+
+All four hosts hold a response of up to 64 KiB until Phase 4 is decided, see
+[What the client sees when a Phase-4 rule matches](phase4-response-result.md).
 
 Each connector guide documents its host-specific route, lifecycle, build path,
 limitations, compatibility paths, operations, and validation:
@@ -64,7 +67,7 @@ limitations, compatibility paths, operations, and validation:
 | P1 | Request-header processing after Connection/URI prerequisites | Map request metadata and apply an eligible pre-commit intervention | Connection and URI are prerequisites, not P1 itself |
 | P2 | Request-body append and finalization | Stream or buffer only as the selected host route permits; finalize once at request EOS | Body support is profile-specific |
 | P3 | Response-header processing | Preserve original status and determine whether headers are still mutable | A P3 result does not establish P4 behavior |
-| P4 | Response-body append and finalization | Process bounded chunks, honor the selected host release boundary, and resolve late intervention safely; Apache forwards the normalized pre-EOS prefix before its final P4 decision | Post-commit action remains host- and evidence-dependent |
+| P4 | Response-body append and finalization | Process bounded chunks, honor the selected host release boundary, and resolve late intervention safely; hold a response of up to 64 KiB until P4 has decided | Post-commit action remains host- and evidence-dependent |
 | Logging | Transaction logging and cleanup | Emit payload-safe metadata and release host/engine state exactly once | Logs are run-scoped evidence, not a runtime guarantee |
 
 The engine-facing public sequence is based on libmodsecurity v3 calls for
@@ -102,9 +105,11 @@ must have a documented lifetime at every adapter boundary.
 The selected Safe P4 behavior is conservative: a post-commit condition is
 recorded as a bounded, payload-safe observation unless the selected host route
 and run evidence prove a client-visible action. A documentation label such as
-<code>strict</code> is not proof of an abort or HTTP error. Apache forwards
-data and FLUSH buckets at its next-filter boundary before the final P4 decision.
-After that commitment boundary, an ordinary disruptive P4 result uses Safe
+<code>strict</code> is not proof of an abort or HTTP error. Every connector
+holds a response of up to 64 KiB until P4 has decided and forwards a larger one
+while it is inspected; see
+[what the client sees when a Phase-4 rule matches](phase4-response-result.md).
+After the commitment boundary, an ordinary disruptive P4 result uses Safe
 <code>log_only</code> or Strict <code>abort_connection</code>; it cannot rewrite
 the forwarded prefix. Native engine body-limit Reject is a terminal inspection
 failure and aborts an already-committed response in every connector mode.

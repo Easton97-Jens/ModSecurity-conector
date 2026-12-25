@@ -2,6 +2,7 @@
 #ifndef LIGHTTPD_MODSECURITY_MAPPER_H
 #define LIGHTTPD_MODSECURITY_MAPPER_H
 
+#include <netinet/in.h>
 #include <stddef.h>
 #include <sys/types.h>
 
@@ -31,6 +32,7 @@ typedef int (*lighttpd_modsecurity_body_chunk_consumer)(
 typedef struct lighttpd_modsecurity_map_storage {
     msconnector_header *headers;
     size_t header_count;
+    char server_address[INET6_ADDRSTRLEN];
 } lighttpd_modsecurity_map_storage;
 
 #define lighttpd_modsecurity_config_init msconnector_generic_config_init

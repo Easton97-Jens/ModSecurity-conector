@@ -23,9 +23,10 @@
     "connectors/lighttpd/build/build_patched_host.sh"
   ],
   "host_model_constraints": [
-    "The selected route compiles a native module against the matched patched lighttpd core.",
-    "The patched request and HTTP/1 identity response entity hooks are source contracts; current host evidence is required for runtime claims.",
-    "gzip, brotli, HTTP/2, HTTP/3, and unrestricted post-commit behavior are outside the selected source claim."
+    "The selected route compiles a native module against the matched patched lighttpd core; module and core must have the same hook ABI.",
+    "With request-body inspection the module requires msconnector.request-body-gate = \"pre-upstream\"; lighttpd does not start without it.",
+    "HTTPS and HTTP/2 over TLS need a build with LIGHTTPD_PATCHED_OPENSSL=1. lighttpd has no HTTP/3.",
+    "Results of local live tests are not canonical run evidence."
   ],
   "capabilities": {
     "connection_metadata": {
@@ -38,7 +39,7 @@
     },
     "request_body_buffered": {
       "state": "implemented_not_asserted",
-      "reason": "The patched native host and module expose this source path; current matching host evidence is required."
+      "reason": "With msconnector.request-body-gate = \"pre-upstream\" the request reaches the backend only after Phase 2 is decided. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "request_body_streaming": {
       "state": "not_implemented",
@@ -54,43 +55,43 @@
     },
     "response_body_streaming": {
       "state": "implemented_not_asserted",
-      "reason": "The patched ABI ingests borrowed HTTP/1.1 identity entity ranges before transfer framing. Bounded native H1 diagnostics exercised streaming; matching canonical qualification remains pending."
+      "reason": "The patched core passes each range of the response body before transfer framing. A response is held up to 64 KiB; a larger one is forwarded while it is inspected. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "phase1": {
       "state": "implemented_not_asserted",
-      "reason": "The URI-clean hook starts the transaction and processes request headers; a fresh canonical Phase-1 result is pending."
+      "reason": "Phase 1 decides the request line and headers before the request reaches the backend. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "phase2": {
       "state": "implemented_not_asserted",
-      "reason": "The patched native host and module expose this source path; current matching host evidence is required."
+      "reason": "Phase 2 decides the request body, with a Content-Length and chunked. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "phase3": {
       "state": "implemented_not_asserted",
-      "reason": "The response-start hook invokes Common Runtime response processing with mapped headers; real Phase-3 behavioral evidence is pending."
+      "reason": "Phase 3 decides the status and headers of the response before they are sent. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "phase4": {
       "state": "implemented_not_asserted",
-      "reason": "The patched identity entity callback finishes P4 at EOS. Bounded native H1 diagnostics observed P4 rule decisions; canonical qualification of the current composition remains pending."
+      "reason": "The response hook finishes Phase 4 exactly once at the end of the response. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "phase4_rule_evaluation": {
       "state": "implemented_not_asserted",
-      "reason": "Bounded native H1 diagnostics observed rule 1100301 through the patched identity entity path. Rules finish at EOS; per-chunk evaluation is not claimed. Canonical qualification remains pending."
+      "reason": "A Phase-4 rule on the response body is evaluated once at the end of the response. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "phase4_pre_commit_deny": {
       "state": "implemented_not_asserted",
-      "reason": "Bounded native H1 diagnostics observed compact precommit P4 denial with 403. Canonical qualification of the current composition remains pending; no late status rewrite is claimed."
+      "reason": "A response of up to 64 KiB is held until Phase 4 is decided, so the status or redirect of the rule replaces it before commitment. Streaming media types are exempt. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "late_intervention": {
       "state": "implemented_not_asserted",
-      "reason": "The patched callback applies the shared late-intervention policy. Bounded native H1 diagnostics observed Safe log_only and Strict abort_connection after commit; canonical qualification remains pending."
+      "reason": "After a part of the response was forwarded, safe logs the match, and strict and off cut off the response. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "late_intervention_log_only": {
       "state": "implemented_not_asserted",
-      "reason": "The patched source records late Safe rule decisions as log_only while preserving delivery. Bounded native H1 diagnostics observed the complete response and correlated event; canonical qualification remains pending."
+      "reason": "In safe mode a match after commitment is logged and the complete response is delivered. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "late_intervention_abort": {
       "state": "implemented_not_asserted",
-      "reason": "The additive H1 http_chunk_msconnector_abort_response export discards unsent output and invokes native backend-error cleanup. Bounded native H1 diagnostics observed Strict truncation, EOF, a correlated abort event and a healthy follow-up. Canonical qualification remains pending."
+      "reason": "In strict and off mode a match after commitment cuts off the response: HTTP/1 closes the connection and HTTP/2 resets the stream. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "late_intervention_status_metadata": {
       "state": "implemented_not_asserted",
@@ -98,11 +99,11 @@
     },
     "deny": {
       "state": "implemented_not_asserted",
-      "reason": "A disruptive Common Runtime decision is mapped to a lighttpd error status in request and response-start hooks; canonical evidence is pending."
+      "reason": "A deny rule answers with its status in all four phases before commitment. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "redirect": {
-      "state": "not_implemented",
-      "reason": "The native decision mapper accepts only error statuses and normalizes redirect statuses to a denial without a Location header."
+      "state": "implemented_not_asserted",
+      "reason": "A redirect rule answers with its status and the Location header in all four phases before commitment. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "drop": {
       "state": "not_implemented",
@@ -110,11 +111,11 @@
     },
     "abort_connection": {
       "state": "implemented_not_asserted",
-      "reason": "This declaration applies to the patched native module; current matching host evidence is required before a runtime claim."
+      "reason": "A match after commitment in strict or off mode cuts off the response: HTTP/1 closes the connection and HTTP/2 resets the stream. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "log_only": {
       "state": "implemented_not_asserted",
-      "reason": "Non-disruptive rules leave the lighttpd request or response allowed; explicit canonical log-only evidence is pending."
+      "reason": "A rule that does not block leaves the request and the response unchanged. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "transaction_id": {
       "state": "implemented_not_asserted",
@@ -122,7 +123,7 @@
     },
     "event_jsonl": {
       "state": "implemented_not_asserted",
-      "reason": "Common Runtime writes bounded metadata-only disruptive-decision JSONL from the native path; canonical event evidence is pending."
+      "reason": "Decisions are written to a bounded JSONL file with metadata only, without body contents. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "config_inline_rules": {
       "state": "implemented_not_asserted",
@@ -130,7 +131,7 @@
     },
     "config_rules_file": {
       "state": "implemented_not_asserted",
-      "reason": "The native plugin uses the Common Runtime local rules-file path; canonical positive and negative evidence is pending."
+      "reason": "The connector loads its rules from a local file. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "config_remote_rules": {
       "state": "not_implemented",
@@ -142,15 +143,15 @@
     },
     "request_body_incremental_ingest": {
       "state": "implemented_not_asserted",
-      "reason": "The patched native host and module expose this source path; current matching host evidence is required."
+      "reason": "The patched core passes each range of the request body to the engine once. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "response_body_incremental_ingest": {
       "state": "implemented_not_asserted",
-      "reason": "The patched HTTP/1.1 identity callback supplies borrowed ranges before transfer framing and finishes once at EOS. Bounded synchronized native H1 diagnostics exercised this path; canonical qualification remains pending."
+      "reason": "Each block of the response body goes to the engine once, before it is forwarded. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "phase4_end_of_stream_evaluation": {
       "state": "implemented_not_asserted",
-      "reason": "The patched entity callback invokes the Common finish API once at EOS; bounded native H1 diagnostics observed the resulting Phase-4 rule decision. Per-chunk rule evaluation is not claimed; canonical qualification remains pending."
+      "reason": "Phase 4 finishes exactly once at the end of the response, before a held response is released. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "content_type_scope": {
       "state": "not_implemented",
@@ -170,55 +171,55 @@
     },
     "no_full_response_buffering": {
       "state": "implemented_not_asserted",
-      "reason": "The patched callback retains no full-response queue copy. Bounded synchronized native H1 diagnostics observed a client prefix before release of the upstream tail; canonical qualification of the current composition remains pending."
+      "reason": "The connector holds at most 64 KiB until Phase 4 is decided and forwards a larger response while it is inspected. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "first_byte_before_response_end": {
       "state": "implemented_not_asserted",
-      "reason": "Bounded synchronized native H1 diagnostics observed the first client body bytes before release of the upstream tail. The canonical first-byte case for the current composition remains pending."
+      "reason": "A response larger than 64 KiB and an event stream reach the client before the backend has ended them. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "http1_content_length": {
-      "state": "configured_not_exercised",
-      "reason": "The native plugin can load in a lighttpd HTTP/1.1 host, but the canonical Content-Length transport case has not run."
+      "state": "implemented_not_asserted",
+      "reason": "Responses with a Content-Length arrive unchanged or with the status of the rule. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "http1_chunked": {
-      "state": "configured_not_exercised",
-      "reason": "The native plugin can load in a lighttpd HTTP/1.1 host, but no canonical chunked transport evidence is attached."
+      "state": "implemented_not_asserted",
+      "reason": "Chunked requests and responses arrive unchanged or with the status of the rule. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "keep_alive": {
-      "state": "configured_not_exercised",
-      "reason": "No canonical sequential-request keep-alive run is attached to the native plugin."
+      "state": "implemented_not_asserted",
+      "reason": "Several requests on one connection keep separate decisions. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "parallel_requests": {
-      "state": "not_implemented",
-      "reason": "The canonical parallel full-lifecycle isolation evidence path is not implemented for lighttpd."
+      "state": "implemented_not_asserted",
+      "reason": "Allowed and blocked requests with 32 parallel clients keep separate decisions. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "http2": {
-      "state": "unsupported_by_host_model",
-      "reason": "The pinned native lighttpd integration has no asserted HTTP/2 full-lifecycle transport path."
+      "state": "implemented_not_asserted",
+      "reason": "Phases 1 to 4 decide HTTP/2 requests over TLS and h2c. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "http2_downstream": {
-      "state": "not_implemented",
-      "reason": "The pinned patched lighttpd module rejects HTTP/2 requests; a decoded H2 stream hook is not implemented."
+      "state": "implemented_not_asserted",
+      "reason": "Phases 1 to 4 decide HTTP/2 requests of the client. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "http2_upstream": {
       "state": "not_implemented",
       "reason": "No patched lighttpd upstream HTTP/2 profile is implemented."
     },
     "http2_tls_alpn": {
-      "state": "not_implemented",
-      "reason": "The managed lighttpd build currently disables TLS backends and has no h2 ALPN listener."
+      "state": "implemented_not_asserted",
+      "reason": "HTTP/2 over TLS is negotiated with ALPN. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "http2_cleartext_h2c": {
-      "state": "not_implemented",
-      "reason": "No patched lighttpd h2c integration profile is implemented."
+      "state": "implemented_not_asserted",
+      "reason": "HTTP/2 without TLS works with prior knowledge. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "http2_multiplexing": {
-      "state": "not_implemented",
-      "reason": "The patched module has no H2 stream lifecycle or multiplexing contract."
+      "state": "implemented_not_asserted",
+      "reason": "Allowed, blocked, and cut-off streams on one connection keep separate decisions. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "http2_stream_reset": {
-      "state": "not_implemented",
-      "reason": "No lighttpd HTTP/2 stream-reset hook is implemented."
+      "state": "implemented_not_asserted",
+      "reason": "A match after commitment resets only its own stream; the other streams of the connection complete. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "http3_downstream": {
       "state": "not_implemented",
@@ -245,8 +246,8 @@
       "reason": "No lighttpd H3 stream-reset API exists in the pinned host profile."
     },
     "protocol_transaction_isolation": {
-      "state": "not_implemented",
-      "reason": "No multiplexed protocol transaction-isolation evidence is implemented."
+      "state": "implemented_not_asserted",
+      "reason": "Each HTTP/2 stream has its own transaction. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "protocol_first_byte_before_response_end": {
       "state": "not_implemented",
@@ -257,12 +258,12 @@
       "reason": "No decoded modern-protocol response-body hook exists for a no-full-buffer proof."
     },
     "client_abort": {
-      "state": "not_implemented",
-      "reason": "No native client-abort cleanup case records canonical transport metadata."
+      "state": "implemented_not_asserted",
+      "reason": "When the client disconnects during a request body, a held response, or a large response, the transaction ends and its descriptors are released. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "upstream_abort": {
-      "state": "not_implemented",
-      "reason": "No native upstream-abort cleanup case records canonical transport metadata."
+      "state": "implemented_not_asserted",
+      "reason": "When the backend ends a held response too early, the client receives 502. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "response_body_decompression": {
       "state": "not_implemented",

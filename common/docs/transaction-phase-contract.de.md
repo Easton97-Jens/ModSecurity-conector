@@ -338,33 +338,36 @@ umgehen.
 
 ## Ausgewählte native Produktrouten
 
-| Lösung | P1/P2-Pfad | P3/P4-Pfad | Aktuelle Grenze |
+| Connector | Weg für P1/P2 | Weg für P3/P4 | Profil |
 | --- | --- | --- | --- |
-| Apache | natives Modul | native Filter | Direkter Vertrag; jeder begrenzte Response-Daten-Bucket vor EOS wird genau einmal angehängt und sofort an den nächsten Filter weitergereicht. Das terminale EOS-Fragment schließt P4 genau einmal ab; ein späteres Ergebnis folgt der gemeinsamen Post-Commit-Policy. |
-| NGINX | native Access-/Body-Callbacks | native Header-/Body-Filter | Direkter Vertrag; dateibasierte Request-Bodies tragen ihren tatsächlichen File-Offset zu P2s begrenztem Zähler bei. File-only-P4-Buffer werden in genau einen wiederverwendeten 32-KiB-Scratch-Bereich gelesen und genau einmal angehängt; fehlerhafte oder kurze Dateilesungen schlagen vor dem Forwarding fail-closed fehl. |
-| HAProxy HTX | HTX-Filter | HTX-Filter | Direktes Profil <code>haproxy-htx</code> / <code>htx-filter</code>. |
-| lighttpd Patched | gepatchter Request-Range-Hook | gepatchter Response-Entity-Hook | Direktes Profil <code>lighttpd-patched</code> / <code>patched-native-lighttpd</code>. |
+| Apache | Natives Modul | Native Ausgabefilter | `native-httpd-module` |
+| NGINX | Native Access- und Body-Callbacks | Native Header- und Body-Filter | `native-nginx-http-module` |
+| HAProxy | HTX-Filter | HTX-Filter | `haproxy-htx` / `htx-filter` |
+| lighttpd | Hook für Request-Bereiche im gepatchten Core | Hook für die Antwort im gepatchten Core | `lighttpd-patched` / `patched-native-lighttpd` |
 
-## P4-Implementierungs- und Evidenzmatrix
+## Phase 4 am Host
 
-Diese Matrix dokumentiert die beibehaltenen logischen Lösungen, nicht ein
-Ersatz-Hostprofil. <code>implemented</code> bedeutet, dass der gemeinsame
-Vertrag in der ausgewählten Source-/Adaptergrenze vorhanden ist;
-<code>verified</code> bedeutet, dass dieser Task den genannten begrenzten
-Komponententest tatsächlich ausgeführt hat; <code>pending</code> bedeutet,
-dass direkte Host-/Runtime-Evidence noch erforderlich ist. Sie promoted keine
-Source-Evidence zu einer Production-Behauptung.
+Alle vier Adapter gehen gleich vor:
 
-| Logische Lösung | P4-Status | Aktuelle Evidenz und Grenze |
-| --- | --- | --- |
-| Apache | implemented | Progressives Pre-EOS-Filter-Forwarding und ein EOS-Finish sind quellenverkabelt und vom fokussierten Wiring-Test erfasst; ein aktueller nativer Apache-Hostlauf wird nicht behauptet. |
-| NGINX | implemented | Sein nativer Filter hängt NGINXs speichermaßgeblichen aktuellen Bereich oder begrenzte file-only Scratch-Chunks an, leitet die Chain ohne connector-eigenen vollständigen Response-Buffer weiter und beendet P4 am tatsächlichen EOS. Eine fehlerhafte oder kurze Dateilesung schlägt vor dem Forwarding fail-closed fehl; frische Native-Host-Runtime-Evidence steht aus. |
-| HAProxy HTX | implemented | Das native HTX-Profil mappt aktuelle Body-Blöcke und HTTP-End-of-Message auf den gemeinsamen Vertrag; Strict-Post-Commit-Wire-Verhalten bleibt getrennte Host-Evidence. |
-| lighttpd Patched | pending | Der gepatchte Identity-Entity-Source-/Buildpfad besitzt den gemeinsamen Hook-Vertrag, aber keine aktuelle ausgewählte Host-P4-Runtime-Evidence. Seine Runtime lehnt Strict-Zulassung ab, bis eine Post-Commit-Hostaktion bewiesen ist. |
+1. Jeder Body-Block geht genau einmal an die Engine, bevor er weitergeleitet
+   wird.
+2. Der Adapter hält eine Antwort bis 64 KiB zurück, bis Phase 4 entschieden
+   ist. Die Grenze ist `MSCONNECTOR_RESPONSE_HOLD_LIMIT` in
+   `msconnector/response_hold.h`. Streaming-Medientypen werden nie
+   zurückgehalten.
+3. Das echte Ende der Antwort schließt Phase 4 genau einmal ab. Eine
+   Längengrenze, ein Timeout oder ein Verbindungsabbruch des Clients ist kein
+   Ende der Antwort.
+4. Vor dem Commit der Antwort ersetzt der Status oder die Weiterleitung der
+   Regel die Antwort. Danach wählt der Modus zwischen Protokollieren und
+   Abbrechen.
 
-Die rohe response-blinde SPOP-Protokollgrenze ist für P4
-<code>unsupported</code>. Der verpflichtende native HTX-Companion besitzt
-P3/P4 am tatsächlichen Host-DATA/EOS-Rand und behält dieselbe Transaktion.
+NGINX liest Puffer, die nur in einer Datei liegen, in einen wiederverwendeten
+Bereich von 32 KiB. Schlägt das Lesen fehl oder ist es zu kurz, wird nichts aus
+diesem Puffer weitergeleitet (fail-closed).
+
+Das Ergebnis für den Client, die Ausnahmen und die Host-Einstellungen stehen in
+[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
 
 ## Sicherheits- und Validierungsgrenze
 
