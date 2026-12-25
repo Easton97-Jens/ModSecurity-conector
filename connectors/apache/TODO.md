@@ -12,12 +12,11 @@ how far it is, what has to be done, and when it is finished.
 
 | No. | Task | Priority |
 | --- | --- | --- |
-| 1 | [Hold the request body until Phase 2 is decided](#1-hold-the-request-body-until-phase-2-is-decided) | High |
-| 2 | [Record the evidence run for Apache](#2-record-the-evidence-run-for-apache) | High |
-| 3 | [Move the live test into the Framework](#3-move-the-live-test-into-the-framework) | Medium |
-| 4 | [Run load tests](#4-run-load-tests) | Medium |
-| 5 | [Repair or remove failing Apache test modules](#5-repair-or-remove-failing-apache-test-modules) | Medium |
-| 6 | [Add capability flags for audit log and reload](#6-add-capability-flags-for-audit-log-and-reload) | Low |
+| 1 | [Record the evidence run for Apache](#1-record-the-evidence-run-for-apache) | High |
+| 2 | [Move the live test into the Framework](#2-move-the-live-test-into-the-framework) | Medium |
+| 3 | [Run load tests](#3-run-load-tests) | Medium |
+| 4 | [Repair or remove failing Apache test modules](#4-repair-or-remove-failing-apache-test-modules) | Medium |
+| 5 | [Add capability flags for audit log and reload](#5-add-capability-flags-for-audit-log-and-reload) | Low |
 
 ## Done
 
@@ -26,10 +25,11 @@ listed checks passed.
 
 | Area | What was checked |
 | --- | --- |
-| Phases 1 to 4 | 237 checks in each of the modes `safe`, `strict`, and `off`: allow, deny with `403`, and redirect |
+| Phases 1 to 4 | 239 checks in each of the modes `safe`, `strict`, and `off`: allow, deny with `403`, and redirect |
 | Protocols | HTTP/1.1 and HTTP/2, each with and without TLS |
 | Response sizes | Responses from 0 bytes to 16 MB; up to 64 KiB the client always sees the decision, above that the selected mode applies |
 | Request bodies | `Content-Length` and chunked, slow clients, bodies over the limit, broken chunks, and both headers at once |
+| Hold of the request body | 126 checks with an own backend and an own handler: a request that Phase 2 denies reaches neither a backend nor a script. An allowed body arrives unchanged. See the [README](README.md#request-body-hold). |
 | Compression by the host | 63 checks. Phase 4 sees the uncompressed text, also when `mod_deflate` compresses the response. |
 | OWASP CRS 4.30.0 | 24 checks: normal requests pass, attacks are blocked |
 | Operation | 8 checks: audit log, reload under traffic without a failed request, refusal of a broken rules file |
@@ -43,34 +43,7 @@ Code and build:
 
 ## Open tasks in detail
 
-### 1. Hold the request body until Phase 2 is decided
-
-**Why:** Apache forwards body parts while it reads them. The backend can
-therefore receive the start of a request that Phase 2 blocks later. The other
-three connectors can prevent this.
-
-**State:** Implemented and tested on a separate branch, not part of this
-revision. Its own pull request follows. The first idea is described in the
-[design note](../../docs/connectors/apache-phase-gate-plan.md).
-
-**Steps:**
-
-- [ ] Read the complete body before the handler runs: up to 64 KiB in memory,
-  more in a temporary file.
-- [ ] Answer a body over `LimitRequestBody` with `413`.
-- [ ] Finish Phase 2 once, and pass the body on only after it is allowed.
-- [ ] Add a Framework test with a slow client that checks what the backend
-  received.
-- [ ] Change the README table for Apache from "No, planned" to "Yes".
-
-**Files:** [`src/mod_security3.c`](src/mod_security3.c),
-[`src/msc_filters.c`](src/msc_filters.c), new file for the hold
-
-**Done when:** A request that Phase 2 blocks never reaches the backend, with
-`Content-Length` and with chunked encoding, over HTTP/1.1 and HTTP/2. An
-allowed body arrives unchanged.
-
-### 2. Record the evidence run for Apache
+### 1. Record the evidence run for Apache
 
 **Why:** The local live tests passed, but nobody else can check them from the
 repository. Only a recorded run may raise a flag to `verified`.
@@ -96,12 +69,13 @@ repository. Only a recorded run may raise a flag to `verified`.
 **Done when:** Both commands end with exit code 0 for the same revision, and
 every flag set to `verified` names the run.
 
-### 3. Move the live test into the Framework
+### 2. Move the live test into the Framework
 
-**Why:** The 237 checks per mode ran with a local script that is not part of
-the repository. A later change can break this behavior without a failing test.
+**Why:** The 239 checks per mode and the 126 checks of the request body hold ran
+with local scripts that are not part of the repository. A later change can break this behavior without a failing test.
 
-**State:** Not started. The areas of the script are listed under [Done](#done).
+**State:** Not started. The areas of the scripts are listed under
+[Done](#done).
 
 **Steps:**
 
@@ -109,6 +83,8 @@ the repository. A later change can break this behavior without a failing test.
 - [ ] Express host differences as data, for example that Apache has no HTTP/3.
 - [ ] Add a runner that starts Apache with a test backend in `safe`, `strict`,
   and `off`.
+- [ ] Test the request body hold with a slow client and a backend that records
+  what it received.
 - [ ] Break one behavior on purpose and confirm that the test fails.
 
 **Files:** Framework: `tests/cases/`,
@@ -117,7 +93,7 @@ the repository. A later change can break this behavior without a failing test.
 **Done when:** One Framework command repeats the checks, and its result is kept
 as an artifact.
 
-### 4. Run load tests
+### 3. Run load tests
 
 **Why:** It is not known how many parallel requests the connector handles, how
 much memory it needs then, and how much time the rules add.
@@ -145,7 +121,7 @@ security](../../docs/operations-and-security.md)
 **Done when:** No request gets a wrong decision, memory and descriptors return
 to their starting level after the load, and the numbers are documented.
 
-### 5. Repair or remove failing Apache test modules
+### 4. Repair or remove failing Apache test modules
 
 **Why:** Many of these modules belong to an earlier acceptance run (`i12`). A
 failing test that nobody looks at hides real errors.
@@ -172,7 +148,7 @@ too. CI does not run them.
 
 **Done when:** Every Apache module passes or skips with a stated reason.
 
-### 6. Add capability flags for audit log and reload
+### 5. Add capability flags for audit log and reload
 
 **Why:** Both work in the live test, but `capabilities.json` cannot say so,
 because no flag exists for them.

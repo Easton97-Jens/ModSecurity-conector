@@ -16,7 +16,7 @@ production use yet.
 
 | Connector | Status | Tested host and protocols | Next open work |
 | --- | --- | --- | --- |
-| Apache | Works, with one known gap | 2.4.72: HTTP/1.1, HTTP/2 | The backend can receive parts of the request body before Phase 2 is decided ([TODO](connectors/apache/TODO.md)) |
+| Apache | Works | 2.4.72: HTTP/1.1, HTTP/2 | Only the work listed below for all four ([TODO](connectors/apache/TODO.md)) |
 | NGINX | Works | 1.31.11: HTTP/1.1, HTTP/2, HTTP/3 | Run the HTTP/2 and HTTP/3 tests through the Framework ([TODO](connectors/nginx/TODO.md)) |
 | HAProxy | Works, needs the patched build | 3.2.28: HTTP/1.1, HTTP/2, HTTP/3 | Remove the unused companion path; accept rules directly in the HAProxy configuration ([TODO](connectors/haproxy/TODO.md)) |
 | lighttpd | Works, needs the patched build | 1.4.85: HTTP/1.1, HTTP/2 | Only the work listed below for all four ([TODO](connectors/lighttpd/TODO.md)) |
@@ -55,7 +55,7 @@ libModSecurity 3.0.18. "Yes" means that the test passed in the modes `safe`,
 | Allow, deny, and redirect in Phases 1 to 4 | Yes | Yes | Yes | Yes |
 | [Responses up to 64 KiB wait for Phase 4](docs/phase4-response-result.md) | Yes | Yes | Yes, with `tune.bufsize 81920` | Yes |
 | A late match is logged (`safe`) or cuts off the response (`strict`, `off`) | Yes | Yes | Yes | Yes |
-| The backend gets the request body only after Phase 2 | No, planned | Yes | Yes, with [two settings](connectors/haproxy/README.md#phase-4-result-by-response-type) | Yes |
+| The backend gets the request body only after Phase 2 | [Yes](connectors/apache/README.md#request-body-hold) | Yes | Yes, with [two settings](connectors/haproxy/README.md#phase-4-result-by-response-type) | Yes |
 | [HTTP/2](docs/protocol-parity.md) with and without TLS | Yes | Yes | Yes | Yes; TLS needs a build option |
 | [HTTP/3](docs/protocol-parity.md) | The host has none | Yes | Yes, with a build option | The host has none |
 | Response compression by the host (gzip) | Yes | Yes | Yes | Yes; backend responses over 64 KiB can stay uncompressed |

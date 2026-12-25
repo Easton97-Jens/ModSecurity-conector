@@ -35,22 +35,21 @@ payload-sichere Event-Primitiven; es besitzt keine Apache-Objekte.
 
 | Lifecycle-Bereich | Ausgewählte Apache-Verantwortung | Grenze |
 | --- | --- | --- |
-| P1/P2 | Request-Metadaten mappen und Request-Bodies über den Inputpfad verarbeiten | Request-Body-Verarbeitung bei EOS abschließen |
+| P1/P2 | Request-Metadaten mappen, den Request-Body zurückhalten und über den Inputpfad verarbeiten | Request-Body-Verarbeitung bei EOS abschließen, bevor ein Handler läuft |
 | P3 | Response-Header vor der Commit-Grenze mappen | Ursprungs- und sichtbaren Statuskontext erhalten |
 | P4 | Jeden begrenzten Daten-Bucket genau einmal anhängen; eine Antwort bis 64 KiB zurückhalten, eine größere während der Prüfung weiterleiten | Ein Phase-4-Finish am Ende der Antwort; die Weitergabe an den nächsten Filter ist die Commit-Grenze |
 | Logging | Nur Metadaten enthaltende Events ausgeben und Transaktionszustand freigeben | Event-Payloads enthalten keine Response-Bodies |
 
 ### Request-Body vor dem Phase-2-Urteil
 
-Im ausgewählten Streaming-Modus reicht der Input-Filter jeden inspizierten
-Bucket sofort an seinen Leser weiter und schließt P2 bei End-of-Stream ab.
-Ein konsumierender Handler wie <code>mod_proxy</code> kann daher Body-Bytes
-vor dem P2-Urteil erhalten: ein P2-Block bricht den Request ab, aber bereits
-weitergeleitete Buckets werden nicht zurückgeholt. Das Opt-in-Pre-Forward-
-Verdict-Gate, das den Body bis zum P2-Ergebnis halten würde, existiert nur
-als [Design](apache-phase-gate-plan.de.md) und ist nicht ausgeführt.
-Blocking-Profile halten den Request-Body nicht vom Handler fern, bis dieses
-Gate implementiert und in einem Host-Lauf verifiziert ist.
+Das Modul liest den vollständigen Request-Body, bevor ein Handler läuft, und
+entscheidet P2 an dessen Ende. Ein Handler wie <code>mod_proxy</code> bekommt
+dieselben Bytes erst, nachdem P2 die Anfrage erlaubt hat; eine gesperrte Anfrage
+erreicht weder ein Backend noch ein Skript.
+[Request-Body zurückhalten](../../connectors/apache/README.de.md#request-body-zurückhalten)
+beschreibt Speicherung, Grenzen und was damit nicht geht. Die
+[Richtlinie zum Zurückhalten des Request-Bodys](request-body-hold-policy.de.md)
+gilt für alle Connectoren.
 
 Jede erfolgreich erzeugte native <code>Transaction</code> gehört der primären
 Apache-Anfrage, die sie erzeugt hat. Der Adapter veröffentlicht sie erst nach

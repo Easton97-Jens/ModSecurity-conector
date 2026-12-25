@@ -85,6 +85,16 @@
       "license": "Apache-2.0",
       "reason": "Migrated Apache filter header without semantic changes."
     },
+    "src/msc_request_hold.c": {
+      "base_path": "connectors/apache/src/msc_request_hold.c",
+      "license": "Apache-2.0",
+      "reason": "Repo-owned request body hold that decides Phase 2 before a handler runs."
+    },
+    "src/msc_request_hold.h": {
+      "base_path": "connectors/apache/src/msc_request_hold.h",
+      "license": "Apache-2.0",
+      "reason": "Repo-owned declaration of the request body hold."
+    },
     "src/msc_utils.c": {
       "base_path": "src/msc_utils.c",
       "license": "Apache-2.0",
