@@ -238,7 +238,7 @@ typedef struct spop_connection_task {
 } spop_connection_task;
 
 typedef enum spop_connection_worker_result {
-    SPOP_CONNECTION_WORKER_FATAL = -1,
+    SPOP_CONNECTION_WORKER_SHORTAGE = -1,
     SPOP_CONNECTION_WORKER_STARTED = 0,
     SPOP_CONNECTION_WORKER_CAPACITY_REJECTED = 1,
     SPOP_CONNECTION_WORKER_STOPPED = 2
@@ -307,8 +307,7 @@ static int spawn_spop_connection_worker(
         pthread_cond_broadcast(&gate->changed);
         pthread_mutex_unlock(&gate->lock);
         close(fd);
-        log_line(config->log, "peer task allocation failed; closing peer");
-        return SPOP_CONNECTION_WORKER_FATAL;
+        return SPOP_CONNECTION_WORKER_SHORTAGE;
     }
     task->fd = fd;
     task->state = config->state;
@@ -325,8 +324,7 @@ static int spawn_spop_connection_worker(
         pthread_cond_broadcast(&gate->changed);
         pthread_mutex_unlock(&gate->lock);
         close(fd);
-        log_line(config->log, "peer worker creation failed; closing peer");
-        return SPOP_CONNECTION_WORKER_FATAL;
+        return SPOP_CONNECTION_WORKER_SHORTAGE;
     }
     return SPOP_CONNECTION_WORKER_STARTED;
 }
@@ -337,6 +335,21 @@ typedef enum spop_accept_iteration_result {
     SPOP_ACCEPT_ITERATION_STOP = 2
 } spop_accept_iteration_result;
 
+/* Only the accept loop runs this. Too few descriptors, threads or memory must
+ * not end the agent, because the peers would then get no decision at all. */
+static void pause_after_spop_shortage(FILE *log, const char *stage) {
+    static uint64_t last_log_ms = 0U;
+    const uint64_t now = monotonic_milliseconds();
+
+    /* At most one event in five seconds, as a series can last long. */
+    if (now == 0U || last_log_ms == 0U || now < last_log_ms ||
+            now - last_log_ms >= 5000U) {
+        log_line(log, "event=spop-resource-shortage action=retry stage=%s", stage);
+        last_log_ms = now;
+    }
+    msconnector_accept_pause();
+}
+
 static int handle_spop_accept_error(const agent_state *state, FILE *log,
         int *loop_rc) {
     if (spop_owner_queue_requires_restart(state)) {
@@ -344,6 +357,13 @@ static int handle_spop_accept_error(const agent_state *state, FILE *log,
         return 1;
     }
     if (errno != EINTR) {
+        if (msconnector_accept_error_is_shortage(errno)) {
+            pause_after_spop_shortage(log, "accept");
+            return stop_requested != 0;
+        }
+        if (msconnector_accept_error_is_transient(errno)) {
+            return stop_requested != 0;
+        }
         log_line(log, "accept failed errno=%d", errno);
         *loop_rc = 1;
         return 1;
@@ -352,10 +372,10 @@ static int handle_spop_accept_error(const agent_state *state, FILE *log,
 }
 
 static spop_accept_iteration_result process_spop_worker_result(
-        spop_connection_worker_result worker_result, int *loop_rc) {
-    if (worker_result == SPOP_CONNECTION_WORKER_FATAL) {
-        *loop_rc = 1;
-        return SPOP_ACCEPT_ITERATION_STOP;
+        spop_connection_worker_result worker_result, FILE *log) {
+    if (worker_result == SPOP_CONNECTION_WORKER_SHORTAGE) {
+        pause_after_spop_shortage(log, "worker");
+        return SPOP_ACCEPT_ITERATION_CONTINUE;
     }
     if (worker_result == SPOP_CONNECTION_WORKER_CAPACITY_REJECTED) {
         return SPOP_ACCEPT_ITERATION_CONTINUE;
@@ -426,7 +446,7 @@ int accept_loop(const spop_accept_loop_config *config) {
                     &last_capacity_rejection_log_ms);
 
             const spop_accept_iteration_result iteration_result =
-                process_spop_worker_result(worker_result, &loop_rc);
+                process_spop_worker_result(worker_result, log);
             if (iteration_result == SPOP_ACCEPT_ITERATION_STOP) {
                 loop_running = 0;
                 continue;

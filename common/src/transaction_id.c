@@ -33,6 +33,18 @@ static int copy_n(const char *value, size_t value_size, char *out, size_t out_le
     return 1;
 }
 
+/* Other tools use a transaction ID in file names and log lines. Admit only
+ * characters that are plain text in both. */
+static int request_value_is_safe(const char *value, size_t value_size) {
+    if (!validate_n(value, value_size)) { return 0; }
+    for (size_t index = 0; index < value_size; ++index) {
+        const char ch = value[index];
+        if (!((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) &&
+            strchr("._-:+=", ch) == NULL) { return 0; }
+    }
+    return 1;
+}
+
 int msconnector_transaction_id_validate(const char *value) {
     return value != 0 && validate_n(value, strlen(value));
 }
@@ -63,10 +75,14 @@ int msconnector_transaction_id_resolve(const msconnector_transaction_id_context 
         if (!bounded_cstr_len(out->value, sizeof(out->value), &expr_size) || !validate_n(out->value, expr_size)) { return fail_error(error, MSCONNECTOR_ERROR_INVALID_CONFIG, "invalid transaction id expression result"); }
         out->source = MSCONNECTOR_TRANSACTION_ID_SOURCE_EXPR; return 1;
     }
-    if (ctx->host_request_id != 0) { return use_value(out, MSCONNECTOR_TRANSACTION_ID_SOURCE_HOST, ctx->host_request_id, error); }
+    /* The next two sources can carry a client value. An unsafe one is not
+     * rewritten: the transaction uses the generated fallback ID instead. */
+    if (ctx->host_request_id != 0 &&
+        (ctx->fallback_id == 0 || request_value_is_safe(ctx->host_request_id, strlen(ctx->host_request_id)))) { return use_value(out, MSCONNECTOR_TRANSACTION_ID_SOURCE_HOST, ctx->host_request_id, error); }
     if (ctx->header_name != 0 && ctx->request != 0) {
         const msconnector_header *header = msconnector_headers_find_first(ctx->request->headers, ctx->request->header_count, ctx->header_name);
-        if (header != 0) { return use_value_n(out, MSCONNECTOR_TRANSACTION_ID_SOURCE_HEADER, header->value, header->value_size, error); }
+        if (header != 0 &&
+            (ctx->fallback_id == 0 || request_value_is_safe(header->value, header->value_size))) { return use_value_n(out, MSCONNECTOR_TRANSACTION_ID_SOURCE_HEADER, header->value, header->value_size, error); }
     }
     if (ctx->fallback_id != 0) { return use_value(out, MSCONNECTOR_TRANSACTION_ID_SOURCE_FALLBACK, ctx->fallback_id, error); }
     return fail_error(error, MSCONNECTOR_ERROR_INTERNAL, "no transaction id source available");

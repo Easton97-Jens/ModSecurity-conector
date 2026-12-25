@@ -6,11 +6,13 @@
 #error "The checks are asserts, so no build may disable them."
 #endif
 #include <assert.h>
+#include <errno.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "common/runtime/accept_retry.h"
 #include "msconnector/config_parser.h"
 #include "msconnector/decision.h"
 #include "msconnector/directive_adapter.h"
@@ -29,6 +31,7 @@
 #include "msconnector/resource_limits.h"
 #include "msconnector/rule_id.h"
 #include "msconnector/rule_loader.h"
+#include "msconnector/transaction_id.h"
 
 #define HEADER(name, value) {name, sizeof(name) - 1U, value, sizeof(value) - 1U}
 
@@ -362,6 +365,71 @@ static void failed_rule_loads_report_an_error(void) {
     assert(strcmp(error.message, "backend message") == 0);
 }
 
+static void request_ids_are_safe_in_file_names(void) {
+    static const char *const kept[] = {"no-crs-tx-0001", "a.b_c-1",
+        "Root=1-67891233-abcdef", "tenant:42", "ab+cd=="};
+    static const char *const replaced[] = {"a/b", "../../x", "a b", "a\"b",
+        "a\\b", "a%b", "a;b", "", " a", "a\n"};
+    msconnector_transaction_id_context context;
+    msconnector_transaction_id_result result;
+    msconnector_config config;
+    msconnector_request request;
+    msconnector_header header;
+    msconnector_error error;
+
+    memset(&context, 0, sizeof(context));
+    memset(&request, 0, sizeof(request));
+    memset(&header, 0, sizeof(header));
+    header.name = "x-request-id";
+    header.name_size = strlen(header.name);
+    request.headers = &header;
+    request.header_count = 1U;
+    context.request = &request;
+    context.header_name = "x-request-id";
+    context.fallback_id = "generated-1";
+    for (size_t index = 0U; index < sizeof(kept) / sizeof(kept[0]); ++index) {
+        header.value = kept[index];
+        header.value_size = strlen(kept[index]);
+        assert(msconnector_transaction_id_resolve(&context, &result, &error));
+        assert(result.source == MSCONNECTOR_TRANSACTION_ID_SOURCE_HEADER);
+        assert(strcmp(result.value, kept[index]) == 0);
+    }
+    for (size_t index = 0U; index < sizeof(replaced) / sizeof(replaced[0]); ++index) {
+        header.value = replaced[index];
+        header.value_size = strlen(replaced[index]);
+        assert(msconnector_transaction_id_resolve(&context, &result, &error));
+        assert(result.source == MSCONNECTOR_TRANSACTION_ID_SOURCE_FALLBACK);
+        assert(strcmp(result.value, "generated-1") == 0);
+        context.host_request_id = replaced[index];
+        assert(msconnector_transaction_id_resolve(&context, &result, &error));
+        assert(result.source == MSCONNECTOR_TRANSACTION_ID_SOURCE_FALLBACK);
+        context.host_request_id = NULL;
+    }
+    /* The operator owns a configured ID, so an invalid one stays an error. */
+    memset(&config, 0, sizeof(config));
+    context.config = &config;
+    config.transaction_id = "a\nb";
+    assert(!msconnector_transaction_id_resolve(&context, &result, &error));
+}
+
+static void accept_errors_are_classified(void) {
+    unsigned int count = 0U;
+
+    assert(msconnector_accept_error_is_shortage(EMFILE));
+    assert(msconnector_accept_error_is_shortage(ENFILE));
+    assert(!msconnector_accept_error_is_shortage(ECONNABORTED));
+    assert(msconnector_accept_error_is_transient(EMFILE));
+    assert(msconnector_accept_error_is_transient(ECONNABORTED));
+    assert(msconnector_accept_error_is_transient(EINTR));
+    assert(!msconnector_accept_error_is_transient(EBADF));
+    assert(!msconnector_accept_error_is_transient(EINVAL));
+    assert(msconnector_accept_shortage_should_log(&count));
+    for (int index = 1; index < 50; ++index) {
+        assert(!msconnector_accept_shortage_should_log(&count));
+    }
+    assert(msconnector_accept_shortage_should_log(&count));
+}
+
 int main(void) {
     decisions_match_their_status();
     mappers_fail_closed();
@@ -373,6 +441,8 @@ int main(void) {
     line_limit_covers_the_written_line();
     chain_hashes_flags_as_booleans();
     failed_rule_loads_report_an_error();
+    request_ids_are_safe_in_file_names();
+    accept_errors_are_classified();
     printf("common value contracts: PASS\n");
     return 0;
 }

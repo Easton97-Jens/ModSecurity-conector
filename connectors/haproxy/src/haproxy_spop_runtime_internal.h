@@ -32,6 +32,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <pthread.h>
+#include "../../../common/runtime/accept_retry.h"
 #include "haproxy_modsecurity_binding.h"
 #include "haproxy_spop_response_companion_backend.h"
 #include "msconnector/event.h"

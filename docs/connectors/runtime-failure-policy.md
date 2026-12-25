@@ -66,6 +66,24 @@ described path and returned success. `SOURCE_VALIDATED` means focused source or
 contract tests passed. `BLOCKED_ENVIRONMENT` means the repository did not have
 the selected host/runtime prerequisite. `NOT_EXECUTED` means no claim is made.
 
+### Temporary resource shortage
+
+The HAProxy SPOP agent, the Traefik engine, the common authorization service
+and the lighttpd Stock sidecar keep their listener when `accept` reports a
+temporary error. After `EMFILE`, `ENFILE`, `ENOBUFS` or `ENOMEM` they wait
+100 ms and try again. They write one log line at the start of a shortage and
+about one every five seconds while it lasts. The SPOP agent and the Traefik
+engine treat a failed worker start the same way and close only that
+connection. A permanent listener error still ends the service.
+
+### Transaction IDs from a request
+
+The Common runtime accepts a transaction ID from the host or from the header
+`transaction_id_header` only when it consists of ASCII letters, digits and the
+characters `.`, `_`, `-`, `:`, `+` and `=`. For any other value the transaction
+uses a generated ID. The request is evaluated in both cases. An invalid
+`transaction_id` in the configuration remains an error.
+
 ## Connector-specific policy and evidence
 
 The following tables deliberately repeat all 17 vectors for each connector.
