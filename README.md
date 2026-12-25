@@ -125,7 +125,8 @@ HAProxy build from this repository, but no additional service.
   must therefore fit into the HAProxy buffer, which is 64 KiB in the examples
   (`tune.bufsize`). Larger request bodies get `503`. HAProxy itself rejects more
   than about 100 request headers with `400`.
-- **Gaps:** matches appear only in the HAProxy log, not in a separate event file.
+- **Gaps:** the examples do not set an event file, so matches appear only in the
+  HAProxy log. The filter option `events-file` adds one.
 
 `haproxy-spoe-spop` uses an external agent and additionally needs the native
 filter for the response phases. It will be removed, because `haproxy-htx` covers

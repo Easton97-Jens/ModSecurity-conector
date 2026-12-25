@@ -134,8 +134,8 @@ HAProxy-Build aus diesem Repository, aber keinen zusätzlichen Dienst.
   Sie muss deshalb in den HAProxy-Puffer passen, in den Beispielen 64 KiB
   (`tune.bufsize`). Größere Request-Bodys erhalten `503`. HAProxy selbst lehnt
   mehr als etwa 100 Request-Header mit `400` ab.
-- **Lücken:** Treffer stehen nur im HAProxy-Log und nicht in einer eigenen
-  Ereignisdatei.
+- **Lücken:** Die Beispiele setzen keine Ereignisdatei, deshalb stehen Treffer nur
+  im HAProxy-Log. Die Filteroption `events-file` ergänzt eine.
 
 `haproxy-spoe-spop` nutzt einen externen Agenten und braucht für die
 Response-Phasen zusätzlich den nativen Filter. Es wird entfernt, weil
