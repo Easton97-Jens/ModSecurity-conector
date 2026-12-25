@@ -410,6 +410,13 @@ Opener weist Symlinks in jeder Komponente zurück. Konfigurierte SPOP-Decisionlo
 verwenden denselben Opener. Ein unsicherer Pfad lässt die Initialisierung
 scheitern; es gibt kein Ausweichen auf ein anderes Eventziel.
 
+Jedes Ereignis nennt seine Transaktion als `haproxy-htx-<Start>-<Stream>`: die
+Startzeit des HAProxy-Prozesses in hexadezimalen Mikrosekunden und die
+Stream-Nummer. Die ID bleibt eindeutig, wenn HAProxy neu lädt und an dieselbe
+Datei anhängt. Der Filter legt sie auch in der Variable
+`txn.modsec.transaction_id` ab. Mit `%[var(txn.modsec.transaction_id)]` in einer
+`log-format`-Zeile lässt sich das Zugriffslog mit den Ereignissen verbinden.
+
 Der native Filter schreibt begrenzte Common-JSONL-Metadaten für disruptive native
 Entscheidungen und technische Ursachen. Bodybytes, Header, URI und nativer
 Logtext sind ausgeschlossen. Normales Allow erzeugt kein erfundenes
