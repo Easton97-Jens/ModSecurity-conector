@@ -1984,7 +1984,7 @@ static int haproxy_modsecurity_htx_load_engine(
 static int haproxy_modsecurity_htx_filter_check(struct proxy *px, struct flt_conf *fconf)
 {
     struct haproxy_modsecurity_htx_filter_config *config = fconf->conf;
-    struct flt_conf *previous;
+    const struct flt_conf *previous;
 
     /* Filters run in the order of their declaration. Behind the compression
      * filter, Phase 4 would get compressed bytes and rules would not match. */
@@ -2143,8 +2143,10 @@ static void haproxy_modsecurity_htx_mark_quic_response_end(
     if ((msg->flags & HTTP_MSGF_XFER_LEN) || connection == NULL ||
             strcmp(conn_get_mux_name(connection), "QUIC") != 0 ||
             s->txn->meth == HTTP_METH_CONNECT || s->txn->status == 101 ||
-            (s->scb->flags & SC_FL_ERROR) ||
-            b_alloc(&msg->chn->buf, DB_CHANNEL) == NULL) {
+            (s->scb->flags & SC_FL_ERROR)) {
+        return;
+    }
+    if (b_alloc(&msg->chn->buf, DB_CHANNEL) == NULL) {
         return;
     }
     htx = htx_from_buf(&msg->chn->buf);
@@ -2256,10 +2258,14 @@ static int haproxy_modsecurity_htx_response_streams(
 {
     struct http_hdr_ctx type = { .blk = NULL };
 
-    return s->txn->status < 200 || s->txn->meth == HTTP_METH_CONNECT ||
-        (http_find_header(htx, ist("content-type"), &type, 1) &&
-            msconnector_response_hold_exempt_type(type.value.ptr,
-                type.value.len));
+    if (s->txn->status < 200 || s->txn->meth == HTTP_METH_CONNECT) {
+        return 1;
+    }
+    if (!http_find_header(htx, ist("content-type"), &type, 1)) {
+        return 0;
+    }
+    return msconnector_response_hold_exempt_type(type.value.ptr,
+        type.value.len);
 }
 
 /* Whether more body bytes are known to follow than a held response may have. */

@@ -363,11 +363,14 @@ typedef struct {
     unsigned native_response_body_eos:1;
     unsigned native_response_body_append_active:1;
     unsigned replacement_body_terminal_sent:1;
-    uint64_t response_body_append_calls;
-    /* Private copy of the body bytes held back before the headers. */
-    ngx_chain_t *held_response;
-    ngx_chain_t *held_response_tail;
-    size_t held_response_bytes;
+    /* Response body delivery: the calls into the engine, and the private copy
+     * of the body bytes held back before the headers. */
+    struct {
+        uint64_t response_body_append_calls;
+        ngx_chain_t *held_response;
+        ngx_chain_t *held_response_tail;
+        size_t held_response_bytes;
+    };
     /* Native P2 evidence for the optional completion event. bytes_retained
      * is the actual Engine prefix length, not an inferred configured body
      * limit. This Engine's ProcessPartial overflow branch returns zero from

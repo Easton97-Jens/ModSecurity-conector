@@ -480,13 +480,15 @@ static const char *mod_msconnector_redirect_location(
         ? decision->redirect_url : NULL;
 }
 
-/* A rule can expand request data into its redirect target. Control characters
- * would split the response header, so such a target is refused. */
+/* Set the target of a redirect; a decision without one needs no header. A rule
+ * can expand request data into its target. Control characters would split the
+ * response header, so such a target is refused. */
 static int mod_msconnector_set_location(
         request_st * const r,
         const char * const location) {
     size_t length = 0U;
 
+    if (location == NULL) return 1;
     for (; location[length] != '\0'; ++length) {
         const unsigned char byte = (unsigned char)location[length];
         if (byte < 0x20U || byte == 0x7fU) {
@@ -535,7 +537,7 @@ static handler_t mod_msconnector_apply_decision(
                 MSCONNECTOR_ERROR_HOST_API_FAILURE);
         }
     }
-    if (location != NULL && !mod_msconnector_set_location(r, location)) {
+    if (!mod_msconnector_set_location(r, location)) {
         return mod_msconnector_fail_request(r, p->runtime, ctx,
             MSCONNECTOR_ERROR_HOST_API_FAILURE);
     }
