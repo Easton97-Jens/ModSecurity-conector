@@ -1245,7 +1245,7 @@ static int hook_request_late(request_rec *r)
  */
 static int hook_hold_request_body(request_rec *r)
 {
-    msc_t *msr;
+    const msc_t *msr;
 
     /* The same requests as in hook_request_late(). */
     if (r->main != NULL || r->prev != NULL || !ap_request_has_body(r))
