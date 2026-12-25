@@ -10,6 +10,7 @@
 
 #include "common/runtime/msconnector_runtime.h"
 #include "connectors/profile_registry.h"
+#include "msconnector/stale_socket.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -1910,7 +1911,6 @@ static int traefik_engine_create_listener(const char *socket_path,
     traefik_engine_socket_identity *identity)
 {
     struct sockaddr_un address;
-    struct stat existing;
     int socket_fd;
     size_t path_size;
     int flags;
@@ -1922,7 +1922,7 @@ static int traefik_engine_create_listener(const char *socket_path,
     memset(identity, 0, sizeof(*identity));
     path_size = strlen(socket_path);
     if (path_size == 0U || path_size >= sizeof(address.sun_path) ||
-        lstat(socket_path, &existing) == 0 || errno != ENOENT) {
+        !msconnector_remove_stale_socket(socket_path)) {
         return -1;
     }
     if (!TRAEFIK_ENGINE_LISTENER_PRE_BIND_CHECK(socket_path)) {

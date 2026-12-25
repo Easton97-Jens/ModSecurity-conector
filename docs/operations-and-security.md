@@ -88,14 +88,14 @@ integration.
 
 The response companion, the Envoy response observer, and the Traefik engine
 service create their private UDS themselves and remove it on a normal stop. After
-a crash or `SIGKILL` the socket file stays. The next start then fails on purpose,
-because the services never remove a path that they did not create.
+a crash or `SIGKILL` the socket file stays. The next start removes this leftover
+itself, but only if all of these conditions are met: the parent directory is
+private, the path is a socket of the same user, and no process listens on it. Every
+other file and the socket of a running service stay in place, and the start fails.
 
-Give each service its own `0700` directory that the service manager creates again
-for every start, for example systemd `RuntimeDirectory=` with
-`RuntimeDirectoryMode=0700`. Without such a directory, make sure that no process
-of the service is running, and then remove the leftover socket file before the
-next start.
+Give each service its own `0700` directory, for example systemd `RuntimeDirectory=`
+with `RuntimeDirectoryMode=0700`. Do not start two instances with the same socket
+path at the same moment.
 
 ## Updates, origin, and dependency handling
 

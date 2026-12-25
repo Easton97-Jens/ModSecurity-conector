@@ -21,6 +21,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Easton97-Jens/ModSecurity-conector/connectors/envoy/ext_proc/internal/composite"
+	"github.com/Easton97-Jens/ModSecurity-conector/connectors/envoy/ext_proc/internal/privatesocket"
 	"github.com/Easton97-Jens/ModSecurity-conector/connectors/envoy/ext_proc/internal/processor"
 )
 
@@ -74,7 +75,7 @@ func newSession() (string, error) {
 }
 
 // ListenPrivate creates a Unix socket only below an existing operator-owned
-// private directory. It never removes or replaces an existing path.
+// private directory. It replaces only the leftover socket of a crashed process.
 func ListenPrivate(path string) (net.Listener, error) {
 	if path == "" || !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.Contains(path, "..") || len(path) > 108 {
 		return nil, errors.New("invalid private socket path")
@@ -88,9 +89,7 @@ func ListenPrivate(path string) (net.Listener, error) {
 	if !ok || info.Mode()&os.ModeSymlink != 0 || !info.IsDir() || info.Mode().Perm()&0077 != 0 || st.Uid != uint32(os.Getuid()) {
 		return nil, errors.New("socket parent is not private")
 	}
-	if _, err := os.Lstat(path); err == nil {
-		return nil, errors.New("socket path already exists")
-	} else if !os.IsNotExist(err) {
+	if err := privatesocket.RemoveStale(path); err != nil {
 		return nil, err
 	}
 	l, err := net.Listen("unix", path)

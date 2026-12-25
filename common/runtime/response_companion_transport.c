@@ -9,6 +9,7 @@
 #include "msconnector/limits.h"
 #include "msconnector/memory.h"
 #include "msconnector/response_helpers.h"
+#include "msconnector/stale_socket.h"
 #include "msconnector/transaction_contract.h"
 
 #include <errno.h>
@@ -1041,13 +1042,12 @@ static int response_companion_create_listener(
     msconnector_response_companion_transport *transport)
 {
     struct sockaddr_un address;
-    struct stat existing;
     int listener_fd;
     size_t path_size;
 
     if (transport == NULL || !response_companion_private_parent_is_safe(
-            transport->config.socket_path) || lstat(transport->config.socket_path, &existing) == 0 ||
-        errno != ENOENT) {
+            transport->config.socket_path) ||
+        !msconnector_remove_stale_socket(transport->config.socket_path)) {
         return -1;
     }
     path_size = strlen(transport->config.socket_path);
