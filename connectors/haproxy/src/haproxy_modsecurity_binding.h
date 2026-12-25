@@ -131,19 +131,13 @@ int haproxy_modsecurity_transaction_finish_request_body(
     haproxy_modsecurity_transaction *transaction,
     haproxy_modsecurity_decision *decision);
 /* Borrowed metadata for a successfully completed native P2, before response
- * processing or companion handoff. No body bytes or host-supplied EOS/counters
+ * processing. No body bytes or host-supplied EOS/counters
  * are accepted. Inspected bytes come from the native retained P2 buffer;
  * native ProcessPartial remains Allow with a shorter count/body_truncated.
  * Returns 1 only for this live transaction's healthy Allow. */
 int haproxy_modsecurity_transaction_request_body_event(
     const haproxy_modsecurity_transaction *transaction, msconnector_event *event,
     msconnector_error *error);
-/* Legacy response-companion entry points are unavailable for direct HTX
- * transactions. */
-int haproxy_modsecurity_transaction_handoff_response_companion(
-    haproxy_modsecurity_transaction *transaction);
-int haproxy_modsecurity_transaction_claim_response_companion(
-    haproxy_modsecurity_transaction *transaction);
 /* Borrowed transaction remains owned by the caller; do not query after finish. */
 msconnector_transaction_error_class haproxy_modsecurity_transaction_error_class(
         const haproxy_modsecurity_transaction *transaction);
@@ -151,19 +145,6 @@ msconnector_transaction_error_class haproxy_modsecurity_transaction_error_class(
 int haproxy_modsecurity_transaction_set_response_commit_state(
     haproxy_modsecurity_transaction *transaction,
     int headers_sent, int body_started);
-int haproxy_modsecurity_transaction_record_response_companion_outcome(
-    haproxy_modsecurity_transaction *transaction,
-    msconnector_decision_action actual_action,
-    const char *transport_result,
-    int visible_http_status, int connection_aborted);
-/* Borrowed metadata snapshot, valid only during this owner call before finish.
- * Requires a validated, recorded response OUTCOME; native contract supplies
- * phase/rule/correlation/commit. Returns 0 for invalid input, 1 for an event,
- * and 2 for a validated native Allow (no event). No ACK/RELEASE inference. */
-int haproxy_modsecurity_transaction_response_event(
-    const haproxy_modsecurity_transaction *transaction,
-    const msconnector_decision *requested, msconnector_event *event,
-    msconnector_error *error);
 int haproxy_modsecurity_transaction_process_response_headers(
     haproxy_modsecurity_transaction *transaction,
     const haproxy_modsecurity_response *response,

@@ -59,8 +59,6 @@ Runtime-Evidence.
 | HAProxy | `native-htx-filter` | Keine ausgewählte Kompatibilitätsroute |
 | lighttpd | `patched-native-lighttpd` | Keine ausgewählte Kompatibilitätsroute |
 
-Gemeinsame Companion- und Decoder-APIs bleiben Komponentenverträge.
-Sie lassen keine weitere Produktroute zu und ersetzen keine Host-Evidence.
 Nur die ausgewählte Produktroute besitzt den separaten Runtime-Evidence-Claim.
 
 ## Test- und Evidence-Grenze

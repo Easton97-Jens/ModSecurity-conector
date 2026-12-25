@@ -113,16 +113,6 @@ cp "$CONNECTOR_ROOT/connectors/profile_registry.h" "$WORKTREE/src/connectors/pro
 cp -R "$CONNECTOR_ROOT/common/include/msconnector" "$WORKTREE/include/"
 require_file "$CONNECTOR_ROOT/common/src/header_validation_internal.h" "Common internal header"
 cp "$CONNECTOR_ROOT/common/src/header_validation_internal.h" "$WORKTREE/src/header_validation_internal.h"
-require_file "$CONNECTOR_ROOT/common/runtime/response_companion_client.c" "Common MRC1 client source"
-require_file "$CONNECTOR_ROOT/common/runtime/response_companion_client.h" "Common MRC1 client header"
-require_file "$CONNECTOR_ROOT/common/runtime/response_companion_protocol.h" "Common MRC1 protocol helper header"
-require_file "$CONNECTOR_ROOT/common/runtime/response_companion_transport.h" "Common MRC1 transport contract header"
-require_file "$CONNECTOR_ROOT/common/runtime/msconnector_runtime.h" "Common runtime contract header"
-cp "$CONNECTOR_ROOT/common/runtime/response_companion_client.c" "$WORKTREE/src/msconnector_response_companion_client.c"
-cp "$CONNECTOR_ROOT/common/runtime/response_companion_client.h" "$WORKTREE/src/response_companion_client.h"
-cp "$CONNECTOR_ROOT/common/runtime/response_companion_protocol.h" "$WORKTREE/src/response_companion_protocol.h"
-cp "$CONNECTOR_ROOT/common/runtime/response_companion_transport.h" "$WORKTREE/src/response_companion_transport.h"
-cp "$CONNECTOR_ROOT/common/runtime/msconnector_runtime.h" "$WORKTREE/src/msconnector_runtime.h"
 
 COMMON_SOURCES='config.c config_parser.c directive_spec.c directive_adapter.c request_helpers.c response_helpers.c request_mapper_contract.c response_mapper_contract.c headers.c event.c event_jsonl.c json_escape.c rule_id.c log_sanitize.c redaction.c resource_limits.c dos_guard.c error.c status.c body_policy.c crs.c transaction_state.c decision.c decision_action.c late_intervention.c flow_guard.c integrity_event.c rule_loader.c http_status.c block_statuses.c path_policy.c intervention.c'
 for source in $COMMON_SOURCES; do

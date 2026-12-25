@@ -9,7 +9,7 @@ collection, correlation, validation and report generators. This includes tests
 of the Connector Makefiles, workflows and repository contracts.
 
 The Connector owns productive Common and connector code, productive modules,
-services and response companions, product configuration, build dependencies,
+services, product configuration, build dependencies,
 installation, packaging and deployment. Root/component Make targets and small
 CI entrypoints call the pinned Framework. Product binaries do not load the
 Framework. Productive Envoy launchers are in `connectors/envoy/scripts/`;

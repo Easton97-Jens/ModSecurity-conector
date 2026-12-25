@@ -18,7 +18,7 @@ production use yet.
 | --- | --- | --- | --- |
 | Apache | Works | 2.4.72: HTTP/1.1, HTTP/2 | Only the work listed below for all four ([TODO](connectors/apache/TODO.md)) |
 | NGINX | Works | 1.31.11: HTTP/1.1, HTTP/2, HTTP/3 | Run the HTTP/2 and HTTP/3 tests through the Framework ([TODO](connectors/nginx/TODO.md)) |
-| HAProxy | Works, needs the patched build | 3.2.28: HTTP/1.1, HTTP/2, HTTP/3 | Remove the unused companion path; accept rules directly in the HAProxy configuration ([TODO](connectors/haproxy/TODO.md)) |
+| HAProxy | Works, needs the patched build | 3.2.28: HTTP/1.1, HTTP/2, HTTP/3 | Accept rules directly in the HAProxy configuration ([TODO](connectors/haproxy/TODO.md)) |
 | lighttpd | Works, needs the patched build | 1.4.85: HTTP/1.1, HTTP/2 | Only the work listed below for all four ([TODO](connectors/lighttpd/TODO.md)) |
 
 Missing for all four: a recorded evidence run, load tests, and capability flags

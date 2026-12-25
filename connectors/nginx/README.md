@@ -754,15 +754,13 @@ budget. libModSecurity owns WAF inspection selection and limits through
 `SecResponseBodyMimeTypesClear`, `SecResponseBodyLimit`, and
 `SecResponseBodyLimitAction`.
 
-This rule applies to native integrations and Common Runtime-backed response
-paths. A request-only route still requires its supported response
-observer/companion to inspect Phase 4; selecting a mode does not create a
-missing response path.
+This rule applies to every native integration and to response paths that use the
+Common Runtime.
 
 There is no replacement connector inspection-byte setting. Common Runtime
 storage limits are not WAF inspection policy. Independent allocation,
 buffered-storage, chunk/message/frame, timeout, overflow and transport limits
-remain active in every mode. A buffered sidecar may therefore still reject a
+remain active in every mode. A host may therefore still reject a
 response that cannot fit its bounded host storage; that is host capacity, not
 WAF inspection policy.
 

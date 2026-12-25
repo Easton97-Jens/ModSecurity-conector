@@ -13,8 +13,10 @@ soweit die Server es zulassen. Die Dokumentation sagt, was jeder kann.
 - Gemergt: das gemeinsame Verhalten in Phase 4, HTTP/2 und HTTP/3, dieselbe
   Sicht der Regeln auf eine Anfrage und die Tabellen in der
   [README](../README.de.md) (Parent #607).
-- In dieser Änderung: Apache hält den Request-Body zurück, bis Phase 2
-  entschieden ist.
+- Gemergt: Apache hält den Request-Body zurück, bis Phase 2 entschieden ist
+  (Parent #613).
+- In dieser Änderung: Der ungenutzte Response-Companion ist entfernt. HAProxy
+  prüft alles im eigenen Prozess.
 - Archiv: Der Branch `master_archiv_20261224` in beiden Repositories enthält
   jede gelöschte Datei.
 
@@ -54,9 +56,10 @@ Ergebnisse stehen in
 - Die Branches `ModSecurity-conectoren`, `master2`, `rust` und
   `codex/rust-migration-20261222` nicht ändern.
 - Von der Eigentümerseite für spätere Pull Requests freigegeben, jeweils mit
-  Nachweis, dass nichts die Dateien braucht: der Weg über
-  `response-companion-socket`, `connectors/_template`, die Go-Werkzeugdateien,
-  ungenutzte Common-Quellen und eine kürzere `.gitleaksignore`.
+  Nachweis, dass nichts die Dateien braucht: `connectors/_template`, die
+  Go-Werkzeugdateien, ungenutzte Common-Quellen und eine kürzere
+  `.gitleaksignore`. Seit dem 2026-12-25 auch die veralteten Produktangaben in
+  `.codex/context/`; die Regeln in diesen Dateien bleiben unverändert.
 
 ## Start-, Build- und Testbefehle aus dem Repository
 

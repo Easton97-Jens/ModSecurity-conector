@@ -10,12 +10,7 @@
 #include "msconnector/limits.h"
 
 #ifdef __cplusplus
-#include <atomic>
-typedef std::atomic_flag msconnector_atomic_flag;
 extern "C" {
-#else
-#include <stdatomic.h>
-typedef atomic_flag msconnector_atomic_flag;
 #endif
 
 /*
@@ -33,7 +28,6 @@ typedef atomic_flag msconnector_atomic_flag;
 #define MSCONNECTOR_TRANSACTION_CONTRACT_CONTENT_TYPE_SIZE \
     (MSCONNECTOR_MAX_HEADER_VALUE_LENGTH + 1U)
 #define MSCONNECTOR_TRANSACTION_CANONICAL_ID_SIZE 64U
-#define MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY 64U
 
 /* Observation only: exhausting the counter must not impose a body limit.
  * Keep the full uint64_t event range, then retain its saturated lower bound.
@@ -66,9 +60,6 @@ typedef enum msconnector_transaction_contract_status {
     MSCONNECTOR_TRANSACTION_STATUS_PHASE_ACTIVE,
     MSCONNECTOR_TRANSACTION_STATUS_WAITING_FOR_NEXT_PHASE,
     MSCONNECTOR_TRANSACTION_STATUS_COMPLETED,
-    /* Request-only protocol component transferred its P1/P2 snapshot to the
-     * bounded response companion, which now owns P3/P4. */
-    MSCONNECTOR_TRANSACTION_STATUS_HANDED_OFF,
     MSCONNECTOR_TRANSACTION_STATUS_TERMINAL,
     MSCONNECTOR_TRANSACTION_STATUS_CLEANED
 } msconnector_transaction_contract_status;
@@ -90,9 +81,6 @@ typedef enum msconnector_transaction_error_class {
     MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL,
     MSCONNECTOR_TRANSACTION_ERROR_CLIENT_CANCEL,
     MSCONNECTOR_TRANSACTION_ERROR_UPSTREAM_DISCONNECT,
-    MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_MISSING,
-    MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED,
-    MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_MISMATCH,
     MSCONNECTOR_TRANSACTION_ERROR_CLEANUP_INCOMPLETE
 } msconnector_transaction_error_class;
 
@@ -107,9 +95,6 @@ typedef enum msconnector_transaction_transition {
     MSCONNECTOR_TRANSACTION_TRANSITION_PHASE_ACTIVE = -7,
     MSCONNECTOR_TRANSACTION_TRANSITION_PREMATURE_CLEANUP = -8,
     MSCONNECTOR_TRANSACTION_TRANSITION_CAPACITY = -9,
-    MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING = -10,
-    MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_EXPIRED = -11,
-    MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH = -12,
     MSCONNECTOR_TRANSACTION_TRANSITION_UNSUPPORTED_PHASE = -13
 } msconnector_transaction_transition;
 
@@ -138,7 +123,6 @@ typedef enum msconnector_transaction_fail_policy {
 
 typedef enum msconnector_transaction_phase_route {
     MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT = 0,
-    MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED,
     MSCONNECTOR_TRANSACTION_PHASE_ROUTE_UNSUPPORTED
 } msconnector_transaction_phase_route;
 
@@ -151,7 +135,6 @@ typedef struct msconnector_transaction_profile {
      * identifies the actual host instance participating in one transaction. */
     const char *host_adapter_id;
     unsigned int direct_phase_mask;
-    unsigned int companion_phase_mask;
     int strict_post_commit_action;
     int private_default_binding;
 } msconnector_transaction_profile;
@@ -196,7 +179,6 @@ typedef struct msconnector_transaction_contract {
         char rule_id[MSCONNECTOR_MAX_RULE_ID_LENGTH];
         unsigned int profile_id;
         unsigned int direct_phase_mask;
-        unsigned int companion_phase_mask;
         int strict_post_commit_action;
     };
     struct {
@@ -224,21 +206,6 @@ typedef struct msconnector_transaction_contract {
         uint64_t cleanup_at_ms;
     };
 } msconnector_transaction_contract;
-
-typedef struct msconnector_transaction_correlation_entry {
-    int occupied;
-    int claimed;
-    uint64_t expires_at_ms;
-    msconnector_transaction_contract transaction;
-} msconnector_transaction_correlation_entry;
-
-typedef struct msconnector_transaction_correlation_registry {
-    /* Registry operations are serialized. A claimed response is copied out,
-     * so expiry/release can never invalidate a caller-owned phase record. */
-    msconnector_atomic_flag lock;
-    msconnector_transaction_correlation_entry entries[
-        MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY];
-} msconnector_transaction_correlation_registry;
 
 /* P1 is request headers; P2/P4 complete only at their respective EOS; P3
  * precedes response commitment. Connection, URI, and logging remain native
@@ -298,15 +265,6 @@ int msconnector_transaction_contract_set_response_committed(
 int msconnector_transaction_contract_begin_phase(msconnector_transaction_contract *contract,
     enum msconnector_phase phase,
     uint64_t now_ms);
-/*
- * Starts a phase delivered by the response-capable companion of a
- * request-only protocol.  It is deliberately separate from begin_phase() so
- * a direct adapter cannot silently consume a companion-only phase.
- */
-int msconnector_transaction_contract_begin_companion_phase(
-    msconnector_transaction_contract *contract,
-    enum msconnector_phase phase,
-    uint64_t now_ms);
 int msconnector_transaction_contract_complete_phase(msconnector_transaction_contract *contract,
     enum msconnector_phase phase,
     uint64_t now_ms);
@@ -323,15 +281,6 @@ int msconnector_transaction_contract_cancel(msconnector_transaction_contract *co
     uint64_t now_ms);
 int msconnector_transaction_contract_timeout(msconnector_transaction_contract *contract,
     uint64_t now_ms);
-int msconnector_transaction_contract_handoff_response_companion(
-    msconnector_transaction_contract *contract,
-    uint64_t now_ms);
-/* Claims a live handoff exactly once at the trusted response observer. It
- * changes HANDOFF back to the next-phase waiting state; only companion P3/P4
- * may then advance the FSM. */
-int msconnector_transaction_contract_claim_response_companion(
-    msconnector_transaction_contract *contract,
-    uint64_t now_ms);
 int msconnector_transaction_contract_fail(msconnector_transaction_contract *contract,
     msconnector_transaction_error_class error_class,
     uint64_t now_ms);
@@ -340,8 +289,8 @@ int msconnector_transaction_contract_fail(msconnector_transaction_contract *cont
  * host action, rule ID or error is synthesized. Ordinary finish stays strict. */
 int msconnector_transaction_contract_supersede_response(
     msconnector_transaction_contract *contract, uint64_t now_ms);
-/* Finish a predeclared finite request-authorization scope (direct P1/P2,
- * no response companion). Does not synthesize P3/P4 or relax finish(). */
+/* Finish a predeclared finite request-authorization scope (only P1/P2).
+ * Does not synthesize P3/P4 or relax finish(). */
 int msconnector_transaction_contract_finish_request_authorization(
     msconnector_transaction_contract *contract, uint64_t now_ms);
 int msconnector_transaction_contract_finish(msconnector_transaction_contract *contract,
@@ -364,46 +313,6 @@ int msconnector_transaction_contract_decision_policy(
     msconnector_transaction_decision_policy *out);
 msconnector_transaction_decision_kind
 msconnector_transaction_decision_kind_from_engine(const msconnector_decision *decision);
-
-/* Entries are keyed by connector, host and host transaction ID. A caller with
- * a different connector or host receives CORRELATION_MISMATCH and can neither
- * expire nor change the entry. No in-tree connector uses this registry. */
-void msconnector_transaction_correlation_registry_init(
-    msconnector_transaction_correlation_registry *registry);
-int msconnector_transaction_correlation_register_request(
-    msconnector_transaction_correlation_registry *registry,
-    const msconnector_transaction_contract *transaction,
-    uint64_t now_ms,
-    uint64_t ttl_ms);
-int msconnector_transaction_correlation_claim_response(
-    msconnector_transaction_correlation_registry *registry,
-    const char *transaction_id,
-    const char *connector_id,
-    const char *host_id,
-    uint64_t now_ms,
-    msconnector_transaction_contract *out);
-/* Releases only a claimed, caller-owned response snapshot. It rejects an
- * unclaimed mapping and wipes the bounded registry entry after deterministic
- * cleanup of the supplied snapshot. An entry that expired or now belongs to a
- * newer transaction with the same host ID yields CORRELATION_EXPIRED or
- * CORRELATION_MISSING and leaves the snapshot unchanged; the caller then has
- * to pass it to msconnector_transaction_contract_cleanup(). */
-int msconnector_transaction_correlation_release(
-    msconnector_transaction_correlation_registry *registry,
-    msconnector_transaction_contract *transaction,
-    uint64_t now_ms);
-/* Removes a request mapping only before a response claim; used to roll back a
- * failed request-to-companion handoff without granting arbitrary release of a
- * live claimed response. */
-int msconnector_transaction_correlation_revoke_request(
-    msconnector_transaction_correlation_registry *registry,
-    const char *transaction_id,
-    const char *connector_id,
-    const char *host_id,
-    uint64_t now_ms);
-size_t msconnector_transaction_correlation_expire(
-    msconnector_transaction_correlation_registry *registry,
-    uint64_t now_ms);
 
 #ifdef __cplusplus
 }

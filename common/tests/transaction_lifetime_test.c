@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Regression checks for lifetimes and ordering: engine and rules set against
- * live transactions, the P1-P4 contract, the correlation registry and the MRC1
- * companion client. */
+ * live transactions, and the P1-P4 contract. */
 
 #define _POSIX_C_SOURCE 200809L
 
@@ -10,11 +9,9 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/socket.h>
 #include <unistd.h>
 
 #include "msconnector/modsecurity_engine.h"
-#include "common/runtime/response_companion_client.h"
 
 #define ALL_PHASES 4U
 
@@ -194,13 +191,10 @@ static void engine_teardown_races_with_its_transactions(void) {
 static void engine_checks_route_and_order(void) {
     msconnector_modsecurity_engine engine;
     msconnector_modsecurity_transaction transaction;
-    msconnector_decision decision;
-    msconnector_response response;
     msconnector_error error;
     engine_probe probe;
 
     open_engine(&engine, &probe);
-    memset(&response, 0, sizeof(response));
     msconnector_error_init(&error);
     assert(msconnector_modsecurity_transaction_init(&transaction, &engine, "tx", &error));
 
@@ -214,10 +208,6 @@ static void engine_checks_route_and_order(void) {
         MSCONNECTOR_PHASE_LOGGING));
     assert(msconnector_transaction_state_mark_phase(&transaction.state, phases[1]));
 
-    msconnector_error_init(&error);
-    assert(!msconnector_modsecurity_process_response_headers_companion(&transaction,
-        &response, &decision, &error));
-    assert(error.code == MSCONNECTOR_ERROR_UNSUPPORTED_PHASE);
     assert(msconnector_transaction_state_mark_phase(&transaction.state, phases[2]));
     assert(msconnector_transaction_state_mark_phase(&transaction.state, phases[3]));
     msconnector_error_init(&error);
@@ -275,168 +265,12 @@ static void metadata_is_all_or_nothing(void) {
     assert(strcmp(contract.rule_id, "900") == 0);
 }
 
-static msconnector_transaction_contract waiting_request(const char *connector,
-    const char *host) {
-    static const msconnector_transaction_profile profile = {
-        .profile_id = 1U,
-        .connector_id = "common",
-        .host_adapter_id = "test",
-        .direct_phase_mask = MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 |
-            MSCONNECTOR_TRANSACTION_PHASE_MASK_P2,
-        .companion_phase_mask = MSCONNECTOR_TRANSACTION_PHASE_MASK_P3 |
-            MSCONNECTOR_TRANSACTION_PHASE_MASK_P4
-    };
-    msconnector_transaction_contract contract;
-
-    assert(msconnector_transaction_contract_init(&contract, &profile, "stream-1",
-        connector, host, MSCONNECTOR_TRANSACTION_MODE_SAFE, 1U) ==
-        MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    for (size_t index = 0U; index < 2U; ++index) {
-        assert(msconnector_transaction_contract_begin_phase(&contract, phases[index],
-            2U) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-        assert(msconnector_transaction_contract_complete_phase(&contract,
-            phases[index], 3U) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    }
-    return contract;
-}
-
-static void registry_keeps_owners_apart(void) {
-    static msconnector_transaction_correlation_registry registry;
-    const msconnector_transaction_contract envoy = waiting_request("envoy", "h1");
-    const msconnector_transaction_contract traefik = waiting_request("traefik", "h2");
-    const msconnector_transaction_contract reused = waiting_request("envoy", "h1");
-    msconnector_transaction_contract old;
-    msconnector_transaction_contract current;
-
-    msconnector_transaction_correlation_registry_init(&registry);
-    assert(msconnector_transaction_correlation_register_request(&registry, &envoy,
-        10U, 10U) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    assert(msconnector_transaction_correlation_register_request(&registry, &traefik,
-        10U, 100U) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    assert(msconnector_transaction_correlation_claim_response(&registry, "stream-1",
-        "envoy", "h1", 11U, &old) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-
-    /* A stranger learns no state and cannot expire the entry. */
-    assert(msconnector_transaction_correlation_claim_response(&registry, "stream-1",
-        "haproxy", "h3", 30U, &current) ==
-        MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH);
-
-    /* The host reuses the ID after the first entry expired. */
-    assert(msconnector_transaction_correlation_register_request(&registry, &reused,
-        30U, 50U) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    assert(msconnector_transaction_correlation_claim_response(&registry, "stream-1",
-        "envoy", "h1", 31U, &current) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    assert(msconnector_transaction_contract_cancel(&old, 0, 32U) ==
-        MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    assert(msconnector_transaction_correlation_release(&registry, &old, 33U) ==
-        MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING);
-    assert(msconnector_transaction_contract_cancel(&current, 0, 34U) ==
-        MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    assert(msconnector_transaction_correlation_release(&registry, &current, 35U) ==
-        MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-}
-
-typedef struct companion_reply {
-    int socket_fd;
-    unsigned char status_high;
-    unsigned char status_low;
-} companion_reply;
-
-static void read_exact(int socket_fd, unsigned char *data, size_t size) {
-    while (size > 0U) {
-        const ssize_t count = read(socket_fd, data, size);
-
-        assert(count > 0);
-        data += count;
-        size -= (size_t)count;
-    }
-}
-
-/* Answer one COMMIT frame with a DENY decision and the given status. */
-static void *answer_commit(void *opaque) {
-    const companion_reply *reply = opaque;
-    unsigned char frame[14];
-    unsigned char result[24] = {'M', 'R', 'C', '1'};
-
-    read_exact(reply->socket_fd, frame, sizeof(frame));
-    assert(frame[12] == 1U && frame[13] == 0U);
-    memcpy(result, frame, 5U);
-    result[5] = 128U;
-    result[11] = 12U;
-    result[12] = frame[5];
-    result[14] = MSCONNECTOR_DECISION_KIND_DENY;
-    result[16] = reply->status_high;
-    result[17] = reply->status_low;
-    assert(write(reply->socket_fd, result, sizeof(result)) == (ssize_t)sizeof(result));
-    return NULL;
-}
-
-static int commit_with_status(int headers_sent, int status) {
-    msconnector_response_companion_client client;
-    msconnector_response_companion_result result;
-    msconnector_error error;
-    companion_reply reply;
-    pthread_t server;
-    int sockets[2];
-    int ok;
-
-    assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
-    memset(&client, 0, sizeof(client));
-    memset(&result, 0, sizeof(result));
-    msconnector_error_init(&error);
-    client.socket_fd = sockets[0];
-    client.timeout_ms = 5000U;
-    client.opened = 1;
-    client.claimed = 1;
-    client.response_headers = 1;
-    reply = (companion_reply){sockets[1], (unsigned char)(status >> 8),
-        (unsigned char)(status & 0xff)};
-    if (headers_sent == 1) {
-        assert(pthread_create(&server, NULL, answer_commit, &reply) == 0);
-    }
-    ok = msconnector_response_companion_client_commit(&client, headers_sent, 0,
-        &result, &error);
-    if (headers_sent == 1) {
-        assert(pthread_join(server, NULL) == 0);
-    } else {
-        unsigned char byte;
-        /* Nothing may reach the wire. */
-        assert(recv(sockets[1], &byte, 1U, MSG_DONTWAIT) < 0);
-    }
-    msconnector_response_companion_result_destroy(&result);
-    if (client.socket_fd == sockets[0]) {
-        (void)close(sockets[0]);
-    }
-    (void)close(sockets[1]);
-    return ok;
-}
-
-static void companion_client_checks_values(void) {
-    msconnector_response_companion_client client;
-    msconnector_response_companion_result result;
-    msconnector_error error;
-
-    assert(commit_with_status(-1, 403) == 0);
-    assert(commit_with_status(0, 403) == 0);
-    assert(commit_with_status(2, 403) == 0);
-    assert(commit_with_status(1, 403) == 1);
-    assert(commit_with_status(1, 200) == 0);
-
-    memset(&client, 0, sizeof(client));
-    memset(&result, 0, sizeof(result));
-    msconnector_error_init(&error);
-    assert(!msconnector_response_companion_client_claim(&client, "00", &result, &error));
-    assert(error.code == MSCONNECTOR_ERROR_PHASE_SEQUENCE);
-}
-
 int main(void) {
     engine_outlives_its_transactions();
     engine_teardown_races_with_its_transactions();
     engine_checks_route_and_order();
     contradictory_decisions_do_not_pass();
     metadata_is_all_or_nothing();
-    registry_keeps_owners_apart();
-    companion_client_checks_values();
     printf("transaction lifetime and ordering: PASS\n");
     return 0;
 }

@@ -342,16 +342,14 @@ Response-Inspection-Budget hinzu. libModSecurity besitzt die WAF-Auswahl und
 `SecResponseBodyMimeTypesClear`, `SecResponseBodyLimit` und
 `SecResponseBodyLimitAction`.
 
-Diese Regel gilt für native Integrationen und Response-Pfade über die Common
-Runtime. Eine reine Request-Route benötigt für Phase 4 weiterhin den
-unterstützten Response-Observer beziehungsweise Companion; die Wahl eines
-Modus erzeugt keinen fehlenden Response-Pfad.
+Diese Regel gilt für jede native Integration und für Response-Pfade über die
+Common Runtime.
 
 Es gibt keine Ersatz-Einstellung für Connector-Inspection-Bytes.
 Common-Runtime-Speicherlimits sind keine WAF-Inspection-Policy. Unabhängige
 Allokations-, Pufferspeicher-,
 Chunk-/Message-/Frame-, Timeout-, Überlauf- und Transportlimits bleiben in
-jedem Modus aktiv. Ein puffernder Sidecar darf deshalb weiterhin eine Response
+jedem Modus aktiv. Ein Host darf deshalb weiterhin eine Response
 ablehnen, die nicht in seinen begrenzten Host-Speicher passt; das ist
 Host-Kapazität und keine WAF-Inspection-Policy.
 

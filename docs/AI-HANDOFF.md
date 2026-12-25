@@ -12,7 +12,9 @@ hosts allow it, and the documentation says what each of them can do.
   the removal of the retired connectors (Parent #602, Framework #316, #318).
 - Merged: the common Phase 4 behavior, HTTP/2 and HTTP/3, the same request view
   for rules, and the tables in the [README](../README.md) (Parent #607).
-- In this change: Apache holds the request body until Phase 2 is decided.
+- Merged: Apache holds the request body until Phase 2 is decided (Parent #613).
+- In this change: the unused response companion is removed. HAProxy inspects
+  everything in its own process.
 - Archive: the branch `master_archiv_20261224` in both repositories keeps
   every removed file.
 
@@ -51,8 +53,9 @@ What the client sees is described in
 - Do not change the branches `ModSecurity-conectoren`, `master2`, `rust` and
   `codex/rust-migration-20261222`.
 - Approved by the owner for later pull requests, each with proof that nothing
-  needs the files: the `response-companion-socket` path, `connectors/_template`,
-  the Go tool files, unused Common sources and a shorter `.gitleaksignore`.
+  needs the files: `connectors/_template`, the Go tool files, unused Common
+  sources and a shorter `.gitleaksignore`. Since 2026-12-25 also the outdated
+  product facts in `.codex/context/`; the rules in those files stay unchanged.
 
 ## Repository-derived start, build and test commands
 

@@ -47,6 +47,23 @@ body to its own inspection prefix. Omitted directives keep native
 libModSecurity semantics. `DetectionOnly` also keeps actual engine semantics.
 The authoritative details are in [Body-limit ownership](phase4-mode-budget.md).
 
+## The HAProxy response companion is removed
+
+HAProxy inspects requests and responses in one place: the native HTX filter.
+The second path, in which a separate process handed the response phases to the
+filter over a private Unix socket, no longer exists. Remove these settings;
+an unknown or removed setting fails the configuration check.
+
+| Layer | Removed settings | Replacement |
+| --- | --- | --- |
+| HAProxy filter options | `response-companion-socket`, `response-companion-timeout-ms`, `response-companion-uid`, `response-companion-gid` | None needed: the filter runs all four phases itself |
+| Common Runtime | `response_companion_pending_limit`, `response_companion_total_limit`, `response_companion_ttl` | None needed: there is no handover to limit |
+
+A setup that used the socket needs the HTX filter with its own rule file in
+the HAProxy configuration. Start from the
+[HAProxy example](../examples/haproxy/README.md), then stop the separate
+service and delete its socket directory.
+
 ## Phase-4 modes are not size policies
 
 `off`, `safe`, and `strict` select supported late-intervention handling. They

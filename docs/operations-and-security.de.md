@@ -7,7 +7,7 @@
 Lesen Sie diesen Guide, bevor ein Connector außerhalb eines wegwerfbaren
 lokalen Tests betrieben wird. Eine sichere Ausgangsbasis ist einfach:
 
-- Listener, Admin-Endpunkte, Prozessoren und private Companions auf Loopback
+- Listener und Admin-Endpunkte auf Loopback
   oder private UDS begrenzen, sofern Exposition nicht ausdrücklich geplant ist;
 - generierte Runtime-/Build-/Evidence-Daten außerhalb des Source-Checkouts halten;
 - begrenzte Request-/Response-, Header-, Message-/Frame-, Timeout- und

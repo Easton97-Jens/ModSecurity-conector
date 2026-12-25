@@ -77,7 +77,6 @@
 #define RUNTIME_ADDRESS_SIZE 1024U
 #define RUNTIME_EVENT_METHOD_SIZE 64U
 #define RUNTIME_EVENT_URI_SIZE 256U
-#define RESPONSE_COMPANION_PRECLAIM_TTL_MS 5000ULL
 #define RUNTIME_EVENT_CLIENT_IP_SIZE 64U
 #define RUNTIME_EVENT_CONTENT_TYPE_SIZE 256U
 #define RUNTIME_INTEGRATION_MODE_SIZE 64U
@@ -121,12 +120,6 @@ struct msconnector_runtime {
     msconnector_runtime_owned_config owned;
     msconnector_body_policy body_policy;
     msconnector_resource_limits limits;
-    /* Response companion registry limits and capability lifetime. */
-    struct {
-        size_t pending_limit;
-        size_t total_limit;
-        uint64_t ttl_ms;
-    } response_companion;
     msconnector_modsecurity_engine engine;
     ModSecurity *modsecurity;
     FILE *event_file;
@@ -170,7 +163,6 @@ struct msconnector_runtime_transaction {
     /* Completion retains transferred ownership and once-only cleanup state.
      * A finish attempt's result remains stable on re-entry. */
     struct {
-        int response_companion_handed_off;
         unsigned long cleanup_event_sequence;
         int cleanup_event_attempted;
         int finish_attempted;
@@ -330,15 +322,9 @@ MSCONNECTOR_RUNTIME_INTERNAL int begin_contract_phase(
     enum msconnector_phase phase,
     msconnector_error *error);
 
-MSCONNECTOR_RUNTIME_INTERNAL int begin_companion_contract_phase(
-    msconnector_runtime_transaction *transaction,
-    enum msconnector_phase phase,
-    msconnector_error *error);
-
 MSCONNECTOR_RUNTIME_INTERNAL int begin_or_resume_streaming_body_phase(
     msconnector_runtime_transaction *transaction,
     enum msconnector_phase phase,
-    int companion,
     msconnector_error *error);
 
 MSCONNECTOR_RUNTIME_INTERNAL int complete_contract_phase(
@@ -351,23 +337,5 @@ MSCONNECTOR_RUNTIME_INTERNAL int handle_decision(
     const msconnector_decision *decision,
     msconnector_error *error,
     int *terminal);
-
-/* msconnector_runtime_response.c */
-MSCONNECTOR_RUNTIME_INTERNAL int process_companion_response_headers(
-    msconnector_runtime_transaction *transaction,
-    const msconnector_response *response,
-    msconnector_decision *decision,
-    msconnector_error *error);
-
-MSCONNECTOR_RUNTIME_INTERNAL int append_companion_response_body_chunk(
-    msconnector_runtime_transaction *transaction,
-    const unsigned char *data,
-    size_t size,
-    msconnector_error *error);
-
-MSCONNECTOR_RUNTIME_INTERNAL int finish_companion_response_body(
-    msconnector_runtime_transaction *transaction,
-    msconnector_decision *decision,
-    msconnector_error *error);
 
 #endif

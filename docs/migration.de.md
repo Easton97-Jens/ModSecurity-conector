@@ -53,6 +53,24 @@ libModSecurity-Semantik bestehen. Auch `DetectionOnly` behält tatsächliche
 Engine-Semantik. Maßgebliche Details stehen unter
 [Body-Limit-Zuständigkeit](phase4-mode-budget.de.md).
 
+## Der Response-Companion von HAProxy ist entfernt
+
+HAProxy prüft Anfragen und Antworten an einer Stelle: im nativen HTX-Filter.
+Den zweiten Weg, bei dem ein eigener Prozess die Response-Phasen über einen
+privaten Unix-Socket an den Filter übergab, gibt es nicht mehr. Die folgenden
+Einstellungen entfernen; eine unbekannte oder entfernte Einstellung lässt die
+Konfigurationsprüfung fehlschlagen.
+
+| Ebene | Entfernte Einstellungen | Ersatz |
+| --- | --- | --- |
+| Optionen des HAProxy-Filters | `response-companion-socket`, `response-companion-timeout-ms`, `response-companion-uid`, `response-companion-gid` | Nicht nötig: Der Filter führt alle vier Phasen selbst aus |
+| Common Runtime | `response_companion_pending_limit`, `response_companion_total_limit`, `response_companion_ttl` | Nicht nötig: Es gibt keine Übergabe mehr, die begrenzt werden muss |
+
+Eine Einrichtung mit dem Socket braucht den HTX-Filter mit eigener Regeldatei in
+der HAProxy-Konfiguration. Als Ausgangspunkt dient das
+[HAProxy-Beispiel](../examples/haproxy/README.de.md). Danach den getrennten
+Dienst beenden und sein Socket-Verzeichnis löschen.
+
 ## Phase-4-Modi sind keine Größenrichtlinien
 
 `off`, `safe` und `strict` wählen unterstützte späte Interventionsbehandlung.

@@ -12,15 +12,14 @@ matters, how far it is, what has to be done, and when it is finished.
 
 | No. | Task | Priority |
 | --- | --- | --- |
-| 1 | [Remove the companion path](#1-remove-the-companion-path) | High |
-| 2 | [Record the evidence run for HAProxy](#2-record-the-evidence-run-for-haproxy) | High |
-| 3 | [Accept rules directly in the HAProxy configuration](#3-accept-rules-directly-in-the-haproxy-configuration) | Medium |
-| 4 | [Move the live test into the Framework](#4-move-the-live-test-into-the-framework) | Medium |
-| 5 | [Repair the opt-in HTTP/2 acceptance run](#5-repair-the-opt-in-http2-acceptance-run) | Medium |
-| 6 | [Run load tests](#6-run-load-tests) | Medium |
-| 7 | [Repair or remove failing HAProxy test modules](#7-repair-or-remove-failing-haproxy-test-modules) | Medium |
-| 8 | [Correct an outdated capability reason](#8-correct-an-outdated-capability-reason) | Low |
-| 9 | [Add capability flags for audit log and reload](#9-add-capability-flags-for-audit-log-and-reload) | Low |
+| 1 | [Record the evidence run for HAProxy](#1-record-the-evidence-run-for-haproxy) | High |
+| 2 | [Accept rules directly in the HAProxy configuration](#2-accept-rules-directly-in-the-haproxy-configuration) | Medium |
+| 3 | [Move the live test into the Framework](#3-move-the-live-test-into-the-framework) | Medium |
+| 4 | [Repair the opt-in HTTP/2 acceptance run](#4-repair-the-opt-in-http2-acceptance-run) | Medium |
+| 5 | [Run load tests](#5-run-load-tests) | Medium |
+| 6 | [Repair or remove failing HAProxy test modules](#6-repair-or-remove-failing-haproxy-test-modules) | Medium |
+| 7 | [Correct an outdated capability reason](#7-correct-an-outdated-capability-reason) | Low |
+| 8 | [Add capability flags for audit log and reload](#8-add-capability-flags-for-audit-log-and-reload) | Low |
 
 ## Done
 
@@ -46,34 +45,7 @@ Code and build:
 
 ## Open tasks in detail
 
-### 1. Remove the companion path
-
-**Why:** The option `response-companion-socket` connects the filter to an
-external agent. This agent no longer exists, so the path cannot be used and
-only adds code that must be maintained.
-
-**State:** Prepared on a separate branch, not part of this revision. All four
-connectors were built and tested without this code.
-
-**Steps:**
-
-- [ ] Make the Framework tests independent of the companion path.
-- [ ] Remove the four options `response-companion-socket`, `-timeout-ms`,
-  `-uid`, and `-gid`.
-- [ ] Remove the transport and client code in `common/runtime/` and the three
-  `response_companion_*` settings.
-- [ ] List the removed settings in the [migration
-  guide](../../docs/migration.md).
-- [ ] Delete the companion tests from the Framework last.
-
-**Files:** [`htx-overlay/`](htx-overlay/), [`src/`](src/),
-[`common/runtime/`](../../common/runtime/)
-
-**Done when:** No product file mentions the companion, HAProxy rejects the old
-options with a clear message, and all four connectors build and pass the live
-test.
-
-### 2. Record the evidence run for HAProxy
+### 1. Record the evidence run for HAProxy
 
 **Why:** The local live tests passed, but nobody else can check them from the
 repository. Only a recorded run may raise a flag to `verified`.
@@ -99,7 +71,7 @@ repository. Only a recorded run may raise a flag to `verified`.
 **Done when:** Both commands end with exit code 0 for the same revision, and
 every flag set to `verified` names the run.
 
-### 3. Accept rules directly in the HAProxy configuration
+### 2. Accept rules directly in the HAProxy configuration
 
 **Why:** Apache and NGINX accept a rule in the server configuration. HAProxy
 only reads the file named by `rules-file`, so even one extra rule needs a file.
@@ -127,7 +99,7 @@ no option for it. The flag `config_inline_rules` says `not_implemented`.
 **Done when:** A rule in the filter line blocks a request in the live test, and
 a broken rule stops `haproxy -c`.
 
-### 4. Move the live test into the Framework
+### 3. Move the live test into the Framework
 
 **Why:** The 171 checks per mode ran with a local script that is not part of
 the repository. A later change can break this behavior without a failing test.
@@ -148,7 +120,7 @@ the repository. A later change can break this behavior without a failing test.
 **Done when:** One Framework command repeats the checks, and its result is kept
 as an artifact.
 
-### 5. Repair the opt-in HTTP/2 acceptance run
+### 4. Repair the opt-in HTTP/2 acceptance run
 
 **Why:** This Framework run checks HTTP/2 frame by frame. It cannot start at
 the moment, so a fault in single frames could go unnoticed.
@@ -169,7 +141,7 @@ the Envoy adapter, which has been removed.
 
 **Done when:** The run ends with exit code 0 against the current overlay build.
 
-### 6. Run load tests
+### 5. Run load tests
 
 **Why:** It is not known how many parallel requests the connector handles, how
 much memory it needs then, and how much time the rules add.
@@ -198,7 +170,7 @@ security](../../docs/operations-and-security.md)
 **Done when:** No request gets a wrong decision, memory and descriptors return
 to their starting level after the load, and the numbers are documented.
 
-### 7. Repair or remove failing HAProxy test modules
+### 6. Repair or remove failing HAProxy test modules
 
 **Why:** Many of these modules test the external SPOP agent, which no longer
 exists. They hide the failures that matter.
@@ -224,7 +196,7 @@ too. CI does not run them.
 
 **Done when:** Every HAProxy module passes or skips with a stated reason.
 
-### 8. Correct an outdated capability reason
+### 7. Correct an outdated capability reason
 
 **Why:** The reason of `content_type_scope` still describes an experimental
 branch for response samples. Phase 4 now works differently.
@@ -241,7 +213,7 @@ branch for response samples. Phase 4 now works differently.
 
 **Done when:** State and reason describe the current filter.
 
-### 9. Add capability flags for audit log and reload
+### 8. Add capability flags for audit log and reload
 
 **Why:** Both work in the live test, but `capabilities.json` cannot say so,
 because no flag exists for them.

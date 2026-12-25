@@ -46,7 +46,7 @@ typedef struct worker {
  * code: every phase runs directly in the calling host thread. */
 static const msconnector_transaction_profile bench_profile = {
     9001U, "common-concurrency-bench", "common", "common-concurrency-bench",
-    MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 1, 1
+    MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 1, 1
 };
 
 static double now_seconds(void) {

@@ -9,7 +9,7 @@ Orchestrierung, Erfassung, Korrelation, Validierung und Report-Generatoren.
 Das schließt Tests der Connector-Makefiles, Workflows und Repository-Verträge ein.
 
 Der Connector besitzt produktiven Common- und Connector-Code, produktive
-Module, Services und Response-Companions, Produktkonfiguration,
+Module, Services, Produktkonfiguration,
 Build-Abhängigkeiten, Installation, Packaging und Deployment. Make-Targets und
 kleine CI-Einstiege rufen das gepinnte Framework auf. Produktbinärdateien laden
 das Framework nicht. Produktive Envoy-Launcher liegen in

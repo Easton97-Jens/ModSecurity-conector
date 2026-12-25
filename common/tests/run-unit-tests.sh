@@ -11,17 +11,12 @@
 #
 # Tests (repository-relative, without .c):
 #
-# common/tests/runtime_companion_capacity_test
-#                                   response companion pending and total
-#                                   limits (default and configured), the
-#                                   response_companion_* runtime keys,
-#                                   rejection counters, warning line
 # common/tests/common_contract_test
 #                                   Common value contracts: decisions, mappers,
 #                                   limits, log text, JSON events and hash chain
 # common/tests/transaction_lifetime_test
 #                                   engine and rules set lifetime, P1-P4
-#                                   contract, correlation registry, MRC1 client
+#                                   contract
 set -eu
 
 script_dir=$(CDPATH='' cd "$(dirname "$0")" && pwd)
@@ -44,14 +39,12 @@ case "$output_root" in /*) ;; *) fail "OUTPUT_ROOT (or RUNNER_TEMP) must be an a
 case "$output_root/" in "$repo_root"/*) fail "OUTPUT_ROOT must be outside the checkout" ;; *) : ;; esac
 
 run_root=$(mktemp -d "$output_root/common-unit.XXXXXX")
-# The Common runtime is its main file and its modules, plus the MRC1 client.
+# The Common runtime is its main file and its modules.
 sources=""
-for source in "$repo_root"/common/runtime/msconnector_runtime*.c \
-    "$repo_root"/common/runtime/response_companion_client.c "$repo_root"/common/src/*.c; do
+for source in "$repo_root"/common/runtime/msconnector_runtime*.c "$repo_root"/common/src/*.c; do
     sources="$sources $source"
 done
-tests="common/tests/runtime_companion_capacity_test
-common/tests/phase_release_test
+tests="common/tests/phase_release_test
 common/tests/common_contract_test
 common/tests/transaction_lifetime_test"
 

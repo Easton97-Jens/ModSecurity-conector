@@ -576,9 +576,6 @@ int msconnector_runtime_config_snapshot_get(
     snapshot->max_header_value_size = runtime->limits.max_header_value_size;
     snapshot->max_total_header_bytes = runtime->limits.max_total_header_bytes;
     snapshot->max_event_json_bytes = runtime->limits.max_event_json_bytes;
-    snapshot->response_companion_pending_limit = runtime->response_companion.pending_limit;
-    snapshot->response_companion_total_limit = runtime->response_companion.total_limit;
-    snapshot->response_companion_ttl_ms = runtime->response_companion.ttl_ms;
     return 1;
 }
 
@@ -708,21 +705,6 @@ int msconnector_runtime_error_log_enabled(const msconnector_runtime *runtime) {
 size_t msconnector_runtime_late_intervention_timeout_ms(
     const msconnector_runtime *runtime) {
     return runtime == NULL ? 0U : runtime->config.late_intervention_timeout_ms;
-}
-size_t msconnector_runtime_response_companion_pending_limit(
-    const msconnector_runtime *runtime) {
-    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY :
-        runtime->response_companion.pending_limit;
-}
-size_t msconnector_runtime_response_companion_total_limit(
-    const msconnector_runtime *runtime) {
-    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY :
-        runtime->response_companion.total_limit;
-}
-uint64_t msconnector_runtime_response_companion_ttl_ms(
-    const msconnector_runtime *runtime) {
-    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS :
-        runtime->response_companion.ttl_ms;
 }
 int msconnector_runtime_error_http_status(
     const msconnector_runtime *runtime,

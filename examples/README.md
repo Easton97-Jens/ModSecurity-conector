@@ -15,8 +15,7 @@ installation, check [Migration](../docs/migration.md) before reusing options.
 | lighttpd | [lighttpd](lighttpd/README.md) | `lighttpd-patched` |
 
 See the [body-inspection matrix](../docs/body-inspection-review-matrix.md)
-for the request-body visibility, response companion requirements and
-late-action limits of each profile.
+for the request-body visibility and late-action limits of each profile.
 
 ## Choose a configuration layout
 

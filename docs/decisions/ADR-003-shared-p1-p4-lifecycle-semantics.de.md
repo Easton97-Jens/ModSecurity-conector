@@ -23,6 +23,16 @@ accepted
 
 2026-08-25
 
+## Aktualisierung vom 25.12.2026
+
+Die reinen Request-Wege und der Response-Companion, die unten beschrieben sind,
+gibt es nicht mehr. Das Produkt hat vier Profile (`apache`, `nginx`,
+`haproxy-htx`, `lighttpd-patched`), und jeder Server bildet P1 bis P4 direkt ab.
+Das MRC1-Protokoll, die Korrelations-Registry und die Zuordnung
+`COMPANION_REQUIRED` wurden entfernt. Die Bedeutung von P1 bis P4, die
+Entscheidungstaxonomie und die Lifecycle-Regeln dieses ADR gelten weiter. Der
+Text unten bleibt als Aufzeichnung der ursprünglichen Entscheidung stehen.
+
 ## Context
 
 Die zehn benannten Connectorlösungen stellen unterschiedliche Host-Callbacks und
