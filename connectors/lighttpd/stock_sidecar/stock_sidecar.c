@@ -2395,17 +2395,16 @@ static void *sidecar_worker_main(void *argument) {
     return NULL;
 }
 
-/* Reads one option with a decimal value above zero. Returns 0 for an unknown
- * option or a value outside its range. */
-static int sidecar_parse_number(const char *name, const char *value,
-    sidecar_options *options) {
+/* Reads the option at argv[i] with a decimal value above zero in argv[i + 1].
+ * Returns 0 for an unknown option or a value outside its range. */
+static int sidecar_parse_number(char **argv, size_t i, sidecar_options *options) {
     size_t number;
 
-    if (!sidecar_decimal(value, &number) || number == 0U) return 0;
-    if (strcmp(name, "--spool-capacity-bytes") == 0) options->spool_capacity_bytes = number;
-    else if (strcmp(name, "--spool-free-reserve-bytes") == 0) options->spool_free_reserve_bytes = number;
-    else if (strcmp(name, "--timeout-ms") == 0) options->timeout_ms = number;
-    else if (strcmp(name, "--max-connections") == 0 &&
+    if (!sidecar_decimal(argv[i + 1U], &number) || number == 0U) return 0;
+    if (strcmp(argv[i], "--spool-capacity-bytes") == 0) options->spool_capacity_bytes = number;
+    else if (strcmp(argv[i], "--spool-free-reserve-bytes") == 0) options->spool_free_reserve_bytes = number;
+    else if (strcmp(argv[i], "--timeout-ms") == 0) options->timeout_ms = number;
+    else if (strcmp(argv[i], "--max-connections") == 0 &&
         number <= SIDECAR_LIMIT_MAX_CONNECTIONS) options->max_connections = number;
     else return 0;
     return 1;
@@ -2424,7 +2423,7 @@ static int sidecar_parse_args(int argc, char **argv, sidecar_options *options) {
         else if (strcmp(argv[i], "--listen") == 0) options->listen = argv[i + 1U];
         else if (strcmp(argv[i], "--upstream") == 0) options->upstream = argv[i + 1U];
         else if (strcmp(argv[i], "--spool-directory") == 0) options->spool_directory = argv[i + 1U];
-        else if (!sidecar_parse_number(argv[i], argv[i + 1U], options)) return 0;
+        else if (!sidecar_parse_number(argv, i, options)) return 0;
     }
     return options->config != NULL && options->listen != NULL && options->upstream != NULL;
 }
