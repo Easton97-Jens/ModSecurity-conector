@@ -363,3 +363,9 @@ Connector-Fehler vor geprüftem Abschluss und Freigabe auf. Beide erfinden keine
 Response-Phasen und kein EOS. Ein gewöhnlicher unvollständiger Stream-Abschluss,
 Ausgabefehler des Timeout-Events und gespeicherte Adapterfehler bleiben
 Cleanup-Fehler.
+
+Eine Antwort über `SecResponseBodyLimit` mit der Aktion `Reject` lässt nur ihre
+eigene Transaktion scheitern. Envoy beendet diese Antwort vorzeitig, die
+Ereignisdatei hält den Fehler fest, und der Dienst bearbeitet andere Anfragen
+weiter. Der Dienst beendet sich weiterhin, wenn er ein Ereignis nicht schreiben
+oder eine Transaktion nicht sicher freigeben kann.
