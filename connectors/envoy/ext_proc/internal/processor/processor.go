@@ -186,6 +186,19 @@ type Transaction interface {
 // It remains a failed transaction completion without requiring a process restart.
 var ErrTransactionFinishPhaseSequence = errors.New("transaction finish phase sequence")
 
+// ErrTransactionFailed identifies a transaction that failed while it was
+// processed, for example because its response exceeded the engine limit. Its
+// terminal event was delivered and its native resources were freed, so other
+// transactions are not affected.
+var ErrTransactionFailed = errors.New("transaction failed")
+
+// IsTransactionLocalFailure reports whether a cleanup failure concerns only the
+// transaction that returned it. Every other cleanup failure requires a
+// controlled restart.
+func IsTransactionLocalFailure(err error) bool {
+	return errors.Is(err, ErrTransactionFinishPhaseSequence) || errors.Is(err, ErrTransactionFailed)
+}
+
 // ErrCommonRuntimeTransactionCleanupTimeout means a transaction could not
 // acquire its transaction gate during bounded cleanup. Continuing to
 // serve with the transaction still registered would leak native state, so
@@ -193,8 +206,8 @@ var ErrTransactionFinishPhaseSequence = errors.New("transaction finish phase seq
 var ErrCommonRuntimeTransactionCleanupTimeout = errors.New("Common runtime transaction cleanup timed out; controlled process restart required")
 
 // CleanupFailureReporter reports mandatory finish-event failures and unsafe
-// native cleanup. A semantic ErrTransactionFinishPhaseSequence is local to the
-// transaction; sink failures and unsafe cleanup require controlled restart.
+// native cleanup. IsTransactionLocalFailure identifies failures that are local
+// to the transaction; sink failures and unsafe cleanup require controlled restart.
 type CleanupFailureReporter interface {
 	CleanupFailure() error
 }
@@ -1859,7 +1872,7 @@ func (state *streamState) closeOwned(reason CloseReason) error {
 				resultChannel <- cleanupResult{err: fmt.Errorf("transaction cleanup: %w; metadata evidence: %w", cleanupErr, observerErr), fatal: true}
 				return
 			}
-			resultChannel <- cleanupResult{err: cleanupErr, fatal: !errors.Is(cleanupErr, ErrTransactionFinishPhaseSequence)}
+			resultChannel <- cleanupResult{err: cleanupErr, fatal: !IsTransactionLocalFailure(cleanupErr)}
 			return
 		}
 		resultChannel <- cleanupResult{err: observerErr, fatal: observerErr != nil}

@@ -1316,7 +1316,7 @@ func (c *Coordinator) recordCleanupFailure(tx processor.Transaction) error {
 		return nil
 	}
 	err := reporter.CleanupFailure()
-	if err != nil && !errors.Is(err, processor.ErrTransactionFinishPhaseSequence) {
+	if err != nil && !processor.IsTransactionLocalFailure(err) {
 		c.setFault(fmt.Errorf("transaction cleanup: %w", err))
 	}
 	return err

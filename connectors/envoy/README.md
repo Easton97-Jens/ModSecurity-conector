@@ -343,3 +343,8 @@ a controlled coordinator restart records its typed connector error before
 checked finish/destruction. Neither fabricates response phases or EOS.
 Ordinary incomplete stream closure, timeout-event output failures and retained
 adapter errors remain cleanup failures.
+
+A response above `SecResponseBodyLimit` with the action `Reject` fails only its
+own transaction. Envoy ends this response early, the event file records the
+failure, and the service keeps serving other requests. The service still stops
+when it cannot write an event or cannot free a transaction safely.

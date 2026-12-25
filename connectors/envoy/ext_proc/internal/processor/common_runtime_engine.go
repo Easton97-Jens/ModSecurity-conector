@@ -476,7 +476,9 @@ func (transaction *commonRuntimeTransaction) closeNativeLocked(reason CloseReaso
 	var nativeError [commonRuntimeErrorBufferSize]C.char
 	// Explicit observed composite expiry/restart or companion transport
 	// termination supplies a typed cause. Unknown closes retain the EOS gate.
-	if cause := commonRuntimeObservedCloseCause(reason); cause != C.MSC_ENVOY_EXT_PROC_CLOSE_UNOBSERVED {
+	// A transaction that already failed keeps its first cause.
+	if cause := commonRuntimeObservedCloseCause(reason); cause != C.MSC_ENVOY_EXT_PROC_CLOSE_UNOBSERVED &&
+		C.msc_envoy_ext_proc_transaction_failure_code(transaction.native) == C.MSCONNECTOR_ERROR_NONE {
 		if C.msc_envoy_ext_proc_transaction_observed_close(transaction.native, cause,
 			&nativeError[0], C.size_t(len(nativeError))) != 1 {
 			transaction.setCleanupFailure(fmt.Errorf("Common runtime %s: %s", reason, nativeErrorText(nativeError[:])))
@@ -495,7 +497,9 @@ func (transaction *commonRuntimeTransaction) closeNativeLocked(reason CloseReaso
 	} else if finishCode != C.MSCONNECTOR_ERROR_NONE {
 		transaction.setCleanupFailure(fmt.Errorf("Common runtime finish: %s", nativeErrorText(nativeError[:])))
 	} else if closed != 1 {
-		transaction.setCleanupFailure(fmt.Errorf("Common runtime close: %s", nativeErrorText(nativeError[:])))
+		// The finish succeeded, so the terminal event was delivered. An event
+		// sink failure would have been repeated by the finish.
+		transaction.setCleanupFailure(fmt.Errorf("%w: %s", ErrTransactionFailed, nativeErrorText(nativeError[:])))
 	}
 	transaction.native = nil
 }
