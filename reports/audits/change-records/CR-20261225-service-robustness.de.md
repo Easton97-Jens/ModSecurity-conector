@@ -53,7 +53,7 @@ Alle Dienste lauschten auf 127.0.0.1 oder auf einem privaten Unix-Socket.
 | Gemeinsamer Autorisierungsdienst mit vier verschiedenen Anfrage-IDs und einer blockierenden Regel | vorher: drei Audit-Einträge; nachher: vier Audit-Einträge; alle Anfragen erhielten in beiden Fällen 403 |
 | Aktive Testgruppen `inventory`, `supply-chain`, `common`, `protocol`, `haproxy`, `traefik` und `lighttpd` mit Python 3.13 | Exit 0 |
 | Prüfungen für zweisprachige Dokumentation, SPDX, Readiness-Evidence, Konfigurationsreferenz und Common-SDK-Vertrag | Exit 0 |
-| Archiviertes Testmodul `test_sonar_reliability_contract` (auf Anforderung) | 11 von 15 Tests bestanden, 3 Fehlschläge und 1 Fehler; ein Fehlschlag betrifft Traefik-Code, den diese Änderung nicht berührt, die anderen wurden nicht untersucht, und es gab keinen Vergleich mit der Basisrevision |
+| Archiviertes Testmodul `test_sonar_reliability_contract` (auf Anforderung) | 11 von 15 Tests bestanden, 3 Fehlschläge und 1 Fehler; auf der Basisrevision `5136ac33` scheitern dieselben vier Tests an denselben Stellen |
 
 ## Security-Auswirkung
 

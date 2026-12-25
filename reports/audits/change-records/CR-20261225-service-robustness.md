@@ -53,7 +53,7 @@ All services listened on 127.0.0.1 or on a private Unix socket.
 | Common authorization service with four different request IDs and a blocking rule | before: three audit entries; after: four audit entries; all requests received 403 in both cases |
 | Active test groups `inventory`, `supply-chain`, `common`, `protocol`, `haproxy`, `traefik` and `lighttpd` with Python 3.13 | exit 0 |
 | Bilingual documentation, SPDX, readiness evidence, configuration reference and Common SDK contract checks | exit 0 |
-| Archived test module `test_sonar_reliability_contract` (on demand) | 11 of 15 tests passed, 3 failures and 1 error; one failure concerns Traefik code that this change does not touch, the others were not examined, and there was no comparison with the base revision |
+| Archived test module `test_sonar_reliability_contract` (on demand) | 11 of 15 tests passed, 3 failures and 1 error; the base revision `5136ac33` fails the same four tests at the same assertions |
 
 ## Security impact
 
