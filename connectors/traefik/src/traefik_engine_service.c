@@ -2015,6 +2015,29 @@ static void traefik_engine_report_shortage(const char *stage,
     msconnector_accept_pause();
 }
 
+/* Returns 1 when the listener stays usable after a failed accept(). */
+static int traefik_engine_accept_may_continue(int error_number,
+    unsigned int *shortages)
+{
+    if (msconnector_accept_error_is_shortage(error_number)) {
+        traefik_engine_report_shortage("listener_accept", shortages);
+        return 1;
+    }
+    return msconnector_accept_error_is_transient(error_number);
+}
+
+/* Returns 1 when only this connection is lost and the service continues. */
+static int traefik_engine_worker_may_continue(
+    traefik_engine_worker_start_result worker_result, unsigned int *shortages)
+{
+    if (worker_result == TRAEFIK_ENGINE_WORKER_SHORTAGE) {
+        traefik_engine_report_shortage("worker_start", shortages);
+        return 1;
+    }
+    /* Full capacity is normal backpressure, not listener failure. */
+    return worker_result == TRAEFIK_ENGINE_WORKER_CAPACITY;
+}
+
 static int traefik_engine_serve_connections(int listener,
     traefik_engine_service *service, size_t max_connections,
     size_t *accepted_connections, const char **failure_stage)
@@ -2054,13 +2077,7 @@ static int traefik_engine_serve_connections(int listener,
         }
         client = accept(listener, NULL, NULL);
         if (client < 0) {
-            const int accept_error = errno;
-
-            if (msconnector_accept_error_is_shortage(accept_error)) {
-                traefik_engine_report_shortage("listener_accept", &shortages);
-                continue;
-            }
-            if (msconnector_accept_error_is_transient(accept_error)) {
+            if (traefik_engine_accept_may_continue(errno, &shortages)) {
                 continue;
             }
             *failure_stage = "listener_accept";
@@ -2069,18 +2086,12 @@ static int traefik_engine_serve_connections(int listener,
         {
             traefik_engine_worker_start_result worker_result =
                 traefik_engine_start_worker(service, client);
-            if (worker_result == TRAEFIK_ENGINE_WORKER_CAPACITY) {
-                /* Full capacity is normal backpressure, not listener failure. */
-                (void)close(client);
-                continue;
-            }
-            if (worker_result == TRAEFIK_ENGINE_WORKER_SHORTAGE) {
-                (void)close(client);
-                traefik_engine_report_shortage("worker_start", &shortages);
-                continue;
-            }
             if (worker_result != TRAEFIK_ENGINE_WORKER_STARTED) {
                 (void)close(client);
+                if (traefik_engine_worker_may_continue(worker_result,
+                        &shortages)) {
+                    continue;
+                }
                 *failure_stage = "worker_start";
                 return 0;
             }
