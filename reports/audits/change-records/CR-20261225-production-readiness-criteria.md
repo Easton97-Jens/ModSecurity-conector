@@ -24,6 +24,7 @@ All four connectors passed the local live tests, but the repository has no rule 
 - The ADR marks no connector as ready and changes no capability state.
 - The README links the criteria in both languages.
 - NGINX writes a Phase 4 rule decision to its own Phase 4 log in every mode, including `off`.
+- Apache writes every rule decision to its error log unless `modsecurity_use_error_log off` is set.
 
 ## Implementation decision and rationale
 
@@ -34,6 +35,7 @@ All four connectors passed the local live tests, but the repository has no rule 
 - The label can be withdrawn, so that a ready connector cannot fall behind on security releases unnoticed.
 - The ADR number 006 is used because the ADR index proposes the numbers 001, 002, 004, and 005 for other decisions.
 - The first R1 matrix run showed that NGINX in mode `off` wrote no Phase 4 rule to `modsecurity_phase4_log`. With `modsecurity_use_error_log off` such a rule was logged nowhere. The body filter now writes the decision once in `off` too. The dispatch stays unchanged: a held response gets the status of the rule, and a committed response is still cut off by the native error path, which also records `invalid_engine_response`.
+- The Apache matrix run showed that Apache wrote no rule decision to its error log, whatever `modsecurity_use_error_log` said; only the log callback reached it, and libModSecurity sends a disruptive rule only in the intervention. Apache now writes the intervention message, as the NGINX connector does.
 
 ## Changed files
 
@@ -41,6 +43,8 @@ All four connectors passed the local live tests, but the repository has no rule 
 - `README.md` and `README.de.md`: link to the criteria in the status section
 - `connectors/nginx/src/ngx_http_modsecurity_body_filter.c`: Phase 4 log event in mode `off`
 - `connectors/nginx/README.md` and `connectors/nginx/README.de.md`: logging in every mode
+- `connectors/apache/src/mod_security3.c`: rule decision in the error log
+- `connectors/apache/README.md` and `connectors/apache/README.de.md`: what `modsecurity_use_error_log` controls
 - This Change Record pair
 
 ## Commands executed
@@ -57,6 +61,8 @@ All four connectors passed the local live tests, but the repository has no rule 
 | Framework `test_nginx_late_error_results`, `test_nginx_native_intervention_chain` with the updated off expectation (`ON_DEMAND_TESTS=1`) | Pass |
 | Framework `check-nginx-common-adoption.py` | Pass |
 | Framework lifecycle matrix, NGINX built with `h1-h2-h3-quic`, all modes, protocols, and log targets | 189 of 189 passed |
+| Framework lifecycle matrix, Apache 2.4 with `mod_http2`, HTTP/1.1, h2c, HTTP/2, all modes and log targets | 144 of 144 passed; 48 of 144 before the fix |
+| Framework Apache tests `test_apache_event_sink_failures`, `test_apache_i09_filter_events`, `test_apache_native_lifecycle`, `test_apache_native_response_limit`, `test_apache_native_adoption`, `test_apache_phase4_response_regression_wiring`, `test_apache_intervention_cleanup`, `test_apache_request_transaction_cleanup`, `test_apache_fail_closed` (`ON_DEMAND_TESTS=1`) | Pass |
 
 ## Security impact
 
@@ -64,7 +70,7 @@ The NGINX change adds one log write per transaction in mode `off` and changes no
 
 ## Runtime evidence
 
-A local lifecycle matrix run against NGINX 1.31.11 with OpenSSL 4.1.0 passed 189 of 189 requests over HTTP/1.1, h2c, HTTP/2, and HTTP/3. It is not a recorded evidence run, so every connector stays at `implemented_not_asserted`.
+A local lifecycle matrix run against NGINX 1.31.11 with OpenSSL 4.1.0 passed 189 of 189 requests over HTTP/1.1, h2c, HTTP/2, and HTTP/3; a run against Apache passed 144 of 144 over HTTP/1.1, h2c, and HTTP/2. Neither is a recorded evidence run, so every connector stays at `implemented_not_asserted`.
 
 ## Known limitations
 
@@ -81,7 +87,7 @@ A local lifecycle matrix run against NGINX 1.31.11 with OpenSSL 4.1.0 passed 189
 ## Checks not run and rationale
 
 - No full NGINX rebuild through the runtime component cache; the module was rebuilt from the cached NGINX objects.
-- No Apache, HAProxy, or lighttpd run, because their code did not change.
+- No HAProxy or lighttpd run, because their code did not change. The Apache module was rebuilt from the cached build tree.
 
 ## Final diff and review status
 

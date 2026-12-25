@@ -508,6 +508,14 @@ static int apache_store_native_intervention(msc_t *msr, request_rec *r,
             MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE);
     }
     memcpy(msr->intervention.retained_rule_id, rule_id, sizeof(rule_id));
+    /* The general log is the Apache error log. A rule decision goes there
+     * unless modsecurity_use_error_log is off, as in the NGINX connector;
+     * the log callback carries only non-disruptive engine messages. */
+    if (intervention->log != NULL && (config == NULL ||
+            config->common_config.use_error_log != MSCONNECTOR_BOOL_OFF)) {
+        ap_log_rerror(APLOG_MARK, APLOG_ERR | APLOG_NOERRNO, 0, r, "%s",
+            intervention->log);
+    }
     /* A genuine late Safe EOS rule needs only bounded validated metadata.
      * The Engine retains its native audit record independently. */
     if (config != NULL &&

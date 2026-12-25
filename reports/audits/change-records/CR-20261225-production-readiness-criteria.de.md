@@ -24,6 +24,7 @@ Alle vier Connectoren haben die lokalen Live-Tests bestanden, aber das Repositor
 - Das ADR erklärt keinen Connector für reif und ändert keinen Capability-Status.
 - Die README verlinkt die Kriterien in beiden Sprachen.
 - NGINX schreibt eine Phase-4-Regelentscheidung in jedem Modus, auch in `off`, in sein eigenes Phase-4-Log.
+- Apache schreibt jede Regelentscheidung in sein Fehlerlog, außer `modsecurity_use_error_log off` ist gesetzt.
 
 ## Implementierungsentscheidung und Begründung
 
@@ -34,6 +35,7 @@ Alle vier Connectoren haben die lokalen Live-Tests bestanden, aber das Repositor
 - Die Bezeichnung kann entzogen werden, damit ein reifer Connector nicht unbemerkt hinter Sicherheitsreleases zurückfällt.
 - Die ADR-Nummer 006 wird verwendet, weil der ADR-Index die Nummern 001, 002, 004 und 005 für andere Entscheidungen vorschlägt.
 - Der erste R1-Matrixlauf zeigte, dass NGINX im Modus `off` keine Phase-4-Regel in `modsecurity_phase4_log` schrieb. Mit `modsecurity_use_error_log off` wurde eine solche Regel nirgends geloggt. Der Body-Filter schreibt die Entscheidung jetzt auch in `off` einmal. Die Weitergabe bleibt unverändert: Eine zurückgehaltene Response erhält den Status der Regel, und eine committete Response wird weiterhin vom nativen Fehlerpfad abgeschnitten, der auch `invalid_engine_response` aufzeichnet.
+- Der Apache-Matrixlauf zeigte, dass Apache keine Regelentscheidung in sein Fehlerlog schrieb, gleich was `modsecurity_use_error_log` sagte; nur der Log-Callback kam dort an, und libModSecurity schickt eine disruptive Regel nur in der Intervention. Apache schreibt jetzt die Meldung der Intervention, wie es der NGINX-Connector tut.
 
 ## Geänderte Dateien
 
@@ -41,6 +43,8 @@ Alle vier Connectoren haben die lokalen Live-Tests bestanden, aber das Repositor
 - `README.md` und `README.de.md`: Link auf die Kriterien im Statusabschnitt
 - `connectors/nginx/src/ngx_http_modsecurity_body_filter.c`: Phase-4-Log-Ereignis im Modus `off`
 - `connectors/nginx/README.md` und `connectors/nginx/README.de.md`: Logging in jedem Modus
+- `connectors/apache/src/mod_security3.c`: Regelentscheidung im Fehlerlog
+- `connectors/apache/README.md` und `connectors/apache/README.de.md`: was `modsecurity_use_error_log` steuert
 - Dieses Change-Record-Paar
 
 ## Ausgeführte Befehle
@@ -57,6 +61,8 @@ Alle vier Connectoren haben die lokalen Live-Tests bestanden, aber das Repositor
 | Framework `test_nginx_late_error_results`, `test_nginx_native_intervention_chain` mit der angepassten Erwartung für `off` (`ON_DEMAND_TESTS=1`) | Bestanden |
 | Framework `check-nginx-common-adoption.py` | Bestanden |
 | Framework-Lebenszyklus-Matrix, NGINX gebaut mit `h1-h2-h3-quic`, alle Modi, Protokolle und Log-Ziele | 189 von 189 bestanden |
+| Framework-Lebenszyklus-Matrix, Apache 2.4 mit `mod_http2`, HTTP/1.1, h2c, HTTP/2, alle Modi und Log-Ziele | 144 von 144 bestanden; 48 von 144 vor dem Fix |
+| Framework-Apache-Tests `test_apache_event_sink_failures`, `test_apache_i09_filter_events`, `test_apache_native_lifecycle`, `test_apache_native_response_limit`, `test_apache_native_adoption`, `test_apache_phase4_response_regression_wiring`, `test_apache_intervention_cleanup`, `test_apache_request_transaction_cleanup`, `test_apache_fail_closed` (`ON_DEMAND_TESTS=1`) | Bestanden |
 
 ## Security-Auswirkung
 
@@ -64,7 +70,7 @@ Die NGINX-Änderung fügt im Modus `off` einen Log-Schreibvorgang pro Transaktio
 
 ## Runtime-Evidence
 
-Ein lokaler Lauf der Lebenszyklus-Matrix gegen NGINX 1.31.11 mit OpenSSL 4.1.0 bestand 189 von 189 Anfragen über HTTP/1.1, h2c, HTTP/2 und HTTP/3. Er ist kein aufgezeichneter Nachweislauf, daher bleibt jeder Connector bei `implemented_not_asserted`.
+Ein lokaler Lauf der Lebenszyklus-Matrix gegen NGINX 1.31.11 mit OpenSSL 4.1.0 bestand 189 von 189 Anfragen über HTTP/1.1, h2c, HTTP/2 und HTTP/3; ein Lauf gegen Apache bestand 144 von 144 über HTTP/1.1, h2c und HTTP/2. Keiner davon ist ein aufgezeichneter Nachweislauf, daher bleibt jeder Connector bei `implemented_not_asserted`.
 
 ## Bekannte Einschränkungen
 
@@ -81,7 +87,7 @@ Ein lokaler Lauf der Lebenszyklus-Matrix gegen NGINX 1.31.11 mit OpenSSL 4.1.0 b
 ## Nicht ausgeführte Prüfungen mit Begründung
 
 - Kein vollständiger NGINX-Neubau über den Runtime-Komponenten-Cache; das Modul wurde aus den gecachten NGINX-Objekten neu gebaut.
-- Kein Lauf für Apache, HAProxy oder lighttpd, weil sich deren Code nicht geändert hat.
+- Kein Lauf für HAProxy oder lighttpd, weil sich deren Code nicht geändert hat. Das Apache-Modul wurde aus dem gecachten Build-Baum neu gebaut.
 
 ## Finaler Diff- und Review-Status
 
