@@ -89,15 +89,18 @@ Nachweis befördert werden.
 ### Request-Header bei forwardAuth
 
 **ModSecurity prüft nur die Header, die Traefik an diesen Dienst weiterreicht.**
-Die mitgelieferten forwardAuth-Beispiele begrenzen sie mit `authRequestHeaders`
-auf `X-Request-Id`, `Content-Type` und `Content-Length`. Regeln für andere
-Header, zum Beispiel `User-Agent`, `Cookie` oder eigene Header, greifen dann nie,
-und es erscheint keine Fehlermeldung. Das betrifft auch viele CRS-Regeln. Wer
-sich auf solche Regeln verlässt, muss vorher jeden benötigten Header in
-`authRequestHeaders` aufnehmen und jede Header-Regel mit einer Testanfrage
-prüfen. Weitergereichte Cookies und Anmeldedaten erreichen den
-Autorisierungsdienst, deshalb muss er auf Loopback bleiben. Die native UDS-Route
-sieht alle Request-Header.
+Die mitgelieferten forwardAuth-Beispiele setzen `authRequestHeaders` nicht, deshalb
+reicht Traefik alle weiter. Wer diese Liste setzt, muss wissen: Regeln für Header,
+die darin fehlen, zum Beispiel `User-Agent` oder `Cookie`, greifen dann nie, und es
+erscheint keine Fehlermeldung. Das betrifft auch viele CRS-Regeln. Weitergereichte
+Cookies und Anmeldedaten erreichen den Autorisierungsdienst, deshalb muss er auf
+Loopback bleiben. Die native UDS-Route sieht alle Request-Header.
+
+`forwardAuth` ist eine eingeschränkte Variante. Sie unterstützt kein Strict, prüft
+Request-Bodys nur bis `maxBodySize` und braucht für die Phasen 3 und 4 das
+Observer-Plugin. Das Plugin prüft unter Linux die Identität des Companion-Prozesses
+und braucht deshalb `useUnsafe: true` in der statischen Konfiguration. Soll sich
+Traefik wie die anderen Connectoren verhalten, die native UDS-Route verwenden.
 
 ## forwardAuth als logischer Response-Companion
 

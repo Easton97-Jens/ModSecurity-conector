@@ -70,7 +70,8 @@ Socket- und Logpfade gemeinsam mit der Prozessidentität anpassen.
 | --- | --- |
 | `tune.bufsize` / `max-frame-size` | 65536 / 65532 |
 | `response-body-timeout` / `spoe-timeout` | 2000 / 2000 ms |
-| `max-transactions` / `worker-count` | 64 / 8 |
+| `max-transactions` / `worker-count` | 256 / 16 |
+| `maxconn` des Agent-Servers | 8 |
 | `response-companion-uid/gid` | 1000 / 1000, passend zur Agent-Identität |
 
 `response-companion=native-htx`, private UDS, passende UID/GID, begrenzte Frames,

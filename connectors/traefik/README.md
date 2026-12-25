@@ -66,8 +66,9 @@ field is present but invalid. With `trustForwardHeader: false` the field is the
 Traefik-generated value described above. Setting `trustForwardHeader: true`
 without a trusted front proxy that always overwrites `X-Forwarded-Uri` lets a
 client choose the URI that ModSecurity inspects while Traefik routes a
-different one. Keep `X-Original-Uri` out of `authRequestHeaders`; it is only a
-fallback for callers that do not send `X-Forwarded-Uri`.
+different one. `X-Original-Uri` is only a fallback for callers that do not send
+`X-Forwarded-Uri`. The examples forward every request header, so a client can send
+it, but the field that Traefik generates always comes first.
 
 The checked-in forwardAuth configuration explicitly enables request-side P2
 with `forwardBody: true` and `maxBodySize: 4096`. The C service streams the authorization body to native P2; the

@@ -93,14 +93,18 @@ ein vorhandenes `path_prefix: /auth` entfernen. Envoys `allowed_headers`
 regelt die Sichtbarkeit der Header separat.
 
 **ModSecurity prüft nur die Header, die Envoy an diesen Dienst weiterreicht.**
-Die mitgelieferten `ext_authz`-Beispiele reichen nur wenige weiter. Regeln für
-andere Header, zum Beispiel `User-Agent`, `Cookie` oder eigene Header, greifen
-dann nie, und es erscheint keine Fehlermeldung. Das betrifft auch viele
-CRS-Regeln. Wer sich auf solche Regeln verlässt, muss vorher jeden benötigten
-Header in `allowed_headers` aufnehmen und jede Header-Regel mit einer
-Testanfrage prüfen. Weitergereichte Cookies und Anmeldedaten erreichen den
-Autorisierungsdienst, deshalb muss er auf Loopback bleiben. Die Route `ext_proc`
-sieht alle Request-Header.
+Die mitgelieferten `ext_authz`-Beispiele reichen mit einem Muster in
+`allowed_headers` alle weiter. Wer das Muster enger fasst, muss wissen: Regeln für
+die fehlenden Header, zum Beispiel `User-Agent` oder `Cookie`, greifen dann nie, und
+es erscheint keine Fehlermeldung. Das betrifft auch viele CRS-Regeln.
+Weitergereichte Cookies und Anmeldedaten erreichen den Autorisierungsdienst,
+deshalb muss er auf Loopback bleiben. Die Route `ext_proc` sieht alle
+Request-Header.
+
+`ext_authz` ist eine eingeschränkte Variante. Sie unterstützt kein Strict, prüft
+Request-Bodys nur bis `max_request_bytes` und braucht für die Phasen 3 und 4 einen
+zweiten Dienst. Soll sich Envoy wie die anderen Connectoren verhalten, `ext_proc`
+verwenden.
 
 Das <code>ext_authz</code>-Request-Protokoll transportiert keinen Response-
 Stream. Für den gemeinsamen Vertrag übergibt es deshalb die lebende

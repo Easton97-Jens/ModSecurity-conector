@@ -86,9 +86,10 @@ wenn dieses Feld vorhanden, aber ungültig ist. Mit `trustForwardHeader: false`
 ist das Feld der oben beschriebene, von Traefik erzeugte Wert. Wird
 `trustForwardHeader: true` ohne einen vertrauenswürdigen vorgelagerten Proxy
 gesetzt, der `X-Forwarded-Uri` stets überschreibt, bestimmt ein Client die URI,
-die ModSecurity prüft, während Traefik eine andere routet. `X-Original-Uri`
-gehört nicht in `authRequestHeaders`; es ist nur ein Fallback für Aufrufer, die
-kein `X-Forwarded-Uri` senden.
+die ModSecurity prüft, während Traefik eine andere routet. `X-Original-Uri` ist
+nur ein Fallback für Aufrufer, die kein `X-Forwarded-Uri` senden. Die Beispiele
+geben jeden Request-Header weiter, ein Client kann es also mitschicken. Das von
+Traefik erzeugte Feld hat aber immer Vorrang.
 
 Die eingecheckte forwardAuth-Konfiguration aktiviert Request-seitiges P2
 ausdrücklich mit `forwardBody: true` und `maxBodySize: 4096`. Die

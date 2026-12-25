@@ -34,29 +34,29 @@ therefore still lists every connector as `NOT EXECUTED`.
 | Profile | State | What it can do | Biggest gap |
 | --- | --- | --- | --- |
 | `apache` | Works | Blocks in all four phases | Example rule files do not load |
-| `nginx` | Works | Blocks in all four phases | Example configuration is incomplete |
+| `nginx` | Works | Blocks in all four phases | Example rule files do not load |
 | `haproxy-htx` | Works with limits | Blocks in phases 1 to 3; Strict also stops responses in Phase 4 | Request bodies up to 64 KiB only |
 | `haproxy-spoe-spop` | Will be removed | Not measured | Replaced by `haproxy-htx` |
 | `envoy-ext-proc` | Works with limits | Blocks in phases 1 to 3; Strict also answers `403` in Phase 4 | Request bodies up to 1 MiB only |
-| `envoy-ext-authz` | Works with limits | Blocks in phases 2 and 3; Phase 1 depends on the forwarded headers | Request bodies up to 4096 bytes only |
+| `envoy-ext-authz` | Restricted variant | Blocks in phases 1 to 3 | No Strict; request bodies up to 4096 bytes only |
 | `traefik-native-uds` | Works with limits | Blocks in phases 1 to 3 | No `403` in Phase 4 |
-| `traefik-forwardauth` | Example does not work | Not measurable | Traefik does not load the observer plugin |
+| `traefik-forwardauth` | Restricted variant | Blocks in phases 1 to 3 | No Strict; request bodies up to 4096 bytes only |
 | `lighttpd-patched` | Works with limits | Blocks in all four phases | No HTTP/2 |
 | `lighttpd-stock` | Works with limits | Blocks in all four phases | No HTTP/2; one request per connection |
 
 ### Comparison <a id="status-comparison"></a>
 
-The table leaves out `haproxy-spoe-spop` and `traefik-forwardauth`, because
-neither was measured. "Logged" means that the client receives the complete
+The table leaves out `haproxy-spoe-spop`, which will be removed, and
+`traefik-forwardauth`, whose results are listed under [Traefik](#status-traefik). "Logged" means that the client receives the complete
 response and the connector records the match. "Aborted" means that the transfer
 ends early. A small response has at most 64 KiB.
 
 | Behavior | Apache | NGINX | HAProxy HTX | Envoy ext_proc | Envoy ext_authz | Traefik native | lighttpd patched | lighttpd Stock |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Phase 1: rule on a request header | Blocks | Blocks | Blocks | Blocks | Only for forwarded headers | Blocks | Blocks | Blocks |
+| Phase 1: rule on a request header | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks |
 | Phase 2: rule on the request body | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks |
 | Phase 3: rule on a response header | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks |
-| Redirect set by a rule | Yes | Yes | Yes | Yes | Yes, in Phase 3 | Yes | Yes | Yes |
+| Redirect set by a rule | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Phase 4, small response, Safe | `403` | `403` | Logged | Logged | Logged | Logged | `403` | `403` |
 | Phase 4, small response, Strict | `403` | `403` | Connection closed | `403` | Not available | Delivered | `403` | `403` |
 | Phase 4, small streamed response, Strict | `403` | `403` | Aborted | Aborted | Not available | Aborted | `403` | `403` |
@@ -106,9 +106,8 @@ HTTP/2 was tested without TLS. HTTP/3 was not tested.
 - **Limits:** NGINX rejects request bodies above 1 MiB with `413` unless
   `client_max_body_size` is raised. This limit belongs to NGINX, not to the
   connector.
-- **Gaps:** the example configuration lacks the `events {}` section that NGINX
-  requires. The example rule files use `IncludeOptional`, which
-  libModSecurity 3.0.19 rejects.
+- **Gaps:** the example rule files use `IncludeOptional`, which libModSecurity
+  3.0.19 rejects.
 
 [Guide](docs/connectors/nginx.md) · [Examples](examples/nginx/README.md) ·
 [Open tasks](connectors/nginx/TODO.md)
@@ -154,16 +153,18 @@ evaluates the rules. It is the recommended profile for Envoy.
   the action `Reject` is cut off; other requests continue.
 - **On failure:** if the service is down, clients get `500`.
 
-`envoy-ext-authz` asks an authorization service before it forwards a request. A
-second service, the response observer, checks phases 3 and 4.
+`envoy-ext-authz` is a **restricted variant**: it has no Strict and inspects only
+small request bodies. Use `envoy-ext-proc` when all profiles must behave the same.
+It asks an authorization service before it forwards a request. A second service,
+the response observer, checks phases 3 and 4.
 
-- **Works:** blocks in phases 2 and 3. HTTP/2 works, and 120 parallel requests
-  pass. The service accepts 128 connections at the same time;
+- **Works:** blocks in phases 1 to 3 with the status or redirect that the rule
+  sets. HTTP/2 works, and 120 parallel requests pass. The service accepts 128 connections at the same time;
   `--max-connections` allows up to 1024.
 - **Phase 4:** Safe logs the match and delivers the response. The service does not
   support Strict and does not start with it.
-- **Limits:** the rules see only the request headers that Envoy forwards. Add
-  every header that the rules need to `allowed_headers`. Request bodies above
+- **Limits:** the rules see only the request headers that Envoy forwards. The
+  examples forward all of them with `allowed_headers`. Request bodies above
   4096 bytes get `503` until `max_request_bytes` is raised.
 - **On failure:** if the service is down, clients get `503`.
 
@@ -188,11 +189,19 @@ recommended profile for Traefik.
   and a header value of 12,000 bytes gets `500`.
 - **On failure:** if the service is down, clients get `500`.
 
-`traefik-forwardauth` asks an authorization service before Traefik forwards a
-request. The shipped example does not work: Traefik does not load the observer
-plugin, because the example does not allow the restricted imports that the
-plugin needs. Every request therefore gets `404`. Use `traefik-native-uds` until
-the example is corrected.
+`traefik-forwardauth` is a **restricted variant**: it has no Strict and inspects
+only small request bodies. Use `traefik-native-uds` when all profiles must behave
+the same. It asks an authorization service before Traefik forwards a request. The
+response observer plugin checks phases 3 and 4.
+
+- **Works:** blocks in phases 1 to 3 with the status or redirect that the rule
+  sets. 120 parallel requests pass.
+- **Phase 4:** Safe logs the match and delivers the response. The service does not
+  support Strict and does not start with it.
+- **Limits:** request bodies above 4096 bytes get `401` until `maxBodySize` is
+  raised. 200 request headers get `431`, and a header value of 12,000 bytes gets
+  `413`.
+- **On failure:** if the service is down, clients get `500`.
 
 [Guide](docs/connectors/traefik.md) · [Examples](examples/traefik/README.md) ·
 [Open tasks](connectors/traefik/TODO.md)
@@ -234,7 +243,7 @@ receives the requests, evaluates the rules, and forwards allowed requests.
 | Strict also stops larger responses with a `Content-Length` | Done for all profiles with Strict except `traefik-native-uds`, where it is planned |
 | Remove `haproxy-spoe-spop` | In development |
 | More parallel requests | Done: every measured profile answers 120 parallel requests |
-| Correct the examples for `traefik-forwardauth`, `envoy-ext-authz`, NGINX, and the rule files | Planned |
+| Correct the examples | Done for `traefik-forwardauth`, `envoy-ext-authz`, and NGINX; planned for the rule files |
 | HTTP/2 for lighttpd; HTTP/3 for NGINX, HAProxy, Envoy, and Traefik | Planned; Apache httpd and lighttpd do not support HTTP/3 |
 | Recorded runtime evidence for every connector | Planned |
 
