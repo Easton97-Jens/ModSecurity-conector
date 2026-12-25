@@ -8,6 +8,23 @@ Konfigurationsbeispiele, Build-Steuerung und Werkzeuge zur Verhaltensprüfung.
 Die Engine wertet Regeln aus; der native Connector liefert die Hostdaten und
 übersetzt eine Entscheidung in eine Hostaktion.
 
+## Status je Connector
+
+Stand: 25.12.2026. Alle vier Connectoren haben die lokalen Live-Tests bestanden:
+Phase 1 bis 4, die drei Phase-4-Modi und das OWASP CRS. Für den Produktivbetrieb
+ist noch keiner freigegeben.
+
+| Connector | Status | Getesteter Server und Protokolle | Nächste offene Arbeit |
+| --- | --- | --- | --- |
+| Apache | Funktioniert, mit einer bekannten Lücke | 2.4.72: HTTP/1.1, HTTP/2 | Das Backend kann Teile des Request-Bodys bekommen, bevor Phase 2 entschieden ist ([TODO](connectors/apache/TODO.de.md)) |
+| NGINX | Funktioniert | 1.31.11: HTTP/1.1, HTTP/2, HTTP/3 | Die HTTP/2- und HTTP/3-Tests über das Framework ausführen ([TODO](connectors/nginx/TODO.de.md)) |
+| HAProxy | Funktioniert, braucht den gepatchten Build | 3.2.28: HTTP/1.1, HTTP/2, HTTP/3 | Den ungenutzten Companion-Pfad entfernen; Regeln direkt in der HAProxy-Konfiguration annehmen ([TODO](connectors/haproxy/TODO.de.md)) |
+| lighttpd | Funktioniert, braucht den gepatchten Build | 1.4.85: HTTP/1.1, HTTP/2 | Nur die unten genannten Punkte für alle vier ([TODO](connectors/lighttpd/TODO.de.md)) |
+
+Bei allen vier fehlen ein aufgezeichneter Nachweislauf, Lasttests und
+Capability-Flags für Audit-Log und Neuladen. Die Einzelheiten stehen unter
+[Was jeder Connector kann](#was-jeder-connector-kann).
+
 **Neu im Projekt?** Mit [Einstieg](docs/getting-started.de.md) beginnen und danach
 unter [Beispiele](examples/README.de.md) einen Host wählen. Für eine vorhandene
 Installation vor der Wiederverwendung der Konfiguration die

@@ -8,6 +8,23 @@ configuration examples, build orchestration, and tools for checking their
 behavior. The engine evaluates rules; each native connector supplies host
 data and translates an engine decision into a host action.
 
+## Status of each connector
+
+As of 2026-12-25. All four connectors passed the local live tests: Phases 1 to
+4, the three Phase 4 modes, and the OWASP CRS. None of them is approved for
+production use yet.
+
+| Connector | Status | Tested host and protocols | Next open work |
+| --- | --- | --- | --- |
+| Apache | Works, with one known gap | 2.4.72: HTTP/1.1, HTTP/2 | The backend can receive parts of the request body before Phase 2 is decided ([TODO](connectors/apache/TODO.md)) |
+| NGINX | Works | 1.31.11: HTTP/1.1, HTTP/2, HTTP/3 | Run the HTTP/2 and HTTP/3 tests through the Framework ([TODO](connectors/nginx/TODO.md)) |
+| HAProxy | Works, needs the patched build | 3.2.28: HTTP/1.1, HTTP/2, HTTP/3 | Remove the unused companion path; accept rules directly in the HAProxy configuration ([TODO](connectors/haproxy/TODO.md)) |
+| lighttpd | Works, needs the patched build | 1.4.85: HTTP/1.1, HTTP/2 | Only the work listed below for all four ([TODO](connectors/lighttpd/TODO.md)) |
+
+Missing for all four: a recorded evidence run, load tests, and capability flags
+for audit log and reload. The section
+[What each connector can do](#what-each-connector-can-do) lists the details.
+
 **New to the project?** Read [Getting started](docs/getting-started.md), then
 choose a host in [Examples](examples/README.md). For an existing installation,
 read [Migration](docs/migration.md) before reusing its configuration.
