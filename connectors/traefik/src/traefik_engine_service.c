@@ -8,6 +8,7 @@
 
 #include "traefik_engine_protocol.h"
 
+#include "common/runtime/accept_retry.h"
 #include "common/runtime/msconnector_runtime.h"
 #include "connectors/profile_registry.h"
 
@@ -1546,7 +1547,8 @@ static void *traefik_engine_worker(void *argument)
 typedef enum traefik_engine_worker_start_result {
     TRAEFIK_ENGINE_WORKER_STARTED = 1,
     TRAEFIK_ENGINE_WORKER_CAPACITY = 0,
-    TRAEFIK_ENGINE_WORKER_ERROR = -1
+    TRAEFIK_ENGINE_WORKER_ERROR = -1,
+    TRAEFIK_ENGINE_WORKER_SHORTAGE = -2
 } traefik_engine_worker_start_result;
 
 static traefik_engine_worker_start_result traefik_engine_start_worker(
@@ -1589,7 +1591,7 @@ static traefik_engine_worker_start_result traefik_engine_start_worker(
             --service->worker_count;
             (void)pthread_mutex_unlock(&service->worker_lock);
         }
-        return TRAEFIK_ENGINE_WORKER_ERROR;
+        return TRAEFIK_ENGINE_WORKER_SHORTAGE;
     }
     worker->service = service;
     worker->slot = slot;
@@ -1606,7 +1608,7 @@ static traefik_engine_worker_start_result traefik_engine_start_worker(
             (void)pthread_mutex_unlock(&service->worker_lock);
         }
         free(worker);
-        return TRAEFIK_ENGINE_WORKER_ERROR;
+        return TRAEFIK_ENGINE_WORKER_SHORTAGE;
     }
     (void)pthread_detach(thread);
     return TRAEFIK_ENGINE_WORKER_STARTED;
@@ -2001,6 +2003,18 @@ static void traefik_engine_wait_for_workers(traefik_engine_service *service,
     (void)pthread_mutex_unlock(&service->worker_lock);
 }
 
+/* Too few descriptors, threads or memory: keep the listener and pause. */
+static void traefik_engine_report_shortage(const char *stage,
+    unsigned int *shortages)
+{
+    if (msconnector_accept_shortage_should_log(shortages)) {
+        (void)fprintf(stderr,
+            "traefik engine service: temporary resource shortage stage=%s\n",
+            stage);
+    }
+    msconnector_accept_pause();
+}
+
 static int traefik_engine_serve_connections(int listener,
     traefik_engine_service *service, size_t max_connections,
     size_t *accepted_connections, const char **failure_stage)
@@ -2009,6 +2023,8 @@ static int traefik_engine_serve_connections(int listener,
         failure_stage == NULL) {
         return 0;
     }
+    unsigned int shortages = 0U;
+
     while (!traefik_engine_stop_requested) {
         struct pollfd descriptor;
         int client;
@@ -2038,7 +2054,13 @@ static int traefik_engine_serve_connections(int listener,
         }
         client = accept(listener, NULL, NULL);
         if (client < 0) {
-            if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
+            const int accept_error = errno;
+
+            if (msconnector_accept_error_is_shortage(accept_error)) {
+                traefik_engine_report_shortage("listener_accept", &shortages);
+                continue;
+            }
+            if (msconnector_accept_error_is_transient(accept_error)) {
                 continue;
             }
             *failure_stage = "listener_accept";
@@ -2052,12 +2074,18 @@ static int traefik_engine_serve_connections(int listener,
                 (void)close(client);
                 continue;
             }
+            if (worker_result == TRAEFIK_ENGINE_WORKER_SHORTAGE) {
+                (void)close(client);
+                traefik_engine_report_shortage("worker_start", &shortages);
+                continue;
+            }
             if (worker_result != TRAEFIK_ENGINE_WORKER_STARTED) {
                 (void)close(client);
                 *failure_stage = "worker_start";
                 return 0;
             }
         }
+        shortages = 0U;
         if (max_connections != 0U) {
             ++*accepted_connections;
         }

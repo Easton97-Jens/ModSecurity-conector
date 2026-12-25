@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "http_authorization_service.h"
+#include "accept_retry.h"
 #include "msconnector_runtime.h"
 
 #include "msconnector/decision_action.h"
@@ -1926,10 +1927,30 @@ static authorization_listener_iteration authorization_wait_for_listener(
     return AUTHORIZATION_LISTENER_READY;
 }
 
+static authorization_listener_iteration authorization_accept_failed(
+    const char *connector_name, int error_number,
+    unsigned int *accept_shortages) {
+    const int shortage = msconnector_accept_error_is_shortage(error_number);
+
+    if (!shortage && msconnector_accept_error_is_transient(error_number)) {
+        return AUTHORIZATION_LISTENER_RETRY;
+    }
+    if (!shortage || msconnector_accept_shortage_should_log(accept_shortages)) {
+        (void)fprintf(stderr, "%s accept failed: %s\n",
+            connector_name, strerror(error_number));
+    }
+    if (!shortage) {
+        return AUTHORIZATION_LISTENER_ERROR;
+    }
+    msconnector_accept_pause();
+    return AUTHORIZATION_LISTENER_RETRY;
+}
+
 static authorization_listener_iteration authorization_serve_next_connection(
     authorization_service *service,
     int listener,
-    const struct sockaddr_in *local) {
+    const struct sockaddr_in *local,
+    unsigned int *accept_shortages) {
     struct sockaddr_in peer = {0};
     socklen_t peer_size = sizeof(peer);
     connection_deadline read_deadline;
@@ -1946,10 +1967,10 @@ static authorization_listener_iteration authorization_serve_next_connection(
         if (authorization_stop) {
             return AUTHORIZATION_LISTENER_STOP;
         }
-        (void)fprintf(stderr, "%s accept failed: %s\n",
-            service->profile->connector_name, strerror(errno));
-        return AUTHORIZATION_LISTENER_ERROR;
+        return authorization_accept_failed(service->profile->connector_name,
+            errno, accept_shortages);
     }
+    *accept_shortages = 0U;
     if (!connection_deadline_init(
             &read_deadline, service->connection_timeout_ms) ||
         !configure_client_socket(client_fd)) {
@@ -1979,9 +2000,11 @@ static int authorization_serve_requests(
     const struct sockaddr_in *local,
     unsigned long max_requests) {
     unsigned long handled = 0UL;
+    unsigned int accept_shortages = 0U;
     while (!authorization_stop && (max_requests == 0UL || handled < max_requests)) {
         const authorization_listener_iteration listener_state =
-            authorization_serve_next_connection(service, listener, local);
+            authorization_serve_next_connection(service, listener, local,
+                &accept_shortages);
         if (listener_state == AUTHORIZATION_LISTENER_ERROR) {
             return 1;
         }

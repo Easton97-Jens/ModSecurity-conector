@@ -4,6 +4,7 @@
 
 #include "stock_sidecar.h"
 
+#include "accept_retry.h"
 #include "msconnector_runtime.h"
 #include "msconnector/decision_action.h"
 #include "msconnector/generic_mapper.h"
@@ -2599,13 +2600,24 @@ int msconnector_stock_sidecar_main(int argc, char **argv) {
     (void)pthread_mutex_init(&context.lock, NULL);
     (void)signal(SIGPIPE, SIG_IGN);
     int accept_status = 0;
+    unsigned int accept_shortages = 0U;
     for (;;) {
         int client = accept(listener, NULL, NULL);
         if (client < 0) {
-            if (errno == EINTR) continue;
+            const int accept_error = errno;
+            const int shortage = msconnector_accept_error_is_shortage(accept_error);
+            if (!shortage && msconnector_accept_error_is_transient(accept_error)) continue;
+            if (!shortage || msconnector_accept_shortage_should_log(&accept_shortages)) {
+                (void)fprintf(stderr, "accept failed: %s\n", strerror(accept_error));
+            }
+            if (shortage) {
+                msconnector_accept_pause();
+                continue;
+            }
             accept_status = 69;
             break;
         }
+        accept_shortages = 0U;
         if (!sidecar_prepare_client(client)) continue;
         (void)sidecar_dispatch_client(&context, client);
     }

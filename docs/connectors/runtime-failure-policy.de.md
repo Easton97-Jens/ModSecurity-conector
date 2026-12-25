@@ -68,6 +68,25 @@ Zustand zu zerstören.
 `NOT_EXECUTED` macht keinen Erfolgsclaim. `NOT_APPLICABLE` bezeichnet einen
 Vektor, den die betreffende Protokollroute nicht besitzt.
 
+### Vorübergehender Ressourcenmangel
+
+Der HAProxy-SPOP-Agent, die Traefik-Engine, der gemeinsame
+Autorisierungsdienst und der lighttpd-Stock-Sidecar behalten ihren Listener,
+wenn `accept` einen vorübergehenden Fehler meldet. Nach `EMFILE`, `ENFILE`,
+`ENOBUFS` oder `ENOMEM` warten sie 100 ms und versuchen es erneut. Sie
+schreiben eine Logzeile zu Beginn eines Mangels und etwa alle fünf Sekunden
+eine weitere, solange er anhält. SPOP-Agent und Traefik-Engine behandeln einen
+fehlgeschlagenen Worker-Start genauso und schließen nur diese Verbindung. Ein
+dauerhafter Listener-Fehler beendet den Dienst weiterhin.
+
+### Transaktions-IDs aus einer Anfrage
+
+Die Common-Runtime übernimmt eine Transaktions-ID vom Host oder aus dem Header
+`transaction_id_header` nur, wenn sie aus ASCII-Buchstaben, Ziffern und den
+Zeichen `.`, `_`, `-`, `:`, `+` und `=` besteht. Bei jedem anderen Wert nutzt
+die Transaktion eine erzeugte ID. Die Anfrage wird in beiden Fällen geprüft.
+Eine ungültige `transaction_id` in der Konfiguration bleibt ein Fehler.
+
 ## Connector-spezifische Policy und Evidence
 
 Die folgenden Tabellen wiederholen die 17 Vektoren je Connector. Die
