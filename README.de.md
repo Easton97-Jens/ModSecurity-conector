@@ -37,29 +37,29 @@ jeden Connector als `NOT EXECUTED`.
 | Profil | Stand | Was es kann | Größte Lücke |
 | --- | --- | --- | --- |
 | `apache` | Funktioniert | Blockiert in allen vier Phasen | Regeldateien der Beispiele laden nicht |
-| `nginx` | Funktioniert | Blockiert in allen vier Phasen | Beispielkonfiguration ist unvollständig |
+| `nginx` | Funktioniert | Blockiert in allen vier Phasen | Regeldateien der Beispiele laden nicht |
 | `haproxy-htx` | Funktioniert mit Grenzen | Blockiert in den Phasen 1 bis 3; Strict stoppt auch Antworten in Phase 4 | Request-Bodys nur bis 64 KiB |
 | `haproxy-spoe-spop` | Wird entfernt | Nicht gemessen | Ersetzt durch `haproxy-htx` |
 | `envoy-ext-proc` | Funktioniert mit Grenzen | Blockiert in den Phasen 1 bis 3; Strict antwortet auch in Phase 4 mit `403` | Request-Bodys nur bis 1 MiB |
-| `envoy-ext-authz` | Funktioniert mit Grenzen | Blockiert in den Phasen 2 und 3; Phase 1 hängt von den weitergegebenen Headern ab | Request-Bodys nur bis 4096 Byte |
+| `envoy-ext-authz` | Eingeschränkte Variante | Blockiert in den Phasen 1 bis 3 | Kein Strict; Request-Bodys nur bis 4096 Byte |
 | `traefik-native-uds` | Funktioniert mit Grenzen | Blockiert in den Phasen 1 bis 3 | Kein `403` in Phase 4 |
-| `traefik-forwardauth` | Beispiel funktioniert nicht | Nicht messbar | Traefik lädt das Observer-Plugin nicht |
+| `traefik-forwardauth` | Eingeschränkte Variante | Blockiert in den Phasen 1 bis 3 | Kein Strict; Request-Bodys nur bis 4096 Byte |
 | `lighttpd-patched` | Funktioniert mit Grenzen | Blockiert in allen vier Phasen | Kein HTTP/2 |
 | `lighttpd-stock` | Funktioniert mit Grenzen | Blockiert in allen vier Phasen | Kein HTTP/2; eine Anfrage je Verbindung |
 
 ### Vergleich <a id="status-comparison"></a>
 
-In der Tabelle fehlen `haproxy-spoe-spop` und `traefik-forwardauth`, weil beide
-nicht gemessen wurden. „Protokolliert“ heißt: Der Client erhält die vollständige
+In der Tabelle fehlen `haproxy-spoe-spop`, das entfernt wird, und
+`traefik-forwardauth`, dessen Ergebnisse unter [Traefik](#status-traefik) stehen. „Protokolliert“ heißt: Der Client erhält die vollständige
 Antwort, und der Connector hält den Treffer fest. „Abgebrochen“ heißt: Die
 Übertragung endet vorzeitig. Eine kleine Antwort hat höchstens 64 KiB.
 
 | Verhalten | Apache | NGINX | HAProxy HTX | Envoy ext_proc | Envoy ext_authz | Traefik nativ | lighttpd gepatcht | lighttpd Stock |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Phase 1: Regel auf einen Request-Header | Blockiert | Blockiert | Blockiert | Blockiert | Nur bei weitergegebenen Headern | Blockiert | Blockiert | Blockiert |
+| Phase 1: Regel auf einen Request-Header | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert |
 | Phase 2: Regel auf den Request-Body | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert |
 | Phase 3: Regel auf einen Response-Header | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert |
-| Redirect durch eine Regel | Ja | Ja | Ja | Ja | Ja, in Phase 3 | Ja | Ja | Ja |
+| Redirect durch eine Regel | Ja | Ja | Ja | Ja | Ja | Ja | Ja | Ja |
 | Phase 4, kleine Antwort, Safe | `403` | `403` | Protokolliert | Protokolliert | Protokolliert | Protokolliert | `403` | `403` |
 | Phase 4, kleine Antwort, Strict | `403` | `403` | Verbindung geschlossen | `403` | Nicht verfügbar | Ausgeliefert | `403` | `403` |
 | Phase 4, kleine gestreamte Antwort, Strict | `403` | `403` | Abgebrochen | Abgebrochen | Nicht verfügbar | Abgebrochen | `403` | `403` |
@@ -165,16 +165,19 @@ die Regeln auswertet. Es ist das empfohlene Profil für Envoy.
   laufen weiter.
 - **Bei Ausfall:** Ist der Dienst aus, erhalten Clients `500`.
 
-`envoy-ext-authz` fragt einen Autorisierungsdienst, bevor Envoy eine Anfrage
-weiterleitet. Ein zweiter Dienst, der Response-Observer, prüft die Phasen 3 und 4.
+`envoy-ext-authz` ist eine **eingeschränkte Variante**: Es kennt kein Strict und
+prüft nur kleine Request-Bodys. Sollen sich alle Profile gleich verhalten,
+`envoy-ext-proc` verwenden. Es fragt einen Autorisierungsdienst, bevor Envoy eine
+Anfrage weiterleitet. Ein zweiter Dienst, der Response-Observer, prüft die Phasen
+3 und 4.
 
-- **Funktioniert:** Blockiert in den Phasen 2 und 3. HTTP/2 funktioniert, und 120
-  parallele Anfragen gehen durch. Der Dienst nimmt 128 Verbindungen gleichzeitig
+- **Funktioniert:** Blockiert in den Phasen 1 bis 3 mit dem Status oder Redirect,
+  den die Regel setzt. HTTP/2 funktioniert, und 120 parallele Anfragen gehen durch. Der Dienst nimmt 128 Verbindungen gleichzeitig
   an, `--max-connections` erlaubt bis zu 1024.
 - **Phase 4:** Safe protokolliert den Treffer und liefert die Antwort aus. Strict
   unterstützt der Dienst nicht und startet damit auch nicht.
-- **Grenzen:** Die Regeln sehen nur die Request-Header, die Envoy weitergibt. Jeden
-  Header, den die Regeln brauchen, in `allowed_headers` eintragen. Request-Bodys
+- **Grenzen:** Die Regeln sehen nur die Request-Header, die Envoy weitergibt. Die
+  Beispiele geben mit `allowed_headers` alle weiter. Request-Bodys
   über 4096 Byte erhalten `503`, solange `max_request_bytes` nicht erhöht ist.
 - **Bei Ausfall:** Ist der Dienst aus, erhalten Clients `503`.
 
@@ -200,11 +203,19 @@ miteinander. Es ist das empfohlene Profil für Traefik.
   Header-Wert mit 12.000 Byte zu `500`.
 - **Bei Ausfall:** Ist der Dienst aus, erhalten Clients `500`.
 
-`traefik-forwardauth` fragt einen Autorisierungsdienst, bevor Traefik eine
-Anfrage weiterleitet. Das mitgelieferte Beispiel funktioniert nicht: Traefik lädt
-das Observer-Plugin nicht, weil das Beispiel die eingeschränkten Importe nicht
-erlaubt, die das Plugin braucht. Deshalb erhält jede Anfrage `404`. Bis das
-Beispiel korrigiert ist, `traefik-native-uds` verwenden.
+`traefik-forwardauth` ist eine **eingeschränkte Variante**: Es kennt kein Strict
+und prüft nur kleine Request-Bodys. Sollen sich alle Profile gleich verhalten,
+`traefik-native-uds` verwenden. Es fragt einen Autorisierungsdienst, bevor Traefik
+eine Anfrage weiterleitet. Das Plugin Response-Observer prüft die Phasen 3 und 4.
+
+- **Funktioniert:** Blockiert in den Phasen 1 bis 3 mit dem Status oder Redirect,
+  den die Regel setzt. 120 parallele Anfragen gehen durch.
+- **Phase 4:** Safe protokolliert den Treffer und liefert die Antwort aus. Strict
+  unterstützt der Dienst nicht und startet damit auch nicht.
+- **Grenzen:** Request-Bodys über 4096 Byte erhalten `401`, solange `maxBodySize`
+  nicht erhöht ist. 200 Request-Header führen zu `431`, ein Header-Wert mit 12.000
+  Byte zu `413`.
+- **Bei Ausfall:** Ist der Dienst aus, erhalten Clients `500`.
 
 [Guide](docs/connectors/traefik.de.md) ·
 [Beispiele](examples/traefik/README.de.md) ·
@@ -250,7 +261,7 @@ Anfragen weiter.
 | Strict stoppt auch größere Antworten mit `Content-Length` | Fertig für alle Profile mit Strict außer `traefik-native-uds`, dort geplant |
 | `haproxy-spoe-spop` entfernen | In Entwicklung |
 | Mehr parallele Anfragen | Fertig: Jedes gemessene Profil beantwortet 120 parallele Anfragen |
-| Beispiele für `traefik-forwardauth`, `envoy-ext-authz` und NGINX sowie die Regeldateien korrigieren | Geplant |
+| Beispiele korrigieren | Fertig für `traefik-forwardauth`, `envoy-ext-authz` und NGINX; geplant für die Regeldateien |
 | HTTP/2 für lighttpd; HTTP/3 für NGINX, HAProxy, Envoy und Traefik | Geplant; Apache httpd und lighttpd unterstützen kein HTTP/3 |
 | Aufgezeichnete Runtime-Evidence für jeden Connector | Geplant |
 

@@ -88,12 +88,15 @@ Remove any legacy `path_prefix: /auth` when upgrading the classic route.
 Envoy's `allowed_headers` controls header visibility independently.
 
 **ModSecurity checks only the headers that Envoy forwards to this service.** The
-shipped `ext_authz` examples forward only a few of them. Rules for other headers,
-for example `User-Agent`, `Cookie`, or your own headers, then never match, and no
-error appears. This also affects many CRS rules. Before you rely on such rules,
-add every header that they need to `allowed_headers`, and send one test request
-per header rule. Forwarded cookies and credentials reach the authorization
-service, so keep it on loopback. The `ext_proc` route sees all request headers.
+shipped `ext_authz` examples forward all of them with an `allowed_headers`
+pattern. If you narrow the pattern, rules for the missing headers, for example
+`User-Agent` or `Cookie`, never match, and no error appears. This also affects many
+CRS rules. Forwarded cookies and credentials reach the authorization service, so
+keep it on loopback. The `ext_proc` route sees all request headers.
+
+`ext_authz` is a restricted variant. It does not support Strict, it checks request
+bodies only up to `max_request_bytes`, and it needs a second service for phases 3
+and 4. Use `ext_proc` when Envoy must behave like the other connectors.
 
 The <code>ext_authz</code> request protocol does not carry a response stream.
 For the shared contract it transfers the live Common/native transaction after

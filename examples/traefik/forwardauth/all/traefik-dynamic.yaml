@@ -12,9 +12,11 @@ http:
       forwardAuth:
         address: "http://127.0.0.1:9000/authorize"
         trustForwardHeader: false
+        preserveRequestMethod: true
         forwardBody: true
         maxBodySize: 4096
-        authRequestHeaders: ["X-Request-Id", "Content-Type", "Content-Length"]
+        # Without authRequestHeaders Traefik forwards every request header, so
+        # rules can inspect User-Agent, Cookie, and all other headers.
         authResponseHeaders: ["X-Msconnector-Response-Handle"]
     modsecurity-response-observer:
       plugin:

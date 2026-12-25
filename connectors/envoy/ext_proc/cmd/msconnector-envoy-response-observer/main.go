@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Easton97-Jens/ModSecurity-conector/connectors/envoy/ext_proc/internal/privatesocket"
 	"github.com/Easton97-Jens/ModSecurity-conector/connectors/envoy/ext_proc/internal/responseobserver"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"golang.org/x/sys/unix"
@@ -306,9 +307,7 @@ func secureListener(address string) (net.Listener, error) {
 	if stat, ok := info.Sys().(*syscall.Stat_t); !ok || uint32(stat.Uid) != uint32(os.Geteuid()) {
 		return nil, fmt.Errorf("private UDS parent must be owned by effective uid")
 	}
-	if _, err := os.Lstat(address); err == nil {
-		return nil, fmt.Errorf("private UDS path already exists")
-	} else if !os.IsNotExist(err) {
+	if err := privatesocket.RemoveStale(address); err != nil {
 		return nil, err
 	}
 	parentFD, err := unix.Open(filepath.Dir(address), unix.O_PATH|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)

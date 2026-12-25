@@ -2,6 +2,8 @@
 /* Regression checks for the Common value contracts: decisions, interventions,
  * mappers, limits, log text, JSON events and the integrity chain. */
 
+#define _XOPEN_SOURCE 700
+
 #ifdef NDEBUG
 #error "The checks are asserts, so no build may disable them."
 #endif
@@ -9,6 +11,7 @@
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "msconnector/config_parser.h"
@@ -29,6 +32,7 @@
 #include "msconnector/resource_limits.h"
 #include "msconnector/rule_id.h"
 #include "msconnector/rule_loader.h"
+#include "common/runtime/stale_socket.h"
 
 #define HEADER(name, value) {name, sizeof(name) - 1U, value, sizeof(value) - 1U}
 
@@ -362,7 +366,57 @@ static void failed_rule_loads_report_an_error(void) {
     assert(strcmp(error.message, "backend message") == 0);
 }
 
-int main(void) {
+static int listen_at(const char *path) {
+    struct sockaddr_un address;
+    int listener_fd = socket(AF_UNIX, SOCK_STREAM, 0);
+
+    assert(listener_fd >= 0 && strlen(path) < sizeof(address.sun_path));
+    memset(&address, 0, sizeof(address));
+    address.sun_family = AF_UNIX;
+    memcpy(address.sun_path, path, strlen(path) + 1U);
+    assert(bind(listener_fd, (const struct sockaddr *)&address,
+        sizeof(address)) == 0);
+    assert(listen(listener_fd, 1) == 0);
+    return listener_fd;
+}
+
+static void only_a_leftover_socket_is_removed(void) {
+    char directory[] = "msconnector-socket.XXXXXX";
+    char path[64];
+    char link_path[64];
+    char file_path[64];
+    struct stat status;
+    int file_fd;
+    int listener_fd;
+
+    assert(mkdtemp(directory) != NULL);
+    (void)snprintf(path, sizeof(path), "%s/s", directory);
+    (void)snprintf(link_path, sizeof(link_path), "%s/l", directory);
+    (void)snprintf(file_path, sizeof(file_path), "%s/f", directory);
+    assert(!msconnector_remove_stale_socket(NULL));
+    assert(msconnector_remove_stale_socket(path));
+
+    listener_fd = listen_at(path);
+    assert(!msconnector_remove_stale_socket(path));
+    assert(lstat(path, &status) == 0);
+    assert(close(listener_fd) == 0);
+
+    assert(symlink(path, link_path) == 0);
+    assert(!msconnector_remove_stale_socket(link_path));
+    assert(unlink(link_path) == 0);
+    assert(msconnector_remove_stale_socket(path));
+    assert(lstat(path, &status) != 0 && errno == ENOENT);
+
+    file_fd = open(file_path, O_CREAT | O_EXCL | O_WRONLY, 0600);
+    assert(file_fd >= 0 && close(file_fd) == 0);
+    assert(!msconnector_remove_stale_socket(file_path));
+    assert(unlink(file_path) == 0 && rmdir(directory) == 0);
+}
+
+int main(int argc, char **argv) {
+    /* The runner passes a private directory; relative names keep socket paths short. */
+    assert(argc < 2 || chdir(argv[1]) == 0);
+    only_a_leftover_socket_is_removed();
     decisions_match_their_status();
     mappers_fail_closed();
     limits_and_guards();

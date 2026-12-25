@@ -93,15 +93,15 @@ bleiben.
 
 Response-Companion, Envoy-Response-Observer und Traefik-Engine-Dienst legen ihr
 privates UDS selbst an und entfernen es beim normalen Stopp. Nach einem Absturz
-oder `SIGKILL` bleibt die Socket-Datei liegen. Der nächste Start schlägt dann
-absichtlich fehl, weil die Dienste nie einen Pfad entfernen, den sie nicht selbst
-angelegt haben.
+oder `SIGKILL` bleibt die Socket-Datei liegen. Der nächste Start entfernt diesen
+Rest selbst, aber nur, wenn alle Bedingungen erfüllt sind: Das Elternverzeichnis ist
+privat, der Pfad ist ein Socket desselben Benutzers, und kein Prozess lauscht
+darauf. Jede andere Datei und der Socket eines laufenden Dienstes bleiben liegen,
+und der Start schlägt fehl.
 
-Jeder Dienst sollte ein eigenes `0700`-Verzeichnis bekommen, das der
-Dienstmanager bei jedem Start neu anlegt, zum Beispiel über systemd
-`RuntimeDirectory=` mit `RuntimeDirectoryMode=0700`. Ohne ein solches Verzeichnis
-ist zuerst sicherzustellen, dass kein Prozess des Dienstes mehr läuft. Danach
-wird die liegen gebliebene Socket-Datei vor dem nächsten Start entfernt.
+Jeder Dienst sollte ein eigenes `0700`-Verzeichnis bekommen, zum Beispiel über
+systemd `RuntimeDirectory=` mit `RuntimeDirectoryMode=0700`. Zwei Instanzen mit
+demselben Socket-Pfad dürfen nicht im selben Moment starten.
 
 ## Updates, Origin und Dependency-Behandlung
 
