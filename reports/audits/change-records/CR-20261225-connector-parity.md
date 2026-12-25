@@ -44,7 +44,18 @@ A hold without a limit would delay large downloads and need much memory. The lim
 
 ## Commands executed
 
-RESULTS
+| Command | Result |
+| --- | --- |
+| Connector builds of Apache 2.4.72, NGINX 1.31.11, HAProxy 3.2.28, and lighttpd 1.4.85 | Pass |
+| Live checks over HTTP/1.1 and unencrypted HTTP/2 in `safe`, `strict`, and `off` | Pass in each mode: Apache 237, NGINX 221, HAProxy 171, lighttpd 227 checks |
+| The same checks over TLS | Pass with the same numbers |
+| The same checks with HTTP/3 in all three modes | Pass in each mode: NGINX 268, HAProxy 216 checks |
+| OWASP CRS 4.30.0, 24 checks per host | Pass on all four hosts |
+| Reload, restart, and parallel requests | Pass: 8 checks on Apache, NGINX, and HAProxy, 7 on lighttpd |
+| Compression in `strict` | Pass on Apache, NGINX, and HAProxy. On lighttpd, 5 checks expect a compressed response that the host sends uncompressed; content and denials are correct |
+| Framework test suite, 436 modules, against this change and against `master` | 275 pass and 161 do not pass with either version. No module is worse than before the change |
+| `make lint` | Pass |
+| `make check-documentation`, change-record check, configuration reference check | Pass |
 
 ## Security impact
 
@@ -63,7 +74,7 @@ The host runs were local development checks with libModSecurity 3.0.18. No canon
 
 ## Known limitations
 
-- Apache can forward parts of a chunked request body before Phase 2 is decided. A separate change is planned.
+- Apache can forward parts of a chunked request body before Phase 2 is decided. A separate change follows.
 - Rules do not see the text of a response that the backend has already compressed.
 - The hosts still prepare some requests differently. `docs/connectors/README.md` lists the differences.
 - The change needs a Framework revision that knows the hold.

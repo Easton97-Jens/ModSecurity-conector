@@ -44,7 +44,18 @@ Ein Zurückhalten ohne Grenze würde große Downloads verzögern und viel Speich
 
 ## Ausgeführte Befehle
 
-RESULTS
+| Befehl | Ergebnis |
+| --- | --- |
+| Connector-Builds von Apache 2.4.72, NGINX 1.31.11, HAProxy 3.2.28 und lighttpd 1.4.85 | Bestanden |
+| Live-Prüfungen über HTTP/1.1 und unverschlüsseltes HTTP/2 in `safe`, `strict` und `off` | In jedem Modus bestanden: Apache 237, NGINX 221, HAProxy 171, lighttpd 227 Prüfungen |
+| Dieselben Prüfungen über TLS | Mit denselben Zahlen bestanden |
+| Dieselben Prüfungen mit HTTP/3 in allen drei Modi | In jedem Modus bestanden: NGINX 268, HAProxy 216 Prüfungen |
+| OWASP CRS 4.30.0, 24 Prüfungen je Host | Auf allen vier Hosts bestanden |
+| Neuladen, Neustart und parallele Anfragen | Bestanden: 8 Prüfungen auf Apache, NGINX und HAProxy, 7 auf lighttpd |
+| Komprimierung in `strict` | Auf Apache, NGINX und HAProxy bestanden. Auf lighttpd erwarten 5 Prüfungen eine komprimierte Antwort, die der Host unkomprimiert sendet; Inhalt und Sperren stimmen |
+| Framework-Testsuite, 436 Module, gegen diese Änderung und gegen `master` | 275 bestehen und 161 bestehen nicht, in beiden Fassungen gleich viele. Kein Modul ist schlechter als vor der Änderung |
+| `make lint` | Bestanden |
+| `make check-documentation`, Prüfung des Änderungsberichts und der Konfigurationsreferenz | Bestanden |
 
 ## Security-Auswirkung
 
@@ -63,7 +74,7 @@ Die Host-Läufe waren lokale Entwicklungsprüfungen mit libModSecurity 3.0.18. E
 
 ## Bekannte Einschränkungen
 
-- Apache kann Teile eines in Chunks gesendeten Request-Bodys weiterleiten, bevor Phase 2 entschieden ist. Eine getrennte Änderung ist geplant.
+- Apache kann Teile eines in Chunks gesendeten Request-Bodys weiterleiten, bevor Phase 2 entschieden ist. Eine getrennte Änderung folgt.
 - Regeln sehen den Text einer Antwort nicht, die das Backend bereits komprimiert hat.
 - Die Server bereiten einige Anfragen weiterhin unterschiedlich auf. Die Unterschiede stehen in `docs/connectors/README.de.md`.
 - Die Änderung braucht eine Framework-Revision, die das Zurückhalten kennt.
