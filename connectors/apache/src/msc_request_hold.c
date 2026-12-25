@@ -1,6 +1,5 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
- * SPDX-License-Identifier: Apache-2.0
- *
  * Holds the request body until Phase 2 is decided.
  *
  * MODSECURITY_IN inspects the body while it is read and decides Phase 2 at the
@@ -262,7 +261,7 @@ static apr_status_t request_hold_release(request_rec *r,
 }
 
 
-int msc_hold_request_body(msc_t *msr, request_rec *r)
+int msc_hold_request_body(const msc_t *msr, request_rec *r)
 {
     msc_request_hold *hold = apr_pcalloc(r->pool, sizeof(*hold));
     ap_filter_t *f;

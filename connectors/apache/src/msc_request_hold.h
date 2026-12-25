@@ -1,6 +1,5 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /*
- * SPDX-License-Identifier: Apache-2.0
- *
  * Holds the request body until Phase 2 is decided.
  */
 #ifndef MSC_REQUEST_HOLD_H
@@ -17,6 +16,6 @@ void msc_register_request_hold(void);
  * Any other value ends the request without a handler: an HTTP status, or
  * AP_FILTER_ERROR when the response was already sent.
  */
-int msc_hold_request_body(msc_t *msr, request_rec *r);
+int msc_hold_request_body(const msc_t *msr, request_rec *r);
 
 #endif /* MSC_REQUEST_HOLD_H */
