@@ -16,6 +16,39 @@ aktualisieren?** Vor der Wiederverwendung alter Konfigurationen
 Request-/Response-Body-Größenoptionen wurden entfernt, und die
 Standard-Testauswahl wurde geändert.
 
+## Connector-Status
+
+Die Tabelle zeigt, was jedes Profil heute leistet. Gemessen wurde am
+25. Dezember 2026 mit den [Beispielen](examples/README.de.md) für Safe und
+Strict, über HTTP/1.1 und mit libModSecurity 3.0.19. „Blockiert“ heißt, dass der
+Client den Status erhält, den die Regel setzt.
+
+| Connector | Stand | Phasen 1 bis 3 | Phase 4, kleine Antwort | Bekannte Lücken |
+| --- | --- | --- | --- | --- |
+| Apache<br>`apache` | Funktioniert | Blockiert | Safe und Strict: `403` | Strict bei größeren Antworten, siehe unten |
+| NGINX<br>`nginx` | Funktioniert | Blockiert | Safe: ausgeliefert und protokolliert<br>Strict: Verbindung geschlossen, kein Status | Strict bei größeren Antworten, siehe unten |
+| HAProxy<br>`haproxy-htx` | Funktioniert mit Grenzen | Blockiert | Safe: ausgeliefert und protokolliert<br>Strict: Verbindung geschlossen, kein Status | Request-Bodys über 64 KiB erhalten `503`; braucht den gepatchten HAProxy-Build |
+| HAProxy<br>`haproxy-spoe-spop` | Wird entfernt | Nicht gemessen | Nicht gemessen | Stattdessen `haproxy-htx` verwenden |
+| Envoy<br>`envoy-ext-proc` | Funktioniert mit Grenzen | Blockiert | Safe: ausgeliefert und protokolliert<br>Strict: `403` | Request-Bodys über 1 MiB und Header-Werte mit 6000 Byte erhalten `500` |
+| Envoy<br>`envoy-ext-authz` | Funktioniert mit Grenzen | Blockiert, aber Regeln der Phase 1 sehen nur wenige Request-Header | Safe: ausgeliefert und protokolliert<br>Strict: nicht verfügbar | Request-Bodys über 4096 Byte erhalten `503`; bei vielen parallelen Anfragen erhalten einige `503` |
+| Traefik<br>`traefik-native-uds` | Funktioniert mit Grenzen | Blockiert | Safe und Strict: ausgeliefert und protokolliert | Nur 8 Anfragen gleichzeitig, weitere erhalten `503` |
+| Traefik<br>`traefik-forwardauth` | Beispiel funktioniert nicht | Nicht messbar | Nicht messbar | Traefik lehnt das Observer-Plugin ab, deshalb erhält jede Anfrage `404` |
+| lighttpd<br>`lighttpd-patched` | Funktioniert | Blockiert, aber ein Redirect kommt als `403` an | Safe und Strict: `403` | Nur HTTP/1.1; braucht den gepatchten lighttpd-Build |
+| lighttpd<br>`lighttpd-stock` | Funktioniert mit Grenzen | Blockiert | Safe und Strict: ausgeliefert und protokolliert | Nur 16 Anfragen gleichzeitig, weitere erhalten `503`; eine Anfrage je Verbindung |
+
+Bei größeren oder gestreamten Antworten protokolliert Safe einen Treffer der
+Phase 4 und liefert die Antwort aus. Strict bricht die Übertragung ab. Bei
+`apache`, `nginx`, `traefik-native-uds` und `lighttpd-stock` stoppt Strict eine
+größere Antwort mit `Content-Length` noch nicht.
+
+**In Arbeit:** Alle Connectoren sollen Antworten bis 64 KiB zurückhalten und mit
+`403` antworten, wenn Phase 4 sie ablehnt. HTTP/2 und HTTP/3 werden je Host
+getrennt geprüft.
+
+Das sind Messungen aus der Entwicklung und keine aufgezeichnete
+Runtime-Evidence. Der [Readiness-Bericht](reports/current/readiness.de.md) führt
+deshalb weiterhin jeden Connector als `NOT EXECUTED`.
+
 ## Host und Profil wählen
 
 Es gibt sechs Hostfamilien und zehn logische Connector-Profile. Ein Profil

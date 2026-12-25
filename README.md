@@ -14,6 +14,39 @@ Read [Migration and current behavior](docs/migration.md) before reusing an old
 configuration: connector-owned request/response body-size options have been
 removed, and the standard test selection has changed.
 
+## Connector status
+
+This table shows what each profile does today. It was measured on
+25 December 2026 with the Safe and Strict [example bundles](examples/README.md),
+over HTTP/1.1, and with libModSecurity 3.0.19. "Blocks" means that the client
+receives the status that the rule sets.
+
+| Connector | State | Phases 1 to 3 | Phase 4, small response | Known gaps |
+| --- | --- | --- | --- | --- |
+| Apache<br>`apache` | Works | Blocks | Safe and Strict: `403` | Strict and larger responses, see below |
+| NGINX<br>`nginx` | Works | Blocks | Safe: delivered and logged<br>Strict: connection closed, no status | Strict and larger responses, see below |
+| HAProxy<br>`haproxy-htx` | Works with limits | Blocks | Safe: delivered and logged<br>Strict: connection closed, no status | Request bodies above 64 KiB get `503`; needs the patched HAProxy build |
+| HAProxy<br>`haproxy-spoe-spop` | Will be removed | Not measured | Not measured | Use `haproxy-htx` instead |
+| Envoy<br>`envoy-ext-proc` | Works with limits | Blocks | Safe: delivered and logged<br>Strict: `403` | Request bodies above 1 MiB and header values of 6000 bytes get `500` |
+| Envoy<br>`envoy-ext-authz` | Works with limits | Blocks, but Phase 1 rules see only a few request headers | Safe: delivered and logged<br>Strict: not available | Request bodies above 4096 bytes get `503`; with many parallel requests, some get `503` |
+| Traefik<br>`traefik-native-uds` | Works with limits | Blocks | Safe and Strict: delivered and logged | Only 8 requests at the same time, others get `503` |
+| Traefik<br>`traefik-forwardauth` | Example does not work | Not measurable | Not measurable | Traefik rejects the observer plugin, so every request gets `404` |
+| lighttpd<br>`lighttpd-patched` | Works | Blocks, but a redirect arrives as `403` | Safe and Strict: `403` | HTTP/1.1 only; needs the patched lighttpd build |
+| lighttpd<br>`lighttpd-stock` | Works with limits | Blocks | Safe and Strict: delivered and logged | Only 16 requests at the same time, others get `503`; one request per connection |
+
+For larger or streamed responses, Safe logs a Phase 4 match and delivers the
+response. Strict aborts the transfer. With `apache`, `nginx`,
+`traefik-native-uds`, and `lighttpd-stock`, Strict does not yet stop a larger
+response that has a `Content-Length`.
+
+**In progress:** every connector will hold responses of up to 64 KiB and answer
+with `403` when Phase 4 rejects them. HTTP/2 and HTTP/3 are checked separately
+for each host.
+
+These are development measurements, not recorded runtime evidence. The
+[readiness report](reports/current/readiness.md) therefore still lists every
+connector as `NOT EXECUTED`.
+
 ## Choose a host and profile
 
 There are six host families and ten logical connector profiles. A profile is a
