@@ -62,7 +62,7 @@ abgebrochen.
 | Host | Einstellung |
 | --- | --- |
 | Apache | Keine |
-| NGINX | Keine |
+| NGINX | Keine. `modsecurity_phase4_streaming_only on` schaltet das Warten ab |
 | HAProxy | `tune.bufsize` auf mindestens `81920` setzen. Die zurückgehaltene Antwort wartet in diesem Puffer. Bei einem kleineren Wert startet HAProxy mit einer Warnung und gibt jede Antwort frei, die nicht hineinpasst |
 | lighttpd | Keine; das Warten gilt bei jedem Wert von `server.stream-response-body` |
 

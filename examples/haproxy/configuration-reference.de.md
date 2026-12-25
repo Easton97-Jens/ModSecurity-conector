@@ -17,7 +17,7 @@ Kompatibilitätseinträge sind ausdrücklich als solche markiert und gehören ni
 | [`log`](#log) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
 | [`mode`](#mode) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
 | [`option`](#option) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
-| [`phase4-mode`](#phase4-mode) | Host / Connector | Aufzählung | nein | off | Die ausgewählte und eingecheckte native Nutzung ist ein HAProxy-Frontend. Der lokale Parser legt keine weiteren Host-Geltungsbereiche fest. | Native HTX-Argument für die späte P4-Policy. |
+| [`phase4-mode`](#phase4-mode) | Host / Connector | Aufzählung | nein | off | Die ausgewählte und eingecheckte native Nutzung ist ein HAProxy-Frontend. Der lokale Parser legt keine weiteren Host-Geltungsbereiche fest. | Der HTX-Filter hält eine Response von bis zu 64 KiB zurück, bis P4 entschieden hat; eine Ablehnung oder Weiterleitung ersetzt sie daher in jedem Modus vollständig. Der Modus gilt für eine größere Response, deren erste Bytes schon gesendet sind: safe liefert sie aus und zeichnet log_only auf; strict und off beenden sie, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset. |
 | [`rules-file`](#rules-file) | Host / Connector | Pfad | ja | kein Wert; erforderlich | Die ausgewählte und eingecheckte native Nutzung ist ein HAProxy-Frontend. Der lokale Parser legt keine weiteren Host-Geltungsbereiche fest. | Erforderliches rules-file-Argument des nativen HTX. |
 | [`server`](#server) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
 | [`timeout client`](#timeout-client) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
@@ -411,7 +411,7 @@ Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt u
 
 ### Kurzbeschreibung
 
-Native HTX-Argument für die späte P4-Policy.
+Der HTX-Filter hält eine Response von bis zu 64 KiB zurück, bis P4 entschieden hat; eine Ablehnung oder Weiterleitung ersetzt sie daher in jedem Modus vollständig. Der Modus gilt für eine größere Response, deren erste Bytes schon gesendet sind: safe liefert sie aus und zeichnet log_only auf; strict und off beenden sie, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset.
 
 ### Syntax
 
@@ -443,9 +443,9 @@ Zusammenführung: Kein Connector-lokaler Merge; Filterargumente initialisieren e
 
 ### Phasen und Laufzeitwirkung
 
-P1–P4-Relevanz: Nur P4. off bewahrt die native HTX-Interventionsbehandlung; safe verwendet den nicht disruptiven späten Pfad; strict fordert den unterstützten Host-Abbruchpfad an.
+P1–P4-Relevanz: Nur P4. Der Modus schaltet die Response-Inspektion nicht ab und ändert das Ergebnis einer zurückgehaltenen Response nicht. SecResponseBodyMimeType wählt die geprüften Medientypen.
 
-Initialisiert common_config.phase4_mode für den Filter.
+Der HTX-Filter hält eine Response von bis zu 64 KiB zurück, bis P4 entschieden hat; eine Ablehnung oder Weiterleitung ersetzt sie daher in jedem Modus vollständig. Der Modus gilt für eine größere Response, deren erste Bytes schon gesendet sind: safe liefert sie aus und zeichnet log_only auf; strict und off beenden sie, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset.
 
 ### Validierung und Fehler
 
@@ -459,7 +459,7 @@ Quellenbasiertes Beispiel: [examples/haproxy/safe/haproxy-htx.cfg](../../example
 
 ### Sicherheit und Betrieb
 
-strict protokolliert eine Policy-Anforderung zum Abbruch, aber der native HTX-Pfad protokolliert derzeit die Hostaktion not_attempted; dies ist keine Abbruchgarantie.
+Eine größere Response kann schon passende Daten gesendet haben, und ihr Status lässt sich nicht mehr ändern. Event-Streams, gRPC, multipart/x-mixed-replace und Verbindungen nach einem Upgrade werden nie zurückgehalten. tune.bufsize muss mindestens 81920 sein; ein kleinerer Puffer gibt eine Response schon vor 64 KiB frei, und HAProxy warnt beim Start davor.
 
 <a id="rules-file"></a>
 ## `rules-file`

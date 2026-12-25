@@ -166,14 +166,14 @@
       "inheritance": "Parent value is available to the child unless a child value is set; see the Apache directory-config merge function.",
       "merge_behavior": "Common scalar values use child-over-parent merge; rule sets are merged through msc_rules_merge. Transaction-id expression/static-id are mutually exclusive.",
       "validation": "msc_config_phase4_mode returns an Apache configuration error for its documented invalid input; validate the installed configuration with apachectl -t.",
-      "phase_relevance": "P4 only. Apache commits at the next-filter boundary before it forwards a current non-terminal brigade; this setting controls the canonical pre- and post-commit decision mapping.",
-      "security_relevance": "Already forwarded response bytes cannot be rewritten. Safe records a post-commit disruptive decision as log_only; strict requests the configured host abort action rather than synthesizing a later 403.",
-      "runtime_effect": "Apache appends each normalized response bucket exactly once and forwards non-terminal output to the next filter without waiting for EOS. Before commitment, it finishes P4 on the current EOS-containing brigade before forwarding any of its data. It retains no response brigades across filter calls. It finishes P4 exactly once at actual EOS. With policy off the connector keeps its native intervention path. After the next-filter commitment boundary, safe records log_only and strict requests abort_connection instead of a late status rewrite.",
+      "phase_relevance": "P4 only. The mode neither turns response inspection off nor changes the result of a held response. SecResponseBodyMimeType selects the inspected media types.",
+      "security_relevance": "A larger response can already have sent matching data, and its status can no longer change. Event streams, gRPC, multipart/x-mixed-replace and upgraded connections are never held.",
+      "runtime_effect": "Apache holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 stream reset.",
       "example_file": "examples/apache/safe/httpd.conf",
       "example_value": "",
       "compatibility_only": false,
       "deprecated": false,
-      "description": "Apache appends each normalized response bucket exactly once and forwards non-terminal output to the next filter without waiting for EOS. Before commitment, it finishes P4 on the current EOS-containing brigade before forwarding any of its data. It retains no response brigades across filter calls. It finishes P4 exactly once at actual EOS. With policy off the connector keeps its native intervention path. After the next-filter commitment boundary, safe records log_only and strict requests abort_connection instead of a late status rewrite."
+      "description": "Apache holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 stream reset."
     },
     {
       "connector": "apache",
@@ -690,13 +690,13 @@
       "merge_behavior": "When a host uses msconnector_config, scalar child values override parent values; runtime files are parsed as one concrete configuration.",
       "validation": "Unknown keys, empty values, malformed assignments, and key-specific invalid values fail the runtime configuration check.",
       "phase_relevance": "See runtime effect; body modes affect P2 and P4, header limits affect P1 and P3.",
-      "security_relevance": "Limits bound resource use. Stores the late P4 policy. Common alone owns no host abort primitive.",
-      "runtime_effect": "Stores the late P4 policy. Common alone owns no host abort primitive.",
+      "security_relevance": "Limits bound resource use. Stores the P4 policy for a response above 64 KiB. The native lighttpd plugin holds a smaller response until P4 has decided, so the mode does not change its result. Common alone owns no host abort primitive.",
+      "runtime_effect": "Stores the P4 policy for a response above 64 KiB. The native lighttpd plugin holds a smaller response until P4 has decided, so the mode does not change its result. Common alone owns no host abort primitive.",
       "example_file": "examples/lighttpd/patched/safe/msconnector-runtime.conf",
       "example_value": "",
       "compatibility_only": false,
       "deprecated": false,
-      "description": "Stores the late P4 policy. Common alone owns no host abort primitive."
+      "description": "Stores the P4 policy for a response above 64 KiB. The native lighttpd plugin holds a smaller response until P4 has decided, so the mode does not change its result. Common alone owns no host abort primitive."
     },
     {
       "connector": "common",
@@ -1677,14 +1677,14 @@
       "inheritance": "No connector-local inheritance callback is registered; each filter declaration owns one filter configuration.",
       "merge_behavior": "No connector-local merge; filter arguments initialise a per-filter common configuration.",
       "validation": "Unknown mode fails parsing. The selected host uses haproxy -c -f <config>.",
-      "phase_relevance": "P4 only. off preserves native HTX intervention handling; safe uses the non-disruptive late path; strict requests the supported host abort path.",
-      "security_relevance": "strict records an abort policy request but the native HTX path currently records host action not_attempted; it is not an abort guarantee.",
-      "runtime_effect": "Initialises common_config.phase4_mode for the filter.",
+      "phase_relevance": "P4 only. The mode neither turns response inspection off nor changes the result of a held response. SecResponseBodyMimeType selects the inspected media types.",
+      "security_relevance": "A larger response can already have sent matching data, and its status can no longer change. Event streams, gRPC, multipart/x-mixed-replace and upgraded connections are never held. Set tune.bufsize to at least 81920; a smaller buffer releases a response before 64 KiB, and HAProxy warns about it at startup.",
+      "runtime_effect": "The HTX filter holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.",
       "example_file": "examples/haproxy/safe/haproxy-htx.cfg",
       "example_value": "",
       "compatibility_only": false,
       "deprecated": false,
-      "description": "Native HTX late-P4 policy argument."
+      "description": "The HTX filter holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset."
     },
     {
       "connector": "haproxy",
@@ -2489,14 +2489,14 @@
       "inheritance": "http \u2192 server \u2192 location; a child inherits if it does not set a value.",
       "merge_behavior": "ngx_conf_merge_* combines scalar/pointer configuration, while msc_rules_merge combines parent and child rules.",
       "validation": "ngx_conf_set_phase4_mode accepts only off|safe|strict during nginx -t; minimal and unknown values are rejected.",
-      "phase_relevance": "P4 only. Response bytes continue to be offered to ModSecurity subject to engine configuration; independent technical safeguards remain. The mode controls intervention handling, not MIME inspection scope.",
-      "security_relevance": "off is the compatibility default, safe avoids a fabricated late status rewrite, and strict may terminate an already-started response through the native abort path.",
-      "runtime_effect": "off preserves NGINX's native intervention handling without disabling ModSecurity response-body inspection. safe applies an intervention while the response is still changeable and records a late disruptive decision without inventing a new status. strict uses the native abort_connection path after commit. Response MIME selection belongs to ModSecurity through SecResponseBodyMimeType.",
+      "phase_relevance": "P4 only. The mode neither turns response inspection off nor changes the result of a held response. SecResponseBodyMimeType selects the inspected media types.",
+      "security_relevance": "A larger response can already have sent matching data, and its status can no longer change. Event streams, gRPC, multipart/x-mixed-replace, upgraded connections and backend responses with X-Accel-Buffering: no are never held.",
+      "runtime_effect": "NGINX holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.",
       "example_file": "examples/nginx/safe/nginx.conf",
       "example_value": "",
       "compatibility_only": false,
       "deprecated": false,
-      "description": "off preserves NGINX's native intervention handling without disabling ModSecurity response-body inspection. safe applies an intervention while the response is still changeable and records a late disruptive decision without inventing a new status. strict uses the native abort_connection path after commit. Response MIME selection belongs to ModSecurity through SecResponseBodyMimeType."
+      "description": "NGINX holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset."
     },
     {
       "connector": "nginx",

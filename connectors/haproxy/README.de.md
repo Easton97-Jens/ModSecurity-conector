@@ -42,6 +42,12 @@ Bei HAProxy gilt:
   der nicht in den Puffer passt, erhält dann `413`. Ohne diese Einstellungen
   wird der Body weitergeleitet, während er geprüft wird. Ein P2-Treffer kann
   dann kommen, nachdem das Backend die Anfrage erhalten hat.
+- `filter modsecurity-htx` im Frontend und vor `filter compression`
+  deklarieren. Die Filter laufen in dieser Reihenfolge, und hinter dem
+  Kompressionsfilter sähen die Regeln nur komprimierte Bytes. HAProxy startet
+  nicht, wenn die Reihenfolge innerhalb eines Proxys falsch ist.
+- `haproxy -c` lädt auch die Regeldatei und nennt Datei und Zeile eines
+  Fehlers.
 - HTTP/2 braucht keine weitere Build-Option. Für HTTP/3 das Overlay mit
   `HAPROXY_HTX_QUIC=1` bauen; das braucht die QUIC-API von OpenSSL 3.5 oder
   neuer.

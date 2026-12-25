@@ -21,6 +21,33 @@ dokumentierten Phasengrenzen in der
 Der [aktuelle Readiness-Bericht](../../reports/current/readiness.de.md)
 und laufbezogene Artefakte benennen die tatsächlich geprüften Revisionen.
 
+## Was die Regeln sehen
+
+Alle Connectoren übergeben eine Anfrage in derselben Form:
+
+- `REQUEST_URI` und `REQUEST_FILENAME` enthalten den Pfad, auch bei HTTP/2,
+  HTTP/3 und der absoluten Form `GET http://host/pfad`.
+- `SERVER_ADDR` und `SERVER_PORT` sind Adresse und Port, an denen die
+  Verbindung angenommen wurde. `SERVER_NAME` stammt aus dem `Host`-Header.
+- `REQUEST_PROTOCOL` und `RESPONSE_PROTOCOL` lauten `HTTP/1.1`, `HTTP/2.0` oder
+  `HTTP/3.0`, je nach Protokoll des Clients.
+
+Diese Unterschiede entstehen in den Servern selbst:
+
+| Anfrage | Apache | NGINX | HAProxy | lighttpd |
+| --- | --- | --- | --- | --- |
+| Pfad mit `//`, `/./` oder `/../` | Unverändert | Unverändert | Unverändert | Wird vor den Regeln bereinigt; das Backend bekommt denselben bereinigten Pfad |
+| Prozentkodierte normale Zeichen in der Query, zum Beispiel `%41` | Unverändert | Unverändert | Unverändert | In `REQUEST_URI_RAW` und `QUERY_STRING` dekodiert |
+| Derselbe Header zweimal gesendet | Ein Wert, mit Komma verbunden | Zwei Werte | Zwei Werte | Ein Wert, mit Komma verbunden |
+| `GET http://host` ohne Pfad | Pfad `/` | Pfad `/` | Pfad `/` | `400` |
+| Fragment (`#`) in der Anfragezeile | `400` | Angenommen | `400` | Angenommen, Fragment entfernt |
+| `OPTIONS *` | Apache antwortet ohne Regeln | `400` | Regeln laufen | Regeln laufen |
+| HTTP/1.0-Anfrage | `RESPONSE_PROTOCOL` ist `HTTP/1.0` | `RESPONSE_PROTOCOL` ist `HTTP/1.1` | `HTTP/1.0` | `HTTP/1.0` |
+
+`ARGS` enthält auf jedem Server dieselben dekodierten Werte. Eine Regel auf
+einen mehrfach gesendeten Header sollte einen Operator wie `@contains` statt
+`@streq` verwenden.
+
 ## Build und Nachweise
 
 Das Root-`Makefile` delegiert wiederverwendbare Tests an das eigenständig

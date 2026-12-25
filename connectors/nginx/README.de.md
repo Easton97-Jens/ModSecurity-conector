@@ -32,22 +32,17 @@ Jetzt implementiert:
 - Von der Quelle abgeleitete, gemeinsam genutzte, importierte Fälle für den Roh-JSON-Körperabgleich, einfach
   mehrteiliger Textfeldabgleich und Antworttext-Passthrough.
 
-Nicht implementiert:
+Nicht behauptet:
 
-- Keine umfassende Umschreibung des NGINX-Moduls über die kontrollierte, adaptereigene Migration hinaus.
-- Keine vollständige NGINX-Regressionssuite.
-- Es wird keine breite Runtime-Promotion behauptet. Ein ausgewählter nativer
-  H1-Phase-4-Out-of-Scope-Fall ohne CRS und ohne MRTS bestand in der
-  fokussierten Task-Evidence; dieses Ergebnis belegt weder den kanonischen
-  Lifecycle noch eine vollständige Matrix oder Transport-Coverage.
-- Es wird kein Anspruch auf eine vollständige Response-Body-Promotion erhoben. Phase 4 / RESPONSE_BODY bleibt bestehen
-  nicht gefördert; Die Strict-Mode-Verkabelung auf Quellenebene ist keine kanonische Laufzeit
-  Beweise.
-- Dieses Source-/Provenance-Update behauptet kein HTTP/2-, HTTP/3-, Remote-
-  Rule-, Helgrind- oder kanonisches Memcheck-Ergebnis. Das erhaltene direkte
-  H1-Memcheck-Artifact nach der Suppression ist Pre-Hardening-, nicht
-  kanonische historische Evidence und kein finaler Nachweis für den aktuellen
-  Connector oder Harness.
+- Keine umfassende Umschreibung des NGINX-Moduls über die kontrollierte,
+  adaptereigene Migration hinaus.
+- Keine vollständige NGINX-Regressionssuite, kein kanonischer Lifecycle-Lauf und
+  kein sauberer kanonischer Memcheck- oder Helgrind-Lauf für den aktuellen Stand.
+- Das Laden von Regeln über eine URL wird abgelehnt, siehe unten.
+
+Die [Tabelle in der README](../../README.de.md#was-jeder-connector-kann) zeigt,
+was an einem laufenden Server getestet wurde, auch HTTP/2, HTTP/3 und Phase 4.
+Die datierten Abschnitte weiter unten beschreiben frühere Stände.
 
 ## Verhalten bei Redirects, Audit-Abschluss und Response-Ereignissen
 
@@ -800,7 +795,8 @@ Bei NGINX gilt:
   64 KiB je Antwort. Die Puffer zum Backend bleiben dadurch frei.
 - `strict` und `off` halten auch bei einer größeren Backend-Antwort mit
   `Content-Length` die letzten Bytes zurück.
-- Ein Backend kann das Warten mit `X-Accel-Buffering: no` abschalten.
+- Ein Backend kann das Warten mit `X-Accel-Buffering: no` abschalten, die
+  Konfiguration mit `modsecurity_phase4_streaming_only on`.
 - HTTP/2 braucht `--with-http_v2_module`. HTTP/3 braucht
   `--with-http_v3_module` und eine TLS-Bibliothek mit QUIC-Unterstützung.
 

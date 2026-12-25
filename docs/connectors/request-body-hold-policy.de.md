@@ -31,11 +31,15 @@ Acceptance-Evidenz, die eine Route dorthin befördert.
 
 | Route | Hold-Mechanismus | Aktueller Default | Lücke zu dieser Richtlinie |
 | --- | --- | --- | --- |
-| NGINX nativ | Access-Phase liest den vollständigen Body vor dem Upstream-Dispatch | Hält bereits | Keine für HTTP/1.1; HTTP/2-Streaming ist nicht implementiert und bleibt außerhalb des Claims |
-| lighttpd Stock-Sidecar | Sidecar spoolt den Body privat, Replay nach P2-Allow | Hält bereits | Dokumentierte RST-Zustell-Lücke bleibt offen |
-| lighttpd gepatcht | Host hält die Request-Queue bis natives P2 abgeschlossen ist | Hält bereits | Keine über die bestehenden Evidence-Grenzen hinaus |
-| HAProxy HTX | <code>option http-buffer-request</code> plus <code>request-body-mode buffered</code> | Von den Blocking-Beispielbündeln (`safe`, `strict`, `all`) gewählt; Streaming bleibt für `off`/DetectionOnly und die SPOP-Route | Backend-Receipt- und Chunked-Body-Acceptance-Evidenz folgt |
-| Apache nativ | Pre-Forward-Verdict-Gate | Nur Design, nicht ausgeführt | Gate-Implementierung und Host-Acceptance erforderlich; bis dahin erfüllt Apache diese Richtlinie nicht |
+| NGINX nativ | Access-Phase liest den vollständigen Body vor dem Upstream-Dispatch | Hält bereits, auch bei HTTP/2 und HTTP/3 | Keine |
+| lighttpd gepatcht | Host hält die Request-Queue, bis natives P2 abgeschlossen ist | Hält bereits | Keine |
+| HAProxy HTX | <code>option http-buffer-request</code> plus <code>request-body-mode buffered</code> | Von den sperrenden Beispielkonfigurationen (`safe`, `strict`, `all`) gewählt; ohne diese Einstellungen wird der Body durchgereicht | Keine mit diesen Einstellungen. Ein Body, der nicht in `tune.bufsize` passt, bekommt `413` |
+| Apache nativ | Prüfung vor dem Weiterleiten | Nur Entwurf, nicht umgesetzt | Umsetzung und Host-Abnahme erforderlich; bis dahin erfüllt Apache diese Richtlinie nicht |
+
+Die lokalen Tests vom 25.12.2026 haben das Backend direkt beobachtet: Bei
+NGINX, lighttpd und HAProxy in der Einstellung oben erreichte eine gesperrte
+Anfrage das Backend nicht, weder mit `Content-Length` noch in Chunks. Bei
+Apache erreichte eine gesperrte Anfrage mit Chunks das Backend.
 
 ## Acceptance-Evidenz je Route
 
@@ -58,7 +62,7 @@ alles Folgende zeigt. Komponenten- oder Source-Evidenz ersetzt das nicht.
 
 - Jeder Connector stellt in einer eigenen Änderung seinen Blocking-Default um
   und ergänzt seine Acceptance-Evidenz; beteiligte gepinnte Framework-Fälle
-  sind Framework-first. NGINX und lighttpd brauchen nur die Receipt-Probe-Evidenz.
+  sind Framework-first. Offen ist nur noch Apache.
 - Nachdem eine Route die Richtlinie erfüllt, verweisen ihr Leitfaden, ihr
   Capability-Manifest und die
   [Body-Inspection-Review-Matrix](../body-inspection-review-matrix.de.md)

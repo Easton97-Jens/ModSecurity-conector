@@ -31,21 +31,16 @@ Implemented now:
 - Source-derived shared imported cases for raw JSON body matching, simple
   multipart text-field matching, and response-body pass-through.
 
-Not implemented:
+Not claimed:
 
 - No broad NGINX module rewrite beyond the controlled adapter-owned migration.
-- No full NGINX regression suite.
-- No broad runtime promotion is claimed. One selected native no-CRS/no-MRTS H1
-  Phase-4 out-of-scope case passed under the focused task evidence; that result
-  does not establish the canonical lifecycle, a complete matrix, or transport
-  coverage.
-- Full response-body promotion is not claimed. Phase 4 / RESPONSE_BODY remains
-  non-promoted; source-level strict-mode wiring is not canonical runtime
-  evidence.
-- No HTTP/2, HTTP/3, remote-rule, Helgrind, or canonical Memcheck result is
-  claimed by this source/provenance update. The retained direct H1
-  post-suppression Memcheck artifact below is pre-hardening, noncanonical
-  historical evidence, not final proof of the current connector or harness.
+- No full NGINX regression suite, no canonical lifecycle run, and no clean
+  canonical Memcheck or Helgrind run for the current revision.
+- Loading rules from a URL is rejected, see below.
+
+The [README table](../../README.md#what-each-connector-can-do) shows what was
+tested on a running host, including HTTP/2, HTTP/3, and Phase 4. The dated
+sections below describe earlier revisions.
 
 ## Redirect, audit and response-event behavior
 
@@ -741,7 +736,8 @@ On NGINX:
   response, so the backend buffers stay free.
 - `strict` and `off` also withhold the last bytes of a larger backend response
   with a `Content-Length`.
-- A backend can turn the wait off with `X-Accel-Buffering: no`.
+- A backend can turn the wait off with `X-Accel-Buffering: no`, the
+  configuration with `modsecurity_phase4_streaming_only on`.
 - HTTP/2 needs `--with-http_v2_module`. HTTP/3 needs `--with-http_v3_module`
   and a TLS library with QUIC support.
 

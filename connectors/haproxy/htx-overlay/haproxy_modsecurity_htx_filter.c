@@ -44,7 +44,7 @@
 #include <haproxy/global.h>
 #include <haproxy/http_ana.h>
 #include <haproxy/http_ana-t.h>
-#include <haproxy/proxy-t.h>
+#include <haproxy/proxy.h>
 #include <haproxy/http.h>
 #include <haproxy/http_htx.h>
 #include <haproxy/htx.h>
@@ -1981,13 +1981,25 @@ static int haproxy_modsecurity_htx_load_engine(
     return 0;
 }
 
-/* "haproxy -c" does not call the init callback. Load the rules here as well, so
- * that the configuration check reports a broken rules file. */
 static int haproxy_modsecurity_htx_filter_check(struct proxy *px, struct flt_conf *fconf)
 {
     struct haproxy_modsecurity_htx_filter_config *config = fconf->conf;
+    struct flt_conf *previous;
 
-    (void)px;
+    /* Filters run in the order of their declaration. Behind the compression
+     * filter, Phase 4 would get compressed bytes and rules would not match. */
+    list_for_each_entry(previous, &px->filter_configs, list) {
+        if (previous == fconf) {
+            break;
+        }
+        if (previous->id == http_comp_flt_id) {
+            ha_alert("modsecurity-htx: %s '%s': declare 'filter modsecurity-htx' "
+                "before 'filter compression'\n", proxy_type_str(px), px->id);
+            return 1;
+        }
+    }
+    /* "haproxy -c" does not call the init callback. Load the rules here as
+     * well, so that the configuration check reports a broken rules file. */
     if (!(global.mode & MODE_CHECK) || !config ||
         haproxy_modsecurity_htx_companion_enabled(config)) {
         return 0;

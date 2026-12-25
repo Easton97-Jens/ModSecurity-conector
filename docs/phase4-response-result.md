@@ -60,7 +60,7 @@ After the first byte was forwarded, both cases cut off the response.
 | Host | Setting |
 | --- | --- |
 | Apache | None |
-| NGINX | None |
+| NGINX | None. `modsecurity_phase4_streaming_only on` switches the wait off |
 | HAProxy | Set `tune.bufsize` to at least `81920`. The held response waits in this buffer. With a smaller value HAProxy starts with a warning and releases every response that does not fit |
 | lighttpd | None; the hold works with every value of `server.stream-response-body` |
 

@@ -42,5 +42,11 @@ On HAProxy:
   the buffer then gets `413`. Without these settings the body is forwarded
   while it is inspected, and a P2 match can arrive after the backend has
   received the request.
+- Declare `filter modsecurity-htx` in the frontend and before
+  `filter compression`. Filters run in this order, and behind the compression
+  filter the rules would only see compressed bytes. HAProxy refuses to start
+  when the order is wrong within one proxy.
+- `haproxy -c` also loads the rules file and names the file and line of an
+  error.
 - HTTP/2 needs no extra build option. For HTTP/3 build the overlay with
   `HAPROXY_HTX_QUIC=1`; this needs the QUIC API of OpenSSL 3.5 or newer.

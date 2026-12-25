@@ -1,14 +1,43 @@
-# Arbeiten am nativen HAProxy-Connector
+# HAProxy-Connector: Stand und offene Arbeiten
 
 **Sprache:** [English](TODO.md) | Deutsch
 
-- [x] Versionsgeprüftes HTX-Overlay und libModSecurity-Binding behalten.
-- [x] Den externen Agent-Build aus dem ausgewählten Produkt entfernen.
-- [ ] Das Vier-Host-No-CRS-Inventar am aktuellen nativen HAProxy-Binary
-  erneut qualifizieren und die genauen Laufartefakte aufbewahren.
-- [ ] Einen nativen With-CRS-Fall vor einem aggregierten CRS-Claim prüfen.
-- [ ] P1–P4, Body-Streaming, späte Aktionen und Protokollgrenzen in
-  echten Host-Läufen getrennt prüfen, bevor Capabilities hochgestuft werden.
-Der Build allein ist für `no-crs-baseline-haproxy` und `evidence-check-haproxy`
-weiterhin **NOT EXECUTED**. `capabilities.json` bleibt deklarativ; noch
-nicht geprüfte Fähigkeiten sind `implemented_not_asserted`, nicht verifiziert.
+Die [Tabelle in der README](../../README.de.md#was-jeder-connector-kann)
+vergleicht alle vier Connectoren. Diese Seite nennt, was für HAProxy erledigt
+ist und was fehlt.
+
+## Erledigt
+
+Getestet am 25.12.2026 an einem laufenden HAProxy 3.2.28 mit dem HTX-Overlay
+und libModSecurity 3.0.18:
+
+- [x] Erlauben, Sperren und Umleiten in Phase 1 bis 4
+- [x] Phase-4-Ergebnis für kleine und große Antworten in `safe`, `strict` und
+  `off`
+- [x] HTTP/1.1, HTTP/2 (mit und ohne TLS) und HTTP/3
+- [x] Antworten, die der Server mit gzip komprimiert
+- [x] OWASP CRS 4.30.0: normale Anfragen gehen durch, Angriffe werden gesperrt
+- [x] Audit-Log, Neuladen unter Last und Ablehnen einer fehlerhaften Regeldatei
+- [x] Abgebrochene Client-Verbindungen hinterlassen keine offenen Deskriptoren
+
+Code und Build:
+
+- [x] Das versionsgeprüfte HTX-Overlay und das libModSecurity-Binding sind der
+  einzige Produktweg im Server.
+- [x] `haproxy -c` lädt die Regeldatei und meldet eine fehlerhafte Regel.
+
+## Offen
+
+- [ ] Den Weg über `response-companion-socket` entfernen. Er gehörte zum
+  externen Agenten, den es nicht mehr gibt.
+- [ ] Regeln direkt in der HAProxy-Konfiguration annehmen. Heute geht nur
+  `rules-file`.
+- [ ] Den optionalen HTTP/2-Abnahmelauf des Frameworks reparieren. Er startet
+  nicht mehr, seit die Envoy-Dateien entfernt wurden.
+- [ ] `make no-crs-baseline-haproxy` und `make evidence-check-haproxy` auf dem
+  aktuellen Stand ausführen und die Artefakte aufbewahren. Beide sind
+  **NOT EXECUTED**. Bis dahin steht in `capabilities.json` der Wert
+  `implemented_not_asserted` und nicht `verified`.
+- [ ] Capability-Flags für Audit-Log und Neuladen festlegen. Der Flag-Katalog
+  gehört dem Framework.
+- [ ] Lasttests mit vielen parallelen Verbindungen.
