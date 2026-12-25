@@ -2,6 +2,8 @@
 
 **Language:** English | [Deutsch](TODO.de.md)
 
+Status: native HAProxy HTX filter, tested with HTTP/1.1, HTTP/2, and HTTP/3
+
 The [README table](../../README.md#what-each-connector-can-do) compares all
 four connectors. This page lists what is done and what is missing for HAProxy.
 

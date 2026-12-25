@@ -2,6 +2,8 @@
 
 **Sprache:** [English](TODO.md) | Deutsch
 
+Status: natives NGINX-Modul, geprüft mit HTTP/1.1, HTTP/2 und HTTP/3
+
 Die [Tabelle in der README](../../README.de.md#was-jeder-connector-kann)
 vergleicht alle vier Connectoren. Diese Seite nennt, was für NGINX erledigt ist
 und was fehlt.

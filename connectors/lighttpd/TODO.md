@@ -2,6 +2,8 @@
 
 **Language:** English | [Deutsch](TODO.de.md)
 
+Status: native lighttpd module for a patched host, tested with HTTP/1.1 and HTTP/2
+
 The [README table](../../README.md#what-each-connector-can-do) compares all
 four connectors. This page lists what is done and what is missing for lighttpd.
 

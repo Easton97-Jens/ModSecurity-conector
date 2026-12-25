@@ -2,6 +2,8 @@
 
 **Sprache:** [English](TODO.md) | Deutsch
 
+Status: natives Apache-Modul, geprüft mit HTTP/1.1 und HTTP/2
+
 Die [Tabelle in der README](../../README.de.md#was-jeder-connector-kann)
 vergleicht alle vier Connectoren. Diese Seite nennt, was für Apache erledigt
 ist und was fehlt.
