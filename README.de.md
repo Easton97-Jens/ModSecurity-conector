@@ -18,36 +18,235 @@ Standard-Testauswahl wurde geändert.
 
 ## Connector-Status
 
-Die Tabelle zeigt, was jedes Profil heute leistet. Gemessen wurde am
-25. Dezember 2026 mit den [Beispielen](examples/README.de.md) für Safe und
-Strict, über HTTP/1.1 und mit libModSecurity 3.0.19. „Blockiert“ heißt, dass der
-Client den Status erhält, den die Regel setzt.
+Dieser Abschnitt zeigt, was jeder Connector heute kann, wo seine Grenzen liegen
+und was noch fehlt. Gemessen wurde am 25. Dezember 2026 mit den
+[Beispielen](examples/README.de.md) für Safe und Strict, den Testregeln des
+Frameworks und libModSecurity 3.0.19. Das sind Messungen aus der Entwicklung und
+keine aufgezeichnete Runtime-Evidence. Der
+[Readiness-Bericht](reports/current/readiness.de.md) führt deshalb weiterhin
+jeden Connector als `NOT EXECUTED`.
 
-| Connector | Stand | Phasen 1 bis 3 | Phase 4, kleine Antwort | Bekannte Lücken |
-| --- | --- | --- | --- | --- |
-| Apache<br>`apache` | Funktioniert | Blockiert | Safe und Strict: `403` | Strict bei größeren Antworten, siehe unten |
-| NGINX<br>`nginx` | Funktioniert | Blockiert | Safe: ausgeliefert und protokolliert<br>Strict: Verbindung geschlossen, kein Status | Strict bei größeren Antworten, siehe unten |
-| HAProxy<br>`haproxy-htx` | Funktioniert mit Grenzen | Blockiert | Safe: ausgeliefert und protokolliert<br>Strict: Verbindung geschlossen, kein Status | Request-Bodys über 64 KiB erhalten `503`; braucht den gepatchten HAProxy-Build |
-| HAProxy<br>`haproxy-spoe-spop` | Wird entfernt | Nicht gemessen | Nicht gemessen | Stattdessen `haproxy-htx` verwenden |
-| Envoy<br>`envoy-ext-proc` | Funktioniert mit Grenzen | Blockiert | Safe: ausgeliefert und protokolliert<br>Strict: `403` | Request-Bodys über 1 MiB und Header-Werte mit 6000 Byte erhalten `500` |
-| Envoy<br>`envoy-ext-authz` | Funktioniert mit Grenzen | Blockiert, aber Regeln der Phase 1 sehen nur wenige Request-Header | Safe: ausgeliefert und protokolliert<br>Strict: nicht verfügbar | Request-Bodys über 4096 Byte erhalten `503`; bei vielen parallelen Anfragen erhalten einige `503` |
-| Traefik<br>`traefik-native-uds` | Funktioniert mit Grenzen | Blockiert | Safe und Strict: ausgeliefert und protokolliert | Nur 8 Anfragen gleichzeitig, weitere erhalten `503` |
-| Traefik<br>`traefik-forwardauth` | Beispiel funktioniert nicht | Nicht messbar | Nicht messbar | Traefik lehnt das Observer-Plugin ab, deshalb erhält jede Anfrage `404` |
-| lighttpd<br>`lighttpd-patched` | Funktioniert | Blockiert, aber ein Redirect kommt als `403` an | Safe und Strict: `403` | Nur HTTP/1.1; braucht den gepatchten lighttpd-Build |
-| lighttpd<br>`lighttpd-stock` | Funktioniert mit Grenzen | Blockiert | Safe und Strict: ausgeliefert und protokolliert | Nur 16 Anfragen gleichzeitig, weitere erhalten `503`; eine Anfrage je Verbindung |
+**Auf dieser Seite:** [Übersicht](#status-overview) ·
+[Vergleich](#status-comparison) · [Apache](#status-apache) ·
+[NGINX](#status-nginx) · [HAProxy](#status-haproxy) · [Envoy](#status-envoy) ·
+[Traefik](#status-traefik) · [lighttpd](#status-lighttpd) ·
+[Wie es weitergeht](#status-next)
 
-Bei größeren oder gestreamten Antworten protokolliert Safe einen Treffer der
-Phase 4 und liefert die Antwort aus. Strict bricht die Übertragung ab. Bei
-`apache`, `nginx`, `traefik-native-uds` und `lighttpd-stock` stoppt Strict eine
-größere Antwort mit `Content-Length` noch nicht.
+### Übersicht <a id="status-overview"></a>
 
-**In Arbeit:** Alle Connectoren sollen Antworten bis 64 KiB zurückhalten und mit
-`403` antworten, wenn Phase 4 sie ablehnt. HTTP/2 und HTTP/3 werden je Host
-getrennt geprüft.
+| Profil | Stand | Was es kann | Größte Lücke |
+| --- | --- | --- | --- |
+| `apache` | Funktioniert | Blockiert in allen vier Phasen | Strict stoppt nicht jede größere Antwort |
+| `nginx` | Funktioniert | Blockiert in den Phasen 1 bis 3; Strict stoppt auch kleine Antworten in Phase 4 | Kein `403` in Phase 4 |
+| `haproxy-htx` | Funktioniert mit Grenzen | Blockiert in den Phasen 1 bis 3; Strict stoppt auch Antworten in Phase 4 | Request-Bodys nur bis 64 KiB |
+| `haproxy-spoe-spop` | Wird entfernt | Nicht gemessen | Ersetzt durch `haproxy-htx` |
+| `envoy-ext-proc` | Funktioniert mit Grenzen | Blockiert in den Phasen 1 bis 3; Strict antwortet auch in Phase 4 mit `403` | Request-Bodys nur bis 1 MiB |
+| `envoy-ext-authz` | Funktioniert mit Grenzen | Blockiert in den Phasen 2 und 3; Phase 1 hängt von den weitergegebenen Headern ab | Request-Bodys nur bis 4096 Byte |
+| `traefik-native-uds` | Funktioniert mit Grenzen | Blockiert in den Phasen 1 bis 3 | 8 Anfragen gleichzeitig |
+| `traefik-forwardauth` | Beispiel funktioniert nicht | Nicht messbar | Traefik lädt das Observer-Plugin nicht |
+| `lighttpd-patched` | Funktioniert mit Grenzen | Blockiert in allen vier Phasen | `HEAD`-Anfragen erhalten oft `500` |
+| `lighttpd-stock` | Funktioniert mit Grenzen | Blockiert in den Phasen 1 bis 3 | 16 Anfragen gleichzeitig |
 
-Das sind Messungen aus der Entwicklung und keine aufgezeichnete
-Runtime-Evidence. Der [Readiness-Bericht](reports/current/readiness.de.md) führt
-deshalb weiterhin jeden Connector als `NOT EXECUTED`.
+### Vergleich <a id="status-comparison"></a>
+
+In der Tabelle fehlen `haproxy-spoe-spop` und `traefik-forwardauth`, weil beide
+nicht gemessen wurden. „Protokolliert“ heißt: Der Client erhält die vollständige
+Antwort, und der Connector hält den Treffer fest. „Abgebrochen“ heißt: Die
+Übertragung endet vorzeitig.
+
+| Verhalten | Apache | NGINX | HAProxy HTX | Envoy ext_proc | Envoy ext_authz | Traefik nativ | lighttpd gepatcht | lighttpd Stock |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Phase 1: Regel auf einen Request-Header | Blockiert | Blockiert | Blockiert | Blockiert | Nur bei weitergegebenen Headern | Blockiert | Blockiert | Blockiert |
+| Phase 2: Regel auf den Request-Body | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert |
+| Phase 3: Regel auf einen Response-Header | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert | Blockiert |
+| Redirect durch eine Regel | Ja | Ja | Ja | Ja | Ja, in Phase 3 | Ja | Kommt als `403` an | Ja |
+| Phase 4, kleine Antwort, Safe | `403` | Protokolliert | Protokolliert | Protokolliert | Protokolliert | Protokolliert | `403` | Protokolliert |
+| Phase 4, kleine Antwort, Strict | `403` | Verbindung geschlossen | Verbindung geschlossen | `403` | Nicht verfügbar | Ausgeliefert | `403` | Ausgeliefert |
+| Phase 4, 300 KB mit `Content-Length`, Safe | Protokolliert | Protokolliert | Protokolliert | Protokolliert | Protokolliert | Protokolliert | Protokolliert | Protokolliert |
+| Phase 4, 300 KB mit `Content-Length`, Strict | Ausgeliefert | Ausgeliefert | Abgebrochen | `403` | Nicht verfügbar | Ausgeliefert | Abgebrochen | Ausgeliefert |
+| Phase 4, gestreamte Antwort, Strict | Abgebrochen | Abgebrochen | Abgebrochen | Abgebrochen | Nicht verfügbar | Abgebrochen | Abgebrochen | Abgebrochen |
+| Größter Request-Body, der durchging | 3 MiB | 1 MiB | Etwa 64 KiB | 1 MiB | 4096 Byte | 3 MiB | 3 MiB | 3 MiB |
+| Antwort auf einen größeren Request-Body | Keine gemessen | `413` | `503` | `500` | `503` | Keine gemessen | Keine gemessen | Keine gemessen |
+| 90 / 200 Request-Header | Ja / `400` | Ja / Ja | Ja / `400` | Ja / geschlossen | Ja / geschlossen | Ja / `431` | Ja / Ja | Ja / Ja |
+| 120 Anfragen gleichzeitig | Alle gehen durch | Alle gehen durch | Alle gehen durch | Alle gehen durch | 93 bis 120 gehen durch | 8 gehen durch | Alle gehen durch | 16 gehen durch |
+| Mehrere Anfragen je Verbindung | Ja | Ja | Ja | Ja | Ja | Ja | Ja | Nein |
+| HTTP/2 | Ja, wenn eingeschaltet | Ja, wenn eingeschaltet | Ja | Ja | Ja | Ja | Nein, `501` | Nein |
+| Backend ist aus | `503` | `502` | `503` | `503` | `503` | `502` | `503` | `502` |
+| ModSecurity-Dienst ist aus | Kein eigener Dienst | Kein eigener Dienst | Kein eigener Dienst | `500` | `503` | `500` | Kein eigener Dienst | Das Sidecar ist der Proxy |
+
+In den Phasen 1 und 2 erreichte eine blockierte Anfrage bei keinem Profil das
+Backend. HTTP/2 wurde ohne TLS geprüft. HTTP/3 wurde nicht geprüft.
+
+### Apache <a id="status-apache"></a>
+
+`apache` läuft als natives Modul im httpd und braucht keinen zusätzlichen Dienst.
+
+- **Funktioniert:** Blockiert in allen vier Phasen mit dem Status oder Redirect,
+  den die Regel setzt. Verstößt eine kleine Antwort gegen eine Regel der Phase 4,
+  wird daraus in Safe und Strict ein `403`. Request-Bodys mit 3 MiB und 120
+  parallele Anfragen gehen durch.
+- **HTTP/2:** Funktioniert, sobald `mod_http2` aktiv ist. Die Phasen 1 bis 4
+  blockieren wie über HTTP/1.1.
+- **Grenzen:** Der httpd selbst lehnt mehr als 100 Request-Header mit `400` ab.
+- **Lücken:** Strict liefert eine größere Antwort mit `Content-Length` noch
+  vollständig aus. Die Regeldateien der Beispiele nutzen `IncludeOptional`, das
+  libModSecurity 3.0.19 ablehnt.
+
+[Guide](docs/connectors/apache.de.md) ·
+[Beispiele](examples/apache/README.de.md) ·
+[Offene Aufgaben](connectors/apache/TODO.de.md)
+
+### NGINX <a id="status-nginx"></a>
+
+`nginx` läuft als dynamisches Modul in NGINX und braucht keinen zusätzlichen
+Dienst.
+
+- **Funktioniert:** Blockiert in den Phasen 1 bis 3 mit dem Status oder Redirect,
+  den die Regel setzt. 200 Request-Header und 120 parallele Anfragen gehen durch.
+- **Phase 4:** Safe protokolliert den Treffer und liefert die Antwort aus. Strict
+  schließt bei einer kleinen Antwort die Verbindung, der Client erhält also
+  keinen Status.
+- **HTTP/2:** Funktioniert mit `http2 on`. Die Phasen 1 bis 3 blockieren wie über
+  HTTP/1.1.
+- **Grenzen:** NGINX lehnt Request-Bodys über 1 MiB mit `413` ab, solange
+  `client_max_body_size` nicht erhöht ist. Diese Grenze gehört zu NGINX und nicht
+  zum Connector.
+- **Lücken:** Strict liefert eine größere Antwort mit `Content-Length` noch
+  vollständig aus. Der Beispielkonfiguration fehlt der Abschnitt `events {}`, den
+  NGINX verlangt. Die Regeldateien der Beispiele nutzen `IncludeOptional`, das
+  libModSecurity 3.0.19 ablehnt.
+
+[Guide](docs/connectors/nginx.de.md) ·
+[Beispiele](examples/nginx/README.de.md) ·
+[Offene Aufgaben](connectors/nginx/TODO.de.md)
+
+### HAProxy <a id="status-haproxy"></a>
+
+`haproxy-htx` läuft als nativer Filter in HAProxy. Er braucht den gepatchten
+HAProxy-Build aus diesem Repository, aber keinen zusätzlichen Dienst.
+
+- **Funktioniert:** Blockiert in den Phasen 1 bis 3 mit dem Status oder Redirect,
+  den die Regel setzt. 120 parallele Anfragen gehen durch. HTTP/2 funktioniert,
+  und die Phasen 1 bis 3 blockieren wie über HTTP/1.1.
+- **Phase 4:** Safe protokolliert den Treffer und liefert die Antwort aus. Strict
+  schließt bei einer kleinen Antwort die Verbindung und bricht eine größere ab.
+- **Grenzen:** Der Filter hält eine Anfrage zurück, bis Phase 2 entschieden hat.
+  Sie muss deshalb in den HAProxy-Puffer passen, in den Beispielen 64 KiB
+  (`tune.bufsize`). Größere Request-Bodys erhalten `503`. HAProxy selbst lehnt
+  mehr als etwa 100 Request-Header mit `400` ab.
+- **Lücken:** Treffer stehen nur im HAProxy-Log und nicht in einer eigenen
+  Ereignisdatei.
+
+`haproxy-spoe-spop` nutzt einen externen Agenten und braucht für die
+Response-Phasen zusätzlich den nativen Filter. Es wird entfernt, weil
+`haproxy-htx` alle vier Phasen ohne Agenten abdeckt. Für neue Installationen
+nicht verwenden.
+
+[Guide](docs/connectors/haproxy.de.md) ·
+[Beispiele](examples/haproxy/README.de.md) ·
+[Offene Aufgaben](connectors/haproxy/TODO.de.md)
+
+### Envoy <a id="status-envoy"></a>
+
+`envoy-ext-proc` schickt Anfragen und Antworten an einen lokalen gRPC-Dienst, der
+die Regeln auswertet. Es ist das empfohlene Profil für Envoy.
+
+- **Funktioniert:** Blockiert in den Phasen 1 bis 3 mit dem Status oder Redirect,
+  den die Regel setzt. 120 parallele Anfragen gehen durch. HTTP/2 funktioniert,
+  und die Phasen 1 bis 3 blockieren wie über HTTP/1.1.
+- **Phase 4:** Safe protokolliert den Treffer und liefert die Antwort aus. Strict
+  antwortet mit `403`, auch bei einer Antwort von 300 KB. Eine Antwort, die der
+  Client schon empfängt, bricht Strict ab.
+- **Grenzen:** Request-Bodys über 1 MiB erhalten `500`. Ein einzelner Header-Wert
+  darf etwa 4 KB lang sein, bei 6000 Byte kommt `500`. Envoy selbst schließt bei
+  mehr als 100 Request-Headern die Verbindung.
+- **Bei Ausfall:** Ist der Dienst aus, erhalten Clients `500`.
+
+`envoy-ext-authz` fragt einen Autorisierungsdienst, bevor Envoy eine Anfrage
+weiterleitet. Ein zweiter Dienst, der Response-Observer, prüft die Phasen 3 und 4.
+
+- **Funktioniert:** Blockiert in den Phasen 2 und 3. HTTP/2 funktioniert.
+- **Phase 4:** Safe protokolliert den Treffer und liefert die Antwort aus. Strict
+  unterstützt der Dienst nicht und startet damit auch nicht.
+- **Grenzen:** Die Regeln sehen nur die Request-Header, die Envoy weitergibt. Jeden
+  Header, den die Regeln brauchen, in `allowed_headers` eintragen. Request-Bodys
+  über 4096 Byte erhalten `503`, solange `max_request_bytes` nicht erhöht ist.
+- **Lücken:** Bei 120 parallelen Anfragen erhielten bis zu 27 den Status `503`.
+- **Bei Ausfall:** Ist der Dienst aus, erhalten Clients `503`.
+
+[Guide](docs/connectors/envoy.de.md) ·
+[Beispiele](examples/envoy/README.de.md) ·
+[Offene Aufgaben](connectors/envoy/TODO.de.md)
+
+### Traefik <a id="status-traefik"></a>
+
+`traefik-native-uds` besteht aus einem Traefik-Plugin und einem lokalen Dienst,
+der die Regeln auswertet. Beide sprechen über einen privaten Unix-Socket
+miteinander. Es ist das empfohlene Profil für Traefik.
+
+- **Funktioniert:** Blockiert in den Phasen 1 bis 3 mit dem Status oder Redirect,
+  den die Regel setzt. Request-Bodys mit 3 MiB gehen durch. HTTP/2 funktioniert,
+  und die Phasen 1 bis 3 blockieren wie über HTTP/1.1.
+- **Phase 4:** Safe protokolliert den Treffer und liefert die Antwort aus. Strict
+  bricht eine gestreamte Antwort ab, liefert eine Antwort mit `Content-Length`
+  über HTTP/1.1 aber noch aus.
+- **Grenzen:** Mit Safe und Strict hält das Plugin höchstens 8 Anfragen
+  gleichzeitig zurück. Weitere erhalten `503`. Mehr als 100 Request-Header führen
+  zu `431`, ein Header-Wert mit 12.000 Byte zu `500`.
+- **Bei Ausfall:** Ist der Dienst aus, erhalten Clients `500`.
+
+`traefik-forwardauth` fragt einen Autorisierungsdienst, bevor Traefik eine
+Anfrage weiterleitet. Das mitgelieferte Beispiel funktioniert nicht: Traefik lädt
+das Observer-Plugin nicht, weil das Beispiel die eingeschränkten Importe nicht
+erlaubt, die das Plugin braucht. Deshalb erhält jede Anfrage `404`. Bis das
+Beispiel korrigiert ist, `traefik-native-uds` verwenden.
+
+[Guide](docs/connectors/traefik.de.md) ·
+[Beispiele](examples/traefik/README.de.md) ·
+[Offene Aufgaben](connectors/traefik/TODO.de.md)
+
+### lighttpd <a id="status-lighttpd"></a>
+
+`lighttpd-patched` läuft als Modul in lighttpd. Es braucht den gepatchten
+lighttpd-Build aus diesem Repository, aber keinen zusätzlichen Dienst.
+
+- **Funktioniert:** Blockiert in allen vier Phasen. Verstößt eine kleine Antwort
+  gegen eine Regel der Phase 4, wird daraus in Safe und Strict ein `403`. Größere
+  Antworten bricht Strict ab. Request-Bodys mit 3 MiB und 120 parallele Anfragen
+  gehen durch.
+- **Grenzen:** Nur HTTP/1.1. Ist HTTP/2 in lighttpd aktiv, erhalten diese Anfragen
+  `501`.
+- **Lücken:** `HEAD`-Anfragen erhalten oft `500`, in einem Lauf 48 von 60. Ein
+  Redirect, den eine Regel setzt, kommt als `403` an.
+
+`lighttpd-stock` arbeitet mit einem unveränderten lighttpd. Ein eigener
+Sidecar-Prozess nimmt die Anfragen an, wertet die Regeln aus und leitet erlaubte
+Anfragen weiter.
+
+- **Funktioniert:** Blockiert in den Phasen 1 bis 3 mit dem Status oder Redirect,
+  den die Regel setzt. Request-Bodys mit 3 MiB gehen durch.
+- **Phase 4:** Safe protokolliert den Treffer und liefert die Antwort aus. Strict
+  bricht eine gestreamte Antwort ab, liefert eine Antwort mit `Content-Length`
+  aber noch aus.
+- **Grenzen:** Das Sidecar bearbeitet 16 Anfragen gleichzeitig und beantwortet
+  weitere mit `503`. Es spricht nur HTTP/1.1 und schließt die Verbindung nach
+  jeder Antwort.
+
+[Guide](docs/connectors/lighttpd.de.md) ·
+[Beispiele](examples/lighttpd/README.de.md) ·
+[Offene Aufgaben](connectors/lighttpd/TODO.de.md)
+
+### Wie es weitergeht <a id="status-next"></a>
+
+| Ziel | Stand |
+| --- | --- |
+| Antworten bis 64 KiB zurückhalten und mit `403` antworten, wenn Phase 4 sie ablehnt | Im Review für Apache, NGINX und beide lighttpd-Profile; in Entwicklung für HAProxy; geplant für Envoy und Traefik |
+| Strict stoppt auch größere Antworten mit `Content-Length` | Für Apache, NGINX und lighttpd Teil derselben Änderung; geplant für Traefik |
+| `haproxy-spoe-spop` entfernen | In Entwicklung |
+| Mehr parallele Anfragen | Im Review für `traefik-native-uds` und `lighttpd-stock`; geplant für `envoy-ext-authz` |
+| Beispiele für `traefik-forwardauth`, `envoy-ext-authz` und NGINX sowie die Regeldateien korrigieren | Geplant |
+| HTTP/2 für lighttpd; HTTP/3 für NGINX, HAProxy, Envoy und Traefik | Geplant; Apache httpd und lighttpd unterstützen kein HTTP/3 |
+| Aufgezeichnete Runtime-Evidence für jeden Connector | Geplant |
 
 ## Host und Profil wählen
 
