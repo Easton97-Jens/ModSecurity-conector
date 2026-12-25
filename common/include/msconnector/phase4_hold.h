@@ -21,12 +21,10 @@
 
 static inline int msconnector_phase4_hold_type_equals(
     const char *value, size_t size, const char *expected, size_t expected_size) {
-    size_t index;
-
     if (size < expected_size) {
         return 0;
     }
-    for (index = 0U; index < expected_size; ++index) {
+    for (size_t index = 0U; index < expected_size; ++index) {
         const char character = value[index];
         const char lower = character >= 'A' && character <= 'Z' ?
             (char)(character - 'A' + 'a') : character;
