@@ -384,6 +384,13 @@ The shared opener rejects symlinks in every component. Configured SPOP decision
 logs use the same opener. An unsafe path fails initialization; there is no
 fallback to another event destination.
 
+Each event names its transaction as `haproxy-htx-<start>-<stream>`: the start
+time of the HAProxy process in hexadecimal microseconds and the stream number.
+The ID stays unique when HAProxy reloads and appends to the same file. The
+filter also stores it in the variable `txn.modsec.transaction_id`, so
+`%[var(txn.modsec.transaction_id)]` in a `log-format` line joins the access log
+with the events.
+
 The native filter writes bounded Common JSONL metadata for disruptive native
 decisions and technical causes. It excludes body bytes, headers, URI and native
 log text. Ordinary Allow produces no invented decision event. A mutex protects
