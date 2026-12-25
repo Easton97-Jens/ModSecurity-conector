@@ -13,6 +13,7 @@ installation, especially if its configuration contains connector body-size optio
 | Task | Guide |
 | --- | --- |
 | Choose a host and topology | [Connector profiles](connectors/README.md) and [example bundles](../examples/README.md) |
+| Compare connectors with the common target | [Common behavior](connector-behavior-target.md) |
 | Prepare a toolchain and build | [Build guide](build/README.md), [compiler guides](build/compilers/README.md), [version pins](reference/version-pins.md) |
 | Configure a host or rules | [Configuration](configuration.md) and [variable reference](reference/variables.md) |
 | Choose body limits and a Phase-4 mode | [Body-limit ownership](phase4-mode-budget.md) and [inspection limits by profile](body-inspection-review-matrix.md) |

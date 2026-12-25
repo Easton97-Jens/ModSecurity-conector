@@ -13,6 +13,7 @@ lesen, insbesondere bei Konfigurationen mit Connector-Optionen für Body-Größe
 | Aufgabe | Anleitung |
 | --- | --- |
 | Host und Topologie wählen | [Connector-Profile](connectors/README.de.md) und [Beispielbundles](../examples/README.de.md) |
+| Connectoren mit dem gemeinsamen Ziel vergleichen | [Gemeinsames Verhalten](connector-behavior-target.de.md) |
 | Toolchain vorbereiten und bauen | [Build-Guide](build/README.de.md), [Compiler-Guides](build/compilers/README.de.md), [Versions-Pins](reference/version-pins.de.md) |
 | Host oder Regeln konfigurieren | [Konfiguration](configuration.de.md) und [Variablenreferenz](reference/variables.de.md) |
 | Body-Limits und Phase-4-Modus wählen | [Zuständigkeit für Body-Limits](phase4-mode-budget.de.md) und [Inspection-Grenzen je Profil](body-inspection-review-matrix.de.md) |
