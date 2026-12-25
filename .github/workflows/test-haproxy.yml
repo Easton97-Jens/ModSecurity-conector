@@ -27,6 +27,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-haproxy/haproxy-structure@d72d769a6d8edfbb1663ec96ee65b1a4bc3f5653
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-haproxy/haproxy-structure@1108696afd4303826873952ae8d9538e48dd834b
         with:
-          framework-revision: d72d769a6d8edfbb1663ec96ee65b1a4bc3f5653
+          framework-revision: 1108696afd4303826873952ae8d9538e48dd834b
