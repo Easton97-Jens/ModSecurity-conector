@@ -1227,15 +1227,15 @@ ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
 
     /* The WAF-visible response version must match the negotiated request
      * protocol, including the native HTTP/3 mapping where available. */
-    http_response_ver = "HTTP 1.1";
+    http_response_ver = "HTTP/1.1";
 #if (NGX_HTTP_V2)
     if (r->stream) {
-        http_response_ver = "HTTP 2.0";
+        http_response_ver = "HTTP/2.0";
     }
 #endif
 #if defined(nginx_version) && nginx_version >= 1025000
     if (r->http_version == NGX_HTTP_VERSION_30) {
-        http_response_ver = "HTTP 3.0";
+        http_response_ver = "HTTP/3.0";
     }
 #endif
 

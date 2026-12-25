@@ -22,27 +22,28 @@ The module is repository-owned. Host provenance is in
 
 ## Phase-4 result by response type
 
-A rule such as `phase:4,deny,status:403` can only change the status while no
-part of the response has been forwarded. The connectors differ in how long
-they can wait, so the same rule can have a different visible result on each
-host. Compare the same section in the [Apache](../apache/README.md#phase-4-result-by-response-type),
-[NGINX](../nginx/README.md#phase-4-result-by-response-type) and
-[HAProxy](../haproxy/README.md#phase-4-result-by-response-type) README.
+A response of up to 64 KiB waits until Phase 4 is decided. The client then
+receives the status or the redirect of the rule, in every mode. A larger
+response is forwarded while it is inspected; a late match gets the result of
+the selected mode. All four connectors follow this rule. The table, the
+exceptions, and the error statuses are in
+[What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
 
-The table covers HTTP/1.1 responses from a backend through `mod_proxy`. The
-result depends on `server.stream-response-body`.
+On lighttpd:
 
-| `server.stream-response-body` | `off` and `safe` | `strict` |
-| --- | --- | --- |
-| `0` (lighttpd default) | `403` | `403` |
-| `1`, end of response reached before the headers were sent | `403` | `403` |
-| `1`, headers already sent | Complete response with its original status; the match is logged | The connection is closed and the response is incomplete |
-
-With `1`, a small response can end up in either of the last two rows. Set `0`
-when a Phase-4 match has to produce a `403`.
+- The hold works with every value of `server.stream-response-body`. With `0`,
+  the lighttpd default, the host collects the whole response, so a larger
+  response also gets the status of the rule.
+- With `2` the module uses the buffering of value `1` for an inspected
+  response, unless the backend asks for incremental delivery.
+- lighttpd offers HTTP/1.1 and, with `mod_h2`, HTTP/2. It has no HTTP/3.
+- For HTTPS and HTTP/2 over TLS, build with `LIGHTTPD_PATCHED_OPENSSL=1`. The
+  build then places `mod_openssl` next to the connector module. The default is
+  `0`, a build without TLS.
 
 ## Redirect rules
 
-A rule with `redirect:` does not redirect on lighttpd. The module answers with
-`403` and sends no `Location` header; the request is still blocked. See the
-`redirect` entry in the [capability declaration](capabilities.json).
+A rule with `redirect:` answers with the redirect status and the `Location`
+header in all four phases, as long as no part of the response was forwarded. A
+target that contains a line break is rejected, and the client receives `400`
+without a `Location` header.

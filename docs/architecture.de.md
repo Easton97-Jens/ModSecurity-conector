@@ -45,10 +45,14 @@ Filter in den ausgewählten Host-Build. Jede besitzt ein ausgewähltes natives P
 
 | Hostintegration | Aktueller Kernpfad der Hostfamilie | Grenze für Response-Body |
 | --- | --- | --- |
-| Apache | Natives HTTPD-Modul | Progressive Weiterleitung vor EOS; das terminale EOS-Fragment wartet auf die abschließende P4-Entscheidung |
+| Apache | Natives HTTPD-Modul | Ausgabefilter und Ende der Response-Brigade |
 | NGINX | Natives HTTP-Modul | Response-Filter und Request-/Subrequest-End-of-Stream |
 | HAProxy | Nativer HTX-Filter | HTX-End-of-Stream |
 | lighttpd | Gepatchtes natives Modul | Dekodiertes Entity-Body-EOS im passenden gepatchten Host |
+
+Alle vier Hosts halten eine Antwort bis 64 KiB zurück, bis Phase 4 entschieden
+ist, siehe
+[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](phase4-response-result.de.md).
 
 Jeder Connector-Guide dokumentiert seinen hostspezifischen Pfad, Lifecycle,
 Buildpfad, Grenzen, Kompatibilitätspfade, Betrieb und Validierung:

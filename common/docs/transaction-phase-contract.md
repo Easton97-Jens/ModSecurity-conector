@@ -305,32 +305,31 @@ the normal Safe/Strict and response-commit policy after this canonicalization.
 
 ## Selected native product routes
 
-| Solution | P1/P2 route | P3/P4 route | Current boundary |
+| Connector | P1/P2 route | P3/P4 route | Profile |
 | --- | --- | --- | --- |
-| Apache | native module | native filters | Direct contract; each bounded pre-EOS response-data bucket is appended once and immediately passed to the next filter. The terminal EOS fragment finishes P4 exactly once; a later result follows the common post-commit policy. |
-| NGINX | native access/body callbacks | native header/body filters | Direct contract; file-backed request bodies contribute their actual file offset to P2's bounded counter. File-only P4 buffers are read into one reusable 32 KiB scratch range and appended exactly once; malformed or short file reads fail closed before forwarding. |
-| HAProxy HTX | HTX filter | HTX filter | Direct profile <code>haproxy-htx</code> / <code>htx-filter</code>. |
-| lighttpd Patched | patched request-range hook | patched response-entity hook | Direct profile <code>lighttpd-patched</code> / <code>patched-native-lighttpd</code>. |
+| Apache | Native module | Native output filters | `native-httpd-module` |
+| NGINX | Native access and body callbacks | Native header and body filters | `native-nginx-http-module` |
+| HAProxy | HTX filter | HTX filter | `haproxy-htx` / `htx-filter` |
+| lighttpd | Patched request-range hook | Patched response-entity hook | `lighttpd-patched` / `patched-native-lighttpd` |
 
-## P4 implementation and evidence matrix
+## Phase 4 at the host
 
-This matrix records the retained logical solutions, not a replacement host profile.
-<code>implemented</code> means that the shared contract is present in the
-selected source/adapter boundary; <code>verified</code> means that this task
-actually ran the stated bounded component check; <code>pending</code> means
-that direct host/runtime evidence is still required. It does not promote source
-evidence to a production claim.
+All four adapters follow the same steps:
 
-| Logical solution | P4 state | Current evidence and boundary |
-| --- | --- | --- |
-| Apache | implemented | Progressive pre-EOS filter forwarding and one EOS finish are source-wired and covered by the focused wiring test; no current native Apache host run is claimed. |
-| NGINX | implemented | Its native filter appends NGINX's memory-authoritative current range or bounded file-only scratch chunks, forwards the chain without a connector-owned full response, and finishes P4 at actual EOS. A malformed or short file read fails closed before forwarding; fresh native-host runtime evidence is pending. |
-| HAProxy HTX | implemented | The native HTX profile maps current body blocks and HTTP end-of-message to the shared contract; strict post-commit wire behavior remains separate host evidence. |
-| lighttpd Patched | pending | The patched identity-entity source/build path has the shared hook contract, but no current selected host P4 runtime evidence is attached. Its runtime rejects Strict admission until a post-commit host action is proven. |
+1. Each body block is appended to the engine once, before it is forwarded.
+2. The adapter holds a response of up to 64 KiB until Phase 4 is decided. The
+   limit is `MSCONNECTOR_RESPONSE_HOLD_LIMIT` in
+   `msconnector/response_hold.h`. Streaming media types are never held.
+3. The real end of the response finishes Phase 4 exactly once. A length limit,
+   a timeout, or a client disconnect is not an end of the response.
+4. Before the response is committed, the status or redirect of the rule
+   replaces it. After that, the mode selects between logging and an abort.
 
-The raw response-blind SPOP boundary is <code>unsupported</code> for P4.
-Its mandatory native HTX companion owns P3/P4 at the actual host DATA/EOS
-boundary while retaining the same transaction.
+NGINX reads file-only buffers into one reusable 32 KiB range. A malformed or
+short file read fails closed before anything of that buffer is forwarded.
+
+The result for the client, the exempt responses, and the host settings are in
+[What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
 
 ## Safety and validation boundary
 

@@ -24,21 +24,23 @@ in [ORIGIN](ORIGIN.md) and
 
 ## Phase-4 result by response type
 
-A rule such as `phase:4,deny,status:403` can only change the status while no
-part of the response has been forwarded. The connectors differ in how long
-they can wait, so the same rule can have a different visible result on each
-host. Compare the same section in the [Apache](../apache/README.md#phase-4-result-by-response-type),
-[NGINX](../nginx/README.md#phase-4-result-by-response-type) and
-[lighttpd](../lighttpd/README.md#phase-4-result-by-response-type) README.
+A response of up to 64 KiB waits until Phase 4 is decided. The client then
+receives the status or the redirect of the rule, in every mode. A larger
+response is forwarded while it is inspected; a late match gets the result of
+the selected mode. All four connectors follow this rule. The table, the
+exceptions, and the error statuses are in
+[What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
 
-The HTX filter forwards response data while it inspects it. A Phase-4 match
-therefore never produces a `403` here, not even for a small response.
+On HAProxy:
 
-| `phase4-mode` | Result of a Phase-4 match |
-| --- | --- |
-| `off` and `safe` | Complete response with its original status; the match is logged |
-| `strict` | The connection is closed; the client receives no response or an incomplete one |
-
-Use `strict` when a match must stop the response. Use Phase 3 when the
-decision can be made from the response headers; Phase 3 can still answer with
-`403`.
+- Set `tune.bufsize` to at least `81920`. The held response waits in this
+  buffer together with its headers. HAProxy prints a warning at startup when
+  the value is smaller, and then releases every response that does not fit.
+- To keep a request away from the backend until Phase 2 is decided, set
+  `option http-buffer-request` in the proxy and `request-body-mode buffered` on
+  the filter. The example configurations do this. A body that does not fit into
+  the buffer then gets `413`. Without these settings the body is forwarded
+  while it is inspected, and a P2 match can arrive after the backend has
+  received the request.
+- HTTP/2 needs no extra build option. For HTTP/3 build the overlay with
+  `HAPROXY_HTX_QUIC=1`; this needs the QUIC API of OpenSSL 3.5 or newer.

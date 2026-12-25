@@ -709,12 +709,11 @@ dynamische Module an. Ein statischer Build trägt sich stattdessen in
 
 NGINX verwendet einen begrenzten nativen Response-Body-Filter. Seine
 Anwesenheit beweist weder eine tatsächliche Phase-4-Regelauswertung noch einen
-veränderlichen Response-Status zum Zeitpunkt der Intervention. In Safe und
-Strict hält der Connector die Header einer lokalen Response des Haupt-Requests
-mit einem `Content-Length` von höchstens 64 KiB bis zur ersten Body-Chain
-zurück. Ist diese Chain vollständig, entscheidet Phase 4 vor jeder Ausgabe; das
-beschreibt `phase4_pre_commit_deny`. Jede andere Response hat ihre Header dann
-bereits freigegeben. `phase4_pre_commit_deny`, `response_body_buffered`,
+veränderlichen Response-Status zum Zeitpunkt der Intervention. In jedem Modus
+hält der Connector Header und Body einer Response des Haupt-Requests bis 64 KiB
+zurück, bis die Response vollständig ist. Phase 4 entscheidet dann vor jeder
+Ausgabe; das beschreibt `phase4_pre_commit_deny`. Eine größere Response hat ihre
+Header dann bereits freigegeben. `phase4_pre_commit_deny`, `response_body_buffered`,
 `phase4`, `phase4_rule_evaluation`,
 `late_intervention`, `late_intervention_log_only`, `late_intervention_abort`
 und `late_intervention_status_metadata` bleiben `implemented_not_asserted`,
@@ -765,8 +764,8 @@ Eine Regelübereinstimmung muss unabhängig von einem sichtbaren 403 gemeldet
 werden. Kanonische Ereignisse bewahren den ursprünglichen Host-Status, den
 angeforderten WAF-Status, den sichtbaren Client-Status, die angeforderte und
 die tatsächliche Aktion, Header-/Commit-Timing und das Ergebnis eines
-Verbindungsabbruchs. Außerhalb des oben beschriebenen Pfads kleiner lokaler
-Responses beansprucht dieser NGINX-Body-Filter kein Pre-Commit-Deny. Ein sicheres Post-Commit-Ergebnis ist `log_only` mit
+Verbindungsabbruchs. Für eine bereits freigegebene Response beansprucht dieser
+NGINX-Body-Filter kein Pre-Commit-Deny. Ein sicheres Post-Commit-Ergebnis ist `log_only` mit
 unverändertem sichtbarem Status; ein striktes Ergebnis ist
 `abort_connection` mit bereits sichtbarem Status und einem bestätigten
 Verbindungsabbruch. Keines von beiden ist ein getarnter erfolgreicher
@@ -788,22 +787,22 @@ Datei-Read-Sicherheitsprüfungen gelten weiterhin.
 
 ## Phase-4-Ergebnis je Antworttyp
 
-Eine Regel wie `phase:4,deny,status:403` kann den Status nur ändern, solange
-noch kein Teil der Antwort weitergegeben wurde. Die Connectoren können
-unterschiedlich lange warten. Dieselbe Regel kann deshalb je Host ein anderes
-sichtbares Ergebnis haben. Vergleiche denselben Abschnitt in der README für
-[Apache](../apache/README.de.md#phase-4-ergebnis-je-antworttyp),
-[HAProxy](../haproxy/README.de.md#phase-4-ergebnis-je-antworttyp) und
-[lighttpd](../lighttpd/README.de.md#phase-4-ergebnis-je-antworttyp).
+Eine Antwort bis 64 KiB wartet, bis Phase 4 entschieden ist. Der Client erhält
+dann in jedem Modus den Status oder die Weiterleitung der Regel. Eine größere
+Antwort wird weitergeleitet, während sie geprüft wird; für einen späten Treffer
+gilt der gewählte Modus. Alle vier Connectoren folgen dieser Regel. Tabelle,
+Ausnahmen und Fehlerstatus stehen in
+[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
 
-| Antwort | `off` | `safe` | `strict` |
-| --- | --- | --- | --- |
-| Lokale Antwort mit einem `Content-Length` von höchstens 64 KiB, zum Beispiel eine kleine statische Datei | Die Verbindung wird ohne Antwort geschlossen | `403` | `403` |
-| Größere lokale Antwort und jede `proxy_pass`-Antwort | Die Verbindung wird geschlossen | Vollständige Antwort mit ursprünglichem Status; der Treffer wird protokolliert | Die Verbindung wird geschlossen |
+Bei NGINX gilt:
 
-Wird die Verbindung geschlossen, hat der Client möglicherweise nichts, einen
-Teil der Antwort oder bei einer Backend-Antwort schon den vollständigen Body
-erhalten. Bereits gesendete Bytes lassen sich in keinem Modus zurückholen.
+- Zurückgehalten wird nur die Hauptantwort. Ihre Bytes werden kopiert, höchstens
+  64 KiB je Antwort. Die Puffer zum Backend bleiben dadurch frei.
+- `strict` und `off` halten auch bei einer größeren Backend-Antwort mit
+  `Content-Length` die letzten Bytes zurück.
+- Ein Backend kann das Warten mit `X-Accel-Buffering: no` abschalten.
+- HTTP/2 braucht `--with-http_v2_module`. HTTP/3 braucht
+  `--with-http_v3_module` und eine TLS-Bibliothek mit QUIC-Unterstützung.
 
 ## Phase-4-Modus und Eigentümerschaft von Response-Body-Limits
 

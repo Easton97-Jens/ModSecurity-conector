@@ -193,14 +193,16 @@ vollständige Matrixabdeckung oder neues Laufzeitüberprüfungsverhalten.
 
 ## Kanonische Phase-4-Grenze
 
-Der Apache-Ausgabefilter bleibt für die Phase-4-Regelauswertung EOS-only, ist
-nun aber ein progressiver Response-Pfad. Er hängt jeden Daten-Bucket genau
-einmal an libModSecurity an, erhält FLUSH und Apache-Metadaten vor EOS, trennt
-am ersten EOS und reicht das Präfix vor EOS sofort an den nächsten Filter
-weiter. Er speichert keine vollständige normalisierte Brigade über Callbacks
-hinweg. Nur das terminale EOS-Fragment wartet auf `msc_process_response_body`
-und die Late-Action-Auflösung; es handelt sich nicht um Regelauswertung pro
-Chunk.
+Der Apache-Ausgabefilter wertet Phase-4-Regeln einmal aus, am Ende der Antwort.
+Er hängt jeden Daten-Bucket genau einmal an libModSecurity an. Eine Antwort bis
+64 KiB hält er zurück, bis Phase 4 entschieden ist. Eine größere Antwort gibt
+er frei, sobald sie diese Größe überschreitet; ihre weiteren Buckets gehen
+sofort an den nächsten Filter, und nur die Daten, die zusammen mit EOS
+eintreffen, warten auf `msc_process_response_body`. Der Filter kopiert die
+zurückgehaltenen Bytes. Viele kleine Buckets einer langsamen Quelle brauchen
+deshalb höchstens 64 KiB. Die Reihenfolge der Apache-Metadaten bleibt erhalten.
+Ein FLUSH entfällt, solange eine Antwort zurückgehalten wird, weil noch nichts
+gesendet werden darf.
 
 Der Connector übergibt Response-Buckets unabhängig vom MIME-Typ an
 libModSecurity; die eigene `SecResponseBodyMimeType`-Konfiguration der Engine
@@ -213,8 +215,8 @@ erzwingt ein konfigurierbares kumuliertes WAF-Inspection-Limit des Connectors.
 libModSecurity besitzt die Inspection-Limits
 über `SecResponseBodyLimit` und `SecResponseBodyLimitAction`. Geprüfte
 Zähler, Lifecycle-/Fehlerbehandlung und die feste Apache-Sicherheitsgrenze für
-die Bucket-Anzahl bleiben aktiv. Es gibt keinen zusätzlichen Puffer für die
-gesamte Response.
+die Bucket-Anzahl bleiben aktiv. Das Zurückhalten bis 64 KiB entscheidet nur
+über die Auslieferung und begrenzt die Inspection nicht.
 
 An der normalen Entscheidungsgrenze sind Apaches `r->sent_bodyct` und
 `eos_sent` kein Commit-Nachweis: Upstream-Module können sie setzen, bevor
@@ -234,10 +236,10 @@ auch bei ausgefallenem Ereignissink, statt emittierte Bytes zu ersetzen.
 Natives Response-Limit-Reject nach Commit versiegelt dagegen die Ausgabe und
 bricht in jedem Modus ab; nativer Status und erste Ursache bleiben erhalten.
 Es ist niemals ein Safe-Regelereignis. Siehe den
-[gemeinsamen Transaktionsvertrag](../../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse). Weil die P4-Regelauswertung bei EOS
-erfolgt, behauptet dieser progressive Pfad keinen verlässlichen P4-HTTP-Deny
-oder Redirect vor Commit; P3 ist der Entscheidungspunkt für Response-Header
-vor dem Commit.
+[gemeinsamen Transaktionsvertrag](../../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse). Ein P4-Deny oder
+Redirect ist für den Client nur sichtbar, solange die Antwort noch nicht
+freigegeben wurde. Für größere Antworten eignet sich P3; diese Phase
+entscheidet, bevor die Header gesendet werden.
 
 Ein normaler `r->prev`-interner Redirect, einschließlich eines ErrorDocument
 vor Output, schlägt fail-closed fehl, weil eine Transaktion, die Quell-URI,
@@ -259,23 +261,22 @@ bezeichnet weder H1 noch H2 als bestanden.
 
 ## Phase-4-Ergebnis je Antworttyp
 
-Eine Regel wie `phase:4,deny,status:403` kann den Status nur ändern, solange
-noch kein Teil der Antwort weitergegeben wurde. Die Connectoren können
-unterschiedlich lange warten. Dieselbe Regel kann deshalb je Host ein anderes
-sichtbares Ergebnis haben. Vergleiche denselben Abschnitt in der README für
-[NGINX](../nginx/README.de.md#phase-4-ergebnis-je-antworttyp),
-[HAProxy](../haproxy/README.de.md#phase-4-ergebnis-je-antworttyp) und
-[lighttpd](../lighttpd/README.de.md#phase-4-ergebnis-je-antworttyp).
+Eine Antwort bis 64 KiB wartet, bis Phase 4 entschieden ist. Der Client erhält
+dann in jedem Modus den Status oder die Weiterleitung der Regel. Eine größere
+Antwort wird weitergeleitet, während sie geprüft wird; für einen späten Treffer
+gilt der gewählte Modus. Alle vier Connectoren folgen dieser Regel. Tabelle,
+Ausnahmen und Fehlerstatus stehen in
+[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
 
-| Antwort | `safe` | `off` und `strict` |
-| --- | --- | --- |
-| Das Ende der Antwort kommt zusammen mit den ersten Daten an, zum Beispiel bei einer statischen Datei beliebiger Größe | `403` | `403` |
-| Es wurden bereits Daten weitergegeben, zum Beispiel bei einer großen oder gechunkten Backend-Antwort | Vollständige Antwort mit ursprünglichem Status; der Treffer wird protokolliert | Die Verbindung wird geschlossen, die Antwort ist unvollständig |
+Bei Apache gilt:
 
-Eine kleine Backend-Antwort kann in beide Zeilen fallen. Das hängt davon ab,
-ob `mod_proxy` Daten und Antwortende in einem Schritt weitergibt. Verlass dich
-bei Backend-Antworten nicht auf `403`. Bereits gesendete Bytes lassen sich in
-keinem Modus zurückholen.
+- Auch eine große statische Datei erhält den Status der Regel, weil die ganze
+  Datei den Filter erreicht, bevor ihr erstes Byte weitergeleitet wird.
+- `strict` und `off` halten auch bei einer größeren Backend-Antwort mit
+  `Content-Length` die letzten Bytes zurück. Der Client hat deshalb nie die
+  vollständige Antwort.
+- Apache httpd bietet HTTP/1.1 und mit `mod_http2` auch HTTP/2. HTTP/3 gibt es
+  dort nicht.
 
 ## Phase-3-Regeln und `mod_headers`
 

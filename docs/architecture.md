@@ -47,10 +47,13 @@ selected host build. Each has one selected native profile.
 
 | Host integration | Current host-family core route | Response-body boundary |
 | --- | --- | --- |
-| Apache | Native HTTPD module | Progressive pre-EOS forwarding; the terminal EOS fragment waits for the final P4 decision |
+| Apache | Native HTTPD module | Output filter and end of the response brigade |
 | NGINX | Native HTTP module | Response filter and request/subrequest end-of-stream |
 | HAProxy | Native HTX filter | HTX end-of-stream |
 | lighttpd | Patched native module | Decoded entity-body EOS in the matched patched host |
+
+All four hosts hold a response of up to 64 KiB until Phase 4 is decided, see
+[What the client sees when a Phase-4 rule matches](phase4-response-result.md).
 
 Each connector guide documents its host-specific route, lifecycle, build path,
 limitations, compatibility paths, operations, and validation:

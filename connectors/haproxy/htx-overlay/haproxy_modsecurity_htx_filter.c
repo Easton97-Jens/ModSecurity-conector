@@ -39,11 +39,13 @@
 #include <haproxy/clock.h>
 #include <haproxy/connection.h>
 #include <haproxy/errors.h>
+#include <haproxy/fd.h>
 #include <haproxy/filters.h>
 #include <haproxy/global.h>
 #include <haproxy/http_ana.h>
 #include <haproxy/http_ana-t.h>
 #include <haproxy/proxy-t.h>
+#include <haproxy/http.h>
 #include <haproxy/http_htx.h>
 #include <haproxy/htx.h>
 #include <haproxy/init.h>
@@ -217,7 +219,7 @@ static void haproxy_modsecurity_htx_request_snapshot_free(
     free(ctx->request.uri);
     ctx->request.method = NULL;
     ctx->request.uri = NULL;
-    ctx->request.http_version[0] = 0;
+    /* http_version stays: Phase 3 reports the protocol of the client. */
 }
 
 static int haproxy_modsecurity_htx_companion_enabled(
@@ -1050,7 +1052,15 @@ static void haproxy_modsecurity_htx_abort_response_stream(struct stream *s)
          * closing its shared transport would also terminate neighbour streams. */
         if (connection != NULL && conn_xprt_ready(connection) &&
                 mux != NULL && strcmp(mux, "H1") == 0) {
+            const int fd = conn_fd(connection);
+
             conn_xprt_shutw_hard(connection);
+            /* Without an announced length the close itself ends the response.
+             * Only a TCP reset tells the client that it is incomplete. */
+            if (fd >= 0 && s->txn != NULL &&
+                    !(s->txn->rsp.flags & HTTP_MSGF_XFER_LEN)) {
+                HA_ATOMIC_OR(&fdtab[fd].state, FD_LINGER_RISK);
+            }
         }
     }
     stream_abort(s);
@@ -1134,6 +1144,35 @@ static int haproxy_modsecurity_htx_request_version(struct ist version, char outp
     return 0;
 }
 
+/* HAProxy keeps the scheme and authority in the URI of every HTTP/2 and HTTP/3
+ * request and of an HTTP/1 request in absolute form. Rules expect the path, as
+ * on every other host, so REQUEST_FILENAME must not start with "http://". */
+static char *haproxy_modsecurity_htx_dup_request_target(const struct htx_sl *sl)
+{
+    struct ist uri = htx_sl_req_uri(sl);
+
+    if (sl->flags & HTX_SL_F_HAS_SCHM) {
+        struct http_uri_parser parser = http_uri_parser_init(uri);
+        struct ist path = http_parse_path(&parser);
+
+        if (path.len == 0U) {
+            uri = sl->info.req.meth == HTTP_METH_OPTIONS ? ist("*") : ist("/");
+        } else if (path.ptr[0] != '/') {
+            /* "http://host?query" has an empty path, which stands for "/". */
+            char *target = calloc(path.len + 2U, 1U);
+
+            if (target != NULL) {
+                target[0] = '/';
+                memcpy(target + 1, path.ptr, path.len);
+            }
+            return target;
+        } else {
+            uri = path;
+        }
+    }
+    return haproxy_modsecurity_htx_dup_ist(uri, HAPROXY_MODSECURITY_HTX_MAX_URI_BYTES);
+}
+
 static int haproxy_modsecurity_htx_capture_request_headers(
     struct filter *filter, const struct http_msg *msg)
 {
@@ -1173,8 +1212,7 @@ static int haproxy_modsecurity_htx_capture_request_headers(
     method = htx_sl_req_meth(sl);
     ctx->request.method = haproxy_modsecurity_htx_dup_ist(method,
         HAPROXY_MODSECURITY_HTX_MAX_METHOD_BYTES);
-    ctx->request.uri = haproxy_modsecurity_htx_dup_ist(uri,
-        HAPROXY_MODSECURITY_HTX_MAX_URI_BYTES);
+    ctx->request.uri = haproxy_modsecurity_htx_dup_request_target(sl);
     if (!ctx->request.method || !ctx->request.uri) {
         haproxy_modsecurity_htx_request_snapshot_free(ctx);
         return -1;
@@ -1369,8 +1407,7 @@ static int haproxy_modsecurity_htx_process_response_headers(
     struct haproxy_modsecurity_htx_owned_headers headers;
     const struct htx *htx;
     const struct htx_sl *sl;
-    struct ist protocol;
-    char *protocol_copy = NULL;
+    char protocol[sizeof("HTTP/1.1")];
     haproxy_modsecurity_response response;
     haproxy_modsecurity_decision decision;
     int rc;
@@ -1383,21 +1420,15 @@ static int haproxy_modsecurity_htx_process_response_headers(
     if (!sl || haproxy_modsecurity_htx_copy_headers(htx, &headers) != 0) {
         return -1;
     }
-    protocol = htx_sl_res_vsn(sl);
-    protocol_copy = haproxy_modsecurity_htx_dup_ist(protocol,
-        HAPROXY_MODSECURITY_HTX_MAX_PROTOCOL_BYTES);
-    if (!protocol_copy) {
-        haproxy_modsecurity_htx_owned_headers_free(&headers);
-        return -1;
-    }
+    /* Rules see the protocol of the client, not the one of the backend. */
+    (void)snprintf(protocol, sizeof(protocol), "HTTP/%s", ctx->request.http_version);
     memset(&response, 0, sizeof(response));
     response.status = s && s->txn && s->txn->status > 0 ? s->txn->status : 200;
-    response.protocol = protocol_copy;
+    response.protocol = protocol;
     response.headers = headers.items;
     response.header_count = headers.count;
     rc = haproxy_modsecurity_transaction_process_response_headers(
         ctx->transaction, &response, &decision);
-    free(protocol_copy);
     haproxy_modsecurity_htx_owned_headers_free(&headers);
     if (rc != 0) {
         ctx->lifecycle.error = decision;
@@ -1927,11 +1958,51 @@ static void haproxy_modsecurity_htx_close_events(
     config->events_path = NULL;
 }
 
+/* Create the engine and load the rules; the alert names the faulty rule. */
+static int haproxy_modsecurity_htx_load_engine(
+    struct haproxy_modsecurity_htx_filter_config *config)
+{
+    haproxy_modsecurity_engine_config engine_config;
+    haproxy_modsecurity_decision decision;
+
+    if (!config->rules_file || config->rules_file[0] == '\0') {
+        ha_alert("modsecurity-htx: rules-file is required without response-companion-socket\n");
+        return -1;
+    }
+    memset(&engine_config, 0, sizeof(engine_config));
+    engine_config.connector_info = "HAProxy native HTX streaming overlay";
+    engine_config.common_config = config->common_config;
+    engine_config.rules_file = config->rules_file;
+    if (haproxy_modsecurity_engine_create(&engine_config, &config->engine, &decision) != 0) {
+        ha_alert("modsecurity-htx: failed to initialize the ModSecurity engine: %s\n",
+            decision.log_message);
+        return -1;
+    }
+    return 0;
+}
+
+/* "haproxy -c" does not call the init callback. Load the rules here as well, so
+ * that the configuration check reports a broken rules file. */
+static int haproxy_modsecurity_htx_filter_check(struct proxy *px, struct flt_conf *fconf)
+{
+    struct haproxy_modsecurity_htx_filter_config *config = fconf->conf;
+
+    (void)px;
+    if (!(global.mode & MODE_CHECK) || !config ||
+        haproxy_modsecurity_htx_companion_enabled(config)) {
+        return 0;
+    }
+    if (haproxy_modsecurity_htx_load_engine(config) != 0) {
+        return 1;
+    }
+    haproxy_modsecurity_engine_destroy(config->engine);
+    config->engine = NULL;
+    return 0;
+}
+
 static int haproxy_modsecurity_htx_filter_init(struct proxy *px, struct flt_conf *fconf)
 {
     struct haproxy_modsecurity_htx_filter_config *config = fconf->conf;
-    haproxy_modsecurity_engine_config engine_config;
-    haproxy_modsecurity_decision decision;
 
     if (!config) {
         ha_alert("modsecurity-htx: filter configuration is required\n");
@@ -1961,16 +2032,7 @@ static int haproxy_modsecurity_htx_filter_init(struct proxy *px, struct flt_conf
         fconf->flags |= FLT_CFG_FL_HTX;
         return 0;
     }
-    if (!config->rules_file || config->rules_file[0] == '\0') {
-        ha_alert("modsecurity-htx: rules-file is required without response-companion-socket\n");
-        return -1;
-    }
-    memset(&engine_config, 0, sizeof(engine_config));
-    engine_config.connector_info = "HAProxy native HTX streaming overlay";
-    engine_config.common_config = config->common_config;
-    engine_config.rules_file = config->rules_file;
-    if (haproxy_modsecurity_engine_create(&engine_config, &config->engine, &decision) != 0) {
-        ha_alert("modsecurity-htx: failed to initialize the ModSecurity engine\n");
+    if (haproxy_modsecurity_htx_load_engine(config) != 0) {
         haproxy_modsecurity_htx_close_events(config);
         return -1;
     }
@@ -2650,6 +2712,7 @@ static void haproxy_modsecurity_htx_filter_http_reply(
 
 static struct flt_ops haproxy_modsecurity_htx_filter_ops = {
     .init = haproxy_modsecurity_htx_filter_init,
+    .check = haproxy_modsecurity_htx_filter_check,
     .deinit = haproxy_modsecurity_htx_filter_deinit,
     .attach = haproxy_modsecurity_htx_filter_attach,
     .detach = haproxy_modsecurity_htx_filter_detach,

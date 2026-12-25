@@ -17,113 +17,114 @@
   ],
   "host_model_constraints": [
     "The selected connector is a native HTX filter compiled into a patched HAProxy host; the libModSecurity binding and Common source are linked into that host.",
-    "Request and response body slices are processed through HTX hooks; source availability alone is not current host runtime evidence.",
-    "A full response buffer, post-commit abort, HTTP/2, and other transport claims require their own current host evidence."
+    "A held response waits in the channel buffer. tune.bufsize must be at least 81920 for the full 64 KiB; HAProxy warns at startup otherwise.",
+    "HTTP/3 needs an overlay build with HAPROXY_HTX_QUIC=1 and the QUIC API of OpenSSL 3.5 or newer.",
+    "Results of local live tests are not canonical run evidence."
   ],
   "capabilities": {
     "connection_metadata": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "The filter passes the client and server addresses and ports to libModSecurity. No canonical run evidence is attached."
     },
     "request_headers": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "The filter maps the request line and headers of the HTX message. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "request_body_buffered": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "With request-body-mode buffered and option http-buffer-request the request reaches the backend only after Phase 2 is decided. Without them the body is forwarded while it is inspected. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "request_body_streaming": {
       "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "reason": "libModSecurity evaluates Phase 2 once after the complete body; the filter has no rule evaluation for each block."
     },
     "response_headers": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "The filter maps the status and headers of the HTX message. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "response_body_buffered": {
       "state": "implemented_not_asserted",
-      "reason": "This legacy capability key denotes response body availability for Phase-4 evaluation; the native HTX route does not own a full-response buffer. Current host evidence is still required."
+      "reason": "The key stands for the availability of the response body to Phase 4. The filter holds at most 64 KiB in the channel buffer and never collects a larger response. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "response_body_streaming": {
       "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "reason": "libModSecurity evaluates Phase 4 once after the complete body; the filter has no rule evaluation for each block."
     },
     "phase1": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "Phase 1 decides the request line and headers before the request reaches the backend. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "phase2": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "Phase 2 decides the request body, with a Content-Length and chunked. The backend receives the request only after that when request-body-mode buffered is set. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "phase3": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "Phase 3 decides the status and headers of the response before they are sent. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "phase4": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "The filter appends each response block and finishes Phase 4 exactly once at the end of the response. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "phase4_rule_evaluation": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "A Phase-4 rule on the response body is evaluated once at the end of the response. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "phase4_pre_commit_deny": {
-      "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "A response of up to 64 KiB is held until Phase 4 is decided, so the status or redirect of the rule replaces it before commitment. Streaming media types are exempt. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "late_intervention": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "After a part of the response was forwarded, safe logs the match, and strict and off cut off the response. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "late_intervention_log_only": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "In safe mode a match after commitment is logged and the complete response is delivered. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "late_intervention_abort": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "In strict and off mode a match after commitment cuts off the response: HTTP/1 closes the connection, HTTP/2 and HTTP/3 reset the stream. An HTTP/1 response without an announced length ends with a TCP reset. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "late_intervention_status_metadata": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "The event records the status requested by the rule, the original status, and the action that was carried out. No canonical run evidence is attached."
     },
     "deny": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "A deny rule answers with its status in all four phases before commitment. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "redirect": {
       "state": "implemented_not_asserted",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "reason": "A redirect rule answers with its status and the Location header in all four phases before commitment. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "drop": {
       "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "reason": "The filter has no separate drop action; such a rule is handled as a denial."
     },
     "abort_connection": {
-      "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "A match after commitment in strict or off mode cuts off the response: HTTP/1 closes the connection, HTTP/2 and HTTP/3 reset the stream. An HTTP/1 response without an announced length ends with a TCP reset. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "log_only": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "A rule that does not block leaves the request and the response unchanged. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "transaction_id": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "Each transaction has an ID of the form haproxy-htx-<process start>-<counter>. No canonical run evidence is attached."
     },
     "event_jsonl": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "Decisions are written to a bounded JSONL file with metadata only, without body contents. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "config_inline_rules": {
       "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "reason": "The filter reads rules only from the file named by rules-file."
     },
     "config_rules_file": {
       "state": "implemented_not_asserted",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "reason": "The connector loads its rules from a local file. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "config_remote_rules": {
       "state": "not_implemented",
@@ -131,19 +132,19 @@
     },
     "transport_metadata": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "The event records the protocol, the status, and whether the response was committed. No canonical run evidence is attached."
     },
     "request_body_incremental_ingest": {
-      "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "Each block of the request body goes to the engine once. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "response_body_incremental_ingest": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "Each block of the response body goes to the engine once, before it is forwarded. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "phase4_end_of_stream_evaluation": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "Phase 4 finishes exactly once at the end of the response, before a held response is released. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "content_type_scope": {
       "state": "not_implemented",
@@ -151,95 +152,95 @@
     },
     "header_limits": {
       "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "reason": "The filter has no header limits of its own; tune.bufsize and tune.http.maxhdr of HAProxy apply."
     },
     "request_body_limits": {
-      "state": "configured_not_exercised",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "SecRequestBodyLimit and SecRequestBodyLimitAction of libModSecurity decide; a body that does not fit into the HAProxy buffer gets 413 in buffered mode. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "response_body_limits": {
-      "state": "not_implemented",
-      "reason": "libModSecurity exclusively owns response inspection limits and Reject/ProcessPartial through SecResponseBodyLimit and SecResponseBodyLimitAction; the connector forwards full chunks with checked counters. Fresh native-host limit evidence remains required."
+      "state": "implemented_not_asserted",
+      "reason": "SecResponseBodyLimit and SecResponseBodyLimitAction of libModSecurity decide; the filter has no response size limit of its own. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "no_full_response_buffering": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "The connector holds at most 64 KiB until Phase 4 is decided and forwards a larger response while it is inspected. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "first_byte_before_response_end": {
       "state": "implemented_not_asserted",
-      "reason": "The native HTX source path is present; current matching host evidence is required before a runtime claim."
+      "reason": "A response larger than 64 KiB and an event stream reach the client before the backend has ended them. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http1_content_length": {
-      "state": "configured_not_exercised",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "Responses with a Content-Length arrive unchanged or with the status of the rule. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http1_chunked": {
-      "state": "configured_not_exercised",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "Chunked requests and responses arrive unchanged or with the status of the rule. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "keep_alive": {
-      "state": "configured_not_exercised",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "Several requests on one connection keep separate decisions. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "parallel_requests": {
-      "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "Allowed and blocked requests with 32 parallel clients keep separate decisions. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http2": {
-      "state": "configured_not_exercised",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "Phases 1 to 4 decide HTTP/2 requests over TLS and h2c. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http2_downstream": {
-      "state": "not_implemented",
-      "reason": "The pinned native HTX harness has no TLS/ALPN HTTP/2 frontend profile."
+      "state": "implemented_not_asserted",
+      "reason": "Phases 1 to 4 decide HTTP/2 requests of the client. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http2_upstream": {
       "state": "not_implemented",
       "reason": "No HAProxy native HTX upstream HTTP/2 profile is implemented."
     },
     "http2_tls_alpn": {
-      "state": "not_implemented",
-      "reason": "The pinned HAProxy build and harness do not configure an h2 ALPN listener."
+      "state": "implemented_not_asserted",
+      "reason": "HTTP/2 over TLS is negotiated with ALPN. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http2_cleartext_h2c": {
-      "state": "not_implemented",
-      "reason": "No HAProxy h2c native connector profile is implemented."
+      "state": "implemented_not_asserted",
+      "reason": "HTTP/2 without TLS works with prior knowledge. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http2_multiplexing": {
-      "state": "not_implemented",
-      "reason": "No HAProxy HTTP/2 stream-isolation evidence path is implemented."
+      "state": "implemented_not_asserted",
+      "reason": "Allowed, blocked, and cut-off streams on one connection keep separate decisions. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http2_stream_reset": {
-      "state": "not_implemented",
-      "reason": "The HTX filter has no proven HTTP/2 stream-reset action."
+      "state": "implemented_not_asserted",
+      "reason": "A match after commitment resets only its own stream; the other streams of the connection complete. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http3_downstream": {
-      "state": "not_implemented",
-      "reason": "The pinned HAProxy native HTX build has no configured QUIC/HTTP/3 frontend."
+      "state": "implemented_not_asserted",
+      "reason": "Phases 1 to 4 decide HTTP/3 requests in a build with HAPROXY_HTX_QUIC=1 and OpenSSL 3.5.5. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http3_upstream": {
       "state": "not_implemented",
       "reason": "No HAProxy native HTX upstream HTTP/3 profile is implemented."
     },
     "http3_quic": {
-      "state": "not_implemented",
-      "reason": "No pinned HAProxy QUIC runtime build is provisioned."
+      "state": "implemented_not_asserted",
+      "reason": "The host accepts QUIC in a build with HAPROXY_HTX_QUIC=1 and OpenSSL 3.5.5. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http3_alt_svc": {
       "state": "not_implemented",
       "reason": "No HAProxy HTTP/3 Alt-Svc profile is configured."
     },
     "http3_multiplexing": {
-      "state": "not_implemented",
-      "reason": "No HAProxy HTTP/3 stream-isolation evidence path is implemented."
+      "state": "implemented_not_asserted",
+      "reason": "36 parallel HTTP/3 streams on one connection keep separate decisions. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "http3_stream_reset": {
-      "state": "not_implemented",
-      "reason": "The HTX filter has no proven QUIC stream-reset action."
+      "state": "implemented_not_asserted",
+      "reason": "A match after commitment resets only its own HTTP/3 stream. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "protocol_transaction_isolation": {
-      "state": "not_implemented",
-      "reason": "No multiplexed protocol transaction-isolation case is implemented."
+      "state": "implemented_not_asserted",
+      "reason": "Each HTTP/2 or HTTP/3 stream has its own transaction. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "protocol_first_byte_before_response_end": {
       "state": "not_implemented",
@@ -250,16 +251,16 @@
       "reason": "No protocol-specific no-full-buffer proof is implemented."
     },
     "client_abort": {
-      "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "When the client disconnects during a request body, a held response, or a large response, the transaction ends and its descriptors are released. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "upstream_abort": {
-      "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "state": "implemented_not_asserted",
+      "reason": "When the backend ends a held response too early, the client receives 502. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "response_body_decompression": {
       "state": "not_implemented",
-      "reason": "This capability is not declared for the selected native HTX route without separate source and host evidence."
+      "reason": "The filter does not decompress responses."
     }
   },
   "evidence_stages": {

@@ -14,6 +14,7 @@
 #include <apr_time.h>
 
 #include "mod_security3.h"
+#include "msc_apache_mapper.h"
 #include "msc_utils.h"
 #include "msc_config.h"
 #include "msconnector/intervention.h"
@@ -145,7 +146,7 @@ int msc_apache_contract_record_request_metadata(msc_t *msr, request_rec *r)
     }
     return msconnector_transaction_contract_record_request_metadata(&msr->contract,
         r->method == NULL ? "GET" : r->method,
-        r->unparsed_uri == NULL || r->unparsed_uri[0] == '\0' ? "/" : r->unparsed_uri,
+        msc_apache_request_target(r),
         content_type, header_count, header_bytes) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK;
 }
@@ -1127,8 +1128,8 @@ static int hook_request_early(request_rec *r) {
 #error "Currently in v3 connection can only be processed late."
     if (msc_process_connection(msr->t, client_ip,
             client_port,
-            r->server->server_hostname,
-            (int) r->server->port) != 1)
+            msc_apache_local_address(r),
+            msc_apache_local_port(r)) != 1)
     {
         return apache_native_failed(r, "msc_process_connection");
     }
@@ -1200,8 +1201,8 @@ static int hook_request_late(request_rec *r)
 #ifdef LATE_CONNECTION_PROCESS
     if (msc_process_connection(msr->t, client_ip,
             client_port,
-            r->server->server_hostname,
-            (int) r->server->port) != 1)
+            msc_apache_local_address(r),
+            msc_apache_local_port(r)) != 1)
     {
         return apache_native_failed(r, "msc_process_connection");
     }
@@ -1435,7 +1436,7 @@ static int process_request_headers(request_rec *r, msc_t *msr) {
         }
         msr->native_event_phase = MSCONNECTOR_PHASE_REQUEST_HEADERS;
         msr->native_event_phase_active = 1;
-        if (msc_process_uri(msr->t, r->unparsed_uri, r->method,
+        if (msc_process_uri(msr->t, msc_apache_request_target(r), r->method,
                 r->protocol + offset) != 1)
         {
             msr->native_event_phase_active = 0;

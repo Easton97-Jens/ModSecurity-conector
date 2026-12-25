@@ -187,13 +187,15 @@ full-matrix coverage, or new runtime verification behavior.
 
 ## Canonical Phase-4 boundary
 
-Apache's output filter remains EOS-only for Phase-4 rule evaluation, but it is
-now a progressive response path. It appends each data bucket exactly once to
-libModSecurity, preserves pre-EOS FLUSH and Apache metadata, splits at the
-first EOS, and immediately passes the pre-EOS prefix to the next filter. It
-does not save a complete normalized brigade across callbacks. Only the
-terminal EOS fragment waits for `msc_process_response_body` and the late-action
-resolution; this is not per-chunk rule evaluation.
+Apache's output filter evaluates Phase-4 rules once, at the end of the
+response. It appends each data bucket exactly once to libModSecurity. It holds
+a response of up to 64 KiB until Phase 4 is decided. A larger response is
+released as soon as it exceeds this size; its later buckets go to the next
+filter at once, and only the data that arrives together with EOS waits for
+`msc_process_response_body`. The filter copies the held bytes, so many small
+buckets of a slow producer need no more than 64 KiB. It keeps Apache metadata
+in order. A FLUSH is dropped while a response is held, because nothing may be
+sent yet.
 
 The connector passes response buckets to libModSecurity independently of MIME
 type; the engine's own `SecResponseBodyMimeType` configuration selects
@@ -205,8 +207,8 @@ the directive, including formerly valid values. No Phase-4 mode enforces a
 connector-configurable cumulative WAF inspection limit.
 libModSecurity owns inspection limits through `SecResponseBodyLimit` and
 `SecResponseBodyLimitAction`. Checked counters, lifecycle/error handling and
-the fixed Apache bucket-count safety ceiling remain active. There is no
-additional whole-response buffer.
+the fixed Apache bucket-count safety ceiling remain active. The 64 KiB hold is
+a delivery decision and does not limit inspection.
 
 At the normal decision boundary, Apache's `r->sent_bodyct` and `eos_sent` are
 not commit proof: upstream modules can set them before this filter passes its
@@ -225,9 +227,9 @@ even when its event sink fails, rather than attempting to replace emitted
 bytes. Native response-limit Reject after commitment instead seals output and
 aborts in every mode, retaining the native status and first cause; it is never
 a Safe rule-only event. See the
-[shared transaction contract](../../common/docs/transaction-phase-contract.md#optional-late-safe-rule-events). Because P4 rule evaluation occurs at EOS, this
-progressive path does not claim a reliable pre-commit P4 HTTP deny or redirect;
-P3 is the response-header decision point before commitment.
+[shared transaction contract](../../common/docs/transaction-phase-contract.md#optional-late-safe-rule-events). A P4 deny or redirect is
+visible to the client only for a response that was not released yet; for a
+larger response use P3, which decides before the headers are sent.
 
 A normal `r->prev` internal redirect, including a pre-output ErrorDocument,
 fails closed because a transaction that processed the source URI, headers, and
@@ -248,22 +250,20 @@ either H1 or H2 as passed.
 
 ## Phase-4 result by response type
 
-A rule such as `phase:4,deny,status:403` can only change the status while no
-part of the response has been forwarded. The connectors differ in how long
-they can wait, so the same rule can have a different visible result on each
-host. Compare the same section in the [NGINX](../nginx/README.md#phase-4-result-by-response-type),
-[HAProxy](../haproxy/README.md#phase-4-result-by-response-type) and
-[lighttpd](../lighttpd/README.md#phase-4-result-by-response-type) README.
+A response of up to 64 KiB waits until Phase 4 is decided. The client then
+receives the status or the redirect of the rule, in every mode. A larger
+response is forwarded while it is inspected; a late match gets the result of
+the selected mode. All four connectors follow this rule. The table, the
+exceptions, and the error statuses are in
+[What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
 
-| Response | `safe` | `off` and `strict` |
-| --- | --- | --- |
-| The end of the response arrives together with its first data, for example a static file of any size | `403` | `403` |
-| Data was already forwarded, for example a large or chunked backend response | Complete response with its original status; the match is logged | The connection is closed and the response is incomplete |
+On Apache:
 
-A small backend response can end up in either row. It depends on whether
-`mod_proxy` passes data and end of response in one step. Do not rely on `403`
-for backend responses. Bytes that were already sent cannot be recalled in any
-mode.
+- A static file of any size still gets the status of the rule, because the
+  whole file reaches the filter before its first byte is forwarded.
+- `strict` and `off` also withhold the last bytes of a larger backend response
+  with a `Content-Length`, so the client never has the complete response.
+- Apache httpd offers HTTP/1.1 and, with `mod_http2`, HTTP/2. It has no HTTP/3.
 
 ## Phase-3 rules and `mod_headers`
 

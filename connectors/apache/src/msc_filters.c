@@ -12,6 +12,7 @@
 #endif
 
 #include "msc_filters.h"
+#include "msc_apache_mapper.h"
 #include "msc_config.h"
 #include "msc_utils.h"
 #include "http_protocol.h"
@@ -808,7 +809,7 @@ static msconnector_error_code apache_log_intervention_event(msc_t *msr, request_
         /* Keep the protocol error event within the URI serialization bound. */
         event.flags.truncated = 1;
     } else {
-        event.request.uri = r->unparsed_uri;
+        event.request.uri = msc_apache_request_target(r);
     }
     event.body.content_type = apache_intervention_content_type(r, input->phase);
     event.body.bytes_seen = apache_intervention_body_bytes_seen(msr,
@@ -991,7 +992,7 @@ msconnector_error_code apache_log_rule_match_event(msc_t *msr, request_rec *r,
     event.decision.reason = "non_disruptive_rule_match";
     event.http.transport_result = "not_observable";
     event.request.method = r->method;
-    event.request.uri = r->unparsed_uri;
+    event.request.uri = msc_apache_request_target(r);
     event.body.content_type = phase == MSCONNECTOR_PHASE_REQUEST_HEADERS ||
         phase == MSCONNECTOR_PHASE_REQUEST_BODY
         ? apache_request_content_type(r) : apache_response_content_type(r);
@@ -2009,12 +2010,12 @@ static const char *apache_response_protocol(const request_rec *r)
     if (strcmp(connection_protocol, "h2") == 0 ||
         strcmp(connection_protocol, "h2c") == 0)
     {
-        return "HTTP 2.0";
+        return "HTTP/2.0";
     }
     if (strncmp(connection_protocol, "h3", 2) == 0 &&
         (connection_protocol[2] == '\0' || connection_protocol[2] == '-'))
     {
-        return "HTTP 3.0";
+        return "HTTP/3.0";
     }
     if (strcmp(connection_protocol, AP_PROTOCOL_HTTP1) != 0)
     {
@@ -2023,9 +2024,9 @@ static const char *apache_response_protocol(const request_rec *r)
     switch (r->proto_num)
     {
         case HTTP_VERSION(1, 0):
-            return "HTTP 1.0";
+            return "HTTP/1.0";
         case HTTP_VERSION(1, 1):
-            return "HTTP 1.1";
+            return "HTTP/1.1";
         default:
             return NULL;
     }

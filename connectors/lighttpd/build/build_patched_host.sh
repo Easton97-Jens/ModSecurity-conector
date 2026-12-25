@@ -14,6 +14,7 @@ MODULE_DIR=$STAGE_ROOT/modules
 MODULE_PATH=$MODULE_DIR/mod_msconnector.so
 PROXY_MODULE_PATH=$MODULE_DIR/mod_proxy.so
 H2_MODULE_PATH=$MODULE_DIR/mod_h2.so
+OPENSSL_MODULE_PATH=$MODULE_DIR/mod_openssl.so
 CONNECTOR_BUILD_DIR=$PATCHED_ROOT/connector-build
 CORE_MANIFEST=$PATCHED_ROOT/patched-core-build-info.txt
 HOST_MANIFEST=$PATCHED_ROOT/patched-host-build-info.txt
@@ -104,6 +105,11 @@ stage_core_module() {
 }
 stage_core_module mod_proxy "$PROXY_MODULE_PATH"
 stage_core_module mod_h2 "$H2_MODULE_PATH"
+# Only a core built with LIGHTTPD_PATCHED_OPENSSL=1 has mod_openssl.
+CORE_OPENSSL=$(sed -n 's/^openssl=//p' "$CORE_MANIFEST" | sed -n '1p')
+if [ "${CORE_OPENSSL:-0}" = 1 ]; then
+    stage_core_module mod_openssl "$OPENSSL_MODULE_PATH"
+fi
 
 HOST_MANIFEST_TMP=$HOST_MANIFEST.tmp.$$
 {
@@ -117,6 +123,10 @@ HOST_MANIFEST_TMP=$HOST_MANIFEST.tmp.$$
     printf 'proxy_module_sha256=%s\n' "$(sha256_file "$PROXY_MODULE_PATH")"
     printf 'h2_module=%s\n' "$H2_MODULE_PATH"
     printf 'h2_module_sha256=%s\n' "$(sha256_file "$H2_MODULE_PATH")"
+    if [ "${CORE_OPENSSL:-0}" = 1 ]; then
+        printf 'openssl_module=%s\n' "$OPENSSL_MODULE_PATH"
+        printf 'openssl_module_sha256=%s\n' "$(sha256_file "$OPENSSL_MODULE_PATH")"
+    fi
     printf 'module_build_dir=%s\n' "$CONNECTOR_BUILD_DIR"
     printf 'modsecurity_lib_dir=%s\n' "$MODSECURITY_LIB_DIR"
     printf 'plugin_hook_abi=%s\n' "$HOOK_ABI"
