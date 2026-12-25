@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261224-response-hold |
 | Datum (UTC) | 2026-12-24 |
-| Basis-Revision | `267adf73ef8692085a8a2d495af995327a597f6b` |
+| Basis-Revision | `b346df355180e29fce87d6d5527ead001c118b70` |
 
 ## Motivation und Problemstellung
 
