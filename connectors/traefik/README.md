@@ -151,10 +151,10 @@ event path; it records a host outcome only after the actual ResponseWriter
 action succeeds. After response commitment, a P4 disruptive decision is
 accepted only as `LOG_ONLY` with the actual visible status.
 
-The service admits at most 64 active detached workers. When that bound is
+The service admits at most 128 active detached workers by default. When that bound is
 full, it closes a newly accepted socket instead of allocating another worker or
 queueing it. Omitting `--max-connections` keeps the service persistent: its
-worker count does not grow without bound, and the listen backlog remains 32.
+worker count does not grow without bound, and the listen backlog is 1024.
 `--max-connections N` is a positive, explicit one-shot boundary for controlled
 tests; after N successfully started worker connections it performs its normal
 listener/worker cleanup and exits.
@@ -177,7 +177,7 @@ The focused test starts only the local engine service and is not a Traefik
 host-runtime test. See the [canonical Traefik guide](../../docs/connectors/traefik.md)
 for lifecycle, configuration, canonical-rule selection, and outcome boundaries.
 The service uses one monotonic deadline for each complete UDS frame and closes
-an expired client. Concurrent workers are bounded to 64 by default and 256 at
+an expired client. Concurrent workers are bounded to 128 by default and 1024 at
 most. Set this with the service CLI option `--max-workers N`; it is not a
 Traefik YAML field. During shutdown, active sockets are signalled and internal
 finalization is deferred until workers exit safely.

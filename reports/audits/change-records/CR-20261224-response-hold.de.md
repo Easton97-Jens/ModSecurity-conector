@@ -31,6 +31,8 @@ Die Connectoren beantworteten einen Treffer in Phase 4 unterschiedlich. Je nach 
 | Abgebrochener Upstream | Bricht ein Upstream eine zurückgehaltene Antwort ab, erhält der Client jetzt einen Fehlerstatus statt eines abgeschnittenen `200`. |
 | Stock-Sidecar | 128 parallele Verbindungen statt 16. Die neue Option `--max-connections` nimmt 1 bis 1024 an, und der Launcher akzeptiert sie in den Profildateien. |
 | Traefik-Middleware | 128 gehaltene Requests statt 8. Die neue Option `maxHeldRequests` nimmt 1 bis 4096 an. |
+| Traefik-Engine-Dienst | 128 parallele Worker statt 64. `--max-workers` nimmt bis 1024 statt bis 256 an. |
+| Autorisierungsdienst von ext_authz und forwardAuth | 128 parallele Verbindungen statt 8. `--max-connections` nimmt bis 1024 statt bis 64 an. |
 | Envoy ext_proc | Werte von Request-Headern dürfen länger als 4096 Bytes sein; es gelten die konfigurierten Header-Grenzen. Die Request-Zeile darf 8192 Bytes haben. |
 | Status | Request-Header über der Grenze ergeben `431` statt `413`. |
 | `.gitleaksignore` | Einträge, die kein geprüfter Branch braucht, wurden entfernt. |
@@ -42,10 +44,10 @@ Eine kleinere Grenze ließe viele gewöhnliche Seiten ungeschützt. Eine größe
 
 - `common/include/msconnector/phase4_hold.h`, `common/runtime/`, `common/src/error.c`
 - `connectors/apache/src/`, `connectors/nginx/src/`, `connectors/lighttpd/`
-- `connectors/envoy/ext_proc/`, `connectors/traefik/native_middleware/`
+- `connectors/envoy/ext_proc/`, `connectors/traefik/native_middleware/`, `connectors/traefik/src/`
 - `.gitleaksignore`, `.codex/context/phase4-target-semantics.md`
 - `connectors/apache/capabilities.json`, `connectors/nginx/capabilities.json`, `connectors/lighttpd/capabilities.json`
-- `docs/`, `common/docs/`, die README-Dateien der geänderten Connectoren und ihrer Beispiele
+- `README.md` und `README.de.md` (Connector-Status), `docs/`, `common/docs/`, die README-Dateien der geänderten Connectoren und ihrer Beispiele
 - Generiert: Apache-Konfigurationsreferenz und `reports/connector-configuration-inventory.json`
 - Dieses Change-Record-Paar
 
@@ -58,6 +60,7 @@ Alle Dienste lauschten nur auf 127.0.0.1. Die Hosts waren Apache httpd 2.4.72, N
 | Vergleich der vier Wege mit je 52 Prüfungen, `safe` und `strict` | Phase 1 bis 4 liefern auf allen Wegen das gleiche Ergebnis; 120 von 120 parallelen Anfragen gelingen |
 | Antworten mit 64 KiB und mit einem Byte mehr, mit angekündigter Länge und mit Chunk-Framing | exakte Grenze auf allen Wegen |
 | NGINX mit HTTP/1.1, HTTP/2 und Server-Side-Includes | erwartete Ergebnisse |
+| 120 parallele Requests über Traefik nativ und Envoy ext_authz | 120 von 120 gelingen; vorher 8 und 90 bis 120 |
 | Builds mit `-Wall -Wextra -Werror` | Exit 0 |
 | Aktive Testgruppen des Frameworks, 17 Gruppen | gleiches Ergebnis wie auf der Basisrevision: 14 bestehen, 3 scheitern wegen der lokalen Umgebung |
 | Framework-Module für Apache, NGINX, lighttpd und die Optionsreferenz | Exit 0 |

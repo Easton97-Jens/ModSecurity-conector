@@ -31,6 +31,8 @@ The connectors answered a Phase 4 match differently. Depending on the host and o
 | Aborted upstream | An upstream that breaks off a held response now yields an error status instead of a truncated `200`. |
 | Stock sidecar | 128 parallel connections instead of 16. The new option `--max-connections` accepts 1 to 1024, and the launcher accepts it in the profile records. |
 | Traefik middleware | 128 held requests instead of 8. The new option `maxHeldRequests` accepts 1 to 4096. |
+| Traefik engine service | 128 parallel workers instead of 64. `--max-workers` accepts up to 1024 instead of 256. |
+| Authorization service of ext_authz and forwardAuth | 128 parallel connections instead of 8. `--max-connections` accepts up to 1024 instead of 64. |
 | Envoy ext_proc | Request header values may be longer than 4096 bytes; the configured header limits apply. The request line may have 8192 bytes. |
 | Status | Request headers above the limit yield `431` instead of `413`. |
 | `.gitleaksignore` | Entries that no scanned branch needs were removed. |
@@ -42,10 +44,10 @@ A smaller limit would leave many ordinary pages unprotected. A larger one costs 
 
 - `common/include/msconnector/phase4_hold.h`, `common/runtime/`, `common/src/error.c`
 - `connectors/apache/src/`, `connectors/nginx/src/`, `connectors/lighttpd/`
-- `connectors/envoy/ext_proc/`, `connectors/traefik/native_middleware/`
+- `connectors/envoy/ext_proc/`, `connectors/traefik/native_middleware/`, `connectors/traefik/src/`
 - `.gitleaksignore`, `.codex/context/phase4-target-semantics.md`
 - `connectors/apache/capabilities.json`, `connectors/nginx/capabilities.json`, `connectors/lighttpd/capabilities.json`
-- `docs/`, `common/docs/`, the README files of the changed connectors and their examples
+- `README.md` and `README.de.md` (connector status), `docs/`, `common/docs/`, the README files of the changed connectors and their examples
 - Generated: Apache configuration reference and `reports/connector-configuration-inventory.json`
 - This Change Record pair
 
@@ -58,6 +60,7 @@ All services listened on 127.0.0.1 only. The hosts were Apache httpd 2.4.72, NGI
 | Comparison of the four routes with 52 probes each, `safe` and `strict` | Phases 1 to 4 give the same result on all routes; 120 of 120 parallel requests succeed |
 | Responses of 64 KiB and 64 KiB plus one byte, with declared length and with chunk framing | exact limit on all routes |
 | NGINX with HTTP/1.1, HTTP/2, and server-side includes | expected results |
+| 120 parallel requests through Traefik native and Envoy ext_authz | 120 of 120 succeed; before, 8 and 90 to 120 |
 | Builds with `-Wall -Wextra -Werror` | exit 0 |
 | Active test groups of the Framework, 17 groups | same result as on the base revision: 14 pass, 3 fail for reasons of the local environment |
 | Framework modules for Apache, NGINX, lighttpd, and the option reference | exit 0 |

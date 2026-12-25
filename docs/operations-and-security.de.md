@@ -74,7 +74,7 @@ Connector-Konfigurationsreferenzen, nicht in diesem Betriebsüberblick.
 Der gemeinsame HTTP-Autorisierungsdienst verlangt einen expliziten Wert für
 `--listen`. Er akzeptiert nur `127.0.0.1` und `localhost` (auf Loopback
 normalisiert); jede andere Adresse lehnt er ab. Der Standardwert von
-`--max-connections` ist `8`; ein Aufrufer kann einen Wert von `1` bis `64`
+`--max-connections` ist `128`; ein Aufrufer kann einen Wert von `1` bis `1024`
 wählen. Jeder zugelassene Socket behält die bestehenden absoluten Read- und
 Response-Deadlines. Sind alle Zulassungsslots belegt, schließt der Dienst eine
 neu angenommene Verbindung sofort, statt eine unbegrenzte Queue oder

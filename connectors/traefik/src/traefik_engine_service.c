@@ -33,11 +33,12 @@
 #ifndef TRAEFIK_ENGINE_SOCKET_TIMEOUT_SECONDS
 #define TRAEFIK_ENGINE_SOCKET_TIMEOUT_SECONDS 30
 #endif
-#define TRAEFIK_ENGINE_DEFAULT_MAX_WORKERS 64U
-#define TRAEFIK_ENGINE_HARD_MAX_WORKERS 256U
+#define TRAEFIK_ENGINE_DEFAULT_MAX_WORKERS 128U
+#define TRAEFIK_ENGINE_HARD_MAX_WORKERS 1024U
 #define TRAEFIK_ENGINE_ACCEPT_POLL_MILLISECONDS 250
-#define TRAEFIK_ENGINE_LISTEN_BACKLOG 32
-#define TRAEFIK_ENGINE_MAX_ACTIVE_WORKERS 64U
+/* A full backlog makes connect() on a Unix socket fail at once instead of
+ * waiting, so it covers the largest configurable worker count. */
+#define TRAEFIK_ENGINE_LISTEN_BACKLOG 1024
 
 typedef struct traefik_engine_frame {
     uint8_t opcode;

@@ -70,8 +70,8 @@ configuration references, not in this operational overview.
 
 The shared HTTP authorization service requires an explicit `--listen` value.
 It accepts only `127.0.0.1` and `localhost` (normalized to loopback); every
-other address is rejected. The default `--max-connections` value is `8`; a
-caller can select a value from `1` through `64`. Each admitted socket keeps the
+other address is rejected. The default `--max-connections` value is `128`; a
+caller can select a value from `1` through `1024`. Each admitted socket keeps the
 existing absolute read and response deadlines. When every admission slot is in
 use, the service closes a newly accepted connection immediately instead of
 creating an unbounded queue or worker set. A later connection is admitted after

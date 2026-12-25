@@ -40,8 +40,8 @@
 #define AUTH_REQUEST_LINE_OVERHEAD 16384U
 #define AUTH_CONNECTION_TIMEOUT_DEFAULT_MS 5000UL
 #define AUTH_CONNECTION_TIMEOUT_MAX_MS 600000UL
-#define AUTH_MAX_CONNECTIONS_DEFAULT 8UL
-#define AUTH_MAX_CONNECTIONS_MAX 64UL
+#define AUTH_MAX_CONNECTIONS_DEFAULT 128UL
+#define AUTH_MAX_CONNECTIONS_MAX 1024UL
 #define AUTH_LISTENER_POLL_TIMEOUT_MS 100
 
 typedef struct authorization_cli {
@@ -1512,7 +1512,7 @@ static int create_listener(
     }
     if (setsockopt(socket_fd, SOL_SOCKET, SO_REUSEADDR, &enabled, sizeof(enabled)) != 0 ||
         bind(socket_fd, (const struct sockaddr *)local, sizeof(*local)) != 0 ||
-        listen(socket_fd, 128) != 0) {
+        listen(socket_fd, (int)AUTH_MAX_CONNECTIONS_MAX) != 0) {
         (void)snprintf(error, error_len, "listen setup failed: %s", strerror(errno));
         (void)close(socket_fd);
         return 0;

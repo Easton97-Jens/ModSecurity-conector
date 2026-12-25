@@ -180,11 +180,11 @@ erfolgreicher tatsächlicher ResponseWriter-Aktion aufgezeichnet. Nach dem
 Response-Commitment wird eine disruptive P4-Entscheidung nur als `LOG_ONLY` mit
 dem tatsächlich sichtbaren Status akzeptiert.
 
-Der Dienst lässt höchstens 64 aktive abgetrennte Worker zu. Ist diese Grenze
+Der Dienst lässt standardmäßig höchstens 128 aktive abgetrennte Worker zu. Ist diese Grenze
 erreicht, schließt er einen neu angenommenen Socket, statt einen weiteren
 Worker oder eine Queue anzulegen. Ohne `--max-connections` bleibt der Dienst
 persistent: Die Worker-Zahl wächst nicht unbeschränkt, und der Listen-Backlog
-bleibt auf 32 begrenzt. `--max-connections N` ist eine positive, explizite
+beträgt 1024. `--max-connections N` ist eine positive, explizite
 One-shot-Grenze für kontrollierte Tests; nach N erfolgreich gestarteten
 Worker-Verbindungen führt der Dienst sein normales Listener-/Worker-Cleanup
 aus und beendet sich.
@@ -219,7 +219,7 @@ Traefik-Host-Laufzeittest. Siehe den [kanonischen Traefik-Guide](../../docs/conn
 für Lebenszyklus, Konfiguration, kanonische Regelauswahl und Ergebnisgrenzen.
 Der Dienst verwendet für jeden vollständigen UDS-Frame eine einzige monotone
 Deadline und schließt einen abgelaufenen Client. Die Zahl gleichzeitiger Worker
-ist standardmäßig auf 64 und höchstens auf 256 begrenzt. Dies wird über die
+ist standardmäßig auf 128 und höchstens auf 1024 begrenzt. Dies wird über die
 Service-CLI-Option `--max-workers N` gesetzt, nicht über ein Traefik-YAML-Feld.
 Beim Herunterfahren werden aktive Sockets signalisiert; die interne
 Finalisierung wird sicher bis zum Ende der Worker aufgeschoben.
