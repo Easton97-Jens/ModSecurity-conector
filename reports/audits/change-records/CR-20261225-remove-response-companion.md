@@ -51,7 +51,7 @@ No build, test, workflow, or license needs the deleted files:
 | Command | Result |
 | --- | --- |
 | Build of Apache, NGINX, HAProxy, and lighttpd with libModSecurity 3.0.18 | passed without compiler warnings |
-| Live checks over HTTP/1.1 and HTTP/2 without TLS in `safe`, `strict`, and `off` | Apache 237, NGINX 221, HAProxy 171, lighttpd 227 checks per mode, 0 failed |
+| Live checks over HTTP/1.1 and HTTP/2 without TLS in `safe`, `strict`, and `off` | Apache 239, NGINX 221, HAProxy 171, lighttpd 227 checks per mode, 0 failed |
 | Live checks over TLS in `safe`, `strict`, and `off` | the same numbers, 0 failed |
 | Live checks over HTTP/3 in `safe`, `strict`, and `off` | NGINX 268 checks per mode and HAProxy 216 checks per mode, 0 failed |
 | Live checks with CRS v4.30.0 | 24 checks per host, 0 failed |
@@ -69,7 +69,7 @@ The change removes a listener and a protocol parser, so the attack surface becom
 
 ## Runtime evidence
 
-The host runs were local development checks with libModSecurity 3.0.18. No canonical evidence run was collected or claimed.
+The host runs were local development checks with libModSecurity 3.0.18. The checks over HTTP/1.1, HTTP/2, and TLS ran after the merge of Parent #613; HTTP/3, CRS, reload, and compression ran before it. #613 changes only Apache. No canonical evidence run was collected or claimed.
 
 ## Known limitations
 

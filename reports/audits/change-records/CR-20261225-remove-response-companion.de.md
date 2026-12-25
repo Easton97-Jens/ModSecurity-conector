@@ -51,7 +51,7 @@ Kein Build, kein Test, kein Workflow und keine Lizenz braucht die gelöschten Da
 | Befehl | Ergebnis |
 | --- | --- |
 | Build von Apache, NGINX, HAProxy und lighttpd mit libModSecurity 3.0.18 | bestanden, keine Compilerwarnungen |
-| Live-Prüfungen über HTTP/1.1 und HTTP/2 ohne TLS in `safe`, `strict` und `off` | Apache 237, NGINX 221, HAProxy 171, lighttpd 227 Prüfungen je Modus, 0 Fehler |
+| Live-Prüfungen über HTTP/1.1 und HTTP/2 ohne TLS in `safe`, `strict` und `off` | Apache 239, NGINX 221, HAProxy 171, lighttpd 227 Prüfungen je Modus, 0 Fehler |
 | Live-Prüfungen über TLS in `safe`, `strict` und `off` | dieselben Zahlen, 0 Fehler |
 | Live-Prüfungen über HTTP/3 in `safe`, `strict` und `off` | NGINX 268 Prüfungen je Modus und HAProxy 216 Prüfungen je Modus, 0 Fehler |
 | Live-Prüfungen mit CRS v4.30.0 | 24 Prüfungen je Host, 0 Fehler |
@@ -69,7 +69,7 @@ Die Änderung entfernt einen Listener und einen Protokollparser. Die Angriffsfl�
 
 ## Runtime-Evidence
 
-Die Läufe auf den Hosts waren lokale Entwicklungsprüfungen mit libModSecurity 3.0.18. Ein kanonischer Nachweislauf wurde weder erhoben noch behauptet.
+Die Läufe auf den Hosts waren lokale Entwicklungsprüfungen mit libModSecurity 3.0.18. Die Prüfungen über HTTP/1.1, HTTP/2 und TLS liefen nach dem Merge von Parent #613; HTTP/3, CRS, Reload und Kompression liefen davor. #613 ändert nur Apache. Ein kanonischer Nachweislauf wurde weder erhoben noch behauptet.
 
 ## Bekannte Einschränkungen
 
