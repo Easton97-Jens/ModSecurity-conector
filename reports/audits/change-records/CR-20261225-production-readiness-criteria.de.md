@@ -23,6 +23,7 @@ Alle vier Connectoren haben die lokalen Live-Tests bestanden, aber das Repositor
 - Das ADR deckt die Pflege der gepatchten Hosts HAProxy und lighttpd ab.
 - Das ADR erklärt keinen Connector für reif und ändert keinen Capability-Status.
 - Die README verlinkt die Kriterien in beiden Sprachen.
+- NGINX schreibt eine Phase-4-Regelentscheidung in jedem Modus, auch in `off`, in sein eigenes Phase-4-Log.
 
 ## Implementierungsentscheidung und Begründung
 
@@ -32,11 +33,14 @@ Alle vier Connectoren haben die lokalen Live-Tests bestanden, aber das Repositor
 - Die Last-Schwellen vergleichen einen Host mit und ohne Connector auf derselben Maschine, weil absolute Zahlen von der Maschine abhängen. Nur eine niedrige absolute Untergrenze mit CRS bleibt.
 - Die Bezeichnung kann entzogen werden, damit ein reifer Connector nicht unbemerkt hinter Sicherheitsreleases zurückfällt.
 - Die ADR-Nummer 006 wird verwendet, weil der ADR-Index die Nummern 001, 002, 004 und 005 für andere Entscheidungen vorschlägt.
+- Der erste R1-Matrixlauf zeigte, dass NGINX im Modus `off` keine Phase-4-Regel in `modsecurity_phase4_log` schrieb. Mit `modsecurity_use_error_log off` wurde eine solche Regel nirgends geloggt. Der Body-Filter schreibt die Entscheidung jetzt auch in `off` einmal. Die Weitergabe bleibt unverändert: Eine zurückgehaltene Response erhält den Status der Regel, und eine committete Response wird weiterhin vom nativen Fehlerpfad abgeschnitten, der auch `invalid_engine_response` aufzeichnet.
 
 ## Geänderte Dateien
 
 - `docs/decisions/ADR-006-production-readiness-criteria.md` und das deutsche Gegenstück
 - `README.md` und `README.de.md`: Link auf die Kriterien im Statusabschnitt
+- `connectors/nginx/src/ngx_http_modsecurity_body_filter.c`: Phase-4-Log-Ereignis im Modus `off`
+- `connectors/nginx/README.md` und `connectors/nginx/README.de.md`: Logging in jedem Modus
 - Dieses Change-Record-Paar
 
 ## Ausgeführte Befehle
@@ -49,14 +53,18 @@ Alle vier Connectoren haben die lokalen Live-Tests bestanden, aber das Repositor
 | `make report-governance` | Bestanden |
 | `ci/tools/new-change-record.py check` | Bestanden |
 | `git diff --check` | Bestanden |
+| Framework `test_nginx_upstream_security_contract`, `test_nginx_phase4_mode_budget` (`ON_DEMAND_TESTS=1`) | Bestanden |
+| Framework `test_nginx_late_error_results`, `test_nginx_native_intervention_chain` mit der angepassten Erwartung für `off` (`ON_DEMAND_TESTS=1`) | Bestanden |
+| Framework `check-nginx-common-adoption.py` | Bestanden |
+| Framework-Lebenszyklus-Matrix, NGINX gebaut mit `h1-h2-h3-quic`, alle Modi, Protokolle und Log-Ziele | 189 von 189 bestanden |
 
 ## Security-Auswirkung
 
-Die Änderung fügt nur Dokumentation hinzu. Sie ändert keinen Code, keine Konfiguration und keinen Test. Die Kriterien legen die Latte für die Bezeichnung produktionsreif höher: Speichersicherheit, einheitliche Härtungs-Flags, eine Frist von 14 Tagen für Sicherheitsreleases von Host, Engine und QUIC-Vorsatz und ein dokumentiertes Verhalten bei einem Fehler der Engine.
+Die NGINX-Änderung fügt im Modus `off` einen Log-Schreibvorgang pro Transaktion hinzu und ändert keine Weitergabe. Ein fehlgeschlagener Log-Schreibvorgang lässt die Anfrage wie in `safe` und `strict` fehlschlagen. Die Kriterien legen die Latte für die Bezeichnung produktionsreif höher: Speichersicherheit, einheitliche Härtungs-Flags, eine Frist von 14 Tagen für Sicherheitsreleases von Host, Engine und QUIC-Vorsatz und ein dokumentiertes Verhalten bei einem Fehler der Engine.
 
 ## Runtime-Evidence
 
-Nicht anwendbar. Die Änderung macht keine Laufzeitaussage. Jeder Connector bleibt bei `implemented_not_asserted`.
+Ein lokaler Lauf der Lebenszyklus-Matrix gegen NGINX 1.31.11 mit OpenSSL 4.1.0 bestand 189 von 189 Anfragen über HTTP/1.1, h2c, HTTP/2 und HTTP/3. Er ist kein aufgezeichneter Nachweislauf, daher bleibt jeder Connector bei `implemented_not_asserted`.
 
 ## Bekannte Einschränkungen
 
@@ -72,7 +80,8 @@ Nicht anwendbar. Die Änderung macht keine Laufzeitaussage. Jeder Connector blei
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-- Kein Build und kein Host-Test, weil sich kein Code geändert hat.
+- Kein vollständiger NGINX-Neubau über den Runtime-Komponenten-Cache; das Modul wurde aus den gecachten NGINX-Objekten neu gebaut.
+- Kein Lauf für Apache, HAProxy oder lighttpd, weil sich deren Code nicht geändert hat.
 
 ## Finaler Diff- und Review-Status
 

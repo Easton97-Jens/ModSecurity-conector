@@ -472,6 +472,11 @@ wird stattdessen in libModSecurity konfiguriert.
 | `safe` | Keines | `log_only` nach Response-Commit; der sichtbare Status bleibt unverändert. |
 | `strict` | Keines | `abort_connection` nach Response-Commit; keine erfundene zweite Response. |
 
+Jeder Modus schreibt eine Phase-4-Regelentscheidung in `modsecurity_phase4_log`,
+wenn es gesetzt ist. In `off` schneidet der native Fehlerpfad eine bereits
+committete Response weiterhin ab; das Log nennt dann die Regel vor dem Ereignis
+`invalid_engine_response`.
+
 `off` deaktiviert weder ModSecurity noch dessen konfigurierte Phase-4-Inspection.
 `SecResponseBodyAccess`, `SecResponseBodyMimeType`, `SecResponseBodyMimeTypesClear`
 und die eigenen Body-Limit-Einstellungen der Bibliothek gelten weiterhin.

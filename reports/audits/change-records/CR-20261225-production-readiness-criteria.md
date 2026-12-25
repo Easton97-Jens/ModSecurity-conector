@@ -23,6 +23,7 @@ All four connectors passed the local live tests, but the repository has no rule 
 - The ADR covers the upkeep of the patched hosts HAProxy and lighttpd.
 - The ADR marks no connector as ready and changes no capability state.
 - The README links the criteria in both languages.
+- NGINX writes a Phase 4 rule decision to its own Phase 4 log in every mode, including `off`.
 
 ## Implementation decision and rationale
 
@@ -32,11 +33,14 @@ All four connectors passed the local live tests, but the repository has no rule 
 - The load gates compare a host with and without the connector on the same machine, because absolute numbers depend on the machine. Only one low absolute floor with the CRS remains.
 - The label can be withdrawn, so that a ready connector cannot fall behind on security releases unnoticed.
 - The ADR number 006 is used because the ADR index proposes the numbers 001, 002, 004, and 005 for other decisions.
+- The first R1 matrix run showed that NGINX in mode `off` wrote no Phase 4 rule to `modsecurity_phase4_log`. With `modsecurity_use_error_log off` such a rule was logged nowhere. The body filter now writes the decision once in `off` too. The dispatch stays unchanged: a held response gets the status of the rule, and a committed response is still cut off by the native error path, which also records `invalid_engine_response`.
 
 ## Changed files
 
 - `docs/decisions/ADR-006-production-readiness-criteria.md` and its German companion
 - `README.md` and `README.de.md`: link to the criteria in the status section
+- `connectors/nginx/src/ngx_http_modsecurity_body_filter.c`: Phase 4 log event in mode `off`
+- `connectors/nginx/README.md` and `connectors/nginx/README.de.md`: logging in every mode
 - This Change Record pair
 
 ## Commands executed
@@ -49,14 +53,18 @@ All four connectors passed the local live tests, but the repository has no rule 
 | `make report-governance` | Pass |
 | `ci/tools/new-change-record.py check` | Pass |
 | `git diff --check` | Pass |
+| Framework `test_nginx_upstream_security_contract`, `test_nginx_phase4_mode_budget` (`ON_DEMAND_TESTS=1`) | Pass |
+| Framework `test_nginx_late_error_results`, `test_nginx_native_intervention_chain` with the updated off expectation (`ON_DEMAND_TESTS=1`) | Pass |
+| Framework `check-nginx-common-adoption.py` | Pass |
+| Framework lifecycle matrix, NGINX built with `h1-h2-h3-quic`, all modes, protocols, and log targets | 189 of 189 passed |
 
 ## Security impact
 
-The change adds documentation only. It changes no code, configuration, or test. The criteria raise the bar for a production label: memory safety, uniform hardening flags, a deadline of 14 days for security releases of host, engine, and QUIC front, and documented behavior when the engine fails.
+The NGINX change adds one log write per transaction in mode `off` and changes no dispatch. A failed log write fails the request as in `safe` and `strict`. The criteria raise the bar for a production label: memory safety, uniform hardening flags, a deadline of 14 days for security releases of host, engine, and QUIC front, and documented behavior when the engine fails.
 
 ## Runtime evidence
 
-Not applicable. The change makes no runtime claim. Every connector stays at `implemented_not_asserted`.
+A local lifecycle matrix run against NGINX 1.31.11 with OpenSSL 4.1.0 passed 189 of 189 requests over HTTP/1.1, h2c, HTTP/2, and HTTP/3. It is not a recorded evidence run, so every connector stays at `implemented_not_asserted`.
 
 ## Known limitations
 
@@ -72,7 +80,8 @@ Not applicable. The change makes no runtime claim. Every connector stays at `imp
 
 ## Checks not run and rationale
 
-- No build and no host test, because no code changed.
+- No full NGINX rebuild through the runtime component cache; the module was rebuilt from the cached NGINX objects.
+- No Apache, HAProxy, or lighttpd run, because their code did not change.
 
 ## Final diff and review status
 
