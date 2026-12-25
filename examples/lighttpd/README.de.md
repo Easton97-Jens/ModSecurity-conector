@@ -60,9 +60,12 @@ Aktionen mit [Konfiguration](../../docs/configuration.de.md) in Engine-Regeln fe
 
 ## P1--P4-Safe-Absicht
 
-Safe wählt Streaming-Eingaben mit `phase4_mode=safe` und Log-only-Behandlung
-von P4-Entscheidungen nach Beginn der Response-Ausgabe. `off` deaktiviert die
-zusätzliche Late-Policy und bewahrt native Interventions-/Fehlerbehandlung.
+Safe wählt Streaming-Eingaben mit `phase4_mode=safe`. Eine Antwort bis 64 KiB
+wartet auf Phase 4, eine Regel bestimmt also ihren Status. Eine längere Antwort
+hat bereits begonnen, ihr Treffer wird nur protokolliert. Siehe
+[Rückhalt der Antwort](../../docs/phase4-mode-budget.de.md#rückhalt-der-antwort).
+`off` deaktiviert die zusätzliche Late-Policy und bewahrt native
+Interventions-/Fehlerbehandlung.
 `all` verwendet die bestehende Policy `strict`. Clientbeobachtbares Verhalten
 in einem passenden Hostlauf validieren.
 
@@ -85,7 +88,9 @@ Stock- oder Patched-Bündel oben wählen.
 Der Launcher liest feste `stock-sidecar.args`-Dateien und startet die installierte
 native Komponente unter `/usr/libexec/msconnector/lighttpd-stock-sidecar`.
 Die Dateien liefern `--config`, `--listen`, `--upstream` und `--timeout-ms`.
-Beide Endpunkte müssen literale Loopback-Adressen sein. Nach Installation der
+Beide Endpunkte müssen literale Loopback-Adressen sein. Ein zusätzlicher Eintrag
+`--max-connections` setzt die Zahl gleichzeitiger Verbindungen von 1 bis 1024,
+der Standard ist 128. Nach Installation der
 Komponente und Anpassung der Regel-/Ereignispfade als Service-UID aus dem
 Repository-Root starten.
 
@@ -142,9 +147,10 @@ Patched HTTP/1.1 verlangt `response_body_mode=streaming` für
 `http_chunk_msconnector_abort_response()` exportieren.
 
 Stock akzeptiert `phase4_mode=strict` und kann die Clientverbindung schließen.
-Eine Response mit festem `Content-Length` kann vor der End-of-Stream-Entscheidung
-vollständig beim Client ankommen. Für einen Strict-Nachweis Regel, Hostaktion,
-übertragene Bytezahl und Clientabschluss korrelieren.
+Der Sidecar hält die letzten Daten bis zur Entscheidung zurück. Ein Treffer lässt
+eine Antwort mit `Content-Length` oder Chunk-Framing deshalb unvollständig. Für
+einen Strict-Nachweis Regel, Hostaktion, übertragene Bytezahl und Clientabschluss
+korrelieren.
 
 ## Framing des Stock-Sidecars <a id="framing-des-stock-sidecars"></a>
 

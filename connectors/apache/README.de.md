@@ -193,14 +193,15 @@ vollständige Matrixabdeckung oder neues Laufzeitüberprüfungsverhalten.
 
 ## Kanonische Phase-4-Grenze
 
-Der Apache-Ausgabefilter bleibt für die Phase-4-Regelauswertung EOS-only, ist
-nun aber ein progressiver Response-Pfad. Er hängt jeden Daten-Bucket genau
-einmal an libModSecurity an, erhält FLUSH und Apache-Metadaten vor EOS, trennt
-am ersten EOS und reicht das Präfix vor EOS sofort an den nächsten Filter
-weiter. Er speichert keine vollständige normalisierte Brigade über Callbacks
-hinweg. Nur das terminale EOS-Fragment wartet auf `msc_process_response_body`
-und die Late-Action-Auflösung; es handelt sich nicht um Regelauswertung pro
-Chunk.
+Apache wertet Phase-4-Regeln einmal aus, bei EOS. Der Ausgabefilter hängt jeden
+Daten-Bucket genau einmal an libModSecurity an. In `safe` und `strict` speichert
+er mit `ap_save_brigade` bis zu 64 KiB einer Antwort, bis Phase 4 entschieden
+hat. Eine Regel kann den Status dadurch noch bestimmen, siehe
+[Rückhalt der Antwort](../../docs/phase4-mode-budget.de.md#rückhalt-der-antwort). Eine längere Antwort und jede Antwort in `off`
+geht so an den nächsten Filter, wie sie eintrifft. Der Filter erhält FLUSH und
+Apache-Metadaten vor EOS und trennt am ersten EOS. Nur das terminale EOS-Fragment
+wartet auf `msc_process_response_body`; es handelt sich nicht um Regelauswertung
+pro Chunk.
 
 Der Connector übergibt Response-Buckets unabhängig vom MIME-Typ an
 libModSecurity; die eigene `SecResponseBodyMimeType`-Konfiguration der Engine
@@ -213,8 +214,8 @@ erzwingt ein konfigurierbares kumuliertes WAF-Inspection-Limit des Connectors.
 libModSecurity besitzt die Inspection-Limits
 über `SecResponseBodyLimit` und `SecResponseBodyLimitAction`. Geprüfte
 Zähler, Lifecycle-/Fehlerbehandlung und die feste Apache-Sicherheitsgrenze für
-die Bucket-Anzahl bleiben aktiv. Es gibt keinen zusätzlichen Puffer für die
-gesamte Response.
+die Bucket-Anzahl bleiben aktiv. Der Connector hält nie mehr als 64 KiB einer
+Antwort zurück.
 
 An der normalen Entscheidungsgrenze sind Apaches `r->sent_bodyct` und
 `eos_sent` kein Commit-Nachweis: Upstream-Module können sie setzen, bevor
@@ -234,10 +235,9 @@ auch bei ausgefallenem Ereignissink, statt emittierte Bytes zu ersetzen.
 Natives Response-Limit-Reject nach Commit versiegelt dagegen die Ausgabe und
 bricht in jedem Modus ab; nativer Status und erste Ursache bleiben erhalten.
 Es ist niemals ein Safe-Regelereignis. Siehe den
-[gemeinsamen Transaktionsvertrag](../../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse). Weil die P4-Regelauswertung bei EOS
-erfolgt, behauptet dieser progressive Pfad keinen verlässlichen P4-HTTP-Deny
-oder Redirect vor Commit; P3 ist der Entscheidungspunkt für Response-Header
-vor dem Commit.
+[gemeinsamen Transaktionsvertrag](../../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse).
+Nach dem Ende des Rückhalts kann eine P4-Regel weder Status noch Weiterleitung
+bestimmen.
 
 Ein normaler `r->prev`-interner Redirect, einschließlich eines ErrorDocument
 vor Output, schlägt fail-closed fehl, weil eine Transaktion, die Quell-URI,

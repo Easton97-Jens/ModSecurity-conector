@@ -20,6 +20,7 @@
 #include "msconnector/late_intervention.h"
 #include "msconnector/limits.h"
 #include "msconnector/options.h"
+#include "msconnector/phase4_hold.h"
 #include "msconnector/rule_id.h"
 #include "msconnector/body_policy.h"
 #include "msconnector/native_result.h"
@@ -2351,6 +2352,73 @@ static apr_status_t apache_phase4_handle_intervention(msc_t *msr,
     return apache_send_precommit_terminal_error(msr, f, NULL, intervention);
 }
 
+/* Returns -1 when the response declares no usable length. */
+static apr_off_t apache_declared_response_length(const request_rec *r)
+{
+    const char *length = apr_table_get(r->headers_out, "Content-Length");
+    apr_off_t content_length = -1;
+
+    if (length == NULL ||
+        apr_strtoff(&content_length, length, NULL, 10) != APR_SUCCESS)
+    {
+        return -1;
+    }
+    return content_length;
+}
+
+
+/* A client that has received every declared byte treats the response as
+ * complete, and closing the connection afterwards changes nothing. Strict
+ * therefore keeps the brigade with the last declared byte until EOS. */
+static int apache_phase4_strict_end_applies(const msc_t *msr,
+    const msc_conf_t *conf, const request_rec *r)
+{
+    const apr_off_t content_length = apache_declared_response_length(r);
+
+    return conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT &&
+        content_length > 0 &&
+        msr->response_body_bytes_seen == (uint64_t)content_length;
+}
+
+
+/* Decides whether Safe or Strict keeps an unfinished response back, so that
+ * Phase 4 can still select its status. body_bytes_seen already counts the
+ * current brigade. */
+static int apache_phase4_hold_applies(const msc_t *msr,
+    const msc_conf_t *conf, const request_rec *r)
+{
+    const char *type = apache_response_content_type(r);
+    const apr_off_t content_length = apache_declared_response_length(r);
+
+    return !apache_phase4_response_committed(msr, r) &&
+        msr->response_body_bytes_seen <= MSCONNECTOR_PHASE4_HOLD_BYTES &&
+        msconnector_phase4_hold_applies(
+            msc_config_effective_phase4_mode(&conf->common_config),
+            type, type == NULL ? 0U : strlen(type), (int64_t)content_length);
+}
+
+
+/* Moves the current brigade behind the bytes that are already held. The held
+ * copy outlives this call, so transient buckets are set aside. A FLUSH has
+ * nothing to flush while the response waits. */
+static apr_status_t apache_phase4_hold_response_brigade(msc_t *msr,
+    ap_filter_t *f, apr_bucket_brigade *bb_in)
+{
+    apr_bucket *next;
+
+    for (apr_bucket *bucket = APR_BRIGADE_FIRST(bb_in);
+        bucket != APR_BRIGADE_SENTINEL(bb_in); bucket = next)
+    {
+        next = APR_BUCKET_NEXT(bucket);
+        if (APR_BUCKET_IS_FLUSH(bucket))
+        {
+            apr_bucket_delete(bucket);
+        }
+    }
+    return ap_save_brigade(f, &msr->response_brigade, &bb_in, f->r->pool);
+}
+
+
 static apr_status_t apache_output_filter_finish_response(msc_t *msr,
     const msc_conf_t *conf, ap_filter_t *f, apr_bucket_brigade *bb_in,
     apr_bucket_brigade *terminal_brigade)
@@ -2451,10 +2519,10 @@ apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)
 
     /* Response body. The C API does not expose libModSecurity's effective
      * SecResponseBodyMimeType selection, so every response remains in the
-     * bounded Common inspection path. Forward nonterminal brigades at once.
-     * If the current brigade already contains EOS and no response has been
-     * committed, decide P4 before forwarding any of its data. No body data
-     * is retained across output-filter calls. */
+     * bounded Common inspection path. Safe and Strict keep back the start of
+     * a response, up to MSCONNECTOR_PHASE4_HOLD_BYTES, until EOS lets P4
+     * decide before any data is forwarded. Every other nonterminal brigade
+     * is forwarded at once. */
     rc = apache_output_filter_prepare_response_brigade(msr, conf, f, &bb_in,
         &eos_bucket);
     if (rc != APR_SUCCESS)
@@ -2468,11 +2536,23 @@ apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)
          * response boundary before the terminal P4 decision. */
         return APR_SUCCESS;
     }
+    if (eos_bucket == NULL && (apache_phase4_hold_applies(msr, conf, r) ||
+            apache_phase4_strict_end_applies(msr, conf, r)))
+    {
+        rc = apache_phase4_hold_response_brigade(msr, f, bb_in);
+        return rc == APR_SUCCESS ? rc : apache_phase4_fail_closed(msr, f,
+            bb_in, "could not hold response brigade");
+    }
+    if (msr->response_brigade != NULL)
+    {
+        APR_BRIGADE_PREPEND(bb_in, msr->response_brigade);
+    }
     if (eos_bucket == NULL)
     {
         return apache_phase4_release_response_brigade(msr, f, bb_in, 0);
     }
-    if (!apache_phase4_response_committed(msr, r))
+    if (!apache_phase4_response_committed(msr, r) ||
+        conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT)
     {
         return apache_output_filter_finish_response(msr, conf, f,
             bb_in, bb_in);

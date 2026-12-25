@@ -474,8 +474,12 @@ wird stattdessen in libModSecurity konfiguriert.
 | Phase-4-Modus | Connector-WAF-Body-Budget | Behandlung später Interventionen |
 | --- | --- | --- |
 | `off` (Standard) | Keines | Positive native Ergebnisse werden zurückgegeben; negative Ergebnisse verwenden wie vor PR #377 die NGINX-Fehlerfinalisierung mit `500`. |
-| `safe` | Keines | `log_only` nach Response-Commit; der sichtbare Status bleibt unverändert. |
-| `strict` | Keines | `abort_connection` nach Response-Commit; keine erfundene zweite Response. |
+| `safe` | Keines | Bis 64 KiB bestimmt die Regel den Status. Eine längere Antwort hat bereits begonnen, der Treffer ist dann `log_only` und der sichtbare Status bleibt unverändert. |
+| `strict` | Keines | Bis 64 KiB bestimmt die Regel den Status. Eine längere Antwort endet mit `abort_connection` vor ihren letzten Daten. |
+
+Der [Rückhalt](../../docs/phase4-mode-budget.de.md#rückhalt-der-antwort) kopiert die wartenden Daten, damit NGINX seine
+Proxy-Puffer inzwischen wiederverwenden kann. `modsecurity_phase4_streaming_only on`
+schaltet ihn für eine Location ab.
 
 `off` deaktiviert weder ModSecurity noch dessen konfigurierte Phase-4-Inspection.
 `SecResponseBodyAccess`, `SecResponseBodyMimeType`, `SecResponseBodyMimeTypesClear`
@@ -709,11 +713,11 @@ dynamische Module an. Ein statischer Build trägt sich stattdessen in
 NGINX verwendet einen begrenzten nativen Response-Body-Filter. Seine
 Anwesenheit beweist weder eine tatsächliche Phase-4-Regelauswertung noch einen
 veränderlichen Response-Status zum Zeitpunkt der Intervention. In Safe und
-Strict hält der Connector die Header einer lokalen Response des Haupt-Requests
-mit einem `Content-Length` von höchstens 64 KiB bis zur ersten Body-Chain
-zurück. Ist diese Chain vollständig, entscheidet Phase 4 vor jeder Ausgabe; das
-beschreibt `phase4_pre_commit_deny`. Jede andere Response hat ihre Header dann
-bereits freigegeben. `phase4_pre_commit_deny`, `response_body_buffered`,
+Strict hält der Connector die Header und bis zu 64 KiB des Bodys einer Response
+des Haupt-Requests zurück, ob lokal oder über Proxy. Endet die Response
+innerhalb dieser Grenze, entscheidet Phase 4 vor jeder Ausgabe; das beschreibt
+`phase4_pre_commit_deny`. Eine längere Response hat ihre Header dann bereits
+freigegeben. `phase4_pre_commit_deny`, `response_body_buffered`,
 `phase4`, `phase4_rule_evaluation`,
 `late_intervention`, `late_intervention_log_only`, `late_intervention_abort`
 und `late_intervention_status_metadata` bleiben `implemented_not_asserted`,

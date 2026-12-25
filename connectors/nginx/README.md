@@ -445,8 +445,12 @@ instead.
 | Phase-4 mode | Connector WAF body budget | Late intervention handling |
 | --- | --- | --- |
 | `off` (default) | None | Return positive native results; negative results use the pre-PR #377 NGINX error-finalization path with `500`. |
-| `safe` | None | `log_only` after response commitment; the visible status is unchanged. |
-| `strict` | None | `abort_connection` after response commitment; no fabricated second response. |
+| `safe` | None | Up to 64 KiB the rule selects the status. A longer response has started, so the match is `log_only` and the visible status is unchanged. |
+| `strict` | None | Up to 64 KiB the rule selects the status. A longer response ends with `abort_connection` before its last data. |
+
+The [response hold](../../docs/phase4-mode-budget.md#response-hold) copies the waiting data, so NGINX can reuse its
+proxy buffers meanwhile. `modsecurity_phase4_streaming_only on` disables it for a
+location.
 
 `off` does not disable ModSecurity or its configured Phase-4 inspection.
 `SecResponseBodyAccess`, `SecResponseBodyMimeType`, `SecResponseBodyMimeTypesClear`,
@@ -659,10 +663,10 @@ modules. A static build joins `HTTP_FILTER_MODULES` instead.
 NGINX uses a bounded native response-body filter.  Its presence does not prove
 either a real Phase-4 rule evaluation or a mutable response status at the
 moment of intervention.  In Safe and Strict mode the connector holds the
-headers of a local main-request response with a `Content-Length` of at most
-64 KiB until its first body chain.  If that chain is complete, Phase 4 decides
-before any output, which is what `phase4_pre_commit_deny` describes.  Every
-other response has released its headers by then.  `phase4_pre_commit_deny`,
+headers and up to 64 KiB of the body of a main-request response, local or
+proxied.  If the response ends within that limit, Phase 4 decides before any
+output, which is what `phase4_pre_commit_deny` describes.  A longer response
+has released its headers by then.  `phase4_pre_commit_deny`,
 `response_body_buffered`, `phase4`,
 `phase4_rule_evaluation`, `late_intervention`, `late_intervention_log_only`,
 `late_intervention_abort`, and `late_intervention_status_metadata` remain

@@ -57,8 +57,8 @@ Connector bei deaktivierter Engine-Regelauswertung aktiv.
   IDs verwenden. Event-JSONL enthält ausschließlich Metadaten.
 
 Der native Service verwendet eine monotone Deadline pro vollständigem Frame.
-Seine CLI-Option `--max-workers N` begrenzt Worker auf standardmäßig 64 und
-höchstens 256. Beim Herunterfahren signalisiert er aktive Sockets und wartet
+Seine CLI-Option `--max-workers N` begrenzt Worker auf standardmäßig 128 und
+höchstens 1024. Beim Herunterfahren signalisiert er aktive Sockets und wartet
 vor der Finalisierung auf die Worker.
 
 ## Konfigurationsreferenz

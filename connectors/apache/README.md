@@ -187,13 +187,14 @@ full-matrix coverage, or new runtime verification behavior.
 
 ## Canonical Phase-4 boundary
 
-Apache's output filter remains EOS-only for Phase-4 rule evaluation, but it is
-now a progressive response path. It appends each data bucket exactly once to
-libModSecurity, preserves pre-EOS FLUSH and Apache metadata, splits at the
-first EOS, and immediately passes the pre-EOS prefix to the next filter. It
-does not save a complete normalized brigade across callbacks. Only the
-terminal EOS fragment waits for `msc_process_response_body` and the late-action
-resolution; this is not per-chunk rule evaluation.
+Apache evaluates Phase-4 rules once, at EOS. The output filter appends each data
+bucket exactly once to libModSecurity. In `safe` and `strict` it saves up to
+64 KiB of a response with `ap_save_brigade` until Phase 4 has decided, so a rule
+can still select the status. See the
+[response hold](../../docs/phase4-mode-budget.md#response-hold). A longer response, and every response in `off`,
+passes to the next filter as it arrives. The filter preserves pre-EOS FLUSH and
+Apache metadata and splits at the first EOS. Only the terminal EOS fragment
+waits for `msc_process_response_body`; this is not per-chunk rule evaluation.
 
 The connector passes response buckets to libModSecurity independently of MIME
 type; the engine's own `SecResponseBodyMimeType` configuration selects
@@ -205,8 +206,8 @@ the directive, including formerly valid values. No Phase-4 mode enforces a
 connector-configurable cumulative WAF inspection limit.
 libModSecurity owns inspection limits through `SecResponseBodyLimit` and
 `SecResponseBodyLimitAction`. Checked counters, lifecycle/error handling and
-the fixed Apache bucket-count safety ceiling remain active. There is no
-additional whole-response buffer.
+the fixed Apache bucket-count safety ceiling remain active. The connector never
+holds more than 64 KiB of a response.
 
 At the normal decision boundary, Apache's `r->sent_bodyct` and `eos_sent` are
 not commit proof: upstream modules can set them before this filter passes its
@@ -225,9 +226,8 @@ even when its event sink fails, rather than attempting to replace emitted
 bytes. Native response-limit Reject after commitment instead seals output and
 aborts in every mode, retaining the native status and first cause; it is never
 a Safe rule-only event. See the
-[shared transaction contract](../../common/docs/transaction-phase-contract.md#optional-late-safe-rule-events). Because P4 rule evaluation occurs at EOS, this
-progressive path does not claim a reliable pre-commit P4 HTTP deny or redirect;
-P3 is the response-header decision point before commitment.
+[shared transaction contract](../../common/docs/transaction-phase-contract.md#optional-late-safe-rule-events).
+After the hold has ended, a P4 rule can no longer select a status or redirect.
 
 A normal `r->prev` internal redirect, including a pre-output ErrorDocument,
 fails closed because a transaction that processed the source URI, headers, and

@@ -56,12 +56,10 @@ Engine-Regelauswertung über `SecRuleEngine Off`.
 
 [rules/request-only.conf](rules/request-only.conf) aktiviert Request-Inspektion.
 [rules/p1-p4-safe.conf](rules/p1-p4-safe.conf) ergänzt Response-Inspektion und
-die lokale Beispielregel `9002801`. Apache hängt jeden Daten-Bucket an die
-Engine an und leitet nichtterminale Brigaden sofort weiter. Enthält die aktuelle
-Brigade vor dem Commit bereits EOS, beendet Apache P4 vor der Weitergabe ihrer
-Daten. Der Connector hält keine Response-Brigaden über Filteraufrufe hinweg
-zurück. Nach dem Response-Commit zeichnet Safe ein disruptives Ergebnis als
-`log_only` auf und setzt fort.
+die lokale Beispielregel `9002801`. Eine Antwort bis 64 KiB wartet auf Phase 4,
+die Regel bestimmt also ihren Status. Eine längere Antwort hat bereits begonnen;
+Safe zeichnet den Treffer als `log_only` auf und setzt fort. Siehe
+[Rückhalt der Antwort](../../docs/phase4-mode-budget.de.md#rückhalt-der-antwort).
 
 ## Strict-Profilgrenze <a id="strict-profilgrenze"></a>
 

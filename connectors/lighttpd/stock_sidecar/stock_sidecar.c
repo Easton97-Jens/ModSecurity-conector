@@ -10,6 +10,7 @@
 #include "msconnector/headers.h"
 #include "msconnector/late_intervention.h"
 #include "msconnector/limits.h"
+#include "msconnector/phase4_hold.h"
 #include "msconnector/transaction_contract.h"
 #include "connectors/profile_registry.h"
 
@@ -41,8 +42,9 @@
 #define SIDECAR_HEADER_BUFFER (128U * 1024U)
 #define SIDECAR_IO_CHUNK (2U * 1024U)
 #define SIDECAR_DEFAULT_TIMEOUT_MS 10000U
-#define SIDECAR_BACKLOG 64
-#define SIDECAR_MAX_PARALLEL 16U
+#define SIDECAR_BACKLOG 1024
+#define SIDECAR_DEFAULT_MAX_CONNECTIONS 128U
+#define SIDECAR_LIMIT_MAX_CONNECTIONS 1024U
 /* With every worker busy, the client furthest behind this rate yields its
  * place once it is behind by at least this much waiting time. */
 #define SIDECAR_SLOW_CLIENT_BYTES_PER_MS 16U
@@ -61,6 +63,7 @@ typedef struct sidecar_options {
     int spool_directory_fd;
     size_t spool_capacity_bytes;
     size_t spool_free_reserve_bytes;
+    size_t max_connections;
     uint64_t timeout_ms;
 } sidecar_options;
 
@@ -93,10 +96,12 @@ typedef struct sidecar_client_progress {
 typedef struct sidecar_runtime_context {
     const sidecar_options *options;
     msconnector_runtime *runtime;
-    unsigned int active;
+    size_t active;
     pthread_mutex_t lock;
     pthread_cond_t worker_finished;
-    sidecar_client_progress *clients[SIDECAR_MAX_PARALLEL];
+    /* One place for each of the max_connections workers. */
+    sidecar_client_progress **clients;
+    size_t max_connections;
     sidecar_spool_budget spool_budget;
 } sidecar_runtime_context;
 
@@ -128,6 +133,8 @@ typedef struct sidecar_headers {
     size_t host_count;
     int status_code;
     int no_body;
+    /* The block or its field count exceeds a limit; survives a release. */
+    int too_large;
 } sidecar_headers;
 
 typedef struct sidecar_client_monitor {
@@ -395,8 +402,10 @@ static int sidecar_peek_some(int fd, unsigned char *data, size_t capacity,
 
 static void sidecar_headers_release(sidecar_headers *headers) {
     if (headers != NULL) {
+        const int too_large = headers->too_large;
         free(headers->items);
         memset(headers, 0, sizeof(*headers));
+        headers->too_large = too_large;
     }
 }
 
@@ -685,6 +694,7 @@ static int sidecar_parse_header_lines(char *cursor, size_t count_limit,
         char *line_end = strstr(cursor, "\r\n");
         size_t line_size = 0U;
         if (line_end != NULL) line_size = (size_t)(line_end - cursor);
+        if (count == count_limit) out->too_large = 1;
         if (line_end == NULL || count == count_limit ||
             !sidecar_parse_header_field(cursor, line_size, is_request, out, count)) {
             sidecar_headers_release(out);
@@ -797,6 +807,8 @@ static int sidecar_read_header_block(int fd, const sidecar_deadline *deadline,
         size_t probe_matched;
 
         if (used == limit) {
+            /* A full block without its end is too large, not malformed. */
+            *out_size = used;
             free(buffer);
             return 0;
         }
@@ -1195,6 +1207,9 @@ typedef struct sidecar_exchange_payload {
     size_t spool_reservation;
     size_t body_read;
     sidecar_chunk_decoder response_decoder;
+    /* Decoded response bytes that wait for Phase 4 before the headers go out. */
+    unsigned char *held;
+    size_t held_size;
 } sidecar_exchange_payload;
 
 typedef struct sidecar_request_endpoints {
@@ -1227,8 +1242,13 @@ typedef struct sidecar_exchange_state {
     int upstream;
     int result;
     int request_is_head;
+    int response_held;
+    int response_rejected;
     int response_blocked;
     int client_response_started;
+    /* Set once the start of the body is recorded, or once a Phase 4 decision
+     * has closed the contract, which then accepts no commit state. */
+    int commit_state_final;
     int failure_status;
     int handled;
     sidecar_failure_origin failure_origin;
@@ -1692,6 +1712,92 @@ static int sidecar_receive_response_chunk(sidecar_exchange_state *state,
         &state->deadline, received);
 }
 
+static int sidecar_forward_response(sidecar_exchange_state *state);
+
+static int sidecar_send_response_chunk(sidecar_exchange_state *state,
+        const unsigned char *data, size_t size) {
+    size_t bytes_sent = 0U;
+    const int sent = state->payload.response_headers.chunked ?
+        sidecar_chunked_send(state->client, data, size, &state->deadline, &bytes_sent) :
+        sidecar_send_all_observed(state->client, data, size, &state->deadline, &bytes_sent);
+    if (!sent) {
+        if (bytes_sent > 0U) {
+            (void)msconnector_runtime_transaction_set_response_commit_state_checked(
+                state->transaction, 1, 1, &state->error);
+        }
+        state->failure_origin = SIDECAR_FAILURE_CLIENT;
+        return 0;
+    }
+    if (state->commit_state_final) return 1;
+    if (msconnector_runtime_transaction_set_response_commit_state_checked(
+            state->transaction, 1, 1, &state->error) != 1) {
+        state->failure_status = msconnector_runtime_error_http_status(
+            state->dependencies.runtime, state->error.code);
+        return 0;
+    }
+    state->commit_state_final = 1;
+    return 1;
+}
+
+static int sidecar_hold_response_bytes(sidecar_exchange_state *state,
+        const unsigned char *data, size_t size) {
+    if (state->payload.held == NULL) {
+        state->payload.held = malloc(MSCONNECTOR_PHASE4_HOLD_BYTES);
+        if (state->payload.held == NULL) return 0;
+    }
+    memcpy(state->payload.held + state->payload.held_size, data, size);
+    state->payload.held_size += size;
+    return 1;
+}
+
+/* Sends what waited for Phase 4: the headers if they are still held, then the
+ * held bytes. */
+static int sidecar_release_held_response(sidecar_exchange_state *state) {
+    size_t offset = 0U;
+    if (state->response_held && !sidecar_forward_response(state)) return 0;
+    state->response_held = 0;
+    while (offset < state->payload.held_size) {
+        size_t size = state->payload.held_size - offset;
+        if (size > SIDECAR_IO_CHUNK) size = SIDECAR_IO_CHUNK;
+        if (!sidecar_send_response_chunk(state, state->payload.held + offset, size)) return 0;
+        offset += size;
+    }
+    state->payload.held_size = 0U;
+    return 1;
+}
+
+static int sidecar_deliver_response_chunk(sidecar_exchange_state *state,
+        const unsigned char *data, size_t size) {
+    if (state->response_held) {
+        if (size <= MSCONNECTOR_PHASE4_HOLD_BYTES - state->payload.held_size) {
+            return sidecar_hold_response_bytes(state, data, size);
+        }
+        if (!sidecar_release_held_response(state)) return 0;
+    }
+    /* The end of a Content-Length body completes the message, so it waits for
+     * Phase 4 as the last chunk of a chunked body does. */
+    if (state->payload.response_headers.has_content_length &&
+        size == state->payload.response_headers.content_length - state->payload.body_read) {
+        return sidecar_hold_response_bytes(state, data, size);
+    }
+    return sidecar_send_response_chunk(state, data, size);
+}
+
+static void sidecar_begin_response_hold(sidecar_exchange_state *state) {
+    const sidecar_headers *headers = &state->payload.response_headers;
+    const msconnector_header *type = msconnector_headers_find_first(
+        headers->items, headers->count, "Content-Type");
+    int64_t length = -1;
+    if (headers->no_body) length = 0;
+    else if (headers->has_content_length) {
+        length = headers->content_length > MSCONNECTOR_PHASE4_HOLD_BYTES ?
+            (int64_t)MSCONNECTOR_PHASE4_HOLD_BYTES + 1 : (int64_t)headers->content_length;
+    }
+    state->response_held = msconnector_phase4_hold_applies(
+        msconnector_runtime_phase4_mode(state->dependencies.runtime),
+        type == NULL ? NULL : type->value, type == NULL ? 0U : type->value_size, length);
+}
+
 static int sidecar_read_response_body(sidecar_exchange_state *state) {
     unsigned char chunk[SIDECAR_IO_CHUNK];
     const int close_delimited = !state->payload.response_headers.has_content_length;
@@ -1718,28 +1824,11 @@ static int sidecar_read_response_body(sidecar_exchange_state *state) {
             state->failure_origin = SIDECAR_FAILURE_CONNECTOR;
             return 0;
         }
-        {
-            size_t bytes_sent = 0U;
-            int sent = state->payload.response_headers.chunked ?
-                sidecar_chunked_send(state->client, chunk, received,
-                                     &state->deadline, &bytes_sent) :
-                sidecar_send_all_observed(state->client, chunk, received,
-                                          &state->deadline, &bytes_sent);
-            if (!sent) {
-                if (bytes_sent > 0U) {
-                    (void)msconnector_runtime_transaction_set_response_commit_state_checked(
-                        state->transaction, 1, 1, &state->error);
-                }
-                state->failure_origin = SIDECAR_FAILURE_CLIENT;
-                return 0;
-            }
+        if (msconnector_runtime_transaction_response_body_rejected(state->transaction)) {
+            state->response_rejected = 1;
+            return 1;
         }
-        if (msconnector_runtime_transaction_set_response_commit_state_checked(
-                state->transaction, 1, 1, &state->error) != 1) {
-            state->failure_status = msconnector_runtime_error_http_status(
-                state->dependencies.runtime, state->error.code);
-            return 0;
-        }
+        if (!sidecar_deliver_response_chunk(state, chunk, received)) return 0;
         state->payload.body_read += received;
     }
     return 1;
@@ -2034,7 +2123,10 @@ static int sidecar_exchange_request(sidecar_exchange_state *state) {
         !sidecar_parse_headers(state->payload.request_block, state->payload.request_size, state->header_limit,
                                 state->count_limit, 1, 0, &state->payload.request_headers) ||
         state->payload.request_headers.upgrade) {
-        (void)sidecar_write_error(state->client, 400, &state->deadline);
+        (void)sidecar_write_error(state->client,
+            state->payload.request_headers.too_large ||
+                state->payload.request_size >= state->header_limit ? 431 : 400,
+            &state->deadline);
         state->handled = 1;
         return 0;
     }
@@ -2140,7 +2232,8 @@ static int sidecar_exchange_response(sidecar_exchange_state *state) {
         sidecar_finish_decision(state);
         return 0;
     }
-    if (!sidecar_forward_response(state)) return 0;
+    sidecar_begin_response_hold(state);
+    if (!state->response_held && !sidecar_forward_response(state)) return 0;
     state->payload.body_read = 0U;
     if (!state->payload.response_headers.no_body && !sidecar_read_response_body(state)) return 0;
     if (msconnector_runtime_transaction_finish_response_body(state->transaction,
@@ -2151,30 +2244,31 @@ static int sidecar_exchange_response(sidecar_exchange_state *state) {
         msconnector_late_intervention_action action;
 
         state->decision.late_intervention = state->client_response_started != 0;
-        if (phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF) {
-            /* C07: OFF does not apply this late engine decision. Preserve the
-             * requested action, but record the unchanged host response. */
-            return msconnector_runtime_transaction_record_host_action(
-                state->transaction, &state->decision,
-                MSCONNECTOR_DECISION_ACTION_LOG_ONLY,
-                state->payload.response_headers.status_code, "log_only", 0,
-                &state->error) == 1;
+        /* A native body-limit Reject is not a late rule decision, so no mode
+         * downgrades it to a log entry. */
+        if (state->response_rejected && state->client_response_started) {
+            return sidecar_finish_strict_response(state);
         }
-        action = sidecar_phase4_action(state->client_response_started, phase4_mode);
+        /* C07: OFF does not apply this late engine decision. Preserve the
+         * requested action, but record the unchanged host response. */
+        action = phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF ?
+            MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY :
+            sidecar_phase4_action(state->client_response_started, phase4_mode);
         if (action == MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION) {
             return sidecar_finish_strict_response(state);
         }
-        if (action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY) {
-            if (msconnector_runtime_transaction_record_host_action(
-                    state->transaction, &state->decision,
-                    MSCONNECTOR_DECISION_ACTION_LOG_ONLY,
-                    state->payload.response_headers.status_code, "log_only", 0,
-                    &state->error) != 1) return 0;
-        } else {
-            sidecar_record_action(state->transaction, &state->decision, &state->error);
+        if (action != MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY) {
+            sidecar_finish_decision(state);
+            return 0;
         }
+        if (msconnector_runtime_transaction_record_host_action(
+                state->transaction, &state->decision,
+                MSCONNECTOR_DECISION_ACTION_LOG_ONLY,
+                state->payload.response_headers.status_code, "log_only", 0,
+                &state->error) != 1) return 0;
+        state->commit_state_final = 1;
     }
-    return 1;
+    return sidecar_release_held_response(state);
 }
 
 static void sidecar_exchange_error(sidecar_exchange_state *state) {
@@ -2251,6 +2345,7 @@ static int sidecar_exchange(int client, const sidecar_options *options,
     sidecar_headers_release(&state.payload.request_headers);
     sidecar_headers_release(&state.payload.response_headers);
     sidecar_release_request_spool(&state);
+    free(state.payload.held);
     free(state.payload.response_block);
     free(state.payload.request_block);
     if (!sidecar_shutdown_owned_socket(client, &state.client_stop)) state.result = 0;
@@ -2260,7 +2355,7 @@ static int sidecar_exchange(int client, const sidecar_options *options,
 /* The caller holds the context lock and has already counted this worker. */
 static void sidecar_register_client(sidecar_runtime_context *context,
                                     sidecar_client_progress *progress) {
-    for (size_t index = 0U; index < SIDECAR_MAX_PARALLEL; ++index) {
+    for (size_t index = 0U; index < context->max_connections; ++index) {
         if (context->clients[index] == NULL) {
             context->clients[index] = progress;
             return;
@@ -2271,7 +2366,7 @@ static void sidecar_register_client(sidecar_runtime_context *context,
 static void sidecar_unregister_client(sidecar_runtime_context *context,
                                       const sidecar_client_progress *progress) {
     (void)pthread_mutex_lock(&context->lock);
-    for (size_t index = 0U; index < SIDECAR_MAX_PARALLEL; ++index) {
+    for (size_t index = 0U; index < context->max_connections; ++index) {
         if (context->clients[index] == progress) context->clients[index] = NULL;
     }
     (void)pthread_mutex_unlock(&context->lock);
@@ -2300,29 +2395,35 @@ static void *sidecar_worker_main(void *argument) {
     return NULL;
 }
 
+/* Reads the option at argv[i] with a decimal value above zero in argv[i + 1].
+ * Returns 0 for an unknown option or a value outside its range. */
+static int sidecar_parse_number(char **argv, size_t i, sidecar_options *options) {
+    size_t number;
+
+    if (!sidecar_decimal(argv[i + 1U], &number) || number == 0U) return 0;
+    if (strcmp(argv[i], "--spool-capacity-bytes") == 0) options->spool_capacity_bytes = number;
+    else if (strcmp(argv[i], "--spool-free-reserve-bytes") == 0) options->spool_free_reserve_bytes = number;
+    else if (strcmp(argv[i], "--timeout-ms") == 0) options->timeout_ms = number;
+    else if (strcmp(argv[i], "--max-connections") == 0 &&
+        number <= SIDECAR_LIMIT_MAX_CONNECTIONS) options->max_connections = number;
+    else return 0;
+    return 1;
+}
+
 static int sidecar_parse_args(int argc, char **argv, sidecar_options *options) {
     memset(options, 0, sizeof(*options));
     options->timeout_ms = SIDECAR_DEFAULT_TIMEOUT_MS;
     options->spool_directory_fd = -1;
     options->spool_capacity_bytes = SIDECAR_DEFAULT_SPOOL_CAPACITY;
     options->spool_free_reserve_bytes = SIDECAR_DEFAULT_SPOOL_FREE_RESERVE;
+    options->max_connections = SIDECAR_DEFAULT_MAX_CONNECTIONS;
     for (size_t i = 1U; i < (size_t)argc; i += 2U) {
         if (i + 1U >= (size_t)argc) return 0;
         if (strcmp(argv[i], "--config") == 0) options->config = argv[i + 1U];
         else if (strcmp(argv[i], "--listen") == 0) options->listen = argv[i + 1U];
         else if (strcmp(argv[i], "--upstream") == 0) options->upstream = argv[i + 1U];
         else if (strcmp(argv[i], "--spool-directory") == 0) options->spool_directory = argv[i + 1U];
-        else if (strcmp(argv[i], "--spool-capacity-bytes") == 0) {
-            if (!sidecar_decimal(argv[i + 1U], &options->spool_capacity_bytes) ||
-                options->spool_capacity_bytes == 0U) return 0;
-        } else if (strcmp(argv[i], "--spool-free-reserve-bytes") == 0) {
-            if (!sidecar_decimal(argv[i + 1U], &options->spool_free_reserve_bytes) ||
-                options->spool_free_reserve_bytes == 0U) return 0;
-        } else if (strcmp(argv[i], "--timeout-ms") == 0) {
-            size_t value;
-            if (!sidecar_decimal(argv[i + 1U], &value) || value == 0U) return 0;
-            options->timeout_ms = value;
-        } else return 0;
+        else if (!sidecar_parse_number(argv, i, options)) return 0;
     }
     return options->config != NULL && options->listen != NULL && options->upstream != NULL;
 }
@@ -2352,7 +2453,7 @@ static sidecar_client_progress *sidecar_slowest_client(const sidecar_runtime_con
     sidecar_client_progress *slowest = NULL;
     uint64_t largest = SIDECAR_SLOW_CLIENT_WAIT_MS * SIDECAR_SLOW_CLIENT_BYTES_PER_MS;
     uint64_t now = sidecar_now_ms();
-    for (size_t index = 0U; index < SIDECAR_MAX_PARALLEL; ++index) {
+    for (size_t index = 0U; index < context->max_connections; ++index) {
         sidecar_client_progress *progress = context->clients[index];
         uint64_t backlog;
         if (progress == NULL || progress->yielded || progress->waiting_since_ms == 0U) continue;
@@ -2369,7 +2470,7 @@ static sidecar_client_progress *sidecar_slowest_client(const sidecar_runtime_con
 /* Counts one more worker. At capacity a slow client is disconnected first; its
  * worker then ends as after any client disconnect. The caller holds the lock. */
 static int sidecar_claim_worker_place(sidecar_runtime_context *context) {
-    if (context->active >= SIDECAR_MAX_PARALLEL) {
+    if (context->active >= context->max_connections) {
         /* Without a clock value this limit has passed, so the wait ends at once. */
         struct timespec limit = {0};
         sidecar_client_progress *slowest = sidecar_slowest_client(context);
@@ -2385,10 +2486,10 @@ static int sidecar_claim_worker_place(sidecar_runtime_context *context) {
             limit.tv_nsec -= 1000000000L;
             ++limit.tv_sec;
         }
-        while (context->active >= SIDECAR_MAX_PARALLEL && wait_result == 0) {
+        while (context->active >= context->max_connections && wait_result == 0) {
             wait_result = pthread_cond_timedwait(&context->worker_finished, &context->lock, &limit);
         }
-        if (context->active >= SIDECAR_MAX_PARALLEL) return 0;
+        if (context->active >= context->max_connections) return 0;
     }
     ++context->active;
     return 1;
@@ -2437,7 +2538,7 @@ static int sidecar_worker_condition_init(pthread_cond_t *condition) {
 
 static void sidecar_wait_for_workers(sidecar_runtime_context *context) {
     for (;;) {
-        unsigned int active;
+        size_t active;
         struct timespec pause = { 0, 1000000L };
         (void)pthread_mutex_lock(&context->lock);
         active = context->active;
@@ -2473,7 +2574,11 @@ int msconnector_stock_sidecar_main(int argc, char **argv) {
         return 78;
     }
     memset(&context, 0, sizeof(context));
-    if (!sidecar_worker_condition_init(&context.worker_finished)) {
+    context.max_connections = options.max_connections;
+    context.clients = calloc(context.max_connections, sizeof(*context.clients));
+    if (context.clients == NULL ||
+        !sidecar_worker_condition_init(&context.worker_finished)) {
+        free(context.clients);
         close(options.spool_directory_fd);
         msconnector_runtime_destroy(&runtime);
         return 71;
@@ -2481,6 +2586,7 @@ int msconnector_stock_sidecar_main(int argc, char **argv) {
     listener = sidecar_listener(options.listen);
     if (listener < 0) {
         (void)pthread_cond_destroy(&context.worker_finished);
+        free(context.clients);
         close(options.spool_directory_fd);
         msconnector_runtime_destroy(&runtime);
         return 69;
@@ -2509,6 +2615,7 @@ int msconnector_stock_sidecar_main(int argc, char **argv) {
     (void)pthread_mutex_destroy(&context.spool_budget.lock);
     (void)pthread_mutex_destroy(&context.lock);
     (void)pthread_cond_destroy(&context.worker_finished);
+    free(context.clients);
     msconnector_error_init(&error);
     msconnector_runtime_destroy(&runtime);
     return accept_status;

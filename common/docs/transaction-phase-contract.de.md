@@ -340,7 +340,7 @@ umgehen.
 
 | Lösung | P1/P2-Pfad | P3/P4-Pfad | Aktuelle Grenze |
 | --- | --- | --- | --- |
-| Apache | natives Modul | native Filter | Direkter Vertrag; jeder begrenzte Response-Daten-Bucket vor EOS wird genau einmal angehängt und sofort an den nächsten Filter weitergereicht. Das terminale EOS-Fragment schließt P4 genau einmal ab; ein späteres Ergebnis folgt der gemeinsamen Post-Commit-Policy. |
+| Apache | natives Modul | native Filter | Direkter Vertrag; jeder begrenzte Response-Daten-Bucket wird genau einmal angehängt. Safe und Strict halten bis zu 64 KiB zurück, bis P4 entschieden hat; darüber hinaus und in Off gehen Buckets sofort an den nächsten Filter. Das terminale EOS-Fragment schließt P4 genau einmal ab; ein späteres Ergebnis folgt der gemeinsamen Post-Commit-Policy. |
 | NGINX | native Access-/Body-Callbacks | native Header-/Body-Filter | Direkter Vertrag; dateibasierte Request-Bodies tragen ihren tatsächlichen File-Offset zu P2s begrenztem Zähler bei. File-only-P4-Buffer werden in genau einen wiederverwendeten 32-KiB-Scratch-Bereich gelesen und genau einmal angehängt; fehlerhafte oder kurze Dateilesungen schlagen vor dem Forwarding fail-closed fehl. |
 | HAProxy HTX | HTX-Filter | HTX-Filter | Direktes Profil <code>haproxy-htx</code> / <code>htx-filter</code>. |
 | HAProxy SPOE/SPOP | SPOP-Notifications | verpflichtende native-HTX-Response-Begleitkomponente | Das Common-Profil <code>haproxy-spoe-spop</code> / <code>spoe-spop-agent</code> routet P1/P2 direkt und P3/P4 über die Begleitkomponente. Rohe SPOP-Notifications, auch optionale Response-Header, sind keine Response-DATA/EOS-Grenze; native-HTX wird nur über ein explizites Fail-Closed-Gate für Private-UDS, Peer-Identity und Body-Limit ausgewählt und besitzt Current-Source-lokale Harness-Evidenz. |
@@ -348,7 +348,7 @@ umgehen.
 | Envoy ext_proc | ext_proc-CGo-Common-Bridge | ext_proc-CGo-Common-Bridge | Direktes Streamingprofil <code>envoy-ext-proc</code> / <code>ext_proc</code>. |
 | Traefik forwardAuth | Authorization-Service | verpflichtender MRC1-Response-Companion | Dasselbe Modell aus lebender Transaktion, begrenzter Kapazität sowie TTL-begrenztem opaque-Handle-P3/P4 wie ext_authz; die Response-Observer-Middleware liefert P3/P4. |
 | Traefik Native UDS | native Middleware | native Middleware | Direktes Profil <code>traefik-native-uds</code> / <code>native-traefik-middleware</code>. |
-| lighttpd Stock | traffic-owning Common-Runtime-Sidecar | dasselbe Sidecar | Kanonisches Profil `lighttpd-stock` / `stock-lighttpd-sidecar`: Ein privates Loopback-HTTP/1.1-Sidecar besitzt den vollständigen Austausch, leitet jeden begrenzten P4-Chunk nach dem Append sofort weiter und schließt P4 einmal bei EOS ab. Die native Route `stock-lighttpd` ist eine ausdrücklich nichtkanonische P1/P3-Kompatibilitätsübersetzung und niemals ein Fallback. |
+| lighttpd Stock | traffic-owning Common-Runtime-Sidecar | dasselbe Sidecar | Kanonisches Profil `lighttpd-stock` / `stock-lighttpd-sidecar`: Ein privates Loopback-HTTP/1.1-Sidecar besitzt den vollständigen Austausch, leitet jeden begrenzten P4-Chunk nach dem Append weiter, sobald der [Rückhalt](../../docs/phase4-mode-budget.de.md#rückhalt-der-antwort) beendet ist, und schließt P4 einmal bei EOS ab. Die native Route `stock-lighttpd` ist eine ausdrücklich nichtkanonische P1/P3-Kompatibilitätsübersetzung und niemals ein Fallback. |
 | lighttpd Patched | gepatchter Request-Range-Hook | gepatchter Response-Entity-Hook | Direktes Profil <code>lighttpd-patched</code> / <code>patched-native-lighttpd</code>. |
 
 <code>ext_authz</code> und <code>forwardAuth</code> sind jeweils eine logische
@@ -417,8 +417,8 @@ Source-Evidence zu einer Production-Behauptung.
 
 | Logische Lösung | P4-Status | Aktuelle Evidenz und Grenze |
 | --- | --- | --- |
-| Apache | implemented | Progressives Pre-EOS-Filter-Forwarding und ein EOS-Finish sind quellenverkabelt und vom fokussierten Wiring-Test erfasst; ein aktueller nativer Apache-Hostlauf wird nicht behauptet. |
-| NGINX | implemented | Sein nativer Filter hängt NGINXs speichermaßgeblichen aktuellen Bereich oder begrenzte file-only Scratch-Chunks an, leitet die Chain ohne connector-eigenen vollständigen Response-Buffer weiter und beendet P4 am tatsächlichen EOS. Eine fehlerhafte oder kurze Dateilesung schlägt vor dem Forwarding fail-closed fehl; frische Native-Host-Runtime-Evidence steht aus. |
+| Apache | implemented | Der begrenzte Rückhalt, das progressive Forwarding danach und ein EOS-Finish sind quellenverkabelt und vom fokussierten Wiring-Test erfasst; ein aktueller nativer Apache-Hostlauf wird nicht behauptet. |
+| NGINX | implemented | Sein nativer Filter hängt NGINXs speichermaßgeblichen aktuellen Bereich oder begrenzte file-only Scratch-Chunks an, hält in Safe und Strict höchstens 64 KiB zurück, bevor er die Chain weiterleitet, und beendet P4 am tatsächlichen EOS. Eine fehlerhafte oder kurze Dateilesung schlägt vor dem Forwarding fail-closed fehl; frische Native-Host-Runtime-Evidence steht aus. |
 | HAProxy HTX | implemented | Das native HTX-Profil mappt aktuelle Body-Blöcke und HTTP-End-of-Message auf den gemeinsamen Vertrag; Strict-Post-Commit-Wire-Verhalten bleibt getrennte Host-Evidence. |
 | HAProxy SPOE/SPOP | implemented | Die logische Lösung verlangt die verpflichtende private HTX-P3/P4-Begleitkomponente. Reines SPOP ist für Response-DATA/EOS unsupported und niemals ein P4-Fallback. |
 | Envoy ext_authz | implemented | Die logische Lösung verlangt ihren Single-Claim-Response-Observer. Reines ext_authz ist für Upstream-Response-Phasen unsupported und wird niemals als not_applicable markiert. Seine Runtime lehnt Strict-Zulassung ab, bis eine Post-Commit-Hostaktion bewiesen ist. |

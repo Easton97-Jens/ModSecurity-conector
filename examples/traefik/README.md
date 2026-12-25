@@ -56,7 +56,7 @@ active with engine rule evaluation disabled.
   Event JSONL contains metadata only.
 
 The native service applies one monotonic deadline per complete frame. Its
-`--max-workers N` CLI option bounds workers to 64 by default and 256 maximum.
+`--max-workers N` CLI option bounds workers to 128 by default and 1024 maximum.
 Shutdown signals active sockets and waits for workers before finalization.
 
 ## Configuration reference

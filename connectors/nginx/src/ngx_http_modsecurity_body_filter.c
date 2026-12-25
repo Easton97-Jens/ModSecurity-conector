@@ -963,33 +963,252 @@ ngx_http_modsecurity_process_response_body_chain(ngx_http_request_t *r,
     return ngx_http_next_body_filter(r, in);
 }
 
-/* The precommit opportunity is confined to the already available first chain.
- * Positive Content-Length bounds native file reads as well as memory spans. */
+/* A chain ends the hold when it completes the response, when its bytes no
+ * longer fit, or when a buffer is malformed and has to be rejected. */
 static int
-ngx_http_modsecurity_complete_first_response_chain(const ngx_http_request_t *r,
+ngx_http_modsecurity_response_hold_ends(const ngx_http_modsecurity_ctx_t *ctx,
     const ngx_chain_t *in)
 {
-    off_t total = 0;
-    int terminal = 0;
+    size_t total = ctx->held_response_body == NULL ? 0U
+        : (size_t)ngx_buf_size(ctx->held_response_body->buf);
 
     for (const ngx_chain_t *chain = in; chain != NULL; chain = chain->next) {
         off_t length;
+
         if (chain->buf == NULL) {
-            return 0;
+            return 1;
         }
         length = ngx_buf_size(chain->buf);
-        if (length < 0 ||
-            (chain->buf->last_in_chain && !chain->buf->last_buf) ||
-            (terminal && (length > 0 || chain->buf->last_buf)) ||
-            length > r->headers_out.content_length_n - total) {
-            return 0;
+        if (chain->buf->last_buf || length < 0 ||
+            length > (off_t)(MSCONNECTOR_PHASE4_HOLD_BYTES - total) ||
+            (length > 0 && !ngx_buf_in_memory(chain->buf) &&
+             (chain->buf->file == NULL || chain->buf->file_pos < 0))) {
+            return 1;
         }
-        total += length;
-        if (chain->buf->last_buf) {
-            terminal = 1;
+        total += (size_t)length;
+    }
+    return 0;
+}
+
+static ngx_int_t
+ngx_http_modsecurity_hold_response_buffer(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_buf_t *source)
+{
+    size_t length = (size_t)ngx_buf_size(source);
+    ngx_buf_t *held;
+
+    if (length == 0U) {
+        return NGX_OK;
+    }
+    if (ctx->held_response_body == NULL) {
+        ctx->held_response_body = ngx_alloc_chain_link(r->pool);
+        if (ctx->held_response_body == NULL) {
+            return NGX_ERROR;
+        }
+        ctx->held_response_body->next = NULL;
+        ctx->held_response_body->buf = ngx_create_temp_buf(r->pool,
+            MSCONNECTOR_PHASE4_HOLD_BYTES);
+        if (ctx->held_response_body->buf == NULL) {
+            ctx->held_response_body = NULL;
+            return NGX_ERROR;
         }
     }
-    return terminal && total == r->headers_out.content_length_n;
+    held = ctx->held_response_body->buf;
+    if (ngx_buf_in_memory(source)) {
+        held->last = ngx_cpymem(held->last, source->pos, length);
+        source->pos = source->last;
+        if (source->in_file) {
+            source->file_pos = source->file_last;
+        }
+        return NGX_OK;
+    }
+    if (ngx_read_file(source->file, held->last, length, source->file_pos) !=
+        (ssize_t)length) {
+        return NGX_ERROR;
+    }
+    held->last += length;
+    source->file_pos = source->file_last;
+    return NGX_OK;
+}
+
+/* NGINX closes the upstream connection before it flushes a response that the
+ * upstream left incomplete. Nothing has been sent yet, so the client gets the
+ * ordinary gateway error instead of a closed connection. */
+static ngx_int_t
+ngx_http_modsecurity_fail_held_upstream_response(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    (void)msconnector_transaction_contract_fail(&ctx->contract,
+        MSCONNECTOR_TRANSACTION_ERROR_UPSTREAM_DISCONNECT, 0U);
+    ctx->response_headers_pending = 0;
+    ctx->held_response_body = NULL;
+    ctx->phase4_processed = 1;
+    ctx->intervention_triggered = 1;
+    (void)ngx_http_modsecurity_phase4_log_failure(r, ctx->lifetime.conf, ctx);
+    return ngx_http_modsecurity_phase4_send_terminal_error(r, ctx,
+        NGX_HTTP_BAD_GATEWAY);
+}
+
+/* NGX_OK means that the whole chain is held and nothing may be forwarded.
+ * NGX_DECLINED ends the hold: *in then starts with the held bytes. The
+ * producer gets its own buffers back at once, so it never waits for them. */
+static ngx_int_t
+ngx_http_modsecurity_hold_response_chain(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_chain_t **in)
+{
+    if (ngx_http_modsecurity_response_hold_ends(ctx, *in)) {
+        if (ctx->held_response_body != NULL) {
+            ctx->held_response_body->next = *in;
+            *in = ctx->held_response_body;
+            ctx->held_response_body = NULL;
+        }
+        return NGX_DECLINED;
+    }
+    if (*in != NULL && (*in)->next == NULL && (*in)->buf->flush &&
+        ngx_buf_size((*in)->buf) == 0 && r->upstream != NULL &&
+        r->upstream->peer.connection == NULL) {
+        return ngx_http_modsecurity_fail_held_upstream_response(r, ctx);
+    }
+    for (ngx_chain_t *chain = *in; chain != NULL; chain = chain->next) {
+        if (ngx_http_modsecurity_hold_response_buffer(r, ctx, chain->buf) !=
+            NGX_OK) {
+            return ngx_http_modsecurity_phase4_fail_control(r,
+                ctx->lifetime.conf, ctx,
+                MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);
+        }
+    }
+    return NGX_OK;
+}
+
+/* Takes the last byte away from the producer's buffer. */
+static ngx_int_t
+ngx_http_modsecurity_take_last_response_byte(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_buf_t *source)
+{
+    ngx_chain_t *held = ngx_alloc_chain_link(r->pool);
+
+    if (held == NULL) {
+        return NGX_ERROR;
+    }
+    held->next = NULL;
+    held->buf = ngx_create_temp_buf(r->pool, 1U);
+    if (held->buf == NULL) {
+        return NGX_ERROR;
+    }
+    if (ngx_buf_in_memory(source)) {
+        *held->buf->last = source->last[-1];
+        source->last--;
+        if (source->in_file) {
+            source->file_last--;
+        }
+    } else {
+        if (source->file == NULL ||
+            ngx_read_file(source->file, held->buf->last, 1U,
+                source->file_last - 1) != 1) {
+            return NGX_ERROR;
+        }
+        source->file_last--;
+    }
+    held->buf->last++;
+    ctx->held_response_body = held;
+    return NGX_OK;
+}
+
+/* A client that has received every declared byte treats the response as
+ * complete, and closing the connection afterwards changes nothing. Strict
+ * therefore keeps the last declared byte back until the terminal buffer lets
+ * Phase 4 decide. The producer's own chain links stay untouched. */
+static ngx_int_t
+ngx_http_modsecurity_hold_response_end(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_chain_t **in)
+{
+    off_t total = 0;
+    ngx_chain_t *last = NULL;
+    ngx_chain_t *forwarded = NULL;
+    ngx_chain_t **tail = &forwarded;
+
+    if (ctx->held_response_body != NULL) {
+        ctx->held_response_body->next = *in;
+        *in = ctx->held_response_body;
+        ctx->held_response_body = NULL;
+    }
+    if (r->headers_out.content_length_n <= 0) {
+        return NGX_OK;
+    }
+    for (ngx_chain_t *chain = *in; chain != NULL; chain = chain->next) {
+        off_t length;
+
+        if (chain->buf == NULL || chain->buf->last_buf) {
+            return NGX_OK;
+        }
+        length = ngx_buf_size(chain->buf);
+        if (length < 0) {
+            return NGX_OK;
+        }
+        if (length > 0) {
+            last = chain;
+            total += length;
+        }
+    }
+    if (last == NULL || ctx->response_body_bytes_seen + (uint64_t)total <
+            (uint64_t)r->headers_out.content_length_n) {
+        return NGX_OK;
+    }
+    if (ngx_http_modsecurity_take_last_response_byte(r, ctx, last->buf) !=
+        NGX_OK) {
+        return NGX_ERROR;
+    }
+    for (const ngx_chain_t *chain = *in; chain != NULL; chain = chain->next) {
+        if (chain == last && ngx_buf_size(chain->buf) == 0) {
+            continue;
+        }
+        *tail = ngx_alloc_chain_link(r->pool);
+        if (*tail == NULL) {
+            return NGX_ERROR;
+        }
+        (*tail)->buf = chain->buf;
+        (*tail)->next = NULL;
+        tail = &(*tail)->next;
+    }
+    *in = forwarded;
+    return NGX_OK;
+}
+
+/* Strict decides Phase 4 before it forwards the end of a main response. */
+static int
+ngx_http_modsecurity_strict_response_end_applies(const ngx_http_request_t *r,
+    const ngx_http_modsecurity_ctx_t *ctx)
+{
+    const ngx_http_modsecurity_conf_t *mcf =
+        ngx_http_get_module_loc_conf(r, ngx_http_modsecurity_module);
+
+    return r == r->main && mcf != NULL &&
+        mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT &&
+        !ctx->phase4_processed && !ctx->intervention_triggered &&
+        !ctx->response_replaced;
+}
+
+/* Subrequest output follows the main response, so a hold on the main response
+ * ends before the first subrequest byte. */
+static ngx_int_t
+ngx_http_modsecurity_release_main_response(ngx_http_request_t *r)
+{
+    ngx_http_modsecurity_ctx_t *ctx = ngx_http_modsecurity_get_module_ctx(r);
+    ngx_chain_t *held;
+    ngx_int_t status;
+
+    if (ctx == NULL || !ctx->response_headers_pending) {
+        return NGX_OK;
+    }
+    held = ctx->held_response_body;
+    ctx->held_response_body = NULL;
+    if (held == NULL) {
+        return ngx_http_modsecurity_release_response_headers(r, ctx);
+    }
+    ctx->phase4_precommit_active = 1;
+    status = ngx_http_modsecurity_process_response_body_chain(r, held, ctx);
+    ctx->phase4_precommit_active = 0;
+    return status;
 }
 
 ngx_int_t
@@ -998,17 +1217,31 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
     ngx_http_modsecurity_ctx_t *ctx;
     ngx_int_t status;
 
+    if (r != r->main && in != NULL) {
+        status = ngx_http_modsecurity_release_main_response(r->main);
+        if (status == NGX_ERROR || status > NGX_OK) {
+            return status;
+        }
+    }
     ctx = ngx_http_modsecurity_get_module_ctx(r);
     if (ctx != NULL && ctx->response_headers_pending) {
-        if (in != NULL &&
-            ngx_http_modsecurity_complete_first_response_chain(r, in)) {
-            ctx->phase4_precommit_active = 1;
-        } else {
-            status = ngx_http_modsecurity_release_response_headers(r, ctx);
-            if (status == NGX_ERROR || status > NGX_OK) {
-                return status;
-            }
+        status = ngx_http_modsecurity_hold_response_chain(r, ctx, &in);
+        if (status != NGX_DECLINED) {
+            return status;
         }
+        ctx->phase4_precommit_active = 1;
+    }
+    if (ctx != NULL && in != NULL &&
+        ngx_http_modsecurity_strict_response_end_applies(r, ctx)) {
+        if (ngx_http_modsecurity_hold_response_end(r, ctx, &in) != NGX_OK) {
+            return ngx_http_modsecurity_phase4_fail_control(r,
+                ctx->lifetime.conf, ctx,
+                MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);
+        }
+        if (in == NULL) {
+            return NGX_OK;
+        }
+        ctx->phase4_precommit_active = 1;
     }
     status = ngx_http_modsecurity_prepare_response_body_filter(r, in, &ctx);
     if (status == NGX_DONE) {

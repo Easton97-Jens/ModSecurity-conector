@@ -58,9 +58,11 @@ and actions in engine rules using [Configuration](../../docs/configuration.md).
 
 ## P1--P4 Safe intent
 
-Safe selects streaming input with `phase4_mode=safe` and log-only handling of
-P4 decisions after response output starts. `off` disables the additional late
-policy while preserving native intervention/error handling. `all` uses the
+Safe selects streaming input with `phase4_mode=safe`. A response of up to 64 KiB
+waits for Phase 4, so a rule selects its status. A longer response has already
+started, and its match is only logged. See the
+[response hold](../../docs/phase4-mode-budget.md#response-hold). `off` disables
+the additional late policy while preserving native intervention/error handling. `all` uses the
 existing `strict` policy. Validate client-visible behavior in a matching host run.
 
 ## No-CRS rules
@@ -82,7 +84,8 @@ connector lifecycle configuration.
 The launcher reads fixed `stock-sidecar.args` records and executes the installed
 native component at `/usr/libexec/msconnector/lighttpd-stock-sidecar`. The records
 supply `--config`, `--listen`, `--upstream`, and `--timeout-ms`. Both endpoints
-must be literal loopback addresses. From the repository root, launch as the
+must be literal loopback addresses. An additional `--max-connections` record sets
+the number of simultaneous connections from 1 to 1024; the default is 128. From the repository root, launch as the
 service UID after installing the component and adapting rules/event paths.
 
 ~~~sh
@@ -135,8 +138,9 @@ Patched HTTP/1.1 requires `response_body_mode=streaming` for
 `phase4_mode=strict`. Use the matching host and module with the host export
 `http_chunk_msconnector_abort_response()`.
 
-Stock admits `phase4_mode=strict` and can close the client connection. A fixed
-`Content-Length` response can be complete before the end-of-stream decision.
+Stock admits `phase4_mode=strict` and can close the client connection. It keeps
+the last data back until the decision, so a match leaves a response with
+`Content-Length` or chunk framing incomplete.
 Verify a Strict outcome by correlating the rule, host action, delivered byte
 count and client completion.
 

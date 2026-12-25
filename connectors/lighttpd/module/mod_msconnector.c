@@ -22,6 +22,7 @@
 #include "common/runtime/msconnector_runtime.h"
 #include "connectors/lighttpd/src/lighttpd_modsecurity_mapper.h"
 #include "msconnector/late_intervention.h"
+#include "msconnector/phase4_hold.h"
 #include "msconnector/transaction_contract.h"
 #include "connectors/profile_registry.h"
 
@@ -71,6 +72,8 @@ typedef struct {
     int response_body_aborted;
     off_t request_body_next_offset;
     off_t response_body_next_offset;
+    /* Streaming flags taken off the request while Phase 4 holds the response. */
+    unsigned short held_stream_flags;
 #endif
 } handler_ctx;
 
@@ -93,6 +96,10 @@ FREE_FUNC(mod_msconnector_free);
 SETDEFAULTS_FUNC(mod_msconnector_set_defaults);
 REQUEST_FUNC(mod_msconnector_handle_uri_clean);
 REQUEST_FUNC(mod_msconnector_handle_response_start);
+#ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION
+static handler_t mod_msconnector_process_response_headers(
+    request_st *r, void *p_d);
+#endif
 REQUEST_FUNC(mod_msconnector_handle_request_reset);
 REQUEST_FUNC(mod_msconnector_request_reset_hook);
 #ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION
@@ -455,6 +462,28 @@ static handler_t mod_msconnector_fail_request(
 static int mod_msconnector_emit_host_transaction_id(
     request_st *r, const plugin_data *p, const handler_ctx *ctx);
 
+/* The status of an error document, or the redirect status when the rule names a
+ * target. A redirect without a usable target stays a denial. */
+static int mod_msconnector_select_decision_status(
+        request_st * const r,
+        const msconnector_decision * const decision,
+        msconnector_decision_action *action) {
+    const int status = msconnector_decision_http_status(decision);
+
+    if (msconnector_decision_is_redirect(decision) &&
+        decision->redirect_url != NULL && decision->redirect_url[0] != '\0' &&
+        strpbrk(decision->redirect_url, "\r\n") == NULL &&
+        status >= 300 && status <= 399) {
+        http_header_response_set(r, HTTP_HEADER_LOCATION,
+            CONST_STR_LEN("Location"), decision->redirect_url,
+            (uint32_t)strlen(decision->redirect_url));
+        *action = MSCONNECTOR_DECISION_ACTION_REDIRECT;
+        return status;
+    }
+    *action = MSCONNECTOR_DECISION_ACTION_DENY;
+    return status < 400 || status > 599 ? 403 : status;
+}
+
 static handler_t mod_msconnector_apply_decision(
         request_st * const r,
         const plugin_data * const p,
@@ -462,16 +491,13 @@ static handler_t mod_msconnector_apply_decision(
         const msconnector_decision * const decision) {
     handler_t result;
     msconnector_error runtime_error;
+    msconnector_decision_action action;
     int status;
     if (ctx != NULL && (ctx->technical_failed || ctx->api_failed)) {
         return HANDLER_ERROR;
     }
     if (!msconnector_decision_is_disruptive(decision)) {
         return HANDLER_GO_ON;
-    }
-    status = msconnector_decision_http_status(decision);
-    if (status < 400 || status > 599) {
-        status = 403;
     }
     /* A parsed backend response still owns framing and queued entity bytes.
      * Replace that uncommitted response before selecting our error document;
@@ -487,10 +513,13 @@ static handler_t mod_msconnector_apply_decision(
                 MSCONNECTOR_ERROR_HOST_API_FAILURE);
         }
     }
+    status = mod_msconnector_select_decision_status(r, decision, &action);
     /* Response-start filters run after Lighttpd's error-document preparation.
      * Explicitly finish this empty replacement instead of awaiting the old
-     * upstream Content-Length or an error-document pass that already ran. */
-    result = ctx != NULL && ctx->response_processed
+     * upstream Content-Length or an error-document pass that already ran.
+     * A redirect has no error document either. */
+    result = (ctx != NULL && ctx->response_processed) ||
+            action == MSCONNECTOR_DECISION_ACTION_REDIRECT
         ? http_status_set_err_fin(r, status)
         : http_status_set_err(r, status);
     if (ctx != NULL) ctx->host_response_attempted = 1;
@@ -500,8 +529,8 @@ static handler_t mod_msconnector_apply_decision(
     }
 
     /*
-     * lighttpd applies every currently supported disruptive intervention as
-     * an error response.  Record that actual host action only after
+     * lighttpd applies a disruptive intervention as a redirect or as an
+     * error response.  Record that actual host action only after
      * http_status_set_err() has selected the client-visible status.  This is
      * deliberately distinct from the Common decision event, which records
      * the rule engine's requested action before a host can apply it.
@@ -511,7 +540,7 @@ static handler_t mod_msconnector_apply_decision(
         if (msconnector_runtime_transaction_record_host_action(
                 ctx->transaction,
                 decision,
-                MSCONNECTOR_DECISION_ACTION_DENY,
+                action,
                 r->http_status,
                 "http_status",
                 0,
@@ -941,6 +970,36 @@ static plugin_body_hook_result mod_msconnector_finish_response_body(
     return PLUGIN_BODY_HOOK_CONTINUE;
 }
 
+/* Lighttpd sends a response as soon as it is started and may be streamed.
+ * Without these per-request flags it waits for the end of the response, which
+ * keeps the headers and the first bytes back until Phase 4 has decided. */
+static void mod_msconnector_hold_response(
+        request_st * const r,
+        const plugin_data * const p,
+        handler_ctx * const ctx) {
+    const unsigned short flags = r->conf.stream_response_body &
+        (FDEVENT_STREAM_RESPONSE | FDEVENT_STREAM_RESPONSE_BUFMIN);
+    const buffer * const type = http_header_response_get(r,
+        HTTP_HEADER_CONTENT_TYPE, CONST_STR_LEN("Content-Type"));
+
+    if (flags == 0 || r->write_queue.bytes_out > 0 ||
+        !msconnector_phase4_hold_applies(
+            msconnector_runtime_phase4_mode(p->runtime),
+            type == NULL ? NULL : type->ptr,
+            type == NULL ? 0U : buffer_clen(type),
+            (int64_t)r->resp_body_scratchpad)) {
+        return;
+    }
+    ctx->held_stream_flags = flags;
+    r->conf.stream_response_body &= (unsigned short)~flags;
+}
+
+static void mod_msconnector_release_response(
+        request_st * const r, handler_ctx * const ctx) {
+    r->conf.stream_response_body |= ctx->held_stream_flags;
+    ctx->held_stream_flags = 0;
+}
+
 static plugin_body_hook_result mod_msconnector_handle_response_body(
         request_st *r,
         const unsigned char *data,
@@ -964,7 +1023,7 @@ static plugin_body_hook_result mod_msconnector_handle_response_body(
      * response headers synchronously here; do not defer or retain the body.
      * The ordinary response-start hook becomes a no-op once this succeeds. */
     if (!ctx->response_processed) {
-        response_start_result = mod_msconnector_handle_response_start(r, p);
+        response_start_result = mod_msconnector_process_response_headers(r, p);
         if (response_start_result == HANDLER_ERROR || !ctx->response_processed) {
             mod_msconnector_record_api_failure(ctx);
             log_error(
@@ -979,6 +1038,7 @@ static plugin_body_hook_result mod_msconnector_handle_response_body(
         if (response_start_result != HANDLER_GO_ON) {
             return PLUGIN_BODY_HOOK_ABORT;
         }
+        mod_msconnector_hold_response(r, p, ctx);
     }
     if (stream_offset != ctx->response_body_next_offset ||
         stream_offset < 0 ||
@@ -1017,8 +1077,14 @@ static plugin_body_hook_result mod_msconnector_handle_response_body(
         return PLUGIN_BODY_HOOK_ERROR;
     }
     ctx->response_body_next_offset += (off_t)length;
-    return eos ? mod_msconnector_finish_response_body(r, p, ctx)
-               : PLUGIN_BODY_HOOK_CONTINUE;
+    if (eos || msconnector_runtime_transaction_response_body_rejected(
+            ctx->transaction)) {
+        return mod_msconnector_finish_response_body(r, p, ctx);
+    }
+    if (ctx->response_body_next_offset > (off_t)MSCONNECTOR_PHASE4_HOLD_BYTES) {
+        mod_msconnector_release_response(r, ctx);
+    }
+    return PLUGIN_BODY_HOOK_CONTINUE;
 }
 
 static plugin_body_hook_result mod_msconnector_handle_response_abort(
@@ -1101,6 +1167,22 @@ static handler_t mod_msconnector_finish_uninspected_response_body(
     return HANDLER_GO_ON;
 }
 
+static int mod_msconnector_headers_exceed_limit(
+        const array * const headers, size_t count_limit, size_t byte_limit) {
+    size_t total = 0U;
+
+    if (headers->used > count_limit) {
+        return 1;
+    }
+    for (uint32_t index = 0U; index < headers->used; ++index) {
+        const data_string * const header =
+            (const data_string *)headers->data[index];
+        total += (size_t)buffer_clen(&header->key) +
+            (size_t)buffer_clen(&header->value);
+    }
+    return byte_limit > 0U && total > byte_limit;
+}
+
 REQUEST_FUNC(mod_msconnector_handle_uri_clean) {
     plugin_data * const p = p_d;
     handler_ctx **ctx_slot;
@@ -1167,7 +1249,10 @@ REQUEST_FUNC(mod_msconnector_handle_uri_clean) {
             r,
             p->runtime,
             ctx,
-            MSCONNECTOR_ERROR_HOST_API_FAILURE);
+            mod_msconnector_headers_exceed_limit(&r->rqst_headers,
+                contract.max_header_count, p->total_header_limit)
+              ? MSCONNECTOR_ERROR_HEADER_TOO_LARGE
+              : MSCONNECTOR_ERROR_HOST_API_FAILURE);
     }
 
     msconnector_error_init(&runtime_error);
@@ -1206,7 +1291,8 @@ REQUEST_FUNC(mod_msconnector_handle_uri_clean) {
 #endif
 }
 
-REQUEST_FUNC(mod_msconnector_handle_response_start) {
+static handler_t mod_msconnector_process_response_headers(
+        request_st * const r, void * const p_d) {
     const plugin_data * const p = p_d;
     handler_ctx *ctx;
     msconnector_response_mapper_contract contract;
@@ -1290,6 +1376,71 @@ REQUEST_FUNC(mod_msconnector_handle_response_start) {
             MSCONNECTOR_ERROR_HOST_API_FAILURE);
     }
     return mod_msconnector_apply_decision(r, p, ctx, &decision);
+}
+
+#ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION
+static int mod_msconnector_append_response_body_range(
+        void *userdata,
+        const unsigned char *data,
+        size_t size,
+        char *error,
+        size_t error_len) {
+    mod_msconnector_body_append_context *append = userdata;
+
+    if (msconnector_runtime_transaction_append_response_body_chunk(
+            append->ctx->transaction, data, size, &append->runtime_error) != 1) {
+        (void)snprintf(error, error_len, "%s",
+            msconnector_error_code_name(append->runtime_error.code));
+        return 0;
+    }
+    return 1;
+}
+
+/* Lighttpd builds its own error pages, and empties 204 and 304 responses,
+ * without the entity hooks. Such a response is complete when it starts, so
+ * Phase 4 inspects what is queued for it here. */
+static handler_t mod_msconnector_inspect_host_response(
+        request_st * const r,
+        const plugin_data * const p,
+        handler_ctx * const ctx) {
+    mod_msconnector_body_append_context append;
+    const off_t length = chunkqueue_length(&r->write_queue);
+    char mapper_error[256] = "";
+
+    append.ctx = ctx;
+    msconnector_error_init(&append.runtime_error);
+    if (length > 0 && !lighttpd_modsecurity_visit_body_range(
+            &r->write_queue, 0, length,
+            mod_msconnector_append_response_body_range, &append,
+            mapper_error, sizeof(mapper_error))) {
+        log_error(r->conf.errh, __FILE__, __LINE__,
+            "msconnector response-body mapping failed: %s", mapper_error);
+        return mod_msconnector_fail_request(r, p->runtime, ctx,
+            append.runtime_error.code == MSCONNECTOR_ERROR_NONE
+              ? MSCONNECTOR_ERROR_HOST_API_FAILURE : append.runtime_error.code);
+    }
+    return mod_msconnector_finish_response_body(r, p, ctx) ==
+            PLUGIN_BODY_HOOK_ERROR && !ctx->failure_response_selected
+        ? HANDLER_ERROR : HANDLER_GO_ON;
+}
+#endif
+
+REQUEST_FUNC(mod_msconnector_handle_response_start) {
+    const handler_t result = mod_msconnector_process_response_headers(r, p_d);
+#ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION
+    const plugin_data * const p = p_d;
+    handler_ctx * const ctx = r->plugin_ctx[p->id];
+
+    if (result == HANDLER_GO_ON && p->response_body_hooks_enabled &&
+        ctx != NULL && ctx->transaction != NULL && ctx->response_processed &&
+        !ctx->technical_failed && !ctx->api_failed &&
+        !ctx->host_response_attempted && !ctx->response_body_finished &&
+        !ctx->response_body_aborted && r->resp_body_finished == 1 &&
+        ctx->response_body_next_offset == 0) {
+        return mod_msconnector_inspect_host_response(r, p, ctx);
+    }
+#endif
+    return result;
 }
 
 REQUEST_FUNC(mod_msconnector_handle_request_reset) {

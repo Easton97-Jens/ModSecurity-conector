@@ -15,7 +15,7 @@
       "event_payload": "metadata and counters only; no request or response body payloads",
       "p4_streaming": {
         "state": "implemented_not_asserted",
-        "reason": "The sidecar appends one bounded response chunk at a time, forwards it before the next read, and finishes P4 once at EOS. Its real HTTP/1.1 loopback component test is not native Stock-module host evidence."
+        "reason": "The sidecar appends one bounded response chunk at a time and finishes P4 once at EOS. In safe and strict mode it holds the headers and up to 64 KiB of the body until that decision; a longer response is released at the limit and then forwarded per chunk. Its real HTTP/1.1 loopback component test is not native Stock-module host evidence."
       },
       "native_stock_route": "stock-lighttpd is an explicit noncanonical P1/P3 compatibility translation and never a fallback"
     },
@@ -101,7 +101,7 @@
     },
     "phase4_pre_commit_deny": {
       "state": "implemented_not_asserted",
-      "reason": "Bounded native H1 diagnostics observed compact precommit P4 denial with 403. Canonical qualification of the current composition remains pending; no late status rewrite is claimed."
+      "reason": "In safe and strict mode the patched callback holds a response of up to 64 KiB until the P4 decision, so a match returns the status or redirect of the rule. Bounded native H1 diagnostics observed the 403; canonical qualification of the current composition remains pending."
     },
     "late_intervention": {
       "state": "implemented_not_asserted",
@@ -109,7 +109,7 @@
     },
     "late_intervention_log_only": {
       "state": "implemented_not_asserted",
-      "reason": "The patched source records late Safe rule decisions as log_only while preserving delivery. Bounded native H1 diagnostics observed the complete response and correlated event; canonical qualification remains pending."
+      "reason": "In safe mode a match in a response longer than 64 KiB is recorded as log_only while delivery continues. Bounded native H1 diagnostics observed the complete response and correlated event; canonical qualification remains pending."
     },
     "late_intervention_abort": {
       "state": "implemented_not_asserted",
@@ -193,11 +193,11 @@
     },
     "no_full_response_buffering": {
       "state": "implemented_not_asserted",
-      "reason": "The patched callback retains no full-response queue copy. Bounded synchronized native H1 diagnostics observed a client prefix before release of the upstream tail; canonical qualification of the current composition remains pending."
+      "reason": "The patched callback holds at most 64 KiB of a response. Bounded synchronized native H1 diagnostics observed a client prefix of a longer response before release of the upstream tail; canonical qualification of the current composition remains pending."
     },
     "first_byte_before_response_end": {
       "state": "implemented_not_asserted",
-      "reason": "Bounded synchronized native H1 diagnostics observed the first client body bytes before release of the upstream tail. The canonical first-byte case for the current composition remains pending."
+      "reason": "Responses longer than 64 KiB and mode off reach the client before the upstream tail; shorter responses wait for the P4 decision in safe and strict mode. The canonical first-byte case for the current composition remains pending."
     },
     "http1_content_length": {
       "state": "configured_not_exercised",

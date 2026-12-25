@@ -120,13 +120,15 @@ defines this narrow exception. The Runtime marks response commitment only after
 response headers were actually written, and records body start only after bytes
 were sent.
 
-There are at most 16 detached exchange workers. A seventeenth simultaneous
-client receives 503 without creating transaction state, unless a slow client
-can yield its place. Every worker owns one
-transaction, terminalizes it, destroys it, and decrements the active count
-before process shutdown can destroy the shared Runtime.
+The sidecar serves up to 128 connections at the same time, one detached exchange
+worker each. `--max-connections N` sets another limit from 1 to 1024. A further
+simultaneous client receives 503 without creating transaction state, unless a
+slow client can yield its place. Every worker owns one transaction, terminalizes
+it, destroys it, and decrements the active count before process shutdown can
+destroy the shared Runtime. In `safe` and `strict` each connection can hold up to
+64 KiB of a response, which is 8 MiB for 128 connections.
 
-Only while all 16 workers are busy, the sidecar disconnects the client that is
+Only while all workers are busy, the sidecar disconnects the client that is
 furthest behind a rate of 16 bytes per millisecond, once it is behind by at
 least one second of waiting. This applies to request headers, request bodies,
 and responses that the client does not read; time spent on the upstream or the

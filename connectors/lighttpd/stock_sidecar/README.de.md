@@ -132,14 +132,16 @@ definiert diese enge Ausnahme. Die Runtime markiert den Response-Commit erst, na
 Response-Header tatsächlich geschrieben wurden, und den Body-Start erst nach
 gesendeten Bytes.
 
-Es gibt höchstens 16 abgetrennte Austausch-Worker. Ein siebzehnter
-gleichzeitiger Client erhält 503, ohne Transaktionsstate anzulegen, sofern
-kein langsamer Client seinen Platz abgeben kann. Jeder
-Worker besitzt genau eine Transaktion, terminalisiert und zerstört sie und
-dekrementiert die Active-Anzahl, bevor ein Prozess-Shutdown die gemeinsame
-Runtime zerstören kann.
+Der Sidecar bedient bis zu 128 Verbindungen gleichzeitig, je Verbindung mit einem
+abgetrennten Austausch-Worker. `--max-connections N` setzt eine andere Grenze von
+1 bis 1024. Ein weiterer gleichzeitiger Client erhält 503, ohne Transaktionsstate
+anzulegen, sofern kein langsamer Client seinen Platz abgeben kann. Jeder Worker
+besitzt genau eine Transaktion, terminalisiert und zerstört sie und dekrementiert
+die Active-Anzahl, bevor ein Prozess-Shutdown die gemeinsame Runtime zerstören
+kann. In `safe` und `strict` kann jede Verbindung bis zu 64 KiB einer Antwort
+zurückhalten, bei 128 Verbindungen also 8 MiB.
 
-Nur wenn alle 16 Worker belegt sind, trennt der Sidecar den Client, der am
+Nur wenn alle Worker belegt sind, trennt der Sidecar den Client, der am
 weitesten hinter einer Rate von 16 Byte je Millisekunde zurückliegt, sobald der
 Rückstand mindestens einer Sekunde Wartezeit entspricht. Das gilt für
 Request-Header, Request-Bodys und Responses, die der Client nicht liest;

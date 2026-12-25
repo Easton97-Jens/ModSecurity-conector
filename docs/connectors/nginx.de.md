@@ -140,15 +140,13 @@ warten. Das gilt auch für kleine lokale Antworten. Die geerbte Einstellung
 ist standardmäßig `off`; ein ausdrückliches `off` im Kind stellt das
 bisherige Verhalten wieder her. Anfrageprüfung und P4-Modus bleiben gleich.
 
-Für lokale HTTP-200-Antworten im Safe- oder Strict-Modus kann der Connector bei
-deaktivierter Einstellung
-die Header bis zur ersten Body-Chain zurückhalten. Ein bekannter positiver
-Content-Length bis 64 KiB, eine vollständige Chain mit passender Länge und
-EOS der Hauptanfrage erlauben die P4-Entscheidung vor der Ausgabe. Bei Deny
-sendet NGINX seine native Fehlerantwort. Ist die erste Chain unvollständig,
-gibt der Connector die Header frei und setzt das Streaming fort. Proxied,
-Header-only und größere Antworten verwenden ihre bestehenden Ausgabepfade.
-Das Laufmanifest hält den Umfang einer kanonischen Freigabe fest.
+Im Safe- oder Strict-Modus hält der Connector bei deaktivierter Einstellung die
+Header und bis zu 64 KiB des Bodys einer Antwort der Hauptanfrage zurück, ob
+lokal oder über Proxy. Endet die Antwort innerhalb dieser Grenze, entscheidet P4
+vor jeder Ausgabe. Bei Deny sendet NGINX seine native Fehlerantwort. Eine längere
+Antwort wird freigegeben und weiter gestreamt. Der
+[Rückhalt der Antwort](../phase4-mode-budget.de.md#rückhalt-der-antwort) beschreibt die Regel für alle Connectoren. Das
+Laufmanifest hält den Umfang einer kanonischen Freigabe fest.
 
 Bei einem neuen Body-Lesevorgang der Hauptanfrage erreichen dekodierte
 Eingabebytes ModSecurity, sobald NGINX sie empfängt. Die P2-Auswertung folgt

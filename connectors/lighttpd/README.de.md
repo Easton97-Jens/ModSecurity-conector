@@ -16,17 +16,16 @@ benötigt diese Topologie weder prozessübergreifende Korrelation noch eine
 TTL-Registry. Event-JSONL enthält nur begrenzte Metadaten und Zähler; Request-
 und Response-Body-Payloads werden niemals ausgegeben.
 
-Für P4 verwendet der Sidecar jeweils genau einen begrenzten Response-Chunk: Er
-hängt diesen Chunk einmal an Common/libModSecurity an und reicht ihn sofort an
-den Client weiter; nur Response-EOS ruft die finale P4-Entscheidung auf. Nach
-einem committed Präfix erfasst Safe `log_only` und setzt fort, während Strict
-die Client-Verbindung beendet. Beim ausgewählten Transport mit fester
-`Content-Length` können zu diesem Zeitpunkt bereits alle deklarierten
-Entitybytes beim Client angekommen sein. Ein spätes Strict-Match kann daher
-den ursprünglichen Status `200`, die vollständige Entity und EOF liefern.
-Auch der reguläre Abschluss verwendet `Connection: close` und Socket-Shutdown.
-EOF allein unterscheidet diese Ergebnisse nicht. Die Abnahme korreliert
-P4-Entscheidung, ausgeführte Hostaktion, gesendete Bytes und Clientende.
+Für P4 liest der Sidecar jeweils einen begrenzten Response-Chunk und hängt ihn
+einmal an Common/libModSecurity an. In `safe` und `strict` hält er bis zu 64 KiB
+einer Antwort zurück, bis Phase 4 entschieden hat, siehe
+[Rückhalt der Antwort](../../docs/phase4-mode-budget.de.md#rückhalt-der-antwort). Eine längere Antwort leitet er Chunk für Chunk
+weiter, und erst Response-EOS ruft die finale P4-Entscheidung auf. Safe erfasst
+dann `log_only` und setzt fort. Strict hält die letzten Daten bis zur
+Entscheidung zurück und schließt bei einem Treffer die Clientverbindung. Eine
+Antwort mit `Content-Length` oder Chunk-Framing kommt dadurch unvollständig an.
+Endet eine Antwort mit der Verbindung, kann der Client diesen Abbruch nicht
+erkennen.
 Die Stock-Hostabnahme benötigt zusätzlich einen echten Backendlauf im
 vorgesehenen Servicekontext.
 
@@ -234,9 +233,11 @@ können den Entity-Bereich deshalb nicht erneut übergeben. Dies ist inkrementel
 Body-Aufnahme mit Phase-4-Auswertung am End-of-Stream; es ist nicht die
 Behauptung, dass Regeln pro Chunk laufen.
 
-Der ausgewählte gepatchte Umfang umfasst HTTP/1.1-Identity-Entity-Ausgabe.
-Safe erfasst späte Regelinterventionen als `log_only`. Off bewahrt die native
-Behandlung. Ein nativer Response-Body-Limit-Reject nach dem Commit verwendet
+Der ausgewählte gepatchte Umfang umfasst HTTP/1.1-Identity-Entity-Ausgabe. In
+Safe und Strict hält das Modul bis zu 64 KiB einer Antwort in der
+Schreibwarteschlange des Hosts zurück, bis Phase 4 entschieden hat, siehe
+[Rückhalt der Antwort](../../docs/phase4-mode-budget.de.md#rückhalt-der-antwort). Safe erfasst spätere Regelinterventionen als
+`log_only`. Off bewahrt die native Behandlung. Ein nativer Response-Body-Limit-Reject nach dem Commit verwendet
 in Safe und Strict den H1-Abbruchhelper; er wird niemals zum Log-only-Ereignis
 einer späten Regel herabgestuft. Technische/API-/Auditfehler behalten ihre Fehlerpfade. Der
 [gemeinsame Transaktionsvertrag](../../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse)
