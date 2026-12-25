@@ -8,7 +8,7 @@
 | --- | --- |
 | Change ID | CR-20261224-response-hold |
 | Date (UTC) | 2026-12-24 |
-| Base revision | `f00b0fc0871aecc3afcef8e9ff82ce952c76c7d7` |
+| Base revision | `267adf73ef8692085a8a2d495af995327a597f6b` |
 
 ## Motivation and problem statement
 
@@ -44,7 +44,8 @@ A smaller limit would leave many ordinary pages unprotected. A larger one costs 
 - `connectors/apache/src/`, `connectors/nginx/src/`, `connectors/lighttpd/`
 - `connectors/envoy/ext_proc/`, `connectors/traefik/native_middleware/`
 - `.gitleaksignore`, `.codex/context/phase4-target-semantics.md`
-- `docs/`, `common/docs/`, the README files of the four routes and their examples
+- `connectors/apache/capabilities.json`, `connectors/nginx/capabilities.json`, `connectors/lighttpd/capabilities.json`
+- `docs/`, `common/docs/`, the README files of the changed connectors and their examples
 - Generated: Apache configuration reference and `reports/connector-configuration-inventory.json`
 - This Change Record pair
 

@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261224-response-hold |
 | Datum (UTC) | 2026-12-24 |
-| Basis-Revision | `f00b0fc0871aecc3afcef8e9ff82ce952c76c7d7` |
+| Basis-Revision | `267adf73ef8692085a8a2d495af995327a597f6b` |
 
 ## Motivation und Problemstellung
 
@@ -44,7 +44,8 @@ Eine kleinere Grenze ließe viele gewöhnliche Seiten ungeschützt. Eine größe
 - `connectors/apache/src/`, `connectors/nginx/src/`, `connectors/lighttpd/`
 - `connectors/envoy/ext_proc/`, `connectors/traefik/native_middleware/`
 - `.gitleaksignore`, `.codex/context/phase4-target-semantics.md`
-- `docs/`, `common/docs/`, die README-Dateien der vier Wege und ihrer Beispiele
+- `connectors/apache/capabilities.json`, `connectors/nginx/capabilities.json`, `connectors/lighttpd/capabilities.json`
+- `docs/`, `common/docs/`, die README-Dateien der geänderten Connectoren und ihrer Beispiele
 - Generiert: Apache-Konfigurationsreferenz und `reports/connector-configuration-inventory.json`
 - Dieses Change-Record-Paar
 
