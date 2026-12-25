@@ -26,6 +26,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-nginx/nginx-structure@b0f171ec4ca784dabfc04c66a24264815a11b188
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-nginx/nginx-structure@dfb33f43815ffb22cdd609bf10a7c8d66f62f40a
         with:
-          framework-revision: b0f171ec4ca784dabfc04c66a24264815a11b188
+          framework-revision: dfb33f43815ffb22cdd609bf10a7c8d66f62f40a
