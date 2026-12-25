@@ -30,7 +30,7 @@ The four connectors answered the same rule match differently. A Phase 4 denial r
 | NGINX | The hold covers proxied, chunked, and error responses in every mode. Slow and HTTP/3 clients get complete responses. A backend that ends its response too early leads to `502`. |
 | HAProxy | The HTX filter holds the response in the channel buffer, which needs `tune.bufsize 81920`. It inspects HTTP/3 when built with `HAPROXY_HTX_QUIC=1`. Rules get the path instead of the absolute URI. `haproxy -c` loads the rules. HAProxy refuses `filter compression` in front of the filter, because the rules would then see compressed bytes. |
 | lighttpd | The stream hook interface has version 3. It covers HTTP/2, local files, and the hold. The build can include `mod_openssl` with `LIGHTTPD_PATCHED_OPENSSL=1`. The server address no longer comes from the `Host` header. |
-| Documentation | The README has a table per connector. New pages describe the Phase 4 result and the protocols. The TODO files list the tested state and the remaining work. |
+| Documentation | The README has a table per connector. New pages describe the Phase 4 result and the protocols. The TODO files list the tested state and describe each open task with its reason, state, steps, files, and completion criterion. |
 
 A hold without a limit would delay large downloads and need much memory. The limit of 64 KiB was already in use for local NGINX responses.
 

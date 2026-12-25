@@ -30,7 +30,7 @@ Die vier Connectoren beantworteten denselben Regeltreffer unterschiedlich. Eine 
 | NGINX | Das Zurückhalten gilt für weitergeleitete, in Chunks gesendete und Fehlerantworten in jedem Modus. Langsame Clients und HTTP/3-Clients bekommen vollständige Antworten. Beendet ein Backend seine Antwort zu früh, folgt `502`. |
 | HAProxy | Der HTX-Filter hält die Antwort im Channel-Puffer zurück, das braucht `tune.bufsize 81920`. Mit `HAPROXY_HTX_QUIC=1` gebaut prüft er HTTP/3. Die Regeln bekommen den Pfad statt der absoluten URI. `haproxy -c` lädt die Regeln. HAProxy lehnt `filter compression` vor dem Filter ab, weil die Regeln sonst komprimierte Bytes sähen. |
 | lighttpd | Die Stream-Hook-Schnittstelle hat Version 3. Sie deckt HTTP/2, lokale Dateien und das Zurückhalten ab. Der Build kann mit `LIGHTTPD_PATCHED_OPENSSL=1` `mod_openssl` enthalten. Die Serveradresse stammt nicht mehr aus dem `Host`-Header. |
-| Dokumentation | Die README hat eine Tabelle je Connector. Neue Seiten beschreiben das Ergebnis von Phase 4 und die Protokolle. Die TODO-Dateien nennen den getesteten Stand und die offenen Arbeiten. |
+| Dokumentation | Die README hat eine Tabelle je Connector. Neue Seiten beschreiben das Ergebnis von Phase 4 und die Protokolle. Die TODO-Dateien nennen den getesteten Stand und beschreiben jede offene Aufgabe mit Grund, Stand, Schritten, Dateien und Abschlusskriterium. |
 
 Ein Zurückhalten ohne Grenze würde große Downloads verzögern und viel Speicher brauchen. Die Grenze von 64 KiB galt bereits für lokale NGINX-Antworten.
 
