@@ -66,7 +66,7 @@ Buildpfad, Grenzen, Kompatibilitätspfade, Betrieb und Validierung:
 | P1 | Request-Header-Verarbeitung nach Connection-/URI-Voraussetzungen | Request-Metadaten mappen und einen zulässigen Eingriff vor Commit anwenden | Connection und URI sind Voraussetzungen, nicht P1 selbst |
 | P2 | Request-Body anhängen und abschließen | Nur wie vom ausgewählten Hostpfad erlaubt streamen oder puffern; einmal bei Request-EOS abschließen | Body-Unterstützung ist profilspezifisch |
 | P3 | Response-Header-Verarbeitung | Ursprungsstatus erhalten und feststellen, ob Header noch veränderbar sind | Ein P3-Ergebnis belegt kein P4-Verhalten |
-| P4 | Response-Body anhängen und abschließen | Begrenzte Chunks verarbeiten, die ausgewählte Host-Release-Grenze einhalten und späten Eingriff sicher auflösen; Apache leitet das normalisierte Präfix vor EOS vor seiner abschließenden P4-Entscheidung weiter | Aktion nach Commit bleibt host- und nachweisabhängig |
+| P4 | Response-Body anhängen und abschließen | Begrenzte Chunks verarbeiten, die ausgewählte Host-Release-Grenze einhalten und späten Eingriff sicher auflösen; eine Response bis 64 KiB zurückhalten, bis P4 entschieden hat | Aktion nach Commit bleibt host- und nachweisabhängig |
 | Logging | Transaktionslogging und Cleanup | Payload-sichere Metadaten ausgeben und Host-/Engine-Zustand genau einmal freigeben | Logs sind laufbezogene Nachweise, keine Laufzeitgarantie |
 
 Die Engine-seitige öffentliche Reihenfolge basiert auf libmodsecurity-v3-Aufrufen
@@ -107,10 +107,11 @@ Das ausgewählte Safe-P4-Verhalten ist konservativ: Eine Bedingung nach Commit
 wird als begrenzte, payload-sichere Beobachtung aufgezeichnet, sofern der
 ausgewählte Hostpfad und Laufzeitnachweis keine client-sichtbare Aktion
 belegen. Ein Dokumentationslabel wie <code>strict</code> ist kein Nachweis für
-einen Abbruch oder HTTP-Fehler. Apache leitet Daten- und
-FLUSH-Buckets an seiner Next-Filter-Grenze vor der abschließenden
-P4-Entscheidung weiter. Nach dieser Commit-Grenze verwendet ein gewöhnliches
-disruptives P4-Ergebnis Safe <code>log_only</code> oder Strict
+einen Abbruch oder HTTP-Fehler. Jeder Connector hält eine Response bis 64 KiB
+zurück, bis P4 entschieden hat, und leitet eine größere weiter, während sie
+geprüft wird; siehe
+[Was der Client bei einem Phase-4-Treffer sieht](phase4-response-result.de.md).
+Nach der Commit-Grenze verwendet ein gewöhnliches disruptives P4-Ergebnis Safe <code>log_only</code> oder Strict
 <code>abort_connection</code>; es kann das weitergereichte Präfix nicht
 umschreiben. Ein natives Body-Limit-Reject der Engine ist ein terminaler
 Inspektionsfehler und bricht eine bereits committete Response in jedem
