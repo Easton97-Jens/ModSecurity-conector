@@ -55,8 +55,6 @@ source contract, build, or documentation check is not runtime evidence.
 | HAProxy | `native-htx-filter` | No selected compatibility route |
 | lighttpd | `patched-native-lighttpd` | No selected compatibility route |
 
-Shared companion and decoder APIs remain component contracts. They do not
-admit another product route or replace host evidence.
 The selected product route remains the only route with the separate
 runtime-evidence claim.
 

@@ -234,44 +234,6 @@ static int assign_special_config_value(
     }
     return 1;
 }
-static int assign_response_companion_config_value(
-    msconnector_runtime *runtime,
-    const char *key,
-    const char *value,
-    char *error,
-    size_t error_len) {
-    size_t parsed;
-
-    if (strcmp(key, "response_companion_pending_limit") == 0 ||
-        strcmp(key, "response_companion_total_limit") == 0) {
-        if (!msconnector_parse_size(value, &parsed) || parsed == 0U ||
-            parsed > MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY) {
-            set_text_error(error, error_len, strcmp(key,
-                    "response_companion_pending_limit") == 0 ?
-                "response_companion_pending_limit must be between 1 and 1024" :
-                "response_companion_total_limit must be between 1 and 1024");
-            return 0;
-        }
-        if (strcmp(key, "response_companion_pending_limit") == 0) {
-            runtime->response_companion.pending_limit = parsed;
-        } else {
-            runtime->response_companion.total_limit = parsed;
-        }
-        return 1;
-    }
-    if (strcmp(key, "response_companion_ttl") == 0) {
-        if (!msconnector_parse_size(value, &parsed) ||
-            parsed < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MIN_TTL_MS ||
-            parsed > MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_TTL_MS) {
-            set_text_error(error, error_len,
-                "response_companion_ttl must be between 1000 and 600000 milliseconds");
-            return 0;
-        }
-        runtime->response_companion.ttl_ms = (uint64_t)parsed;
-        return 1;
-    }
-    return -1;
-}
 static int assign_config_value(
     msconnector_runtime *runtime,
     const char *key,
@@ -309,11 +271,6 @@ static int assign_config_value(
     if (result >= 0) {
         return result;
     }
-    result = assign_response_companion_config_value(runtime, key, value, error,
-        error_len);
-    if (result >= 0) {
-        return result;
-    }
     set_text_error(error, error_len, "unknown configuration key");
     return 0;
 }
@@ -323,12 +280,6 @@ static void runtime_defaults(msconnector_runtime *runtime) {
     msconnector_config_init(&runtime->config);
     msconnector_body_policy_init(&runtime->body_policy);
     msconnector_resource_limits_init(&runtime->limits);
-    runtime->response_companion.pending_limit =
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
-    runtime->response_companion.total_limit =
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
-    runtime->response_companion.ttl_ms =
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS;
     runtime->body_policy.request_body_mode = MSCONNECTOR_BODY_MODE_BUFFERED;
     runtime->body_policy.response_body_mode = MSCONNECTOR_BODY_MODE_NONE;
     (void)snprintf(runtime->owned.transaction_id_header,
@@ -344,13 +295,6 @@ static int validate_runtime_limits(
     }
     if (runtime->limits.max_event_json_bytes > SIZE_MAX - 2U) {
         set_text_error(error, error_len, "max_event_json_bytes is too large");
-        return 0;
-    }
-    if (runtime->response_companion.pending_limit >
-        runtime->response_companion.total_limit) {
-        set_text_error(error, error_len,
-            "response_companion_pending_limit must not exceed "
-            "response_companion_total_limit");
         return 0;
     }
     return 1;

@@ -15,8 +15,8 @@ Host und Topologie wählen und das passende Beispiel anpassen. Vor der Übernahm
 | lighttpd | [lighttpd](lighttpd/README.de.md) | `lighttpd-patched` |
 
 Die [Body-Inspection-Matrix](../docs/body-inspection-review-matrix.de.md)
-beschreibt je Profil die Request-Body-Sichtbarkeit, Anforderungen an
-Response-Companions und Grenzen später Aktionen.
+beschreibt je Profil die Request-Body-Sichtbarkeit und die Grenzen später
+Aktionen.
 
 ## Konfigurationslayout wählen
 

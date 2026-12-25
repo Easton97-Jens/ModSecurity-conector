@@ -13,15 +13,14 @@ ist.
 
 | Nr. | Aufgabe | Priorität |
 | --- | --- | --- |
-| 1 | [Den Companion-Pfad entfernen](#1-den-companion-pfad-entfernen) | Hoch |
-| 2 | [Nachweislauf für HAProxy aufzeichnen](#2-nachweislauf-für-haproxy-aufzeichnen) | Hoch |
-| 3 | [Regeln direkt in der HAProxy-Konfiguration erlauben](#3-regeln-direkt-in-der-haproxy-konfiguration-erlauben) | Mittel |
-| 4 | [Den Live-Test in das Framework übernehmen](#4-den-live-test-in-das-framework-übernehmen) | Mittel |
-| 5 | [Den HTTP/2-Abnahmelauf auf Anforderung reparieren](#5-den-http2-abnahmelauf-auf-anforderung-reparieren) | Mittel |
-| 6 | [Lasttests durchführen](#6-lasttests-durchführen) | Mittel |
-| 7 | [Fehlschlagende HAProxy-Testmodule reparieren oder entfernen](#7-fehlschlagende-haproxy-testmodule-reparieren-oder-entfernen) | Mittel |
-| 8 | [Eine veraltete Capability-Begründung korrigieren](#8-eine-veraltete-capability-begründung-korrigieren) | Niedrig |
-| 9 | [Capability-Flags für Audit-Log und Reload ergänzen](#9-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
+| 1 | [Nachweislauf für HAProxy aufzeichnen](#1-nachweislauf-für-haproxy-aufzeichnen) | Hoch |
+| 2 | [Regeln direkt in der HAProxy-Konfiguration erlauben](#2-regeln-direkt-in-der-haproxy-konfiguration-erlauben) | Mittel |
+| 3 | [Den Live-Test in das Framework übernehmen](#3-den-live-test-in-das-framework-übernehmen) | Mittel |
+| 4 | [Den HTTP/2-Abnahmelauf auf Anforderung reparieren](#4-den-http2-abnahmelauf-auf-anforderung-reparieren) | Mittel |
+| 5 | [Lasttests durchführen](#5-lasttests-durchführen) | Mittel |
+| 6 | [Fehlschlagende HAProxy-Testmodule reparieren oder entfernen](#6-fehlschlagende-haproxy-testmodule-reparieren-oder-entfernen) | Mittel |
+| 7 | [Eine veraltete Capability-Begründung korrigieren](#7-eine-veraltete-capability-begründung-korrigieren) | Niedrig |
+| 8 | [Capability-Flags für Audit-Log und Reload ergänzen](#8-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
 ## Erledigt
 
@@ -47,34 +46,7 @@ Code und Build:
 
 ## Offene Aufgaben im Einzelnen
 
-### 1. Den Companion-Pfad entfernen
-
-**Warum:** Die Option `response-companion-socket` verbindet den Filter mit
-einem externen Agenten. Diesen Agenten gibt es nicht mehr. Der Pfad ist daher
-nicht nutzbar und verursacht nur Pflegeaufwand.
-
-**Stand:** Auf einem eigenen Branch vorbereitet, aber nicht Teil dieser
-Revision. Alle vier Connectoren wurden ohne diesen Code gebaut und getestet.
-
-**Schritte:**
-
-- [ ] Die Framework-Tests vom Companion-Pfad unabhängig machen.
-- [ ] Die vier Optionen `response-companion-socket`, `-timeout-ms`, `-uid` und
-  `-gid` entfernen.
-- [ ] Den Transport- und Client-Code in `common/runtime/` und die drei
-  Einstellungen `response_companion_*` entfernen.
-- [ ] Die entfernten Einstellungen in der
-  [Migrationsanleitung](../../docs/migration.de.md) nennen.
-- [ ] Zuletzt die Companion-Tests aus dem Framework löschen.
-
-**Dateien:** [`htx-overlay/`](htx-overlay/), [`src/`](src/),
-[`common/runtime/`](../../common/runtime/)
-
-**Erledigt, wenn:** Keine Produktdatei erwähnt den Companion mehr, HAProxy
-lehnt die alten Optionen mit einer klaren Meldung ab, und alle vier Connectoren
-bauen und bestehen den Live-Test.
-
-### 2. Nachweislauf für HAProxy aufzeichnen
+### 1. Nachweislauf für HAProxy aufzeichnen
 
 **Warum:** Die lokalen Live-Tests sind bestanden, lassen sich aber aus dem
 Repository heraus nicht nachprüfen. Erst ein aufgezeichneter Lauf darf ein Flag
@@ -102,7 +74,7 @@ steht in `capabilities.json` der Wert `implemented_not_asserted`.
 **Erledigt, wenn:** Beide Befehle enden für dieselbe Revision mit Exit-Code 0,
 und jedes Flag mit `verified` nennt den Lauf.
 
-### 3. Regeln direkt in der HAProxy-Konfiguration erlauben
+### 2. Regeln direkt in der HAProxy-Konfiguration erlauben
 
 **Warum:** Apache und NGINX nehmen eine Regel direkt in der Serverkonfiguration
 an. HAProxy liest nur die Datei aus `rules-file`; selbst eine einzelne
@@ -132,7 +104,7 @@ fehlt die Option dafür. Das Flag `config_inline_rules` steht auf
 **Erledigt, wenn:** Eine Regel in der Filterzeile sperrt im Live-Test eine
 Anfrage, und eine fehlerhafte Regel stoppt `haproxy -c`.
 
-### 4. Den Live-Test in das Framework übernehmen
+### 3. Den Live-Test in das Framework übernehmen
 
 **Warum:** Die 171 Prüfungen je Modus liefen mit einem lokalen Skript, das
 nicht zum Repository gehört. Eine spätere Änderung kann dieses Verhalten
@@ -158,7 +130,7 @@ brechen, ohne dass ein Test fehlschlägt.
 **Erledigt, wenn:** Ein Framework-Befehl wiederholt die Prüfungen, und sein
 Ergebnis bleibt als Artefakt erhalten.
 
-### 5. Den HTTP/2-Abnahmelauf auf Anforderung reparieren
+### 4. Den HTTP/2-Abnahmelauf auf Anforderung reparieren
 
 **Warum:** Dieser Framework-Lauf prüft HTTP/2 Frame für Frame. Er startet
 zurzeit nicht; ein Fehler in einzelnen Frames könnte daher unbemerkt bleiben.
@@ -181,7 +153,7 @@ aus dem Envoy-Adapter, der entfernt wurde.
 **Erledigt, wenn:** Der Lauf endet mit dem heutigen Overlay-Build mit Exit-Code
 0.
 
-### 6. Lasttests durchführen
+### 5. Lasttests durchführen
 
 **Warum:** Es ist nicht bekannt, wie viele parallele Anfragen der Connector
 verarbeitet, wie viel Speicher er dabei braucht und wie viel Zeit die Regeln
@@ -212,7 +184,7 @@ Sicherheit](../../docs/operations-and-security.de.md)
 und Deskriptoren gehen nach der Last auf den Ausgangswert zurück, und die
 Zahlen sind dokumentiert.
 
-### 7. Fehlschlagende HAProxy-Testmodule reparieren oder entfernen
+### 6. Fehlschlagende HAProxy-Testmodule reparieren oder entfernen
 
 **Warum:** Viele dieser Module testen den externen SPOP-Agenten, den es nicht
 mehr gibt. Sie verdecken die Fehlschläge, auf die es ankommt.
@@ -240,7 +212,7 @@ Connector-Änderungen so. Die CI führt sie nicht aus.
 **Erledigt, wenn:** Jedes HAProxy-Modul besteht oder wird mit Begründung
 übersprungen.
 
-### 8. Eine veraltete Capability-Begründung korrigieren
+### 7. Eine veraltete Capability-Begründung korrigieren
 
 **Warum:** Die Begründung von `content_type_scope` beschreibt noch einen
 experimentellen Zweig für Antwort-Stichproben. Phase 4 arbeitet inzwischen
@@ -258,7 +230,7 @@ anders.
 
 **Erledigt, wenn:** Zustand und Begründung beschreiben den heutigen Filter.
 
-### 9. Capability-Flags für Audit-Log und Reload ergänzen
+### 8. Capability-Flags für Audit-Log und Reload ergänzen
 
 **Warum:** Beides funktioniert im Live-Test. `capabilities.json` kann das aber
 nicht ausdrücken, weil es dafür kein Flag gibt.

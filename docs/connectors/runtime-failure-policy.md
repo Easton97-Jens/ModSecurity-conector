@@ -2,8 +2,7 @@
 
 **Language:** English | [Deutsch](runtime-failure-policy.de.md)
 
-**Scope:** Apache, NGINX, HAProxy HTX, HAProxy SPOE/SPOP, lighttpd Stock, and
-lighttpd Patched.
+**Scope:** Apache, NGINX, HAProxy HTX, and lighttpd Patched.
 
 This document is the shared semantic contract for failures, availability, and
 cleanup. It separates the intended policy (`implemented policy`) from what was
@@ -15,27 +14,7 @@ run.
 
 The default security decision is fail-closed. A peer-local protocol failure may
 close only the affected peer, but it must not turn into an allow decision for a
-transaction. An explicit product setting such as SPOP `fail-mode=open` remains
-an operator override and is reported as such; it is never an implicit fallback.
-
-For the project-supplied HAProxy SPOE/SPOP closed-default examples, do not set
-HAProxy's `option continue-on-error`. With `fail-mode=closed`, that HAProxy
-opt-in is incompatible with the security contract: an unavailable or failed
-agent may otherwise be treated as an Allow. The supplied harness leaves the
-option unset. An admission or handshake failure without an ACK is a closed
-SPOP transport failure for that peer; an explicit failure ACK maps to `503`.
-The exact native-HAProxy client status for an unacknowledged admission close is
-`NOT_EXECUTED`; it is never documented as an Allow. Peer-local admission or
-handshake failure still closes only that peer and never blocks the global
-accept/HELLO loop.
-
-SPOP response processing is stateful. If its matching request transaction is
-missing after bounded-cache eviction, teardown, or an unmatched response
-NOTIFY, it always returns `deny`/`503`, `disruptive=1`, `fail-closed`, and
-`stateful_response_transaction_missing_closed`. This narrowly scoped closed
-outcome also applies when ordinary engine errors were explicitly configured
-with `fail-mode=open`: correlation loss makes response enforcement undecidable
-and must never become an implicit `pass`/`200`.
+transaction.
 
 Every failed transaction/stream must release its transaction state, buffers,
 file descriptors, goroutines/threads, and owned socket/port resources. Cleanup
@@ -53,10 +32,10 @@ connector row that references the class.
 | Class | Fail mode | Host action | HTTP/protocol status | Event | User/operator effect | Cleanup | Follow-up |
 |---|---|---|---|---|---|---|---|
 | E — engine failure | closed | Abort the current decision and terminate the transaction | Apache/NGINX/lighttpd: `500`; HAProxy: configured closed error (`500`/`503`) | `engine_error` plus connector error log | Current request is denied or fails visibly; operator gets an actionable error | Destroy engine transaction, release body/response buffers, close failed backend/agent stream | New request may start and is tested where `SELF_TEST_PASS` is shown |
-| P — peer/protocol abort | closed for the affected transaction; peer-local close is allowed | Close/reset only the affected peer/stream; never continue with a partial decision | HTTP `400`/`502`/`503` as applicable; gRPC `Cancelled`/`Unavailable`; SPOP protocol disconnect/closed ACK. If HTTP headers are already committed, terminate the incomplete transfer with that committed status; do not invent a retroactive status rewrite. | Connector-owned peer: `peer_error` or `protocol_error`; host-owned upstream: transaction-bound host/proxy error record. A missing record is an evidence gap, never inferred. | One request/peer fails; other peers remain eligible | Cancel stream, close FD, discard partial frame/body, remove transaction state | A fresh peer/request is accepted; no global accept-loop block |
+| P — peer/protocol abort | closed for the affected transaction; peer-local close is allowed | Close/reset only the affected peer/stream; never continue with a partial decision | HTTP `400`/`502`/`503` as applicable. If HTTP headers are already committed, terminate the incomplete transfer with that committed status; do not invent a retroactive status rewrite. | Connector-owned peer: `peer_error` or `protocol_error`; host-owned upstream: transaction-bound host/proxy error record. A missing record is an evidence gap, never inferred. | One request/peer fails; other peers remain eligible | Cancel stream, close FD, discard partial frame/body, remove transaction state | A fresh peer/request is accepted; no global accept-loop block |
 | I — invalid/incomplete engine result | closed | Treat the result as unusable and abort the current transaction | Same closed status as E; no partial allow | `invalid_engine_response` or `incomplete_engine_response` | Request is denied; malformed engine data is never trusted | Free parser/result buffers and destroy transaction exactly once | Follow-up request gets a fresh engine transaction |
-| C — cancel/shutdown | closed for in-flight work | Propagate cancellation, close stream/connection, and stop accepting new work during shutdown | HTTP `499`/`503` or host-specific closed status; gRPC `Cancelled` | `cancelled` or `shutdown` | Current work ends; operator sees bounded shutdown or controlled restart | Idempotent cancellation, bounded worker wait, FD/UDS removal; controlled restart if an engine call remains stuck | After restart/new listener, a control request is accepted |
-| L — limit/admission | closed | Reject only the over-limit request/stream before unbounded state allocation | HTTP `413`/`431`/`503`; gRPC `ResourceExhausted`; protocol limit error | `limit_rejected` | Caller receives a bounded rejection; service remains available | Release admission slot and partial buffers | A request within limits succeeds |
+| C — cancel/shutdown | closed for in-flight work | Propagate cancellation, close stream/connection, and stop accepting new work during shutdown | HTTP `499`/`503` or host-specific closed status | `cancelled` or `shutdown` | Current work ends; operator sees bounded shutdown or controlled restart | Idempotent cancellation, bounded worker wait, FD/UDS removal; controlled restart if an engine call remains stuck | After restart/new listener, a control request is accepted |
+| L — limit/admission | closed | Reject only the over-limit request/stream before unbounded state allocation | HTTP `413`/`431`/`503`; protocol limit error | `limit_rejected` | Caller receives a bounded rejection; service remains available | Release admission slot and partial buffers | A request within limits succeeds |
 | A — legitimate control | configured allow/block decision | Preserve the engine and rule decision; do not change security semantics during recovery | Normal configured status, including a deliberate block | `decision` | Positive control remains positive; block control remains blocked | Normal success cleanup | Must succeed after V1–V15 failures |
 | U — cleanup assertion | n/a (inherited from preceding class) | Verify process, port, UDS, stream, and transaction state are gone or defined | No stale listener/stream; preceding status remains observable | `cleanup_complete` or `cleanup_error` | Operator can safely retry/reload; leaks are actionable defects | Double cleanup is harmless; missing cleanup is a finding | Next request is not prevented by stale state |
 
@@ -203,143 +182,6 @@ the same-process controls and listener cleanup only for these HTTP/1.1 cases.
 It does not promote H2/H3, reload, full FD, engine-timeout, or complete
 17-vector coverage.
 
-### HAProxy SPOE/SPOP
-
-| Vector | Class | Local evidence |
-|---|---|---|
-| V1 | E | SOURCE_VALIDATED: engine startup failure is terminal for the agent |
-| V2 | E | SOURCE_VALIDATED: per-peer worker keeps failure local |
-| V3 | E | SELF_TEST_PASS: handshake/operation deadlines are bounded; a running native owner that exceeds `spoe-timeout` makes the queue terminal and requests controlled restart instead of blocking later work indefinitely |
-| V4 | I | SOURCE_VALIDATED: malformed protocol/result is closed; default is closed |
-| V5 | I | SOURCE_VALIDATED: incomplete result/handshake is closed |
-| V6 | P | SELF_TEST_PASS: peer close does not terminate the agent |
-| V7 | P | NOT_APPLICABLE: agent self-test has no HTTP upstream |
-| V8 | P | SELF_TEST_PASS: incomplete/slow HELLO is rejected by deadline |
-| V9 | P | SELF_TEST_PASS: `MSG_NOSIGNAL`/peer reset path recovers |
-| V10 | P | NOT_APPLICABLE: SPOP has framed protocol data, not HTTP body hooks |
-| V11 | P | NOT_APPLICABLE: SPOP has framed protocol data, not HTTP body hooks |
-| V12 | C | SELF_TEST_PASS: terminal owner shutdown waits at most the fixed one-second grace; a still-running native task is retained for process teardown instead of entering an unbounded join |
-| V13 | C | SELF_TEST_PASS: a running-owner timeout closes the listener, immediately rejects queued/new owner work, and returns controlled restart exit `75` without freeing reachable native state |
-| V14 | L | SELF_TEST_PASS: parallel healthcheck/follow-up HELLO succeeds; a saturated peer is closed locally while the parent accept loop remains free |
-| V15 | L | SELF_TEST_PASS: worker count `1..64`, `max-transactions` `1..4096` with at most `65536` slots across workers, header count/name/value/aggregate caps, bounded handshake/socket deadlines, and immediate peer-local close on worker saturation |
-| V16 | A | SELF_TEST_PASS: disabled response-phase NOTIFY returns `503` and is followed by a typed Block ACK (`403`) and fresh Allow (`200`) control; a fresh owner instance also accepts legitimate work after the terminal instance is torn down |
-| V17 | U | SELF_TEST_PASS: timeout quarantine preserves task lifetime, bounded shutdown does not free a running task, a later finite return drains exactly once, and request-only response-guard/self-test listeners are closed |
-
-SPOP writes use per-send `MSG_NOSIGNAL` (and `SO_NOSIGPIPE` where available);
-there is no global `SIGPIPE` ignore. Each peer is isolated in a bounded worker,
-and the default malformed/failure mode is closed. The explicit open mode is an
-operator choice and must be visible in configuration and evidence.
-If a native owner call is still running after its operation deadline, the
-agent closes admission and the listener, emits `event=spop-owner-timeout`, and
-returns exit `75` for supervisor restart. Its one-second shutdown grace never
-uses `pthread_cancel` and never destroys task, backend, transaction-cache, or
-engine state that the owner can still reach; process teardown reclaims that
-quarantined state.
-Response-companion shutdown is independently outer-bounded by the same fixed
-one-second grace. Before any listener join or worker wait, Common removes only
-the captured owned UDS inode. A failed or incomplete stop emits a terminal
-shutdown event and exits `75` without unwinding worker-reachable stack state;
-an identity-mismatched replacement path is deliberately retained.
-
-The selected SPOP path has no response-body stream. With
-`response-companion=none`, a positive `response-body-timeout` is rejected by
-configuration validation before server start with exit `2`; zero/default
-remains accepted and `spoe-timeout` remains a per-frame peer deadline. This is
-an explicit fail-closed configuration error, not a claimed stream-idle limit.
-Self-test PID, ready, and port paths are claimed with
-`O_CREAT|O_EXCL` (and `O_NOFOLLOW` where available); a collision is rejected
-without altering a caller-owned path, and cleanup unlinks only owned paths.
-
-`spoe-timeout` accepts only `1..60000` milliseconds and `worker-count` only
-`1..64`; zero, negative, overflowing, and trailing-text values are rejected
-before conversion. Typed peer strings that cannot fit their destination
-including its terminating NUL are also rejected rather than silently
-truncated. These are peer-local/configuration fail-closed outcomes; ordinary
-values retain their existing behavior.
-
-Every `headers_bin`, text-header, and response-header parse is fail-closed
-before allocation beyond 256 headers, a 256-byte name, an 8192-byte value, or
-16384 aggregate header bytes. The header vector grows geometrically only to
-that bound and a failed name/value allocation leaves no partially owned entry.
-`max-transactions` accepts only `1..4096`; startup also rejects any
-`worker-count * max-transactions` value above 65536 before it allocates a
-per-peer cache. An invalid limit is a visible configuration error with exit
-`2`, not an implicit open-mode fallback. The compiled SPOP resource-limit
-contract covers exact and over-limit header/count/cache controls.
-
-The default `worker-count=8` and the finite 64-worker maximum bound
-concurrent peer processes, cache slots, and native-engine initializations, but
-they are not a deployment memory reservation. Repeated pre-HELLO connections
-can still consume the bounded worker pool while each worker initializes its
-engine; live load characterization and an earlier protocol-admission budget
-remain a documented residual risk.
-
-The default `response-companion=none` profile rejects every response-phase
-activation (`enable-response-headers` or
-`response-phases`) with exit `2` before it creates a production listener or
-worker. This is fail-closed configuration rejection, not partial response
-enforcement; a valid request-only startup is the legitimate follow-up control.
-The `response-companion=native-htx` profile is the bounded,
-owner-preserving P3/P4 bridge: it permits response phases only after its
-private socket, identity, and body-limit validation succeeds.
-
-The current direct protocol run starts request-only with `max-transactions=1`.
-A peer response NOTIFY is rejected before transaction-cache processing and
-observed as `deny`/`503`/`response_phase_disabled_closed`; a real rule Block
-remained `403` and a fresh Allow remained `200`. The older cache-eviction
-fixture remains source-level evidence for the separately fail-closed
-`stateful_response_transaction_missing_closed` path, but is not a current
-production startup mode. This is production-agent evidence, not a native
-HAProxy client-status or FD-audit claim.
-
-`connectors/haproxy/harness/run_haproxy_spop_cache_miss.sh` reproduces that
-request-only response-guard sequence against a current agent when its build
-and runtime roots are explicitly task-owned. It asserts the response-guard
-`503`, real Block `403`, and fresh Allow `200`, then terminates the agent in
-its cleanup path.
-
-### lighttpd Stock
-
-| Vector | Class | Local evidence |
-|---|---|---|
-| V1 | E | SELF_TEST_PASS: current Stock host started and recorded the ABI-correct `native-lighttpd-plugin` connector event |
-| V2 | E | NOT_EXECUTED: in-transaction engine failure |
-| V3 | E | NOT_EXECUTED: live timeout run |
-| V4 | I | NOT_EXECUTED: invalid engine result |
-| V5 | I | NOT_EXECUTED: incomplete engine result |
-| V6 | P | SELF_TEST_PASS (bounded fallback only): direct client-cancel propagation and a Stock connector event were not observed or claimed; a configured 2-second gateway/proxy backend read-timeout contained the request, logged `read timeout on socket`, and a same-host `200` follow-up succeeded |
-| V7 | P | SELF_TEST_PASS: raw truncated upstream response closed and the bounded harness completed its cleanup; this is host/transport evidence, not a claim of a typed Stock connector event |
-| V8 | P | NOT_APPLICABLE: Stock module has no agent handshake |
-| V9 | P | NOT_EXECUTED: live reset run |
-| V10 | I | NOT_EXECUTED: premature request-body end |
-| V11 | P | SELF_TEST_PASS: raw truncated upstream response closed and the bounded harness completed its cleanup; this is host/transport evidence, not a claim of a typed Stock connector event |
-| V12 | C | NOT_EXECUTED: live Stock shutdown acceptance |
-| V13 | C | NOT_EXECUTED: live module-termination acceptance |
-| V14 | L | NOT_EXECUTED: parallelism acceptance; a separate bounded eight-request HTTP/1.1 run passed but does not fill this vector |
-| V15 | L | NOT_EXECUTED: maximum size/resource-limit acceptance |
-| V16 | A | SELF_TEST_PASS: same-host follow-up after the bounded fault paths returned `200`, and the identity control still returned `200 -> 403 -> 200` |
-| V17 | U | SELF_TEST_PASS: pidfd/session/port/UDS cleanup receipts passed for the first and replacement host; this does not promote the unexecuted V12--V15 vectors |
-
-The Stock raw-event identifier is selected from the same compile-time ABI
-boundary as the streaming hooks: unpatched headers emit
-`native-lighttpd-plugin`; the patched streaming-hook ABI emits
-`patched-native-lighttpd`. The focused identity run validates only provenance,
-P1 Allow/Block/follow-up behavior, and PID/listener cleanup; it does not fill
-the remaining Stock body, timeout, peer, shutdown, or parallelism vectors.
-A current bounded lifecycle run under
-`lighttpd-stock-lifecycle-v6-v10-20260825T100000Z` exercised the Stock host and
-replacement host. For V6, the client-close probe did not observe direct
-client-cancel propagation or a typed connector event; the 2-second gateway/
-proxy backend read-timeout was the explicit containment fallback, emitted the
-host `read timeout on socket` marker, and was followed by a same-host `200`
-control. The raw V7/V11 upstream-truncation fixture completed, eight bounded
-parallel HTTP/1.1 requests returned `200`, and host termination produced client
-EOF followed by restart controls `200 -> 403 -> 200`. These are bounded
-host/transport observations; they do not promote V12--V15 or full 17-vector
-acceptance. The pidfd/session/port/UDS receipts passed for both the first and
-replacement host. The older five-second timeout receipts remain retained as
-historical FND-PARENT-0311 evidence and are not silently rewritten.
-
 ### lighttpd Patched
 
 | Vector | Class | Local evidence |
@@ -377,19 +219,10 @@ before the controlled host stop. Its partial response, later controls, and
 post-stop cleanup are not V7/V11 promotion evidence; FND-PARENT-0311 tracks
 the required raw upstream/frontend closure harness.
 
-## Configuration-documentation boundary
-
-The generated files under `examples/*/configuration-reference*.md` were not
-edited. Their generator and its CI checks are outside this task's scope.
-`connectors/haproxy` source/direct documentation is canonical for the SPOP
-worker default and bounds until the generator can be changed in a separately
-authorized CI task. This is a documented evidence boundary, not an assertion
-that generated references are current.
-
 ## Residual risks and required next evidence
 
-The local source and focused self-tests cover the implemented safety controls,
-including the SPOP peer-isolation runtime test. Full live host runs for all
+The local source and focused self-tests cover the implemented safety controls.
+Full live host runs for all
 listed routes, complete TLS/HTTP/2/HTTP/3 matrices, and process/FD leak audits remain
 `BLOCKED_ENVIRONMENT` or `NOT EXECUTED` where shown above. In particular,
 uninterruptible native engine calls can require the documented controlled

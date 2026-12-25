@@ -70,7 +70,7 @@ static void copy_message(char *dst, size_t dst_len, const char *src) {
 
 /* The Common contract and native ModSecurity transaction must use the same
  * byte-for-byte correlation ID.  Do not truncate a host-supplied ID here:
- * a prefix collision would split ownership and companion lookup semantics. */
+ * a prefix collision would give two transactions the same identity. */
 static int copy_valid_haproxy_transaction_id(char *out, size_t out_size,
         const char *value) {
     size_t length = 0U;
@@ -151,18 +151,6 @@ struct haproxy_modsecurity_transaction {
     msconnector_transaction_contract contract;
     int contract_initialized;
     int request_authorization_only;
-    /* Companion ownership and the actual returned host result share a lifetime. */
-    struct {
-        int response_phases_require_companion;
-        int response_companion_handed_off;
-        int response_companion_claimed;
-        int outcome_recorded;
-        int native_response_status;
-        msconnector_decision_action response_companion_action;
-        char response_companion_transport_result[32];
-        int response_companion_visible_status;
-        int response_companion_connection_aborted;
-    } response_companion;
 };
 
 msconnector_transaction_error_class haproxy_modsecurity_transaction_error(
@@ -257,10 +245,7 @@ int haproxy_modsecurity_error_event_write_checked(
     case MSCONNECTOR_TRANSACTION_ERROR_CLIENT_CANCEL: id = MSCONN_EVENT_CLIENT_CANCEL; break;
     case MSCONNECTOR_TRANSACTION_ERROR_UPSTREAM_DISCONNECT: id = MSCONN_EVENT_UPSTREAM_DISCONNECT; break;
     case MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL:
-    case MSCONNECTOR_TRANSACTION_ERROR_PHASE_SEQUENCE:
-    case MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_MISSING:
-    case MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED:
-    case MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_MISMATCH: id = MSCONN_EVENT_PROTOCOL_ERROR; break;
+    case MSCONNECTOR_TRANSACTION_ERROR_PHASE_SEQUENCE: id = MSCONN_EVENT_PROTOCOL_ERROR; break;
     default: id = MSCONN_EVENT_CONNECTOR_ERROR; break;
     }
     msconnector_event_init(&event);
@@ -619,26 +604,10 @@ static int record_contract_decision(
         &transaction->contract, kind, common.rule_id, 0U);
 }
 
-/* Keep the distinction between a direct HTX phase and a response-companion
- * phase at the one native transaction owner.  In particular, no SPOP caller
- * may accidentally invoke the direct P3/P4 entry point after only receiving a
- * response notification: a real bridge must first hand off and then claim the
- * opaque correlation in the SPOP process. */
 static int begin_contract_phase(haproxy_modsecurity_transaction *transaction,
         enum msconnector_phase phase) {
     if (transaction == 0) {
         return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-    }
-    if ((phase == MSCONNECTOR_TRANSACTION_PHASE_P3 ||
-            phase == MSCONNECTOR_TRANSACTION_PHASE_P4) &&
-            transaction->response_companion.response_phases_require_companion) {
-        if (!transaction->response_companion.response_companion_claimed) {
-            (void)msconnector_transaction_contract_fail(&transaction->contract,
-                MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_MISSING, 0U);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
-        }
-        return msconnector_transaction_contract_begin_companion_phase(
-            &transaction->contract, phase, 0U);
     }
     return msconnector_transaction_contract_begin_phase(&transaction->contract,
         phase, 0U);
@@ -818,9 +787,6 @@ static int finish_body(
         transaction_failure(transaction, decision, MSCONNECTOR_TRANSACTION_ERROR_PHASE_SEQUENCE,
             "failed to record Common body decision");
         return 1;
-    }
-    if (phase->phase == 4) {
-        transaction->response_companion.native_response_status = decision->status;
     }
     return 0;
 }
@@ -1558,7 +1524,6 @@ static int begin_request_with_scope(
     }
     created->contract_initialized = 1;
     created->request_authorization_only = request_authorization_only;
-    created->response_companion.response_phases_require_companion = 0;
     created->transaction = create_request_transaction_with_id(engine->modsec,
         engine->rules, created->request_id);
     if (created->transaction == 0) {
@@ -1673,37 +1638,6 @@ int haproxy_modsecurity_transaction_begin_request_authorization(
     return begin_atomic_request(engine, request, 1, decision, transaction);
 }
 
-int haproxy_modsecurity_transaction_handoff_response_companion(
-        haproxy_modsecurity_transaction *transaction) {
-    if (transaction == 0 || !transaction->contract_initialized ||
-            !transaction->response_companion.response_phases_require_companion ||
-            transaction->response_companion.response_companion_handed_off) {
-        return 1;
-    }
-    if (msconnector_transaction_contract_handoff_response_companion(
-            &transaction->contract, 0U) != MSCONNECTOR_TRANSACTION_TRANSITION_OK) {
-        return 1;
-    }
-    transaction->response_companion.response_companion_handed_off = 1;
-    return 0;
-}
-
-int haproxy_modsecurity_transaction_claim_response_companion(
-        haproxy_modsecurity_transaction *transaction) {
-    if (transaction == 0 || !transaction->contract_initialized ||
-            !transaction->response_companion.response_phases_require_companion ||
-            !transaction->response_companion.response_companion_handed_off ||
-            transaction->response_companion.response_companion_claimed) {
-        return 1;
-    }
-    if (msconnector_transaction_contract_claim_response_companion(
-            &transaction->contract, 0U) != MSCONNECTOR_TRANSACTION_TRANSITION_OK) {
-        return 1;
-    }
-    transaction->response_companion.response_companion_claimed = 1;
-    return 0;
-}
-
 msconnector_transaction_error_class haproxy_modsecurity_transaction_error_class(
         const haproxy_modsecurity_transaction *transaction) {
     return transaction != NULL && transaction->contract_initialized ?
@@ -1714,8 +1648,6 @@ int haproxy_modsecurity_transaction_set_response_commit_state(
         haproxy_modsecurity_transaction *transaction,
         int headers_sent, int body_started) {
     if (transaction == 0 || !transaction->contract_initialized ||
-            (transaction->response_companion.response_phases_require_companion &&
-                !transaction->response_companion.response_companion_claimed) ||
             headers_sent < 0 || headers_sent > 1 || body_started < 0 || body_started > 1 ||
             (headers_sent == 0 && body_started != 0)) {
         return 1;
@@ -1725,51 +1657,6 @@ int haproxy_modsecurity_transaction_set_response_commit_state(
             MSCONNECTOR_TRANSACTION_TRANSITION_OK) {
         return 1;
     }
-    return 0;
-}
-
-int haproxy_modsecurity_transaction_record_response_companion_outcome(
-        haproxy_modsecurity_transaction *transaction,
-        msconnector_decision_action actual_action,
-        const char *transport_result,
-        int visible_http_status, int connection_aborted) {
-    size_t transport_len;
-    if (transaction == 0 || !transaction->contract_initialized ||
-            !transaction->response_companion.response_companion_claimed ||
-            transaction->response_companion.outcome_recorded ||
-            (msconnector_transaction_contract_is_terminal(&transaction->contract) &&
-                ((transaction->contract.status != MSCONNECTOR_TRANSACTION_STATUS_TERMINAL &&
-                  transaction->contract.status != MSCONNECTOR_TRANSACTION_STATUS_COMPLETED) ||
-                 (transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE &&
-                  transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT))) ||
-            actual_action < MSCONNECTOR_DECISION_ACTION_ALLOW ||
-            actual_action > MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION ||
-            transport_result == 0 || transport_result[0] == '\0' ||
-            strcmp(transport_result, "not_observable") == 0 ||
-            visible_http_status < 0 || visible_http_status > 999 ||
-            connection_aborted < 0 || connection_aborted > 1) {
-        return 1;
-    }
-    transport_len = 0U;
-    while (transport_len < sizeof(transaction->response_companion.response_companion_transport_result) &&
-            transport_result[transport_len] != '\0') {
-        ++transport_len;
-    }
-    if (transport_len >= sizeof(transaction->response_companion.response_companion_transport_result)) {
-        return 1;
-    }
-    transaction->response_companion.outcome_recorded = 1;
-    transaction->response_companion.response_companion_action = actual_action;
-    memcpy(transaction->response_companion.response_companion_transport_result, transport_result,
-        transport_len + 1U);
-    transaction->response_companion.response_companion_visible_status = visible_http_status;
-    transaction->response_companion.response_companion_connection_aborted = connection_aborted;
-    /* A native blocking decision (including native body-limit Reject) can
-     * already be terminal without a technical error;
-     * the host must still acknowledge its observed response before RELEASE.
-     * OUTCOME describes the host's observed action. It must not be fed back
-     * as a second engine decision; the Common contract's engine decision was
-     * already recorded during P1/P2/P3/P4 evaluation. */
     return 0;
 }
 
@@ -1788,10 +1675,9 @@ int haproxy_modsecurity_transaction_request_body_event(
                 (MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P2) ||
             transaction->contract.status != MSCONNECTOR_TRANSACTION_STATUS_WAITING_FOR_NEXT_PHASE ||
             transaction->contract.engine_decision != MSCONNECTOR_TRANSACTION_DECISION_ALLOW ||
-            transaction->contract.cleanup_started || transaction->contract.cleanup_complete ||
-            transaction->response_companion.response_companion_handed_off) {
+            transaction->contract.cleanup_started || transaction->contract.cleanup_complete) {
         msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
-            "request event requires its healthy completed native P2 before handoff", "haproxy");
+            "request event requires its healthy completed native P2", "haproxy");
         return 0;
     }
     /* ProcessPartial can accept an append call while retaining only a
@@ -1828,77 +1714,6 @@ int haproxy_modsecurity_transaction_request_body_event(
     event->flags.body_truncated = native_body_length < transaction->request_body.bytes_seen;
     event->body.bytes_seen = transaction->request_body.bytes_seen;
     event->body.bytes_inspected = native_body_length;
-    return 1;
-}
-
-int haproxy_modsecurity_transaction_response_event(
-        const haproxy_modsecurity_transaction *transaction,
-        const msconnector_decision *requested, msconnector_event *event,
-        msconnector_error *error) {
-    msconnector_decision canonical;
-    if (transaction == NULL || requested == NULL || event == NULL ||
-            !transaction->contract_initialized ||
-            !transaction->response_companion.response_companion_claimed ||
-            !transaction->response_companion.outcome_recorded ||
-            (!msconnector_decision_is_disruptive(requested) &&
-             requested->kind != MSCONNECTOR_DECISION_KIND_ALLOW) ||
-            (int)requested->phase != transaction->contract.last_completed_phase ||
-            (msconnector_decision_is_disruptive(requested) &&
-             requested->http_status != transaction->response_companion.native_response_status) ||
-            (requested->rule_id != NULL && strcmp(requested->rule_id, transaction->contract.rule_id) != 0) ||
-            (transaction->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT &&
-             requested->kind != MSCONNECTOR_DECISION_KIND_DENY) ||
-            (requested->phase != MSCONNECTOR_PHASE_RESPONSE_HEADERS &&
-             requested->phase != MSCONNECTOR_PHASE_RESPONSE_BODY) ||
-            (transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE &&
-             transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT) ||
-            (transaction->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
-             msconnector_transaction_decision_kind_from_engine(requested) !=
-                transaction->contract.engine_decision)) {
-        msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
-            "response event requires its completed native phase and recorded OUTCOME", "haproxy");
-        return 0;
-    }
-    if (!msconnector_decision_is_disruptive(requested)) {
-        msconnector_event_init(event);
-        return 2; /* Valid native Allow: no Common decision event. */
-    }
-    msconnector_decision_init(&canonical);
-    canonical.phase = (enum msconnector_phase)transaction->contract.last_completed_phase;
-    canonical.kind = requested->kind; /* Matched against the native contract above. */
-    canonical.status = MSCONNECTOR_STATUS_BLOCKED;
-    canonical.disruptive = 1;
-    canonical.http_status = transaction->response_companion.native_response_status;
-    canonical.rule_id = transaction->contract.rule_id;
-    canonical.reason = "native_response_intervention";
-    canonical.body_limit = transaction->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT;
-    if (!msconnector_decision_to_event(&canonical, event, "haproxy", transaction->request_id)) {
-        msconnector_error_set(error, MSCONNECTOR_ERROR_INTERNAL,
-            "response decision has no Common event", "haproxy");
-        return 0;
-    }
-    event->meta.integration_mode = "spop-htx-response-companion";
-    event->decision.rule_id = transaction->contract.rule_id;
-    event->decision.reason = "native_response_intervention";
-    event->decision.actual_action = msconnector_decision_action_name(
-        transaction->response_companion.response_companion_action);
-    event->http.original_http_status = transaction->contract.response_status;
-    event->http.visible_http_status = transaction->response_companion.response_companion_visible_status;
-    event->http.transport_result = transaction->response_companion.response_companion_transport_result;
-    event->flags.response_committed = transaction->contract.response_committed;
-    event->flags.headers_sent = transaction->contract.response_committed;
-    event->flags.response_started = transaction->contract.response_committed;
-    event->flags.body_started = transaction->response_body.started;
-    event->flags.connection_aborted = transaction->response_companion.response_companion_connection_aborted;
-    event->flags.eos_seen = (transaction->contract.completed_phase_mask &
-        MSCONNECTOR_TRANSACTION_PHASE_MASK_P4) != 0U;
-    event->flags.late_intervention = requested->phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
-        transaction->contract.response_committed;
-    /* OUTCOME carries no host phase4-mode; the owner default is not evidence. */
-    event->flags.late_intervention_mode = NULL;
-    event->body.bytes_seen = transaction->response_body.bytes_seen;
-    event->body.bytes_inspected = transaction->response_body.bytes_inspected;
-    event->body.content_type = transaction->contract.response_content_type;
     return 1;
 }
 
@@ -2027,7 +1842,6 @@ int haproxy_modsecurity_transaction_process_response_headers(
             "failed to record Common P3 decision");
         return 1;
     }
-    transaction->response_companion.native_response_status = decision->status;
     return 0;
 }
 

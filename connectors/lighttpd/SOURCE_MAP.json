@@ -71,7 +71,6 @@
     "common/runtime/msconnector_runtime_transaction.c",
     "common/runtime/msconnector_runtime_response.c",
     "common/runtime/msconnector_runtime_host_action.c",
-    "common/runtime/msconnector_runtime_companion.c",
     "common/runtime/msconnector_runtime_completion.c",
     "common/runtime/msconnector_runtime_internal.h",
     "common/include/msconnector/generic_mapper.h",

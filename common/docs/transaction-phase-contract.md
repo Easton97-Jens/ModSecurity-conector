@@ -9,8 +9,6 @@ Architecture rationale: [ADR-003](../../docs/decisions/ADR-003-shared-p1-p4-life
 ## Authority and derived P1–P4 meaning
 
 The product selection comprises Apache, NGINX, HAProxy HTX and patched lighttpd.
-The shared companion APIs below describe component contracts; they do not
-admit additional host profiles.
 
 This contract consolidates the existing neutral phases in
 <code>common/include/msconnector/phase.h</code>, the Common engine wrapper,
@@ -51,13 +49,12 @@ adapter timestamp or claiming clock synchronization between different hosts.
 
 The contract keeps two deliberately separate bounded identifiers. Its
 <code>transaction_id</code> is the byte-identical, validated host/request
-correlation key used by MRC1 and response companions. Its
+key. Its
 <code>canonical_transaction_id</code> is generated once per Common process as
 <code>txc-&lt;monotonic-time&gt;-&lt;atomic-sequence&gt;</code>; it is unique for
 contract ownership even when a host reuses the same external request ID. An
 atomic sequence overflow fails transaction creation rather than falling back
-to a lossy or shared identifier. Neither identifier is sent across the
-response-observer boundary.
+to a lossy or shared identifier.
 
 Admission is fail closed. A supplied transaction ID that cannot be copied as a
 bounded canonical ID (for example empty, control-byte, surrounding-whitespace,
@@ -68,16 +65,12 @@ deliberately distinct: it creates the internal bounded
 After a failed admission, legacy phase, bookkeeping, metadata, decision, and
 cleanup calls reject rather than treating an all-zero record as a transaction.
 
-An adapter profile's route ID (for example <code>haproxy-spoe-spop</code>) selects the
+An adapter profile's route ID (for example <code>haproxy-htx</code>) selects the
 implementation; it is not the transaction's host ID. Common Runtime derives
 the latter from the trusted mapped server endpoint as
 <code>&lt;route&gt;@&lt;server-address&gt;:&lt;port&gt;</code>, falling back only to the
 stable route ID when the host supplies no endpoint. Transaction and host IDs
-remain internal metadata. A request-only service returns only
-<code>x-msconnector-response-handle</code>: a server-generated, 32-byte random
-capability encoded as 64 lower-case hexadecimal characters. It is not derived
-from <code>x-request-id</code>, and neither transaction nor host ID crosses the
-response-observer boundary.
+remain internal metadata.
 
 The explicit FSM allows only P1 -> P2 -> P3 -> P4. P2/P4 stay active from the
 first chunk through EOS. It rejects duplicate, skipped, late, conflicting,
@@ -110,45 +103,8 @@ startup boundary.
 
 Header aggregates are capped at 256 fields and 65536 bytes. Native engine
 configuration owns body inspection limits and actions; independent resource
-controls remain checked. The response-companion registry holds at most 64
-pending capabilities by default. Admission reserves one of 128 total Runtime
-companion positions by default, counting pending handoffs and active sessions
-together. The Common Runtime keys <code>response_companion_pending_limit</code>
-and <code>response_companion_total_limit</code> select other limits with
-1 &lt;= pending &lt;= total &lt;= 1024; <code>response_companion_ttl</code>
-selects the capability lifetime between 1000 and 600000 ms (default 30000).
-See [Common connector configuration](../../examples/common/common-connector-configuration.md).
-A successful
-<code>CLAIM</code> atomically transfers ownership to the active session and
-immediately releases its pending reservation. The live transaction keeps a
-stable address within a bounded pool shared by pending and active companions.
-Running responses therefore leave pending handoff capacity available within
-the total admission budget. The Runtime-backed MRC1 listener permits the total
-limit plus 16 connection workers (144 by default), including headroom for claim
-and cleanup traffic. The generic backend listener
-retains its separate 64-worker limit. These bounded budgets can still reject
-requests under sustained overload; admission fails closed.
-
-Each rejected handoff increments exactly one registry counter:
-<code>pending_limit_rejections</code> when the pending limit is reached,
-otherwise <code>total_limit_rejections</code> when all total positions are
-occupied. The
-error code and message are unchanged. The Runtime also writes at most one line
-per second per registry to <code>stderr</code>, for example
-<code>msconnector warning: response companion capacity exhausted: limit=pending pending=64/64 occupied=64/128 pending_limit_rejections=1 total_limit_rejections=0 suppressed=0</code>.
-<code>suppressed</code> counts the rejections whose line was withheld since the
-previous line. The line carries counts only, never request data or handles.
-<code>msconnector_runtime_response_companion_registry_stats()</code> returns the
-current occupancy and both counters for monitoring integrations. The
-capacities themselves remain fixed.
-
-The registry creates a random opaque handle at handoff and permits exactly one
-claim. Canonical transaction IDs and handles are checked against both pending
-and active ownership. A monotonic TTL bounds ownership (30 seconds by the
-supplied request-only adapters). Expiry, cancel, release, and shutdown detach
-ownership before cleanup. A missing, expired, malformed, or replayed handle
-yields the same bounded correlation failure to the peer. Event JSONL remains
-metadata-only and has a separate 16384-byte limit.
+controls remain checked. Event JSONL is metadata-only and has a separate
+16384-byte limit.
 
 An exact native P2 body-limit rejection is a canonical, rule-ID-free deny:
 it preserves the actual native status, such as 403 or 413, emits the bounded
@@ -156,99 +112,22 @@ it preserves the actual native status, such as 403 or 413, emits the bounded
 terminalizes the transaction. Before commitment the host deny retains that
 status; an earlier phase's rule correlation must not be inherited.
 
-A live handoff records <code>handed_off</code> until the trusted observer
-atomically claims it for P3; only then can companion-only P3/P4 advance the
-FSM. Registry locks protect only short ownership changes, not native engine
-work. Independent transactions evaluate concurrently against the immutable
-loaded engine and rules. A blocking mutex protects only the shared JSONL sink
-and integrity hash chain; fallback transaction IDs use an atomic counter.
-Each adapter serializes calls on one transaction and drains them before
-destroying the runtime. Active sessions retain stable storage until terminal
-cleanup. CLAIM releases the pending reservation while retaining the bounded
-active slot, which is released once at cleanup. An expired entry already leased
-to a companion remains owned by that session: a duplicate CLAIM or pending
-expiry cannot detach or free it during native processing. Unleased entries may
-expire and be detached before native cleanup; their owner handles release or
-cancel even after shutdown closes admission. Shutdown refuses to free an in-use
-entry and requires active observers to quiesce before draining pending handoffs.
-The private <code>MRC1</code> UDS protocol
-uses a fixed 12-byte frame header, bounded frames, a required first
-<code>CLAIM</code>, P3 headers, monotonic commit, bounded P4 chunks, one EOS,
-then outcome and release/cancel. It carries only the opaque handle at CLAIM.
-Its generic payload maximum remains 65536 bytes. Only
-<code>RESPONSE_HEADERS</code> may use a payload of up to 66630 bytes, so the
-fixed MRC1 fields and up to 256 field-length prefixes can carry Common's
-65536-byte logical name/value aggregate. This does not raise the logical
-header limit: decoders still reject more than 256 fields or more than 65536
-aggregate name/value bytes, and every other opcode remains limited to 65536
-payload bytes.
-The MRC1 family currently requires protocol version 3. Its one-byte
-<code>CANCEL</code> payload is a canonical terminal cause:
-<code>0=client_cancel</code>, <code>1=upstream_disconnect</code>,
-<code>2=connector_error</code>, <code>3=protocol_error</code>,
-<code>4=engine_timeout</code>, <code>5=engine_unavailable</code>, and
-<code>6=invalid_engine_response</code>. Values 0 and 1 retain their lifecycle
-meaning; values 2--6 invoke the Common failure path with that exact error
-class. An observer/listener version mismatch, an unknown cause, or an observer
-that cannot speak v3 is fail closed: there is no v1/v2 or capability fallback.
-An unexpected private-socket EOF is a connector error, never guessed to be an
-upstream disconnect; a real upstream disconnect must be sent explicitly as
-cause 1 before the peer closes.
-An MRC1 result carries the canonical decision's HTTP status, not an
-acknowledgement status: successful <code>allow</code>, <code>log_only</code>,
-<code>drop</code>, and <code>connection_abort</code> may therefore carry
-<code>0</code> when no HTTP response exists. A receiver must accept precisely
-those statusless success cases for a decision-bearing operation and reject a
-statusless successful <code>deny</code>, <code>redirect</code>,
-<code>error</code>, or <code>unsupported</code> decision. The sole protocol
-exception is the successful <code>CANCEL</code> or <code>RELEASE</code> ACK:
-it has no engine decision and therefore uses the statusless <code>error</code>
-sentinel. An adapter may accept that sentinel only for those two cleanup
-operations, never for P1--P4. Nonzero MRC1 statuses are canonical HTTP
-statuses from <code>100</code> through <code>599</code>, never an
-acknowledgement code or an arbitrary three-digit value.
-Version 3 reserves bit 0 of RESULT payload byte 3 for a native response-body
-limit rejection. The sender derives it only from a typed native body-limit
-decision in response-body phase. It is valid only on successful
-<code>RESPONSE_EOS</code> or <code>OUTCOME</code> results with
-<code>deny</code>, HTTP 403, no error, and empty rule-ID and redirect fields.
-Unknown bits and inconsistent operation, decision, status or text fields are
-protocol errors. Cleanup acknowledgements carry no body-limit flag. HAProxy
-uses the flag to stop post-commit output even in Safe or Off; it never infers
-a native limit from HTTP 403 or an empty rule ID alone.
-
-A successful HAProxy Strict or typed Reject intervention is distinguished from
-a technical failure. Its clean action log requires successful terminal
-<code>RELEASE</code>/close. A rejected, timed-out or disconnected release
-retains a technical error and still stops output. Calling a stream-abort
-primitive does not manufacture an observed <code>OUTCOME</code>; client-visible
-termination and healthy follow-up traffic require independent host/wire evidence.
-
-The Common listener requires an absolute, canonical, owner-only parent
-directory, creates a 0600 socket, records its exact inode for cleanup, and on
-Linux checks <code>SO_PEERCRED</code> for every peer; unsupported identity
-platforms fail closed rather than falling back to TCP or mode bits alone.
-
-A successful MRC1 handoff also requires that this private listener is live at
-the moment ownership moves. <code>msconnector_response_companion_transport_ensure_running</code>
-is the shared precondition: after a terminal <code>poll</code> or
-<code>accept4</code> exit it joins and cleans the prior listener before it
-starts a fresh private socket. The direct HAProxy SPOE/SPOP handoff uses this precondition before backend admission. An incomplete cleanup or
-failed restart is a fail-closed connector error: no opaque handle is issued,
-no transaction is handed off, and no transport, version, or capability
-fallback is allowed.
+Independent transactions evaluate concurrently against the immutable loaded
+engine and rules. A blocking mutex protects only the shared JSONL sink and
+integrity hash chain; fallback transaction IDs use an atomic counter. Each
+adapter serializes calls on one transaction and drains them before destroying
+the runtime. A transaction keeps its storage until terminal cleanup.
 
 ## Finite request authorization
 
-An explicitly request-only adapter may declare direct phases P1/P2 (mask `3`)
-and no companion phases before native transaction creation. Its dedicated
+An explicitly request-only adapter may declare only the phases P1/P2 (mask `3`)
+before native transaction creation. Its dedicated
 `msconnector_transaction_contract_finish_request_authorization` operation
-accepts exactly completed P1/P2 with no active phase, response commitment, or
-handoff. It does not synthesize P3/P4. Cancelled, denied, and failed terminal
+accepts exactly completed P1/P2 with no active phase or response commitment. It
+does not synthesize P3/P4. Cancelled, denied, and failed terminal
 transactions retain their terminal cause and use the same cleanup ownership.
 Generic `finish` still requires all four phases (mask `15`). This finite
-authorization contract does not qualify a response companion or an unlimited
-request stream. Consumers must rebuild against the matching
+authorization contract does not qualify an unlimited request stream. Consumers must rebuild against the matching
 [Common/Runtime headers](../README.md#response-observations-and-rule-metadata).
 
 ## Uniform decisions
@@ -333,7 +212,7 @@ The result for the client, the exempt responses, and the host settings are in
 
 ## Safety and validation boundary
 
-- Native inspection policy and independent header, storage, registry and event resource guards remain enforced; the optional late Safe event exception above adds no body-size policy.
+- Native inspection policy and independent header, storage and event resource guards remain enforced; the optional late Safe event exception above adds no body-size policy.
 - Event JSONL contains counters and bounded metadata only, never body payloads.
 - Event JSONL and its corresponding integrity hash redact a non-empty literal
   query as `?<redacted>` while preserving the raw URI for WAF processing.
@@ -343,13 +222,10 @@ The result for the client, the exempt responses, and the host settings are in
 - Named integration modes resolve to an exact profile; unknown modes do not fall back.
 - All error, cancel, timeout, expiry, and normal paths use canonical cleanup.
 
-The focused contract test exercises the ten profiles, valid and invalid
-sequences, duplicate and missing phases, body/header/event-limit policy,
-invalid decisions, cancel, timeout, cleanup, parallel registration, and reuse.
-The live companion component test additionally exercises ownership handoff and
-claim, P3/P4, TTL expiry, cancel, parallel transactions, stream reuse, and
-shutdown cleanup. Native host compilation and live transport evidence remain
-separate from these unit/component checks.
+The Common unit tests (`make test-common-unit`) and the Framework contract tests
+exercise the retained profiles, valid and invalid sequences, limits, invalid
+decisions, cancel, timeout, and cleanup. Native host builds and live tests are
+separate from these unit checks.
 
 ## Related references
 

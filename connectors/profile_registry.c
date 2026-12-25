@@ -5,13 +5,13 @@
 
 static const msconnector_transaction_profile profiles[] = {
     {MSCONNECTOR_PROFILE_APACHE, "apache", "apache", "native-httpd-module",
-        MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 0, 1},
+        MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0, 1},
     {MSCONNECTOR_PROFILE_NGINX, "nginx", "nginx", "native-nginx-http-module",
-        MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 0, 1},
+        MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0, 1},
     {MSCONNECTOR_PROFILE_HAPROXY_HTX, "haproxy-htx", "haproxy", "htx-filter",
-        MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 0, 1},
+        MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0, 1},
     {MSCONNECTOR_PROFILE_LIGHTTPD_PATCHED, "lighttpd-patched", "lighttpd",
-        "patched-native-lighttpd", MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 0U, 1, 1}
+        "patched-native-lighttpd", MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL, 1, 1}
 };
 
 static int equal_text(const char *left, const char *right) {

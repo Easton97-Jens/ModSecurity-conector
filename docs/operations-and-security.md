@@ -7,7 +7,7 @@
 Use this guide before running a connector outside a disposable local test.
 The safest baseline is simple:
 
-- keep listeners, admin endpoints, processors, and private companions on
+- keep listeners and admin endpoints on
   loopback or private UDS unless exposure is explicitly designed;
 - keep generated runtime/build/evidence data outside the source checkout;
 - use bounded request/response, header, message/frame, timeout, and storage

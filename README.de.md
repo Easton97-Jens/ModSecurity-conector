@@ -18,7 +18,7 @@ ist noch keiner freigegeben.
 | --- | --- | --- | --- |
 | Apache | Funktioniert, mit einer bekannten Lücke | 2.4.72: HTTP/1.1, HTTP/2 | Das Backend kann Teile des Request-Bodys bekommen, bevor Phase 2 entschieden ist ([TODO](connectors/apache/TODO.de.md)) |
 | NGINX | Funktioniert | 1.31.11: HTTP/1.1, HTTP/2, HTTP/3 | Die HTTP/2- und HTTP/3-Tests über das Framework ausführen ([TODO](connectors/nginx/TODO.de.md)) |
-| HAProxy | Funktioniert, braucht den gepatchten Build | 3.2.28: HTTP/1.1, HTTP/2, HTTP/3 | Den ungenutzten Companion-Pfad entfernen; Regeln direkt in der HAProxy-Konfiguration annehmen ([TODO](connectors/haproxy/TODO.de.md)) |
+| HAProxy | Funktioniert, braucht den gepatchten Build | 3.2.28: HTTP/1.1, HTTP/2, HTTP/3 | Regeln direkt in der HAProxy-Konfiguration annehmen ([TODO](connectors/haproxy/TODO.de.md)) |
 | lighttpd | Funktioniert, braucht den gepatchten Build | 1.4.85: HTTP/1.1, HTTP/2 | Nur die unten genannten Punkte für alle vier ([TODO](connectors/lighttpd/TODO.de.md)) |
 
 Bei allen vier fehlen ein aufgezeichneter Nachweislauf, Lasttests und

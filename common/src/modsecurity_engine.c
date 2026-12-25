@@ -146,48 +146,25 @@ static void fail_contract_from_error(msconnector_modsecurity_transaction *tx,
         engine_contract_now_ms());
 }
 
-static int begin_contract_phase_for_route(
-    msconnector_modsecurity_transaction *tx,
-    enum msconnector_phase phase,
-    int companion,
-    msconnector_error *error)
+static int begin_contract_phase(msconnector_modsecurity_transaction *tx,
+    enum msconnector_phase phase, msconnector_error *error)
 {
     if (phase != MSCONNECTOR_PHASE_LOGGING &&
         msconnector_transaction_contract_is_terminal(canonical_contract(tx))) {
         return fail_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
             "transaction is terminal");
     }
-    if (companion && tx->contract == 0) {
-        return fail_error(error, MSCONNECTOR_ERROR_UNSUPPORTED_PHASE,
-            "companion phase requires a bound transaction contract");
-    }
     if (is_business_phase(phase) && tx->contract != 0) {
-        if ((companion ? msconnector_transaction_contract_begin_companion_phase(
-                canonical_contract(tx), phase, engine_contract_now_ms()) :
-                msconnector_transaction_contract_begin_phase(
-                    canonical_contract(tx), phase, engine_contract_now_ms())) ==
+        if (msconnector_transaction_contract_begin_phase(canonical_contract(tx),
+                phase, engine_contract_now_ms()) ==
             MSCONNECTOR_TRANSACTION_TRANSITION_OK) {
             return 1;
         }
     } else if (msconnector_transaction_state_begin_phase(&tx->state, phase)) {
         return 1;
     }
-    {
-        return fail_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
-            "transaction phase is duplicate, skipped, late, or terminal");
-    }
-}
-
-static int begin_contract_phase(msconnector_modsecurity_transaction *tx,
-    enum msconnector_phase phase, msconnector_error *error)
-{
-    return begin_contract_phase_for_route(tx, phase, 0, error);
-}
-
-static int begin_companion_contract_phase(msconnector_modsecurity_transaction *tx,
-    enum msconnector_phase phase, msconnector_error *error)
-{
-    return begin_contract_phase_for_route(tx, phase, 1, error);
+    return fail_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+        "transaction phase is duplicate, skipped, late, or terminal");
 }
 
 /* A streaming append opens P2/P4 at the first observed chunk.  The matching
@@ -200,15 +177,6 @@ static int begin_or_resume_contract_phase(
 {
     return contract_phase_is_active(tx, phase) ? 1 :
         begin_contract_phase(tx, phase, error);
-}
-
-static int begin_or_resume_companion_contract_phase(
-    msconnector_modsecurity_transaction *tx,
-    enum msconnector_phase phase,
-    msconnector_error *error)
-{
-    return contract_phase_is_active(tx, phase) ? 1 :
-        begin_companion_contract_phase(tx, phase, error);
 }
 
 static int complete_contract_phase(
@@ -501,7 +469,6 @@ typedef struct response_call {
     msconnector_decision *decision;
     msconnector_error *error;
     enum msconnector_phase phase;
-    int companion;
     int (*fn)(void *, void *, const msconnector_response *, msconnector_decision *,
         msconnector_error *);
 } response_call;
@@ -522,7 +489,6 @@ static int call_response(
         error = &local_error;
     }
     const enum msconnector_phase phase = call->phase;
-    const int companion = call->companion;
     int (*fn)(void *, void *, const msconnector_response *, msconnector_decision *,
         msconnector_error *) = call->fn;
     if (!tx_ready(tx, error)) {
@@ -542,11 +508,7 @@ static int call_response(
     if (decision != 0) {
         msconnector_decision_set_allow(decision);
     }
-    if (companion != 0) {
-        if (!begin_companion_contract_phase(tx, phase, error)) {
-            return 0;
-        }
-    } else if (!begin_contract_phase(tx, phase, error)) {
+    if (!begin_contract_phase(tx, phase, error)) {
         return 0;
     }
     if (!operation_succeeded(fn(tx->engine->ops.userdata, tx->native_transaction,
@@ -563,7 +525,6 @@ typedef struct append_call {
     size_t size;
     msconnector_error *error;
     enum msconnector_phase phase;
-    int companion;
     int (*fn)(void *, void *, const unsigned char *, size_t, msconnector_error *);
     const char *unsupported_message;
 } append_call;
@@ -592,9 +553,7 @@ static int call_append(
         return fail_error(error, MSCONNECTOR_ERROR_UNSUPPORTED_CAPABILITY,
             call->unsupported_message);
     }
-    if (!(call->companion ? begin_or_resume_companion_contract_phase(tx,
-                call->phase, error) :
-            begin_or_resume_contract_phase(tx, call->phase, error)) ||
+    if (!begin_or_resume_contract_phase(tx, call->phase, error) ||
         !msconnector_transaction_contract_can_append_body(canonical_contract(tx),
             call->phase == MSCONNECTOR_PHASE_RESPONSE_BODY)) {
         return fail_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
@@ -613,7 +572,6 @@ static int call_finish(
     msconnector_decision *decision,
     msconnector_error *error,
     enum msconnector_phase phase,
-    int companion,
     int (*fn)(void *, void *, msconnector_decision *, msconnector_error *),
     const char *unsupported_message)
 {
@@ -631,8 +589,7 @@ static int call_finish(
     if (decision != 0) {
         msconnector_decision_set_allow(decision);
     }
-    if (!(companion ? begin_or_resume_companion_contract_phase(tx, phase, error) :
-            begin_or_resume_contract_phase(tx, phase, error))) {
+    if (!begin_or_resume_contract_phase(tx, phase, error)) {
         return 0;
     }
     if (!operation_succeeded(fn(tx->engine->ops.userdata, tx->native_transaction,
@@ -713,7 +670,7 @@ int msconnector_modsecurity_append_request_body(
     msconnector_error *error)
 {
     const append_call call = {
-        data, size, error, MSCONNECTOR_PHASE_REQUEST_BODY, 0,
+        data, size, error, MSCONNECTOR_PHASE_REQUEST_BODY,
         tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.append_request_body,
         "incremental request body ingestion is unsupported"
     };
@@ -726,7 +683,6 @@ int msconnector_modsecurity_finish_request_body(
     msconnector_error *error)
 {
     return call_finish(tx, decision, error, MSCONNECTOR_PHASE_REQUEST_BODY,
-        0,
         tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.finish_request_body,
         "request body finalization is unsupported");
 }
@@ -738,20 +694,7 @@ int msconnector_modsecurity_process_response_headers(
     msconnector_error *error)
 {
     response_call call = {
-        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_HEADERS, 0,
-        response_op(tx, MSCONNECTOR_PHASE_RESPONSE_HEADERS)
-    };
-    return call_response(tx, &call);
-}
-
-int msconnector_modsecurity_process_response_headers_companion(
-    msconnector_modsecurity_transaction *tx,
-    const msconnector_response *response,
-    msconnector_decision *decision,
-    msconnector_error *error)
-{
-    response_call call = {
-        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_HEADERS, 1,
+        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_HEADERS,
         response_op(tx, MSCONNECTOR_PHASE_RESPONSE_HEADERS)
     };
     return call_response(tx, &call);
@@ -764,20 +707,7 @@ int msconnector_modsecurity_process_response_body(
     msconnector_error *error)
 {
     response_call call = {
-        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_BODY, 0,
-        response_op(tx, MSCONNECTOR_PHASE_RESPONSE_BODY)
-    };
-    return call_response(tx, &call);
-}
-
-int msconnector_modsecurity_process_response_body_companion(
-    msconnector_modsecurity_transaction *tx,
-    const msconnector_response *response,
-    msconnector_decision *decision,
-    msconnector_error *error)
-{
-    response_call call = {
-        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_BODY, 1,
+        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_BODY,
         response_op(tx, MSCONNECTOR_PHASE_RESPONSE_BODY)
     };
     return call_response(tx, &call);
@@ -790,23 +720,9 @@ int msconnector_modsecurity_append_response_body(
     msconnector_error *error)
 {
     const append_call call = {
-        data, size, error, MSCONNECTOR_PHASE_RESPONSE_BODY, 0,
+        data, size, error, MSCONNECTOR_PHASE_RESPONSE_BODY,
         tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.append_response_body,
         "incremental response body ingestion is unsupported"
-    };
-    return call_append(tx, &call);
-}
-
-int msconnector_modsecurity_append_response_body_companion(
-    msconnector_modsecurity_transaction *tx,
-    const unsigned char *data,
-    size_t size,
-    msconnector_error *error)
-{
-    const append_call call = {
-        data, size, error, MSCONNECTOR_PHASE_RESPONSE_BODY, 1,
-        tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.append_response_body,
-        "incremental companion response body ingestion is unsupported"
     };
     return call_append(tx, &call);
 }
@@ -817,19 +733,8 @@ int msconnector_modsecurity_finish_response_body(
     msconnector_error *error)
 {
     return call_finish(tx, decision, error, MSCONNECTOR_PHASE_RESPONSE_BODY,
-        0,
         tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.finish_response_body,
         "response body finalization is unsupported");
-}
-
-int msconnector_modsecurity_finish_response_body_companion(
-    msconnector_modsecurity_transaction *tx,
-    msconnector_decision *decision,
-    msconnector_error *error)
-{
-    return call_finish(tx, decision, error, MSCONNECTOR_PHASE_RESPONSE_BODY,
-        1, tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.finish_response_body,
-        "companion response body finalization is unsupported");
 }
 
 int msconnector_modsecurity_process_logging(msconnector_modsecurity_transaction *tx, msconnector_error *error)

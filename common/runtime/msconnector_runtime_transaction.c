@@ -23,16 +23,6 @@ int begin_contract_phase(
     return result == MSCONNECTOR_TRANSACTION_TRANSITION_OK ? 1 :
         contract_error(error, result, NULL);
 }
-int begin_companion_contract_phase(
-    msconnector_runtime_transaction *transaction,
-    enum msconnector_phase phase,
-    msconnector_error *error) {
-    int result = msconnector_transaction_contract_begin_companion_phase(
-        &transaction->contract, phase, transaction_now_ms());
-
-    return result == MSCONNECTOR_TRANSACTION_TRANSITION_OK ? 1 :
-        contract_error(error, result, NULL);
-}
 /* P2 and P4 remain active while a streaming host supplies successive data
  * chunks.  Beginning the same phase for each chunk would turn every second
  * chunk into a duplicate-phase violation instead of preserving the one phase
@@ -40,13 +30,11 @@ int begin_companion_contract_phase(
 int begin_or_resume_streaming_body_phase(
     msconnector_runtime_transaction *transaction,
     enum msconnector_phase phase,
-    int companion,
     msconnector_error *error) {
     if (transaction->contract.active_phase == (int)phase) {
         return 1;
     }
-    return companion ? begin_companion_contract_phase(transaction, phase, error) :
-        begin_contract_phase(transaction, phase, error);
+    return begin_contract_phase(transaction, phase, error);
 }
 int complete_contract_phase(
     msconnector_runtime_transaction *transaction,
@@ -488,7 +476,7 @@ int msconnector_runtime_transaction_append_request_body_chunk(
     transaction->request_body.bytes_seen += size;
     if (append_size > 0U &&
         !begin_or_resume_streaming_body_phase(transaction,
-            MSCONNECTOR_PHASE_REQUEST_BODY, 0, error)) {
+            MSCONNECTOR_PHASE_REQUEST_BODY, error)) {
         return 0;
     }
     if (append_size > 0U &&
