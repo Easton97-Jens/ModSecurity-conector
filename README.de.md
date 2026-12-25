@@ -160,7 +160,9 @@ die Regeln auswertet. Es ist das empfohlene Profil für Envoy.
   Client schon empfängt, bricht Strict ab.
 - **Grenzen:** Request-Bodys über 1 MiB erhalten `500`. Ein Header-Wert mit 7000
   Byte geht durch, einer mit 12.000 Byte erhält `500`. Envoy selbst schließt bei
-  mehr als 100 Request-Headern die Verbindung.
+  mehr als 100 Request-Headern die Verbindung. Eine Antwort über
+  `SecResponseBodyLimit` mit der Aktion `Reject` wird abgebrochen, andere Anfragen
+  laufen weiter.
 - **Bei Ausfall:** Ist der Dienst aus, erhalten Clients `500`.
 
 `envoy-ext-authz` fragt einen Autorisierungsdienst, bevor Envoy eine Anfrage

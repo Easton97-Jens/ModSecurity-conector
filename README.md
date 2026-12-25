@@ -150,7 +150,8 @@ evaluates the rules. It is the recommended profile for Envoy.
   already receiving.
 - **Limits:** request bodies above 1 MiB get `500`. A header value of 7000 bytes
   passes, a value of 12,000 bytes gets `500`. Envoy itself closes the connection
-  at more than 100 request headers.
+  at more than 100 request headers. A response above `SecResponseBodyLimit` with
+  the action `Reject` is cut off; other requests continue.
 - **On failure:** if the service is down, clients get `500`.
 
 `envoy-ext-authz` asks an authorization service before it forwards a request. A
