@@ -35,9 +35,9 @@ implements the engine operations (`Ops`) over `modsecurity-rs`, while
 
 Requirements:
 
-- Rust 1.88 (the channel in [`rust-toolchain.toml`](rust-toolchain.toml)) with
+- Rust 1.90 (the channel in [`rust-toolchain.toml`](rust-toolchain.toml)) with
   rustfmt and clippy;
-- libModSecurity v3.0.18 or newer, selected with `MODSECURITY_INCLUDE_DIR` and
+- the tested libModSecurity v3.0.19 (API minimum v3.0.18), selected with `MODSECURITY_INCLUDE_DIR` and
   `MODSECURITY_LIB_DIR` (otherwise pkg-config, then the system directories);
 - an absolute `OUTPUT_ROOT` outside the checkout for the Cargo build output.
 
@@ -60,9 +60,10 @@ pinned toolchain and with stable Rust.
 ## Test framework
 
 [`modules/ModSecurity-test-Framework`](modules/ModSecurity-test-Framework) is
-the pinned test framework. Its connector checks still expect the removed C
-tree, so the Framework-based workflows (`lint`, report governance, maintenance
-workflows) fail until the Framework recognizes the Rust repository.
+the separately versioned test framework. Rust-specific adapter and guard tests
+are developed in its paired branch. The ordinary Parent gitlink remains an
+independent revision selection; Framework-based jobs need exact-head checks
+against the selected pair. No full connector profile is accepted yet.
 
 ## Security and license
 
@@ -72,4 +73,6 @@ is licensed under Apache-2.0 ([LICENSE](LICENSE)); third-party notices are in
 
 ## Documentation
 
-See the [documentation index](docs/README.md).
+Start at the [documentation index](docs/README.md) for the Rust architecture,
+build and test commands, version sources, and the remaining migration work.
+English and German companions are maintained together.

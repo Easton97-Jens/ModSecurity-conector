@@ -24,9 +24,7 @@ execution never grants permission to:
 ## Tool-specific authentication and isolation
 
 Keep independently required authentication, sandbox and provenance launchers.
-Their owning policies still apply. For SonarQube, authentication and execution
-remain owned by `sonarqube-policy.md` and the existing
-`/usr/local/bin/sonar-with-env` starter. Do not copy global hook registrations into
+Their owning policies still apply. Do not copy global hook registrations into
 project configuration or alter unrelated hooks, trust or credentials.
 
 Command execution and tool authentication are separate boundaries; neither

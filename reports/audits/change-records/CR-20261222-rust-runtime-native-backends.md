@@ -1472,3 +1472,36 @@ updater tests and Parent structure validation also pass. This is build-helper an
 control-plane verification; no new native host qualification is claimed. Existing
 host receipts retain their original source, commands and scope. The four Common
 Rust work-in-progress files remain unchanged for the next migration milestone.
+
+### Synchronize both Rust branches on 2026-12-27
+
+The requested integration uses fresh Parent `rust` at `4348834dbeb4deaf400981abe203be2010ee5fdd`
+and Framework `rust` at `42f34b33aeec5751ebc6829edf23996f11f3d23f`.
+Published task history is retained through ordinary merges. The Parent inherits
+the Framework gitlink and matching workflow/lock references from this Parent
+base; its dependent PR introduces no additional Framework revision. MRTS remains
+`488e75388d917615feecab91650c3278b9c78b1e`.
+
+The merged interpreter pin is Python3.15.3, the reference Go pin is1.27.5, and
+the native Rust CI SDK stays libModSecurity3.0.19. The version-lock reader accepts
+exactly the historical four-key shape or the five-key shape with a strictly
+validated Go version, preserving that field through projection. Maintenance
+targets now match the current Rust workflow surface: four retained component
+data contracts, the project lock and lint. Trusted-base reconstruction, exact
+Git identities, isolated tokenless validation and file/mode restrictions remain
+enforced. Retired C compiler/document generation does not acquire replacement
+write authority. Six pre-existing missing license headers are corrected without
+changing program statements.
+
+Actual Python3.15.3 checks pass245 focused Framework guards,85 maintenance/parser
+controls and24 extracted publisher admission cases; these are separate scopes.
+Parent structure, inherited-policy identities and SPDX checks also pass.
+The merged active Framework selection is77 executions/100 cases under the
+unchanged80/100 cap. Earlier80/100 receipts describe their earlier selection.
+Common Rust WIP is preserved byte-for-byte in an external task snapshot.
+
+Incoming reference changes to request hold and release behavior require their
+own Rust parity evidence. Exact committed-head CI, the clean Rust combination
+contract and actual host/namespace acceptance remain separate checks. Earlier
+806-test/compiler and native host receipts retain their original source
+identities; this merge does not requalify them. Full profile acceptance remains0/10.

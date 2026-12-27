@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """
 E2d2 Differential Harness - Rust vs C Runtime Comparison
 

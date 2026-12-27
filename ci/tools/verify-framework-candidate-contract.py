@@ -30,12 +30,17 @@ if __package__:
     from ..lib.framework_revision_pins import (
         FRAMEWORK_PATH, FrameworkRevisionPinsError, load_framework_revision_pins, read_framework_mrts_gitlink,
     )
+    from ..lib.reviewed_nginx_transition import OLD_NGINX, NEW_NGINX, is_reviewed_transition
 else:
     _pins = runpy.run_path(str(Path(__file__).resolve().parents[2] / "ci/lib/framework_revision_pins.py"))
     FrameworkRevisionPinsError = _pins["FrameworkRevisionPinsError"]
     FRAMEWORK_PATH = _pins["FRAMEWORK_PATH"]
     load_framework_revision_pins = _pins["load_framework_revision_pins"]
     read_framework_mrts_gitlink = _pins["read_framework_mrts_gitlink"]
+    _transition = runpy.run_path(str(Path(__file__).resolve().parents[2] / "ci/lib/reviewed_nginx_transition.py"))
+    OLD_NGINX = _transition["OLD_NGINX"]
+    NEW_NGINX = _transition["NEW_NGINX"]
+    is_reviewed_transition = _transition["is_reviewed_transition"]
 
 
 MAX_INPUT_BYTES = 512 * 1024
@@ -507,9 +512,10 @@ def _safe_yaml_value(value: str, label: str) -> str:
 
 
 def _parent_assignment(
-    root: Path, projection: ParentProjection | ParentPolicyProjection
+    root: Path, projection: ParentProjection | ParentPolicyProjection,
+    *, projection_revision: str | None = None,
 ) -> str:
-    text = _projection_text(root, projection.relative_path)
+    text = _projection_text(root, projection.relative_path, projection_revision=projection_revision)
     if projection.syntax == "yaml":
         pattern = re.compile(
             rf"(?m)^[ \t]*{re.escape(projection.name)}[ \t]*:[ \t]*(?P<value>[^\r\n#]+?)[ \t]*(?:#.*)?$"
@@ -647,8 +653,22 @@ def _workflow_projection(root: Path, text: str, name: str, revision: str) -> str
         raise ContractError(f"cannot verify pinned workflow handoff: {error}") from error
 
 
-def _projection_text(root: Path, relative: str) -> str:
-    """Select projection data by the checked Parent lock, never ambient HEAD."""
+def _reviewed_workflow_projection(text: str, relative: str, old: str, candidate: str) -> str:
+    """Use the same trusted Parent renderer as publication, without writes."""
+    if not is_reviewed_transition(old, candidate):
+        raise ContractError("NGINX prospective projection is not a separately reviewed transition")
+    sync = runpy.run_path(str(Path(__file__).resolve().with_name("sync-framework-component-versions.py")))
+    specs = [spec for spec in sync["FRAMEWORK_SHA_PROJECTION_TARGETS"] if spec.relative_path == relative]
+    if len(specs) != 1 or specs[0].syntax != "framework-workflow":
+        raise ContractError("NGINX transition requires a fixed workflow projection")
+    try:
+        return sync["_render_framework_workflow"](specs[0], text, old, candidate)
+    except ValueError as error:
+        raise ContractError(f"cannot render reviewed NGINX transition: {error}") from error
+
+
+def _projection_text(root: Path, relative: str, *, projection_revision: str | None = None) -> str:
+    """Read locked data, or the exact separately reviewed prospective projection."""
     if (Path(relative).is_absolute() or not relative
             or any(part in ("", ".", "..") for part in relative.split("/"))):
         raise ContractError(f"unsafe registered handoff path: {relative}")
@@ -657,17 +677,29 @@ def _projection_text(root: Path, relative: str) -> str:
     # Standalone captured fixtures have no Parent Git repository. In a real
     # checkout, migrated source ownership takes precedence over stale local files.
     captured_fixture = not (root / ".git").exists()
+    revision = None
+    if projection_revision is not None:
+        if captured_fixture:
+            raise ContractError("reviewed NGINX prospective projection requires a Git checkout")
+        revision = str(load_framework_revision_pins(root)["framework_sha"])
+        if not is_reviewed_transition(revision, projection_revision):
+            raise ContractError("NGINX prospective projection is not a separately reviewed transition")
     if not migrated or captured_fixture:
         text = _read_text(path, f"registered handoff projection {relative}")
         if (relative in (NGINX_EXACT_HEAD_WORKFLOW_PATH, NGINX_FULL_SMOKE_WORKFLOW_PATH)
                 and "Easton97-Jens/ModSecurity-test-Framework/" in text):
             revision = str(load_framework_revision_pins(root)["framework_sha"])
+            if projection_revision is not None:
+                text = _reviewed_workflow_projection(text, relative, revision, projection_revision)
+                revision = projection_revision
             return _workflow_projection(root, text, path.name, revision)
+        if projection_revision is not None:
+            raise ContractError("reviewed NGINX transition requires a pinned Framework workflow caller")
         return text
     # These source IDs moved to Framework. Preserve its source-map authority,
     # but read that map and the mapped files from the selected immutable pin.
     framework = _require_directory(root / FRAMEWORK_PATH, "Framework object repository")
-    revision = str(load_framework_revision_pins(root)["framework_sha"])
+    revision = projection_revision or str(load_framework_revision_pins(root)["framework_sha"])
     try:
         mapping = json.loads(_framework_blob(framework, revision, "connector_suite/source-map.json"))
         mapped = mapping["paths"][relative]
@@ -833,16 +865,17 @@ def _verify_framework_sha_contract(
 
 
 
-def _verify_unprotected_nginx_handoff(root: Path, values: dict[str, str]) -> None:
+def _verify_unprotected_nginx_handoff(root: Path, values: dict[str, str],
+                                       *, projection_revision: str | None = None) -> None:
     for projection in PARENT_NGINX_PROJECTIONS:
-        observed = _parent_assignment(root, projection)
+        observed = _parent_assignment(root, projection, projection_revision=projection_revision)
         expected = values[projection.value_name]
         if observed != expected:
             raise ContractError(
                 f"unprotected NGINX handoff mismatch at "
                 f"{projection.relative_path}:{projection.name}"
             )
-    exact_head = _projection_text(root, NGINX_EXACT_HEAD_WORKFLOW_PATH)
+    exact_head = _projection_text(root, NGINX_EXACT_HEAD_WORKFLOW_PATH, projection_revision=projection_revision)
     # The hosted inventory runner consumes the provisioned runtime rather than
     # a separate --nginx-archive argument. Keep the complete reviewed tuple and
     # Parent provenance policy across its explicit env -i boundary.
@@ -862,9 +895,9 @@ def _verify_unprotected_nginx_handoff(root: Path, values: dict[str, str]) -> Non
             )
 
 
-def _verify_parent_nginx_policy(root: Path) -> None:
+def _verify_parent_nginx_policy(root: Path, *, projection_revision: str | None = None) -> None:
     for projection in PARENT_NGINX_POLICY_PROJECTIONS:
-        observed = _parent_assignment(root, projection)
+        observed = _parent_assignment(root, projection, projection_revision=projection_revision)
         if observed != projection.expected_value:
             raise ContractError(
                 f"Parent NGINX policy mismatch at {projection.relative_path}:{projection.name}"
@@ -900,7 +933,19 @@ def verify_contract(
                                    expected_candidate_mrts_sha)
     nginx = parse_candidate_nginx_handoff(framework_common)
     _verify_parent_nginx_policy(repository_root)
-    _verify_unprotected_nginx_handoff(repository_root, nginx)
+    if is_reviewed_transition(expected_parent_sha, candidate_sha):
+        if candidate_framework_root is None or expected_candidate_mrts_sha is None:
+            raise ContractError("reviewed NGINX transition requires exact Framework and MRTS Git evidence")
+        if nginx != NEW_NGINX:
+            raise ContractError("candidate NGINX tuple differs from the separately reviewed transition")
+        # The retained Parent still runs the old Framework. First prove that
+        # old handoff, then validate the exact prospective workflow and mapped
+        # data bytes that the publisher will select. No candidate code runs.
+        _verify_unprotected_nginx_handoff(repository_root, OLD_NGINX)
+        _verify_parent_nginx_policy(repository_root, projection_revision=candidate_sha)
+        _verify_unprotected_nginx_handoff(repository_root, nginx, projection_revision=candidate_sha)
+    else:
+        _verify_unprotected_nginx_handoff(repository_root, nginx)
     return nginx
 
 

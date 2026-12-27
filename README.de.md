@@ -37,9 +37,9 @@ implementiert die Engine-Operationen (`Ops`) über `modsecurity-rs`;
 
 Voraussetzungen:
 
-- Rust 1.88 (der Kanal aus [`rust-toolchain.toml`](rust-toolchain.toml)) mit
+- Rust 1.90 (der Kanal aus [`rust-toolchain.toml`](rust-toolchain.toml)) mit
   rustfmt und clippy;
-- libModSecurity v3.0.18 oder neuer, ausgewählt über `MODSECURITY_INCLUDE_DIR`
+- das geprüfte libModSecurity v3.0.19 (API-Minimum v3.0.18), ausgewählt über `MODSECURITY_INCLUDE_DIR`
   und `MODSECURITY_LIB_DIR` (sonst pkg-config, dann die Systemverzeichnisse);
 - ein absolutes `OUTPUT_ROOT` außerhalb des Checkouts für die Cargo-Ausgabe.
 
@@ -62,10 +62,11 @@ gepinnten Toolchain und mit stabilem Rust aus.
 ## Test-Framework
 
 [`modules/ModSecurity-test-Framework`](modules/ModSecurity-test-Framework) ist
-das gepinnte Test-Framework. Seine Connector-Prüfungen erwarten noch den
-entfernten C-Baum; die Framework-gestützten Workflows (`lint`,
-Report-Governance, Wartungs-Workflows) schlagen deshalb fehl, bis das Framework
-das Rust-Repository erkennt.
+das getrennt versionierte Test-Framework. Rust-spezifische Adapter- und
+Schutztests entstehen in seinem zugehörigen Branch. Der gewöhnliche Parent-
+Gitlink bleibt eine unabhängige Revisionsauswahl; Framework-gestützte Jobs
+brauchen Prüfungen am exakten gewählten Paar. Noch ist kein vollständiges
+Connector-Profil abgenommen.
 
 ## Sicherheit und Lizenz
 
@@ -75,4 +76,6 @@ Drittanbieter-Hinweise stehen unter [licenses/](licenses/README.de.md).
 
 ## Dokumentation
 
-Siehe den [Dokumentationsindex](docs/README.de.md).
+Der [Dokumentationsindex](docs/README.de.md) führt zur Rust-Architektur,
+zu Build- und Testbefehlen, Versionsquellen und offener Migrationsarbeit.
+Englische und deutsche Fassungen werden gemeinsam gepflegt.

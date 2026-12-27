@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Build the Rust HTX filter into the exact contract-selected HAProxy source.
 
 No connector C overlay is copied or patched. Output is task-local and must be

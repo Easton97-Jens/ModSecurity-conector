@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Test script for modsecurity-rs with Mock FFI simulation
 // Validates Rust code structure without needing actual libmodsecurity SDK
 

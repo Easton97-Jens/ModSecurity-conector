@@ -25,7 +25,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-COMMAND-EXECUTION"
 source = ".codex/context/command-execution-policy.md"
-sha256 = "160968d06e94f31e4ed08350f89d5139d858a132e94214c5ae58642f3c9fb98c"
+sha256 = "5db6bb10c81783d2ede91372084861c8c7fa54b76e7a929ff919e6dd109989ce"
 inheritable = true
 
 [[policies]]
@@ -43,13 +43,13 @@ inheritable = true
 [[policies]]
 id = "PARENT-DELIVERY-AND-CI"
 source = ".codex/context/delivery-and-ci.md"
-sha256 = "423c10f4e99367f948d91aa559edfc52ee35fe35b84b3a8df22728f21b6448e4"
+sha256 = "afa7052be89e353616ee749e12949cc4406069ec3ab9a2f44fd53c5df796d53b"
 inheritable = true
 
 [[policies]]
 id = "PARENT-DOCUMENTATION-AND-TRACEABILITY"
 source = ".codex/context/documentation-and-traceability.md"
-sha256 = "7c6f3d419e4c6278592d1f24794201ed592819b12062270a2e86c7a880f89099"
+sha256 = "186f7ab29d1557b54a05d815e4c855590dcca21558390a5e732c9e9428b19dd9"
 inheritable = true
 
 [[policies]]
@@ -61,7 +61,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-FINDINGS"
 source = ".codex/context/findings-policy.md"
-sha256 = "14fd7c7fb774c81088c88069a435dfd0452b669e62205fb159e2d442261f494b"
+sha256 = "ebb11b754d9cf58dde74ce0684d5c3e7ec01b36d42d48f2069f308e273a37b88"
 inheritable = true
 
 [[policies]]
@@ -85,7 +85,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-MASTER-INTEGRATION"
 source = ".codex/context/master-integration.md"
-sha256 = "73a55eee25948fc24f0cc67f3507961d5a0967df02b45998e1fa6d83bf49e288"
+sha256 = "f2b08d7ec7a77195f239a64ff8cf98168e0295292c70f94fdaae70ff4696c35a"
 inheritable = true
 
 [[policies]]
@@ -103,7 +103,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-PR-REMEDIATION"
 source = ".codex/context/pr-remediation.md"
-sha256 = "6581ff6431cdbf03f97d33bf09fcdb6b837bcdff382fdc011b6095cd7da37a20"
+sha256 = "60b01e2059d4c7788cb34e1262bc9dda38ecf30b6ca5ac15fa610151d6b48c52"
 inheritable = true
 
 [[policies]]
@@ -139,7 +139,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-SONARQUBE-POLICY"
 source = ".codex/context/sonarqube-policy.md"
-sha256 = "f79a1f7437a5c59323befebb721b1d5e0f4360b12d057c38fc46f3efcc62a84e"
+sha256 = "879aeb213d05b078077d1faa685ea549c85c458910f7968bb1a57dc73ab23b86"
 inheritable = true
 
 [[policies]]

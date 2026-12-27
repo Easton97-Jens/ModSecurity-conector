@@ -6,7 +6,9 @@
 
 Maintain ordinary Parent revision and toolchain selections in
 [`ci/tooling/project-versions.lock.json`](../../ci/tooling/project-versions.lock.json).
-The closed schema has exactly four keys:
+The merge working-tree lock currently has five fields. The strict parser also
+admits authenticated historical four-field locks and validates `go_version`
+when present. Check every selected field before reporting a revision:
 
 | Key | Meaning |
 | --- | --- |
@@ -14,6 +16,7 @@ The closed schema has exactly four keys:
 | `framework_sha` | Exact ordinary Framework revision |
 | `mrts_sha` | Exact nested MRTS revision |
 | `python_version` | Stable Python 3.15 patch toolchain |
+| `go_version` | Stable Go patch toolchain for the remaining Go integrations |
 
 Read the selected values directly from the linked JSON record; this reference
 does not maintain another copy of them.
@@ -27,12 +30,15 @@ The Rust workspace keeps its pins next to the code:
 
 | Pin | Where | Meaning |
 | --- | --- | --- |
-| Minimum supported Rust version 1.88 | `rust-version` in the root [`Cargo.toml`](../../Cargo.toml) and `channel` in [`rust-toolchain.toml`](../../rust-toolchain.toml) | The `test-rust` workflow runs this toolchain and the current stable one |
+| Minimum supported Rust version 1.90 | `rust-version` in the root [`Cargo.toml`](../../Cargo.toml) and `channel` in [`rust-toolchain.toml`](../../rust-toolchain.toml) | The `test-rust` workflow runs this toolchain and the current stable one |
 | Crate dependencies | [`Cargo.lock`](../../Cargo.lock) | Exact versions and checksums; builds use `--locked`. Dependabot proposes updates |
-| libModSecurity v3.0.18 | `LIBMODSECURITY_VERSION` and `LIBMODSECURITY_SHA256` in [`test-rust.yml`](../../.github/workflows/test-rust.yml); `MINIMUM_VERSION` in [`modsecurity-rs/build.rs`](../../modsecurity-rs/build.rs) | CI builds the checksum-verified release tarball; the build script refuses older headers |
+| Selected libModSecurity v3.0.19 | `LIBMODSECURITY_VERSION` and `LIBMODSECURITY_SHA256` in [`test-rust.yml`](../../.github/workflows/test-rust.yml) | CI builds the checksum-verified release tarball |
+| Minimum libModSecurity API v3.0.18 | `MINIMUM_VERSION` in [`modsecurity-rs/build.rs`](../../modsecurity-rs/build.rs) | The build script refuses older headers; this minimum does not select the CI release |
 
-The Framework still selects libModSecurity v3.0.17 for its own runs. Raising
-it to v3.0.18 is Framework work.
+Read the selected Framework SDK separately from its own source. Historical
+Framework and host results do not qualify the merged Rust head. The merge
+working-tree lock and generated `.python-version` now select Python 3.15.3;
+exact committed provenance and CI checks are still pending.
 
 ## Revision provenance
 
@@ -84,8 +90,7 @@ make sync-project-versions
 make check-project-versions
 ```
 
-Local working agreements may require an execution wrapper around these native
-command payloads. `ci/tools/sync-project-versions.py --sync` and `--check`
+Execute these authorized native commands directly. `ci/tools/sync-project-versions.py --sync` and `--check`
 implement these targets. `--check` reports drift and fails instead of silently
 repairing it. Exact committed revision provenance is a separate check: the
 ordinary workflow reader runs
@@ -97,6 +102,8 @@ it retains existing metadata, monotonic-version and publication guards.
 Publisher guards check the central lock's field scope for existing branches and
 new candidates. The Framework updater changes the approved ordinary Framework
 selection and its registered projections, preserving toolchain/MRTS fields.
+Its workflow target registry must be reconciled with the Rust CI surface before
+the next pin update; removed C-era workflows cannot be silently skipped.
 
 Writers share a `flock` on the `ci/tooling` directory, check file identity and
 contents before replacement, and track replacements before directory fsync so
@@ -108,6 +115,6 @@ Rerun the checks before publication and repair only task-owned drift.
 ## Evidence boundaries
 
 A synchronized view, provenance check or unit-test pass proves its own layer.
-Real connector runtime and Sonar results must bind to the delivered exact head.
+Real connector runtime results must bind to the delivered exact head.
 Framework, Parent and MRTS delivery remain separate; a Parent revision change
 never merges a Framework PR.

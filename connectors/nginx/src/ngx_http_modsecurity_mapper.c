@@ -197,7 +197,8 @@ int ngx_http_modsecurity_map_request(ngx_http_request_t *r,
         ++header_count;
     }
 
-    out->method = ngx_http_modsecurity_pool_strndup(r->pool, r->method_name.data, r->method_name.len);
+    ngx_str_t method = ngx_http_modsecurity_original_method(r);
+    out->method = ngx_http_modsecurity_pool_strndup(r->pool, method.data, method.len);
     out->uri = ngx_http_modsecurity_pool_strndup(r->pool, r->unparsed_uri.data, r->unparsed_uri.len);
     out->http_version = ngx_http_modsecurity_http_version(r->pool, r);
     out->hostname = ngx_http_modsecurity_request_hostname(r->pool, r, headers, header_count);

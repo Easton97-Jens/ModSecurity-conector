@@ -1,9 +1,11 @@
 version: 2
 updates:
-  - package-ecosystem: "pip"
-    # The only pip manifest is ci/requirements/sonar-coverage.txt; Dependabot
-    # scans the requirements/ child directory of the configured directory.
-    directory: "/ci"
+  - package-ecosystem: "gomod"
+    directories:
+      - "/connectors/envoy/ext_proc"
+      - "/connectors/traefik/composite_middleware"
+      - "/connectors/traefik/native_middleware"
+      - "/connectors/traefik/response_observer"
     schedule:
       interval: "weekly"
     cooldown:

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """
 Extended E2d2 Differential Harness - Expanded Test Coverage
 

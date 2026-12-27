@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! # ModSecurity Core: Transaction Management
 //!
 //! Portierte Logik aus common/src/transaction_id.c mit 100% Funktionalitätserhalt.

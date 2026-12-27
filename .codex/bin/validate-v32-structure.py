@@ -79,7 +79,7 @@ if SONAR_WRAPPER not in sonar:
     errors.append('sonarqube-policy.md lacks canonical sonar-with-env wrapper')
 if SONAR_WRAPPER in services:
     errors.append('analysis-services-policy.md duplicates the canonical Sonar wrapper path')
-if '../sonarqube-policy.md' not in services:
+if '## SonarQube' in services and '../sonarqube-policy.md' not in services:
     errors.append('analysis-services-policy.md does not delegate Sonar to ../sonarqube-policy.md')
 
 for q in ROOT.rglob('*'):

@@ -9,6 +9,7 @@
 /*
  * ModSecurity connector for nginx, http://www.modsecurity.org/
  * Copyright (c) 2015 Trustwave Holdings, Inc. (http://www.trustwave.com/)
+ * Copyright (c) 2026 OWASP Foundation (http://www.owasp.org/)
  *
  * You may not use this file except in compliance with
  * the License.  You may obtain a copy of the License at
@@ -258,6 +259,20 @@ ngx_http_modsecurity_phase4_log_native_completion(ngx_http_request_t *r,
         ctx->response_body_bytes_inspected, ctx->response_body_append_calls
     };
 
+    if (ctx->response_body_encoded) {
+        /* Encoded bodies are deliberately not passed to the Engine. Do not
+         * emit a normal phase4_completion event claiming body inspection. */
+        if (retained != 0U || ctx->response_body_bytes_inspected != 0U ||
+            ctx->response_body_append_calls != 0U ||
+            native_result != 1 || ctx->contract.last_completed_phase !=
+                MSCONNECTOR_PHASE_RESPONSE_BODY) {
+            (void)msconnector_transaction_contract_fail(&ctx->contract,
+                MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE, 0U);
+            return NGX_ERROR;
+        }
+        return NGX_OK;
+    }
+
     /* The native getter and completed contract are processing evidence,
      * independent of optional JSONL observability. Never swallow an invalid
      * retained length or impossible supplied/seen/phase relation. */
@@ -448,6 +463,32 @@ ngx_http_modsecurity_append_response_body_buffer(
     if (buffer == NULL) {
         return NGX_ERROR;
     }
+    if (ctx->response_body_encoded) {
+        uintmax_t bytes = 0;
+        if (ngx_buf_in_memory(buffer)) {
+            if (buffer->pos == NULL || buffer->last == NULL ||
+                (uintptr_t)buffer->last < (uintptr_t)buffer->pos) {
+                return NGX_ERROR;
+            }
+            bytes = (uintmax_t)((uintptr_t)buffer->last - (uintptr_t)buffer->pos);
+        } else if (buffer->in_file) {
+            if (buffer->file_pos < 0 || buffer->file_last < buffer->file_pos ||
+                (buffer->file_last > buffer->file_pos && buffer->file == NULL)) {
+                return NGX_ERROR;
+            }
+            bytes = (uintmax_t)buffer->file_last - (uintmax_t)buffer->file_pos;
+        }
+        if (bytes > SIZE_MAX) {
+            return NGX_ERROR;
+        }
+        ctx->response_body_bytes_seen = msconnector_transaction_counter_add(
+            ctx->response_body_bytes_seen, (size_t)bytes);
+        if (bytes > 0) {
+            ctx->response_body_seen = 1;
+            ctx->response_body_truncated = 1;
+        }
+        return NGX_OK;
+    }
     if (ngx_buf_in_memory(buffer)) {
         uintmax_t span;
 
@@ -496,7 +537,8 @@ ngx_http_modsecurity_discard_replaced_response_body(ngx_http_request_t *r,
         if (source->in_file) {
             source->file_pos = source->file_last;
         }
-        if (ctx->replacement_body_terminal_sent ||
+        if (ctx->replacement_page_pending ||
+            ctx->replacement_body_terminal_sent ||
             !(source->flush || source->sync || source->last_buf ||
               source->last_in_chain)) {
             continue;
@@ -880,8 +922,9 @@ ngx_http_modsecurity_process_response_body_chain(ngx_http_request_t *r,
             return ngx_http_modsecurity_phase4_fail_control(r, mcf, ctx,
                 MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);
         }
+        /* A subrequest's last_in_chain is not the main response EOS. */
         is_request_processed = chain->buf->last_buf ||
-            chain->buf->last_in_chain;
+            (r != r->main && chain->buf->last_in_chain);
         if (!is_request_processed) {
             segment_previous = chain;
             continue;

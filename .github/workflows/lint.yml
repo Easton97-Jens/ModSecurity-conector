@@ -7,6 +7,11 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: >-
+    connector-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   scaffold-lint:
     runs-on: ubuntu-26.04
@@ -24,7 +29,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected_framework=1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3
+          expected_framework=42f34b33aeec5751ebc6829edf23996f11f3d23f
           declared_framework=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
           actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
           test "$declared_framework" = "$expected_framework"
@@ -41,9 +46,12 @@ jobs:
           EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
         run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
       - name: Validate the pinned Framework and explicit connector context
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@42f34b33aeec5751ebc6829edf23996f11f3d23f
         with:
-          framework-revision: 1fdfcf412bb6bbedf88e423876d75ff4a1e1e5a3
+          framework-revision: 42f34b33aeec5751ebc6829edf23996f11f3d23f
+      - name: Install hash-locked CI test dependency
+        run: |
+          python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache
       - name: Check required documentation
         run: |
           set -eu

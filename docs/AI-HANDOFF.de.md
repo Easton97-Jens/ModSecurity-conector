@@ -4,14 +4,20 @@
 
 ## Aktives Ziel und Befugnisse
 
-Stand2026-12-24 UTC. Vollständige Migration des projekteigenen C/C++/Go-Codes
+Integrationsstand27.12.2026 UTC. Vollständige Migration des projekteigenen C/C++/Go-Codes
 auf Rust über alle zehn Profile und das separate Framework. **Gesamtziel offen.**
 Externe libModSecurity bleibt unverändert und ausschließlich über modsecurity-rs
 angebunden. Referenzen erst nach vollständiger passender Abnahme entfernen.
-Normale Zwischencommits/Pushes und Entwurfs-PRs mit Ziel rust sind autorisiert;
-kein Merge, Force-Push oder master-Eingriff. C-Befunde gehören nur in die
+Normale Zwischencommits/Pushes und Entwurfs-PRs mit Ziel rust sind autorisiert,
+einschließlich der Integration der aktuellen `rust`-Basis in bestehende PR-
+Branches. Kein PR-Merge in master, Force-Push oder master-Eingriff. C-Befunde gehören nur in die
 ignorierte lokale0600-Datei. Lokales Sonar ist ausgenommen, unabhängige CI bleibt.
-Keine Subagenten sind aktiv oder beauftragt.
+Die eingehende `rust`-Basis wählt Go1.27.5 und einen bisherigen HAProxy-Overlay
+3.2.28 und ergänzt Request-Hold-, Phase-Release- und NGINX-Upstream-Änderungen.
+Jedes anwendbare Verhalten vor einer Paritätsaussage auf Rust-Pfaden portieren
+oder nachweisen. Vollständige Profilabnahme bleibt0/10. Die datierten Stände
+unten gehören zu ihren aufgezeichneten Quellpaaren; keiner qualifiziert allein
+den laufend integrierten Head.
 
 ## Parallele Worker-Fixture-Identität, 2026-12-24
 
@@ -104,7 +110,7 @@ späteren Veröffentlichungsständen und deren exakter CI getrennt. Normale
 getrennte Framework-/Parent-Veröffentlichung, aktuelle CI und beide gepflegten
 PR-Rücklesungen werden gesondert erfasst. Vollständige Abnahme0/10.
 
-## Aktueller NGINX-Kompatibilitätsstand, 2026-12-24
+## NGINX-Kompatibilitätsstand, 2026-12-24 (historisches Quellpaar)
 
 Das exakte veröffentlichte Paar Parent6272f71b/Framework81c5dce5 besteht nun
 aktuelle offizielle Stock-NGINX1.31.11 Mainline und1.30.9 Stable mit beiden echten
@@ -135,7 +141,7 @@ kompilieren. Spätere Dokumentations-Heads samt CI bleiben vom exakten6272/81-
 Runtime-Paar getrennt. Beide DraftPR580/307 behalten Profilchecklisten; volle
 Abnahme0/10. Früherer SDK-/Worker-Stand unten behält eigene Quell-/Artefakthistorie.
 
-## Aktueller veröffentlichter Stand und geprüfte Quellen, 2026-12-24
+## Veröffentlichter Stand und geprüfte Quellen, 2026-12-24 (historisches Quellpaar)
 
 Die veröffentlichte Worker-Basis Parenta7bef1f6/Framework61c86424 hat erfolgreiche
 exakte Head-Parent-CI51498605445 (Stable/MSRV) und Framework-test-common51499949956/
@@ -612,7 +618,7 @@ behalten Ziel rust; kein Merge, Framework-Gitlink-/Pin-Update oder MRTS-Eingriff
 ist autorisiert. Private Pläne/Nachweise bleiben extern oder ignoriert. Die
 vollständige Migration bleibt offen.
 
-## Aktuelle Implementierung
+## Rust-Implementierungsstand vor der Integration
 
 - Stable1.100.1, tasklokales MSRV1.90.0, externe Builds/Caches/Toolchains.
   Unverändertes offizielles GitHub-SDK libModSecurity3.0.19, Commit
@@ -672,6 +678,10 @@ vollständige Migration bleibt offen.
   Common-FNV-Prüfung mit lighttpd prüft lokale Konsistenz, keine Authentifizierung.
 
 ## Frühere Prüfstände
+
+Dies sind historische quellgebundene Prüfungen einschließlich alter C-/Rust-
+Vergleiche. Sie belegen weder den aktuellen Merge-Head noch vollständige
+Profilabnahme.
 
 | Prüfung | Ergebnis und Grenze |
 | --- | --- |

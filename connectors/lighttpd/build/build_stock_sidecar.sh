@@ -68,7 +68,7 @@ compile_runtime_binary() {
         -I "$CONNECTOR_DIR/stock_sidecar" \
         -I "$MODSECURITY_INCLUDE_DIR" \
         "$source" \
-        "$REPO_ROOT/common/runtime/msconnector_runtime.c" \
+        "$REPO_ROOT"/common/runtime/msconnector_runtime*.c \
         "$REPO_ROOT/connectors/profile_registry.c" \
         "$REPO_ROOT"/common/src/*.c \
         -L "$MODSECURITY_LIB_DIR" \
@@ -89,8 +89,9 @@ source_inputs_sha256() {
         for source in \
             "$CONNECTOR_DIR/stock_sidecar/stock_sidecar.c" \
             "$CONNECTOR_DIR/stock_sidecar/stock_sidecar.h" \
-            "$REPO_ROOT/common/runtime/msconnector_runtime.c" \
+            "$REPO_ROOT"/common/runtime/msconnector_runtime*.c \
             "$REPO_ROOT/common/runtime/msconnector_runtime.h" \
+            "$REPO_ROOT/common/runtime/msconnector_runtime_internal.h" \
             "$REPO_ROOT/connectors/profile_registry.c" \
             "$REPO_ROOT/connectors/profile_registry.h" \
             "$REPO_ROOT/common/src/header_validation_internal.h" \

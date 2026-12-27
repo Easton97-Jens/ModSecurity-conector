@@ -50,7 +50,6 @@ Thumbs.db
 CLAUDE.md
 .claude
 .aws
-.sonarlint
 .cto-toolkit
 
 # Generated test-matrix and runtime reports are never committed: the

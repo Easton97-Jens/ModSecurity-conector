@@ -4,13 +4,19 @@
 
 ## Active goal and authority
 
-Snapshot 2026-12-24 UTC. Complete the user's full project-owned C/C++/Go to Rust
+Integration snapshot 2026-12-27 UTC. Complete the user's full project-owned C/C++/Go to Rust
 migration across all ten profiles and Framework. **Overall work is unfinished.**
 External libModSecurity stays unchanged and is accessed only through modsecurity-rs.
 Preserve references until full matching acceptance. User authorizes normal
-interim commits/pushes and Draft PRs targeting rust. No merge, force-push or master
-integration is authorized. C findings belong only in the ignored 0600 local file;
-local Sonar is waived, independent CI remains active. No agents are running.
+interim commits/pushes and Draft PRs targeting rust, including integration of
+the latest `rust` base into the existing PR branches. No PR merge into master,
+force-push, or master integration is authorized. C findings belong only in the ignored 0600 local file;
+local Sonar is waived, independent CI remains active. The incoming `rust` base
+selects Go 1.27.5 and a HAProxy 3.2.28 legacy overlay and adds request hold,
+phase release, and NGINX upstream changes. Port or verify each applicable
+behavior on the Rust routes before claiming parity. Full-profile acceptance is
+still 0/10. The dated checkpoints below belong to their recorded source pairs;
+none qualifies the in-progress merged head by itself.
 
 ## Parallel worker-fixture identity, 2026-12-24
 
@@ -52,7 +58,7 @@ unchanged. New-head CI and both maintained PR readbacks are recorded separately.
 The original full migration, clean Rust combination contract and profile
 acceptance remain unfinished; full acceptance0/10.
 
-## Current NGINX compatibility checkpoint, 2026-12-24
+## NGINX compatibility checkpoint, 2026-12-24 (historical source pair)
 
 The exact published Parent6272f71b/Framework81c5dce5 pair now passes current
 official stock NGINX1.31.11 Mainline and1.30.9 Stable on both actual compilers.
@@ -125,7 +131,7 @@ qualified6d570be1/b61835bc candidate remains distinct from later publication
 heads and exact-head CI. Normal separate Framework/Parent publication, current
 CI and both maintained PR readbacks are recorded separately. Full acceptance0/10.
 
-## Current published checkpoint and qualified sources, 2026-12-24
+## Published checkpoint and qualified sources, 2026-12-24 (historical source pair)
 
 Published worker baseline Parenta7bef1f6/Framework61c86424 has successful exact-
 head ParentCI51498605445 (Stable/MSRV) and Frameworktest-common51499949956/
@@ -566,7 +572,7 @@ requires its own pushed-head CI. Parent/FW Draft PRs remain580/307, base rust;
 no merge, Framework gitlink/pin update or MRTS change is authorized. Private
 plans/evidence remain external or ignored. Full migration remains unfinished.
 
-## Current implementation
+## Rust implementation snapshot before integration
 
 - Stable 1.100.1 and task-local MSRV 1.90.0; heavy data/cache/toolchains stay
   external. Existing SDK is unmodified official GitHub libModSecurity v3.0.19;
@@ -627,6 +633,9 @@ plans/evidence remain external or ignored. Full migration remains unfinished.
   projection is shared with lighttpd; hash consistency is not authentication.
 
 ## Earlier validation checkpoints
+
+These are historical source-bound checks, including old C/Rust differentials.
+They do not establish current merged-head or complete profile acceptance.
 
 | Check | Result and boundary |
 | --- | --- |

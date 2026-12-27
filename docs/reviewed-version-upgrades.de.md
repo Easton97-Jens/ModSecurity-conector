@@ -2,32 +2,57 @@
 
 **Sprache:** [English](reviewed-version-upgrades.md) | Deutsch
 
-## Zuständigkeit und Freigabe
+## Aktuelle Versionsquellen und Freigabe
 
-Die Framework-Datei `ci/lib/common.sh` definiert die geprüften Upstream-Identitäten. Die Parent-Verbraucher müssen dazu passen; Konsistenz ist jedoch keine Freigabe einer neuen Version. NGINX bleibt außerhalb der generischen Liste veränderlicher Quellfelder; das exakte ModSecurity-v3-Tupel aus Repository, Tag und Commit ist registriert. Der Parent-Submodul-Updater wird manuell gestartet und vergleicht Candidates nicht mehr mit einem festen Shell-Strukturhash. Er erstellt einen Draft-PR, niemals einen automatischen Merge. Vor Annahme des PR müssen der vollständige Framework-Diff und Runtime-Checks geprüft werden; ein manueller Start ist keine Quellcodefreigabe.
+Der Rust-Workspace bezieht seine minimale Compilerversion aus `Cargo.toml` und
+`rust-toolchain.toml`, Crate-Versionen und Prüfsummen aus `Cargo.lock` und das
+gewählte offizielle libModSecurity-Release aus `.github/workflows/test-rust.yml`.
+Die aktuellen Quellen wählen Rust 1.90 und libModSecurity 3.0.19;
+`modsecurity-rs` prüft zusätzlich seine eigene minimale kompatible API-Version.
+Die Parent-Datei `ci/tooling/project-versions.lock.json` bindet Framework,
+MRTS, Python und die eingehende Go-Auswahl. Vor einer Aussage über gewählte
+Revisionen das tatsächlich gemergte Lock und passende Gitlinks lesen.
+Framework-Komponentenidentitäten gehören weiterhin zu ihren geprüften
+Quellaufzeichnungen; übereinstimmende Angaben sind keine Release-Abnahme.
 
-## Frühe Konsistenzprüfung
+Die eingehende `rust`-Basis wählt Go 1.27.5 und für den bisherigen HAProxy-
+Overlay 3.2.28. Der Rust-HAProxy-Pfad dokumentiert noch eine ältere Overlay-
+Auswahl. Den neueren Host-Vertrag mit Quell-, Build- und Laufzeitprüfungen
+prüfen und portieren; der Versionswechsel des alten Pfads beweist keine Rust-
+Kompatibilität. Eingehende Request-Hold-, Phase-Release- und NGINX-Upstream-
+Änderungen brauchen ebenfalls ausdrückliche Rust-Implementierung oder begrenzte
+Nachweise. Die vollständige Profilabnahme bleibt offen. Das Lock und die
+generierte Ansicht im Merge-Arbeitsbaum wählen nun Python 3.15.3; Prüfungen
+der exakten committeten Provenienz und CI stehen noch aus.
 
-`ci/tools/check-reviewed-version-handoff.py` liest begrenzte reguläre Dateien als Daten. Geprüft werden die geschlossene Liste von Quell-Datenfeldern, das Framework-NGINX-Release gegen Workflow und Evidence-Writer sowie ModSecurity-v3-Tag und -Commit gegen Anleitungs-Generator, dessen Tests und beide generierten Anleitungen. Netzwerkzugriff, Shell-Auswertung, Quellschreibzugriff und Paketinstallation finden nicht statt. Fehlende, widersprüchliche, unsichere oder symbolisch verlinkte Eingaben werden abgelehnt. Die frühe Quick-Prüfung läuft vor dem aufwendigen Setup; vollständige Kandidaten- und Laufzeitprüfungen bleiben erforderlich.
+## Ein Release ändern und prüfen
 
-```sh
-python3 ci/tools/check-reviewed-version-handoff.py --repo-root .
-python3 -m unittest -v tests.test_reviewed_version_handoff tests.test_runtime_component_cache_identity
-```
+Offizielles Repository, Tag, exakten Commit, Archivprüfsumme, API/ABI und
+Host-Vertrag gemeinsam prüfen. Release-Änderungen und generierte Compiler-
+Anleitungen über ihre zuständigen Quellen und Generatoren pflegen;
+`scripts/generate_compiler_guides.py` erzeugt die zugehörigen Markdown-Dateien.
+Unabhängige NGINX- und Framework-Freigabegrenzen erhalten. Ein Submodul-
+Updater darf einen Draft-PR vorschlagen, aber weder automatisch mergen noch
+Laufzeitabnahme behaupten.
 
-## Eine Version wechseln
+Aktuelles Rust-Workspace-Ziel (`make test-rust`), relevante Connector-Builds und
+fokussierte Tests, Quell-/Lock-Provenienz sowie echte Host-Prüfungen für jedes
+betroffene Profil ausführen. Befehl, genaue Quelle und Artefakt, Exitstatus
+und übersprungene Fähigkeit festhalten. Das entfernte C-era-Werkzeug
+`ci/tools/check-reviewed-version-handoff.py` ist kein ausführbares Rust-
+Workspace-Gate. Das erhaltene `ci/tools/read-framework-revisions.py` benötigt
+einen exakten committeten Parent-SHA und passende materialisierte Framework-/
+MRTS-Revisionen. CI am finalen PR-Head zurücklesen. Ein sauberer Build oder
+Dateisystemtest beweist weder natives WAF-Verhalten noch Kompatibilität einer
+künftigen Version.
 
-Offizielles Quellrepository, Release-Tag, exakten Commit und gegebenenfalls Archivprüfsumme gemeinsam prüfen. Nach einem separaten Framework-Merge den Parent-Updater auf `master` manuell starten; er validiert den Candidate und schlägt Framework-Referenz und registrierte Parent-Projektionen einschließlich der HAProxy-Runtime-Testwerte in einem Draft-PR vor. Änderungen der NGINX-Übergabe benötigen weiterhin eine atomare, separat geprüfte Parent-Aktualisierung. Generierte Bauanleitungen über `scripts/generate_compiler_guides.py` aktualisieren, nicht deren erzeugtes Markdown direkt bearbeiten. Der unabhängig geschützte NGINX-Broker behält seinen eigenen Review-Pfad. Die geprüfte Quellidentität nicht durch Umgebungsvariablen überschreiben.
+Privilegierte Namespace-Tests nutzen einen aufgelösten Interpreter aus der
+bestehenden Jail-Laufzeitliste. Ein aufgelöster Virtualenv-Alias autorisiert
+weder das Einhängen seines schreibbaren Elternverzeichnisses noch eine Lockerung
+der Isolation. Die alten quellgebundenen Ergebnisse behalten unten ihren
+ursprünglichen Umfang; sie qualifizieren nicht den gemergten Head.
 
-## Neubau und Laufzeitabnahme
-
-Die ModSecurity-Cache-Identität enthält tatsächlichen Quellcommit, Submodulstatus, Buildflags, Toolchain und Abhängigkeiten. Die Apache- und NGINX-Connector-Identitäten hängen von der ModSecurity-Buildidentität ab. Regressionen prüfen diese Invalidierungsgrenzen und das erwartete `libmodsecurity.so.3`-Aliaslayout anhand synthetischer Dateien; sie belegen keine binäre ABI-Kompatibilität. Ein echter Wechsel erfordert weiterhin zusammenpassende Header-, Bibliotheks- und Connector-Builds, Upstream-Tests sowie echte Allow-/Block-, Request-/Response-Body-, Callback-, Logging-, Reload- und Shutdown-Prüfungen. Eine zukünftige Hauptversion oder SONAME wird nicht automatisch akzeptiert.
-
-## Nachweise und lokales Python
-
-Exakten Commit, Befehl, Exitstatus und übersprungene Fähigkeiten ehrlich angeben. Privilegierte Namespace-Tests benötigen einen aufgelösten Interpreter innerhalb der bestehenden Jail-Laufzeitliste statt eines externen virtuellen Alias. Die Aliasauflösung erlaubt weder das Einhängen seines schreibbaren Elternverzeichnisses noch eine Abschwächung der Jail. Erfolgreiche Quell- oder Dateisystemtests belegen weder native WAF-Funktion noch Kompatibilität zukünftiger Releases. GitHub-CI und Sonar müssen am finalen PR-Head geprüft werden, bevor der PR als fertig gilt.
-
-## Ausdrückliche aktuelle NGINX-Kompatibilität, 2026-12-24
+## NGINX-Kompatibilitätsstand, 2026-12-24 (historisches Quellpaar)
 
 Frisch geprüfte [offizielle Release-Verfügbarkeit](https://nginx.org/en/download.html)
 und exakte GitHub-Release-Assets wählen Mainline1.31.11 und Stable1.30.9 für

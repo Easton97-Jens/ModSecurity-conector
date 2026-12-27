@@ -2,32 +2,52 @@
 
 **Language:** English | [Deutsch](reviewed-version-upgrades.de.md)
 
-## Ownership and approval
+## Current version sources and approval
 
-Framework `ci/lib/common.sh` owns the reviewed upstream identities. Parent consumers must agree with those identities, but consistency is not approval of a new release. NGINX stays outside the generic mutable-source registry; the exact ModSecurity-v3 repository/tag/commit tuple is registered. The Parent submodule updater is manually dispatched and no longer compares a candidate to a fixed shell-structure digest. It creates a Draft PR, never an automatic merge. Review the complete Framework delta and runtime checks before accepting that PR; a manual trigger is not source-code approval.
+The Rust workspace takes its minimum compiler version from `Cargo.toml` and
+`rust-toolchain.toml`, crate versions and checksums from `Cargo.lock`, and the
+selected official libModSecurity release from `.github/workflows/test-rust.yml`.
+The current source selects Rust 1.90 and libModSecurity 3.0.19; `modsecurity-rs`
+still checks its separate minimum compatible API version. The Parent
+`ci/tooling/project-versions.lock.json` binds Framework, MRTS, Python, and the
+incoming Go selection. Read the actual merged lock and matching Gitlinks before
+claiming a selected revision. Framework component identities remain owned by
+its reviewed source records; a matching declaration is not release acceptance.
 
-## Early consistency check
+The incoming `rust` base selects Go 1.27.5 and the legacy HAProxy overlay
+3.2.28. The Rust HAProxy route still documents an older overlay selection.
+Review and port the newer host contract with source, build, and runtime checks;
+do not infer Rust compatibility from the legacy version bump. Incoming request
+hold, phase release, and NGINX upstream changes likewise need explicit Rust
+implementation or bounded evidence. Full-profile acceptance remains open.
+The merge working-tree lock and generated view now select Python 3.15.3;
+exact committed provenance and CI verification remain pending.
 
-`ci/tools/check-reviewed-version-handoff.py` reads bounded regular files as data. It checks the closed source-data registry, the Framework NGINX release against its workflow and evidence writer, and the ModSecurity v3 tag/commit against the compiler-guide generator, its tests and both generated guides. It performs no network access, shell evaluation, source writes or dependency installation. Missing, conflicting, unsafe or symlinked inputs fail closed. The early quick-check runs it before expensive setup; full candidate and runtime gates remain required.
+## Changing and checking a release
 
-```sh
-python3 ci/tools/check-reviewed-version-handoff.py --repo-root .
-python3 -m unittest -v tests.test_reviewed_version_handoff tests.test_runtime_component_cache_identity
-```
+Review the official repository, tag, exact commit, archive digest, API/ABI and
+host contract together. Keep release changes and generated compiler guides in
+their owning source and generator; `scripts/generate_compiler_guides.py` owns
+its generated Markdown. Preserve independent NGINX and Framework approval
+boundaries. A submodule updater may propose a Draft PR, never an automatic
+merge or runtime qualification.
 
-## Changing a release
+Run the current Rust workspace target (`make test-rust`), relevant connector
+builds and focused tests, source/lock provenance checks, and actual host checks
+for every affected profile. Record the command, exact source and artifact,
+exit status, and skipped capability. The removed C-era
+`ci/tools/check-reviewed-version-handoff.py` is not a runnable Rust-workspace
+gate. The surviving `ci/tools/read-framework-revisions.py` requires an exact
+committed Parent SHA and matching materialized Framework/MRTS revisions. CI
+must be read back on the final PR head. A clean build or filesystem check alone
+is not native WAF behavior or future-release compatibility.
 
-Review the official source repository, release tag, exact commit and applicable archive digest together. After a separate Framework merge, manually dispatch the Parent updater on `master`; it validates the candidate and proposes the Framework reference and registered Parent projections, including the HAProxy runtime-test tuple, in a Draft PR. Changes to the NGINX handoff still need an atomic, separately reviewed Parent update. Update generated compiler guides through `scripts/generate_compiler_guides.py`, not by editing its generated Markdown directly. Keep the independently protected NGINX broker on its own review path. Do not change environment variables to override the reviewed source identity.
+Privileged namespace tests use a resolved interpreter from the existing jail
+runtime allowlist. Resolving a virtualenv alias does not authorize mounting its
+writable parent or relaxing isolation. Old source-qualified results below retain
+their original scope; they do not qualify the merged head.
 
-## Rebuild and runtime acceptance
-
-The ModSecurity cache identity includes its actual source commit, submodule status, build flags, toolchain and dependencies. Apache and NGINX connector identities depend on the ModSecurity build identity. Regression tests exercise these invalidation boundaries and the expected `libmodsecurity.so.3` alias layout using synthetic files; they do not prove binary ABI compatibility. An actual upgrade still requires matching headers/library/connector builds, upstream tests and real allow/block, request/response body, callback, logging, reload and shutdown checks. A future major version or SONAME is not automatically accepted.
-
-## Evidence and local Python
-
-Report each exact commit, command, exit status and skipped capability honestly. Privileged namespace tests must use a resolved interpreter in the existing jail runtime allowlist, not an external virtualenv alias. Resolving that alias does not permit mounting its writable parent or weakening the jail. Passing source or filesystem tests is not a native WAF or future-release compatibility claim. GitHub CI and Sonar must be checked on the final PR head before the PR is declared ready.
-
-## Explicit current NGINX compatibility, 2026-12-24
+## NGINX compatibility checkpoint, 2026-12-24 (historical source pair)
 
 Fresh [official release availability](https://nginx.org/en/download.html) and
 exact GitHub release assets select Mainline1.31.11 and Stable1.30.9 for additional

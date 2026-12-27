@@ -1573,3 +1573,39 @@ Parent-Strukturprüfung bestehen. Dies prüft Build-Helfer und Steuerregeln;
 es wird keine neue native Hostabnahme behauptet. Bestehende Hostbelege behalten
 ihre ursprünglichen Quellen, Befehle und Gültigkeitsgrenzen. Die vier begonnenen
 Rust-Common-Dateien bleiben für den nächsten Migrationsschritt unverändert.
+
+### Beide Rust-Branches am 27.12.2026 abgleichen
+
+Der angeforderte Abgleich verwendet frisch geholtes Parent-`rust` bei
+`4348834dbeb4deaf400981abe203be2010ee5fdd` und Framework-`rust` bei
+`42f34b33aeec5751ebc6829edf23996f11f3d23f`. Normale Merges erhalten die
+veröffentlichte Arbeitshistorie. Der Parent erbt Framework-Gitlink und passende
+Workflow-/Lockverweise aus dieser Parent-Basis; sein abhängiger PR führt keine
+zusätzliche Framework-Revision ein. MRTS bleibt bei
+`488e75388d917615feecab91650c3278b9c78b1e`.
+
+Der zusammengeführte Interpreter-Pin ist Python3.15.3, der Go-Referenzpin1.27.5;
+das native Rust-CI-SDK bleibt libModSecurity3.0.19. Der Versionslock-Leser
+akzeptiert genau die historische Vier-Feld-Struktur oder fünf Felder mit streng
+geprüfter Go-Version und erhält dieses Feld bei der Projektion. Wartungsziele
+entsprechen nun der aktuellen Rust-CI: vier erhaltene Komponentendatenverträge,
+Projektlock und lint. Rekonstruktion aus vertrauenswürdiger Basis, exakte
+Git-Identitäten, isolierte tokenlose Validierung sowie Datei-/Modusgrenzen
+bleiben wirksam. Die entfernte C-Compiler-/Dokumenterzeugung erhält keine
+Ersatz-Schreibbefugnis. Sechs bereits fehlende Lizenzköpfe sind ergänzt, ohne
+Programmanweisungen zu ändern.
+
+Mit tatsächlichem Python3.15.3 bestehen245 gezielte Framework-Kontrollen,
+85 Wartungs-/Parserprüfungen und24 extrahierte Publisher-Zulassungsfälle;
+dies sind getrennte Prüfumfänge. Auch Parent-Struktur, geerbte Regelidentitäten
+und SPDX-Prüfung bestehen. Die zusammengeführte aktive Framework-Auswahl umfasst
+77 Ausführungen/100 Fälle bei unveränderter80/100-Obergrenze. Frühere80/100-Belege
+beschreiben ihre damalige Auswahl. Common-Rust-WIP bleibt bytegleich in einem
+externen Task-Snapshot erhalten.
+
+Eingehende Referenzänderungen am Request-Halten und Freigabeverhalten benötigen
+eigene Rust-Paritätsbelege. CI für exakte endgültige Commits, der saubere
+Rust-Kombinationsvertrag sowie echte Host-/Namespace-Abnahmen bleiben getrennte
+Prüfungen. Frühere806-Test-/Compiler- und native Hostbelege behalten ihre
+ursprüngliche Quellenidentität; dieser Merge qualifiziert sie nicht neu.
+Vollständige Profilabnahme weiterhin0/10.

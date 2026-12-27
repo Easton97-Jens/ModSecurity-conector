@@ -23,7 +23,7 @@ output and capabilities establish no successful scan or authentication result.
 Never discover credentials or supply them as a replacement for the starter.
 Do not store credentials in configuration, arguments, logs or evidence.
 
-For agent-issued local shell commands, invoke the existing starter directly:
+For agent-issued local shell commands, use the starter directly:
 
 ```sh
 /usr/local/bin/sonar-with-env remote project
@@ -31,8 +31,8 @@ For agent-issued local shell commands, invoke the existing starter directly:
 ```
 
 The installed global Codex Sonar hooks and their scanner children use the direct
-starter. Agent-issued commands follow `command-execution-policy.md`. Do not
-duplicate global Sonar registrations in project configuration.
+starter directly. This accepted integration boundary does not exempt
+agent-issued shell commands from `command-execution-policy.md`. Do not duplicate global Sonar registrations in project configuration.
 
 ## Mandatory Secrets before reading
 

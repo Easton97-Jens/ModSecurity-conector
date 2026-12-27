@@ -4,22 +4,22 @@
 
 Diese Seite erklärt, wie der Rust-Workspace gegen libModSecurity gebaut und
 geprüft wird. Ein Build- oder Testergebnis belegt nur seine eigene Ebene; es
-ist kein Laufzeitnachweis für einen Host-Connector. Die Build-Anleitungen der
-früheren C/Go-Connectoren sind mit ihnen entfallen; sie stehen in der
-Git-Historie (letzter vollständiger C-Stand `f6804b6f`).
+ist kein Laufzeitnachweis für einen Host-Connector. Erhaltene C-/Go-Bauanleitungen
+sind Referenzeingaben; aktuelle Rust-Targets und gewählte Release-Verträge
+bestimmen diesen Build.
 
 ## Voraussetzungen
 
 | Eingabe | Version | Hinweise |
 | --- | --- | --- |
-| Rust-Toolchain | 1.88 (MSRV) oder neuer, mit `rustfmt` und `clippy` | `rustup` übernimmt [`rust-toolchain.toml`](../../rust-toolchain.toml) automatisch |
+| Rust-Toolchain | 1.90 (MSRV) oder neuer, mit `rustfmt` und `clippy` | `rustup` übernimmt [`rust-toolchain.toml`](../../rust-toolchain.toml) automatisch |
 | C-Toolchain und `pkg-config` | jede aktuelle | Für das Linken gegen libModSecurity nötig |
-| libModSecurity | v3.0.18 oder neuer | Das Build-Skript von `modsecurity-rs` lehnt ältere Header ab |
+| libModSecurity | gewählt v3.0.19; minimale API v3.0.18 | Der [`test-rust`-Workflow](../../.github/workflows/test-rust.yml) pinnt das geprüfte Release; `modsecurity-rs` lehnt ältere Header ab |
 
 Die [Referenz der Versions-Pins](../reference/version-pins.de.md) nennt, wo
 jeder Pin steht.
 
-## libModSecurity v3.0.18 bauen
+## Gewähltes libModSecurity v3.0.19 bauen
 
 Der Workflow `test-rust` baut das Release-Archiv so; ein lokaler Build folgt
 denselben Schritten. Wählen Sie ein Präfix außerhalb des Checkouts.
@@ -27,9 +27,9 @@ denselben Schritten. Wählen Sie ein Präfix außerhalb des Checkouts.
 ~~~sh
 sudo apt-get install --no-install-recommends build-essential pkg-config \
   libpcre2-dev libyajl-dev libxml2-dev libcurl4-openssl-dev \
-  libmaxminddb-dev libfuzzy-dev
-version=3.0.18
-sha256=971e764a456c5b8da431026cfc7bd879d972e25d446e199920722433bdf3f920
+  libmaxminddb-dev libfuzzy-dev libclang-dev libssl-dev zlib1g-dev apache2-dev
+version=3.0.19
+sha256=4e8f62b55980e8fc922750878105be7720a8f3286faafa57a2bf8c3f5a68dc81
 root=/srv/modsecurity-work/libmodsecurity
 mkdir -p "$root/src"
 curl --fail --location --proto '=https' --tlsv1.2 \
@@ -101,16 +101,16 @@ Versionsliteral steht nicht noch einmal im Workflow-YAML. Der Workflow
 stellt `make python-env` ein passendes `.venv` bereit; die Tool-Locks
 beschreibt das [CI-Security-Tooling](../security/ci-security-tooling.de.md).
 
-Das gepinnte Framework prüft diesen Vertrag gegen ein geschlossenes
-Job-Inventar, das noch die entfernten C/Go-Workflows auflistet. Dieses
-Inventar zu aktualisieren ist Framework-Arbeit.
+Lock und generierte Ansicht im Merge-Arbeitsbaum wählen nun Python 3.15.3.
+Ihre exakte committete Provenienz, den Interpreter und das Framework-Job-
+Inventar prüfen, bevor ein Python-Ergebnis als aktueller Nachweis dient.
 
 ## Fehlersuche
 
 | Meldung | Ursache und Abhilfe |
 | --- | --- |
-| `libModSecurity headers not found` | `MODSECURITY_INCLUDE_DIR` und `MODSECURITY_LIB_DIR` auf das Präfix eines v3.0.18-Builds setzen oder `modsecurity.pc` über `PKG_CONFIG_PATH` sichtbar machen |
-| `declares MODSECURITY_VERSION_NUM …; modsecurity-rs requires libModSecurity >= 3.0.18` | Die Header gehören zu einem älteren Release; v3.0.18 bauen |
+| `libModSecurity headers not found` | `MODSECURITY_INCLUDE_DIR` und `MODSECURITY_LIB_DIR` auf das gewählte v3.0.19-Präfix setzen oder `modsecurity.pc` über `PKG_CONFIG_PATH` sichtbar machen |
+| `declares MODSECURITY_VERSION_NUM …; modsecurity-rs requires libModSecurity >= 3.0.18` | Die Header liegen unter dem API-Minimum; für diesen Workflow das gewählte v3.0.19-Release verwenden |
 | `MODSECURITY_LIB_DIR=… does not contain libmodsecurity.so` | Die Variable auf das `lib`-Verzeichnis des Präfixes setzen |
 | Test-Binary scheitert mit `libmodsecurity.so.3: cannot open shared object file` | Das `lib`-Verzeichnis zu `LD_LIBRARY_PATH` hinzufügen |
 | `OUTPUT_ROOT must be outside the checkout` | Ein Ausgabeverzeichnis außerhalb des Repositorys wählen |

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Build the real Rust plugin against a reviewed external patched lighttpd SDK.
 
 The selected SDK is built by the existing build_patched_core.sh, without an

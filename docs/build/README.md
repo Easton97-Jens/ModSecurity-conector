@@ -4,22 +4,21 @@
 
 This page explains how to build and check the Rust workspace against
 libModSecurity. A build or test result proves only its own layer; it is not
-runtime evidence for a host connector. The build guides of the former C/Go
-connectors were removed with them; they remain in the Git history (last
-complete C revision `f6804b6f`).
+runtime evidence for a host connector. Retained C/Go build guides are reference
+inputs; the current Rust targets and selected release contracts govern this build.
 
 ## Prerequisites
 
 | Input | Version | Notes |
 | --- | --- | --- |
-| Rust toolchain | 1.88 (MSRV) or newer, with `rustfmt` and `clippy` | `rustup` picks up [`rust-toolchain.toml`](../../rust-toolchain.toml) automatically |
+| Rust toolchain | 1.90 (MSRV) or newer, with `rustfmt` and `clippy` | `rustup` picks up [`rust-toolchain.toml`](../../rust-toolchain.toml) automatically |
 | C toolchain and `pkg-config` | any current | Needed to link against libModSecurity |
-| libModSecurity | v3.0.18 or newer | The `modsecurity-rs` build script refuses older headers |
+| libModSecurity | selected v3.0.19; minimum API v3.0.18 | The [`test-rust` workflow](../../.github/workflows/test-rust.yml) pins the tested release; `modsecurity-rs` refuses older headers |
 
 The [version pin reference](../reference/version-pins.md) lists where each pin
 lives.
 
-## Building libModSecurity v3.0.18
+## Building the selected libModSecurity v3.0.19
 
 The `test-rust` workflow builds the release tarball as follows; a local build
 follows the same steps. Choose a prefix outside the checkout.
@@ -27,9 +26,9 @@ follows the same steps. Choose a prefix outside the checkout.
 ~~~sh
 sudo apt-get install --no-install-recommends build-essential pkg-config \
   libpcre2-dev libyajl-dev libxml2-dev libcurl4-openssl-dev \
-  libmaxminddb-dev libfuzzy-dev
-version=3.0.18
-sha256=971e764a456c5b8da431026cfc7bd879d972e25d446e199920722433bdf3f920
+  libmaxminddb-dev libfuzzy-dev libclang-dev libssl-dev zlib1g-dev apache2-dev
+version=3.0.19
+sha256=4e8f62b55980e8fc922750878105be7720a8f3286faafa57a2bf8c3f5a68dc81
 root=/srv/modsecurity-work/libmodsecurity
 mkdir -p "$root/src"
 curl --fail --location --proto '=https' --tlsv1.2 \
@@ -96,16 +95,16 @@ workflow YAML. The `update-python-version` workflow proposes a new stable patch
 release. Locally, `make python-env` provisions a matching `.venv`; see
 [CI security tooling](../security/ci-security-tooling.md) for the tool locks.
 
-The pinned Framework checks this contract against a closed job inventory that
-still lists the removed C/Go workflows. Updating that inventory is Framework
-work.
+The merge working-tree lock and generated view now select Python 3.15.3.
+Check their exact committed provenance, the interpreter, and the Framework
+job inventory before using a Python result as current evidence.
 
 ## Troubleshooting
 
 | Message | Cause and fix |
 | --- | --- |
-| `libModSecurity headers not found` | Set `MODSECURITY_INCLUDE_DIR` and `MODSECURITY_LIB_DIR` to the prefix of a v3.0.18 build, or make `modsecurity.pc` visible through `PKG_CONFIG_PATH` |
-| `declares MODSECURITY_VERSION_NUM …; modsecurity-rs requires libModSecurity >= 3.0.18` | The headers belong to an older release; build v3.0.18 |
+| `libModSecurity headers not found` | Set `MODSECURITY_INCLUDE_DIR` and `MODSECURITY_LIB_DIR` to the selected v3.0.19 prefix, or make `modsecurity.pc` visible through `PKG_CONFIG_PATH` |
+| `declares MODSECURITY_VERSION_NUM …; modsecurity-rs requires libModSecurity >= 3.0.18` | The headers are below the API minimum; use the selected v3.0.19 release for this workflow |
 | `MODSECURITY_LIB_DIR=… does not contain libmodsecurity.so` | Point the variable at the `lib` directory of the prefix |
 | Test binary fails with `libmodsecurity.so.3: cannot open shared object file` | Add the `lib` directory to `LD_LIBRARY_PATH` |
 | `OUTPUT_ROOT must be outside the checkout` | Choose an output directory outside the repository |

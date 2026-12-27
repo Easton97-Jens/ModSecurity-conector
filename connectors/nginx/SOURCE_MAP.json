@@ -74,6 +74,21 @@
       "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/442",
       "commit": "e661e1231f110450a1df45e6fa258f2d2114b397",
       "reason": "Inspect an unhandled main request in precontent after satisfy-any access completion and retain the transaction across asynchronous body reads."
+    },
+    "pr452": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/452",
+      "commit": "8fc992d721b82261831f986d76187aa57d84ec95",
+      "reason": "Selective v1.0.5 security intake adapted to Parent native Common lifecycle. Do not equate to the entire upstream release."
+    },
+    "pr439": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/439",
+      "commit": "97b265c2217cfc6eeaa6236d8491858932d7384c",
+      "reason": "Drop uninspected interim 103 responses by default, with explicit pass opt-in."
+    },
+    "pr398": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/398",
+      "commit": "31f8e4d4ae9f67c07934f7e7f4beb993bf5d7eb7",
+      "reason": "Release rule load/merge errors with their native allocator after retaining the configuration-pool message."
     }
   },
   "upstream_intake": {
@@ -113,6 +128,21 @@
         "src/ngx_http_modsecurity_module.c"
       ],
       "validation_limit": "The Change Record separates compilation and fixture checks from native host evidence."
+    },
+    "upstream_sync_20261215": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/452",
+      "commit": "8fc992d721b82261831f986d76187aa57d84ec95",
+      "selection": "Review all twelve advisory classes in PR #452; preserve existing descriptor-backed request reads, nullable body handling and policy identity. Port remaining request reference, incomplete request and response, header, range, compression, redirect and subrequest changes with Parent fail-closed policy; additionally port selected #439 and #398 changes.",
+      "affected_files": [
+        "src/ngx_http_modsecurity_access.c",
+        "src/ngx_http_modsecurity_body_filter.c",
+        "src/ngx_http_modsecurity_common.h",
+        "src/ngx_http_modsecurity_header_filter.c",
+        "src/ngx_http_modsecurity_log.c",
+        "src/ngx_http_modsecurity_mapper.c",
+        "src/ngx_http_modsecurity_module.c"
+      ],
+      "validation_limit": "Focused extracted C17 helper fixture passed; no native NGINX build, hosted regression matrix or CI/SonarCloud success asserted. The incomplete metadata path fails closed rather than manufacturing Common metadata; no full upstream release equivalence."
     }
   },
   "parent_remediations": {
@@ -278,7 +308,8 @@
         "pr386",
         "pr410",
         "pr411",
-        "pr442"
+        "pr442",
+        "pr452"
       ],
       "reason": "Migrated upstream access-phase integration with selected fail-closed final-processing/intervention handling, ProcessPartial-compatible append/from-file behavior, and empty-address/header-registration hardening. PR #410 finalizes access-phase interventions under \"satisfy any\"; PR #411 adds the defensive request-body post-handler context check."
     },
@@ -289,7 +320,8 @@
         "pr377",
         "pr384",
         "pr385",
-        "pr386"
+        "pr386",
+        "pr452"
       ],
       "reason": "Migrated upstream body filter with PR #377 phase-4 handling plus selected final-processing, redirect-body replacement, and terminal-loop changes from PRs #384--#386. Parent hardening permits response replacement only after connector-owned Location provenance, not a retained upstream Location. It also restores the Parent pre-task content-type ingestion behavior: bounded response bytes reach ModSecurity irrespective of connector scope, while scope maps a detected intervention to log_only/content_type_not_in_scope."
     },
@@ -299,7 +331,9 @@
       "patches": [
         "pr377",
         "pr385",
-        "pr442"
+        "pr442",
+        "pr452",
+        "pr439"
       ],
       "reason": "Migrated shared NGINX declarations with PR #377 phase-4 fields and the PR #385 response-replacement state, plus Parent connector-owned Location provenance state."
     },
@@ -314,20 +348,28 @@
         "pr423",
         "pr414",
         "pr416",
-        "pr417"
+        "pr417",
+        "pr452",
+        "pr439"
       ],
       "reason": "Migrated upstream header-filter integration with selected intervention, response-header/protocol, redirect-replacement, and header-registration hardening. Parent hardening requires connector-owned Location provenance before replacement and finalizes a status-only intervention with an upstream Location; task-local HTTP/3 hop-by-hop suppression is recorded in the paired origin documentation. PRs #421 and #423 make the synthetic Transfer-Encoding/Connection/Content-Length values and the inspected Location match what NGINX sends."
     },
     "src/ngx_http_modsecurity_log.c": {
       "base_path": "src/ngx_http_modsecurity_log.c",
       "license": "Apache-2.0",
-      "reason": "Migrated upstream log-phase integration to adapter-owned source."
+      "reason": "Migrated upstream log-phase integration to adapter-owned source.",
+      "patches": [
+        "pr452"
+      ]
     },
     "src/ngx_http_modsecurity_mapper.c": {
       "base_path": "connectors/nginx/src/ngx_http_modsecurity_mapper.c",
       "commit": "897c720def3762c4daab315a7fd022911571ff5b",
       "license": "Apache-2.0",
-      "reason": "Repo-owned NGINX-to-Common-SDK mapper implementation required by the productive dynamic-module build."
+      "reason": "Repo-owned NGINX-to-Common-SDK mapper implementation required by the productive dynamic-module build.",
+      "patches": [
+        "pr452"
+      ]
     },
     "src/ngx_http_modsecurity_mapper.h": {
       "base_path": "connectors/nginx/src/ngx_http_modsecurity_mapper.h",
@@ -343,7 +385,10 @@
         "pr384",
         "pr385",
         "pr428",
-        "pr442"
+        "pr442",
+        "pr452",
+        "pr439",
+        "pr398"
       ],
       "reason": "Migrated module/config entrypoint with PR #377 phase-4 directives plus selected transaction-lifecycle and redirect-response hardening from PRs #384--#385, with Parent CR/LF redirect URL rejection before allocation or Location installation."
     }

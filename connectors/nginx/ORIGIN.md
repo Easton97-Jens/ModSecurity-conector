@@ -359,3 +359,30 @@ records the applicable source/catalog boundary.
 reductions should update `connectors/nginx/SOURCE_MAP.json`,
 `licenses/nginx/`, and this origin map, then prove `smoke-nginx` and
 `smoke-all` still pass.
+
+## v1.0.5 advisory intake (2026-12-15)
+
+Source: [PR #452](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/452),
+merged at `8fc992d721b82261831f986d76187aa57d84ec95`. The original import
+base remains unchanged. See `SOURCE_MAP.json` and the Change Record for
+the exact changed files and limitations.
+
+| Advisory | Parent disposition (source review, not runtime verification) |
+| --- | --- |
+| GHSA-7748-q8qp-wp28 | Release body-read reference at initiation. |
+| GHSA-h468-rphv-32xj | Resolve stale read wait; finish observed prefix and fail closed on incomplete allow. |
+| GHSA-x7j5-xv47-cxxw | Already reads validated host descriptor; no name re-open. |
+| GHSA-r356-2ww2-r69w | Existing null-safe retained body path; reject refused framing and incomplete retained reads. |
+| GHSA-278m-3w2f-cc2q | Existing error-page disposition does not suppress rules; prevent technical-error backend fallthrough and retain original method. |
+| GHSA-3456-jqw9-4gr4 | Existing policy identity and independent cleanup/audit for changed locations. |
+| GHSA-7hhv-x783-78j8 | Guard unflushed replacement page and unsafe content handlers. |
+| GHSA-jqxg-36p5-9cm3 | Inspect incomplete response at audit only, without host EOS claim or late host action. |
+| GHSA-4p43-6vgc-x9j9 | Materialize subrequest output and preserve main-response terminal boundary. |
+| GHSA-qhmw-95pf-vvf2 | Reject incomplete request metadata before native URI; no null method reaches native call. |
+| GHSA-92w2-mw7w-rqh4 | Clear local Range/If-Range pointers after P1 and suppress Accept-Ranges. |
+| GHSA-mqhv-6cqv-jxp6 | Skip encoded bytes explicitly; do not claim inspected bytes. |
+
+Also selected: [#439](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/439)
+Early Hints default drop and [#398](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/398)
+configuration error ownership. No upstream Windows CI, full suite, or
+release version bump is imported.

@@ -9,6 +9,7 @@
 /*
  * ModSecurity connector for nginx, http://www.modsecurity.org/
  * Copyright (c) 2015 Trustwave Holdings, Inc. (http://www.trustwave.com/)
+ * Copyright (c) 2026 OWASP Foundation (http://www.owasp.org/)
  *
  * You may not use this file except in compliance with
  * the License.  You may obtain a copy of the License at
@@ -210,6 +211,82 @@ ngx_http_modsecurity_log_request_body_transport(ngx_http_modsecurity_ctx_t *ctx)
         "modsecurity request transport log write failed");
 }
 
+/* An interrupted response has no host EOS: run native P4 on the bytes
+ * already supplied before audit, without applying an intervention to the
+ * committed response or claiming a completed canonical body inspection. */
+static ngx_int_t
+ngx_http_modsecurity_audit_incomplete_response(ngx_http_modsecurity_ctx_t *ctx)
+{
+    ngx_http_request_t *r = ctx->r;
+    const ngx_http_modsecurity_conf_t *mcf = ctx->lifetime.conf;
+    ngx_http_modsecurity_pcre_pool_snapshot_t old_pool;
+    ngx_http_modsecurity_engine_call_budget budget;
+    struct timespec start;
+    struct timespec end;
+    ModSecurityIntervention intervention;
+    int result;
+    int native_result;
+    int timing;
+
+    if (r != r->main || !ctx->response_headers_forwarded ||
+        !ctx->response_headers_seen || ctx->no_response_body ||
+        ctx->phase4_processed || ctx->intervention_triggered ||
+        ctx->request_policy_superseded ||
+        ctx->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE) {
+        return NGX_OK;
+    }
+    ctx->phase4_processed = 1;
+    ctx->response_body_truncated = 1;
+    if (mcf == NULL || mcf->engine_call_budget_ms == NGX_CONF_UNSET_UINT ||
+        (mcf->engine_call_budget_ms != 0U &&
+         clock_gettime(CLOCK_MONOTONIC, &start) != 0) ||
+        ngx_http_modsecurity_engine_budget_begin(&budget,
+            (uint64_t)mcf->engine_call_budget_ms,
+            mcf->engine_call_budget_ms == 0U ? NULL : &start) < 0) {
+        return NGX_ERROR;
+    }
+
+    old_pool = ngx_http_modsecurity_pcre_malloc_init(ctx->lifetime.pool);
+    ctx->native_event_phase = MSCONNECTOR_PHASE_RESPONSE_BODY;
+    ctx->native_event_phase_active = 1;
+    native_result = msc_process_response_body(ctx->modsec_transaction);
+    ctx->native_event_phase_active = 0;
+    ngx_http_modsecurity_pcre_malloc_done(old_pool);
+    if (budget.enabled && clock_gettime(CLOCK_MONOTONIC, &end) != 0) {
+        timing = -1;
+    } else {
+        timing = ngx_http_modsecurity_engine_budget_finish(&budget,
+            budget.enabled ? &end : NULL);
+    }
+
+    /* Consume the pending intervention so the logging rules can run. This
+     * is audit-only and never updates the original response's status. */
+    ngx_memzero(&intervention, sizeof(intervention));
+    intervention.status = 200;
+    result = msc_intervention(ctx->modsec_transaction, &intervention);
+    if (result == 1 && intervention.disruptive) {
+        if (mcf->common_config.use_error_log == MSCONNECTOR_BOOL_ON) {
+            ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s",
+                intervention.log != NULL ? intervention.log :
+                    "(no log message was specified)");
+        }
+        ngx_log_error(NGX_LOG_WARN, r->connection->log, 0,
+            "ModSecurity: incomplete response inspected during audit; intervention not applied");
+    }
+    msc_intervention_cleanup(&intervention);
+    if (!msconnector_native_phase_succeeded(native_result) ||
+        (result != 0 && result != 1) || timing < 0 || timing == 2) {
+        if (timing == 2 && msconnector_native_phase_succeeded(native_result)) {
+            (void)msconnector_transaction_contract_fail(&ctx->contract,
+                MSCONNECTOR_TRANSACTION_ERROR_ENGINE_TIMEOUT, 0U);
+        }
+        return NGX_ERROR;
+    }
+    /* Leave Common's missing host EOS visible to its ordinary finish.
+     * No normal phase4_completion event is generated for this audit. */
+    return NGX_OK;
+}
+
 ngx_int_t
 ngx_http_modsecurity_log_context(ngx_http_modsecurity_ctx_t *ctx)
 {
@@ -237,6 +314,12 @@ ngx_http_modsecurity_log_context(ngx_http_modsecurity_ctx_t *ctx)
             "ModSecurity: native logging transaction is unavailable");
     }
     ngx_http_modsecurity_log_request_body_transport(ctx);
+    if (ngx_http_modsecurity_audit_incomplete_response(ctx) != NGX_OK) {
+        contract_valid = 0;
+        (void)ngx_http_modsecurity_logging_failure(r, ctx,
+            MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE,
+            "ModSecurity: incomplete response audit processing failed");
+    }
     if (ctx->contract_initialized &&
         msconnector_transaction_contract_finish(&ctx->contract, 0U) !=
             MSCONNECTOR_TRANSACTION_TRANSITION_OK) {

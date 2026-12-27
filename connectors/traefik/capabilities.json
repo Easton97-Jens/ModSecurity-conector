@@ -2,7 +2,7 @@
   "schema_version": 1,
   "connector": "traefik",
   "host_name": "traefik",
-  "integration_mode": "http-forwardauth-service",
+  "integration_mode": "native-traefik-middleware",
   "transaction_contract_profiles": [
     "traefik-forwardauth",
     "traefik-native-uds"
@@ -115,7 +115,7 @@
     },
     "phase4_rule_evaluation": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected Traefik forwardAuth integration runs before upstream handling and cannot inspect the later upstream response body for Phase-4 rule evaluation."
+      "reason": "The Traefik forwardAuth compatibility route runs before upstream handling and cannot inspect the later upstream response body for Phase-4 rule evaluation."
     },
     "phase4_pre_commit_deny": {
       "state": "unsupported_by_host_model",
@@ -127,15 +127,15 @@
     },
     "late_intervention_log_only": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected pre-upstream forwardAuth host model has no committed upstream response on which to apply a late log-only intervention."
+      "reason": "The pre-upstream forwardAuth compatibility host model has no committed upstream response on which to apply a late log-only intervention."
     },
     "late_intervention_abort": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected pre-upstream forwardAuth host model has no upstream response-phase point from which the authorization service can perform a late connection abort."
+      "reason": "The pre-upstream forwardAuth compatibility host model has no upstream response-phase point from which the authorization service can perform a late connection abort."
     },
     "late_intervention_status_metadata": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected forwardAuth integration does not observe an upstream response, so it cannot produce Phase-4 metadata that distinguishes original and visible upstream-response status or late actions."
+      "reason": "The forwardAuth compatibility route does not observe an upstream response, so it cannot produce Phase-4 metadata that distinguishes original and visible upstream-response status or late actions."
     },
     "deny": {
       "state": "implemented_not_asserted",
@@ -195,7 +195,7 @@
     },
     "content_type_scope": {
       "state": "unsupported_by_host_model",
-      "reason": "The selected forwardAuth path does not receive an upstream response Content-Type or response body to scope."
+      "reason": "The forwardAuth compatibility path does not receive an upstream response Content-Type or response body to scope."
     },
     "header_limits": {
       "state": "not_implemented",

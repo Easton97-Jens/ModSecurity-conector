@@ -4,7 +4,6 @@ index = ".codex/context/index.md"
 
 [primary_policies]
 command_execution = ".codex/context/command-execution-policy.md"
-sonarqube = ".codex/context/sonarqube-policy.md"
 task_workflow = ".codex/context/task-workflow.md"
 
 [profiles]

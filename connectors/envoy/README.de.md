@@ -153,6 +153,34 @@ Envoy-Host erst mit einem passenden Runtime-Lauf.
 Die ältere `envoy_bridge`-CLI bleibt ein lokaler Entscheidungs-Selbsttest. Sie
 wird nicht vom `ext_authz`-Dienst verwendet und ist kein Laufzeitnachweis.
 
+## Request-Body-Hold für ext_proc
+
+Gemäß der
+[Request-Body-Hold-Richtlinie](../../docs/connectors/request-body-hold-policy.de.md)
+halten Blocking-Profile den vollständigen Request-Body bis zum
+Phase-2-Urteil: Die eingebaute Vorlage defaultet auf
+`EXT_PROC_REQUEST_BODY_MODE=BUFFERED` und erzeugt ohne eigenes
+`OUTPUT_CONFIG` eine separate `envoy-ext-proc.request-buffered.yaml`. Für
+den nicht-blockierenden Streaming-Lauf wird
+`EXT_PROC_REQUEST_BODY_MODE=STREAMED` gesetzt. Der gepufferte Modus wählt
+Envoys vollständige Request-Body-Pufferung, nicht nur einen Teil. Header- und Trailer-Callbacks bleiben
+aktiv, der Router bleibt hinter ext_proc, und Fehler des Prozessors öffnen
+die Route nicht. Antwort-Header warten weiterhin auf P3. Der Antwort-Body
+bleibt `STREAMED` und wartet nicht bis zum Stream-Ende auf P4.
+
+Für ein Blocking-Profil mit vollständiger Prüfung `SecRuleEngine On`,
+`SecRequestBodyAccess On` und `SecRequestBodyLimitAction Reject` setzen.
+Keine Transaktionsausnahmen zulassen, die die Prüfung abschalten oder nur
+Teile des Bodys prüfen. Der Renderer prüft und erzwingt die Engine-Regeln
+nicht: `ProcessPartial`, abgeschaltete Body-Prüfung oder DetectionOnly
+liefern diese Garantie nicht allein durch Envoys Pufferung.
+Envoy-Puffer, gRPC-/Body-Kapazität des Prozessors und Engine-Limits
+aufeinander abstimmen. Envoy kann einen zu
+großen gepufferten Request bereits vor der Engine ablehnen. Die ext_authz-Route
+bleibt unverändert. Die gerenderte Konfiguration ist keine Produktivfreigabe:
+Im Host-Test sowohl den Eingang am Backend als auch den Zeitpunkt des ersten
+Antwortbytes erfassen.
+
 ## Erstellen, konfigurieren und Trennung starten
 
 Stellen Sie lokale libmodsecurity-Pfade direkt oder über das vom Framework verwaltete bereit

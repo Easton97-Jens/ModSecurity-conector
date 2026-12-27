@@ -18,6 +18,6 @@ Do not auto-resolve product-decision, security-risk-acceptance, ambiguous, or un
 
 ## Fresh final round
 
-Immediately before any separately authorized merge, re-read the complete final diff and current PR state; verify exact current head SHA, checks, reviews, conversations, SonarQube, base freshness/mergeability, repository protections, and absence of active task processes/agents.
+Immediately before any separately authorized merge, re-read the complete final diff and current PR state; verify exact current head SHA, checks, reviews, conversations, base freshness/mergeability, repository protections, and absence of active task processes/agents.
 
 Any new push/base update/conflict resolution invalidates stale head-bound evidence and restarts the round.

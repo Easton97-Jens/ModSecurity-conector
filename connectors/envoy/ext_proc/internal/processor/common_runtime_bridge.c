@@ -344,12 +344,14 @@ int msc_envoy_ext_proc_runtime_create(
         free(runtime);
         return 0;
     }
-    if (msconnector_runtime_request_body_mode(runtime->runtime) !=
-            MSCONNECTOR_BODY_MODE_STREAMING ||
+    if ((msconnector_runtime_request_body_mode(runtime->runtime) !=
+             MSCONNECTOR_BODY_MODE_STREAMING &&
+         msconnector_runtime_request_body_mode(runtime->runtime) !=
+             MSCONNECTOR_BODY_MODE_BUFFERED) ||
         msconnector_runtime_response_body_mode(runtime->runtime) !=
             MSCONNECTOR_BODY_MODE_STREAMING) {
         msc_envoy_ext_proc_set_error(error, error_len,
-            "Envoy ext_proc Common runtime requires streaming request and response bodies");
+            "Envoy ext_proc Common runtime requires streaming or buffered request bodies and streaming response bodies");
         msconnector_runtime_destroy(&runtime->runtime);
         free(runtime);
         return 0;

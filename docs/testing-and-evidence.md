@@ -5,10 +5,11 @@
 ## Scope
 
 This guide describes how the Rust workspace is tested and what each check can
-establish. Passing one layer does not imply that another layer passed. No
-host connector is functional yet, so there is no host traffic evidence; this
-guide makes no readiness, production, CRS, HTTP/2, HTTP/3 or
-complete-matrix claim.
+establish. Passing one layer does not imply that another layer passed. Scoped
+native Apache, NGINX H1/H2, Envoy, HAProxy and lighttpd host runs exist for
+their recorded source pairs. They do not qualify the merged head or all
+protocols and profiles. Complete Rust profile acceptance remains 0/10; this
+guide makes no production, broad parity or complete-matrix claim.
 
 ## Test layers
 
@@ -16,7 +17,7 @@ complete-matrix claim.
 | --- | --- | --- | --- |
 | Unit tests | `#[cfg(test)]` modules in every crate | The behavior of one module, including its documented deviations from C | Behavior across modules or against a host |
 | Exact-output tests | `modsecurity-core` event serialization | Byte-exact output of the JSON serializers against expected strings | Semantic correctness of the input |
-| Engine tests | `modsecurity-rs` with the `engine` feature | The binding against a real libModSecurity v3.0.18: rule loading, transactions, interventions, threading | Behavior of a host connector |
+| Engine tests | `modsecurity-rs` with the `engine` feature | The binding against the selected real libModSecurity v3.0.19: rule loading, transactions, interventions, threading. Its build script separately enforces API minimum v3.0.18 | Behavior of a host connector |
 | Mock backend | `modsecurity-rs` with the `mock` feature | The binding's API contract without libModSecurity | Engine behavior |
 | Documentation build | `cargo doc` with warnings denied | Doc links and doc syntax | Accuracy of the prose |
 | Lints | rustfmt, clippy with warnings denied | Formatting and lint rules | Correctness |
@@ -27,12 +28,14 @@ options.
 
 ## Differential tests against C
 
-Every ported function names its C origin in its documentation. During porting,
-each unit was compared with the C implementation of revision `f6804b6f`: a
+Ported units name their C origin in their documentation. An earlier bounded
+porting corpus was compared with the C implementation of revision `f6804b6f`: a
 seeded generator produced inputs, a C harness and a Rust harness ran them, and
 their outputs had to match exactly. Deliberately mutated copies of the C code
-(mutants) checked that the comparison detects differences. Deviations that
-remain are intended and documented in the module and tested.
+(mutants) checked that the comparison detects differences. Its result applies
+only to those selected inputs. Later ported code and the incoming
+`rust` base need their own differential and host evidence; the old corpus does
+not establish whole-project parity.
 
 The generators and harnesses are local porting tools and not part of the
 repository. A differential run proves agreement for the generated inputs only.
@@ -43,18 +46,20 @@ see the [Common design note](../common/docs/design.md).
 
 | Workflow | Checks |
 | --- | --- |
-| `test-rust.yml` | Builds libModSecurity v3.0.18 from the checksum-verified release and runs `make test-rust` with `CLIPPY=require`, on the MSRV and on stable |
+| `test-rust.yml` | Builds libModSecurity v3.0.19 from the checksum-verified release and runs `make test-rust` with `CLIPPY=require`, on Rust 1.90 and stable |
 | `lint.yml` | Required documentation, bilingual documentation and SPDX headers |
 | `ci-security-codeql.yml` | CodeQL for GitHub Actions and Rust |
 | `ci-security-secrets.yml`, `ci-security-osv.yml`, `ci-security-scorecard.yml`, `ci-security-workflow-lint.yml` | Secret scanning, dependency advisories, OpenSSF Scorecard, workflow lint |
-| `sonarqube.yml` | SonarQube analysis and Quality Gate |
 | `verified-report-governance.yml` | Report governance |
 | `update-*.yml`, `cleanup-artifacts.yml` | Maintenance: Python version, Framework submodule, workflow tools, artifact cleanup |
 
-Workflows that call the pinned Framework apply its rules. Some of those rules
-still describe the former C tree, for example the Python job inventory and the
-C/C++ Sonar profile; updating them is Framework work. The Framework does not
-test the Rust crates yet.
+Workflows that call the pinned Framework apply its exact selected revision.
+Rust-specific adapter and guard tests are developed in the paired Framework
+branch. A passing Framework unit or native-loader check proves only that layer;
+the Parent/Framework source pair and current-head CI need separate verification.
+The dated [handoff](AI-HANDOFF.md) and [NGINX route evidence](../modsecurity-connectors/nginx/README.md#current-stock-host-matrix-2026-12-24)
+record bounded H1/H2 results with their original sources and limits, not
+complete host acceptance.
 
 ## Status vocabulary
 

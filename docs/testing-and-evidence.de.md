@@ -6,9 +6,11 @@
 
 Diese Anleitung beschreibt, wie der Rust-Workspace getestet wird und was jede
 Prüfung belegen kann. Das Bestehen einer Ebene bedeutet nicht, dass eine andere
-bestanden ist. Noch ist kein Host-Connector funktionsfähig, also gibt es keine
-Nachweise mit Host-Verkehr; diese Anleitung erhebt keinen Readiness-,
-Produktions-, CRS-, HTTP/2-, HTTP/3- oder Vollmatrix-Anspruch.
+bestanden ist. Begrenzte native Host-Läufe für Apache, NGINX H1/H2, Envoy,
+HAProxy und lighttpd liegen für ihre aufgezeichneten Quellpaare vor. Sie
+qualifizieren weder den gemergten Head noch alle Protokolle und Profile. Die
+vollständige Rust-Profilabnahme bleibt 0/10; diese Anleitung erhebt keinen
+Produktions-, breiten Paritäts- oder Vollmatrix-Anspruch.
 
 ## Testebenen
 
@@ -16,7 +18,7 @@ Produktions-, CRS-, HTTP/2-, HTTP/3- oder Vollmatrix-Anspruch.
 | --- | --- | --- | --- |
 | Unit-Tests | `#[cfg(test)]`-Module in jedem Crate | Das Verhalten eines Moduls, einschließlich seiner dokumentierten Abweichungen von C | Verhalten über Module hinweg oder mit einem Host |
 | Tests auf exakte Ausgabe | Event-Serialisierung in `modsecurity-core` | Byte-genaue Ausgabe der JSON-Serialisierer gegen erwartete Strings | Fachliche Richtigkeit der Eingabe |
-| Engine-Tests | `modsecurity-rs` mit dem Feature `engine` | Die Anbindung an eine echte libModSecurity v3.0.18: Regeln laden, Transaktionen, Interventionen, Threads | Verhalten eines Host-Connectors |
+| Engine-Tests | `modsecurity-rs` mit dem Feature `engine` | Die Anbindung an die gewählte echte libModSecurity v3.0.19: Regeln laden, Transaktionen, Interventionen, Threads. Das Build-Skript erzwingt getrennt das API-Minimum v3.0.18 | Verhalten eines Host-Connectors |
 | Mock-Backend | `modsecurity-rs` mit dem Feature `mock` | Den API-Vertrag der Anbindung ohne libModSecurity | Engine-Verhalten |
 | Doku-Build | `cargo doc` mit Warnungen als Fehler | Doku-Links und Doku-Syntax | Richtigkeit des Texts |
 | Lints | rustfmt, clippy mit Warnungen als Fehler | Formatierung und Lint-Regeln | Korrektheit |
@@ -27,13 +29,15 @@ die Optionen.
 
 ## Differentialtests gegen C
 
-Jede portierte Funktion nennt in ihrer Dokumentation ihr C-Vorbild. Beim
-Portieren wurde jede Einheit mit der C-Implementierung des Stands `f6804b6f`
+Portierte Einheiten nennen in ihrer Dokumentation ihr C-Vorbild. Ein früheres
+begrenztes Portierungskorpus wurde mit der C-Implementierung des Stands `f6804b6f`
 verglichen: Ein Generator mit festem Startwert erzeugte Eingaben, ein C-Harness
 und ein Rust-Harness verarbeiteten sie, und die Ausgaben mussten exakt
 übereinstimmen. Absichtlich veränderte Kopien des C-Codes (Mutanten) prüften,
-dass der Vergleich Unterschiede erkennt. Verbleibende Abweichungen sind gewollt,
-in der Moduldoku beschrieben und getestet.
+dass der Vergleich Unterschiede erkennt. Sein Ergebnis gilt nur für diese
+ausgewählten Eingaben. Später portierter Code und die eingehende
+`rust`-Basis benötigen eigene Differential- und Host-Nachweise; das alte Korpus
+belegt keine Gesamtparität.
 
 Generatoren und Harnesses sind lokale Portierungswerkzeuge und nicht Teil des
 Repositorys. Ein Differentiallauf belegt die Übereinstimmung nur für die
@@ -45,18 +49,21 @@ als Vorlagen in `common/`; siehe die
 
 | Workflow | Prüft |
 | --- | --- |
-| `test-rust.yml` | Baut libModSecurity v3.0.18 aus dem prüfsummengeprüften Release und führt `make test-rust` mit `CLIPPY=require` aus, auf der MSRV und auf Stable |
+| `test-rust.yml` | Baut libModSecurity v3.0.19 aus dem prüfsummengeprüften Release und führt `make test-rust` mit `CLIPPY=require` aus, auf Rust 1.90 und Stable |
 | `lint.yml` | Pflichtdokumentation, zweisprachige Dokumentation und SPDX-Header |
 | `ci-security-codeql.yml` | CodeQL für GitHub Actions und Rust |
 | `ci-security-secrets.yml`, `ci-security-osv.yml`, `ci-security-scorecard.yml`, `ci-security-workflow-lint.yml` | Secret-Scan, Abhängigkeitswarnungen, OpenSSF Scorecard, Workflow-Lint |
-| `sonarqube.yml` | SonarQube-Analyse und Quality Gate |
 | `verified-report-governance.yml` | Report-Governance |
 | `update-*.yml`, `cleanup-artifacts.yml` | Wartung: Python-Version, Framework-Submodul, Workflow-Tools, Artefakt-Bereinigung |
 
-Workflows, die das gepinnte Framework aufrufen, wenden dessen Regeln an. Einige
-dieser Regeln beschreiben noch den früheren C-Baum, zum Beispiel das
-Python-Job-Inventar und das C/C++-Sonar-Profil; sie zu aktualisieren ist
-Framework-Arbeit. Das Framework testet die Rust-Crates noch nicht.
+Workflows mit dem gepinnten Framework verwenden dessen exakt gewählte Revision.
+Rust-spezifische Adapter- und Schutztests entstehen im zugehörigen Framework-
+Branch. Eine bestandene Framework-Unit- oder native Loader-Prüfung belegt nur
+diese Ebene; Parent-/Framework-Quellpaar und aktuelle Head-CI brauchen eigene
+Prüfung. Die datierte [Übergabe](AI-HANDOFF.de.md) und die
+[NGINX-Routennachweise](../modsecurity-connectors/nginx/README.de.md#aktuelle-stock-host-matrix-2026-12-24)
+halten begrenzte H1-/H2-Ergebnisse mit ursprünglichen Quellen und Grenzen fest,
+keine vollständige Host-Abnahme.
 
 ## Statusvokabular
 
