@@ -1534,3 +1534,23 @@ MSRV test also passes. Original hosted logs remain retained privately. The next
 normal push supplies the actual Clippy1.101 result; older compiler evidence is
 not relabelled as that result. Cargo.lock, SDK3.0.19 and dependency identities
 remain unchanged. This API compatibility repair does not close full profiles.
+
+### Traefik test pinning with moving Stable Clippy
+
+The next published Parent head, `71db408eb95061eb7b41a5acdb96853cd78fe67d`,
+passes both hosted Rust 1.90 test jobs. Its pull-request run `52123492210`
+(Stable job `161173540793`) and push run `52123486960` (Stable job
+`161173524724`) fail in strict Clippy 1.101.0 after the workspace tests:
+`unnecessary_box_pin` identifies two local futures in Traefik's pool tests.
+The original job logs are retained privately. The separate report-governance
+and security-workflow jobs remain blocked at the legacy inventory admission.
+
+Only the two reported test locals now use stack `std::pin::pin!`; the third
+boxed future, whose explicit drop releases its borrow before another pool
+operation, remains boxed. Assertions, cancellation and ownership behavior are
+unchanged. Existing Traefik library tests pass 21/21 on installed Stable
+1.100.1; the two pool tests pass on actual Rust 1.90.0. Workspace formatting
+and strict all-target Clippy pass on installed Stable 1.100.1. A fresh hosted
+Stable 1.101.0 run is still required; these local checks do not claim that
+result or any new host/profile acceptance. Cargo.lock and SDK 3.0.19 are
+unchanged.

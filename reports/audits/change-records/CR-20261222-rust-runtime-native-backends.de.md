@@ -1641,3 +1641,25 @@ gehostete Logs bleiben privat aufbewahrt. Der nächste normale Push liefert den
 tatsächlichen Clippy1.101-Nachweis; ältere Compilerbelege werden nicht als dieser
 Nachweis umetikettiert. Cargo.lock, SDK3.0.19 und Paketidentitäten bleiben
 unverändert. Diese API-Kompatibilitätsreparatur schließt keine Vollprofile ab.
+
+### Traefik-Test-Pinning bei weiterlaufendem Stable-Clippy
+
+Der nächste veröffentlichte Parent-Head
+`71db408eb95061eb7b41a5acdb96853cd78fe67d` besteht beide gehosteten
+Rust-1.90-Testjobs. Sein PR-Lauf `52123492210` (Stable-Job `161173540793`)
+und Push-Lauf `52123486960` (Stable-Job `161173524724`) scheitern unter
+strengem Clippy 1.101.0 nach den Workspace-Tests: `unnecessary_box_pin`
+beanstandet zwei lokale Futures in den Traefik-Pool-Tests. Die ursprünglichen
+Job-Logs bleiben privat aufbewahrt. Getrennte Jobs für Report-Governance und
+Security-Workflows bleiben an der alten Inventarzulassung blockiert.
+
+Nur die zwei gemeldeten lokalen Testvariablen verwenden nun Stack-Pinning mit
+`std::pin::pin!`. Das dritte Box-Pinning bleibt erhalten, weil sein explizites
+Drop die Ausleihe vor einer weiteren Pool-Operation beendet. Assertions,
+Abbruch- und Eigentumsverhalten bleiben unverändert. Die vorhandenen
+Traefik-Bibliothekstests bestehen 21/21 auf installiertem Stable 1.100.1;
+die zwei Pool-Tests bestehen auf tatsächlichem Rust 1.90.0. Workspace-Format
+und strenges All-Target-Clippy bestehen auf installiertem Stable 1.100.1.
+Ein frischer gehosteter Stable-1.101.0-Lauf bleibt erforderlich; die lokalen
+Prüfungen belegen weder dessen Ergebnis noch eine neue Host-/Profilabnahme.
+Cargo.lock und SDK 3.0.19 bleiben unverändert.

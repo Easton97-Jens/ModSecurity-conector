@@ -90,7 +90,7 @@ mod tests {
         })
         .unwrap();
         {
-            let mut next = Box::pin(pool.next());
+            let mut next = std::pin::pin!(pool.next());
             assert!(next
                 .as_mut()
                 .poll(&mut Context::from_waker(Waker::noop()))
@@ -118,7 +118,7 @@ mod tests {
         drop(next);
         assert_eq!(pool.len(), 1);
         pool.push(async { 9 }).unwrap();
-        let mut next = Box::pin(pool.next());
+        let mut next = std::pin::pin!(pool.next());
         assert_eq!(
             next.as_mut().poll(&mut Context::from_waker(Waker::noop())),
             Poll::Ready(9)
