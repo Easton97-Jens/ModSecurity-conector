@@ -123,23 +123,23 @@ Alle Befehle liefen im Task-Worktree auf dem Branch
 
 | Befehl | Ergebnis |
 | --- | --- |
-| `SECURITY_TOOLS_AUTO=0 rtk make check-nginx-c-standards` | bestanden: C17, C23 und c2y kompilieren mit `-Wall -Wextra -Werror` |
-| `rtk bypass sh modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh` (`NGINX_PROTOCOL_PROFILE=h1` und `h1-h2`, Fix und `origin/master`-Baseline) | bestanden: vier NGINX-1.31.8-Builds mit dem gepinnten libModSecurity-v3.0.17-Präfix; `ldd` löst `libmodsecurity.so.3` und `libpcre2-8.so.0` aus dem Codex-Komponenten-Cache auf, nicht aus `/usr/lib` |
+| `SECURITY_TOOLS_AUTO=0 make check-nginx-c-standards` | bestanden: C17, C23 und c2y kompilieren mit `-Wall -Wextra -Werror` |
+| `sh modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh` (`NGINX_PROTOCOL_PROFILE=h1` und `h1-h2`, Fix und `origin/master`-Baseline) | bestanden: vier NGINX-1.31.8-Builds mit dem gepinnten libModSecurity-v3.0.17-Präfix; `ldd` löst `libmodsecurity.so.3` und `libpcre2-8.so.0` aus dem Codex-Komponenten-Cache auf, nicht aus `/usr/lib` |
 | run-privater H1-Regressionsclient (39 Prüfungen), Fix und Baseline | Fix 35/39, Baseline 20/39; die vier verbleibenden Abweichungen sind lokale Common-Regeln (siehe unten) |
 | run-private H2/TLS-Prüfungen mit `curl` (8 Prüfungen), Fix und Baseline | Fix 8/8, Baseline 4/8 |
-| `rtk make check-bilingual-docs` | bestanden |
-| `rtk make check-doc-links` | bestanden |
-| `rtk make check-variable-documentation` | bestanden |
-| `rtk make check-nginx-c-standard-wiring` | bestanden |
+| `make check-bilingual-docs` | bestanden |
+| `make check-doc-links` | bestanden |
+| `make check-variable-documentation` | bestanden |
+| `make check-nginx-c-standard-wiring` | bestanden |
 | `ci/tools/new-change-record.py check` | bestanden (nur Struktur) |
-| `rtk bypass git diff --check` | bestanden |
-| `rtk make check-nginx-common-adoption` mit dem gepinnten Framework `b4d619127a3fbd2a4074998e874c592d693413b9` | fehlgeschlagen: „reviewed validated wrapper surface“ und „reviewed synthetic and chained traversal“; der gepinnte Vertrag verlangt, dass verkettete Header unverändert übergeben werden, was #423 für `Location` bewusst ändert |
+| `git diff --check` | bestanden |
+| `make check-nginx-common-adoption` mit dem gepinnten Framework `b4d619127a3fbd2a4074998e874c592d693413b9` | fehlgeschlagen: „reviewed validated wrapper surface“ und „reviewed synthetic and chained traversal“; der gepinnte Vertrag verlangt, dass verkettete Header unverändert übergeben werden, was #423 für `Location` bewusst ändert |
 | derselbe Checker aus dem Framework-Branch `claude/nginx-location-contract-20261128` | bestanden (77/77) für diesen Branch und für `origin/master` |
-| lokale Pin-Vorbereitung: `ci/tools/sync-framework-component-versions.py --validate`/`--sync`/`--check` und `--verify-primary --staged` für Framework `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`; `.codex/bin/validate-codex-inheritance.py --check`; `rtk make check-nginx-common-adoption` mit diesem Pin | alle bestanden; den Commit verweigerte der Sonar-Pre-Commit-Hook, der einen gestagten Gitlink nur mit betreiberseitiger Freigabe zulässt, daher wurde die lokale Vorbereitung verworfen |
+| lokale Pin-Vorbereitung: `ci/tools/sync-framework-component-versions.py --validate`/`--sync`/`--check` und `--verify-primary --staged` für Framework `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`; `.codex/bin/validate-codex-inheritance.py --check`; `make check-nginx-common-adoption` mit diesem Pin | alle bestanden; den Commit verweigerte der Sonar-Pre-Commit-Hook, der einen gestagten Gitlink nur mit betreiberseitiger Freigabe zulässt, daher wurde die lokale Vorbereitung verworfen |
 | Start des Workflows `update-submodules.yml` (Run `46236663674`) | erfolgreich; Parent-PR #465 mit identischem Pin-Diff, gemergt als `master` `0c2698a2f75993510be85403827524f3d1958b77` |
 | SonarCloud an diesem PR bei `f8f4bfa0234511794a79774807ff0a522f33b986` | Quality Gate bestanden mit zwei neuen MINOR-Code-Smells `c:S1659` in `ngx_http_modsecurity_header_filter.c` (`ngx_uint_t port, https;`, `ngx_str_t key, value;`) |
 | Framework-PR #195 (Vertrag akzeptiert eine Deklaration pro inspizierter Kopie), Parent-Pin-PR #466 aus `update-submodules.yml`, serverseitiges Branch-Update dieses PR | gemergt als Framework-`master` `987cd75434a7fd46d18b5140cc35e45ec36a57c7` und Parent-`master` `252991a5aeb045683d0b0bc14ce44894658a9005`; dieser Branch bei `51fbad1860b9fe601ccd9e1499cf920674a7953c` |
-| `rtk make check-nginx-c-standards`, `check-nginx-common-adoption`, `check-nginx-c-standard-wiring` mit Framework `987cd75434a7fd46d18b5140cc35e45ec36a57c7` nach Aufteilung beider Deklarationen | bestanden (Compile-Ebene; die Änderung betrifft nur Deklarationen, daher kein neuer Laufzeittest) |
+| `make check-nginx-c-standards`, `check-nginx-common-adoption`, `check-nginx-c-standard-wiring` mit Framework `987cd75434a7fd46d18b5140cc35e45ec36a57c7` nach Aufteilung beider Deklarationen | bestanden (Compile-Ebene; die Änderung betrifft nur Deklarationen, daher kein neuer Laufzeittest) |
 
 ## Security-Auswirkung
 
