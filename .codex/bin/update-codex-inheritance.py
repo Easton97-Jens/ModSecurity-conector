@@ -57,7 +57,7 @@ def read_regular(path):
 def git_identity(root, role):
  safe_path(root)
  def query(*args):
-  result = subprocess.run(["rtk", "bypass", "git", "-C", str(root), *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
+  result = subprocess.run(["git", "-C", str(root), *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
   if result.returncode:
    raise Refused("repository identity cannot be verified")
   return result.stdout.decode("utf-8").strip()

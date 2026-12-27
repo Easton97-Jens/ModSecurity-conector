@@ -2,7 +2,7 @@
 
 ## General
 
-Command invocation itself is owned by `command-execution-policy.md`; this file selects tools/language checks but does not override RTK execution requirements.
+Command invocation itself is owned by `command-execution-policy.md`; this file selects tools/language checks but does not override command execution requirements.
 
 Project-native Make targets and scripts take priority over generic helper commands. Discover availability from the current checkout/environment; do not install a missing auxiliary tool automatically unless another specific policy grants that action.
 
