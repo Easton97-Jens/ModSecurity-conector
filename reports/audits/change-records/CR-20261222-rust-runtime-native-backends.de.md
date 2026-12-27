@@ -1609,3 +1609,35 @@ Rust-Kombinationsvertrag sowie echte Host-/Namespace-Abnahmen bleiben getrennte
 Prüfungen. Frühere806-Test-/Compiler- und native Hostbelege behalten ihre
 ursprüngliche Quellenidentität; dieser Merge qualifiziert sie nicht neu.
 Vollständige Profilabnahme weiterhin0/10.
+
+### Bestehende Archivindizes generierter Berichte wiederherstellen
+
+Die Rust-Migration hatte die gepaarten historischen Indizes generierter Berichte
+entfernt, die auf ihrer aktuellen rust-Basis bereits vorhanden sind. Beide Dateien
+unter reports/testing werden bytegleich aus4348834d wiederhergestellt und zeigen
+auf das unveränderliche Archiv0c8252d. Es entsteht kein generierter Runtimebericht.
+Der unveränderte echte Governance-Checker besteht seinen vorhandenen Vertrag
+für archivierte Ausgaben auf dem Dateisystem; ein fehlender Sprachindex oder
+ein vorhandener generated-Baum verhindert diesen Vertrag weiterhin. Die volle
+CI bleibt getrennt durch die alte C-Quellen-Inventarzulassung blockiert, bis das
+Framework den echten Rust-Produktvertrag erhält. Dies prüft das Berichtslayout,
+keine Runtime- oder vollständige Profilabnahme.
+
+### Kompatibilität zum weitergelaufenen Stable-Clippy am 27.12.2026
+
+Die ursprünglichen gehosteten Stable-Jobs von a88b5e03 scheiterten erst am
+abschließenden strikten Clippy-Schritt nach nativen Builds, Workspace-Tests und
+Dokumentation mit Warnungen als Fehler. Gehostetes Stable ist auf Rust1.101.0
+weitergelaufen; dessen neuer Lint verlangt FromStr zusätzlich zum bestehenden
+TryFrom<&str> von ResponseHandle. Die ergänzende FromStr-Implementierung
+delegiert in den unveränderten Validierungspfad. Transportaufrufer, Fehlerwerte
+und die geheimnisredigierende Debug-Ausgabe bleiben erhalten.
+
+Die gezielte Vorabkompilierung reproduziert fehlendes FromStr (E0277). Der
+korrigierte Paritätstest und alle547 Core-Tests bestehen auf dem vorhandenen
+tatsächlichen Stable1.100.1, ebenso Workspace-Format und strenges All-Target-
+Clippy; auch der gezielte tatsächliche Rust1.90-MSRV-Test besteht. Ursprüngliche
+gehostete Logs bleiben privat aufbewahrt. Der nächste normale Push liefert den
+tatsächlichen Clippy1.101-Nachweis; ältere Compilerbelege werden nicht als dieser
+Nachweis umetikettiert. Cargo.lock, SDK3.0.19 und Paketidentitäten bleiben
+unverändert. Diese API-Kompatibilitätsreparatur schließt keine Vollprofile ab.

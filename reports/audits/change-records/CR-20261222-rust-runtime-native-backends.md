@@ -1505,3 +1505,32 @@ own Rust parity evidence. Exact committed-head CI, the clean Rust combination
 contract and actual host/namespace acceptance remain separate checks. Earlier
 806-test/compiler and native host receipts retain their original source
 identities; this merge does not requalify them. Full profile acceptance remains0/10.
+
+### Restore the existing generated-report archive indexes
+
+The Rust migration had removed the paired historical generated-report indexes
+that already exist on its current rust base. Both files under reports/testing
+are restored byte-for-byte from4348834d and point to immutable archive0c8252d.
+No generated runtime report is introduced. The unchanged real governance checker
+passes its existing archived-output contract on disk; a missing companion index
+or a present generated tree still prevents that contract. Full CI remains
+separately blocked by the old C-source inventory admission until the Framework
+receives the actual Rust product contract. This is report-layout verification,
+not a runtime or full-profile qualification.
+
+### Moving Stable Clippy compatibility on 2026-12-27
+
+The original a88b5e03 hosted Stable jobs failed only in the final strict Clippy
+step after native builds, workspace tests and warning-denied documentation.
+Hosted Stable advanced to Rust1.101.0; its new lint requires ResponseHandle to
+provide FromStr alongside its existing TryFrom<&str>. An additive FromStr
+implementation delegates to the unchanged validation path. Existing transport
+callers, error values and secret-redacting Debug behavior are preserved.
+
+A focused pre-fix compilation reproduces missing FromStr (E0277). The corrected
+parity test and all547 Core tests pass on the installed actual Stable1.100.1,
+as do workspace format and strict all-target Clippy; the focused actual Rust1.90
+MSRV test also passes. Original hosted logs remain retained privately. The next
+normal push supplies the actual Clippy1.101 result; older compiler evidence is
+not relabelled as that result. Cargo.lock, SDK3.0.19 and dependency identities
+remain unchanged. This API compatibility repair does not close full profiles.

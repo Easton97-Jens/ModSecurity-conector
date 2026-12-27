@@ -3438,6 +3438,17 @@ mod tests {
         assert!(ResponseHandle::try_from("A".repeat(64).as_str()).is_err());
         let text = "a".repeat(64);
         let handle = ResponseHandle::try_from(text.as_str()).unwrap();
+        let parsed: ResponseHandle = text.parse().unwrap();
+        assert_eq!(parsed.as_str(), handle.as_str());
+        let uppercase = "A".repeat(64);
+        for invalid in ["1234", uppercase.as_str()] {
+            let original_error = ResponseHandle::try_from(invalid).unwrap_err();
+            assert_eq!(original_error.code, ErrorCode::CorrelationMissing);
+            assert_eq!(
+                invalid.parse::<ResponseHandle>().unwrap_err(),
+                original_error
+            );
+        }
         assert_eq!(handle.as_str(), text);
         assert_eq!(format!("{handle:?}"), "ResponseHandle([redacted])");
     }

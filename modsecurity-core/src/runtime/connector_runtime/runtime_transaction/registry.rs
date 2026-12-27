@@ -77,6 +77,14 @@ impl TryFrom<&str> for ResponseHandle {
     }
 }
 
+impl core::str::FromStr for ResponseHandle {
+    type Err = Error;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::try_from(value)
+    }
+}
+
 struct Entry<'r, O: RuntimeOps> {
     handle: ResponseHandle,
     canonical_id: Zeroizing<String>,
