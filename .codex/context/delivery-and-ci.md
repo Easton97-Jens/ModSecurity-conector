@@ -46,6 +46,6 @@ Only current-head checks/reviews/Quality Gates are evidence.
 
 ## verified_pr
 
-Enter `verified_pr` only when required current-SHA GitHub checks passed, applicable SonarQube Cloud Quality Gate passed, no required task-owned check is pending/cancelled/unknown, actionable task-owned review feedback is resolved, PR/Change Record match the final diff, and no task-owned monitor/process remains active.
+Enter `verified_pr` only when required current-SHA GitHub checks passed, no required task-owned check is pending/cancelled/unknown, actionable task-owned review feedback is resolved, PR/Change Record match the final diff, and no task-owned monitor/process remains active.
 
 Do not merge automatically. Read `master-integration.md` only when the current prompt explicitly requests Parent master integration.

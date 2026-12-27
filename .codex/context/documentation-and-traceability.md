@@ -20,9 +20,9 @@ Every non-trivial versioned product change uses the repository's current `docs/c
 
 The EN/DE Change Record must truthfully describe scope, old/new behavior, actual changed files/tests, executed commands/results, checks not run, security/compatibility impact, documentation pairs, generated artifacts, limitations/residual risk, and real delivery facts when they exist.
 
-Never invent SHA, PR number, CI/review/Sonar result, merge status, runtime evidence, or delivery outcome.
+Never invent SHA, PR number, CI/review result, merge status, runtime evidence, or delivery outcome.
 
-A pull request adds at most one report to `reports/`: its EN/DE Change Record. Later commits, review rounds, and CI or SonarQube Cloud results of the same pull request update that record; they add no second record, audit, or evidence file. A report whose last change on `master` is more than seven days old is removed from the tree and linked by revision in the change-record index; files that active checks read keep their paths. `reports/README.md` holds the details.
+A pull request adds at most one report to `reports/`: its EN/DE Change Record. Later commits, review rounds, and CI results of the same pull request update that record; they add no second record, audit, or evidence file. A report whose last change on `master` is more than seven days old is removed from the tree and linked by revision in the change-record index; files that active checks read keep their paths. `reports/README.md` holds the details.
 
 ## Local task reports
 
@@ -30,6 +30,6 @@ Task and analysis reports under `.codex/Analyse/` and `.codex/reports/` are loca
 
 ## PR lifecycle evidence
 
-For actual authorized PR lifecycle work retain only observed repository-scoped facts: ownership/authorization, current head SHA, dependencies/order, required checks/reviews/conversations/Sonar, merge/closure result, resulting master SHA where applicable, restoration, and branch-cleanup disposition.
+For actual authorized PR lifecycle work retain only observed repository-scoped facts: ownership/authorization, current head SHA, dependencies/order, required checks/reviews/conversations, merge/closure result, resulting master SHA where applicable, restoration, and branch-cleanup disposition.
 
 Parent, Framework, and MRTS lifecycle evidence remain separate even when cross-repository ordering is described.

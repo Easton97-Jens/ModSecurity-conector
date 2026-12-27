@@ -166,6 +166,6 @@ adaptations, and retained notices. See the relevant `ORIGIN.md` and
 
 Start at the [documentation index](docs/README.md). It links the current
 configuration and body-inspection contracts, compiler guides, active testing,
-version pins, CI/Sonar analysis, evidence closeouts, and operational guidance.
+version pins, CI analysis, evidence closeouts, and operational guidance.
 English and German companions are maintained together. Generated references
 must be changed through their source/generator, not edited in isolation.

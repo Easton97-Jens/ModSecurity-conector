@@ -1,6 +1,6 @@
 # Findings and Remediation Policy
 
-Use the local finding system for significant defects, blockers, security observations, evidence gaps, runtime/CI/Sonar/governance/hardening limitations, and release-readiness issues when durable tracking is warranted.
+Use the local finding system for significant defects, blockers, security observations, evidence gaps, runtime/CI/governance/hardening limitations, and release-readiness issues when durable tracking is warranted.
 
 ## Principles
 
