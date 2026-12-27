@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-CONNECTORS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
+CONNECTORS = ("apache", "nginx", "haproxy", "lighttpd")
 INVENTORY_PATH = "reports/connector-configuration-inventory.json"
 GENERATED_PATHS = frozenset({
     *(f"examples/{connector}/configuration-reference{language}.md"

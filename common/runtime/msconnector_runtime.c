@@ -11,7 +11,6 @@
  *   msconnector_runtime_transaction.c    transaction begin, contract phases and the request body
  *   msconnector_runtime_response.c       response headers, response body and commit state
  *   msconnector_runtime_host_action.c    host actions, cancel, timeout and failure
- *   msconnector_runtime_companion.c      response companion registry and opaque-handle sessions
  *   msconnector_runtime_completion.c     body progress, snapshots, finish and destroy
  */
 #include "msconnector_runtime_internal.h"
@@ -273,6 +272,10 @@ int validate_request_input(
         return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
             "request headers are required when header_count is nonzero", "runtime");
     }
+    if (!msconnector_headers_are_nul_free(request->headers, request->header_count)) {
+        return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
+            "request header contains a NUL byte", "runtime");
+    }
     if (request->body.size > 0U && request->body.data == NULL) {
         return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
             "request body data is required when body size is nonzero", "runtime");
@@ -290,6 +293,10 @@ int validate_response_input(
     if (response->header_count > 0U && response->headers == NULL) {
         return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
             "response headers are required when header_count is nonzero", "runtime");
+    }
+    if (!msconnector_headers_are_nul_free(response->headers, response->header_count)) {
+        return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
+            "response header contains a NUL byte", "runtime");
     }
     if (response->body.size > 0U && response->body.data == NULL) {
         return runtime_error(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
@@ -312,9 +319,8 @@ size_t header_bytes(const msconnector_header *headers, size_t header_count) {
     }
     return total;
 }
-/* Host instance IDs leave the runtime in response-companion correlation and
- * (for the request-only compatibility service) an HTTP response header.  Do
- * not copy arbitrary host metadata into that boundary. */
+/* Host instance IDs identify the transaction in events. Do not copy arbitrary
+ * host metadata into them. */
 static int safe_host_instance_component(const char *value) {
     if (string_is_empty(value)) {
         return 0;

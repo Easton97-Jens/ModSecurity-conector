@@ -121,6 +121,8 @@ static int validate_event_file(int fd) {
 #endif
 
 int msconnector_event_write_jsonl_line(const msconnector_event *event, char *dst, size_t dst_size, int *truncated) {
+    char uri[MSCONNECTOR_EVENT_URI_SAFE_BUFFER_SIZE];
+    msconnector_event bounded;
     msconnector_event canonical;
     int local_truncated = 0;
     int ok;
@@ -128,14 +130,16 @@ int msconnector_event_write_jsonl_line(const msconnector_event *event, char *dst
     if (truncated != 0) { *truncated = 0; }
     if (dst != 0 && dst_size > 0) { dst[0] = '\0'; }
     if (dst == 0 || dst_size == 0) { if (truncated != 0) { *truncated = 1; } return 0; }
-    /* Validate the complete original representation first. In particular,
-     * replacing a technical message with a canonical code must not hide an
-     * oversized field, invalid transport metadata, or a redaction failure.
-     * This uses the existing bounded serializer, not a second validator. */
-    ok = msconnector_event_write_json_ex(event, dst, dst_size, &local_truncated);
-    if (!ok || !msconnector_event_protocol_view(event, &canonical)) {
-        dst[0] = '\0';
-        if (truncated != 0) { *truncated = local_truncated != 0; }
+    /* Validate the original fields first. In particular, replacing a
+     * technical message with a canonical code must not hide an oversized
+     * field or invalid transport metadata. dst_size limits the line that is
+     * written, not the original representation. Only the URI is shortened. */
+    if (event != NULL && !msconnector_event_is_serializable(event)) {
+        if (truncated != 0) { *truncated = 1; }
+        return 0;
+    }
+    if (!msconnector_event_copy_with_bounded_uri(event, &bounded, uri, sizeof(uri)) ||
+        !msconnector_event_protocol_view(&bounded, &canonical)) {
         return 0;
     }
     ok = msconnector_event_write_json_ex(&canonical, dst, dst_size, &local_truncated);
@@ -156,6 +160,15 @@ int msconnector_event_write_jsonl_line(const msconnector_event *event, char *dst
 }
 
 int msconnector_open_private_event_file(const char *path, int *out_fd) {
+#if !defined(_WIN32) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
+    int directory_fd = -1;
+    int fd = -1;
+    int flags = O_WRONLY | O_APPEND | O_CREAT | O_NONBLOCK | O_NOFOLLOW;
+    char path_copy[MSCONNECTOR_EVENT_SINK_PATH_SIZE];
+    const char *component;
+    struct stat directory_status;
+#endif
+
     if (out_fd == NULL) {
         errno = EINVAL;
         return 0;
@@ -179,13 +192,6 @@ int msconnector_open_private_event_file(const char *path, int *out_fd) {
 #endif
     return 0;
 #else
-    int directory_fd = -1;
-    int fd = -1;
-    int flags = O_WRONLY | O_APPEND | O_CREAT | O_NONBLOCK | O_NOFOLLOW;
-    char path_copy[MSCONNECTOR_EVENT_SINK_PATH_SIZE];
-    const char *component;
-    struct stat directory_status;
-
 #if defined(O_CLOEXEC)
     flags |= O_CLOEXEC;
 #endif

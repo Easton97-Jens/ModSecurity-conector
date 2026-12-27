@@ -10,9 +10,10 @@ described in the [connector behavior contract](../../connectors/nginx/README.md#
 
 NGINX uses the selected <code>native-nginx-http-module</code> route. The
 dynamic HTTP module maps NGINX request/response state to libmodsecurity v3
-through connector-owned phases and filters. This guide covers the selected
-HTTP/1.1 P1--P4 core only and makes no production, CRS, complete-matrix,
-HTTP/2, HTTP/3, or strict-for-all-connectors claim.
+through connector-owned phases and filters. The
+[README table](../../README.md#what-each-connector-can-do) shows what was
+tested with HTTP/1.1, HTTP/2, and HTTP/3. This guide makes no production or
+complete-matrix claim.
 
 ## Architecture and ownership
 
@@ -36,9 +37,8 @@ NGINX filter.
 The access phase reads the complete request body before the request can
 reach an upstream: the connector evaluates P2 only when the complete body
 is available, so a P2 block prevents the backend from seeing that body.
-Bodyless requests are decided at P1. This statement covers the selected
-HTTP/1.1 route; HTTP/2 multiplexing and request streaming are not
-implemented and are outside it.
+Bodyless requests are decided at P1. This holds for HTTP/1.1,
+HTTP/2, and HTTP/3.
 
 ## Selective upstream intake
 
@@ -68,12 +68,6 @@ selective and recorded in [the origin map](../../connectors/nginx/ORIGIN.md):
   empty, duplicate, or noncatalog selections before case discovery; no upstream Docker, workflow,
   Valgrind/Helgrind configuration, or runtime result is imported or claimed.
 
-The focused task evidence includes a strict isolated rebuild, passed C17/C23/
-c2y checks, a newly materialized build-source SHA matching the task filter, and
-a passed selected native no-CRS/no-MRTS H1 out-of-scope case. It does not claim
-canonical lifecycle, HTTP/2, HTTP/3, remote-rule, soak, a canonical Memcheck,
-Helgrind, or delivery success.
-
 ## Build
 
 Use [the NGINX compiler guide](../build/compilers/nginx.md) for source build,
@@ -81,11 +75,6 @@ dynamic-module inputs, component roots, and diagnostics. Required C17 checks
 are structural/compile evidence; optional newer-language probes do not imply
 runtime verification. The [NGINX source guide](../../connectors/nginx/README.md)
 remains the code-adjacent entry point.
-
-For this task, the strict isolated rebuild and C17, C23, and c2y passed; the
-new materialized build-source SHA matched the task filter. That observed build
-evidence does not replace a canonical lifecycle run or a final exact-head
-proof.
 
 ## Configuration
 
@@ -113,9 +102,8 @@ These source contracts do not establish a new runtime pass: 97 RequiredIDs and
 ## P1--P4 lifecycle and protocol boundary
 
 P3 decisions belong to the response-header path before headers are committed.
-The response-body filter is a separate P4 timing model. A P4 rule match does
-not make a visible 403, abort, HTTP/2, or HTTP/3 result without the corresponding
-host/client artifacts.
+The response-body filter runs Phase 4. The client sees the status of a P4
+rule only while no part of the response has left NGINX.
 
 The connector passes bounded response chunks incrementally to libModSecurity
 in every P4 mode. libModSecurity controls response-body inspection through
@@ -127,20 +115,18 @@ with a result other than <code>1</code> remains fail-closed. Append/from-file
 <code>ProcessPartial</code> handling remains intentionally nonfatal for accepted
 engine chunks.
 
-Set `modsecurity_phase4_streaming_only on;` in `http`, `server` or
-`location` to release approved response headers at P3 without delaying
-them for P4, even for small local responses. This inherited flag defaults
-to `off` for compatibility; an explicit child `off` restores the behavior
-below. The setting does not change request inspection or the P4 mode.
+The connector holds the headers and the body of a main response of up to
+64 KiB until P4 is decided, in every mode and for local and proxied
+responses. A match then returns the status or the redirect of the rule. A
+larger response is forwarded while it is inspected, and a late match gets the
+result of the mode. See
+[What the client sees when a Phase-4 rule matches](../phase4-response-result.md).
 
-For a local 200 response in Safe or Strict mode with the flag off, the connector can defer
-header output until the first body chain. A known positive Content-Length
-of at most 64 KiB, a matching complete chain and main-request EOS allow
-the connector to evaluate P4 before sending headers or body. A deny uses
-the native NGINX error response. An incomplete first chain releases the
-headers and resumes streaming. Proxied, header-only and larger responses
-take their existing output paths. The selected run's capability manifest
-records the scope of any canonically validated promotion.
+Set `modsecurity_phase4_streaming_only on;` in `http`, `server` or
+`location` to switch the wait off and release approved response headers at P3.
+A late match in a small response then gets the result of the mode too. The
+flag is inherited and defaults to `off`. It does not change request inspection
+or the P4 mode.
 
 For a new main-request body read, decoded ingress bytes reach ModSecurity
 as NGINX receives them. The connector evaluates P2 when the complete body
@@ -151,8 +137,7 @@ phase and the host cause. Client response evidence comes from the wire.
 At source level, a pre-commit redirect preserves its `Location` header,
 discards obsolete entity metadata, and causes the body filter to drain the
 replaced response body. A terminal P4 finalization guard stops reinspection but
-still forwards the remaining NGINX chain. Neither statement is a client-visible
-redirect, body-filter, Safe, or Strict runtime result.
+still forwards the remaining NGINX chain.
 
 | P4 question | Required observation |
 | --- | --- |
@@ -161,22 +146,9 @@ redirect, body-filter, Safe, or Strict runtime result.
 | Safe late result | Requested action, actual <code>log_only</code>, unchanged visible status, and late flag |
 | Strict late result | Actual abort action, retained already-visible status, and client/host evidence |
 
-The historical selected native no-CRS/no-MRTS H1 out-of-scope case passed.
-The selected Parent Safe/Strict outcomes were observed as Safe
-<code>log_only</code> with unchanged visible status and Strict post-commit
-<code>abort_connection</code>. The historical full selected runner exited
-nonzero because its Framework fixtures expected the mode as the Safe reason
-and a stable <code>403</code>/obsolete Strict action despite the connection
-abort. That finding was recorded as `FND-FRAMEWORK-0058` (`blocked`,
-`out_of_scope`). Those observations retain their recorded revisions. Inspect
-the selected run's canonical result and manifest for its current lifecycle
-status.
-
-An HTTP/2 or HTTP/3 build flag is not transport evidence. Source-level
-negotiated-version mapping and omission of synthetic HTTP/1.x hop-by-hop
-headers do not establish a host transport result. Where a host run records an
-HTTP/2 or HTTP/3 applicability artifact, an unavailable feature remains not
-applicable and an unexecuted protocol case remains not executed.
+HTTP/2 and HTTP/3 depend on the NGINX build options, see
+[HTTP/2 and HTTP/3 support](../protocol-parity.md). A build flag alone is no
+proof that a protocol works; a run records which protocol was used.
 
 ## Testing and evidence
 
@@ -186,10 +158,8 @@ the selected run ID's result, event, effective configuration, host version,
 and protocol applicability artifacts. The shared model is documented in
 [Testing and evidence](../testing-and-evidence.md).
 
-Canonical lifecycle containment and its narrow worker-visible docroot
-projection are still in progress under `FND-PARENT-0078`. Therefore this guide
-does not report <code>runtime-smoke-nginx</code>, soak, canonical Memcheck,
-H2/H3, remote-CI, SonarQube, pull-request, or delivery success.
+No canonical lifecycle run, soak run, or canonical Memcheck run is on record
+for the current revision.
 
 ### Direct H1 Memcheck diagnostic boundary
 
@@ -251,11 +221,7 @@ host-specific. Do not copy Apache expression directives into NGINX. Response-
 body, strict late action, first-byte, no-full-buffer, and protocol properties
 remain individually evidence-gated. The opt-in bounded native soak and H1
 Memcheck diagnostic are source-wired lifecycle probes when run, not a
-leak-freedom or transport claim; native execution remains separately required.
-`FND-PARENT-0080` remains `validated` in canonical Parent tracking because
-current `master` retains the earlier in-scope ingestion behavior; the
-task-worktree correction still requires final current-head proof.
-`FND-PARENT-0078` remains in progress.
+leak-freedom claim.
 
 ## Related references
 

@@ -33,22 +33,20 @@ metadata, and payload-safe event primitives; it does not own Apache objects.
 
 | Lifecycle area | Selected Apache responsibility | Boundary |
 | --- | --- | --- |
-| P1/P2 | Map request metadata and process request bodies through the input path | Finalize request-body processing at EOS |
+| P1/P2 | Map request metadata, hold the request body and process it through the input path | Finalize request-body processing at EOS, before a handler runs |
 | P3 | Map response headers before the committed response boundary | Preserve original and visible status context |
-| P4 | Append each bounded data bucket once and immediately pass the normalized pre-EOS prefix to the next filter | Only the terminal EOS fragment waits for one Phase-4 finish; next-filter forwarding is the source commitment boundary |
+| P4 | Append each bounded data bucket once; hold a response of up to 64 KiB, forward a larger one while it is inspected | One Phase-4 finish at the end of the response; passing data to the next filter is the commitment boundary |
 | Logging | Emit metadata-only events and release transaction state | Event payloads do not contain response bodies |
 
 ### Request body before the Phase 2 verdict
 
-In the selected streaming mode the input filter forwards every inspected
-bucket to its reader immediately and finalizes P2 at end of stream. A
-consuming handler such as <code>mod_proxy</code> can therefore receive body
-bytes before the P2 verdict: a P2 block aborts the request, but buckets
-already forwarded are not recalled. The opt-in pre-forward verdict gate
-that would hold the body until the P2 result exists as
-[design only](apache-phase-gate-plan.md) and is not executed. Blocking
-profiles do not keep the request body from the handler until that gate is
-implemented and verified on a host run.
+The module reads the complete request body before any handler runs and decides
+P2 at its end. A handler such as <code>mod_proxy</code> gets the same bytes only
+after P2 allowed the request; a denied request reaches no backend and no
+script. [Request body hold](../../connectors/apache/README.md#request-body-hold)
+describes the storage, the limits, and what does not work with it. The
+[request-body hold policy](request-body-hold-policy.md) applies to all
+connectors.
 
 Each successfully created native <code>Transaction</code> is owned by the
 primary Apache request that created it. The adapter publishes it only after
@@ -65,6 +63,11 @@ Apache-core-marked local ErrorDocument hop while the terminal output guard is
 <code>EMITTING</code>, with the Apache <code>no_local_copy</code> marker and a
 matching immediate predecessor status/<code>REDIRECT_STATUS</code>; the guard
 rejects a second hop.
+
+The connector accepts up to 16,383 bytes of request URI in Common transaction
+metadata. When HTTPD accepts a request line beyond this URI limit, the
+connector returns `414` and omits the oversized URI from its protocol error
+event. HTTPD's `LimitRequestLine` can reject the request earlier.
 
 ## Build
 
@@ -89,12 +92,11 @@ same as the Apache connector enable/disable directive.
 
 The native module processes P1 through P4 on its host hooks and filters. P3 can
 act before the response is committed when the selected case and host state
-permit it. Normal P4 rule evaluation finishes at EOS through a progressive
-output path: every response-data bucket is appended once, pre-EOS FLUSH and
-other Apache metadata are preserved, and the normalized pre-EOS prefix is
-passed immediately to the next filter. The filter retains no full response
-brigade; only the terminal EOS fragment waits for the single
-<code>msc_process_response_body</code> call and late-action resolution.
+permit it. P4 rule evaluation finishes once, at the end of the response. The
+filter appends every data bucket once and holds a response of up to 64 KiB
+until that decision, so a P4 rule can still set the status. A larger response
+is forwarded while it is inspected. See
+[What the client sees when a Phase-4 rule matches](../phase4-response-result.md).
 
 Response inspection depends on connector <code>modsecurity on</code>, the
 loaded <code>SecRuleEngine</code> mode, <code>SecResponseBodyAccess</code>, and
@@ -128,11 +130,10 @@ the source contract's monotonic commitment boundary; the filter also keeps its
 own EOS-release guard and Apache <code>r-&gt;bytes_sent</code> metadata.
 
 Normal P4 rule evaluation is not per chunk: it finishes at EOS, with the
-terminal inspection-failure exception above. A progressive P4
-path therefore does not claim a reliable pre-commit P4 deny or redirect after
-a response prefix was released; P3 remains the response-header pre-commit
-decision point. Off preserves native intervention handling without the additional
-late policy. Safe resolves a disruptive EOS result as
+terminal inspection-failure exception above. A P4 deny or redirect reaches the
+client only while the response is held. After the release, P3 remains the
+decision point that can still set the status. Off preserves native intervention
+handling without the additional late policy and aborts a released response. Safe resolves a disruptive EOS result as
 <code>log_only</code> and preserves the already-forwarded response. Strict
 uses <code>abort_connection</code>. Source wiring for that abort remains no
 proof of a client-visible abort.
@@ -140,8 +141,8 @@ proof of a client-visible abort.
 | P4 question | Required observation |
 | --- | --- |
 | Rule observed | Real host phase-4 rule observation with the selected rule/profile |
-| Progressive prefix | A client-visible first byte before response EOS, preserved FLUSH/metadata, and one append per data bucket |
-| Pre-commit P4 deny | A host-specific commitment proof; this progressive Apache source does not declare one after a prefix is passed |
+| Released response | For more than 64 KiB: a client-visible first byte before response EOS and one append per data bucket |
+| Pre-commit P4 deny | For up to 64 KiB: the client receives the status of the rule and no byte of the original response |
 | Safe late result | Requested action, actual <code>log_only</code>, unchanged visible status, and late flag |
 | Strict late result | Actual abort action and host/client evidence of the recorded abort |
 
@@ -173,9 +174,7 @@ Apache v2-style names are not automatically native Apache v3 connector
 directives. Use the registered module syntax and the complete reference rather
 than assuming a legacy directive, merge rule, or expression is portable. P4
 response-body and post-commit behavior remain evidence-gated; a rule match,
-source branch, or historical matrix is not a promotion. The progressive Apache
-path is a bounded adapter translation, not a generic connector buffering model
-or a claim of a client-visible late abort.
+source branch, or historical matrix is not a promotion.
 
 ## Related references
 

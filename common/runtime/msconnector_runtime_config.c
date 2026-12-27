@@ -2,15 +2,20 @@
 /* Common runtime module: runtime configuration file: parser, defaults and validation. */
 #include "msconnector_runtime_internal.h"
 
+/* Configuration whitespace is ASCII and independent of the process locale. */
+static int config_space(unsigned char byte) {
+    return byte == ' ' || byte == '\t' || byte == '\n' ||
+        byte == '\r' || byte == '\f' || byte == '\v';
+}
 static char *trim_left(char *value) {
-    while (*value != '\0' && isspace((unsigned char)*value)) {
+    while (*value != '\0' && config_space((unsigned char)*value)) {
         ++value;
     }
     return value;
 }
 static void trim_right(char *value) {
     size_t size = strlen(value);
-    while (size > 0U && isspace((unsigned char)value[size - 1U])) {
+    while (size > 0U && config_space((unsigned char)value[size - 1U])) {
         value[--size] = '\0';
     }
 }
@@ -18,7 +23,6 @@ static int copy_config_value(
     char *destination,
     size_t destination_size,
     const char *value,
-    const char *key,
     char *error,
     size_t error_len) {
     size_t size;
@@ -28,9 +32,7 @@ static int copy_config_value(
     }
     size = strlen(value);
     if (size >= destination_size) {
-        if (error != NULL && error_len > 0U) {
-            (void)snprintf(error, error_len, "configuration value too long: %s", key);
-        }
+        set_text_error(error, error_len, "configuration value too long");
         return 0;
     }
     memcpy(destination, value, size + 1U);
@@ -121,7 +123,7 @@ static int assign_owned_config_value(
     } else {
         return -1;
     }
-    if (!copy_config_value(destination, destination_size, value, key, error, error_len)) {
+    if (!copy_config_value(destination, destination_size, value, error, error_len)) {
         return 0;
     }
     if (config_value != NULL) {
@@ -232,44 +234,6 @@ static int assign_special_config_value(
     }
     return 1;
 }
-static int assign_response_companion_config_value(
-    msconnector_runtime *runtime,
-    const char *key,
-    const char *value,
-    char *error,
-    size_t error_len) {
-    size_t parsed;
-
-    if (strcmp(key, "response_companion_pending_limit") == 0 ||
-        strcmp(key, "response_companion_total_limit") == 0) {
-        if (!msconnector_parse_size(value, &parsed) || parsed == 0U ||
-            parsed > MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY) {
-            set_text_error(error, error_len, strcmp(key,
-                    "response_companion_pending_limit") == 0 ?
-                "response_companion_pending_limit must be between 1 and 1024" :
-                "response_companion_total_limit must be between 1 and 1024");
-            return 0;
-        }
-        if (strcmp(key, "response_companion_pending_limit") == 0) {
-            runtime->response_companion.pending_limit = parsed;
-        } else {
-            runtime->response_companion.total_limit = parsed;
-        }
-        return 1;
-    }
-    if (strcmp(key, "response_companion_ttl") == 0) {
-        if (!msconnector_parse_size(value, &parsed) ||
-            parsed < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MIN_TTL_MS ||
-            parsed > MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_TTL_MS) {
-            set_text_error(error, error_len,
-                "response_companion_ttl must be between 1000 and 600000 milliseconds");
-            return 0;
-        }
-        runtime->response_companion.ttl_ms = (uint64_t)parsed;
-        return 1;
-    }
-    return -1;
-}
 static int assign_config_value(
     msconnector_runtime *runtime,
     const char *key,
@@ -281,12 +245,10 @@ static int assign_config_value(
     if (strcmp(key, "request_body_limit") == 0 ||
         strcmp(key, "response_body_limit") == 0 ||
         strcmp(key, "body_limit_action") == 0) {
-        if (error != NULL && error_len > 0U) {
-            (void)snprintf(error, error_len,
-                "unknown configuration key: %s was removed; configure native "
-                "SecRequestBodyLimit/SecRequestBodyLimitAction or "
-                "SecResponseBodyLimit/SecResponseBodyLimitAction in engine rules", key);
-        }
+        set_text_error(error, error_len,
+            "unknown configuration key: connector body-limit configuration was removed; configure native "
+            "SecRequestBodyLimit/SecRequestBodyLimitAction or "
+            "SecResponseBodyLimit/SecResponseBodyLimitAction in engine rules");
         return 0;
     }
     result = assign_boolean_config_value(runtime, key, value, error, error_len);
@@ -309,14 +271,7 @@ static int assign_config_value(
     if (result >= 0) {
         return result;
     }
-    result = assign_response_companion_config_value(runtime, key, value, error,
-        error_len);
-    if (result >= 0) {
-        return result;
-    }
-    if (error != NULL && error_len > 0U) {
-        (void)snprintf(error, error_len, "unknown configuration key: %s", key);
-    }
+    set_text_error(error, error_len, "unknown configuration key");
     return 0;
 }
 static void runtime_defaults(msconnector_runtime *runtime) {
@@ -325,12 +280,6 @@ static void runtime_defaults(msconnector_runtime *runtime) {
     msconnector_config_init(&runtime->config);
     msconnector_body_policy_init(&runtime->body_policy);
     msconnector_resource_limits_init(&runtime->limits);
-    runtime->response_companion.pending_limit =
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
-    runtime->response_companion.total_limit =
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
-    runtime->response_companion.ttl_ms =
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS;
     runtime->body_policy.request_body_mode = MSCONNECTOR_BODY_MODE_BUFFERED;
     runtime->body_policy.response_body_mode = MSCONNECTOR_BODY_MODE_NONE;
     (void)snprintf(runtime->owned.transaction_id_header,
@@ -346,13 +295,6 @@ static int validate_runtime_limits(
     }
     if (runtime->limits.max_event_json_bytes > SIZE_MAX - 2U) {
         set_text_error(error, error_len, "max_event_json_bytes is too large");
-        return 0;
-    }
-    if (runtime->response_companion.pending_limit >
-        runtime->response_companion.total_limit) {
-        set_text_error(error, error_len,
-            "response_companion_pending_limit must not exceed "
-            "response_companion_total_limit");
         return 0;
     }
     return 1;
@@ -467,6 +409,23 @@ static int parse_runtime_config_line(
     }
     return 1;
 }
+/* fgets() hides an embedded NUL and the rest of such a line would be dropped
+ * without notice. Read the line byte by byte and report the NUL instead. */
+static int read_config_line(FILE *file, char *line, size_t line_size, int *has_nul) {
+    size_t length = 0U;
+    int value = 0;
+
+    *has_nul = 0;
+    while (value != EOF && value != '\n' && length + 1U < line_size) {
+        value = getc(file);
+        if (value != EOF) {
+            *has_nul = *has_nul || value == 0;
+            line[length++] = (char)value;
+        }
+    }
+    line[length] = '\0';
+    return length > 0U && !ferror(file);
+}
 int load_runtime_config(
     msconnector_runtime *runtime,
     const char *connector_name,
@@ -476,6 +435,7 @@ int load_runtime_config(
     FILE *file;
     char line[RUNTIME_CONFIG_LINE_SIZE];
     unsigned long line_number = 0UL;
+    int has_nul;
 
     if (runtime == NULL || string_is_empty(connector_name) || string_is_empty(config_path)) {
         set_text_error(error, error_len, "connector name and config path are required");
@@ -483,7 +443,7 @@ int load_runtime_config(
     }
     runtime_defaults(runtime);
     if (!copy_config_value(runtime->connector_name, sizeof(runtime->connector_name),
-            connector_name, "connector_name", error, error_len)) {
+            connector_name, error, error_len)) {
         return 0;
     }
     file = fopen(config_path, "r");
@@ -493,8 +453,16 @@ int load_runtime_config(
         }
         return 0;
     }
-    while (fgets(line, sizeof(line), file) != NULL) {
+    while (read_config_line(file, line, sizeof(line), &has_nul)) {
         ++line_number;
+        if (has_nul) {
+            if (error != NULL && error_len > 0U) {
+                (void)snprintf(error, error_len,
+                    "configuration line %lu contains a NUL byte", line_number);
+            }
+            (void)fclose(file);
+            return 0;
+        }
         if (!parse_runtime_config_line(
                 runtime, line, line_number, feof(file), error, error_len)) {
             (void)fclose(file);

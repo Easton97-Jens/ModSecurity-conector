@@ -47,7 +47,7 @@ receive the following root inputs. Their complete definitions are in the
 | Name | Local meaning | Requiredness, format, and example |
 | --- | --- | --- |
 | \`NO_CRS_RULES_FILE\` | Rule file selected by No-CRS lifecycle commands that also consume configuration-derived contracts | Optional for configuration validation; the root default is the Framework baseline. An override must be an existing absolute rule file, for example \`/srv/modsecurity-work/rules/no-crs-baseline.conf\`. It is not a JSON field. |
-| \`NO_CRS_CONNECTORS\` | Bounded connector selection for aggregate targets | Optional; its repository default is \`apache nginx haproxy envoy traefik lighttpd\`. Use only those space-separated names unless a target documents another scope. |
+| \`NO_CRS_CONNECTORS\` | Bounded connector selection for aggregate targets | Optional; its repository default is \`apache nginx haproxy lighttpd\`. Use only those space-separated names unless a target documents another scope. |
 | \`NO_CRS_RUN_ID\` | Aggregate evidence namespace used by lifecycle/report commands | Required for an aggregate evidence run, no default, filesystem-safe token such as \`six-core-20260712T120000Z\`. It must not contain secrets or personal information. |
 | \`<repository-root>\` | Documentation-only placeholder for the checkout containing \`config/\` | It must be replaced with a real absolute root such as \`/srv/src/ModSecurity-conector\` only when a command asks for one; the angle brackets are not executable input. |
 | \`<external-source-root>\` | Documentation-only placeholder for a trusted checkout outside this repository | An example is \`/srv/src/ModSecurity-test-Framework\`. It is not an output/cache path and does not make external inputs verified. |

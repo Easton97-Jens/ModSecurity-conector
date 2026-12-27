@@ -29,14 +29,15 @@ typedef enum msconnector_directive_argument_policy {
 } msconnector_directive_argument_policy;
 
 typedef struct msconnector_directive_adapter_entry {
-    const msconnector_directive_spec *spec;
     const char *canonical_name;
     const char *host_name;
     msconnector_directive_scope scope;
     msconnector_directive_argument_policy argument_policy;
     unsigned flags;
+    const msconnector_directive_spec *spec;
 } msconnector_directive_adapter_entry;
 
+/* Entries are immutable and live as long as the program. */
 size_t msconnector_directive_adapter_count(void);
 const msconnector_directive_adapter_entry *msconnector_directive_adapter_at(size_t index);
 const msconnector_directive_adapter_entry *msconnector_directive_adapter_find(const char *canonical_name);

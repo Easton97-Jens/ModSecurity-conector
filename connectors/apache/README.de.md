@@ -191,16 +191,49 @@ APLOG-Protokollierung, Rückkehrcode-Zuordnung und APXS/Autotools-Build-Eingaben
 Diese Common SDK-Einführung erhebt keinen Anspruch auf Produktionsbereitschaft, CRS-Abdeckung,
 vollständige Matrixabdeckung oder neues Laufzeitüberprüfungsverhalten.
 
+## Request-Body zurückhalten
+
+Das Modul liest den vollständigen Request-Body, bevor ein Handler läuft. Phase 2
+wird am Ende des Bodys entschieden. Erlaubt sie die Anfrage, liest der Handler
+dieselben Bytes. Sperrt sie die Anfrage, läuft kein Handler; ein Backend oder
+ein Skript sieht die Anfrage also nie. Das gilt in jedem Modus und braucht keine
+Einstellung.
+
+- Bis 64 KiB warten im Speicher. Ein größerer Body geht in eine temporäre Datei
+  in dem Verzeichnis, das die Umgebungsvariable `TMPDIR` nennt, sonst in `/tmp`.
+  Die Datei ist nur für den Benutzer des Servers lesbar und verschwindet mit der
+  Anfrage. Lässt sie sich nicht schreiben, bekommt der Client einen `500`.
+- `SecRequestBodyLimit` mit `SecRequestBodyLimitAction Reject` lehnt einen Body
+  ab, der für die Engine zu groß ist. Über diese Grenze hinaus wird nichts
+  gespeichert.
+- `LimitRequestBody` begrenzt die Größe des Bodys wie gewohnt. Auf
+  Proxy-Anfragen wendet Apache es nicht an. Weil das Modul deren Body speichert,
+  lehnt es einen Proxy-Body über 1 GiB mit `413` ab. Ein `LimitRequestBody` über
+  1 GiB hebt diese Grenze an, `0` entfernt sie, und ein kleinerer Wert wirkt auf
+  Proxy-Anfragen nicht.
+- Beendet der Client seinen Body nicht rechtzeitig, bekommt er einen `408`, und
+  das Backend sieht nichts.
+- Ein Client, der `Expect: 100-continue` sendet, bekommt die `100` von Apache.
+- Eine Anwendung, die antworten muss, während der Client noch sendet, etwa
+  bidirektionales gRPC, funktioniert hinter diesem Modul nicht. Dafür in ihrer
+  Location `modsecurity off` setzen. WebSocket ist nicht betroffen, weil dessen
+  Anfrage keinen Body hat.
+
+Der Code steht in `src/msc_request_hold.c`. Der Filter `MODSECURITY_HOLD` liegt
+direkt über `MODSECURITY_IN`, das den Body prüft.
+
 ## Kanonische Phase-4-Grenze
 
-Der Apache-Ausgabefilter bleibt für die Phase-4-Regelauswertung EOS-only, ist
-nun aber ein progressiver Response-Pfad. Er hängt jeden Daten-Bucket genau
-einmal an libModSecurity an, erhält FLUSH und Apache-Metadaten vor EOS, trennt
-am ersten EOS und reicht das Präfix vor EOS sofort an den nächsten Filter
-weiter. Er speichert keine vollständige normalisierte Brigade über Callbacks
-hinweg. Nur das terminale EOS-Fragment wartet auf `msc_process_response_body`
-und die Late-Action-Auflösung; es handelt sich nicht um Regelauswertung pro
-Chunk.
+Der Apache-Ausgabefilter wertet Phase-4-Regeln einmal aus, am Ende der Antwort.
+Er hängt jeden Daten-Bucket genau einmal an libModSecurity an. Eine Antwort bis
+64 KiB hält er zurück, bis Phase 4 entschieden ist. Eine größere Antwort gibt
+er frei, sobald sie diese Größe überschreitet; ihre weiteren Buckets gehen
+sofort an den nächsten Filter, und nur die Daten, die zusammen mit EOS
+eintreffen, warten auf `msc_process_response_body`. Der Filter kopiert die
+zurückgehaltenen Bytes. Viele kleine Buckets einer langsamen Quelle brauchen
+deshalb höchstens 64 KiB. Die Reihenfolge der Apache-Metadaten bleibt erhalten.
+Ein FLUSH entfällt, solange eine Antwort zurückgehalten wird, weil noch nichts
+gesendet werden darf.
 
 Der Connector übergibt Response-Buckets unabhängig vom MIME-Typ an
 libModSecurity; die eigene `SecResponseBodyMimeType`-Konfiguration der Engine
@@ -213,8 +246,8 @@ erzwingt ein konfigurierbares kumuliertes WAF-Inspection-Limit des Connectors.
 libModSecurity besitzt die Inspection-Limits
 über `SecResponseBodyLimit` und `SecResponseBodyLimitAction`. Geprüfte
 Zähler, Lifecycle-/Fehlerbehandlung und die feste Apache-Sicherheitsgrenze für
-die Bucket-Anzahl bleiben aktiv. Es gibt keinen zusätzlichen Puffer für die
-gesamte Response.
+die Bucket-Anzahl bleiben aktiv. Das Zurückhalten bis 64 KiB entscheidet nur
+über die Auslieferung und begrenzt die Inspection nicht.
 
 An der normalen Entscheidungsgrenze sind Apaches `r->sent_bodyct` und
 `eos_sent` kein Commit-Nachweis: Upstream-Module können sie setzen, bevor
@@ -234,10 +267,10 @@ auch bei ausgefallenem Ereignissink, statt emittierte Bytes zu ersetzen.
 Natives Response-Limit-Reject nach Commit versiegelt dagegen die Ausgabe und
 bricht in jedem Modus ab; nativer Status und erste Ursache bleiben erhalten.
 Es ist niemals ein Safe-Regelereignis. Siehe den
-[gemeinsamen Transaktionsvertrag](../../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse). Weil die P4-Regelauswertung bei EOS
-erfolgt, behauptet dieser progressive Pfad keinen verlässlichen P4-HTTP-Deny
-oder Redirect vor Commit; P3 ist der Entscheidungspunkt für Response-Header
-vor dem Commit.
+[gemeinsamen Transaktionsvertrag](../../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse). Ein P4-Deny oder
+Redirect ist für den Client nur sichtbar, solange die Antwort noch nicht
+freigegeben wurde. Für größere Antworten eignet sich P3; diese Phase
+entscheidet, bevor die Header gesendet werden.
 
 Ein normaler `r->prev`-interner Redirect, einschließlich eines ErrorDocument
 vor Output, schlägt fail-closed fehl, weil eine Transaktion, die Quell-URI,
@@ -257,6 +290,44 @@ Late-Intervention-Facetten bis zu aktueller Real-Host-Evidence als
 Ausführung werden dessen laufbezogene Artefakte erfasst. Dieser Source-Contract
 bezeichnet weder H1 noch H2 als bestanden.
 
+## Phase-4-Ergebnis je Antworttyp
+
+Eine Antwort bis 64 KiB wartet, bis Phase 4 entschieden ist. Der Client erhält
+dann in jedem Modus den Status oder die Weiterleitung der Regel. Eine größere
+Antwort wird weitergeleitet, während sie geprüft wird; für einen späten Treffer
+gilt der gewählte Modus. Alle vier Connectoren folgen dieser Regel. Tabelle,
+Ausnahmen und Fehlerstatus stehen in
+[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
+
+Bei Apache gilt:
+
+- Auch eine große statische Datei erhält den Status der Regel, weil die ganze
+  Datei den Filter erreicht, bevor ihr erstes Byte weitergeleitet wird.
+- `strict` und `off` halten auch bei einer größeren Backend-Antwort mit
+  `Content-Length` die letzten Bytes zurück. Der Client hat deshalb nie die
+  vollständige Antwort.
+- Apache httpd bietet HTTP/1.1 und mit `mod_http2` auch HTTP/2. HTTP/3 gibt es
+  dort nicht.
+
+## Phase-3-Regeln und `mod_headers`
+
+Phase 3 läuft, bevor `mod_headers` seine `Header`-Direktiven anwendet. Das
+Modul registriert seinen Ausgabefilter bei `AP_FTYPE_CONTENT_SET - 3`;
+`mod_headers` und `mod_deflate` laufen später bei `AP_FTYPE_CONTENT_SET`. Eine
+`phase:3`-Regel sieht deshalb die Header des Handlers oder Backends. Einen
+Header, den `Header set` hinzufügt, sieht sie nicht. Einen Header, den
+`Header unset` entfernt, sieht sie dagegen noch. Diese Reihenfolge ist Absicht:
+Hinter `mod_deflate` würde Phase 4 komprimierte Response-Bodys prüfen.
+
+## Compiler-Optionen des Moduls
+
+`build/apxs-wrapper` kompiliert mit `-O2`, nach den Flags, die APXS für den
+installierten httpd meldet. Das frühere `-O0` schaltete `_FORTIFY_SOURCE` ab,
+weil diese Option Optimierung braucht. Der Wrapper ergänzt keine weiteren
+Härtungsoptionen. Stack-Protector, `_FORTIFY_SOURCE` und RELRO kommen aus den
+Compiler-Standardwerten und den httpd-Flags. Prüfe das gebaute Modul mit
+`readelf`, wenn ein Deployment sie verlangt.
+
 ## Phase-4-Modus und Eigentümerschaft von Response-Body-Limits
 
 Response-Body-Inspection-Limit und Limit-Aktion werden ausschließlich durch
@@ -271,16 +342,14 @@ Response-Inspection-Budget hinzu. libModSecurity besitzt die WAF-Auswahl und
 `SecResponseBodyMimeTypesClear`, `SecResponseBodyLimit` und
 `SecResponseBodyLimitAction`.
 
-Diese Regel gilt für native Integrationen und Response-Pfade über die Common
-Runtime. Eine reine Request-Route benötigt für Phase 4 weiterhin den
-unterstützten Response-Observer beziehungsweise Companion; die Wahl eines
-Modus erzeugt keinen fehlenden Response-Pfad.
+Diese Regel gilt für jede native Integration und für Response-Pfade über die
+Common Runtime.
 
 Es gibt keine Ersatz-Einstellung für Connector-Inspection-Bytes.
 Common-Runtime-Speicherlimits sind keine WAF-Inspection-Policy. Unabhängige
 Allokations-, Pufferspeicher-,
 Chunk-/Message-/Frame-, Timeout-, Überlauf- und Transportlimits bleiben in
-jedem Modus aktiv. Ein puffernder Sidecar darf deshalb weiterhin eine Response
+jedem Modus aktiv. Ein Host darf deshalb weiterhin eine Response
 ablehnen, die nicht in seinen begrenzten Host-Speicher passt; das ist
 Host-Kapazität und keine WAF-Inspection-Policy.
 

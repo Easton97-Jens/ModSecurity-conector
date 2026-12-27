@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/rule_id.h"
 #include <ctype.h>
+#include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 
 static int allowed_rule_id_char(char ch)
@@ -83,8 +85,7 @@ static int parse_field(const char **cursor, const char *name, int escaped,
             return 0;
         }
         if (escaped && ch == '\\') {
-            if (next[1] != 'x' || !hex_digit(next[2]) ||
-                next[2] == '\0' || next[3] == '\0' || !hex_digit(next[3])) {
+            if (next[1] != 'x' || !hex_digit(next[2]) || !hex_digit(next[3])) {
                 return 0;
             }
             next += 4;
@@ -181,5 +182,47 @@ int msconnector_rule_id_extract_from_message(const char *message, char *out, siz
     }
     memcpy(out, rule_id, length);
     out[length] = '\0';
+    return 1;
+}
+
+/* The engine writes the ID as a decimal number in its own field. */
+static int message_names_rule(const char *message, int64_t id)
+{
+    char field[32];
+    const int length = snprintf(field, sizeof(field), "[id \"%" PRId64 "\"]", id);
+
+    return length > 0 && (size_t)length < sizeof(field) &&
+        strstr(message, field) != NULL;
+}
+
+int msconnector_rule_id_select_engine_id(const char *message,
+    const int64_t *ids, size_t count, char *out, size_t out_len)
+{
+    int64_t newest;
+    int length;
+
+    if (out != NULL && out_len > 0U) {
+        out[0] = '\0';
+    }
+    if (message == NULL || ids == NULL || count == 0U || out == NULL ||
+        out_len == 0U) {
+        return -1;
+    }
+    newest = ids[count - 1U];
+    /* A blocking rule without a log action is missing from the engine list.
+     * Its message then does not name the newest listed rule. */
+    if (newest <= 0 || !message_names_rule(message, newest)) {
+        return 0;
+    }
+    for (size_t index = 0U; index + 1U < count; ++index) {
+        if (ids[index] != newest && message_names_rule(message, ids[index])) {
+            return -1;
+        }
+    }
+    length = snprintf(out, out_len, "%" PRId64, newest);
+    if (length <= 0 || (size_t)length >= out_len) {
+        out[0] = '\0';
+        return -1;
+    }
     return 1;
 }

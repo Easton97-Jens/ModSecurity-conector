@@ -1,5 +1,7 @@
 # Project version pins
 
+**Current scope:** The Go version field and update tooling remain for historical lock-schema compatibility. No active connector or CI job builds a Go connector.
+
 **Language:** English | [Deutsch](version-pins.de.md)
 
 ## Canonical Parent configuration

@@ -8,5 +8,6 @@ size_t msconnector_limit_event_json_bytes(void) { return MSCONNECTOR_MAX_EVENT_J
 size_t msconnector_limit_transaction_id_length(void) { return MSCONNECTOR_MAX_TRANSACTION_ID_LENGTH; }
 size_t msconnector_limit_rule_id_length(void) { return MSCONNECTOR_MAX_RULE_ID_LENGTH; }
 size_t msconnector_limit_log_message_length(void) { return MSCONNECTOR_MAX_LOG_MESSAGE_LENGTH; }
+size_t msconnector_limit_hostname_length(void) { return MSCONNECTOR_MAX_HOSTNAME_LENGTH; }
 size_t msconnector_limit_path_length(void) { return MSCONNECTOR_MAX_PATH_LENGTH; }
 size_t msconnector_limit_json_field_length(void) { return MSCONNECTOR_MAX_JSON_FIELD_LENGTH; }

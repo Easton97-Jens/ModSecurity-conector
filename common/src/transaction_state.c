@@ -7,6 +7,7 @@
 
 #include <ctype.h>
 #include <inttypes.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
@@ -21,6 +22,7 @@ static atomic_uint_fast64_t canonical_transaction_sequence = 0U;
  * the record. */
 static uint64_t contract_clock_now_ms(void) {
     struct timespec now;
+    uint64_t timestamp;
 
 #if defined(_WIN32)
     if (timespec_get(&now, TIME_UTC) != TIME_UTC || now.tv_sec < 0) {
@@ -29,9 +31,8 @@ static uint64_t contract_clock_now_ms(void) {
 #endif
         return UINT64_C(1);
     }
-    const uint64_t timestamp = (uint64_t)now.tv_sec * UINT64_C(1000) +
+    timestamp = (uint64_t)now.tv_sec * UINT64_C(1000) +
         (uint64_t)now.tv_nsec / UINT64_C(1000000);
-
     return timestamp == 0U ? UINT64_C(1) : timestamp;
 }
 
@@ -96,13 +97,23 @@ static int copy_text(char *out, size_t out_size, const char *value, int required
     return required == 0 || index > 0U;
 }
 
+static int text_fits(size_t out_size, const char *value, int required) {
+    if (text_is_empty(value)) {
+        return !required;
+    }
+    for (size_t index = 0U; index < out_size; ++index) {
+        if (value[index] == '\0') {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /*
- * The contract ID is also the lookup key for the bounded response-companion
- * registry.  Keep the host's conventional identifier byte-for-byte so that
- * existing MRC1 correlation remains valid, but never admit controls,
- * non-ASCII bytes, surrounding whitespace, or an unterminated value.  In
- * particular, do not "sanitize" an invalid value: two different host values
- * must never collapse to the same canonical lookup key.
+ * Keep the host's conventional identifier byte-for-byte, but never admit
+ * controls, non-ASCII bytes, surrounding whitespace, or an unterminated
+ * value.  In particular, do not "sanitize" an invalid value: two different
+ * host values must never collapse to the same identifier.
  */
 int msconnector_transaction_contract_validate_transaction_id_bytes(
     const char *value, size_t length) {
@@ -171,10 +182,6 @@ static int make_canonical_transaction_id(char *out, size_t out_size,
     return 1;
 }
 
-static int same_text(const char *left, const char *right) {
-    return left != NULL && right != NULL && strcmp(left, right) == 0;
-}
-
 static int phase_index(enum msconnector_phase phase) {
     switch (phase) {
     case MSCONNECTOR_TRANSACTION_PHASE_P1:
@@ -207,9 +214,6 @@ static msconnector_transaction_phase_route profile_phase_route(
     if ((contract->direct_phase_mask & mask) != 0U) {
         return MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT;
     }
-    if ((contract->companion_phase_mask & mask) != 0U) {
-        return MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED;
-    }
     return MSCONNECTOR_TRANSACTION_PHASE_ROUTE_UNSUPPORTED;
 }
 
@@ -241,8 +245,7 @@ static int contract_is_initialized(const msconnector_transaction_contract *contr
 
 static int contract_is_terminal_or_cleaned(const msconnector_transaction_contract *contract) {
     return contract != NULL &&
-        (contract->status == MSCONNECTOR_TRANSACTION_STATUS_HANDED_OFF ||
-         contract->status == MSCONNECTOR_TRANSACTION_STATUS_TERMINAL ||
+        (contract->status == MSCONNECTOR_TRANSACTION_STATUS_TERMINAL ||
          contract->status == MSCONNECTOR_TRANSACTION_STATUS_CLEANED);
 }
 
@@ -337,8 +340,6 @@ const char *msconnector_transaction_contract_status_name(
         return "waiting_for_next_phase";
     case MSCONNECTOR_TRANSACTION_STATUS_COMPLETED:
         return "completed";
-    case MSCONNECTOR_TRANSACTION_STATUS_HANDED_OFF:
-        return "handed_off";
     case MSCONNECTOR_TRANSACTION_STATUS_TERMINAL:
         return "terminal";
     case MSCONNECTOR_TRANSACTION_STATUS_CLEANED:
@@ -373,12 +374,6 @@ const char *msconnector_transaction_error_class_name(
         return "client_cancel";
     case MSCONNECTOR_TRANSACTION_ERROR_UPSTREAM_DISCONNECT:
         return "upstream_disconnect";
-    case MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_MISSING:
-        return "correlation_missing";
-    case MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED:
-        return "correlation_expired";
-    case MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_MISMATCH:
-        return "correlation_mismatch";
     case MSCONNECTOR_TRANSACTION_ERROR_CLEANUP_INCOMPLETE:
         return "cleanup_incomplete";
     default:
@@ -408,12 +403,6 @@ const char *msconnector_transaction_transition_name(int transition) {
         return "premature_cleanup";
     case MSCONNECTOR_TRANSACTION_TRANSITION_CAPACITY:
         return "capacity";
-    case MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING:
-        return "correlation_missing";
-    case MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_EXPIRED:
-        return "correlation_expired";
-    case MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH:
-        return "correlation_mismatch";
     case MSCONNECTOR_TRANSACTION_TRANSITION_UNSUPPORTED_PHASE:
         return "unsupported_phase";
     default:
@@ -482,9 +471,6 @@ msconnector_transaction_phase_route msconnector_transaction_profile_phase_route(
     if ((profile->direct_phase_mask & mask) != 0U) {
         return MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT;
     }
-    if ((profile->companion_phase_mask & mask) != 0U) {
-        return MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED;
-    }
     return MSCONNECTOR_TRANSACTION_PHASE_ROUTE_UNSUPPORTED;
 }
 
@@ -528,8 +514,6 @@ int msconnector_transaction_contract_init(msconnector_transaction_contract *cont
     contract->profile_id = profile == NULL ? 0U : profile->profile_id;
     contract->direct_phase_mask = profile == NULL ?
         0U : profile->direct_phase_mask;
-    contract->companion_phase_mask = profile == NULL ? 0U :
-        profile->companion_phase_mask;
     contract->strict_post_commit_action = profile != NULL &&
         profile->strict_post_commit_action != 0;
     contract->status = MSCONNECTOR_TRANSACTION_STATUS_NEW;
@@ -556,11 +540,10 @@ int msconnector_transaction_contract_record_request_metadata(
     }
     if (!contract_mutable(contract) || header_count > MSCONNECTOR_MAX_HEADER_COUNT ||
         header_bytes > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES ||
-        !copy_text(contract->request_method, sizeof(contract->request_method), method, 1) ||
-        !copy_text(contract->request_uri, sizeof(contract->request_uri), uri, 1) ||
-        !copy_text(contract->request_content_type,
-            sizeof(contract->request_content_type), content_type, 0)) {
-        if (contract != NULL && contract_mutable(contract) &&
+        !text_fits(sizeof(contract->request_method), method, 1) ||
+        !text_fits(sizeof(contract->request_uri), uri, 1) ||
+        !text_fits(sizeof(contract->request_content_type), content_type, 0)) {
+        if (contract_mutable(contract) &&
             (header_count > MSCONNECTOR_MAX_HEADER_COUNT ||
              header_bytes > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES)) {
             (void)msconnector_transaction_contract_fail(contract,
@@ -570,6 +553,11 @@ int msconnector_transaction_contract_record_request_metadata(
             MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_CLEANUP :
             MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
     }
+    (void)copy_text(contract->request_method, sizeof(contract->request_method),
+        method, 1);
+    (void)copy_text(contract->request_uri, sizeof(contract->request_uri), uri, 1);
+    (void)copy_text(contract->request_content_type,
+        sizeof(contract->request_content_type), content_type, 0);
     contract->request_header_count = header_count;
     contract->request_header_bytes = header_bytes;
     return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
@@ -587,9 +575,8 @@ int msconnector_transaction_contract_record_response_metadata(
     if (!contract_mutable(contract) || status < 100 || status > 599 ||
         header_count > MSCONNECTOR_MAX_HEADER_COUNT ||
         header_bytes > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES ||
-        !copy_text(contract->response_content_type,
-            sizeof(contract->response_content_type), content_type, 0)) {
-        if (contract != NULL && contract_mutable(contract) &&
+        !text_fits(sizeof(contract->response_content_type), content_type, 0)) {
+        if (contract_mutable(contract) &&
             (header_count > MSCONNECTOR_MAX_HEADER_COUNT ||
              header_bytes > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES)) {
             (void)msconnector_transaction_contract_fail(contract,
@@ -599,6 +586,8 @@ int msconnector_transaction_contract_record_response_metadata(
             MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_CLEANUP :
             MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
     }
+    (void)copy_text(contract->response_content_type,
+        sizeof(contract->response_content_type), content_type, 0);
     contract->response_status = status;
     contract->response_header_count = header_count;
     contract->response_header_bytes = header_bytes;
@@ -661,13 +650,11 @@ int msconnector_transaction_contract_set_response_committed(
     return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
 }
 
-static int begin_phase_for_route(msconnector_transaction_contract *contract,
+int msconnector_transaction_contract_begin_phase(msconnector_transaction_contract *contract,
     enum msconnector_phase phase,
-    int companion,
     uint64_t now_ms) {
     int index = phase_index(phase);
     int expected;
-    msconnector_transaction_phase_route route;
 
     if (!contract_is_initialized(contract) || index < 0) {
         return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
@@ -677,13 +664,10 @@ static int begin_phase_for_route(msconnector_transaction_contract *contract,
         return MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_CLEANUP;
     }
     if (contract->status == MSCONNECTOR_TRANSACTION_STATUS_TERMINAL ||
-        contract->status == MSCONNECTOR_TRANSACTION_STATUS_HANDED_OFF ||
         contract->status == MSCONNECTOR_TRANSACTION_STATUS_COMPLETED) {
         return MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_TERMINAL;
     }
-    route = profile_phase_route(contract, phase);
-    if ((companion && route != MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED) ||
-        (!companion && route != MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT)) {
+    if (profile_phase_route(contract, phase) != MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT) {
         return MSCONNECTOR_TRANSACTION_TRANSITION_UNSUPPORTED_PHASE;
     }
     if (contract->active_phase >= 0) {
@@ -708,19 +692,6 @@ static int begin_phase_for_route(msconnector_transaction_contract *contract,
     return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
 }
 
-int msconnector_transaction_contract_begin_phase(msconnector_transaction_contract *contract,
-    enum msconnector_phase phase,
-    uint64_t now_ms) {
-    return begin_phase_for_route(contract, phase, 0, now_ms);
-}
-
-int msconnector_transaction_contract_begin_companion_phase(
-    msconnector_transaction_contract *contract,
-    enum msconnector_phase phase,
-    uint64_t now_ms) {
-    return begin_phase_for_route(contract, phase, 1, now_ms);
-}
-
 int msconnector_transaction_contract_complete_phase(msconnector_transaction_contract *contract,
     enum msconnector_phase phase,
     uint64_t now_ms) {
@@ -732,7 +703,6 @@ int msconnector_transaction_contract_complete_phase(msconnector_transaction_cont
         return MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_CLEANUP;
     }
     if (contract->status == MSCONNECTOR_TRANSACTION_STATUS_TERMINAL ||
-        contract->status == MSCONNECTOR_TRANSACTION_STATUS_HANDED_OFF ||
         contract->status == MSCONNECTOR_TRANSACTION_STATUS_COMPLETED) {
         return MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_TERMINAL;
     }
@@ -891,9 +861,10 @@ int msconnector_transaction_contract_record_decision(
         contract->completed_at_ms = now_ms;
         return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
     }
-    if (!copy_text(contract->rule_id, sizeof(contract->rule_id), rule_id, 0)) {
+    if (!text_fits(sizeof(contract->rule_id), rule_id, 0)) {
         return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
     }
+    (void)copy_text(contract->rule_id, sizeof(contract->rule_id), rule_id, 0);
     contract->engine_decision = kind;
     contract->action = policy.host_action;
     contract->error_class = error_for_decision(kind);
@@ -932,56 +903,6 @@ int msconnector_transaction_contract_timeout(msconnector_transaction_contract *c
         MSCONNECTOR_TRANSACTION_DECISION_ENGINE_TIMEOUT, NULL, now_ms);
 }
 
-int msconnector_transaction_contract_handoff_response_companion(
-    msconnector_transaction_contract *contract,
-    uint64_t now_ms) {
-    if (!contract_mutable(contract)) {
-        return contract_is_cleaned(contract) ?
-            MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_CLEANUP :
-            MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_TERMINAL;
-    }
-    now_ms = contract_timestamp(contract, now_ms);
-    if (contract->companion_phase_mask !=
-            (MSCONNECTOR_TRANSACTION_PHASE_MASK_P3 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P4) ||
-        contract->active_phase >= 0 ||
-        contract->completed_phase_mask !=
-            (MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P2)) {
-        return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-    }
-    contract->status = MSCONNECTOR_TRANSACTION_STATUS_HANDED_OFF;
-    contract->completed_at_ms = now_ms;
-    return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
-}
-
-int msconnector_transaction_contract_claim_response_companion(
-    msconnector_transaction_contract *contract,
-    uint64_t now_ms) {
-    if (!contract_is_initialized(contract)) {
-        return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-    }
-    now_ms = contract_timestamp(contract, now_ms);
-    if (contract_is_cleaned(contract)) {
-        return MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_CLEANUP;
-    }
-    if (contract->status != MSCONNECTOR_TRANSACTION_STATUS_HANDED_OFF) {
-        return contract->status == MSCONNECTOR_TRANSACTION_STATUS_TERMINAL ?
-            MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_TERMINAL :
-            MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-    }
-    if (contract->companion_phase_mask !=
-            (MSCONNECTOR_TRANSACTION_PHASE_MASK_P3 |
-             MSCONNECTOR_TRANSACTION_PHASE_MASK_P4) ||
-        contract->active_phase >= 0 ||
-        contract->completed_phase_mask !=
-            (MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 |
-             MSCONNECTOR_TRANSACTION_PHASE_MASK_P2)) {
-        return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-    }
-    contract->status = MSCONNECTOR_TRANSACTION_STATUS_WAITING_FOR_NEXT_PHASE;
-    contract->completed_at_ms = now_ms;
-    return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
-}
-
 int msconnector_transaction_contract_fail(msconnector_transaction_contract *contract,
     msconnector_transaction_error_class error_class,
     uint64_t now_ms) {
@@ -1012,9 +933,6 @@ int msconnector_transaction_contract_fail(msconnector_transaction_contract *cont
         break;
     case MSCONNECTOR_TRANSACTION_ERROR_PHASE_SEQUENCE:
     case MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL:
-    case MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_MISSING:
-    case MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED:
-    case MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_MISMATCH:
         kind = MSCONNECTOR_TRANSACTION_DECISION_PROTOCOL_ERROR;
         break;
     case MSCONNECTOR_TRANSACTION_ERROR_CLIENT_CANCEL:
@@ -1068,15 +986,14 @@ int msconnector_transaction_contract_fail(msconnector_transaction_contract *cont
 static int contract_has_request_authorization_scope(
     const msconnector_transaction_contract *contract) {
     return contract->direct_phase_mask ==
-        (MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P2) &&
-        contract->companion_phase_mask == 0U;
+        (MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P2);
 }
 
 int msconnector_transaction_contract_supersede_response(
     msconnector_transaction_contract *contract, uint64_t now_ms) {
     if (!contract_mutable(contract) ||
         contract->direct_phase_mask != MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL ||
-        contract->companion_phase_mask != 0U || contract->active_phase >= 0 ||
+        contract->active_phase >= 0 ||
         contract->completed_phase_mask !=
             (MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P2) ||
         contract->response_committed ||
@@ -1102,8 +1019,7 @@ int msconnector_transaction_contract_finish_request_authorization(
     }
     now_ms = contract_timestamp(contract, now_ms);
     if (!contract_has_request_authorization_scope(contract) ||
-            contract->status == MSCONNECTOR_TRANSACTION_STATUS_HANDED_OFF ||
-            contract->response_committed) {
+                contract->response_committed) {
         (void)msconnector_transaction_contract_fail(contract,
             MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL, now_ms);
         return MSCONNECTOR_TRANSACTION_TRANSITION_SKIPPED_PHASE;
@@ -1122,6 +1038,16 @@ int msconnector_transaction_contract_finish_request_authorization(
     return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
 }
 
+int msconnector_transaction_contract_can_finish(
+    const msconnector_transaction_contract *contract) {
+    if (!contract_is_initialized(contract) || contract_is_cleaned(contract)) {
+        return 0;
+    }
+    return contract->status == MSCONNECTOR_TRANSACTION_STATUS_TERMINAL ||
+        (contract->active_phase < 0 &&
+         contract->completed_phase_mask == MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL);
+}
+
 int msconnector_transaction_contract_finish(msconnector_transaction_contract *contract,
     uint64_t now_ms) {
     if (!contract_is_initialized(contract)) {
@@ -1133,11 +1059,6 @@ int msconnector_transaction_contract_finish(msconnector_transaction_contract *co
     now_ms = contract_timestamp(contract, now_ms);
     if (contract->status == MSCONNECTOR_TRANSACTION_STATUS_TERMINAL) {
         return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
-    }
-    if (contract->status == MSCONNECTOR_TRANSACTION_STATUS_HANDED_OFF) {
-        (void)msconnector_transaction_contract_fail(contract,
-            MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL, now_ms);
-        return MSCONNECTOR_TRANSACTION_TRANSITION_SKIPPED_PHASE;
     }
     if (contract->active_phase >= 0 ||
         contract->completed_phase_mask != MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL) {
@@ -1189,8 +1110,7 @@ int msconnector_transaction_contract_is_terminal(
     const msconnector_transaction_contract *contract) {
     return contract_is_initialized(contract) &&
         (contract->status == MSCONNECTOR_TRANSACTION_STATUS_TERMINAL ||
-         contract->status == MSCONNECTOR_TRANSACTION_STATUS_HANDED_OFF ||
-         contract->status == MSCONNECTOR_TRANSACTION_STATUS_CLEANED ||
+          contract->status == MSCONNECTOR_TRANSACTION_STATUS_CLEANED ||
          contract->status == MSCONNECTOR_TRANSACTION_STATUS_COMPLETED);
 }
 
@@ -1201,6 +1121,12 @@ msconnector_transaction_decision_kind_from_engine(const msconnector_decision *de
     }
     if (decision->status == MSCONNECTOR_STATUS_ERROR) {
         return MSCONNECTOR_TRANSACTION_DECISION_CONNECTOR_ERROR;
+    }
+    if (decision->status != MSCONNECTOR_STATUS_OK &&
+        (decision->kind == MSCONNECTOR_DECISION_KIND_ALLOW ||
+         decision->kind == MSCONNECTOR_DECISION_KIND_LOG_ONLY)) {
+        /* A blocked or unsupported result must never turn into a pass. */
+        return MSCONNECTOR_TRANSACTION_DECISION_INVALID_ENGINE_RESPONSE;
     }
     switch (decision->kind) {
     case MSCONNECTOR_DECISION_KIND_ALLOW:
@@ -1221,244 +1147,6 @@ msconnector_transaction_decision_kind_from_engine(const msconnector_decision *de
     default:
         return MSCONNECTOR_TRANSACTION_DECISION_INVALID_ENGINE_RESPONSE;
     }
-}
-
-static void correlation_registry_lock(
-    msconnector_transaction_correlation_registry *registry) {
-    while (atomic_flag_test_and_set_explicit(&registry->lock,
-            memory_order_acquire)) {
-        /* Fixed-capacity registry operations are short and never invoke host
-         * callbacks, so a small local spin is sufficient here. */
-    }
-}
-
-static void correlation_registry_unlock(
-    msconnector_transaction_correlation_registry *registry) {
-    atomic_flag_clear_explicit(&registry->lock, memory_order_release);
-}
-
-static size_t correlation_registry_expire_locked(
-    msconnector_transaction_correlation_registry *registry,
-    uint64_t now_ms) {
-    size_t expired = 0U;
-
-    for (size_t index = 0U; index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY;
-         ++index) {
-        msconnector_transaction_correlation_entry *entry = &registry->entries[index];
-        if (entry->occupied && entry->expires_at_ms <= now_ms) {
-            (void)msconnector_transaction_contract_fail(&entry->transaction,
-                MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED, now_ms);
-            (void)msconnector_transaction_contract_cleanup(&entry->transaction, now_ms);
-            memset(entry, 0, sizeof(*entry));
-            ++expired;
-        }
-    }
-    return expired;
-}
-
-void msconnector_transaction_correlation_registry_init(
-    msconnector_transaction_correlation_registry *registry) {
-    if (registry != NULL) {
-        memset(registry, 0, sizeof(*registry));
-        atomic_flag_clear_explicit(&registry->lock, memory_order_release);
-    }
-}
-
-size_t msconnector_transaction_correlation_expire(
-    msconnector_transaction_correlation_registry *registry,
-    uint64_t now_ms) {
-    size_t expired;
-
-    if (registry == NULL) {
-        return 0U;
-    }
-    correlation_registry_lock(registry);
-    expired = correlation_registry_expire_locked(registry, now_ms);
-    correlation_registry_unlock(registry);
-    return expired;
-}
-
-int msconnector_transaction_correlation_register_request(
-    msconnector_transaction_correlation_registry *registry,
-    const msconnector_transaction_contract *transaction,
-    uint64_t now_ms,
-    uint64_t ttl_ms) {
-    size_t free_index = MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY;
-
-    if (registry == NULL || transaction == NULL || ttl_ms == 0U ||
-        transaction->completed_phase_mask !=
-            (MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 | MSCONNECTOR_TRANSACTION_PHASE_MASK_P2) ||
-        transaction->status != MSCONNECTOR_TRANSACTION_STATUS_WAITING_FOR_NEXT_PHASE) {
-        return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-    }
-    if (transaction->companion_phase_mask == 0U ||
-        UINT64_MAX - now_ms < ttl_ms) {
-        return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-    }
-    correlation_registry_lock(registry);
-    (void)correlation_registry_expire_locked(registry, now_ms);
-    for (size_t index = 0U;
-         index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY; ++index) {
-        const msconnector_transaction_correlation_entry *entry =
-            &registry->entries[index];
-        if (!entry->occupied && free_index == MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY) {
-            free_index = index;
-            continue;
-        }
-        if (entry->occupied && same_text(entry->transaction.transaction_id,
-                transaction->transaction_id)) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_DUPLICATE_PHASE;
-        }
-    }
-    if (free_index == MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY) {
-        correlation_registry_unlock(registry);
-        return MSCONNECTOR_TRANSACTION_TRANSITION_CAPACITY;
-    }
-    registry->entries[free_index].occupied = 1;
-    registry->entries[free_index].expires_at_ms = now_ms + ttl_ms;
-    registry->entries[free_index].transaction = *transaction;
-    correlation_registry_unlock(registry);
-    return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
-}
-
-int msconnector_transaction_correlation_claim_response(
-    msconnector_transaction_correlation_registry *registry,
-    const char *transaction_id,
-    const char *connector_id,
-    const char *host_id,
-    uint64_t now_ms,
-    msconnector_transaction_contract *out) {
-    if (out != NULL) {
-        memset(out, 0, sizeof(*out));
-    }
-    if (registry == NULL || out == NULL || text_is_empty(transaction_id) ||
-        text_is_empty(connector_id) || text_is_empty(host_id)) {
-        return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-    }
-    correlation_registry_lock(registry);
-    for (size_t index = 0U; index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY;
-         ++index) {
-        msconnector_transaction_correlation_entry *entry = &registry->entries[index];
-        if (!entry->occupied || !same_text(entry->transaction.transaction_id, transaction_id)) {
-            continue;
-        }
-        if (entry->expires_at_ms <= now_ms) {
-            const int failure_result = msconnector_transaction_contract_fail(&entry->transaction,
-                MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED, now_ms);
-            const int cleanup_result = msconnector_transaction_contract_cleanup(&entry->transaction, now_ms);
-            if (failure_result == MSCONNECTOR_TRANSACTION_TRANSITION_INVALID ||
-                cleanup_result == MSCONNECTOR_TRANSACTION_TRANSITION_INVALID) {
-                correlation_registry_unlock(registry);
-                return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-            }
-            memset(entry, 0, sizeof(*entry));
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_EXPIRED;
-        }
-        {
-            if (entry->transaction.companion_phase_mask == 0U ||
-            !same_text(entry->transaction.connector_id, connector_id) ||
-                !same_text(entry->transaction.host_id, host_id)) {
-                correlation_registry_unlock(registry);
-                return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH;
-            }
-        }
-        if (entry->claimed) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_DUPLICATE_PHASE;
-        }
-        entry->claimed = 1;
-        *out = entry->transaction;
-        correlation_registry_unlock(registry);
-        return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
-    }
-    (void)correlation_registry_expire_locked(registry, now_ms);
-    correlation_registry_unlock(registry);
-    return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
-}
-
-int msconnector_transaction_correlation_release(
-    msconnector_transaction_correlation_registry *registry,
-    msconnector_transaction_contract *transaction,
-    uint64_t now_ms) {
-    if (registry == NULL || transaction == NULL ||
-        text_is_empty(transaction->transaction_id) ||
-        text_is_empty(transaction->connector_id) ||
-        text_is_empty(transaction->host_id)) {
-        return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-    }
-    correlation_registry_lock(registry);
-    for (size_t index = 0U; index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY;
-         ++index) {
-        msconnector_transaction_correlation_entry *entry = &registry->entries[index];
-        int cleanup_result;
-        if (!entry->occupied || !same_text(entry->transaction.transaction_id,
-                transaction->transaction_id)) {
-            continue;
-        }
-        if (!same_text(entry->transaction.connector_id, transaction->connector_id) ||
-            !same_text(entry->transaction.host_id, transaction->host_id)) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH;
-        }
-        if (entry->expires_at_ms <= now_ms) {
-            (void)msconnector_transaction_contract_fail(&entry->transaction,
-                MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_EXPIRED, now_ms);
-            (void)msconnector_transaction_contract_cleanup(&entry->transaction, now_ms);
-            memset(entry, 0, sizeof(*entry));
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_EXPIRED;
-        }
-        if (!entry->claimed || !msconnector_transaction_contract_is_terminal(transaction)) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_PREMATURE_CLEANUP;
-        }
-        cleanup_result = msconnector_transaction_contract_cleanup(transaction, now_ms);
-        memset(entry, 0, sizeof(*entry));
-        correlation_registry_unlock(registry);
-        return cleanup_result;
-    }
-    correlation_registry_unlock(registry);
-    return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
-}
-
-int msconnector_transaction_correlation_revoke_request(
-    msconnector_transaction_correlation_registry *registry,
-    const char *transaction_id,
-    const char *connector_id,
-    const char *host_id,
-    uint64_t now_ms) {
-    if (registry == NULL || text_is_empty(transaction_id) ||
-        text_is_empty(connector_id) || text_is_empty(host_id)) {
-        return MSCONNECTOR_TRANSACTION_TRANSITION_INVALID;
-    }
-    correlation_registry_lock(registry);
-    for (size_t index = 0U; index < MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY;
-         ++index) {
-        msconnector_transaction_correlation_entry *entry = &registry->entries[index];
-        if (!entry->occupied || !same_text(entry->transaction.transaction_id,
-                transaction_id)) {
-            continue;
-        }
-        if (!same_text(entry->transaction.connector_id, connector_id) ||
-            !same_text(entry->transaction.host_id, host_id)) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH;
-        }
-        if (entry->claimed) {
-            correlation_registry_unlock(registry);
-            return MSCONNECTOR_TRANSACTION_TRANSITION_PREMATURE_CLEANUP;
-        }
-        (void)msconnector_transaction_contract_fail(&entry->transaction,
-            MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR, now_ms);
-        (void)msconnector_transaction_contract_cleanup(&entry->transaction, now_ms);
-        memset(entry, 0, sizeof(*entry));
-        correlation_registry_unlock(registry);
-        return MSCONNECTOR_TRANSACTION_TRANSITION_OK;
-    }
-    correlation_registry_unlock(registry);
-    return MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING;
 }
 
 static int set_phase_flag(msconnector_transaction_state *state,
@@ -1557,7 +1245,8 @@ int msconnector_transaction_state_mark_phase(
         return 0;
     }
     if (phase == MSCONNECTOR_PHASE_LOGGING) {
-        if (msconnector_transaction_contract_finish(&state->contract, 0U) !=
+        if (!msconnector_transaction_contract_can_finish(&state->contract) ||
+            msconnector_transaction_contract_finish(&state->contract, 0U) !=
             MSCONNECTOR_TRANSACTION_TRANSITION_OK) {
             return 0;
         }

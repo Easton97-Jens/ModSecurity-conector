@@ -270,7 +270,8 @@ int haproxy_modsecurity_map_owned_request(
     if (src->http_version == 0 ||
             (strcmp(src->http_version, "1.0") != 0 &&
              strcmp(src->http_version, "1.1") != 0 &&
-             strcmp(src->http_version, "2.0") != 0)) {
+             strcmp(src->http_version, "2.0") != 0 &&
+             strcmp(src->http_version, "3.0") != 0)) {
         haproxy_mapper_error(error, error_len, "missing or unsupported request HTTP version");
         return 0;
     }

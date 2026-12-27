@@ -21,8 +21,8 @@ sind von Live-Host-Evidence getrennt.
 Dies ist die aktuelle maßgebliche Architekturreferenz des Connector-Repositorys.
 Sie beschreibt die ausgewählten Hostpfade und ihre gemeinsamen Grenzen. Der
 [gemeinsame Transaktions- und Phasenvertrag](../common/docs/transaction-phase-contract.de.md)
-ordnet alle zehn logischen Connectorlösungen zu, ohne einen Quellpfad zu einem
-Laufzeitnachweis zu befördern. Sie behauptet keine Produktionsreife, keine Produktionshärtung, keine
+liefert die Phasenbegriffe für die vier verbleibenden nativen Integrationen,
+ohne Quellcode-Verdrahtung zu einem Laufzeitnachweis zu befördern. Sie behauptet keine Produktionsreife, keine Produktionshärtung, keine
 CRS-Verifikation, keine vollständige HTTP/2- oder HTTP/3-Abdeckung, keine
 vollständige Matrix und kein Strict-Verhalten für alle Connectoren.
 
@@ -40,25 +40,24 @@ Dokument hält die beabsichtigte Ownership- und Sicherheitsgrenze fest.
 
 ## Navigation nach Hostfamilie und logische Profile
 
-Die folgenden sechs Zeilen navigieren Hostfamilien; sie behaupten nicht, dass
-jede Familie nur ein logisches Profil besitzt. Der gemeinsame Transaktions- und
-Phasenvertrag definiert die zehn logischen Profilidentitäten und hält
-Companion-/Composite-Profile von direkten Hostrouten getrennt.
+Die vier verbleibenden Hostintegrationen kompilieren ein C/C++-Modul oder einen
+Filter in den ausgewählten Host-Build. Jede besitzt ein ausgewähltes natives Profil.
 
 | Hostintegration | Aktueller Kernpfad der Hostfamilie | Grenze für Response-Body |
 | --- | --- | --- |
-| Apache | Natives HTTPD-Modul | Progressive Weiterleitung vor EOS; das terminale EOS-Fragment wartet auf die abschließende P4-Entscheidung |
+| Apache | Natives HTTPD-Modul | Ausgabefilter und Ende der Response-Brigade |
 | NGINX | Natives HTTP-Modul | Response-Filter und Request-/Subrequest-End-of-Stream |
 | HAProxy | Nativer HTX-Filter | HTX-End-of-Stream |
-| Envoy | Gestreamter <code>ext_proc</code>-Dienst | Stream-Abschluss im ausgewählten Service-Protokoll |
-| Traefik | Native Middleware mit lokalem UDS-Engine-Service | ResponseWriter-Commit-Grenze |
-| lighttpd | Kanonische logische Stock-Route <code>stock-lighttpd-sidecar</code>; separate gepatchte Native-Route <code>patched-native-lighttpd</code> | Das Stock-Sidecar besitzt begrenztes HTTP/1.1 P1--P4; die gepatchte Route besitzt Semantik für dekodiertes Entity-Body-EOS |
+| lighttpd | Gepatchtes natives Modul | Dekodiertes Entity-Body-EOS im passenden gepatchten Host |
+
+Alle vier Hosts halten eine Antwort bis 64 KiB zurück, bis Phase 4 entschieden
+ist, siehe
+[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](phase4-response-result.de.md).
 
 Jeder Connector-Guide dokumentiert seinen hostspezifischen Pfad, Lifecycle,
 Buildpfad, Grenzen, Kompatibilitätspfade, Betrieb und Validierung:
 [Apache](connectors/apache.de.md), [NGINX](connectors/nginx.de.md),
-[HAProxy](connectors/haproxy.de.md), [Envoy](connectors/envoy.de.md),
-[Traefik](connectors/traefik.de.md) und [lighttpd](connectors/lighttpd.de.md).
+[HAProxy](connectors/haproxy.de.md) und [lighttpd](connectors/lighttpd.de.md).
 
 ## Transaktionslebenszyklus
 
@@ -67,7 +66,7 @@ Buildpfad, Grenzen, Kompatibilitätspfade, Betrieb und Validierung:
 | P1 | Request-Header-Verarbeitung nach Connection-/URI-Voraussetzungen | Request-Metadaten mappen und einen zulässigen Eingriff vor Commit anwenden | Connection und URI sind Voraussetzungen, nicht P1 selbst |
 | P2 | Request-Body anhängen und abschließen | Nur wie vom ausgewählten Hostpfad erlaubt streamen oder puffern; einmal bei Request-EOS abschließen | Body-Unterstützung ist profilspezifisch |
 | P3 | Response-Header-Verarbeitung | Ursprungsstatus erhalten und feststellen, ob Header noch veränderbar sind | Ein P3-Ergebnis belegt kein P4-Verhalten |
-| P4 | Response-Body anhängen und abschließen | Begrenzte Chunks verarbeiten, die ausgewählte Host-Release-Grenze einhalten und späten Eingriff sicher auflösen; Apache leitet das normalisierte Präfix vor EOS vor seiner abschließenden P4-Entscheidung weiter | Aktion nach Commit bleibt host- und nachweisabhängig |
+| P4 | Response-Body anhängen und abschließen | Begrenzte Chunks verarbeiten, die ausgewählte Host-Release-Grenze einhalten und späten Eingriff sicher auflösen; eine Response bis 64 KiB zurückhalten, bis P4 entschieden hat | Aktion nach Commit bleibt host- und nachweisabhängig |
 | Logging | Transaktionslogging und Cleanup | Payload-sichere Metadaten ausgeben und Host-/Engine-Zustand genau einmal freigeben | Logs sind laufbezogene Nachweise, keine Laufzeitgarantie |
 
 Die Engine-seitige öffentliche Reihenfolge basiert auf libmodsecurity-v3-Aufrufen
@@ -77,7 +76,7 @@ neutralen Typs oder Quellzweigs als unterstützt bewerben.
 
 Der [gemeinsame Transaktions- und Phasenvertrag](../common/docs/transaction-phase-contract.de.md)
 ist die maßgebliche Common-Zuordnung für P1--P4, begrenzten Zustand,
-Entscheidungen, Response-Companions und die zehn Lösungsidentitäten. Dieser
+Entscheidungen und die vier verbleibenden nativen Profilidentitäten. Dieser
 Architekturleitfaden unterscheidet weiterhin Quellkonfiguration von beobachtetem
 Hostverhalten.
 Seine dauerhafte Entscheidungsbegründung ist
@@ -87,7 +86,7 @@ Seine dauerhafte Entscheidungsbegründung ist
 
 Die Common-Schicht ist absichtlich C-first. Ihre öffentlichen Header modellieren
 Request, Response, Transaktion, Eingriff, Status, Fähigkeit, Origin, Logging,
-Limits und Konfiguration ohne Apache-, NGINX-, HAProxy-, Envoy-, Traefik- oder
+Limits und Konfiguration ohne Apache-, NGINX-, HAProxy- oder
 lighttpd-SDK-Header. Dünne C++-Wrapper begründen kein zweites Ownership-Modell
 und dürfen keine Host-ABI-Grenze überschreiten.
 
@@ -108,10 +107,11 @@ Das ausgewählte Safe-P4-Verhalten ist konservativ: Eine Bedingung nach Commit
 wird als begrenzte, payload-sichere Beobachtung aufgezeichnet, sofern der
 ausgewählte Hostpfad und Laufzeitnachweis keine client-sichtbare Aktion
 belegen. Ein Dokumentationslabel wie <code>strict</code> ist kein Nachweis für
-einen Abbruch oder HTTP-Fehler. Apache leitet Daten- und
-FLUSH-Buckets an seiner Next-Filter-Grenze vor der abschließenden
-P4-Entscheidung weiter. Nach dieser Commit-Grenze verwendet ein gewöhnliches
-disruptives P4-Ergebnis Safe <code>log_only</code> oder Strict
+einen Abbruch oder HTTP-Fehler. Jeder Connector hält eine Response bis 64 KiB
+zurück, bis P4 entschieden hat, und leitet eine größere weiter, während sie
+geprüft wird; siehe
+[Was der Client bei einem Phase-4-Treffer sieht](phase4-response-result.de.md).
+Nach der Commit-Grenze verwendet ein gewöhnliches disruptives P4-Ergebnis Safe <code>log_only</code> oder Strict
 <code>abort_connection</code>; es kann das weitergereichte Präfix nicht
 umschreiben. Ein natives Body-Limit-Reject der Engine ist ein terminaler
 Inspektionsfehler und bricht eine bereits committete Response in jedem

@@ -2,6 +2,8 @@
 
 **Language:** English | [Deutsch](sonarqube-native-security.de.md)
 
+> Historical revision-bound analysis: the twelve-target matrix and figures below describe Parent 011cb197. They do not establish the active four-native-connector scope or current-head CI and gate results.
+
 SDK preparation and all twelve targets use `ubuntu-26.04`; [current readiness](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.md) binds delivery and outstanding dispositions.
 ## Scope and current status
 

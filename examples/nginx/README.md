@@ -57,9 +57,9 @@ through `SecRuleEngine Off`.
 
 [rules/request-only.conf](rules/request-only.conf) enables request inspection.
 [rules/p1-p4-safe.conf](rules/p1-p4-safe.conf) adds response inspection and
-local illustration rule `9001801`. The P4 body filter runs after the
-response-header path. Safe records late outcomes after output has started.
-A replacement client-visible 403 requires an earlier decision.
+local illustration rule `9001801`. NGINX holds a response of up to 64 KiB until
+P4 has decided, so a denial replaces it with a 403. A larger response is
+forwarded while it is inspected; Safe then only records a late outcome.
 
 ## Strict profile boundary <a id="strict-profile-boundary"></a>
 

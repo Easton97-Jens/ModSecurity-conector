@@ -1,4 +1,4 @@
-name: Five Connector No-CRS Baseline
+name: Four Native Connectors No-CRS Baseline
 
 on:
   workflow_dispatch:

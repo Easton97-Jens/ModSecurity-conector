@@ -16,6 +16,7 @@ typedef struct msconnector_response_mapper_contract {
     msconnector_mapper_requirement http_version;
     msconnector_mapper_requirement headers;
     msconnector_mapper_requirement response_body;
+    /* Largest accepted header count. 0 accepts no headers. */
     size_t max_header_count;
 } msconnector_response_mapper_contract;
 

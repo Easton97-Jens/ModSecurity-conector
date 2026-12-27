@@ -2,6 +2,8 @@
 
 **Sprache:** [English](sonarqube-native-security.md) | Deutsch
 
+> Historische revisionsgebundene Analyse: Die Matrix mit zwölf Zielen und die Zahlen unten beschreiben Parent 011cb197. Sie belegen weder den aktiven Umfang der vier nativen Connectoren noch CI- und Gate-Ergebnisse des aktuellen Heads.
+
 SDK-Vorbereitung und alle zwölf Ziele verwenden `ubuntu-26.04`; [aktuelle Readiness](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md) bindet finale Lieferung und individuelle Dispositionsnachweise.
 
 ## Umfang und aktueller Status

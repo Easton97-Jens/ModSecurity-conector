@@ -114,7 +114,7 @@ static void native_capture_rule_id(
     msconnector_native_transaction *native,
     const ModSecurityIntervention *intervention) {
     if (intervention->log != NULL) {
-        (void)msconnector_rule_id_extract_from_message(
+        (void)msconnector_rule_id_extract_for_transaction(native->transaction,
             intervention->log, native->rule_id, sizeof(native->rule_id));
     }
 }
@@ -323,6 +323,13 @@ static int native_process_response_headers(
     msconnector_error *error) {
     msconnector_native_transaction *native = native_transaction;
     const msconnector_runtime *runtime = userdata;
+    char protocol[16];
+    const int protocol_size = snprintf(protocol, sizeof(protocol), "HTTP/%s",
+        http_version_without_prefix(response->http_version));
+    if (protocol_size < 0 || (size_t)protocol_size >= sizeof(protocol)) {
+        return runtime_error(error, MSCONNECTOR_ERROR_PROTOCOL,
+            "response protocol is too long", "response");
+    }
     for (size_t index = 0U; index < response->header_count; ++index) {
         const msconnector_header *header = &response->headers[index];
         if (msc_add_n_response_header(native->transaction,
@@ -333,7 +340,7 @@ static int native_process_response_headers(
         }
     }
     if (msc_process_response_headers(native->transaction, response->status,
-            http_version_without_prefix(response->http_version)) != 1) {
+            protocol) != 1) {
         return runtime_error(error, MSCONNECTOR_ERROR_MODSECURITY_FAILURE,
             "response header processing failed", "libmodsecurity");
     }
@@ -569,9 +576,6 @@ int msconnector_runtime_config_snapshot_get(
     snapshot->max_header_value_size = runtime->limits.max_header_value_size;
     snapshot->max_total_header_bytes = runtime->limits.max_total_header_bytes;
     snapshot->max_event_json_bytes = runtime->limits.max_event_json_bytes;
-    snapshot->response_companion_pending_limit = runtime->response_companion.pending_limit;
-    snapshot->response_companion_total_limit = runtime->response_companion.total_limit;
-    snapshot->response_companion_ttl_ms = runtime->response_companion.ttl_ms;
     return 1;
 }
 
@@ -622,6 +626,15 @@ void msconnector_runtime_destroy(msconnector_runtime **runtime_pointer) {
     }
     runtime = *runtime_pointer;
     msconnector_modsecurity_engine_cleanup(&runtime->engine);
+    if (!msconnector_modsecurity_engine_is_closed(&runtime->engine)) {
+        /* Live transactions still point into the runtime, its rules set and
+         * its event log. Keeping this memory is the safe outcome; the last
+         * transaction releases the native engine. */
+        (void)fprintf(stderr,
+            "msconnector warning: runtime destroyed with live transactions; its memory is kept\n");
+        *runtime_pointer = NULL;
+        return;
+    }
     if (runtime->event_file != NULL) {
         if (fclose(runtime->event_file) != 0) {
             /* destroy() has no error channel; keep a lost final flush of
@@ -692,21 +705,6 @@ int msconnector_runtime_error_log_enabled(const msconnector_runtime *runtime) {
 size_t msconnector_runtime_late_intervention_timeout_ms(
     const msconnector_runtime *runtime) {
     return runtime == NULL ? 0U : runtime->config.late_intervention_timeout_ms;
-}
-size_t msconnector_runtime_response_companion_pending_limit(
-    const msconnector_runtime *runtime) {
-    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY :
-        runtime->response_companion.pending_limit;
-}
-size_t msconnector_runtime_response_companion_total_limit(
-    const msconnector_runtime *runtime) {
-    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY :
-        runtime->response_companion.total_limit;
-}
-uint64_t msconnector_runtime_response_companion_ttl_ms(
-    const msconnector_runtime *runtime) {
-    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS :
-        runtime->response_companion.ttl_ms;
 }
 int msconnector_runtime_error_http_status(
     const msconnector_runtime *runtime,

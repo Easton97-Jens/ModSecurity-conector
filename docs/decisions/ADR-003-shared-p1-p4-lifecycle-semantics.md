@@ -22,6 +22,15 @@ accepted
 
 2026-08-25
 
+## Update of 2026-12-25
+
+The request-only routes and the response companion described below no longer
+exist. The product has four profiles (`apache`, `nginx`, `haproxy-htx`,
+`lighttpd-patched`), and each host maps P1 to P4 directly. The MRC1 protocol,
+the correlation registry, and the `COMPANION_REQUIRED` mapping were removed.
+The meaning of P1 to P4, the decision taxonomy, and the lifecycle rules of this
+ADR still apply. The text below remains as the record of the original decision.
+
 ## Context
 
 The ten named connector solutions expose different host callbacks and protocol

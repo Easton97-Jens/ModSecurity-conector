@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/dos_guard.h"
+#include "msconnector/limits.h"
 
 static void set_error(msconnector_error *error, msconnector_error_code code, const char *message) { msconnector_error_set(error, code, message, "common/dos_guard"); }
 static int bounded_string_ok(const char *value, size_t max) {
@@ -17,7 +18,7 @@ static int bounded_string_ok(const char *value, size_t max) {
 int msconnector_dos_guard_check_request(const msconnector_request *request, const msconnector_resource_limits *limits, msconnector_error *error) {
     if (error != 0) { msconnector_error_init(error); }
     if (request == 0 || !msconnector_resource_limits_validate(limits)) { set_error(error, MSCONNECTOR_ERROR_INVALID_CONFIG, "invalid request or resource limits"); return 0; }
-    if (!bounded_string_ok(request->hostname, limits->max_log_message_length)) { set_error(error, MSCONNECTOR_ERROR_LOG_MESSAGE_TOO_LARGE, "request metadata exceeds limit"); return 0; }
+    if (!bounded_string_ok(request->hostname, MSCONNECTOR_MAX_HOSTNAME_LENGTH)) { set_error(error, MSCONNECTOR_ERROR_HEADER_TOO_LARGE, "request hostname exceeds limit"); return 0; }
     if (!msconnector_resource_limits_headers_ok(request->headers, request->header_count, limits)) { set_error(error, MSCONNECTOR_ERROR_HEADER_TOO_LARGE, "request headers exceed resource limits"); return 0; }
     return 1;
 }

@@ -5,6 +5,7 @@
 
 #include "msconnector/modsecurity_engine.h"
 
+#include <stdatomic.h>
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
@@ -27,6 +28,11 @@ static uint64_t engine_contract_now_ms(void)
         (uint64_t)now.tv_nsec / UINT64_C(1000000);
 }
 
+/* engine->usage: two state bits below the number of live transactions. */
+#define ENGINE_CLOSING 1UL
+#define ENGINE_CLOSED 2UL
+#define ENGINE_ONE_TRANSACTION 4UL
+
 static int fail_error(msconnector_error *error, msconnector_error_code code, const char *message)
 {
     msconnector_error_set(error, code, message, "modsecurity_engine");
@@ -47,7 +53,7 @@ static int tx_ready(const msconnector_modsecurity_transaction *tx, msconnector_e
     if (tx == 0 || tx->engine == 0 || tx->native_transaction == 0) {
         return fail_error(error, MSCONNECTOR_ERROR_INTERNAL, "transaction is not initialized");
     }
-    if (!tx->engine->initialized) {
+    if (!tx->engine->initialized || tx->engine->rules_set == 0) {
         return fail_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE, "engine is not initialized");
     }
     return 1;
@@ -140,11 +146,8 @@ static void fail_contract_from_error(msconnector_modsecurity_transaction *tx,
         engine_contract_now_ms());
 }
 
-static int begin_contract_phase_for_route(
-    msconnector_modsecurity_transaction *tx,
-    enum msconnector_phase phase,
-    int companion,
-    msconnector_error *error)
+static int begin_contract_phase(msconnector_modsecurity_transaction *tx,
+    enum msconnector_phase phase, msconnector_error *error)
 {
     if (phase != MSCONNECTOR_PHASE_LOGGING &&
         msconnector_transaction_contract_is_terminal(canonical_contract(tx))) {
@@ -152,32 +155,16 @@ static int begin_contract_phase_for_route(
             "transaction is terminal");
     }
     if (is_business_phase(phase) && tx->contract != 0) {
-        if ((companion ? msconnector_transaction_contract_begin_companion_phase(
-                canonical_contract(tx), phase, engine_contract_now_ms()) :
-                msconnector_transaction_contract_begin_phase(
-                    canonical_contract(tx), phase, engine_contract_now_ms())) ==
+        if (msconnector_transaction_contract_begin_phase(canonical_contract(tx),
+                phase, engine_contract_now_ms()) ==
             MSCONNECTOR_TRANSACTION_TRANSITION_OK) {
             return 1;
         }
     } else if (msconnector_transaction_state_begin_phase(&tx->state, phase)) {
         return 1;
     }
-    {
-        return fail_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
-            "transaction phase is duplicate, skipped, late, or terminal");
-    }
-}
-
-static int begin_contract_phase(msconnector_modsecurity_transaction *tx,
-    enum msconnector_phase phase, msconnector_error *error)
-{
-    return begin_contract_phase_for_route(tx, phase, 0, error);
-}
-
-static int begin_companion_contract_phase(msconnector_modsecurity_transaction *tx,
-    enum msconnector_phase phase, msconnector_error *error)
-{
-    return begin_contract_phase_for_route(tx, phase, 1, error);
+    return fail_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+        "transaction phase is duplicate, skipped, late, or terminal");
 }
 
 /* A streaming append opens P2/P4 at the first observed chunk.  The matching
@@ -190,15 +177,6 @@ static int begin_or_resume_contract_phase(
 {
     return contract_phase_is_active(tx, phase) ? 1 :
         begin_contract_phase(tx, phase, error);
-}
-
-static int begin_or_resume_companion_contract_phase(
-    msconnector_modsecurity_transaction *tx,
-    enum msconnector_phase phase,
-    msconnector_error *error)
-{
-    return contract_phase_is_active(tx, phase) ? 1 :
-        begin_companion_contract_phase(tx, phase, error);
 }
 
 static int complete_contract_phase(
@@ -266,12 +244,74 @@ void msconnector_modsecurity_engine_init(
     if (ops != 0) {
         engine->ops = *ops;
     }
+    atomic_init(&engine->usage, 0UL);
+}
+
+unsigned long msconnector_modsecurity_engine_live_transactions(
+    const msconnector_modsecurity_engine *engine)
+{
+    return engine == 0 ? 0UL : atomic_load(&engine->usage) / ENGINE_ONE_TRANSACTION;
+}
+
+int msconnector_modsecurity_engine_is_closed(const msconnector_modsecurity_engine *engine)
+{
+    return engine != 0 && (atomic_load(&engine->usage) & ENGINE_CLOSED) != 0UL;
+}
+
+static void replace_rules_set(msconnector_modsecurity_engine *engine, void *new_rules_set)
+{
+    void *old_rules_set = engine->rules_set;
+
+    engine->rules_set = new_rules_set;
+    if (old_rules_set != 0 && engine->ops.destroy_rules_set != 0) {
+        engine->ops.destroy_rules_set(engine->ops.userdata, old_rules_set);
+    }
+}
+
+/* Runs once, in cleanup() or in the release of the last transaction. Setting
+ * ENGINE_CLOSED is the last access to the engine. */
+static void teardown(msconnector_modsecurity_engine *engine)
+{
+    replace_rules_set(engine, 0);
+    if (engine->initialized && engine->ops.cleanup != 0) {
+        engine->ops.cleanup(engine->ops.userdata);
+    }
+    engine->initialized = 0;
+    (void)atomic_fetch_or(&engine->usage, ENGINE_CLOSED);
+}
+
+static int acquire_transaction(msconnector_modsecurity_engine *engine)
+{
+    unsigned long usage = atomic_load(&engine->usage);
+
+    do {
+        if ((usage & (ENGINE_CLOSING | ENGINE_CLOSED)) != 0UL) {
+            return 0;
+        }
+    } while (!atomic_compare_exchange_weak(&engine->usage, &usage,
+        usage + ENGINE_ONE_TRANSACTION));
+    return 1;
+}
+
+static void release_transaction(msconnector_modsecurity_engine *engine)
+{
+    if (atomic_fetch_sub(&engine->usage, ENGINE_ONE_TRANSACTION) ==
+        (ENGINE_ONE_TRANSACTION | ENGINE_CLOSING)) {
+        teardown(engine);
+    }
 }
 
 int msconnector_modsecurity_engine_start(msconnector_modsecurity_engine *engine, msconnector_error *error)
 {
     if (engine == 0) {
         return fail_error(error, MSCONNECTOR_ERROR_INTERNAL, "engine is required");
+    }
+    if ((atomic_load(&engine->usage) & (ENGINE_CLOSING | ENGINE_CLOSED)) == ENGINE_CLOSING) {
+        return fail_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+            "engine is closing while transactions are live");
+    }
+    if (engine->initialized) {
+        return 1;
     }
     if (engine->ops.init == 0) {
         return fail_error(error, MSCONNECTOR_ERROR_UNSUPPORTED_CAPABILITY, "engine init is unsupported");
@@ -280,16 +320,15 @@ int msconnector_modsecurity_engine_start(msconnector_modsecurity_engine *engine,
         return 0;
     }
     engine->initialized = 1;
+    atomic_store(&engine->usage, 0UL);
     return 1;
 }
 
 void msconnector_modsecurity_engine_destroy_rules(msconnector_modsecurity_engine *engine)
 {
-    if (engine != 0 && engine->rules_set != 0) {
-        if (engine->ops.destroy_rules_set != 0) {
-            engine->ops.destroy_rules_set(engine->ops.userdata, engine->rules_set);
-        }
-        engine->rules_set = 0;
+    if (engine != 0 &&
+        msconnector_modsecurity_engine_live_transactions(engine) == 0UL) {
+        replace_rules_set(engine, 0);
     }
 }
 
@@ -298,17 +337,15 @@ void msconnector_modsecurity_engine_cleanup(msconnector_modsecurity_engine *engi
     if (engine == 0) {
         return;
     }
-    msconnector_modsecurity_engine_destroy_rules(engine);
-    if (engine->initialized && engine->ops.cleanup != 0) {
-        engine->ops.cleanup(engine->ops.userdata);
+    /* Only the first call without live transactions tears down here. */
+    if (atomic_fetch_or(&engine->usage, ENGINE_CLOSING) == 0UL) {
+        teardown(engine);
     }
-    engine->initialized = 0;
 }
 
 int msconnector_modsecurity_engine_create_rules(msconnector_modsecurity_engine *engine, msconnector_error *error)
 {
     void *new_rules_set;
-    void *old_rules_set;
 
     if (engine == 0 || !engine->initialized) {
         return fail_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE, "engine is not initialized");
@@ -316,17 +353,17 @@ int msconnector_modsecurity_engine_create_rules(msconnector_modsecurity_engine *
     if (engine->ops.create_rules_set == 0) {
         return fail_error(error, MSCONNECTOR_ERROR_UNSUPPORTED_CAPABILITY, "rules set creation is unsupported");
     }
+    if (atomic_load(&engine->usage) != 0UL) {
+        return fail_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+            "rules cannot be replaced while transactions are live");
+    }
 
     new_rules_set = engine->ops.create_rules_set(engine->ops.userdata, error);
     if (new_rules_set == 0) {
         return 0;
     }
 
-    old_rules_set = engine->rules_set;
-    engine->rules_set = new_rules_set;
-    if (old_rules_set != 0 && engine->ops.destroy_rules_set != 0) {
-        engine->ops.destroy_rules_set(engine->ops.userdata, old_rules_set);
-    }
+    replace_rules_set(engine, new_rules_set);
     return 1;
 }
 
@@ -350,13 +387,20 @@ int msconnector_modsecurity_transaction_init(
     if (engine->ops.new_transaction == 0) {
         return fail_error(error, MSCONNECTOR_ERROR_UNSUPPORTED_CAPABILITY, "new transaction is unsupported");
     }
+    if (!acquire_transaction(engine)) {
+        return fail_error(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE, "engine is closing");
+    }
     tx->engine = engine;
     tx->native_transaction = engine->ops.new_transaction(
         engine->ops.userdata,
         engine->rules_set,
         transaction_id,
         error);
-    return tx->native_transaction != 0;
+    if (tx->native_transaction == 0) {
+        release_transaction(engine);
+        return 0;
+    }
+    return 1;
 }
 
 void msconnector_modsecurity_transaction_bind_contract(
@@ -377,10 +421,13 @@ void msconnector_modsecurity_transaction_cleanup(msconnector_modsecurity_transac
         (void)msconnector_transaction_contract_cleanup(&tx->state.contract,
             engine_contract_now_ms());
     }
-    if (tx->engine != 0 && tx->native_transaction != 0 && tx->engine->ops.free_transaction != 0) {
-        tx->engine->ops.free_transaction(tx->engine->ops.userdata, tx->native_transaction);
+    if (tx->engine != 0 && tx->native_transaction != 0) {
+        if (tx->engine->ops.free_transaction != 0) {
+            tx->engine->ops.free_transaction(tx->engine->ops.userdata, tx->native_transaction);
+        }
+        tx->native_transaction = 0;
+        release_transaction(tx->engine);
     }
-    tx->native_transaction = 0;
 }
 
 static int call_request(
@@ -422,7 +469,6 @@ typedef struct response_call {
     msconnector_decision *decision;
     msconnector_error *error;
     enum msconnector_phase phase;
-    int companion;
     int (*fn)(void *, void *, const msconnector_response *, msconnector_decision *,
         msconnector_error *);
 } response_call;
@@ -443,7 +489,6 @@ static int call_response(
         error = &local_error;
     }
     const enum msconnector_phase phase = call->phase;
-    const int companion = call->companion;
     int (*fn)(void *, void *, const msconnector_response *, msconnector_decision *,
         msconnector_error *) = call->fn;
     if (!tx_ready(tx, error)) {
@@ -463,11 +508,7 @@ static int call_response(
     if (decision != 0) {
         msconnector_decision_set_allow(decision);
     }
-    if (companion != 0) {
-        if (!begin_companion_contract_phase(tx, phase, error)) {
-            return 0;
-        }
-    } else if (!begin_contract_phase(tx, phase, error)) {
+    if (!begin_contract_phase(tx, phase, error)) {
         return 0;
     }
     if (!operation_succeeded(fn(tx->engine->ops.userdata, tx->native_transaction,
@@ -484,7 +525,6 @@ typedef struct append_call {
     size_t size;
     msconnector_error *error;
     enum msconnector_phase phase;
-    int companion;
     int (*fn)(void *, void *, const unsigned char *, size_t, msconnector_error *);
     const char *unsupported_message;
 } append_call;
@@ -513,9 +553,7 @@ static int call_append(
         return fail_error(error, MSCONNECTOR_ERROR_UNSUPPORTED_CAPABILITY,
             call->unsupported_message);
     }
-    if (!(call->companion ? begin_or_resume_companion_contract_phase(tx,
-                call->phase, error) :
-            begin_or_resume_contract_phase(tx, call->phase, error)) ||
+    if (!begin_or_resume_contract_phase(tx, call->phase, error) ||
         !msconnector_transaction_contract_can_append_body(canonical_contract(tx),
             call->phase == MSCONNECTOR_PHASE_RESPONSE_BODY)) {
         return fail_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
@@ -534,7 +572,6 @@ static int call_finish(
     msconnector_decision *decision,
     msconnector_error *error,
     enum msconnector_phase phase,
-    int companion,
     int (*fn)(void *, void *, msconnector_decision *, msconnector_error *),
     const char *unsupported_message)
 {
@@ -552,8 +589,7 @@ static int call_finish(
     if (decision != 0) {
         msconnector_decision_set_allow(decision);
     }
-    if (!(companion ? begin_or_resume_companion_contract_phase(tx, phase, error) :
-            begin_or_resume_contract_phase(tx, phase, error))) {
+    if (!begin_or_resume_contract_phase(tx, phase, error)) {
         return 0;
     }
     if (!operation_succeeded(fn(tx->engine->ops.userdata, tx->native_transaction,
@@ -634,7 +670,7 @@ int msconnector_modsecurity_append_request_body(
     msconnector_error *error)
 {
     const append_call call = {
-        data, size, error, MSCONNECTOR_PHASE_REQUEST_BODY, 0,
+        data, size, error, MSCONNECTOR_PHASE_REQUEST_BODY,
         tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.append_request_body,
         "incremental request body ingestion is unsupported"
     };
@@ -647,7 +683,6 @@ int msconnector_modsecurity_finish_request_body(
     msconnector_error *error)
 {
     return call_finish(tx, decision, error, MSCONNECTOR_PHASE_REQUEST_BODY,
-        0,
         tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.finish_request_body,
         "request body finalization is unsupported");
 }
@@ -659,20 +694,7 @@ int msconnector_modsecurity_process_response_headers(
     msconnector_error *error)
 {
     response_call call = {
-        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_HEADERS, 0,
-        response_op(tx, MSCONNECTOR_PHASE_RESPONSE_HEADERS)
-    };
-    return call_response(tx, &call);
-}
-
-int msconnector_modsecurity_process_response_headers_companion(
-    msconnector_modsecurity_transaction *tx,
-    const msconnector_response *response,
-    msconnector_decision *decision,
-    msconnector_error *error)
-{
-    response_call call = {
-        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_HEADERS, 1,
+        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_HEADERS,
         response_op(tx, MSCONNECTOR_PHASE_RESPONSE_HEADERS)
     };
     return call_response(tx, &call);
@@ -685,20 +707,7 @@ int msconnector_modsecurity_process_response_body(
     msconnector_error *error)
 {
     response_call call = {
-        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_BODY, 0,
-        response_op(tx, MSCONNECTOR_PHASE_RESPONSE_BODY)
-    };
-    return call_response(tx, &call);
-}
-
-int msconnector_modsecurity_process_response_body_companion(
-    msconnector_modsecurity_transaction *tx,
-    const msconnector_response *response,
-    msconnector_decision *decision,
-    msconnector_error *error)
-{
-    response_call call = {
-        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_BODY, 1,
+        response, decision, error, MSCONNECTOR_PHASE_RESPONSE_BODY,
         response_op(tx, MSCONNECTOR_PHASE_RESPONSE_BODY)
     };
     return call_response(tx, &call);
@@ -711,23 +720,9 @@ int msconnector_modsecurity_append_response_body(
     msconnector_error *error)
 {
     const append_call call = {
-        data, size, error, MSCONNECTOR_PHASE_RESPONSE_BODY, 0,
+        data, size, error, MSCONNECTOR_PHASE_RESPONSE_BODY,
         tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.append_response_body,
         "incremental response body ingestion is unsupported"
-    };
-    return call_append(tx, &call);
-}
-
-int msconnector_modsecurity_append_response_body_companion(
-    msconnector_modsecurity_transaction *tx,
-    const unsigned char *data,
-    size_t size,
-    msconnector_error *error)
-{
-    const append_call call = {
-        data, size, error, MSCONNECTOR_PHASE_RESPONSE_BODY, 1,
-        tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.append_response_body,
-        "incremental companion response body ingestion is unsupported"
     };
     return call_append(tx, &call);
 }
@@ -738,19 +733,8 @@ int msconnector_modsecurity_finish_response_body(
     msconnector_error *error)
 {
     return call_finish(tx, decision, error, MSCONNECTOR_PHASE_RESPONSE_BODY,
-        0,
         tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.finish_response_body,
         "response body finalization is unsupported");
-}
-
-int msconnector_modsecurity_finish_response_body_companion(
-    msconnector_modsecurity_transaction *tx,
-    msconnector_decision *decision,
-    msconnector_error *error)
-{
-    return call_finish(tx, decision, error, MSCONNECTOR_PHASE_RESPONSE_BODY,
-        1, tx == 0 || tx->engine == 0 ? 0 : tx->engine->ops.finish_response_body,
-        "companion response body finalization is unsupported");
 }
 
 int msconnector_modsecurity_process_logging(msconnector_modsecurity_transaction *tx, msconnector_error *error)
@@ -773,7 +757,9 @@ int msconnector_modsecurity_process_logging(msconnector_modsecurity_transaction 
     if (!begin_contract_phase(tx, MSCONNECTOR_PHASE_LOGGING, error)) {
         return 0;
     }
-    if (msconnector_transaction_contract_finish(canonical_contract(tx),
+    /* Ask first: a failed finish() would end the transaction as an error. */
+    if (!msconnector_transaction_contract_can_finish(canonical_contract(tx)) ||
+        msconnector_transaction_contract_finish(canonical_contract(tx),
             engine_contract_now_ms()) !=
         MSCONNECTOR_TRANSACTION_TRANSITION_OK) {
         return fail_error(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
@@ -783,7 +769,7 @@ int msconnector_modsecurity_process_logging(msconnector_modsecurity_transaction 
     if (!operation_succeeded(tx->engine->ops.process_logging(tx->engine->ops.userdata,
             tx->native_transaction, error), error)) {
         int first_failure = canonical_contract(tx)->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;
-        tx->logging_error = error == NULL || error->code == MSCONNECTOR_ERROR_NONE ?
+        tx->logging_error = error->code == MSCONNECTOR_ERROR_NONE ?
             MSCONNECTOR_ERROR_MODSECURITY_FAILURE : error->code;
         fail_contract_from_error(tx, error);
         if (first_failure) {

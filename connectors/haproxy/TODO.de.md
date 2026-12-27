@@ -1,161 +1,269 @@
-# HAProxy-Connector-TODO
+# HAProxy-Connector: Stand und offene Arbeit
 
 **Sprache:** [English](TODO.md) | Deutsch
 
-Status: HAProxy/SPOA/SPOP-Hostpfad (partial); kanonisches Capability-Manifest
-vorhanden
-Kanonischer No-CRS-Status: `supported_not_verified` / `NOT EXECUTED`
+Status: nativer HAProxy-HTX-Filter, mit HTTP/1.1, HTTP/2 und HTTP/3 getestet
 
-Kanonische Capability-Quelle: `connectors/haproxy/capabilities.json`.
+Die [README-Tabelle](../../README.de.md#was-jeder-connector-kann) vergleicht
+alle vier Connectoren. Diese Seite beschreibt jede offene Aufgabe für HAProxy:
+warum sie wichtig ist, wie weit sie ist, was zu tun ist und wann sie fertig
+ist.
 
-Der Standard-Kompatibilitätspfad bleibt HAProxy/SPOA/SPOP. Das separate
-Full-Lifecycle-Profil leitet `native-htx-filter` über
-`full-lifecycle-haproxy-htx` an einen gepatchten Framework-synchronisierten HAProxy-HTX-Filter
-weiter. Seine P1-/P3-Antworten, eine P2-Client-Antwort mit aufgezeichnetem
-Versand an null oder ein Backend und der P4-Safe-`log_only`-Record sind bewusst
-nicht hochgestuft und ändern weder die SPOP-Enforcement- noch die
-Response-Body-Capability-Deklaration.
+## Übersicht der offenen Arbeit
 
-Frühere YAML-Matrix-Zählungen bleiben ausschließlich Legacy-Evidence. Sie
-werden für diesen Branch nicht als kanonisches No-CRS-Ergebnis wiederverwendet,
-und ohne einen neuen Run unter `$EVIDENCE_ROOT/haproxy/<run-id>/` wird keine
-aktuelle PASS-Zählung behauptet.
+| Nr. | Aufgabe | Priorität |
+| --- | --- | --- |
+| 1 | [Nachweislauf für HAProxy aufzeichnen](#1-nachweislauf-für-haproxy-aufzeichnen) | Hoch |
+| 2 | [Regeln direkt in der HAProxy-Konfiguration erlauben](#2-regeln-direkt-in-der-haproxy-konfiguration-erlauben) | Mittel |
+| 3 | [Den Live-Test in das Framework übernehmen](#3-den-live-test-in-das-framework-übernehmen) | Mittel |
+| 4 | [Den HTTP/2-Abnahmelauf auf Anforderung reparieren](#4-den-http2-abnahmelauf-auf-anforderung-reparieren) | Mittel |
+| 5 | [Lasttests durchführen](#5-lasttests-durchführen) | Mittel |
+| 6 | [Fehlschlagende HAProxy-Testmodule reparieren oder entfernen](#6-fehlschlagende-haproxy-testmodule-reparieren-oder-entfernen) | Mittel |
+| 7 | [Eine veraltete Capability-Begründung korrigieren](#7-eine-veraltete-capability-begründung-korrigieren) | Niedrig |
+| 8 | [Capability-Flags für Audit-Log und Reload ergänzen](#8-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
-Globale Gate-Definitionen sind in `docs/connectors/README.md` und
-`docs/testing-and-evidence.md` zusammengefasst.
+## Erledigt
 
-## Phase 0: Scaffold
+Am 25.12.2026 mit laufendem HAProxy 3.2.28 samt HTX-Overlay und libModSecurity
+3.0.18 getestet. Alle genannten Prüfungen sind bestanden.
 
-- [x] Connector-Verzeichnis erstellt
-- [x] README vorhanden
-- [x] TODO vorhanden
-- [x] Docs vorhanden
-- [x] Harness-Contract dokumentiert
-- [x] src-Platzhalter dokumentiert
-- [x] kein lokaler Ordner `connectors/haproxy/tests`
+| Bereich | Was geprüft wurde |
+| --- | --- |
+| Phasen 1 bis 4 | 171 Prüfungen in jedem der Modi `safe`, `strict` und `off`: erlauben, mit `403` sperren und umleiten |
+| Protokolle | HTTP/1.1 und HTTP/2, jeweils mit und ohne TLS, sowie HTTP/3 (216 Prüfungen mit HTTP/3) |
+| Antwortgrößen | Antworten von 0 Byte bis 16 MB; bis 64 KiB sieht der Client immer die Entscheidung, darüber gilt der gewählte Modus |
+| Anfrage-Bodys | `Content-Length` und Chunked, langsame Clients, Bodys über dem Limit, fehlerhafte Chunks und beide Header zugleich |
+| Kompression durch den Host | 40 Prüfungen. Phase 4 sieht den unkomprimierten Text, wenn der Filter vor `filter compression` steht. |
+| OWASP CRS 4.30.0 | 24 Prüfungen: normale Anfragen gehen durch, Angriffe werden gesperrt |
+| Betrieb | 8 Prüfungen: Audit-Log, Reload unter Last ohne fehlgeschlagene Anfrage, Ablehnung einer fehlerhaften Regeldatei |
+| Abgebrochene Clients | 400 an verschiedenen Stellen geschlossene Verbindungen: Der Host läuft weiter und gibt seine Deskriptoren frei |
 
-## Phase 1: Origin / Metadata
+Code und Build:
 
-- [x] `ORIGIN.md` für den aktuellen Repository-eigenen Starter hinzugefügt
-- [x] `SOURCE_MAP.json` für den aktuellen Repository-eigenen Starter
-      hinzugefügt
-- [x] `metadata.c` und `metadata.h` hinzugefügt
-- [x] lokaler SPOA-Agent-Starter-Quellcode dokumentiert
-- [ ] Upstream-HAProxy-Quellcode ausgewählt und dokumentiert
-- [ ] Upstream-HAProxy-Integrations-Headers/API dokumentiert
-- [ ] Lizenz für produktiven Quellcode dokumentiert
+- [x] Das versionsgeprüfte HTX-Overlay und das libModSecurity-Binding sind der
+  einzige Produktpfad im Host.
+- [x] `haproxy -c` lädt die Regeldatei und meldet eine fehlerhafte Regel.
 
-## Phase 2: Build
+## Offene Aufgaben im Einzelnen
 
-- [x] Metadata-Build-Starter-Ansatz dokumentiert
-- [x] Root-Compile-Guide in `docs/build/compilers/haproxy.md` dokumentiert
-- [x] Metadata-Objekt-Build-Befehl dokumentiert
-- [x] lokaler SPOA-Agent-Starter-Build dokumentiert
-- [x] lokaler SPOA-Agent-Starter-Selbsttest dokumentiert
-- [x] gemeinsame Include-/Source-Pfade dokumentiert
-- [x] Starter-Artefaktpfad dokumentiert
-- [ ] SPOP-Parser-/Library ausgewählt
-- [ ] produktiver HAProxy-Adapter-Build-Ansatz dokumentiert
-- [ ] produktive Include-Pfade dokumentiert
-- [ ] produktive Library-Pfade dokumentiert
-- [ ] produktiver Adapter-Artefaktpfad dokumentiert
-- [ ] produktive Adapter-Build-Logs dokumentiert
+### 1. Nachweislauf für HAProxy aufzeichnen
 
-## Phase 3: Harness
+**Warum:** Die lokalen Live-Tests sind bestanden, lassen sich aber aus dem
+Repository heraus nicht nachprüfen. Erst ein aufgezeichneter Lauf darf ein Flag
+auf `verified` heben.
 
-- [x] HAProxy-Runtime-Harness für Live-Framework-YAML-Request-seitige-Cases
-      implementiert
-- [x] Harness-Befehl dokumentiert
-- [x] Harness-Evidence-Pfad dokumentiert
-- [x] HAProxy-Binary-/Source-Build dokumentiert
-- [x] HAProxy-Config dokumentiert
-- [x] SPOE/SPOA-Config dokumentiert und für Live-Request-seitige-YAML-Runs
-      verifiziert
-- [x] diagnostischer Agent-Endpoint dokumentiert
-- [x] ModSecurity-Integrationspunkt für materialisierte YAML-Rules dokumentiert
-- [x] CRS-Integrationspunkt für den SQLi-Anomaly-Case dokumentiert
-- [x] breiteres HAProxy-Runtime-Harness für gemeinsame ausführbare
-      Request-seitige-YAML-Cases implementiert
+**Stand:** `make no-crs-baseline-haproxy` und `make evidence-check-haproxy`
+sind für die aktuelle Revision **NOT EXECUTED** (nicht ausgeführt). Deshalb
+steht in `capabilities.json` der Wert `implemented_not_asserted`.
 
-## Phase 4: No-CRS Runtime
+**Schritte:**
 
-- [x] Phase-1-Header-Block-YAML-Smoke live durch HAProxy ausgeführt
-- [x] `make test-haproxy-no-crs` für den HAProxy-Scope ausgeführt
-- [x] PASS/FAIL/BLOCKED/NOT_EXECUTABLE-Zählungen für die No-CRS-Matrix
-      dokumentiert
-- [x] breitere No-CRS-Live-YAML-PASS/FAIL-Ausführung über gemeinsame
-      Request-seitige-Cases
+- [ ] Host und libModSecurity 3.0.18 aus den festgelegten Quellen bauen, in
+  einem sauberen Checkout der geprüften Revision.
+- [ ] `make no-crs-baseline-haproxy` ausführen. Exit-Code 77 bedeutet, dass
+  eine Voraussetzung fehlt; er zählt nicht als bestanden.
+- [ ] `make evidence-check-haproxy` mit derselben Lauf-ID ausführen.
+- [ ] Die Artefakte unter `EVIDENCE_ROOT` aufbewahren und die Lauf-ID im Change
+  Record nennen.
+- [ ] Nur die Flags auf `verified` setzen, deren Testfall in diesem Lauf
+  bestanden wurde.
 
-## Phase 5: With-CRS Runtime
+**Dateien:** [`capabilities.json`](capabilities.json); Framework:
+`connector_suite/connector.mk`, `ci/checks/catalog/no_crs_baseline.py`
 
-- [x] CRS-SQLi-Anomaly-YAML-Smoke live durch HAProxy ausgeführt
-- [x] `make test-haproxy-with-crs` für den HAProxy-Scope ausgeführt
-- [x] CRS-Loaded-/Effective-Evidence für den Live-With-CRS-Run dokumentiert
-- [x] PASS/BLOCKED/FAIL-Zählungen für den Live-With-CRS-Run dokumentiert
-- [x] With-CRS-Matrix-PASS/FAIL/BLOCKED/NOT_EXECUTABLE-Zählungen dokumentiert
-- [x] breitere With-CRS-Live-YAML-PASS/FAIL-Ausführung über gemeinsame
-      Request-seitige-Cases
+**Erledigt, wenn:** Beide Befehle enden für dieselbe Revision mit Exit-Code 0,
+und jedes Flag mit `verified` nennt den Lauf.
 
-## Phase 6: Coverage Matrix
+### 2. Regeln direkt in der HAProxy-Konfiguration erlauben
 
-- [x] Phase-0/1/2-Starter-Status dokumentiert
-- [x] HAProxy-Matrix-Target mit BLOCKED-/NOT_EXECUTABLE-Zeilen pro Case
-      dokumentiert
-- [x] getrennte No-CRS- und With-CRS-Ergebnisartefakte dokumentiert
-- [x] produktiver Phase-2/3/4-Live-Status als partieller Request-seitiger
-      Runtime-Pfad dokumentiert
-- [x] Negativ-/Pass-through-Live-Evidence dokumentiert
-- [ ] Audit-/Log-Live-Evidence dokumentiert
-- [ ] RESPONSE_BODY-Blockierung bewertet
+**Warum:** Apache und NGINX nehmen eine Regel direkt in der Serverkonfiguration
+an. HAProxy liest nur die Datei aus `rules-file`; selbst eine einzelne
+Zusatzregel braucht deshalb eine Datei.
 
-## Phase 7: Promotion
+**Stand:** Nicht begonnen. Das Binding kann Regeltext schon laden; dem Filter
+fehlt die Option dafür. Das Flag `config_inline_rules` steht auf
+`not_implemented`.
 
-- [ ] berechtigt für `adapter-owned`
-- [x] berechtigt für Live-Request-seitige-Runtime-Evidence bei gemeinsamen
-      YAML-Cases
-- [x] Ein begrenzter Legacy-`crs_sqli_anomaly_block`-Case wurde dokumentiert;
-      dies ist kein breiter CRS-Claim und kein Teil der kanonischen
-      No-CRS-Baseline.
-- [ ] berechtigt für mehr als `partial`
-- [ ] `make no-crs-baseline-haproxy` erzeugt aktuelle kanonische Evidence.
-- [ ] `make evidence-check-haproxy` validiert das zusammengeführte
-      HAProxy-/Agent-Manifest, Schema, Claims, Layout, Event-Sicherheit und
-      Capability-Konsistenz.
+**Schritte:**
 
-## Kanonische Phase-4-Evidence
+- [ ] Eine Option wie `rules '<Regel>'` für die Filterzeile ergänzen und
+  mehrfach erlauben.
+- [ ] Die Reihenfolge festlegen und dokumentieren, wenn `rules-file` und
+  `rules` zusammen gesetzt sind.
+- [ ] Eine fehlerhafte Regel bei `haproxy -c` mit Datei und Zeile der
+  Konfiguration melden.
+- [ ] Anführungszeichen, Komma und `%` in einer Regel testen, weil HAProxy
+  einige Zeichen besonders behandelt.
+- [ ] Die [Beispielkonfiguration](../../examples/README.de.md) und das Flag
+  aktualisieren.
 
-Das frühere begrenzte SPOA/SPOP-Response-Body-Sample ist deaktiviert, weil es
-`http-response wait-for-body` erforderte und kein Response-Stream mit geringer
-Latenz ist. `response_body_buffered`, `phase4` und
-`phase4_rule_evaluation` sind im ausgewählten SPOE/SPOP-Pfad daher
-`not_implemented`, bis er einen nativen HTX-/Filter-Response-Chunk-Adapter
-verdrahtet. Die eingecheckte HTX-Route besitzt isolierte Echt-Host-P1-bis-P4-
-Transport-Evidence einschließlich kanonischer P1-/P3-Precommit-Replies und ist
-über das separate Full-Lifecycle-Profil ausgewählt. Der Ein-Block-P2-Probe
-liefert dem Client eine 403 und zeichnet null oder einen beobachteten
-Upstream-Request auf, ohne dessen Reihenfolge zu beweisen; er belegt kein
-inkrementelles Forwarding. P4 Safe zeichnet `log_only` auf; Strict bleibt
-`NOT EXECUTED`. Keines dieser Ergebnisse stuft die SPOP-Capabilities hoch.
-Die Pre-Commit-/Status-Felder des Agenten sind policy-abgeleitet und nicht vom
-Host beobachtet, daher bleiben `phase4_pre_commit_deny` und
-`late_intervention_status_metadata` `not_implemented`. Der aktuelle Pfad hat
-auch keinen Post-Commit-Punkt, kein sicheres `log_only` und kein striktes
-`abort_connection`; der HTX-Source-/Harness-`log_only`-Record ist kein vom
-Client validiertes kanonisches Late-Action-Ergebnis, sodass alle Late-
-Intervention-Facetten `not_implemented` bleiben.
+**Dateien:**
+[`htx-overlay/haproxy_modsecurity_htx_filter.c`](htx-overlay/haproxy_modsecurity_htx_filter.c),
+[`src/haproxy_modsecurity_binding.c`](src/haproxy_modsecurity_binding.c)
 
-- [ ] Einen nativen Response-Chunk-Adapter in den ausgewählten Pfad verdrahten
-      und die vollständige Transaction korrelieren, bevor versucht wird,
-      `phase4_rule_observed` für Regel `1100301` durch kanonische Evidence zu
-      beweisen.
-- [ ] Einen echten Hostpfad implementieren, der Client-sichtbaren
-      Response-Status und Commit-Zeitpunkt beobachtet, bevor
-      `phase4_pre_commit_deny` oder Status-Metadata deklariert wird.
-- [ ] Einen echten Post-Commit-Hostpunkt implementieren, bevor sicheres
-      `log_only` oder striktes `abort_connection` hinzugefügt wird; Timeout,
-      Agent-Fehler und generischer Disconnect sind keine Late-Intervention-
-      Evidence.
-- [x] Diese semantischen Cases als `NOT EXECUTED` und nicht ausgewählt
-      beibehalten, solange ihre Capabilities `not_implemented` sind; niemals
-      einen 403-`PASS` aus einer Response-Body-Rule-ID oder policy-abgeleiteten
-      Feldern folgern.
+**Erledigt, wenn:** Eine Regel in der Filterzeile sperrt im Live-Test eine
+Anfrage, und eine fehlerhafte Regel stoppt `haproxy -c`.
+
+### 3. Den Live-Test in das Framework übernehmen
+
+**Warum:** Die 171 Prüfungen je Modus liefen mit einem lokalen Skript, das
+nicht zum Repository gehört. Eine spätere Änderung kann dieses Verhalten
+brechen, ohne dass ein Test fehlschlägt.
+
+**Stand:** Nicht begonnen. Die Bereiche des Skripts stehen unter
+[Erledigt](#erledigt).
+
+**Schritte:**
+
+- [ ] Die Prüfungen in Framework-Testfälle überführen, die alle vier
+  Connectoren gemeinsam nutzen.
+- [ ] Unterschiede der Hosts als Daten ausdrücken, zum Beispiel dass Apache
+  kein HTTP/3 hat.
+- [ ] Einen Runner ergänzen, der HAProxy mit einem Test-Backend in `safe`,
+  `strict` und `off` startet.
+- [ ] Ein Verhalten absichtlich brechen und prüfen, dass der Test dann
+  fehlschlägt.
+
+**Dateien:** Framework: `tests/cases/`,
+`connector_suite/modsecurity_connector_ci/runtime/lifecycle/`
+
+**Erledigt, wenn:** Ein Framework-Befehl wiederholt die Prüfungen, und sein
+Ergebnis bleibt als Artefakt erhalten.
+
+### 4. Den HTTP/2-Abnahmelauf auf Anforderung reparieren
+
+**Warum:** Dieser Framework-Lauf prüft HTTP/2 Frame für Frame. Er startet
+zurzeit nicht; ein Fehler in einzelnen Frames könnte daher unbemerkt bleiben.
+
+**Stand:** Defekt. `haproxy_h2_acceptance.py` importiert zwei Hilfsfunktionen
+aus dem Envoy-Adapter, der entfernt wurde.
+
+**Schritte:**
+
+- [ ] `load_json` und `read_text` in ein gemeinsames Framework-Modul
+  verschieben.
+- [ ] Das Build-Skript `prepare-haproxy-h2-test-build.py` an das heutige
+  Overlay anpassen.
+- [ ] Alle Szenarien ausführen, auch Multiplexing und einen Stream-Reset.
+
+**Dateien:** Framework:
+`connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py`,
+`ci/provisioning/prepare-haproxy-h2-test-build.py`
+
+**Erledigt, wenn:** Der Lauf endet mit dem heutigen Overlay-Build mit Exit-Code
+0.
+
+### 5. Lasttests durchführen
+
+**Warum:** Es ist nicht bekannt, wie viele parallele Anfragen der Connector
+verarbeitet, wie viel Speicher er dabei braucht und wie viel Zeit die Regeln
+kosten.
+
+**Stand:** Es gibt nur einen kleinen Parallel-Test: 1200 Anfragen, 32
+gleichzeitig (ein Lauf mit den Standardwerten für Threads). Er prüft die
+Entscheidungen und misst keine Zeiten.
+
+**Schritte:**
+
+- [ ] Einen Lastgenerator wählen, der HTTP/1.1 und HTTP/2 kann, und seine
+  Version festhalten.
+- [ ] Drei Aufbauten messen: ohne Connector, mit wenigen Regeln und mit dem
+  OWASP CRS.
+- [ ] 100, 1000 und 5000 parallele Verbindungen mit kleinen und mit 64 KiB
+  großen Antworten messen. Eine zurückgehaltene Antwort braucht bis zu 64 KiB
+  Speicher, 1000 davon also etwa 64 MiB.
+- [ ] Den Speicher mit `tune.bufsize 81920` messen. Dieser Wert gilt für jeden
+  Verbindungspuffer, nicht nur für zurückgehaltene Antworten.
+- [ ] Anfragen pro Sekunde, Latenz (50 %, 95 %, 99 %), Speicher, offene
+  Deskriptoren und falsche Entscheidungen festhalten.
+
+**Dateien:** Ergebnisse: [Betrieb und
+Sicherheit](../../docs/operations-and-security.de.md)
+
+**Erledigt, wenn:** Keine Anfrage bekommt eine falsche Entscheidung, Speicher
+und Deskriptoren gehen nach der Last auf den Ausgangswert zurück, und die
+Zahlen sind dokumentiert.
+
+### 6. Fehlschlagende HAProxy-Testmodule reparieren oder entfernen
+
+**Warum:** Viele dieser Module testen den externen SPOP-Agenten, den es nicht
+mehr gibt. Sie verdecken die Fehlschläge, auf die es ankommt.
+
+**Stand:** Im lokalen Lauf vom 25.12.2026 schlugen 29 von 50
+On-Demand-Testmodulen mit HAProxy im Namen fehl. Das war schon vor den letzten
+Connector-Änderungen so. Die CI führt sie nicht aus.
+
+**Schritte:**
+
+- [ ] Jedes Modul nach Ursache einordnen: Produkt entfernt, Quelltext geändert
+  oder besondere Umgebung nötig.
+- [ ] Die SPOP-Module löschen, zum Beispiel `test_haproxy_spop_h1_dispatch`,
+  zusammen mit ihren Testdaten.
+- [ ] Tests für vorhandenen Code an das heutige Verhalten anpassen, ohne sie
+  abzuschwächen.
+- [ ] Einen Test nur löschen, wenn sein Produkt nicht mehr existiert, und den
+  Grund im Pull Request nennen.
+- [ ] Module, die eine besondere Umgebung brauchen, mit einer klaren Meldung
+  überspringen lassen.
+
+**Dateien:** Framework:
+`connector_suite/modsecurity_connector_tests/test_*haproxy*.py`
+
+**Erledigt, wenn:** Jedes HAProxy-Modul besteht oder wird mit Begründung
+übersprungen.
+
+### 7. Eine veraltete Capability-Begründung korrigieren
+
+**Warum:** Die Begründung von `content_type_scope` beschreibt noch einen
+experimentellen Zweig für Antwort-Stichproben. Phase 4 arbeitet inzwischen
+anders.
+
+**Stand:** Nicht begonnen.
+
+**Schritte:**
+
+- [ ] `SecResponseBodyMimeType` mit einem gelisteten und einem nicht gelisteten
+  Inhaltstyp testen.
+- [ ] Zustand und Begründung nach dem Ergebnis setzen.
+
+**Dateien:** [`capabilities.json`](capabilities.json)
+
+**Erledigt, wenn:** Zustand und Begründung beschreiben den heutigen Filter.
+
+### 8. Capability-Flags für Audit-Log und Reload ergänzen
+
+**Warum:** Beides funktioniert im Live-Test. `capabilities.json` kann das aber
+nicht ausdrücken, weil es dafür kein Flag gibt.
+
+**Stand:** Nicht begonnen. Die Liste der erlaubten Flags gehört dem Framework;
+deshalb kommt die Framework-Änderung zuerst.
+
+**Schritte:**
+
+- [ ] Zwei Flags in das Schema und die Katalogprüfung des Frameworks aufnehmen,
+  zum Beispiel `audit_log` und `config_reload`.
+- [ ] Je Flag einen Testfall ergänzen: einen Audit-Eintrag mit der Regel-ID und
+  einen Reload unter Last ohne fehlgeschlagene Anfrage.
+- [ ] Das Framework-Submodul über den Workflow `Update submodules`
+  aktualisieren.
+- [ ] Beide Flags in der `capabilities.json` aller vier Connectoren eintragen.
+
+**Dateien:** [`capabilities.json`](capabilities.json); Framework:
+`tests/schemas/no-crs-baseline/capability-manifest.schema.json`,
+`tests/cases/no-crs-baseline/catalog.json`,
+`ci/checks/catalog/no_crs_baseline.py`
+
+**Erledigt, wenn:** Die Manifest-Prüfung akzeptiert beide Flags, und alle vier
+Connectoren deklarieren sie.
+
+## Nicht geplant
+
+Diese Punkte sind bekannte Grenzen und keine offenen Aufgaben. Die letzte
+Spalte nennt das Flag in `capabilities.json`.
+
+| Punkt | Grund | Flag |
+| --- | --- | --- |
+| Regeln von einer URL laden | Aus Sicherheitsgründen abgeschaltet: Eine geänderte entfernte Datei würde die Regeln ungeprüft ändern. | `config_remote_rules` |
+| Eine eigene Aktion `drop` | Der Connector hat keine eigene Aktion, die die Verbindung ohne Antwort schließt. | `drop` |
+| Eine vom Backend komprimierte Antwort entpacken | Regeln sehen nur die komprimierten Bytes. Stattdessen `Accept-Encoding` aus der Anfrage an das Backend entfernen. | `response_body_decompression` |
+| HTTP/2 oder HTTP/3 zum Backend | Nicht gebaut und nicht getestet. Der Connector prüft die Client-Seite. | `http2_upstream`, `http3_upstream` |

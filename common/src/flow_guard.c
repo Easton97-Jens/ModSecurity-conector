@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/flow_guard.h"
 
+#include <limits.h>
+
 static int phase_valid(enum msconnector_phase phase) { return phase >= MSCONNECTOR_PHASE_CONNECTION && phase <= MSCONNECTOR_PHASE_LOGGING; }
 static unsigned long phase_bit(enum msconnector_phase phase) { return 1UL << (unsigned int)phase; }
 
@@ -43,6 +45,9 @@ int msconnector_flow_guard_next_sequence(msconnector_flow_guard *guard, unsigned
     if (guard->immutable) {
         return MSCONNECTOR_FLOW_GUARD_IMMUTABLE;
     }
+    if (guard->sequence == ULONG_MAX) {
+        return MSCONNECTOR_FLOW_GUARD_SEQUENCE_EXHAUSTED;
+    }
     ++guard->sequence;
     *sequence = guard->sequence;
     return MSCONNECTOR_FLOW_GUARD_OK;
@@ -55,6 +60,7 @@ const char *msconnector_flow_guard_error_name(int code) {
         case MSCONNECTOR_FLOW_GUARD_PHASE_ORDER: return "phase_order";
         case MSCONNECTOR_FLOW_GUARD_IMMUTABLE: return "immutable";
         case MSCONNECTOR_FLOW_GUARD_DUPLICATE_MUTATION: return "duplicate_mutation";
+        case MSCONNECTOR_FLOW_GUARD_SEQUENCE_EXHAUSTED: return "sequence_exhausted";
         default: return "unknown";
     }
 }

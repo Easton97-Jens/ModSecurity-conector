@@ -24,7 +24,7 @@ required = [
     CTX/'security/analysis-services-policy.md',
 ]
 
-connectors = ['apache','nginx','haproxy','envoy','traefik','lighttpd']
+connectors = ['apache','nginx','haproxy','lighttpd']
 required += [CTX/'security'/'connectors'/f'{c}.md' for c in connectors]
 checks = [
 'advisory-research','concurrency-races','config-injection','evidence-integrity',

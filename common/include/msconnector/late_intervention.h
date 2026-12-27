@@ -35,6 +35,7 @@ typedef struct msconnector_late_intervention_context {
     msconnector_protocol_kind protocol;
     uint64_t stream_id;
     int has_stream_id;
+    /* Recorded for the host. It does not change the resolved action. */
     int input_ended;
     int output_ended;
     int response_headers_committed;
@@ -43,6 +44,7 @@ typedef struct msconnector_late_intervention_context {
 } msconnector_late_intervention_context;
 
 const char *msconnector_protocol_kind_name(msconnector_protocol_kind protocol);
+/* Accepts the documented aliases in any ASCII case. */
 msconnector_protocol_kind msconnector_protocol_kind_parse(const char *value);
 int msconnector_protocol_is_multiplexed(msconnector_protocol_kind protocol);
 void msconnector_late_intervention_policy_init(msconnector_late_intervention_policy *policy);

@@ -38,6 +38,7 @@
 #include "msconnector/event_jsonl.h"
 #include "msconnector/limits.h"
 #include "msconnector/phase.h"
+#include "msconnector/response_hold.h"
 #include "msconnector/rule_load_stats.h"
 #include "msconnector/transaction_contract.h"
 #include "msconnector/transaction_state.h"
@@ -331,8 +332,9 @@ typedef struct {
     unsigned no_response_body:1;
     unsigned response_body_encoded:1;
     unsigned replacement_page_pending:1;
-    /* Delay only the first bounded body decision. No response bytes or
-     * chains are retained between native output-filter calls. */
+    /* Headers are delayed while at most
+     * MSCONNECTOR_RESPONSE_HOLD_LIMIT body bytes are held back, so that a
+     * Phase-4 decision can still change the status. */
     unsigned response_headers_pending:1;
     unsigned phase4_precommit_active:1;
     unsigned response_body_seen:1;
@@ -361,7 +363,14 @@ typedef struct {
     unsigned native_response_body_eos:1;
     unsigned native_response_body_append_active:1;
     unsigned replacement_body_terminal_sent:1;
-    uint64_t response_body_append_calls;
+    /* Response body delivery: the calls into the engine, and the private copy
+     * of the body bytes held back before the headers. */
+    struct {
+        uint64_t response_body_append_calls;
+        ngx_chain_t *held_response;
+        ngx_chain_t *held_response_tail;
+        size_t held_response_bytes;
+    };
     /* Native P2 evidence for the optional completion event. bytes_retained
      * is the actual Engine prefix length, not an inferred configured body
      * limit. This Engine's ProcessPartial overflow branch returns zero from
@@ -793,6 +802,8 @@ ngx_int_t ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *i
 /* ngx_http_modsecurity_header_filter.c */
 ngx_int_t ngx_http_modsecurity_header_filter_init(void);
 ngx_int_t ngx_http_modsecurity_header_filter(ngx_http_request_t *r);
+ngx_int_t ngx_http_modsecurity_send_redirect(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_int_t status);
 ngx_int_t ngx_http_modsecurity_release_response_headers(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx);
 #if defined(MODSECURITY_SANITY_CHECKS) && (MODSECURITY_SANITY_CHECKS)

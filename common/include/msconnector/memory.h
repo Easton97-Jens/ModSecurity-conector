@@ -21,6 +21,9 @@ typedef void (*msconnector_free_callback)(void *ptr, void *userdata);
 typedef struct msconnector_allocator {
     size_t bytes_allocated;
     size_t max_bytes;
+    /* Set when a release names more bytes than are allocated. The limit can no
+     * longer be trusted then, so later allocations fail. */
+    int accounting_failed;
     msconnector_alloc_callback alloc;
     msconnector_free_callback free;
     void *userdata;
@@ -28,6 +31,7 @@ typedef struct msconnector_allocator {
 
 void msconnector_allocator_init(msconnector_allocator *allocator, size_t max_bytes);
 int msconnector_alloc_checked(msconnector_allocator *allocator, size_t size, void **out);
+/* `size` must be the size passed to msconnector_alloc_checked. */
 void msconnector_free_checked(msconnector_allocator *allocator, void **ptr, size_t size);
 /* Clear a sensitive allocation with volatile stores before releasing it. */
 void msconnector_secure_zero(void *ptr, size_t size);

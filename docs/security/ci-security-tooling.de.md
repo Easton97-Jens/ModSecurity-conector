@@ -2,6 +2,11 @@
 
 **Sprache:** [English](ci-security-tooling.md) | Deutsch
 
+> Aktueller Connector-Scope: Apache, NGINX, HAProxy HTX und gepatchtes
+> lighttpd. Spätere Abschnitte über entfernte Go-, Envoy-, Traefik-,
+> HAProxy-Agenten- und lighttpd-Stock/Sidecar-Wege dokumentieren frühere
+> Verträge; sie sind keine aktiven CI-Routen.
+
 ## Geltungsbereich
 
 Dieses Dokument beschreibt CI-Kontrollen des Repositorys. Es belegt keine
@@ -443,32 +448,16 @@ kann, bevor es zur blockierenden Regel wird.
 
 ## CodeQL- und Scorecard-Grenzen
 
-CodeQL analysiert Actions, beide Go-Module über die jeweils neueste stabile
-Go-Release, die die trusted-base-Kopie des begrenzten Go-Updaters auflöst,
-und einen begrenzten C/C++-Scope. Die Root-<code>.go-version</code> bleibt der
-geprüfte aktuelle Selector und die monotone Untergrenze; sie ist kein
-PR-kontrollierter CodeQL-Toolchain-Input. Bevor einer der Go-Jobs startet,
-löst und validiert die trusted base die offiziellen Release-Metadaten und gibt
-nur das exakte numerische Ergebnis an das gepinnte
-<code>actions/setup-go</code> weiter. Dieser Scope führt
-<code>make check-common-helpers-c17</code> sowie einen begrenzten
-15-Sekunden-libFuzzer-Lauf für den Common-HTTP-Header-Parser mit C17,
-AddressSanitizer und UndefinedBehaviorSanitizer aus. Die <code>go.mod</code>
-jedes Moduls behält seine Go-Sprachbaseline. Bei seiner begrenzten planmäßigen
-Auflösung wählt der Updater die höchste stabile numerische Go-Release und
-schlägt sie nach read-only-Candidate-Validierung in einem Draft PR vor. Er darf
-nur das Feld <code>go_version</code> der Projekt-Lockdatei,
-<code>.go-version</code> und das feste, unabhängig validierte Envoy-
-Komponenten-Bundle ändern; beliebige Modul- oder Dependency-Dateien kann er
-nicht ändern. Das C/C++-Ergebnis beansprucht keine vollständige
-Connector-Abdeckung; eine Erweiterung erfordert reproduzierbare Builds für den
-ausgewählten Connector-Scope.
+Der aktive CodeQL-Workflow analysiert GitHub Actions und einen begrenzten
+C/C++-Scope. Der C/C++-Job prüft die Common-C17-Helfer und das ausgewählte
+Parser-Fuzz-Target mit Sanitizern. Daraus folgt keine vollständige
+Connector-Abdeckung. Die Envoy-/Traefik-Go-Jobs und der Go-Release-Resolver
+wurden aus dem aktiven Workflow entfernt.
 
-Scorecard nutzt Read-only-Berechtigungen für Same-Repository-Pull-Requests und
-checkt den exakten Pull-Request-Head aus. Fork-Pull-Requests analysiert dieser
-Job absichtlich nicht, weil ihr Head kein vertrauenswürdiger
-Same-Repository-Ref ist. Die Default-Branch-Scorecard lädt SARIF nur mit der
-separaten Berechtigung `security-events: write` hoch.
+Scorecard nutzt für Pull Requests aus demselben Repository nur lesende
+Berechtigungen und checkt deren exakten Head aus. Der SARIF-Upload des
+Default-Branches besitzt eine getrennte Schreibberechtigung für
+security-events.
 
 ## Report-Scope des sequenziellen Smokes
 

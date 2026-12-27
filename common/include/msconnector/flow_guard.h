@@ -14,7 +14,12 @@ extern "C" {
 #define MSCONNECTOR_FLOW_GUARD_PHASE_ORDER -2
 #define MSCONNECTOR_FLOW_GUARD_IMMUTABLE -3
 #define MSCONNECTOR_FLOW_GUARD_DUPLICATE_MUTATION -4
+/* The next event would reuse sequence 0. The guard issues no further numbers. */
+#define MSCONNECTOR_FLOW_GUARD_SEQUENCE_EXHAUSTED -5
 
+/* The guard enforces the phase order with completed_mask and immutable. The
+ * phase fields, validated and both hash fields only record state for the
+ * caller; no Common decision reads them. */
 typedef struct msconnector_flow_guard {
     const char *transaction_id;
     enum msconnector_phase current_phase;

@@ -1,6 +1,6 @@
 <!-- Generated from scripts/generate_compiler_guides.py; do not edit directly. -->
 
-# Überblick über die sechs Compilerwege
+# Überblick über die vier nativen Compilerwege
 
 **Sprache:** [English](overview.md) | Deutsch
 
@@ -11,8 +11,6 @@
 | [Apache HTTP Server](apache.de.md) | `prepare-runtime-components` | `build-apache` | `check-config-apache` | `full-lifecycle-apache` |
 | [NGINX](nginx.de.md) | `prepare-runtime-components` | `build-nginx` | `check-config-nginx` | `full-lifecycle-nginx` |
 | [HAProxy](haproxy.de.md) | `prepare-runtime-components` | `build-haproxy` | `check-config-haproxy` | `full-lifecycle-haproxy-htx` |
-| [Envoy](envoy.de.md) | `prepare-envoy-runtime` | `build-envoy` | `check-config-envoy` | `full-lifecycle-envoy-ext-proc` |
-| [Traefik](traefik.de.md) | `prepare-traefik-runtime` | `build-traefik` | `check-config-traefik` | `full-lifecycle-traefik-native` |
 | [lighttpd](lighttpd.de.md) | `prepare-lighttpd-runtime-build` | `build-lighttpd` | `check-config-lighttpd` | `full-lifecycle-lighttpd-patched` |
 
 Die Detailguides enthalten vollständige Befehle, erwartete Dateien, Exit-Code-Grenzen und Paketprüfungen. Vor einem Lauf `make runtime-components-inventory` und `make runtime-components-sources` ausführen; deren vorbereitete Records sind bei aktualisierten Pins maßgeblich.

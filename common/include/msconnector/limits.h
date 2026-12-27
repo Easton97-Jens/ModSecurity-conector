@@ -13,6 +13,8 @@ extern "C" {
 #define MSCONNECTOR_MAX_TRANSACTION_ID_LENGTH 128U
 #define MSCONNECTOR_MAX_RULE_ID_LENGTH 128U
 #define MSCONNECTOR_MAX_LOG_MESSAGE_LENGTH 1024U
+/* Request hostname handed to the engine. Independent of the log limit. */
+#define MSCONNECTOR_MAX_HOSTNAME_LENGTH 1024U
 #define MSCONNECTOR_MAX_PATH_LENGTH 4096U
 #define MSCONNECTOR_MAX_JSON_FIELD_LENGTH 1024U
 size_t msconnector_limit_header_count(void);
@@ -23,6 +25,7 @@ size_t msconnector_limit_event_json_bytes(void);
 size_t msconnector_limit_transaction_id_length(void);
 size_t msconnector_limit_rule_id_length(void);
 size_t msconnector_limit_log_message_length(void);
+size_t msconnector_limit_hostname_length(void);
 size_t msconnector_limit_path_length(void);
 size_t msconnector_limit_json_field_length(void);
 #ifdef __cplusplus

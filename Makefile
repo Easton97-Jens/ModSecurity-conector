@@ -30,19 +30,19 @@ CONNECTOR_TEST_OUTPUT_ROOT ?= $(if $(RUNNER_TEMP),$(RUNNER_TEMP),$(TMP_ROOT))
 # GNU make forwards caller-provided RUNNER_TEMP. Leave it unset for TMPDIR-only callers.
 export CONNECTOR_ROOT CONNECTOR_REVISION FRAMEWORK_ROOT TEST_ROOT PYTHON
 export CONNECTOR_TEST_PROFILE CONNECTOR_TEST_OUTPUT_ROOT
-export NATIVE_TEST_TARGET NATIVE_TEST_MODE NATIVE_TEST_RULES_FILE TRAEFIK_ENGINE_SOCKET_TEST_PARENT GO_TEST_MODULE
+export NATIVE_TEST_TARGET NATIVE_TEST_MODE NATIVE_TEST_RULES_FILE
 export PYTHONPATH := $(TEST_ROOT):$(TEST_ROOT)/connector_suite
 
 Makefile: ;
-.PHONY: FORCE framework-native-selftest framework-go-test
+.PHONY: FORCE framework-native-selftest
 .PHONY: python-env python-env-framework security-tools security-tools-auto
 # Every Framework-delegated target first ensures the managed environment and
 # the run-private security tools.
 FORCE: python-env security-tools-auto
-framework-native-selftest framework-go-test: python-env
+framework-native-selftest: python-env
 # Preserve the pinned Framework delegation spelling while keeping caller text
 # out of shell syntax. Private prevents this recipe form reaching prerequisites.
-framework-native-selftest framework-go-test: private override PYTHON := "$${PYTHON_EXEC}"
+framework-native-selftest: private override PYTHON := "$${PYTHON_EXEC}"
 
 # Explicit request: strict. Automatic step: a tool that cannot be installed is
 # reported, and only the checks that need it fail with their own message.
@@ -75,17 +75,14 @@ endif
 python-env-framework:
 	@PYTHON_ENV_ROOT="$(PYTHON_ENV_ROOT)" $(PYTHON_ENV_HELPER) --role framework --verbose
 
-build-envoy build-traefik build-lighttpd:
+build-lighttpd:
 	$(MAKE) -C "$(CONNECTOR_ROOT)/connectors/$(patsubst build-%,%,$@)" build-$(patsubst build-%,%,$@)-connector
 
 build-haproxy:
-	$(MAKE) -C "$(CONNECTOR_ROOT)/connectors/haproxy" build-spoa-runtime
+	$(MAKE) -C "$(CONNECTOR_ROOT)/connectors/haproxy" build-htx-overlay
 
 framework-native-selftest:
 	@$(PYTHON) -P "$(TEST_ROOT)/connector_native_tests/invoke.py"
-
-framework-go-test:
-	@$(PYTHON) -P "$(TEST_ROOT)/connector_native_tests/go_invoke.py"
 
 # Common Runtime concurrency benchmark and ThreadSanitizer run (common/tests).
 # Requires MODSECURITY_INCLUDE_DIR/MODSECURITY_LIB_DIR of the pinned build and an
@@ -94,10 +91,8 @@ framework-go-test:
 test-common-runtime-concurrency:
 	@sh "$(CONNECTOR_ROOT)/common/tests/run-runtime-concurrency.sh"
 
-# Common unit tests (common/tests): response companion capacity (B5) and the
-# authorization request parser (B10); connector decoder unit tests
-# (connectors/{traefik,haproxy}/tests, B10). Each runs in a plain and an
-# ASan/UBSan build. Same requirements as test-common-runtime-concurrency.
+# Common unit tests cover runtime capacity, phase release, and
+# authorization parsing in plain and ASan/UBSan builds.
 .PHONY: test-common-unit
 test-common-unit:
 	@sh "$(CONNECTOR_ROOT)/common/tests/run-unit-tests.sh"

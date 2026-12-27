@@ -19,9 +19,7 @@ Assess independently:
 1. Apache (`apache`)
 2. NGINX (`nginx`)
 3. HAProxy (`haproxy-htx`, `haproxy-spoe-spop`)
-4. Envoy (`envoy-ext-proc`, `envoy-ext-authz`)
-5. Traefik (`traefik-native-uds`, `traefik-forwardauth`)
-6. lighttpd (`lighttpd-stock`, `lighttpd-patched`)
+4. lighttpd (`lighttpd-stock`, `lighttpd-patched`)
 
 Load `connector-deep-assessment.md`, then each connector delta in turn. Reuse common check definitions but keep connector/profile evidence, coverage, candidate IDs, findings, and runtime claims separate.
 

@@ -5,7 +5,6 @@
 #include "msconnector/http_status.h"
 #include <string.h>
 
-static int redirect_status(int status) { return status >= 300 && status < 400; }
 static const char *kind_action(msconnector_decision_kind kind) {
     switch (kind) {
     case MSCONNECTOR_DECISION_KIND_ALLOW: return "allow";
@@ -91,7 +90,14 @@ void msconnector_decision_set_response_body_limit(msconnector_decision *decision
     decision->body_limit = 1;
 }
 void msconnector_decision_set_redirect(msconnector_decision *decision, int http_status, const char *url, const char *rule_id, const char *reason) {
-    int status = redirect_status(http_status) ? http_status : 302;
+    int status = msconnector_intervention_redirect_status(http_status);
+    if (!msconnector_intervention_has_redirect_url(url)) {
+        /* A redirect without a target is a caller error and must not pass.
+         * msconnector_decision_from_intervention() denies before it gets here. */
+        msconnector_decision_set_error(decision, MSCONNECTOR_DEFAULT_ERROR_STATUS, reason);
+        if (decision != 0) { decision->rule_id = rule_id; }
+        return;
+    }
     msconnector_decision_init(decision); if (decision == 0) { return; }
     decision->kind = MSCONNECTOR_DECISION_KIND_REDIRECT; decision->status = MSCONNECTOR_STATUS_BLOCKED;
     decision->http_status = status; decision->redirect_url = url; decision->rule_id = rule_id; decision->reason = reason;
@@ -111,7 +117,9 @@ void msconnector_decision_set_error(msconnector_decision *decision, int http_sta
     int status = http_status == 0 ? MSCONNECTOR_DEFAULT_ERROR_STATUS : http_status;
     msconnector_decision_init(decision); if (decision == 0) { return; }
     decision->kind = MSCONNECTOR_DECISION_KIND_ERROR; decision->status = MSCONNECTOR_STATUS_ERROR;
-    decision->http_status = status; decision->reason = reason; decision->disruptive = msconnector_http_status_is_error(status);
+    decision->http_status = status; decision->reason = reason;
+    /* Hosts read this field directly. An error never lets traffic pass. */
+    decision->disruptive = 1;
 }
 void msconnector_decision_set_unsupported(msconnector_decision *decision, const char *reason) {
     msconnector_decision_init(decision); if (decision == 0) { return; }
@@ -121,7 +129,7 @@ void msconnector_decision_set_unsupported(msconnector_decision *decision, const 
 int msconnector_decision_from_intervention(msconnector_decision *out, const msconnector_intervention *intervention, enum msconnector_phase phase, const char *rule_id, const char *reason) {
     if (out == 0) { return 0; }
     if (!msconnector_intervention_is_disruptive(intervention)) { msconnector_decision_set_allow(out); out->phase = phase; out->rule_id = rule_id; out->reason = reason; return 1; }
-    if (intervention->redirect_url != 0) { msconnector_decision_set_redirect(out, intervention->status, intervention->redirect_url, rule_id, reason); }
+    if (msconnector_intervention_has_redirect_url(intervention->redirect_url)) { msconnector_decision_set_redirect(out, intervention->status, intervention->redirect_url, rule_id, reason); }
     else { msconnector_decision_set_deny(out, intervention->status, rule_id, reason); }
     out->phase = phase; out->log_message = intervention->log_message; return 1;
 }

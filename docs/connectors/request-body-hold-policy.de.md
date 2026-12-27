@@ -31,13 +31,14 @@ Acceptance-Evidenz, die eine Route dorthin befördert.
 
 | Route | Hold-Mechanismus | Aktueller Default | Lücke zu dieser Richtlinie |
 | --- | --- | --- | --- |
-| NGINX nativ | Access-Phase liest den vollständigen Body vor dem Upstream-Dispatch | Hält bereits | Keine für HTTP/1.1; HTTP/2-Streaming ist nicht implementiert und bleibt außerhalb des Claims |
-| lighttpd Stock-Sidecar | Sidecar spoolt den Body privat, Replay nach P2-Allow | Hält bereits | Dokumentierte RST-Zustell-Lücke bleibt offen |
-| lighttpd gepatcht | Host hält die Request-Queue bis natives P2 abgeschlossen ist | Hält bereits | Keine über die bestehenden Evidence-Grenzen hinaus |
-| HAProxy HTX | <code>option http-buffer-request</code> plus <code>request-body-mode buffered</code> | Von den Blocking-Beispielbündeln (`safe`, `strict`, `all`) gewählt; Streaming bleibt für `off`/DetectionOnly und die SPOP-Route | Backend-Receipt- und Chunked-Body-Acceptance-Evidenz folgt |
-| Envoy ext_proc | Rendern mit <code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code> | Eingebaute Vorlage und Blocking-Bündel defaulten auf gepuffert; Streaming bleibt für `off`/DetectionOnly | Gepufferter Host-Lauf mit Receipt-Probe; Chunked-Body-Fall folgt |
-| Traefik nativ UDS | Request-Hold mit privatem Spool (<code>requestHoldDirectory</code>) | Von den Blocking-Beispielbündeln gewählt; Streaming bleibt für `off`/DetectionOnly | Backend-Receipt- und Chunked-Body-Acceptance-Evidenz folgt; Host-Validierung des Hold steht aus |
-| Apache nativ | Pre-Forward-Verdict-Gate | Nur Design, nicht ausgeführt | Gate-Implementierung und Host-Acceptance erforderlich; bis dahin erfüllt Apache diese Richtlinie nicht |
+| NGINX nativ | Access-Phase liest den vollständigen Body vor dem Upstream-Dispatch | Hält bereits, auch bei HTTP/2 und HTTP/3 | Keine |
+| lighttpd gepatcht | Host hält die Request-Queue, bis natives P2 abgeschlossen ist | Hält bereits | Keine |
+| HAProxy HTX | <code>option http-buffer-request</code> plus <code>request-body-mode buffered</code> | Von den sperrenden Beispielkonfigurationen (`safe`, `strict`, `all`) gewählt; ohne diese Einstellungen wird der Body durchgereicht | Keine mit diesen Einstellungen. Ein Body, der nicht in `tune.bufsize` passt, bekommt `413` |
+| Apache nativ | Das Modul liest den vollständigen Body, bevor ein Handler läuft, siehe die [Apache-README](../../connectors/apache/README.de.md#request-body-zurückhalten) | Hält bereits, auch bei HTTP/2 | Keine |
+
+Die lokalen Tests vom 25.12.2026 haben das Backend direkt beobachtet: Auf allen
+vier Servern, HAProxy in der Einstellung oben, erreichte eine gesperrte Anfrage
+das Backend nicht, weder mit `Content-Length` noch in Chunks.
 
 ## Acceptance-Evidenz je Route
 
@@ -60,7 +61,7 @@ alles Folgende zeigt. Komponenten- oder Source-Evidenz ersetzt das nicht.
 
 - Jeder Connector stellt in einer eigenen Änderung seinen Blocking-Default um
   und ergänzt seine Acceptance-Evidenz; beteiligte gepinnte Framework-Fälle
-  sind Framework-first. NGINX und lighttpd brauchen nur die Receipt-Probe-Evidenz.
+  sind Framework-first. Alle vier Connectoren haben das getan.
 - Nachdem eine Route die Richtlinie erfüllt, verweisen ihr Leitfaden, ihr
   Capability-Manifest und die
   [Body-Inspection-Review-Matrix](../body-inspection-review-matrix.de.md)

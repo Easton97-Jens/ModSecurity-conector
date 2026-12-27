@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/headers.h"
+#include "msconnector/log_sanitize.h"
 #include <ctype.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -115,16 +116,5 @@ int msconnector_headers_parse_content_length(const msconnector_header *headers, 
     return 1;
 }
 size_t msconnector_header_sanitize_value_for_log(const char *src, size_t src_size, char *dst, size_t dst_size, int *truncated) {
-    size_t written = 0;
-    if (truncated != 0) { *truncated = 0; }
-    if (dst != 0 && dst_size > 0) { dst[0] = '\0'; }
-    if (src == 0) { return 0; }
-    for (size_t index = 0; index < src_size; ++index) {
-        char out = (unsigned char)src[index] < 32U || src[index] == 127 ? ' ' : src[index];
-        if (dst != 0 && dst_size > 0 && written + 1U < dst_size) { dst[written] = out; }
-        else if (truncated != 0) { *truncated = 1; }
-        ++written;
-    }
-    if (dst != 0 && dst_size > 0) { dst[written < dst_size ? written : dst_size - 1U] = '\0'; }
-    return written;
+    return msconnector_log_copy_text(src, src_size, dst, dst_size, truncated);
 }

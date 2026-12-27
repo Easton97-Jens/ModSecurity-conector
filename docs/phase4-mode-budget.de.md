@@ -23,28 +23,16 @@ libModSecurity-Semantik.
 
 ## Entfernte Konfiguration
 
-`request_body_limit`, `body_limit_action`, `modsecurity_request_body_limit`,
-`modsecurity_body_limit_action`, HAProxy `request-body-limit`, Envoy
-`max_request_body_bytes` und Traefik `maxRequestBodyBytes` entfernen.
-Die zuvor entfernten Response-Optionen bleiben entfernt: `response_body_limit`,
-`modsecurity_response_body_limit`, `modsecurity_phase4_body_limit`, HAProxy
-`response-body-limit` und Envoy `max_response_body_bytes`. Entfernte Optionen
-lassen die Konfiguration fehlschlagen, statt still ignoriert zu werden.
-Es gibt keine kumulative Connector-Größenoption als Ersatz. Betreiber verwenden
-ihre normale Engine-Regelkonfiguration; kein zusätzliches Connector-Limit ist
-erforderlich.
+Die entfernten Bodygrößenoptionen von Common Runtime, nativen Direktiven und
+HAProxy-Filter bleiben ungültig. Betreiber konfigurieren Inspektionsgrenzen und
+Aktionen in libModSecurity; ein kumulatives Connector-Ersatzlimit ist nicht nötig.
 
 ## Arbeitsspeicher und Transport
 
 Ein inkrementeller Arbeitspuffer wird bis EOS wiederverwendet; seine Kapazität
 bestimmt nicht die erlaubte Gesamtbodygröße. NGINX-Dateieingabe behält
-Descriptor-, Regular-file-, Bereichs- und geprüfte Lesevalidierung. MRC1 verwendet
-einzelne 32-KiB-Body-Chunks und 64-KiB-Frames; Traefik-UDS und Envoy-gRPC behalten
-Nachrichtenkontrollen. Header-/Eventmetadaten, Korrelationsregister und
-Inaktivitäts-/Lebensdauertimeouts bleiben begrenzt. Private Dateipufferung erlaubt
-dem Stock-lighttpd-Sidecar inkrementelle Inspektion und hält das Upstream-Replay
-bis zum nativen P2-Allow zurück. Datenträgerfehler bleiben technische Fehler und
-wählen kein Inspektionspräfix und keine Limitaktion.
+Descriptor-, Regular-file-, Bereichs- und geprüfte Lesevalidierung. Einzelne Body-Chunks, Metadaten und Arbeitspuffer bleiben begrenzt.
+Diese Ressourcenregeln wählen weder ein Engine-Inspektionspräfix noch eine Aktion.
 
 Bei Requests bedeutet `bytes_inspected=0` unbekannt/unbelegt; gespeicherte Bytes
 belegen keine Inspektion. Bei Responses zählt es der Engine angebotene Bytes,
@@ -58,39 +46,18 @@ nativem ProcessPartial nicht als Allokations- oder Dateifehler gemeldet werden.
 Natives Request-Reject kann während Append HTTP 403 liefern; ein anderer nativer
 Pfad kann 413 liefern. Der Connector erhält das tatsächliche Ergebnis bis EOS.
 
-## Aktive Gesamtbody-Einschränkungen
+## Native Hostgrenzen
 
-Für Autorisierungsprofile mit begrenzten Hostpuffern wird keine vollständige
-Entfernung behauptet. Diese Grenzen bleiben von nativer Engine-Policy getrennt
-und werden nicht als Arbeitspufferkapazität umbenannt:
-
-| Aktiver Pfad | Tatsächlicher Wirkungsbereich | Einschränkung |
-| --- | --- | --- |
-| Envoy-ext_authz-Request-Autorisierung | Host-`max_request_bytes` ausgewählter Templates (4096 oder 33 Byte) | Ein begrenztes vollständiges Request-Sample erreicht die Autorisierung; ein Response-Observer macht die Request-Eingabe nicht inkrementell. |
-| Traefik-forwardAuth-Request-Autorisierung | Host-`maxBodySize` ausgewählter Templates (4096 oder 33 Byte) | Der Host puffert den weitergeleiteten Request-Body; der Observer beseitigt diese Request-Grenze nicht. |
-| Composite-Traefik-Autorisierungsantwort | Host-`maxResponseBodySize=32768` | Begrenzt die Autorisierungsantwort, nicht den Response-Body der Upstream-Anwendung. |
-| HAProxy-SPOE-/SPOP-Request-Sample | Eine begrenzte Protokollnachricht mit `req.body` | Ein unvollständiges Sample belegt keine vollständige P2-Inspektion; natives HTX ist ein separates Profil. |
-
-Die nativen Streamingprofile übernehmen diese Autorisierungsgrenzen nicht.
-Envoy-ext_authz-Templates verwenden `allow_partial_message: false`; ausdrücklich
-partielle oder mehrdeutige `x-envoy-auth-partial-body`-Metadaten werden vor dem
-Öffnen der nativen Transaktion abgelehnt. Das prüft Transportvollständigkeit,
-keine Connector-Inspektionsgröße oder -Aktion. Die Host-Sample-Grenze bleibt eine
-offene Einschränkung.
-Im Composite-Profil bleibt eine Buffer-Ablehnung vor der Autorisierung nur mit
-interner Host-Provenienz 413; sie erzeugt keine native Entscheidung und kein EOS.
-Ein Wechsel von Autorisierung zu nativem Streaming würde den Hostvertrag ändern
-und benötigt eigene Nachweise. Unabhängige Host-Requestgrößenkontrollen wie
-lighttpd `server.max-request-size` bleiben Hostkonfiguration.
+Unabhängige Hostgrenzen für Requestgrößen wie lighttpd
+server.max-request-size bleiben Hostkonfiguration. Sie sind von den
+Inspektionsgrenzen der libModSecurity getrennt und benötigen profilspezifische
+Validierung.
 
 ## Nachweise
 
 Inspection-Fixtures wählen native Limits/Aktionen einschließlich des
 Request-No-files-Limits ausdrücklich; Helper liefern keine impliziten Defaults.
-HAProxy-Samples nutzen `req.body_size` und `http_version=req.ver`; unvollständige
-oder widersprüchliche Samples scheitern vor Enginezulassung. Unbekanntes/chunked
-Framing und ungerahmtes HTTP/2 bleiben auf dieser Sampleroute nicht unterstützt;
-natives HTX bietet Streaming. Apache erhält natives Response-Reject bei Append.
+Apache erhält natives Response-Reject bei Append.
 Der unterstützte API-Vertrag verlangt für dessen Klassifizierung ein akzeptiertes P4-Append vor EOS, `disruptive=1`,
 Status 403, eine rohe NULL-Redirect-URL und keine Regel-ID; Logprosa ist kein
 Signal. `ProcessPartial`, eine Regelintervention bei EOS und ein Enginefehler
@@ -103,6 +70,6 @@ qualifiziert sich für die Ausnahme optionaler Ereignisse im
 
 Builds und Komponentencontracts belegen keine vollständige gehostete
 HTTP/1–HTTP/3-, Buffer-Ownership- oder Late-Abort-Abnahme. Die
-[Matrix der zehn Profile](body-inspection-review-matrix.de.md) beschreibt die
+[Matrix der nativen Profile](body-inspection-review-matrix.de.md) beschreibt die
 Routengrenzen; aktuelle Ergebnisse stehen im
 [aktuellen Abschluss von PR #382](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md).

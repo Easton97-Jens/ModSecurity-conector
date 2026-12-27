@@ -21,7 +21,8 @@ msconnector_header_is_valid(const msconnector_header *header)
         }
     }
 
-    return header->value != 0 || header->value_size == 0U;
+    return (header->value != 0 || header->value_size == 0U) &&
+        msconnector_headers_are_nul_free(header, 1U);
 }
 
 #endif

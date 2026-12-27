@@ -14,6 +14,7 @@ typedef struct msconnector_rule_loader_backend {
     void *userdata;
     int (*add_inline)(void *userdata, void *rules_set, const char *rules, msconnector_error *error);
     int (*add_file)(void *userdata, void *rules_set, const char *path, msconnector_error *error);
+    /* Never called: remote rules are disabled by security policy. */
     int (*add_remote)(void *userdata, void *rules_set, const char *key, const char *url, msconnector_error *error);
 } msconnector_rule_loader_backend;
 
