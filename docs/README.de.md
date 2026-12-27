@@ -18,7 +18,7 @@ lesen, insbesondere bei Konfigurationen mit Connector-Optionen für Body-Größe
 | Body-Limits und Phase-4-Modus wählen | [Zuständigkeit für Body-Limits](phase4-mode-budget.de.md) und [Inspection-Grenzen je Profil](body-inspection-review-matrix.de.md) |
 | Datenfluss verstehen | [Architektur](architecture.de.md) und [Repository-Konzept](repository-concept.de.md) |
 | Connector betreiben | [Betrieb und Sicherheit](operations-and-security.de.md) und [Schwachstellen melden](../SECURITY.de.md) |
-| An CI oder Analyse arbeiten | [CI-Einstiegspunkte](../ci/README.de.md), [Sicherheitswerkzeuge](security/ci-security-tooling.de.md), [SonarQube-Analyse](sonarqube-analysis.de.md) und [NGINX-Root-Broker](security/trusted-nginx-root-broker.de.md) |
+| An CI oder Analyse arbeiten | [CI-Einstiegspunkte](../ci/README.de.md), [Sicherheitswerkzeuge](security/ci-security-tooling.de.md) und [NGINX-Root-Broker](security/trusted-nginx-root-broker.de.md) |
 | Änderung oder externe Quelle nachvollziehen | [Nachvollziehbarkeit](change-traceability.de.md) und [Herkunfts- und Lizenzreferenzen](../licenses/README.de.md) |
 | Begriff nachschlagen | [Glossar](reference/glossary.de.md) |
 

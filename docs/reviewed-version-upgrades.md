@@ -27,4 +27,4 @@ The ModSecurity cache identity includes its actual source commit, submodule stat
 
 ## Evidence and local Python
 
-Report each exact commit, command, exit status and skipped capability honestly. Privileged namespace tests must use a resolved interpreter in the existing jail runtime allowlist, not an external virtualenv alias. Resolving that alias does not permit mounting its writable parent or weakening the jail. Passing source or filesystem tests is not a native WAF or future-release compatibility claim. GitHub CI and Sonar must be checked on the final PR head before the PR is declared ready.
+Report each exact commit, command, exit status and skipped capability honestly. Privileged namespace tests must use a resolved interpreter in the existing jail runtime allowlist, not an external virtualenv alias. Resolving that alias does not permit mounting its writable parent or weakening the jail. Passing source or filesystem tests is not a native WAF or future-release compatibility claim. GitHub CI must be checked on the final PR head before the PR is declared ready.

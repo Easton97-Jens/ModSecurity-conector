@@ -16,7 +16,6 @@ Assess GitHub workflows, permissions, untrusted-input boundaries, action/image/t
 - `../tooling-and-language.md`
 - `../python-policy.md`
 - `../testing-and-evidence.md`
-- `../sonarqube-policy.md` when applicable
 
 ## Rules
 

@@ -48,11 +48,8 @@ tmp/
 .DS_Store
 Thumbs.db
 CLAUDE.md
-RTK.md
 .claude
-.rtk
 .aws
-.sonarlint
 .cto-toolkit
 
 # Generated test-matrix and runtime reports are never committed: the

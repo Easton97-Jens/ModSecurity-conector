@@ -1,11 +1,2 @@
 version: 2
-updates:
-  - package-ecosystem: "pip"
-    # The only pip manifest is ci/requirements/sonar-coverage.txt; Dependabot
-    # scans the requirements/ child directory of the configured directory.
-    directory: "/ci"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
-    open-pull-requests-limit: 5
+updates: []

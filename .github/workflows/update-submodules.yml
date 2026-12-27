@@ -685,8 +685,6 @@ jobs:
                 -e .github/workflows/run-protected-nginx-exact-head.yml \
                 -e .github/workflows/run-protected-nginx-root-broker.yml \
                 -e .github/workflows/run-trusted-lighttpd-namespace-dispatch.yml \
-                -e .github/workflows/sonar-native-security.yml \
-                -e .github/workflows/sonarqube.yml \
                 -e .github/workflows/test-apache.yml \
                 -e .github/workflows/test-common.yml \
                 -e .github/workflows/test-connectors-with-crs-no-mrts.yml \
@@ -773,8 +771,6 @@ jobs:
                 $6 == ".github/workflows/run-protected-nginx-exact-head.yml" ||
                 $6 == ".github/workflows/run-protected-nginx-root-broker.yml" ||
                 $6 == ".github/workflows/run-trusted-lighttpd-namespace-dispatch.yml" ||
-                $6 == ".github/workflows/sonar-native-security.yml" ||
-                $6 == ".github/workflows/sonarqube.yml" ||
                 $6 == ".github/workflows/test-apache.yml" ||
                 $6 == ".github/workflows/test-common.yml" ||
                 $6 == ".github/workflows/test-connectors-with-crs-no-mrts.yml" ||
@@ -1205,8 +1201,6 @@ jobs:
             .github/workflows/run-protected-nginx-exact-head.yml \
             .github/workflows/run-protected-nginx-root-broker.yml \
             .github/workflows/run-trusted-lighttpd-namespace-dispatch.yml \
-            .github/workflows/sonar-native-security.yml \
-            .github/workflows/sonarqube.yml \
             .github/workflows/test-apache.yml \
             .github/workflows/test-common.yml \
             .github/workflows/test-connectors-with-crs-no-mrts.yml \

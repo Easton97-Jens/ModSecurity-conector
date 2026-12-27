@@ -64,10 +64,10 @@ Ergebnisse stehen in
 ## Start-, Build- und Testbefehle aus dem Repository
 
 Aktuelle `AGENTS.md`, die verlinkten Richtlinien, das Root-`Makefile` und das
-gepinnte Framework verwenden. Relevante Prüfungen: `rtk make quick-check`,
-`common/tests/run-unit-tests.sh`, `rtk make check-bilingual-docs`,
-`rtk make check-doc-links`, `ci/tools/new-change-record.py check` mit dem
-Framework im `PYTHONPATH` und `rtk bypass git diff --check`.
+gepinnte Framework verwenden. Relevante Prüfungen: `make quick-check`,
+`common/tests/run-unit-tests.sh`, `make check-bilingual-docs`,
+`make check-doc-links`, `ci/tools/new-change-record.py check` mit dem
+Framework im `PYTHONPATH` und `git diff --check`.
 
 ## Nächste Schritte
 
