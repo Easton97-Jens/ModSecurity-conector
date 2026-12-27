@@ -1732,3 +1732,29 @@ das Überspringen der Signaturprüfung, eine geänderte Scanner-Downloadquelle u
 unbekannte Eingaben ab. Diese tatsächlichen Negativfälle schlugen zunächst fehl
 und bestanden nach der Korrektur. Scanner-URL, Secret-Geltungsbereich,
 Quality Gate und Rust-Quellumfang werden nicht gelockert.
+
+### Explizite Rust-Infrastrukturauswahl, lokaler Candidate 2026-12-27
+
+Der dünne Parent-Make-Dispatcher übergibt jetzt beide festen Werte
+`CONNECTOR_TEST_PRODUCT_CONTRACT=rust-product-v1` und
+`CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT=rust-product-v1`. Die beiden
+bestehenden Sicherheitsworkflow-Aufrufe und die Validierung des Python-Updates
+benennen ebenfalls ausdrücklich `--product-contract rust-product-v1` und
+`--expected-product-contract rust-product-v1`. Der vorhandene gepinnte Checkout,
+Provisionierung, Interpreter- und Sicherheitsprüfungen bleiben im normalen Pfad.
+
+Die Framework-Seite lässt neben den unveränderten Common- und Workflowfällen
+die drei bestehenden Installer-Supply-Kontrollen und vier bestehenden
+Runtime-Pfadkontrollen zu. Ziel sind 13 Kernfälle plus separater Overflow und 11
+nichtleere Infrastrukturergebnisse. Tatsächliche Ausführung, unveränderliche
+Kombinationsidentität und normale Report-Governance durch alle vier
+Runtime-Policy-Fallkörper bleiben separate ausstehende Belege; reine
+Argumentaufzeichnung belegt sie nicht. Der generische Framework-Adapter behält
+seinen ausdrücklichen Legacy-Standard, die feste Rust-Common-Probe ihre
+geschlossene erfasste Entwicklungsidentität.
+
+Die zwei fehlenden Go-Updater-Referenzen werden keine Rust-PASS-/Skip-Fälle.
+Gespeicherter Parent-Framework-Gitlink und Revisionspins bleiben unverändert;
+reguläre gehostete CI benötigt weiterhin die separat autorisierte
+Submodul-Auslieferung, bevor sie die neue API im gespeicherten Paar verwenden
+kann. Die vollständige Profilabnahme bleibt 0/10.

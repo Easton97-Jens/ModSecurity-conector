@@ -83,6 +83,8 @@ test-rust:
 # Framework checks) share one implementation in the pinned Framework.
 %: FORCE
 	@test -f "$(TEST_ROOT)/connector_suite/connector.mk" || { echo "BLOCKED: pinned Framework connector suite is missing" >&2; exit 77; }
-	@$(MAKE) --no-print-directory -f "$(TEST_ROOT)/connector_suite/connector.mk" -C "$(CONNECTOR_ROOT)" "$@"
+	@$(MAKE) --no-print-directory -f "$(TEST_ROOT)/connector_suite/connector.mk" -C "$(CONNECTOR_ROOT)" "$@" \
+		CONNECTOR_TEST_PRODUCT_CONTRACT=rust-product-v1 \
+		CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT=rust-product-v1
 
 export PYTHONSAFEPATH := 1

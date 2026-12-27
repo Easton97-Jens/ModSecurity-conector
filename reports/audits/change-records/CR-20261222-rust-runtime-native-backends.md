@@ -1618,3 +1618,27 @@ action's safe signed default. This follow-up explicitly sets the real
 signature skipping, a scanner-download override and unknown inputs. The actual
 negative cases first failed, then passed after the correction. No scanner URL,
 secret scope, Quality Gate or Rust source scope is relaxed.
+
+### Explicit Rust infrastructure selection, local candidate 2026-12-27
+
+The Parent thin Make dispatcher now passes both literal
+`CONNECTOR_TEST_PRODUCT_CONTRACT=rust-product-v1` and
+`CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT=rust-product-v1`. The two existing
+security-workflow calls and the Python-update validation call also name both
+`--product-contract rust-product-v1` and
+`--expected-product-contract rust-product-v1`. Existing pinned checkout,
+provisioning, interpreter and security checks remain in their normal path.
+
+The Framework side admits the unchanged Common and workflow cases plus the three
+existing installer supply controls and four existing runtime-path controls. The
+target is 13 core cases plus the separate overflow, with 11 nonempty
+infrastructure results. Actual execution, immutable combination identity and
+normal report-governance through all four runtime-policy bodies are separate
+pending evidence; argument recording alone does not qualify them. The generic
+Framework adapter retains its explicit Legacy default, while the fixed Rust
+Common probe retains its closed captured development identity.
+
+No two absent Go updater references become Rust PASS/skip cases. The Parent
+recorded Framework gitlink and revision pins remain unchanged; ordinary hosted
+CI still requires the separately authorized submodule delivery before it can
+consume the new recorded-pair API. Full profile acceptance remains 0/10.

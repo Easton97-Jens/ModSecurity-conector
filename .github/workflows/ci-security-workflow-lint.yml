@@ -69,7 +69,7 @@ jobs:
           set -eu
           python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/lint_workflows.py
       - name: Validate CI-security workflow contracts
-        run:  python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --group supply-chain
+        run:  python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --product-contract rust-product-v1 --expected-product-contract rust-product-v1 --group supply-chain
 
   zizmor:
     permissions:
@@ -122,4 +122,4 @@ jobs:
         run: |
           "$RUNNER_TEMP/security-tools/zizmor" --offline .github/workflows
       - name: Execute all four inventoried scanner fixture controls
-        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --group workflow-fixtures
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --product-contract rust-product-v1 --expected-product-contract rust-product-v1 --group workflow-fixtures
