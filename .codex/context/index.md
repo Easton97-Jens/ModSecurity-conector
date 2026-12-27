@@ -13,7 +13,7 @@ Load only the policies needed for the current task. `AGENTS.md` is the concise e
 | Feature, bugfix, refactor, behavior change | `change-workflow.md` |
 | Tests, compact default-suite cap, command selection, evidence meaning | `testing-and-evidence.md` |
 | I12 work stop, evidence-only closeout and PR #382 / #410 handoff | `testing-and-evidence.md` |
-| Shell/project command execution and RTK | `command-execution-policy.md` |
+| Shell/project command execution | `command-execution-policy.md` |
 | Storage, CPU, memory, worktrees, caches | `resources-and-storage.md` |
 | Security-sensitive work | `security-policy.md` |
 | Native host-test execution context, identity/UDS preflight, NGINX/Envoy runtime blockers | `security-runtime-preflight.md` |

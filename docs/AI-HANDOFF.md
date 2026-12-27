@@ -60,10 +60,10 @@ What the client sees is described in
 ## Repository-derived start, build and test commands
 
 Use current `AGENTS.md`, routed policies, the root `Makefile` and the pinned
-Framework. Relevant checks: `rtk make quick-check`,
-`common/tests/run-unit-tests.sh`, `rtk make check-bilingual-docs`,
-`rtk make check-doc-links`, `ci/tools/new-change-record.py check` with the
-Framework in `PYTHONPATH`, and `rtk bypass git diff --check`.
+Framework. Relevant checks: `make quick-check`,
+`common/tests/run-unit-tests.sh`, `make check-bilingual-docs`,
+`make check-doc-links`, `ci/tools/new-change-record.py check` with the
+Framework in `PYTHONPATH`, and `git diff --check`.
 
 ## Next steps
 
