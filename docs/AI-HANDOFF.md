@@ -62,11 +62,11 @@ gitlink, workflow or Common change.
 
 | Scope | Result and boundary |
 | --- | --- |
-| `SECURITY_TOOLS_AUTO=0 rtk make check-nginx-c-standards` | passed (C17, C23, c2y with `-Wall -Wextra -Werror`) |
+| `SECURITY_TOOLS_AUTO=0 make check-nginx-c-standards` | passed (C17, C23, c2y with `-Wall -Wextra -Werror`) |
 | NGINX 1.31.8 builds via `prepare-nginx-build.sh` | h1 and h1-h2, fix and `origin/master` baseline; pinned libModSecurity v3.0.17 and PCRE2 from the Codex cache |
 | run-private H1 checks (39) | fix 35/39, baseline 20/39; the four deviations are the Common 407 and `Host` policies |
 | run-private H2/TLS checks (8) | fix 8/8, baseline 4/8 |
-| `rtk make check-nginx-common-adoption` | failed with the old pin `b4d6191` (pre-#423 collection contract); passes with Framework `3ee3ac86`, now pinned on `master` by #465 |
+| `make check-nginx-common-adoption` | failed with the old pin `b4d6191` (pre-#423 collection contract); passes with Framework `3ee3ac86`, now pinned on `master` by #465 |
 
 HTTP/3, sanitizers, Valgrind, specialist smokes and Framework cases were not
 run. Raw results:
@@ -77,9 +77,9 @@ Documentation and Change Record check results are in the Change Record.
 ## Repository-derived start, build and test commands
 
 Use current `AGENTS.md`, routed policies, the root `Makefile` and the pinned
-Framework. Relevant checks for this change: `rtk make check-nginx-c-standards`,
-`rtk make check-bilingual-docs`, `rtk make check-doc-links`,
-`ci/tools/new-change-record.py check` and `rtk bypass git diff --check`.
+Framework. Relevant checks for this change: `make check-nginx-c-standards`,
+`make check-bilingual-docs`, `make check-doc-links`,
+`ci/tools/new-change-record.py check` and `git diff --check`.
 Local NGINX builds use `modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh`
 with a run-scoped `BUILD_ROOT` and `MSCONNECTOR_COMMON_SRC` set to `common/src`.
 

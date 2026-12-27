@@ -43,10 +43,6 @@ pinned_actions:
     version: v2.6.0
     commit_sha: 23f22cd43608bae7a1f1fa2603d7314dee9538a5
     upstream: https://github.com/ossf/scorecard-action
-  SonarSource/sonarqube-scan-action:
-    version: v8.4.1
-    commit_sha: e805d875275f728fac1885b413934be6d7c63f65
-    upstream: https://github.com/SonarSource/sonarqube-scan-action
 
 tools:
   actionlint:

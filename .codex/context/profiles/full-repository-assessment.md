@@ -22,7 +22,7 @@ Assess:
 - CI/workflow security and current read-only remote state where available;
 - dependencies and supply chain;
 - Python/Go/C/C++/Shell/toolchain quality boundaries;
-- SonarQube and configured OpenAI security-analysis services when explicitly required and currently accessible;
+- Configured OpenAI security-analysis services when explicitly required and currently accessible;
 - findings, code quality, technical debt, operational/readiness evidence;
 - resource and cleanup integrity.
 
@@ -58,7 +58,7 @@ Maintain a coverage ledger of all discovered applicable mandatory target tests/c
 
 ## External analysis
 
-When required, use `analysis-services-policy.md`. OpenAI/TAC and SonarQube results are independent candidate/evidence sources and never substitute for local builds/runtime checks.
+When required, use `analysis-services-policy.md`. OpenAI/TAC results are independent candidate/evidence sources and never substitute for local builds/runtime checks.
 
 ## Scoring
 

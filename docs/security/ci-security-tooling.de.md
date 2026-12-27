@@ -79,11 +79,7 @@ einen passenden Parent-Draft-Pull-Request. Alle Checkout-Schritte verwenden
 `submodules: false`; Framework-/MRTS-Quellen und Gitlinks liegen außerhalb des
 Scopes dieses Workflows.
 
-Die zentrale Sonar-Action bleibt wegen des eingefrorenen privaten Diagnosevertrags
-auf dem exakt geprüften Tag und Commit. Der Resolver nimmt sie nicht in einen
-automatischen Kandidaten auf; eine abweichende Lock-Identität oder ein expliziter
-Sonar-Änderungskandidat wird abgewiesen. Andere Updates bleiben zulässig. Eine
-Sonar-Aktualisierung erfordert eine getrennte geprüfte Vertragsänderung.
+
 
 Die eingecheckte `ci/tooling/security-tools.lock.yml` bleibt die einzige
 Lockdatei und Source of Truth. Ihre On-Disk-`pinned_actions`-Einträge verwenden
@@ -94,7 +90,6 @@ bestehende Connector-Consumer kein paralleles Lock-Schema benötigen.
 | Action | Version | Unveränderlicher Commit |
 | --- | --- | --- |
 | `actions/checkout` | `v7.0.1` | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
-| `SonarSource/sonarqube-scan-action` | `v8.4.1` | `e805d875275f728fac1885b413934be6d7c63f65` |
 | `actions/create-github-app-token` | `v3.4.0` | `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc` |
 | `actions/download-artifact` | `v8.0.2` | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
 | `actions/github-script` | `v9.0.0` | `3a2844b7e9c422d3c10d287c895573f7108da1b3` |

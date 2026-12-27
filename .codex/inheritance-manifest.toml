@@ -25,7 +25,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-COMMAND-EXECUTION"
 source = ".codex/context/command-execution-policy.md"
-sha256 = "1b30804d4dc461b9074f6358682b6a4b1fe8588cd35059baea2d037ded7d2cdc"
+sha256 = "22e935bb873542b501366e67c4c69028ec811bdb05aa5ed937c37a82c25c3628"
 inheritable = true
 
 [[policies]]
@@ -43,13 +43,13 @@ inheritable = true
 [[policies]]
 id = "PARENT-DELIVERY-AND-CI"
 source = ".codex/context/delivery-and-ci.md"
-sha256 = "423c10f4e99367f948d91aa559edfc52ee35fe35b84b3a8df22728f21b6448e4"
+sha256 = "afa7052be89e353616ee749e12949cc4406069ec3ab9a2f44fd53c5df796d53b"
 inheritable = true
 
 [[policies]]
 id = "PARENT-DOCUMENTATION-AND-TRACEABILITY"
 source = ".codex/context/documentation-and-traceability.md"
-sha256 = "7c6f3d419e4c6278592d1f24794201ed592819b12062270a2e86c7a880f89099"
+sha256 = "186f7ab29d1557b54a05d815e4c855590dcca21558390a5e732c9e9428b19dd9"
 inheritable = true
 
 [[policies]]
@@ -61,7 +61,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-FINDINGS"
 source = ".codex/context/findings-policy.md"
-sha256 = "14fd7c7fb774c81088c88069a435dfd0452b669e62205fb159e2d442261f494b"
+sha256 = "ebb11b754d9cf58dde74ce0684d5c3e7ec01b36d42d48f2069f308e273a37b88"
 inheritable = true
 
 [[policies]]
@@ -79,19 +79,19 @@ inheritable = true
 [[policies]]
 id = "PARENT-INDEX"
 source = ".codex/context/index.md"
-sha256 = "4dbe973ce8204b2b42312fe1cf7b096fabebd7dbfe3cc1115f609db0deb5cf81"
+sha256 = "2293b41175a6f9050e691c44d1a6f3f421d544942398cdfc2fc942411fa8efac"
 inheritable = true
 
 [[policies]]
 id = "PARENT-MASTER-INTEGRATION"
 source = ".codex/context/master-integration.md"
-sha256 = "73a55eee25948fc24f0cc67f3507961d5a0967df02b45998e1fa6d83bf49e288"
+sha256 = "f2b08d7ec7a77195f239a64ff8cf98168e0295292c70f94fdaae70ff4696c35a"
 inheritable = true
 
 [[policies]]
 id = "PARENT-PHASE4-TARGET-SEMANTICS"
 source = ".codex/context/phase4-target-semantics.md"
-sha256 = "98c1428686983164ffec5f5199ada02608a7ff9b8a7924f37f54536f72734150"
+sha256 = "15e217333ac352abda6e4bff3fec1351f008d9be339b575cc4f97b55b709ebb1"
 inheritable = true
 
 [[policies]]
@@ -103,7 +103,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-PR-REMEDIATION"
 source = ".codex/context/pr-remediation.md"
-sha256 = "6581ff6431cdbf03f97d33bf09fcdb6b837bcdff382fdc011b6095cd7da37a20"
+sha256 = "60b01e2059d4c7788cb34e1262bc9dda38ecf30b6ca5ac15fa610151d6b48c52"
 inheritable = true
 
 [[policies]]
@@ -133,13 +133,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-SECURITY-RUNTIME-PREFLIGHT"
 source = ".codex/context/security-runtime-preflight.md"
-sha256 = "df3033305132cc961258f05a9620874c2655f791676ccb7bec681b53438e785a"
-inheritable = true
-
-[[policies]]
-id = "PARENT-SONARQUBE-POLICY"
-source = ".codex/context/sonarqube-policy.md"
-sha256 = "b824210d82090a3eeeb1c86bf7f7d064fa9a87d5f649f96e0bbad94974c531c3"
+sha256 = "fee26e199674942fa7e70a1ff7d8f113a5f80456f1d1aee110bac357a5f0ed24"
 inheritable = true
 
 [[policies]]
@@ -163,7 +157,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-TOOLING-AND-LANGUAGE"
 source = ".codex/context/tooling-and-language.md"
-sha256 = "a10d12af28a6c60f9a5933ca7228ccb96a53c5946942d3bbd3ae99b8fbee40d7"
+sha256 = "6a14e8380f7f10d23981c2f8154b7c47d64f3c170d368c55c3d6ba0f9658a138"
 inheritable = true
 
 [aliases]
@@ -198,8 +192,6 @@ inheritable = true
 "PARENT-QUESTION-AND-CLARIFICATION-POLICY" = "PARENT-TASK-WORKFLOW"
 "PARENT-SECURITY" = "PARENT-SECURITY-POLICY"
 "PARENT-SECURITY-WORKFLOW" = "PARENT-SECURITY-POLICY"
-"PARENT-SONARQUBE" = "PARENT-SONARQUBE-POLICY"
-"PARENT-SONARQUBE-CLOUD-POLICY" = "PARENT-SONARQUBE-POLICY"
 "PARENT-STORAGE-POLICY" = "PARENT-RESOURCES-AND-STORAGE"
 "PARENT-SUBAGENT-ORCHESTRATION-POLICY" = "PARENT-SUBAGENTS-AND-BACKGROUND"
 "PARENT-TESTING" = "PARENT-TESTING-AND-EVIDENCE"

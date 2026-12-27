@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Use this policy only when the user requests a scored security/quality/readiness assessment. Scoring does not replace test results, code coverage, SonarQube Quality Gate, finding status, or practical connector readiness.
+Use this policy only when the user requests a scored security/quality/readiness assessment. Scoring does not replace test results, code coverage, finding status, or practical connector readiness.
 
 ## Predeclare the score
 
@@ -67,7 +67,6 @@ Report separately:
 - test completeness;
 - test success rate;
 - measured code coverage;
-- SonarQube Quality Gate;
 - security findings;
 - connector practical readiness;
 - assessment score.

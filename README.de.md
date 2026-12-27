@@ -415,6 +415,6 @@ Dateien ist in den passenden `ORIGIN.md`- und `SOURCE_MAP.json`-Dateien beschrie
 
 Der [Dokumentationsindex](docs/README.de.md) verlinkt aktuelle Konfigurations-
 und Body-Inspection-Verträge, Compiler-Guides, aktive Tests, Versions-Pins,
-CI-/Sonar-Analyse, Evidence-Abschlüsse und Betriebshinweise. Englisch und
+CI-Analyse, Evidence-Abschlüsse und Betriebshinweise. Englisch und
 Deutsch werden gemeinsam gepflegt. Generierte Referenzen müssen über ihre
 Quelle bzw. ihren Generator geändert werden, nicht isoliert von Hand.
