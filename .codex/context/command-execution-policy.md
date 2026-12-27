@@ -1,45 +1,17 @@
 # Command Execution Policy
 
-Execute authorized repository-native commands directly. Prefer current Make targets
-and checked-in scripts. Preserve full output for machine-readable results and evidence.
+## Purpose and ownership
 
-## Authorization
+This file owns local shell-command execution in the Parent control plane.
+Execute repository-native commands directly, preserving complete output when required for evidence.
+Use the current Makefile, component build files and checked-in scripts as command sources of truth.
 
-Command execution never grants permission to:
+## Authority and independent controls
 
-- install or update packages;
-- change system services or global configuration;
-- write outside the current task/repository/storage authority;
-- perform a Git write that the Git policy does not allow;
-- commit, push, create/update a PR, merge, release, or deploy without the corresponding authority;
-- bypass Framework or MRTS repository boundaries;
-- expose or inject credentials;
-- weaken tests, scanners, warnings, branch protection, or quality gates.
+Command invocation grants no additional authorization. Preserve repository boundaries, sandbox checks, approvals, authentication, secret scanning and Git delivery rules. Do not install packages, change services, mutate credentials, weaken checks or deliver changes without the corresponding task authority.
 
-The owning domain policy remains authoritative for the action itself.
+Other task-specific authentication, sandbox and provenance wrappers remain mandatory.
 
-## Tool-specific wrappers
+## Environment and evidence
 
-When another mandatory wrapper also applies, **both boundaries remain active**.
-
-This applies to any task-specific authentication, sandbox, or provenance wrapper: command execution and tool authentication are separate controls and neither substitutes for the other.
-
-## Environment and secret handling
-
-Command execution does not permit environment dumping or secret discovery. Follow the active shell-environment and security policies.
-
-Do not place secret values in:
-
-- command arguments;
-- logs or evidence records;
-- wrapper configuration;
-- task plans;
-- reports.
-
-Record only the minimum command/evidence needed to reproduce or explain the action.
-
-## Failure and evidence
-
-Diagnose unavailable commands and report missing prerequisites under the feasibility
-policy. Record the actual command, working directory, exit status, and limitations.
-Preserve historical command records as executed.
+Never dump secret-bearing environments or put secrets in arguments, logs, configuration, plans or reports. Record the actual command, working directory, scope, exit status and limitations when evidence is required. Preserve historical command records as executed. If a required tool is unavailable, report the concrete blocker and continue only independent work.

@@ -116,23 +116,23 @@ All commands ran from the task worktree on branch
 
 | Command | Result |
 | --- | --- |
-| `SECURITY_TOOLS_AUTO=0 rtk make check-nginx-c-standards` | passed: C17, C23 and c2y compile with `-Wall -Wextra -Werror` |
-| `rtk bypass sh modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh` (`NGINX_PROTOCOL_PROFILE=h1` and `h1-h2`, fix and `origin/master` baseline) | passed: four NGINX 1.31.8 builds with the pinned libModSecurity v3.0.17 prefix; `ldd` resolves `libmodsecurity.so.3` and `libpcre2-8.so.0` from the Codex component cache, not `/usr/lib` |
+| `SECURITY_TOOLS_AUTO=0 make check-nginx-c-standards` | passed: C17, C23 and c2y compile with `-Wall -Wextra -Werror` |
+| `bypass sh modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh` (`NGINX_PROTOCOL_PROFILE=h1` and `h1-h2`, fix and `origin/master` baseline) | passed: four NGINX 1.31.8 builds with the pinned libModSecurity v3.0.17 prefix; `ldd` resolves `libmodsecurity.so.3` and `libpcre2-8.so.0` from the Codex component cache, not `/usr/lib` |
 | run-private H1 regression client (39 checks), fix and baseline | fix 35/39, baseline 20/39; the four remaining deviations are local Common policy (see below) |
 | run-private H2/TLS checks with `curl` (8 checks), fix and baseline | fix 8/8, baseline 4/8 |
-| `rtk make check-bilingual-docs` | passed |
-| `rtk make check-doc-links` | passed |
-| `rtk make check-variable-documentation` | passed |
-| `rtk make check-nginx-c-standard-wiring` | passed |
+| `make check-bilingual-docs` | passed |
+| `make check-doc-links` | passed |
+| `make check-variable-documentation` | passed |
+| `make check-nginx-c-standard-wiring` | passed |
 | `ci/tools/new-change-record.py check` | passed (structure only) |
-| `rtk bypass git diff --check` | passed |
-| `rtk make check-nginx-common-adoption` with the pinned Framework `b4d619127a3fbd2a4074998e874c592d693413b9` | failed: "reviewed validated wrapper surface" and "reviewed synthetic and chained traversal"; the pinned contract requires chained headers to be submitted unchanged, which #423 deliberately changes for `Location` |
+| `bypass git diff --check` | passed |
+| `make check-nginx-common-adoption` with the pinned Framework `b4d619127a3fbd2a4074998e874c592d693413b9` | failed: "reviewed validated wrapper surface" and "reviewed synthetic and chained traversal"; the pinned contract requires chained headers to be submitted unchanged, which #423 deliberately changes for `Location` |
 | the same checker from Framework branch `claude/nginx-location-contract-20261128` | passed (77/77) for this branch and for `origin/master` |
-| local pin preparation: `ci/tools/sync-framework-component-versions.py --validate`/`--sync`/`--check` and `--verify-primary --staged` for Framework `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`; `.codex/bin/validate-codex-inheritance.py --check`; `rtk make check-nginx-common-adoption` with that pin | all passed; the commit was refused by the Sonar pre-commit hook, which admits a staged gitlink only with an operator-owned admission, so the local preparation was discarded |
+| local pin preparation: `ci/tools/sync-framework-component-versions.py --validate`/`--sync`/`--check` and `--verify-primary --staged` for Framework `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`; `.codex/bin/validate-codex-inheritance.py --check`; `make check-nginx-common-adoption` with that pin | all passed; the commit was refused by the Sonar pre-commit hook, which admits a staged gitlink only with an operator-owned admission, so the local preparation was discarded |
 | `update-submodules.yml` workflow dispatch (run `46236663674`) | success; Parent PR #465 with the identical pin diff, merged as `master` `0c2698a2f75993510be85403827524f3d1958b77` |
 | SonarCloud on this PR at `f8f4bfa0234511794a79774807ff0a522f33b986` | Quality Gate passed with two new MINOR `c:S1659` code smells in `ngx_http_modsecurity_header_filter.c` (`ngx_uint_t port, https;`, `ngx_str_t key, value;`) |
 | Framework PR #195 (contract accepts one declaration per inspected copy), Parent pin PR #466 from `update-submodules.yml`, server-side branch update of this PR | merged as Framework `master` `987cd75434a7fd46d18b5140cc35e45ec36a57c7` and Parent `master` `252991a5aeb045683d0b0bc14ce44894658a9005`; this branch at `51fbad1860b9fe601ccd9e1499cf920674a7953c` |
-| `rtk make check-nginx-c-standards`, `check-nginx-common-adoption`, `check-nginx-c-standard-wiring` with Framework `987cd75434a7fd46d18b5140cc35e45ec36a57c7` after splitting both declarations | passed (compile-level; the change is declaration-only, so no new runtime run) |
+| `make check-nginx-c-standards`, `check-nginx-common-adoption`, `check-nginx-c-standard-wiring` with Framework `987cd75434a7fd46d18b5140cc35e45ec36a57c7` after splitting both declarations | passed (compile-level; the change is declaration-only, so no new runtime run) |
 
 ## Security impact
 

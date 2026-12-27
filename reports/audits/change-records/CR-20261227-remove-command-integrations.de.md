@@ -59,3 +59,5 @@ Vollständige Connector-Runtime-Tests und gehostete CI wurden für diese Konfigu
 Der abgegrenzte Diff wurde geprüft. Die Auslieferung beschränkt sich auf eine Aufgabenbranch; die vorherige Framework-Gitlink-Änderung und fremde lokale Dateien bleiben ausgeschlossen.
 
 Branch-Umfang: `ModSecurity-conectoren`. Go-Updater, Go-Dependabot-Inventar und Policy-Daten der sechs Connectoren bleiben erhalten. Keine Änderungen an Produktquellen oder Framework-Gitlink.
+
+Paralleles RTK-Basisupdate `a8f490b7` (#625) integriert; dessen erweiterte Befehlspolicy und historische Befehlskorrekturen bleiben erhalten. Die Sonar-Entfernung bleibt Teil dieses PRs.

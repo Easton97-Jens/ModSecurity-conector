@@ -30,9 +30,9 @@ Der bestehende Fehlerwert für das Cleanup-Zeitlimit steht beim Transaktionsvert
 
 ## Ausgeführte Befehle
 
-- `rtk bypass python -P -B connector_native_tests/go_invoke.py` mit `ON_DEMAND_TESTS=1` und `GOFLAGS=-json`. Der Ausgangslauf endete mit Exit 1, 305 bestandenen Blatttests und zwei Paketen mit Kompilierfehler. Der korrigierte Standardlauf endete mit Exit 0 und 391 bestandenen Blatttests.
+- `bypass python -P -B connector_native_tests/go_invoke.py` mit `ON_DEMAND_TESTS=1` und `GOFLAGS=-json`. Der Ausgangslauf endete mit Exit 1, 305 bestandenen Blatttests und zwei Paketen mit Kompilierfehler. Der korrigierte Standardlauf endete mit Exit 0 und 391 bestandenen Blatttests.
 - Derselbe Einstieg mit `GOFLAGS=-json -tags=libmodsecurity`, `CGO_ENABLED=1`, dem Common-Archiv und dem verifizierten ModSecurity-3.0.17-SDK endete mit Exit 0 und 437 bestandenen Blatttests.
-- `rtk bypass gofmt -l` für beide Go-Dateien gab nichts aus. `rtk bypass git diff --check` bestand für die Go-Änderung.
+- `bypass gofmt -l` für beide Go-Dateien gab nichts aus. `bypass git diff --check` bestand für die Go-Änderung.
 
 ## Security-Auswirkung
 

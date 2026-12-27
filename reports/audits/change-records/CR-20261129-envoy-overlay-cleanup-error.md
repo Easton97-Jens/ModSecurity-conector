@@ -30,9 +30,9 @@ Declare the existing cleanup timeout sentinel next to the processor transaction 
 
 ## Commands executed
 
-- `rtk bypass python -P -B connector_native_tests/go_invoke.py` with `ON_DEMAND_TESTS=1` and `GOFLAGS=-json`. The baseline exited 1 with 305 passing leaf tests and two packages that failed to compile. The patched default run exited 0 with 391 passing leaf tests.
+- `bypass python -P -B connector_native_tests/go_invoke.py` with `ON_DEMAND_TESTS=1` and `GOFLAGS=-json`. The baseline exited 1 with 305 passing leaf tests and two packages that failed to compile. The patched default run exited 0 with 391 passing leaf tests.
 - The same invoker with `GOFLAGS=-json -tags=libmodsecurity`, `CGO_ENABLED=1`, the Common archive and verified ModSecurity 3.0.17 SDK exited 0 with 437 passing leaf tests.
-- `rtk bypass gofmt -l` for both Go files produced empty output. `rtk bypass git diff --check` succeeded for the Go change.
+- `bypass gofmt -l` for both Go files produced empty output. `bypass git diff --check` succeeded for the Go change.
 
 ## Security impact
 

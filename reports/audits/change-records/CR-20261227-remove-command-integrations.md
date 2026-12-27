@@ -59,3 +59,5 @@ Full connector runtime tests and hosted CI were not run for this configuration r
 The scoped diff was reviewed. Delivery is restricted to a task branch; the pre-existing Framework gitlink change and unrelated local files are excluded.
 
 Branch scope: `ModSecurity-conectoren`. Preserve the existing Go updater, Go Dependabot inventory and six-connector policy data. No product source or Framework gitlink changes.
+
+Integrated concurrent RTK-only base update `a8f490b7` (#625); preserved its expanded command policy and historical command corrections. Sonar removal remains in this PR.

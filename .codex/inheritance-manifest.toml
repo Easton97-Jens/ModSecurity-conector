@@ -25,7 +25,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-COMMAND-EXECUTION"
 source = ".codex/context/command-execution-policy.md"
-sha256 = "22e935bb873542b501366e67c4c69028ec811bdb05aa5ed937c37a82c25c3628"
+sha256 = "cb5d35b024bcc1e194450a0761246f04e8d362d70c7ba144dfd2a1eb871ed676"
 inheritable = true
 
 [[policies]]
@@ -133,7 +133,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-SECURITY-RUNTIME-PREFLIGHT"
 source = ".codex/context/security-runtime-preflight.md"
-sha256 = "fee26e199674942fa7e70a1ff7d8f113a5f80456f1d1aee110bac357a5f0ed24"
+sha256 = "6098358ee706c73330f35019025f6f4c5b728157dd338a3d2de337fd27ba3d7a"
 inheritable = true
 
 [[policies]]

@@ -85,7 +85,7 @@ Aktuelle `AGENTS.md`, geroutete Policies, das Root-`Makefile` und das
 gepinnte Framework verwenden. Relevante Prüfungen für diese Änderung:
 `make check-nginx-c-standards`, `make check-bilingual-docs`,
 `make check-doc-links`, `ci/tools/new-change-record.py check` und
-`git diff --check`. Lokale NGINX-Builds nutzen
+`bypass git diff --check`. Lokale NGINX-Builds nutzen
 `modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh`
 mit run-spezifischem `BUILD_ROOT` und `MSCONNECTOR_COMMON_SRC` auf
 `common/src`.
