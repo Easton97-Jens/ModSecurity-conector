@@ -33,7 +33,7 @@ For B4, the classic Envoy profile uses the HTTP request target for URI inspectio
 
 ## Commands executed
 
-- `rtk make build-envoy` with a private build root and the pinned ModSecurity 3.0.17 SDK completed successfully.
+- `make build-envoy` with a private build root and the pinned ModSecurity 3.0.17 SDK completed successfully.
 - The built binary returned 0 for `--check-config` in `off` and `safe`, and 1 for `strict`. The Strict `--serve` check returned 1 with the profile rejection while the test held the requested port.
 - The native Framework `run_envoy_connector_runtime.sh` ran with explicit Framework root, private socket directory, the Safe response-phase fixture and the newly built service. Exit 0.
 

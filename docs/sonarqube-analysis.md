@@ -22,14 +22,13 @@ reading them again. For example, the shell must finish this command with exit 0
 before the selected file is read:
 
 ```sh
-rtk bypass /usr/local/bin/sonar-with-env analyze secrets --stdin < path/to/file > /dev/null 2>&1
+/usr/local/bin/sonar-with-env analyze secrets --stdin < path/to/file > /dev/null 2>&1
 ```
 
 The installed global `UserPromptSubmit` and `PostToolUse/apply_patch` Sonar hooks
 perform deterministic Secrets checks only; the latter selects actually edited
-files. These hooks and their scanner children use the direct starter **without
-RTK**. Interactive and agent-issued shell commands retain RTK, as shown here;
-the existing independent RTK `PreToolUse/Bash` hook remains effective. Do not
+files. These hooks, their scanner children and agent-issued shell commands use the
+canonical starter directly. Do not
 copy the global Sonar registrations into project configuration. Existing Git
 Secrets checks remain effective.
 
@@ -47,10 +46,10 @@ a sibling repository's key or an advisory/native target key. The current Parent
 binding is `Easton97-Jens_ModSecurity-conector`; pass it explicitly:
 
 ```sh
-rtk bypass /usr/local/bin/sonar-with-env remote project
-rtk bypass /usr/local/bin/sonar-with-env list projects
-rtk bypass /usr/local/bin/sonar-with-env list issues -p Easton97-Jens_ModSecurity-conector
-rtk bypass /usr/local/bin/sonar-with-env quality-gate status -p Easton97-Jens_ModSecurity-conector
+/usr/local/bin/sonar-with-env remote project
+/usr/local/bin/sonar-with-env list projects
+/usr/local/bin/sonar-with-env list issues -p Easton97-Jens_ModSecurity-conector
+/usr/local/bin/sonar-with-env quality-gate status -p Easton97-Jens_ModSecurity-conector
 ```
 
 Available Free reads include project inventory, issues, Quality Gate, metrics,
@@ -374,8 +373,8 @@ current CI workflow. This guide defines no additional Parent Make target for it:
 
 
 ```sh
-rtk make check-bilingual-docs
-rtk make check-doc-links
+make check-bilingual-docs
+make check-doc-links
 ```
 
 The scope checker compares the Python minor, independently protects maintained

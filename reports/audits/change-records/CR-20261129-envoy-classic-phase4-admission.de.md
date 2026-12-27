@@ -33,7 +33,7 @@ Für B4 verwendet das klassische Envoy-Profil das HTTP-Request-Target zur URI-Pr
 
 ## Ausgeführte Befehle
 
-- `rtk make build-envoy` mit privatem Buildroot und gepinntem ModSecurity-3.0.17-SDK endete erfolgreich.
+- `make build-envoy` mit privatem Buildroot und gepinntem ModSecurity-3.0.17-SDK endete erfolgreich.
 - Das gebaute Binary lieferte bei `--check-config` für `off` und `safe` Exit 0, für `strict` Exit 1. Der Strict-`--serve`-Aufruf meldete die Profilablehnung mit Exit 1, während der Test den angeforderten Port hielt.
 - Der native Framework-Runner `run_envoy_connector_runtime.sh` lief mit explizitem Framework-Root, privatem Socketverzeichnis, Safe-Response-Fixture und neu gebautem Dienst. Exit 0.
 
