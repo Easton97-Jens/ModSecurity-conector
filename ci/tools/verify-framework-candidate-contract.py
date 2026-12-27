@@ -52,7 +52,6 @@ APPROVED_FRAMEWORK_COMMON_STRUCTURE_SHA256 = "2006a9d11977cb29da3725dd9c475133c9
 # SOURCE_REGISTRY. It is deliberately separate from NGINX, whose handoff stays
 # independently validated against the existing Parent NGINX projection.
 MUTABLE_SOURCE_FIELDS = (
-    "ENVOY_VERSION",
     "LIGHTTPD_SERIES",
     "LIGHTTPD_RELEASE_ROOT_URL",
     "LIGHTTPD_SERIES_BASE_URL",

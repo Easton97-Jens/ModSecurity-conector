@@ -25,11 +25,10 @@ a repository default. Do not use the repository root, a system directory, or a
 path containing secrets. See [configuration variables](../reference/variables.md#runtime-and-repository-paths)
 for format, scope, impact, and security details.
 
-The placeholder <code>&lt;connector&gt;</code> means exactly one of
-<code>apache</code>, <code>nginx</code>, <code>haproxy</code>,
-<code>envoy</code>, <code>traefik</code>, or <code>lighttpd</code>. For
-example, use <code>make build-nginx</code>; do not type
-<code>make build-&lt;connector&gt;</code> literally.
+The placeholder <code>&lt;connector&gt;</code> means one of
+<code>apache</code>, <code>nginx</code>, <code>haproxy</code>, or
+<code>lighttpd</code>. Use the concrete native target, for example
+<code>make build-nginx</code>.
 
 ## Target families
 
@@ -39,9 +38,8 @@ example, use <code>make build-nginx</code>; do not type
 | <code>make setup-dev</code> | Installs or prepares development Python dependencies through the Framework | <code>PYTHON</code>, <code>FRAMEWORK_ROOT</code> | Development environment changes outside tracked source | Does not prepare every host component |
 | <code>make prepare-runtime-components</code> | Obtains/builds reusable pinned host components | Safe build/cache paths, optional source pin variables | Component cache and environment snapshot | Does not execute connector lifecycle traffic |
 | <code>make build-<connector></code> | Runs the selected connector build stage | Framework, build root, target-specific host inputs | Connector-specific build output | A successful build is not config or runtime proof |
-| <code>make build-all-connectors</code> | Runs the build stage for all six connector names | All relevant host/component prerequisites | Per-connector build output | Aggregate build does not create full-lifecycle evidence |
+| <code>make build-all-connectors</code> | Runs the build stage for the four native connector names | All relevant host/component prerequisites | Per-connector build output | Aggregate build does not create full-lifecycle evidence |
 | <code>make check-config-<connector></code> | Loads/checks selected connector configuration | Prepared selected build and configuration | Config-load diagnostics | Does not send traffic |
-| <code>make prepare-open-connector-runtimes</code> | Prepares selected Envoy, Traefik, and lighttpd host inputs | Framework and cache/provisioning prerequisites | Component preparation output | Preparation is not capability promotion |
 | <code>make lint</code> | Runs source, contract, and documentation-oriented checks | Python, shell tools, Framework, C toolchain where available | Diagnostics | Not an all-host runtime test |
 
 Process exit code <code>0</code> means only that the invoked target completed
@@ -104,8 +102,8 @@ mode; it does not replace the setup interpreter or change `GITHUB_PATH`.
 ### Current Parent workflow/job inventory
 
 The closed inventory in [the Python workflow checker](../../modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-version-contract.py)
-contains 41 normal jobs, one candidate job, two immutable protected calls, one
-local reusable caller and one reviewed system-Python namespace job. Normal jobs
+tracks the current native workflow jobs, one Python candidate job, immutable
+protected calls, one local reusable caller and one reviewed system-Python namespace job. Normal jobs
 select `.python-version` and verify the exact setup interpreter before Python
 use. Unlisted jobs, dynamic executable heads, mutable Action references and
 selector drift fail the contract.
@@ -113,12 +111,11 @@ selector drift fail the contract.
 | Workflow | Jobs | Interpreter contract |
 | --- | --- | --- |
 | `ci-findings-regressions.yml` | `nginx-b09-regression` | Canonical Python `3.15.2` |
-| `ci-security-codeql.yml` | `trusted-go-version` | Canonical Python `3.15.2` |
+| `ci-security-codeql.yml` | `bounded-c-cpp` | Canonical Python `3.15.2` |
 | `ci-security-secrets.yml` | `advisory-full-history`, `pull-request-range` | Canonical Python `3.15.2` |
 | `ci-security-workflow-lint.yml` | `actionlint`, `apr-util-provenance`, `zizmor` | Canonical Python `3.15.2` |
 | `lint.yml` | `scaffold-lint` | Canonical Python `3.15.2` |
 | `nginx-root-broker.yml` | `trusted-root-smoke` | Canonical Python `3.15.2` |
-| `open-connectors-smoke.yml` | `open-connectors-smoke` | Canonical Python `3.15.2` |
 | `protocol-contract.yml` | `nginx-profile-and-client-preflight`, `protocol-contract` | Canonical Python `3.15.2` |
 | `quick-framework-check.yml` | `quick-check` | Canonical Python `3.15.2` |
 | `reusable-five-connectors-profile.yml` | `aggregate`, `no-crs`, `resolve-profile` | Canonical Python `3.15.2` |
@@ -126,14 +123,11 @@ selector drift fail the contract.
 | `test-apache.yml` | `apache-autotools-bootstrap`, `apache-structure` | Canonical Python `3.15.2` |
 | `test-common.yml` | `common-structure` | Canonical Python `3.15.2` |
 | `test-connectors-with-crs-no-mrts.yml` | `aggregate-with-crs-no-mrts`, `connector-mode` | Canonical Python `3.15.2` |
-| `test-envoy.yml` | `envoy-contract` | Canonical Python `3.15.2` |
 | `test-full-smoke-sequential.yml` | `manual-heavy-runtime-validation` | Canonical Python `3.15.2` |
 | `test-haproxy.yml` | `haproxy-structure` | Canonical Python `3.15.2` |
 | `test-lighttpd.yml` | `lighttpd-contract` | Canonical Python `3.15.2` |
 | `test-nginx-exact-head.yml` | `nginx-exact-head` | Canonical Python `3.15.2` |
 | `test-nginx.yml` | `nginx-structure` | Canonical Python `3.15.2` |
-| `test-traefik.yml` | `traefik-contract` | Canonical Python `3.15.2` |
-| `update-go-version.yml` | `create-go-update-pr`, `resolve-go-release`, `validate-go-release` | Canonical Python `3.15.2` |
 | `update-python-version.yml` | `publish-python-update`, `resolve-python-patch` | Canonical Python `3.15.2` |
 | `update-submodules.yml` | `create-submodule-update-pr`, `validate-submodule-update` | Canonical Python `3.15.2` |
 | `update-workflow-tools.yml` | `publisher`, `resolver`, `validator` | Canonical Python `3.15.2` |
@@ -469,83 +463,12 @@ This describes the implemented workflow contract and its bounded local evidence,
 not evidence of a hosted run, current-head security scan, published update, or
 merge. Those results require separately observed execution evidence.
 
-## Parent CI Go-toolchain contract
+## Native toolchains
 
-The central <code>ci/tooling/project-versions.lock.json</code> is the
-version authority; the root <code>.go-version</code> is its generated Go CI
-selector. It contains one exact stable numeric <code>MAJOR.MINOR.PATCH</code>
-release, currently <code>1.27.3</code>. The trusted-base CodeQL selector
-independently resolves the latest official stable release and its two Go jobs
-use only the validated output:
-
-~~~yaml
-go-version: ${{ needs.trusted-go-version.outputs.version }}
-check-latest: false
-~~~
-
-Module <code>go</code> directives remain separate compatibility contracts;
-all four Go modules require the patched minimum <code>1.26.9</code>.
-The component updater permits only the registered Envoy bundle:
-<code>google.golang.org/grpc v1.83.2</code>,
-<code>golang.org/x/net v0.61.0</code>,
-<code>golang.org/x/sys v0.49.0</code>, and
-<code>golang.org/x/text v0.43.0</code>. The latter two satisfy the selected
-x/net release's requirements. Protobuf remains <code>v1.36.11</code>.
-The original and previous registered baselines may advance independently;
-x/net can be repaired when gRPC is already safe. Newer safe pins are preserved.
-Other older versions, dependencies, paths, file modes, and unverified target
-checksums are rejected. <code>--apply-requirements</code> atomically applies
-only approved manifest upgrades before <code>go mod tidy</code>; the candidate
-validator then checks exact manifest bytes and trusted checksum pairs.
-
-<code>.github/workflows/update-go-version.yml</code> follows the same
-three-stage trust boundary as the Python updater:
-
-| Job | Toolchain and trust boundary | Required behavior |
-| --- | --- | --- |
-| <code>resolve-go-release</code> | Canonical <code>.go-version</code> and checked-in component policy; <code>contents: read</code> | Calls only the exact Go release endpoint <code>https://go.dev/dl/?mode=json</code>, rejects redirects and malformed or oversized metadata, accepts the greatest stable exact numeric <code>MAJOR.MINOR.PATCH</code> release, and resolves only the fixed Envoy component bundle. |
-| <code>validate-go-release</code> | Independently resolved candidate checkout; <code>contents: read</code> | Re-resolves the candidate, runs the static contract and focused tests, creates the fixed component candidate only when approved, binds its <code>go.mod</code>/<code>go.sum</code> hashes, then validates every actual module with <code>GOTOOLCHAIN=local</code>, <code>go mod tidy -diff</code>, <code>go mod verify</code>, <code>go test -mod=readonly</code>, <code>go test -race -mod=readonly</code>, <code>go vet -mod=readonly</code>, and <code>go build -mod=readonly</code>. It cannot fall back to a downloaded Go toolchain, publish, or modify a remote branch. |
-| <code>create-go-update-pr</code> | Canonical Python for the bounded updater; narrow publisher | Re-resolves with <code>--expected-version</code>, regenerates only the independently validated candidate, and may change only the Go field in <code>ci/tooling/project-versions.lock.json</code>, its generated <code>.go-version</code>, and/or <code>connectors/envoy/ext_proc/go.mod</code> plus <code>go.sum</code>. It rejects all other path, mode, and content hashes before it may create or safely update the repository-owned Draft PR on <code>automation/update-go-release</code>. It has only contents and pull-requests write permissions. |
-
-The updater is Python because the bounded, offline-testable release parser is
-checked-in Python. Each Go updater job therefore first uses the existing
-<code>.python-version</code> and interpreter contract, preserving the
-no-ambient-interpreter rule rather than adding a bootstrap exception.
-
-### Automatic Go dependency updates
-
-`.github/dependabot.yml` checks Go dependencies weekly in the four Parent modules:
-
-| Module directory |
-| --- |
-| `/connectors/envoy/ext_proc` |
-| `/connectors/traefik/response_observer` |
-| `/connectors/traefik/native_middleware` |
-| `/connectors/traefik/composite_middleware` |
-
-Version proposals have a seven-day cooldown and a configured
-`open-pull-requests-limit: 5`; no repository-wide PR cap is claimed.
-Security updates do not inherit that cooldown. Existing Python updates
-remain configured; Action updates stay with the dedicated workflow-tool updater.
-Dependabot proposes changes to the module manifests and checksums for review and
-CI validation. These settings take effect on the default branch; this task does
-not merge dependency PRs or demonstrate a live bot publication.
-
-The fixed `approved_minimums` in the Go updater are reviewed security floors,
-not a latest-release feed. The resolver already preserves newer versions;
-regressions cover future and mixed bundles without downgrading them. Updating
-the four actual module dependencies above those floors is Dependabot's role.
-
-### Candidate validation
-
-<code>.github/workflows/validate-go-candidate.yml</code> validates the selected
-PR head with read-only contents permissions, no credentials, and no publication
-path. Its four-module matrix runs tidy, checksum verification, tests, vet,
-build, and race tests with <code>GOTOOLCHAIN=local</code>. Native CGo builds
-remain a separate connector check. The privileged updater continues to check
-out only the trusted default branch and cannot publish after validation fails.
-A successful default-branch dispatch requires separately observed evidence.
-
+The retained product integrations use C/C++ and the matching Apache, NGINX,
+HAProxy, or patched lighttpd host headers and build tools. Go module maintenance
+belongs to the retired external-service topology and is not part of this
+native-only build path.
 
 ## Derived maintenance metadata and remaining prerequisites
 
@@ -755,45 +678,18 @@ Advanced source/provenance values such as <code>HAPROXY_SOURCE_URL</code>,
 checksums, and source paths change provisioning identity and may cause
 rebuilds. They do not change a connector capability or promote an outcome.
 
-### Five-connector No-CRS baseline layout
+### Four-connector No-CRS baseline layout
 
-The visible <code>all-connectors-no-crs.yml</code> caller is limited to its
-scheduled or repository-authorized manual dispatch path. It delegates only the
-hard-coded <code>no-crs</code> input to
-<code>reusable-five-connectors-profile.yml</code>. Both workflows use
-read-only repository permissions and have no pull-request trigger.
+The all-connectors-no-crs.yml caller selects the closed no-crs profile in
+reusable-five-connectors-profile.yml. The filename remains for compatibility;
+the current profile contains Apache, NGINX, HAProxy HTX and patched lighttpd.
+Each cell must report its actual native host path, result and cleanup. The
+aggregate requires one valid cell for each of the four names.
 
-The reusable profile has one closed, authoritative connector map: Apache,
-HAProxy, Envoy, Traefik, and lighttpd. A profile value or connector row that is
-not in that map is rejected before it can produce profile evidence. NGINX is
-not part of this baseline and this workflow makes no NGINX result claim.
-Each invocation uses private sibling <code>build</code>, <code>evidence</code>,
-<code>runs</code>, <code>run-logs</code>, and <code>cache-v2</code> roots below
-<code>$RUNNER_TEMP/ModSecurity-conector-verified</code>. Mutable build, cache,
-and logs are consequently outside the canonical evidence root.
-
-For each selected connector, the finalizer records its existing scoped result
-and a profile receipt bound to the profile, connector, run ID, Parent commit,
-Framework commit, and cleanup disposition. The aggregate accepts exactly one
-valid result and receipt for each of the five names. This is an evidence
-contract, not a statement that a hosted runtime run has passed.
-
-#### Capability audit and future-profile extension contract
-
-The <code>no-crs</code> profile selects the existing HTTP/1.1 routes and their
-declared integration/Phase-4 boundaries: Apache
-<code>native-httpd-module</code>, HAProxy <code>spoe-spop-agent</code>, Envoy
-<code>http-ext-authz-service</code>, Traefik
-<code>http-forwardauth-service</code>, and lighttpd
-<code>native-lighttpd-plugin</code>. These selections do not claim CRS, MRTS,
-production readiness, a complete connector matrix, HTTP/2, HTTP/3, or
-unobserved response behavior.
-
-A future profile must add an explicit closed map and matching validation for
-its connector set, capability fields, receipt schema, aggregation expectations,
-tests, and English/German documentation. It must fail closed for unknown
-profiles and unsupported rows. It cannot obtain CRS, MRTS, or full-lifecycle
-coverage merely by reusing this No-CRS workflow.
+This baseline makes no CRS, MRTS, production-readiness or full-matrix claim.
+The separate With-CRS/no-MRTS gate currently qualifies only Apache and
+patched lighttpd. NGINX and HAProxy HTX require native CRS evidence before
+entering that gate. See the [CRS profile contract](../reference/with-crs-no-mrts-profile-contract.md).
 
 ## Selected build routes
 
@@ -802,8 +698,6 @@ coverage merely by reusing this No-CRS workflow.
 | Apache | <code>build-apache</code> | <code>native-httpd-module</code> | Native httpd module route; APXS and host inputs are provisioned/checked separately |
 | NGINX | <code>build-nginx</code> | <code>native-nginx-http-module</code> | Native NGINX HTTP module route; module, prefix, and worker paths remain host-specific |
 | HAProxy | <code>build-haproxy</code> | <code>native-htx-filter</code> | Native HTX filter route; source/build presence is not a response-body claim |
-| Envoy | <code>build-envoy</code> | <code>ext_proc</code> | Streamed external-processing route; an alternate ext_authz helper is not silently the selected route |
-| Traefik | <code>build-traefik</code> | <code>native-middleware</code> | Native middleware route with a local UDS service; forwardAuth compatibility helpers remain distinct |
 | lighttpd | <code>build-lighttpd</code> | <code>patched-native</code> | Patched native host/module route; patch/build success is not full-lifecycle proof |
 
 The profile values are supplied by full-lifecycle targets. Do not set

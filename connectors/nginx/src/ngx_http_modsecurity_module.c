@@ -656,8 +656,7 @@ ngx_http_modsecurity_extract_intervention_rule_id(ngx_http_modsecurity_ctx_t *ct
     const ModSecurityIntervention *intervention)
 {
     if (intervention->log != NULL) {
-        (void)msconnector_rule_id_extract_for_transaction(
-            ctx->modsec_transaction, intervention->log,
+        (void)msconnector_rule_id_extract_from_message(intervention->log,
             ctx->last_intervention_rule_id,
             sizeof(ctx->last_intervention_rule_id));
     }
@@ -1012,6 +1011,46 @@ ngx_http_modsecurity_cleanup(void *data)
 }
 
 
+/* A complex transaction ID can run a regex through a map variable. Preserve
+ * the numbered captures used by later location and upstream expressions. */
+static ngx_int_t
+ngx_http_modsecurity_transaction_id(ngx_http_request_t *r,
+    ngx_http_complex_value_t *id, ngx_str_t *value)
+{
+#if (NGX_PCRE)
+    int *captures = r->captures;
+    u_char *captures_data = r->captures_data;
+    ngx_uint_t ncaptures = r->ncaptures;
+#if defined(nginx_version) && nginx_version >= 1015008
+    ngx_uint_t realloc_captures = r->realloc_captures;
+#endif
+    ngx_int_t rc;
+
+    if (captures != NULL && ncaptures > 0) {
+        ngx_http_core_main_conf_t *cmcf =
+            ngx_http_get_module_main_conf(r, ngx_http_core_module);
+
+        /* Later regexes can reuse this vector at its full configured size. */
+        captures = ngx_palloc(r->pool, cmcf->ncaptures * sizeof(int));
+        if (captures == NULL) {
+            return NGX_ERROR;
+        }
+        ngx_memcpy(captures, r->captures, ncaptures * sizeof(int));
+    }
+
+    rc = ngx_http_complex_value(r, id, value);
+    r->captures = captures;
+    r->captures_data = captures_data;
+    r->ncaptures = ncaptures;
+#if defined(nginx_version) && nginx_version >= 1015008
+    r->realloc_captures = realloc_captures ? 1 : 0;
+#endif
+    return rc;
+#else
+    return ngx_http_complex_value(r, id, value);
+#endif
+}
+
 ngx_http_modsecurity_ctx_t *
 ngx_http_modsecurity_create_ctx(ngx_http_request_t *r)
 {
@@ -1043,7 +1082,8 @@ ngx_http_modsecurity_create_ctx(ngx_http_request_t *r)
     dd("creating transaction with the following rules: '%p' -- ms: '%p'", mcf->rules_set, mmcf->modsec);
 
     if (mcf->transaction_id) {
-        if (ngx_http_complex_value(r, mcf->transaction_id, &s) != NGX_OK) {
+        if (ngx_http_modsecurity_transaction_id(r, mcf->transaction_id, &s)
+                != NGX_OK) {
             return NULL;
         }
     } else {
@@ -1076,12 +1116,17 @@ ngx_http_modsecurity_create_ctx(ngx_http_request_t *r)
         ctx->event_transaction_id.data = transaction_id;
         ctx->event_transaction_id.len = s.len;
     } else {
-        transaction_id = ngx_pnalloc(r->pool, 64U);
+        /* The connection counter restarts with the master process, so the
+         * request start time and the worker PID keep the identifier distinct
+         * across restarts. */
+        transaction_id = ngx_pnalloc(r->pool,
+            MSCONNECTOR_MAX_TRANSACTION_ID_LENGTH);
         if (transaction_id == NULL) {
             return NULL;
         }
-        transaction_id_end = ngx_snprintf(transaction_id, 64U, "%ui-%ui",
-            (ngx_uint_t) r->connection->number,
+        transaction_id_end = ngx_snprintf(transaction_id,
+            MSCONNECTOR_MAX_TRANSACTION_ID_LENGTH - 1U, "%T.%03M-%P-%uA-%ui",
+            r->start_sec, r->start_msec, ngx_pid, r->connection->number,
             r->connection->requests);
         *transaction_id_end = '\0';
         ctx->event_transaction_id.data = transaction_id;

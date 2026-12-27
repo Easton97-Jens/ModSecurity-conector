@@ -185,16 +185,46 @@ APLOG logging, return-code mapping, and APXS/autotools build inputs.
 This Common SDK adoption does not claim production readiness, CRS coverage,
 full-matrix coverage, or new runtime verification behavior.
 
+## Request body hold
+
+The module reads the complete request body before any handler runs. Phase 2 is
+decided at the end of the body. If it allows the request, the handler reads the
+same bytes. If it denies the request, no handler runs, so a backend or a script
+never sees the request. This applies in every mode and needs no setting.
+
+- Up to 64 KiB wait in memory. A larger body goes to a temporary file in the
+  directory that the environment variable `TMPDIR` names, or in `/tmp`. The
+  file is readable only for the user of the server and is removed with the
+  request. If it cannot be written, the client gets a `500`.
+- `SecRequestBodyLimit` with `SecRequestBodyLimitAction Reject` refuses a body
+  that is too large for the engine. Nothing is stored beyond this limit.
+- `LimitRequestBody` limits the size of the body as usual. Apache does not apply
+  it to proxied requests. Because the module stores their body, it refuses a
+  proxied body over 1 GiB with a `413`. A `LimitRequestBody` above 1 GiB raises
+  this limit, `0` removes it, and a smaller value has no effect on proxied
+  requests.
+- If the client does not finish its body in time, the client gets a `408` and
+  the backend sees nothing.
+- A client that sends `Expect: 100-continue` gets the `100` from Apache.
+- An application that must answer while the client is still sending its body,
+  such as bidirectional gRPC, does not work behind this module. Use
+  `modsecurity off` for its location. WebSocket is not affected, because its
+  request has no body.
+
+The code is in `src/msc_request_hold.c`. The filter `MODSECURITY_HOLD` sits
+directly above `MODSECURITY_IN`, which inspects the body.
+
 ## Canonical Phase-4 boundary
 
-Apache evaluates Phase-4 rules once, at EOS. The output filter appends each data
-bucket exactly once to libModSecurity. In `safe` and `strict` it saves up to
-64 KiB of a response with `ap_save_brigade` until Phase 4 has decided, so a rule
-can still select the status. See the
-[response hold](../../docs/phase4-mode-budget.md#response-hold). A longer response, and every response in `off`,
-passes to the next filter as it arrives. The filter preserves pre-EOS FLUSH and
-Apache metadata and splits at the first EOS. Only the terminal EOS fragment
-waits for `msc_process_response_body`; this is not per-chunk rule evaluation.
+Apache's output filter evaluates Phase-4 rules once, at the end of the
+response. It appends each data bucket exactly once to libModSecurity. It holds
+a response of up to 64 KiB until Phase 4 is decided. A larger response is
+released as soon as it exceeds this size; its later buckets go to the next
+filter at once, and only the data that arrives together with EOS waits for
+`msc_process_response_body`. The filter copies the held bytes, so many small
+buckets of a slow producer need no more than 64 KiB. It keeps Apache metadata
+in order. A FLUSH is dropped while a response is held, because nothing may be
+sent yet.
 
 The connector passes response buckets to libModSecurity independently of MIME
 type; the engine's own `SecResponseBodyMimeType` configuration selects
@@ -206,8 +236,8 @@ the directive, including formerly valid values. No Phase-4 mode enforces a
 connector-configurable cumulative WAF inspection limit.
 libModSecurity owns inspection limits through `SecResponseBodyLimit` and
 `SecResponseBodyLimitAction`. Checked counters, lifecycle/error handling and
-the fixed Apache bucket-count safety ceiling remain active. The connector never
-holds more than 64 KiB of a response.
+the fixed Apache bucket-count safety ceiling remain active. The 64 KiB hold is
+a delivery decision and does not limit inspection.
 
 At the normal decision boundary, Apache's `r->sent_bodyct` and `eos_sent` are
 not commit proof: upstream modules can set them before this filter passes its
@@ -226,8 +256,9 @@ even when its event sink fails, rather than attempting to replace emitted
 bytes. Native response-limit Reject after commitment instead seals output and
 aborts in every mode, retaining the native status and first cause; it is never
 a Safe rule-only event. See the
-[shared transaction contract](../../common/docs/transaction-phase-contract.md#optional-late-safe-rule-events).
-After the hold has ended, a P4 rule can no longer select a status or redirect.
+[shared transaction contract](../../common/docs/transaction-phase-contract.md#optional-late-safe-rule-events). A P4 deny or redirect is
+visible to the client only for a response that was not released yet; for a
+larger response use P3, which decides before the headers are sent.
 
 A normal `r->prev` internal redirect, including a pre-output ErrorDocument,
 fails closed because a transaction that processed the source URI, headers, and
@@ -246,6 +277,41 @@ evidence exists. The focused H1/H2 evidence placeholder is
 its run-scoped artifacts after execution. This source contract does not label
 either H1 or H2 as passed.
 
+## Phase-4 result by response type
+
+A response of up to 64 KiB waits until Phase 4 is decided. The client then
+receives the status or the redirect of the rule, in every mode. A larger
+response is forwarded while it is inspected; a late match gets the result of
+the selected mode. All four connectors follow this rule. The table, the
+exceptions, and the error statuses are in
+[What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
+
+On Apache:
+
+- A static file of any size still gets the status of the rule, because the
+  whole file reaches the filter before its first byte is forwarded.
+- `strict` and `off` also withhold the last bytes of a larger backend response
+  with a `Content-Length`, so the client never has the complete response.
+- Apache httpd offers HTTP/1.1 and, with `mod_http2`, HTTP/2. It has no HTTP/3.
+
+## Phase-3 rules and `mod_headers`
+
+Phase 3 runs before `mod_headers` applies its `Header` directives. The module
+registers its output filter at `AP_FTYPE_CONTENT_SET - 3`; `mod_headers` and
+`mod_deflate` run later at `AP_FTYPE_CONTENT_SET`. A `phase:3` rule therefore
+sees the headers of the handler or backend. It does not see a header that
+`Header set` adds, and it still sees a header that `Header unset` removes.
+This order is intentional: behind `mod_deflate`, Phase 4 would inspect
+compressed response bodies.
+
+## Compiler options of the module
+
+`build/apxs-wrapper` compiles with `-O2` after the flags that APXS reports for
+the installed httpd. The earlier `-O0` disabled `_FORTIFY_SOURCE`, which needs
+optimization. The wrapper adds no other hardening option. Stack protector,
+`_FORTIFY_SOURCE` and RELRO come from the compiler defaults and the httpd
+flags. Check the built module with `readelf` when a deployment requires them.
+
 ## Phase-4 mode and response-body limit ownership
 
 Response-body inspection limit and action are configured exclusively through
@@ -259,15 +325,13 @@ budget. libModSecurity owns WAF inspection selection and limits through
 `SecResponseBodyMimeTypesClear`, `SecResponseBodyLimit`, and
 `SecResponseBodyLimitAction`.
 
-This rule applies to native integrations and Common Runtime-backed response
-paths. A request-only route still requires its supported response
-observer/companion to inspect Phase 4; selecting a mode does not create a
-missing response path.
+This rule applies to every native integration and to response paths that use the
+Common Runtime.
 
 There is no replacement connector inspection-byte setting. Common Runtime
 storage limits are not WAF inspection policy. Independent allocation,
 buffered-storage, chunk/message/frame, timeout, overflow and transport limits
-remain active in every mode. A buffered sidecar may therefore still reject a
+remain active in every mode. A host may therefore still reject a
 response that cannot fit its bounded host storage; that is host capacity, not
 WAF inspection policy.
 

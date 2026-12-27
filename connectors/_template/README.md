@@ -185,9 +185,9 @@ reopening closed I12 matrix/oracle/host campaigns. A specialist opt-in
 writes; historical evidence retains its revision. Sibling profiles do not
 qualify one another.
 
-Each concrete connector must complete the canonical
-[new-connector contract](../../docs/connectors/README.md#new-connector-evidence-contract)
-and its flat guide under `docs/connectors/`. Its review matrix must separate:
+Each concrete connector must follow the
+[build and evidence guide](../../docs/connectors/README.md#build-and-evidence)
+and complete its flat guide under `docs/connectors/`. Its review matrix must separate:
 
 - framework case availability
 - No-CRS runtime result

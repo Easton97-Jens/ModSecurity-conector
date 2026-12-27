@@ -2,267 +2,81 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
-Connect libModSecurity to Apache, NGINX, HAProxy, Envoy, Traefik, or lighttpd.
-This repository supplies the host integrations, shared runtime, configuration
-examples, build orchestration, and tools for checking their behavior. The
-ModSecurity engine evaluates the rules; each connector supplies the host data
-and translates an engine decision into an action the host can perform.
+Connect libModSecurity directly to Apache, NGINX, HAProxy, and lighttpd.
+This repository supplies C/C++ host integrations, shared runtime,
+configuration examples, build orchestration, and tools for checking their
+behavior. The engine evaluates rules; each native connector supplies host
+data and translates an engine decision into a host action.
+
+## Status of each connector
+
+As of 2026-12-25. All four connectors passed the local live tests: Phases 1 to
+4, the three Phase 4 modes, and the OWASP CRS. None of them is approved for
+production use yet.
+
+| Connector | Status | Tested host and protocols | Next open work |
+| --- | --- | --- | --- |
+| Apache | Works | 2.4.72: HTTP/1.1, HTTP/2 | Only the work listed below for all four ([TODO](connectors/apache/TODO.md)) |
+| NGINX | Works | 1.31.11: HTTP/1.1, HTTP/2, HTTP/3 | Run the HTTP/2 and HTTP/3 tests through the Framework ([TODO](connectors/nginx/TODO.md)) |
+| HAProxy | Works, needs the patched build | 3.2.28: HTTP/1.1, HTTP/2, HTTP/3 | Accept rules directly in the HAProxy configuration ([TODO](connectors/haproxy/TODO.md)) |
+| lighttpd | Works, needs the patched build | 1.4.85: HTTP/1.1, HTTP/2 | Only the work listed below for all four ([TODO](connectors/lighttpd/TODO.md)) |
+
+Missing for all four: a recorded evidence run, load tests, and capability flags
+for audit log and reload. The section
+[What each connector can do](#what-each-connector-can-do) lists the details.
 
 **New to the project?** Read [Getting started](docs/getting-started.md), then
-choose a host in [Examples](examples/README.md). **Updating an existing setup?**
-Read [Migration and current behavior](docs/migration.md) before reusing an old
-configuration: connector-owned request/response body-size options have been
-removed, and the standard test selection has changed.
+choose a host in [Examples](examples/README.md). For an existing installation,
+read [Migration](docs/migration.md) before reusing its configuration.
 
-## Connector status
+## Choose a native host integration
 
-This section shows what every connector can do today, where its limits are, and
-what is still missing. The values were measured on 25 December 2026 with the
-Safe and Strict [example bundles](examples/README.md), the test rules of the
-Framework, and libModSecurity 3.0.19. They are development measurements, not
-recorded runtime evidence. The [readiness report](reports/current/readiness.md)
-therefore still lists every connector as `NOT EXECUTED`.
-
-**On this page:** [Overview](#status-overview) ·
-[Comparison](#status-comparison) · [Apache](#status-apache) ·
-[NGINX](#status-nginx) · [HAProxy](#status-haproxy) · [Envoy](#status-envoy) ·
-[Traefik](#status-traefik) · [lighttpd](#status-lighttpd) ·
-[What comes next](#status-next)
-
-### Overview <a id="status-overview"></a>
-
-| Profile | State | What it can do | Biggest gap |
-| --- | --- | --- | --- |
-| `apache` | Works | Blocks in all four phases | Example rule files do not load |
-| `nginx` | Works | Blocks in all four phases | Example configuration is incomplete |
-| `haproxy-htx` | Works with limits | Blocks in phases 1 to 3; Strict also stops responses in Phase 4 | Request bodies up to 64 KiB only |
-| `haproxy-spoe-spop` | Will be removed | Not measured | Replaced by `haproxy-htx` |
-| `envoy-ext-proc` | Works with limits | Blocks in phases 1 to 3; Strict also answers `403` in Phase 4 | Request bodies up to 1 MiB only |
-| `envoy-ext-authz` | Works with limits | Blocks in phases 2 and 3; Phase 1 depends on the forwarded headers | Request bodies up to 4096 bytes only |
-| `traefik-native-uds` | Works with limits | Blocks in phases 1 to 3 | No `403` in Phase 4 |
-| `traefik-forwardauth` | Example does not work | Not measurable | Traefik does not load the observer plugin |
-| `lighttpd-patched` | Works with limits | Blocks in all four phases | No HTTP/2 |
-| `lighttpd-stock` | Works with limits | Blocks in all four phases | No HTTP/2; one request per connection |
-
-### Comparison <a id="status-comparison"></a>
-
-The table leaves out `haproxy-spoe-spop` and `traefik-forwardauth`, because
-neither was measured. "Logged" means that the client receives the complete
-response and the connector records the match. "Aborted" means that the transfer
-ends early. A small response has at most 64 KiB.
-
-| Behavior | Apache | NGINX | HAProxy HTX | Envoy ext_proc | Envoy ext_authz | Traefik native | lighttpd patched | lighttpd Stock |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Phase 1: rule on a request header | Blocks | Blocks | Blocks | Blocks | Only for forwarded headers | Blocks | Blocks | Blocks |
-| Phase 2: rule on the request body | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks |
-| Phase 3: rule on a response header | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks | Blocks |
-| Redirect set by a rule | Yes | Yes | Yes | Yes | Yes, in Phase 3 | Yes | Yes | Yes |
-| Phase 4, small response, Safe | `403` | `403` | Logged | Logged | Logged | Logged | `403` | `403` |
-| Phase 4, small response, Strict | `403` | `403` | Connection closed | `403` | Not available | Delivered | `403` | `403` |
-| Phase 4, small streamed response, Strict | `403` | `403` | Aborted | Aborted | Not available | Aborted | `403` | `403` |
-| Phase 4, 300 KB with `Content-Length`, Safe | Logged | Logged | Logged | Logged | Logged | Logged | Logged | Logged |
-| Phase 4, 300 KB with `Content-Length`, Strict | Aborted | Aborted | Aborted | `403` | Not available | Delivered | Aborted | Aborted |
-| Phase 4, 200 KB streamed, Strict | Aborted | Aborted | Aborted | Aborted or `403` | Not available | Aborted | Aborted | Aborted |
-| Largest request body that passed | 3 MiB | 1 MiB | About 64 KiB | 1 MiB | 4096 bytes | 3 MiB | 3 MiB | 3 MiB |
-| Answer to a larger request body | None measured | `413` | `503` | `500` | `503` | None measured | None measured | None measured |
-| 90 / 200 request headers | Yes / `400` | Yes / Yes | Yes / `400` | Yes / closed | Yes / closed | Yes / `431` | Yes / Yes | Yes / Yes |
-| 120 requests at the same time | All pass | All pass | All pass | All pass | All pass | All pass | All pass | All pass |
-| Several requests per connection | Yes | Yes | Yes | Yes | Yes | Yes | Yes | No |
-| HTTP/2 | Yes, if enabled | Yes, if enabled | Yes | Yes | Yes | Yes | No, `501` | No |
-| Backend is down | `503` | `502` | `503` | `503` | `503` | `502` | `503` | `502` |
-| ModSecurity service is down | No separate service | No separate service | No separate service | `500` | `503` | `500` | No separate service | The sidecar is the proxy |
-
-In phases 1 and 2, a blocked request did not reach the backend in any profile.
-HTTP/2 was tested without TLS. HTTP/3 was not tested.
-
-### Apache <a id="status-apache"></a>
-
-`apache` runs as a native module inside httpd and needs no additional service.
-
-- **Works:** blocks in all four phases with the status or redirect that the rule
-  sets. Request bodies of 3 MiB and 120 parallel requests pass.
-- **Phase 4:** the module holds a response of up to 64 KiB back until the rules
-  have decided. A match becomes a `403` in Safe and in Strict. Safe logs a match
-  in a larger response, Strict aborts it.
-- **HTTP/2:** works as soon as `mod_http2` is active. Phases 1 to 4 block as
-  over HTTP/1.1.
-- **Limits:** httpd itself rejects more than 100 request headers with `400`.
-- **Gaps:** the example rule files use `IncludeOptional`, which libModSecurity
-  3.0.19 rejects.
-
-[Guide](docs/connectors/apache.md) · [Examples](examples/apache/README.md) ·
-[Open tasks](connectors/apache/TODO.md)
-
-### NGINX <a id="status-nginx"></a>
-
-`nginx` runs as a dynamic module inside NGINX and needs no additional service.
-
-- **Works:** blocks in all four phases with the status or redirect that the rule
-  sets. 200 request headers and 120 parallel requests pass.
-- **Phase 4:** the module holds a response of up to 64 KiB back until the rules
-  have decided. A match becomes a `403` in Safe and in Strict. Safe logs a match
-  in a larger response, Strict aborts it.
-- **HTTP/2:** works with `http2 on`. Phases 1 to 4 block as over HTTP/1.1.
-- **Limits:** NGINX rejects request bodies above 1 MiB with `413` unless
-  `client_max_body_size` is raised. This limit belongs to NGINX, not to the
-  connector.
-- **Gaps:** the example configuration lacks the `events {}` section that NGINX
-  requires. The example rule files use `IncludeOptional`, which
-  libModSecurity 3.0.19 rejects.
-
-[Guide](docs/connectors/nginx.md) · [Examples](examples/nginx/README.md) ·
-[Open tasks](connectors/nginx/TODO.md)
-
-### HAProxy <a id="status-haproxy"></a>
-
-`haproxy-htx` runs as a native filter inside HAProxy. It needs the patched
-HAProxy build from this repository, but no additional service.
-
-- **Works:** blocks in phases 1 to 3 with the status or redirect that the rule
-  sets. 120 parallel requests pass. HTTP/2 works, and phases 1 to 3 block as
-  over HTTP/1.1.
-- **Phase 4:** Safe logs the match and delivers the response. Strict closes the
-  connection of a small response and aborts a larger one.
-- **Limits:** the filter holds a request until Phase 2 has decided. The request
-  must therefore fit into the HAProxy buffer, which is 64 KiB in the examples
-  (`tune.bufsize`). Larger request bodies get `503`. HAProxy itself rejects more
-  than about 100 request headers with `400`.
-- **Gaps:** the examples do not set an event file, so matches appear only in the
-  HAProxy log. The filter option `events-file` adds one.
-
-`haproxy-spoe-spop` uses an external agent and additionally needs the native
-filter for the response phases. It will be removed, because `haproxy-htx` covers
-all four phases without an agent. Do not use it for new installations.
-
-[Guide](docs/connectors/haproxy.md) · [Examples](examples/haproxy/README.md) ·
-[Open tasks](connectors/haproxy/TODO.md)
-
-### Envoy <a id="status-envoy"></a>
-
-`envoy-ext-proc` sends requests and responses to a local gRPC service that
-evaluates the rules. It is the recommended profile for Envoy.
-
-- **Works:** blocks in phases 1 to 3 with the status or redirect that the rule
-  sets. 120 parallel requests pass. HTTP/2 works, and phases 1 to 3 block as
-  over HTTP/1.1.
-- **Phase 4:** Safe logs the match and delivers the response. Strict answers with
-  `403`, even for a response of 300 KB. It aborts a response that the client is
-  already receiving.
-- **Limits:** request bodies above 1 MiB get `500`. A header value of 7000 bytes
-  passes, a value of 12,000 bytes gets `500`. Envoy itself closes the connection
-  at more than 100 request headers. A response above `SecResponseBodyLimit` with
-  the action `Reject` is cut off; other requests continue.
-- **On failure:** if the service is down, clients get `500`.
-
-`envoy-ext-authz` asks an authorization service before it forwards a request. A
-second service, the response observer, checks phases 3 and 4.
-
-- **Works:** blocks in phases 2 and 3. HTTP/2 works, and 120 parallel requests
-  pass. The service accepts 128 connections at the same time;
-  `--max-connections` allows up to 1024.
-- **Phase 4:** Safe logs the match and delivers the response. The service does not
-  support Strict and does not start with it.
-- **Limits:** the rules see only the request headers that Envoy forwards. Add
-  every header that the rules need to `allowed_headers`. Request bodies above
-  4096 bytes get `503` until `max_request_bytes` is raised.
-- **On failure:** if the service is down, clients get `503`.
-
-[Guide](docs/connectors/envoy.md) · [Examples](examples/envoy/README.md) ·
-[Open tasks](connectors/envoy/TODO.md)
-
-### Traefik <a id="status-traefik"></a>
-
-`traefik-native-uds` consists of a Traefik plugin and a local service that
-evaluates the rules. Both communicate over a private Unix socket. It is the
-recommended profile for Traefik.
-
-- **Works:** blocks in phases 1 to 3 with the status or redirect that the rule
-  sets. Request bodies of 3 MiB and 120 parallel requests pass. HTTP/2 works, and
-  phases 1 to 3 block as over HTTP/1.1.
-- **Phase 4:** Safe logs the match and delivers the response. Strict aborts a
-  streamed response, but still delivers a response with a `Content-Length` over
-  HTTP/1.1.
-- **Limits:** the plugin and the service each handle 128 requests at the same
-  time. Further requests get `500` or `503`. Raise both limits together with
-  `maxHeldRequests` and `--max-workers`. More than 100 request headers get `431`,
-  and a header value of 12,000 bytes gets `500`.
-- **On failure:** if the service is down, clients get `500`.
-
-`traefik-forwardauth` asks an authorization service before Traefik forwards a
-request. The shipped example does not work: Traefik does not load the observer
-plugin, because the example does not allow the restricted imports that the
-plugin needs. Every request therefore gets `404`. Use `traefik-native-uds` until
-the example is corrected.
-
-[Guide](docs/connectors/traefik.md) · [Examples](examples/traefik/README.md) ·
-[Open tasks](connectors/traefik/TODO.md)
-
-### lighttpd <a id="status-lighttpd"></a>
-
-`lighttpd-patched` runs as a module inside lighttpd. It needs the patched
-lighttpd build from this repository, but no additional service.
-
-- **Works:** blocks in all four phases with the status or redirect that the rule
-  sets. Request bodies of 3 MiB and 120 parallel requests pass.
-- **Phase 4:** the module holds a response of up to 64 KiB back until the rules
-  have decided. A match becomes a `403` in Safe and in Strict. Safe logs a match
-  in a larger response, Strict aborts it.
-- **Limits:** HTTP/1.1 only. If HTTP/2 is active in lighttpd, those requests get
-  `501`.
-
-`lighttpd-stock` works with an unmodified lighttpd. A separate sidecar process
-receives the requests, evaluates the rules, and forwards allowed requests.
-
-- **Works:** blocks in all four phases with the status or redirect that the rule
-  sets. Request bodies of 3 MiB and 120 parallel requests pass.
-- **Phase 4:** the sidecar holds a response of up to 64 KiB back until the rules
-  have decided. A match becomes a `403` in Safe and in Strict. Safe logs a match
-  in a larger response, Strict aborts it.
-- **Limits:** the sidecar handles 128 requests at the same time and answers further
-  ones with `503`; `--max-connections` allows up to 1024. It speaks HTTP/1.1 only
-  and closes the connection after every response.
-
-[Guide](docs/connectors/lighttpd.md) ·
-[Examples](examples/lighttpd/README.md) ·
-[Open tasks](connectors/lighttpd/TODO.md)
-
-### What comes next <a id="status-next"></a>
-
-| Goal | State |
-| --- | --- |
-| Hold responses of up to 64 KiB and answer with `403` when Phase 4 rejects them | Done for Apache, NGINX, and both lighttpd profiles; in development for HAProxy; planned for Envoy and Traefik |
-| Strict also stops larger responses with a `Content-Length` | Done for all profiles with Strict except `traefik-native-uds`, where it is planned |
-| Remove `haproxy-spoe-spop` | In development |
-| More parallel requests | Done: every measured profile answers 120 parallel requests |
-| Correct the examples for `traefik-forwardauth`, `envoy-ext-authz`, NGINX, and the rule files | Planned |
-| HTTP/2 for lighttpd; HTTP/3 for NGINX, HAProxy, Envoy, and Traefik | Planned; Apache httpd and lighttpd do not support HTTP/3 |
-| Recorded runtime evidence for every connector | Planned |
-
-## Choose a host and profile
-
-There are six host families and ten logical connector profiles. A profile is a
-particular integration topology, not a guarantee that every protocol or late
-intervention is supported.
-
-| Host family | Logical profiles | Where to begin |
+| Host | Retained profile | Integration |
 | --- | --- | --- |
-| Apache | `apache` | [Guide](docs/connectors/apache.md) / [Examples](examples/apache/README.md) |
-| NGINX | `nginx` | [Guide](docs/connectors/nginx.md) / [Examples](examples/nginx/README.md) |
-| HAProxy | `haproxy-htx`, `haproxy-spoe-spop` | [Guide](docs/connectors/haproxy.md) / [Examples](examples/haproxy/README.md) |
-| Envoy | `envoy-ext-proc`, `envoy-ext-authz` | [Guide](docs/connectors/envoy.md) / [Examples](examples/envoy/README.md) |
-| Traefik | `traefik-native-uds`, `traefik-forwardauth` | [Guide](docs/connectors/traefik.md) / [Examples](examples/traefik/README.md) |
-| lighttpd | `lighttpd-patched`, `lighttpd-stock` | [Guide](docs/connectors/lighttpd.md) / [Examples](examples/lighttpd/README.md) |
+| Apache | `apache` | [Native HTTPD module](docs/connectors/apache.md) |
+| NGINX | `nginx` | [Native NGINX HTTP module](docs/connectors/nginx.md) |
+| HAProxy | `haproxy-htx` | [HTX filter compiled into a patched host](docs/connectors/haproxy.md) |
+| lighttpd | `lighttpd-patched` | [Native module built with the patched host](docs/connectors/lighttpd.md) |
 
-Direct/native routes and authorization routes are not interchangeable.
-SPOE/SPOP, ext_authz, and forwardAuth need their documented response companion
-or observer for response phases. That companion does not remove the request
-sampling/buffering limits of the authorization route. Patched-native lighttpd
-and its Stock sidecar are separate solutions, not fallback modes.
+The [connector index](docs/connectors/README.md) records each route's build
+boundary. Source presence and build success do not establish host runtime
+behavior; consult the [body-inspection matrix](docs/body-inspection-review-matrix.md)
+and current run evidence for such claims.
 
-The [connector index](docs/connectors/README.md) distinguishes logical profile
-IDs, root lifecycle profile names, and recorded integration modes. See the
-[body-inspection matrix](docs/body-inspection-review-matrix.md) for the actual
-boundaries of all ten profiles.
+## What each connector can do
+
+As of 2026-12-25. All four connectors were tested on a running host with
+libModSecurity 3.0.18. "Yes" means that the test passed in the modes `safe`,
+`strict`, and `off`.
+
+| Capability | Apache | NGINX | HAProxy | lighttpd |
+| --- | --- | --- | --- | --- |
+| Tested host version | 2.4.72 | 1.31.11 | 3.2.28, patched build | 1.4.85, patched build |
+| Allow, deny, and redirect in Phases 1 to 4 | Yes | Yes | Yes | Yes |
+| [Responses up to 64 KiB wait for Phase 4](docs/phase4-response-result.md) | Yes | Yes | Yes, with `tune.bufsize 81920` | Yes |
+| A late match is logged (`safe`) or cuts off the response (`strict`, `off`) | Yes | Yes | Yes | Yes |
+| The backend gets the request body only after Phase 2 | [Yes](connectors/apache/README.md#request-body-hold) | Yes | Yes, with [two settings](connectors/haproxy/README.md#phase-4-result-by-response-type) | Yes |
+| [HTTP/2](docs/protocol-parity.md) with and without TLS | Yes | Yes | Yes | Yes; TLS needs a build option |
+| [HTTP/3](docs/protocol-parity.md) | The host has none | Yes | Yes, with a build option | The host has none |
+| Response compression by the host (gzip) | Yes | Yes | Yes | Yes; backend responses over 64 KiB can stay uncompressed |
+| OWASP CRS 4.30.0 | Yes | Yes | Yes | Yes |
+| Audit log, and reload without a failed request | Yes | Yes | Yes | Yes |
+| The host refuses to start or reload with a broken rules file | Yes | Yes | Yes | Yes |
+| Open work | [TODO](connectors/apache/TODO.md) | [TODO](connectors/nginx/TODO.md) | [TODO](connectors/haproxy/TODO.md) | [TODO](connectors/lighttpd/TODO.md) |
+
+Not covered on any host:
+
+- Rules do not see the text of a response that the backend has already
+  compressed. Remove `Accept-Encoding` from the request to the backend and let
+  the host compress.
+- Loading rules from a URL is switched off.
+- These were local tests. There is no signed evidence run, no load test, and no
+  approval for production use. The capability files therefore say
+  `implemented_not_asserted`, not `verified`.
+
+The hosts prepare a request differently before the rules see it. The
+[connector index](docs/connectors/README.md#what-rules-see) lists the
+differences.
 
 ## Quick start
 

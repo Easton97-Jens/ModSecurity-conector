@@ -49,7 +49,6 @@ test -f "$CONNECTOR_ROOT/Makefile"
 ```
 
 
-
 ## 5. ModSecurity vorbereiten
 
 Baue zuerst libmodsecurity v3 nach der gemeinsamen Anleitung:

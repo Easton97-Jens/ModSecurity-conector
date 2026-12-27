@@ -1,4 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* O_CLOEXEC is not visible to strict ISO C builds without this level. */
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "connectors/lighttpd/src/lighttpd_modsecurity_mapper.h"
 
 #include <stdint.h>
@@ -15,6 +19,7 @@
 #include "chunk.h"
 #include "http_kv.h"
 #include "request.h"
+#include "sock_addr.h"
 
 static void mapper_error(char *error, size_t error_len, const char *message) {
     if (error != NULL && error_len > 0U) {
@@ -103,6 +108,35 @@ static int map_headers(
     return 1;
 }
 
+/* The address at which lighttpd accepted the connection. request->server_name
+ * is no substitute: it holds the Host header, which the client chooses. */
+static const char *map_server_address(
+        const connection *con,
+        lighttpd_modsecurity_map_storage *storage) {
+    const sock_addr *address;
+    sock_addr local;
+    socklen_t local_size = sizeof(local);
+
+    if (con == NULL || con->srv_socket == NULL) {
+        return NULL;
+    }
+    address = &con->srv_socket->addr;
+    if (sock_addr_get_family(address) != AF_INET &&
+        sock_addr_get_family(address) != AF_INET6) {
+        return con->srv_socket->srv_token == NULL
+            ? NULL
+            : con->srv_socket->srv_token->ptr;
+    }
+    if (sock_addr_is_addr_wildcard(address)) {
+        if (getsockname(con->fd, (struct sockaddr *)&local, &local_size) != 0) {
+            return NULL;
+        }
+        address = &local;
+    }
+    return sock_addr_inet_ntop(address, storage->server_address,
+        sizeof(storage->server_address));
+}
+
 int lighttpd_modsecurity_map_request(
         const request_st *request,
         const msconnector_request_mapper_contract *contract,
@@ -139,7 +173,7 @@ int lighttpd_modsecurity_map_request(
     source.client.port = request->dst_addr == NULL
         ? 0
         : (int)sock_addr_get_port(request->dst_addr);
-    source.server.address = request->server_name == NULL ? NULL : request->server_name->ptr;
+    source.server.address = map_server_address(request->con, storage);
     source.server.port = request->con == NULL || request->con->srv_socket == NULL
         ? 0
         : (int)sock_addr_get_port(&request->con->srv_socket->addr);
@@ -215,7 +249,7 @@ static int lighttpd_visit_file_range(
     int close_fd = 0;
 
     if (fd < 0) {
-        fd = open(chunk->mem->ptr, O_RDONLY);
+        fd = open(chunk->mem->ptr, O_RDONLY | O_CLOEXEC);
         if (fd < 0) {
             mapper_error(error, error_len, "could not open lighttpd file chunk");
             return 0;

@@ -18,7 +18,7 @@ Compatibility entries are explicitly labelled and are not part of the selected c
 | [`load_module`](#load-module) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
 | [`modsecurity`](#modsecurity) | Host / Connector | boolean | no | off | NGX_HTTP_MAIN_CONF (http), NGX_HTTP_SRV_CONF (server), NGX_HTTP_LOC_CONF (location) | Gates connector transaction creation; it is not SecRuleEngine. |
 | [`modsecurity_phase4_log`](#modsecurity-phase4-log) | Host / Connector | path | no | not configured | NGX_HTTP_MAIN_CONF (http), NGX_HTTP_SRV_CONF (server), NGX_HTTP_LOC_CONF (location) | Opens a connector-owned native NGINX event sink through the Common Runtime's secure no-follow descriptor helper. |
-| [`modsecurity_phase4_mode`](#modsecurity-phase4-mode) | Host / Connector | enum | no | off | NGX_HTTP_MAIN_CONF (http), NGX_HTTP_SRV_CONF (server), NGX_HTTP_LOC_CONF (location) | off preserves NGINX's native intervention handling without disabling ModSecurity response-body inspection. safe applies an intervention while the response is still changeable and records a late disruptive decision without inventing a new status. strict uses the native abort_connection path after commit. Response MIME selection belongs to ModSecurity through SecResponseBodyMimeType. |
+| [`modsecurity_phase4_mode`](#modsecurity-phase4-mode) | Host / Connector | enum | no | off | NGX_HTTP_MAIN_CONF (http), NGX_HTTP_SRV_CONF (server), NGX_HTTP_LOC_CONF (location) | NGINX holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset. |
 | [`modsecurity_rules`](#modsecurity-rules) | Host / Connector | string | no | none; optional | NGX_HTTP_MAIN_CONF (http), NGX_HTTP_SRV_CONF (server), NGX_HTTP_LOC_CONF (location) | Loads inline content through libmodsecurity during configuration loading. |
 | [`modsecurity_rules_file`](#modsecurity-rules-file) | Host / Connector | path | no | none; optional | NGX_HTTP_MAIN_CONF (http), NGX_HTTP_SRV_CONF (server), NGX_HTTP_LOC_CONF (location) | During NGINX configuration loading, ngx_conf_set_rules_file passes the supplied path to libmodsecurity's msc_rules_add_file. The NGINX setter neither canonicalizes nor requires an absolute path; use an absolute path to avoid a process-working-directory dependency. A missing, unreadable, or invalid top-level rule file returns the libmodsecurity loader error and fails the configuration check/reload. Include and IncludeOptional inside that file are then interpreted by libmodsecurity, not expanded by the NGINX parser. Unlike modsecurity_rules, which sends one inline configuration string to msc_rules_add, this directive sends a file path to msc_rules_add_file; both contribute to the configured rule set and its normal parent/child merge. |
 | [`modsecurity_rules_remote`](#modsecurity-rules-remote) | Host / Connector | registered but always rejected directive | no | no usable value | NGX_HTTP_MAIN_CONF (http), NGX_HTTP_SRV_CONF (server), NGX_HTTP_LOC_CONF (location) | Policy A rejects remote-rule configuration before a rule loader or network operation. |
@@ -469,7 +469,7 @@ The helper rejects symlink traversal, non-regular leaves, unsafe ownership or wr
 
 ### Short description
 
-off preserves NGINX's native intervention handling without disabling ModSecurity response-body inspection. safe applies an intervention while the response is still changeable and records a late disruptive decision without inventing a new status. strict uses the native abort_connection path after commit. Response MIME selection belongs to ModSecurity through SecResponseBodyMimeType.
+NGINX holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.
 
 ### Syntax
 
@@ -501,9 +501,9 @@ Merge: ngx_conf_merge_* combines scalar/pointer configuration, while msc_rules_m
 
 ### Phases and runtime effect
 
-P4 only. Response bytes continue to be offered to ModSecurity subject to engine configuration; independent technical safeguards remain. The mode controls intervention handling, not MIME inspection scope.
+P4 only. The mode neither turns response inspection off nor changes the result of a held response. SecResponseBodyMimeType selects the inspected media types.
 
-off preserves NGINX's native intervention handling without disabling ModSecurity response-body inspection. safe applies an intervention while the response is still changeable and records a late disruptive decision without inventing a new status. strict uses the native abort_connection path after commit. Response MIME selection belongs to ModSecurity through SecResponseBodyMimeType.
+NGINX holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.
 
 ### Validation and errors
 
@@ -517,7 +517,7 @@ Source-backed example: [examples/nginx/safe/nginx.conf](../../examples/nginx/saf
 
 ### Safety and operations
 
-off is the compatibility default, safe avoids a fabricated late status rewrite, and strict may terminate an already-started response through the native abort path.
+A larger response can already have sent matching data, and its status can no longer change. Event streams, gRPC, multipart/x-mixed-replace, upgraded connections and backend responses with X-Accel-Buffering: no are never held.
 
 <a id="modsecurity-rules"></a>
 ## `modsecurity_rules`

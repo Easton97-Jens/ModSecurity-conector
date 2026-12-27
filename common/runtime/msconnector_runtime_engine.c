@@ -323,6 +323,13 @@ static int native_process_response_headers(
     msconnector_error *error) {
     msconnector_native_transaction *native = native_transaction;
     const msconnector_runtime *runtime = userdata;
+    char protocol[16];
+    const int protocol_size = snprintf(protocol, sizeof(protocol), "HTTP/%s",
+        http_version_without_prefix(response->http_version));
+    if (protocol_size < 0 || (size_t)protocol_size >= sizeof(protocol)) {
+        return runtime_error(error, MSCONNECTOR_ERROR_PROTOCOL,
+            "response protocol is too long", "response");
+    }
     for (size_t index = 0U; index < response->header_count; ++index) {
         const msconnector_header *header = &response->headers[index];
         if (msc_add_n_response_header(native->transaction,
@@ -333,7 +340,7 @@ static int native_process_response_headers(
         }
     }
     if (msc_process_response_headers(native->transaction, response->status,
-            http_version_without_prefix(response->http_version)) != 1) {
+            protocol) != 1) {
         return runtime_error(error, MSCONNECTOR_ERROR_MODSECURITY_FAILURE,
             "response header processing failed", "libmodsecurity");
     }
@@ -366,16 +373,6 @@ static int native_append_response_body(
         native->response_decision_pending = native->pending_response_decision.disruptive != 0;
     }
     return 1;
-}
-int msconnector_runtime_transaction_response_body_rejected(
-    const msconnector_runtime_transaction *transaction) {
-    const msconnector_native_transaction *native;
-
-    if (transaction == NULL) {
-        return 0;
-    }
-    native = transaction->modsecurity.native_transaction;
-    return native != NULL && native->response_decision_pending;
 }
 static int native_finish_response_body(
     void *userdata,
@@ -579,9 +576,6 @@ int msconnector_runtime_config_snapshot_get(
     snapshot->max_header_value_size = runtime->limits.max_header_value_size;
     snapshot->max_total_header_bytes = runtime->limits.max_total_header_bytes;
     snapshot->max_event_json_bytes = runtime->limits.max_event_json_bytes;
-    snapshot->response_companion_pending_limit = runtime->response_companion.pending_limit;
-    snapshot->response_companion_total_limit = runtime->response_companion.total_limit;
-    snapshot->response_companion_ttl_ms = runtime->response_companion.ttl_ms;
     return 1;
 }
 
@@ -711,21 +705,6 @@ int msconnector_runtime_error_log_enabled(const msconnector_runtime *runtime) {
 size_t msconnector_runtime_late_intervention_timeout_ms(
     const msconnector_runtime *runtime) {
     return runtime == NULL ? 0U : runtime->config.late_intervention_timeout_ms;
-}
-size_t msconnector_runtime_response_companion_pending_limit(
-    const msconnector_runtime *runtime) {
-    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY :
-        runtime->response_companion.pending_limit;
-}
-size_t msconnector_runtime_response_companion_total_limit(
-    const msconnector_runtime *runtime) {
-    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY :
-        runtime->response_companion.total_limit;
-}
-uint64_t msconnector_runtime_response_companion_ttl_ms(
-    const msconnector_runtime *runtime) {
-    return runtime == NULL ? MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS :
-        runtime->response_companion.ttl_ms;
 }
 int msconnector_runtime_error_http_status(
     const msconnector_runtime *runtime,

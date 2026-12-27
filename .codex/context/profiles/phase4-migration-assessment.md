@@ -10,7 +10,7 @@ Compare current implementation/configuration/documentation/evidence against `../
 
 ## Scope
 
-Assess Apache, NGINX, HAProxy, Envoy, Traefik, and lighttpd plus Common Runtime and relevant Framework contracts.
+Assess Apache, NGINX, HAProxy, and lighttpd plus Common Runtime and relevant Framework contracts.
 
 For every affected logical profile inventory:
 

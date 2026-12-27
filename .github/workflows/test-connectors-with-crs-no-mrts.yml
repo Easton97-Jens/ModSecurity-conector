@@ -2,7 +2,7 @@ name: Connector runtime with CRS and no MRTS
 
 on:
   pull_request:
-    branches: [master, ModSecurity-conectoren]
+    branches: [master]
     paths:
       - .github/workflows/test-connectors-with-crs-no-mrts.yml
       - tests/test_ci_security_workflows.py
@@ -15,10 +15,8 @@ on:
       - ci/tools/sync-project-versions.py
       - ci/runtime/**
       - connectors/apache/**
-      - connectors/envoy/**
       - connectors/haproxy/**
       - connectors/lighttpd/**
-      - connectors/traefik/**
       - config/**
       - Makefile
       - .python-version
@@ -58,24 +56,11 @@ jobs:
             crs: with-crs
             mrts: no-mrts
             runtime_component_target: apache
-          - connector: envoy
-            crs: with-crs
-            mrts: no-mrts
-            runtime_component_target: shared
-          - connector: haproxy
-            crs: with-crs
-            mrts: no-mrts
-            runtime_component_target: haproxy
           - connector: lighttpd
             crs: with-crs
             mrts: no-mrts
             runtime_component_target: shared
-          - connector: traefik
-            crs: with-crs
-            mrts: no-mrts
-            runtime_component_target: shared
     env:
-      GOTOOLCHAIN: local
       ALLOW_RUNTIME_BUILDS: "1"
       ALLOW_RUNTIME_DOWNLOADS: "1"
       CRS: ${{ matrix.crs }}
@@ -101,16 +86,16 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-connectors-with-crs-no-mrts/connector-mode@6e59c96982bc70762449f26f5a32d9731c0d2843
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-connectors-with-crs-no-mrts/connector-mode@0cfd1963e859ff87f77a71a4abb4535464927abe
         with:
-          framework-revision: 6e59c96982bc70762449f26f5a32d9731c0d2843
+          framework-revision: 0cfd1963e859ff87f77a71a4abb4535464927abe
           caller-inputs: ${{ toJSON(inputs) }}
           caller-matrix: ${{ toJSON(matrix) }}
           checkout-outcome: ${{ steps.checkout.outcome }}
   aggregate-with-crs-no-mrts:
     permissions:
       contents: read
-    name: Aggregate exact five with-CRS / no MRTS cells
+    name: Aggregate exact two qualified native with-CRS / no MRTS cells
     needs: connector-mode
     if: always()
     runs-on: ubuntu-26.04
@@ -127,7 +112,7 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-connectors-with-crs-no-mrts/aggregate-with-crs-no-mrts@6e59c96982bc70762449f26f5a32d9731c0d2843
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-connectors-with-crs-no-mrts/aggregate-with-crs-no-mrts@0cfd1963e859ff87f77a71a4abb4535464927abe
         with:
-          framework-revision: 6e59c96982bc70762449f26f5a32d9731c0d2843
+          framework-revision: 0cfd1963e859ff87f77a71a4abb4535464927abe
           caller-inputs: ${{ toJSON(inputs) }}

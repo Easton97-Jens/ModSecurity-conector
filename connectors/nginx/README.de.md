@@ -32,22 +32,17 @@ Jetzt implementiert:
 - Von der Quelle abgeleitete, gemeinsam genutzte, importierte Fälle für den Roh-JSON-Körperabgleich, einfach
   mehrteiliger Textfeldabgleich und Antworttext-Passthrough.
 
-Nicht implementiert:
+Nicht behauptet:
 
-- Keine umfassende Umschreibung des NGINX-Moduls über die kontrollierte, adaptereigene Migration hinaus.
-- Keine vollständige NGINX-Regressionssuite.
-- Es wird keine breite Runtime-Promotion behauptet. Ein ausgewählter nativer
-  H1-Phase-4-Out-of-Scope-Fall ohne CRS und ohne MRTS bestand in der
-  fokussierten Task-Evidence; dieses Ergebnis belegt weder den kanonischen
-  Lifecycle noch eine vollständige Matrix oder Transport-Coverage.
-- Es wird kein Anspruch auf eine vollständige Response-Body-Promotion erhoben. Phase 4 / RESPONSE_BODY bleibt bestehen
-  nicht gefördert; Die Strict-Mode-Verkabelung auf Quellenebene ist keine kanonische Laufzeit
-  Beweise.
-- Dieses Source-/Provenance-Update behauptet kein HTTP/2-, HTTP/3-, Remote-
-  Rule-, Helgrind- oder kanonisches Memcheck-Ergebnis. Das erhaltene direkte
-  H1-Memcheck-Artifact nach der Suppression ist Pre-Hardening-, nicht
-  kanonische historische Evidence und kein finaler Nachweis für den aktuellen
-  Connector oder Harness.
+- Keine umfassende Umschreibung des NGINX-Moduls über die kontrollierte,
+  adaptereigene Migration hinaus.
+- Keine vollständige NGINX-Regressionssuite, kein kanonischer Lifecycle-Lauf und
+  kein sauberer kanonischer Memcheck- oder Helgrind-Lauf für den aktuellen Stand.
+- Das Laden von Regeln über eine URL wird abgelehnt, siehe unten.
+
+Die [Tabelle in der README](../../README.de.md#was-jeder-connector-kann) zeigt,
+was an einem laufenden Server getestet wurde, auch HTTP/2, HTTP/3 und Phase 4.
+Die datierten Abschnitte weiter unten beschreiben frühere Stände.
 
 ## Verhalten bei Redirects, Audit-Abschluss und Response-Ereignissen
 
@@ -474,12 +469,8 @@ wird stattdessen in libModSecurity konfiguriert.
 | Phase-4-Modus | Connector-WAF-Body-Budget | Behandlung später Interventionen |
 | --- | --- | --- |
 | `off` (Standard) | Keines | Positive native Ergebnisse werden zurückgegeben; negative Ergebnisse verwenden wie vor PR #377 die NGINX-Fehlerfinalisierung mit `500`. |
-| `safe` | Keines | Bis 64 KiB bestimmt die Regel den Status. Eine längere Antwort hat bereits begonnen, der Treffer ist dann `log_only` und der sichtbare Status bleibt unverändert. |
-| `strict` | Keines | Bis 64 KiB bestimmt die Regel den Status. Eine längere Antwort endet mit `abort_connection` vor ihren letzten Daten. |
-
-Der [Rückhalt](../../docs/phase4-mode-budget.de.md#rückhalt-der-antwort) kopiert die wartenden Daten, damit NGINX seine
-Proxy-Puffer inzwischen wiederverwenden kann. `modsecurity_phase4_streaming_only on`
-schaltet ihn für eine Location ab.
+| `safe` | Keines | `log_only` nach Response-Commit; der sichtbare Status bleibt unverändert. |
+| `strict` | Keines | `abort_connection` nach Response-Commit; keine erfundene zweite Response. |
 
 `off` deaktiviert weder ModSecurity noch dessen konfigurierte Phase-4-Inspection.
 `SecResponseBodyAccess`, `SecResponseBodyMimeType`, `SecResponseBodyMimeTypesClear`
@@ -535,7 +526,8 @@ der Common-Runtime bleibt durch seine eigene sichere Descriptor-Policy geregelt;
 die NGINX-Direktive fällt nicht still auf diesen Pfad zurück.
 
 `modsecurity_transaction_id` verwendet einen komplexen NGINX-Wert und kann
-Variablen pro Anfrage auswerten. Das Apache-artige
+Variablen pro Anfrage auswerten. Die Auswertung der ID erhält nummerierte
+Regex-Captures für spätere NGINX-Ausdrücke. Das Apache-artige
 `modsecurity_transaction_id_expr` ist für NGINX nicht registriert; verwenden
 Sie stattdessen `modsecurity_transaction_id` mit NGINX-Variablen. Die
 Phase-4-Direktiven sind begrenzte Laufzeitsteuerungen.
@@ -712,12 +704,11 @@ dynamische Module an. Ein statischer Build trägt sich stattdessen in
 
 NGINX verwendet einen begrenzten nativen Response-Body-Filter. Seine
 Anwesenheit beweist weder eine tatsächliche Phase-4-Regelauswertung noch einen
-veränderlichen Response-Status zum Zeitpunkt der Intervention. In Safe und
-Strict hält der Connector die Header und bis zu 64 KiB des Bodys einer Response
-des Haupt-Requests zurück, ob lokal oder über Proxy. Endet die Response
-innerhalb dieser Grenze, entscheidet Phase 4 vor jeder Ausgabe; das beschreibt
-`phase4_pre_commit_deny`. Eine längere Response hat ihre Header dann bereits
-freigegeben. `phase4_pre_commit_deny`, `response_body_buffered`,
+veränderlichen Response-Status zum Zeitpunkt der Intervention. In jedem Modus
+hält der Connector Header und Body einer Response des Haupt-Requests bis 64 KiB
+zurück, bis die Response vollständig ist. Phase 4 entscheidet dann vor jeder
+Ausgabe; das beschreibt `phase4_pre_commit_deny`. Eine größere Response hat ihre
+Header dann bereits freigegeben. `phase4_pre_commit_deny`, `response_body_buffered`,
 `phase4`, `phase4_rule_evaluation`,
 `late_intervention`, `late_intervention_log_only`, `late_intervention_abort`
 und `late_intervention_status_metadata` bleiben `implemented_not_asserted`,
@@ -768,8 +759,8 @@ Eine Regelübereinstimmung muss unabhängig von einem sichtbaren 403 gemeldet
 werden. Kanonische Ereignisse bewahren den ursprünglichen Host-Status, den
 angeforderten WAF-Status, den sichtbaren Client-Status, die angeforderte und
 die tatsächliche Aktion, Header-/Commit-Timing und das Ergebnis eines
-Verbindungsabbruchs. Außerhalb des oben beschriebenen Pfads kleiner lokaler
-Responses beansprucht dieser NGINX-Body-Filter kein Pre-Commit-Deny. Ein sicheres Post-Commit-Ergebnis ist `log_only` mit
+Verbindungsabbruchs. Für eine bereits freigegebene Response beansprucht dieser
+NGINX-Body-Filter kein Pre-Commit-Deny. Ein sicheres Post-Commit-Ergebnis ist `log_only` mit
 unverändertem sichtbarem Status; ein striktes Ergebnis ist
 `abort_connection` mit bereits sichtbarem Status und einem bestätigten
 Verbindungsabbruch. Keines von beiden ist ein getarnter erfolgreicher
@@ -789,6 +780,26 @@ Phase-4-Modus fügt ein Connector-eigenes kumuliertes
 Response-Inspection-Budget hinzu; Engine-Policy sowie Zähler- und
 Datei-Read-Sicherheitsprüfungen gelten weiterhin.
 
+## Phase-4-Ergebnis je Antworttyp
+
+Eine Antwort bis 64 KiB wartet, bis Phase 4 entschieden ist. Der Client erhält
+dann in jedem Modus den Status oder die Weiterleitung der Regel. Eine größere
+Antwort wird weitergeleitet, während sie geprüft wird; für einen späten Treffer
+gilt der gewählte Modus. Alle vier Connectoren folgen dieser Regel. Tabelle,
+Ausnahmen und Fehlerstatus stehen in
+[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
+
+Bei NGINX gilt:
+
+- Zurückgehalten wird nur die Hauptantwort. Ihre Bytes werden kopiert, höchstens
+  64 KiB je Antwort. Die Puffer zum Backend bleiben dadurch frei.
+- `strict` und `off` halten auch bei einer größeren Backend-Antwort mit
+  `Content-Length` die letzten Bytes zurück.
+- Ein Backend kann das Warten mit `X-Accel-Buffering: no` abschalten, die
+  Konfiguration mit `modsecurity_phase4_streaming_only on`.
+- HTTP/2 braucht `--with-http_v2_module`. HTTP/3 braucht
+  `--with-http_v3_module` und eine TLS-Bibliothek mit QUIC-Unterstützung.
+
 ## Phase-4-Modus und Eigentümerschaft von Response-Body-Limits
 
 Response-Body-Inspection-Limit und Limit-Aktion werden ausschließlich durch
@@ -803,16 +814,14 @@ Response-Inspection-Budget hinzu. libModSecurity besitzt die WAF-Auswahl und
 `SecResponseBodyMimeTypesClear`, `SecResponseBodyLimit` und
 `SecResponseBodyLimitAction`.
 
-Diese Regel gilt für native Integrationen und Response-Pfade über die Common
-Runtime. Eine reine Request-Route benötigt für Phase 4 weiterhin den
-unterstützten Response-Observer beziehungsweise Companion; die Wahl eines
-Modus erzeugt keinen fehlenden Response-Pfad.
+Diese Regel gilt für jede native Integration und für Response-Pfade über die
+Common Runtime.
 
 Es gibt keine Ersatz-Einstellung für Connector-Inspection-Bytes.
 Common-Runtime-Speicherlimits sind keine WAF-Inspection-Policy. Unabhängige
 Allokations-, Pufferspeicher-,
 Chunk-/Message-/Frame-, Timeout-, Überlauf- und Transportlimits bleiben in
-jedem Modus aktiv. Ein puffernder Sidecar darf deshalb weiterhin eine Response
+jedem Modus aktiv. Ein Host darf deshalb weiterhin eine Response
 ablehnen, die nicht in seinen begrenzten Host-Speicher passt; das ist
 Host-Kapazität und keine WAF-Inspection-Policy.
 

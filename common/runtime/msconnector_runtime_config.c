@@ -234,44 +234,6 @@ static int assign_special_config_value(
     }
     return 1;
 }
-static int assign_response_companion_config_value(
-    msconnector_runtime *runtime,
-    const char *key,
-    const char *value,
-    char *error,
-    size_t error_len) {
-    size_t parsed;
-
-    if (strcmp(key, "response_companion_pending_limit") == 0 ||
-        strcmp(key, "response_companion_total_limit") == 0) {
-        if (!msconnector_parse_size(value, &parsed) || parsed == 0U ||
-            parsed > MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY) {
-            set_text_error(error, error_len, strcmp(key,
-                    "response_companion_pending_limit") == 0 ?
-                "response_companion_pending_limit must be between 1 and 1024" :
-                "response_companion_total_limit must be between 1 and 1024");
-            return 0;
-        }
-        if (strcmp(key, "response_companion_pending_limit") == 0) {
-            runtime->response_companion.pending_limit = parsed;
-        } else {
-            runtime->response_companion.total_limit = parsed;
-        }
-        return 1;
-    }
-    if (strcmp(key, "response_companion_ttl") == 0) {
-        if (!msconnector_parse_size(value, &parsed) ||
-            parsed < MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MIN_TTL_MS ||
-            parsed > MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_TTL_MS) {
-            set_text_error(error, error_len,
-                "response_companion_ttl must be between 1000 and 600000 milliseconds");
-            return 0;
-        }
-        runtime->response_companion.ttl_ms = (uint64_t)parsed;
-        return 1;
-    }
-    return -1;
-}
 static int assign_config_value(
     msconnector_runtime *runtime,
     const char *key,
@@ -309,11 +271,6 @@ static int assign_config_value(
     if (result >= 0) {
         return result;
     }
-    result = assign_response_companion_config_value(runtime, key, value, error,
-        error_len);
-    if (result >= 0) {
-        return result;
-    }
     set_text_error(error, error_len, "unknown configuration key");
     return 0;
 }
@@ -323,12 +280,6 @@ static void runtime_defaults(msconnector_runtime *runtime) {
     msconnector_config_init(&runtime->config);
     msconnector_body_policy_init(&runtime->body_policy);
     msconnector_resource_limits_init(&runtime->limits);
-    runtime->response_companion.pending_limit =
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY;
-    runtime->response_companion.total_limit =
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY;
-    runtime->response_companion.ttl_ms =
-        MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS;
     runtime->body_policy.request_body_mode = MSCONNECTOR_BODY_MODE_BUFFERED;
     runtime->body_policy.response_body_mode = MSCONNECTOR_BODY_MODE_NONE;
     (void)snprintf(runtime->owned.transaction_id_header,
@@ -344,13 +295,6 @@ static int validate_runtime_limits(
     }
     if (runtime->limits.max_event_json_bytes > SIZE_MAX - 2U) {
         set_text_error(error, error_len, "max_event_json_bytes is too large");
-        return 0;
-    }
-    if (runtime->response_companion.pending_limit >
-        runtime->response_companion.total_limit) {
-        set_text_error(error, error_len,
-            "response_companion_pending_limit must not exceed "
-            "response_companion_total_limit");
         return 0;
     }
     return 1;
@@ -465,20 +409,22 @@ static int parse_runtime_config_line(
     }
     return 1;
 }
-/* Read one line and return its length, or 0 at the end of the file and after a
- * read error. strlen() would stop at an embedded NUL and hide the rest of the
- * line. fgets() writes its terminator last, so the last NUL marks the end. */
-static size_t read_config_line(FILE *file, char *line, size_t line_size) {
-    size_t length = line_size - 1U;
+/* fgets() hides an embedded NUL and the rest of such a line would be dropped
+ * without notice. Read the line byte by byte and report the NUL instead. */
+static int read_config_line(FILE *file, char *line, size_t line_size, int *has_nul) {
+    size_t length = 0U;
+    int value = 0;
 
-    memset(line, '\n', line_size);
-    if (fgets(line, (int)line_size, file) == NULL) {
-        return 0U;
+    *has_nul = 0;
+    while (value != EOF && value != '\n' && length + 1U < line_size) {
+        value = getc(file);
+        if (value != EOF) {
+            *has_nul = *has_nul || value == 0;
+            line[length++] = (char)value;
+        }
     }
-    while (line[length] != '\0') {
-        --length;
-    }
-    return length;
+    line[length] = '\0';
+    return length > 0U && !ferror(file);
 }
 int load_runtime_config(
     msconnector_runtime *runtime,
@@ -489,7 +435,7 @@ int load_runtime_config(
     FILE *file;
     char line[RUNTIME_CONFIG_LINE_SIZE];
     unsigned long line_number = 0UL;
-    size_t length;
+    int has_nul;
 
     if (runtime == NULL || string_is_empty(connector_name) || string_is_empty(config_path)) {
         set_text_error(error, error_len, "connector name and config path are required");
@@ -507,9 +453,9 @@ int load_runtime_config(
         }
         return 0;
     }
-    while ((length = read_config_line(file, line, sizeof(line))) > 0U) {
+    while (read_config_line(file, line, sizeof(line), &has_nul)) {
         ++line_number;
-        if (strlen(line) != length) {
+        if (has_nul) {
             if (error != NULL && error_len > 0U) {
                 (void)snprintf(error, error_len,
                     "configuration line %lu contains a NUL byte", line_number);

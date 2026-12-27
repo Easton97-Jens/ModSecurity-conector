@@ -57,10 +57,9 @@ through `SecRuleEngine Off`.
 
 [rules/request-only.conf](rules/request-only.conf) enables request inspection.
 [rules/p1-p4-safe.conf](rules/p1-p4-safe.conf) adds response inspection and
-local illustration rule `9001801`. A response of up to 64 KiB waits for Phase 4,
-so the rule selects its status. A longer response has already started; Safe
-records the match as `log_only` and continues. See the
-[response hold](../../docs/phase4-mode-budget.md#response-hold).
+local illustration rule `9001801`. NGINX holds a response of up to 64 KiB until
+P4 has decided, so a denial replaces it with a 403. A larger response is
+forwarded while it is inspected; Safe then only records a late outcome.
 
 ## Strict profile boundary <a id="strict-profile-boundary"></a>
 

@@ -22,13 +22,11 @@ Kernabschlussbericht.
 | Apache | `native-httpd-module` | NOT EXECUTED | NOT EXECUTED | Nur ausgewählter P1--P4-Kern |
 | NGINX | `native-nginx-http-module` | NOT EXECUTED | NOT EXECUTED | Nur ausgewählter P1--P4-Kern |
 | HAProxy | `native-htx-filter` | NOT EXECUTED | NOT EXECUTED | Nur ausgewählter P1--P4-Kern |
-| Envoy | `ext_proc` | NOT EXECUTED | NOT EXECUTED | Nur ausgewählter P1--P4-Kern |
-| Traefik | `native-traefik-middleware` | NOT EXECUTED | NOT EXECUTED | Nur ausgewählter P1--P4-Kern |
 | lighttpd | `patched-native-lighttpd` | NOT EXECUTED | NOT EXECUTED | Nur ausgewählter P1--P4-Kern |
 
-Der ausgewählte Kern umfasst P1, P2, P3, P4-Regel 1100301, Safe-Late-Action,
+Der Zielvertrag des ausgewählten Kerns umfasst P1, P2, P3, P4-Regel 1100301, Safe-Late-Action,
 First Byte vor EOS, keinen vollständigen Response-Puffer, Event-Privacy und
-Cleanup. `make check-six-connector-core-completion` prüft die finalisierten
+Cleanup. `make check-four-native-core-completion` prüft die finalisierten
 Artefakte eines neuen Laufs.
 
 ## Aktuelle technische Grenzen

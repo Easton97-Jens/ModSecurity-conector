@@ -386,3 +386,12 @@ Also selected: [#439](https://github.com/owasp-modsecurity/ModSecurity-nginx/pul
 Early Hints default drop and [#398](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/398)
 configuration error ownership. No upstream Windows CI, full suite, or
 release version bump is imported.
+
+## Upstream sync 2026-12-22
+
+The upstream `master` at `a09a58221eff802d6afd61665fa248cc20a74152`
+includes PR #460, merged as `ffd7b66cad586e8eb54e8cd010f8c2a0b4a6aa21`.
+The Parent port preserves numbered NGINX regex captures when a configured
+`modsecurity_transaction_id` evaluates a regex-backed variable. The import
+base and Parent transaction ID validation remain in effect. The source map
+records this individual port. [Upstream PR #460](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/460)

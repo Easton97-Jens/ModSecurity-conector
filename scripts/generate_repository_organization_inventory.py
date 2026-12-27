@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FRAMEWORK = ROOT / "modules" / "ModSecurity-test-Framework"
 FRAMEWORK_PATH_PREFIX = "modules/ModSecurity-test-Framework/"
 GERMAN_MARKDOWN_SUFFIX = ".de.md"
-CONNECTORS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
+CONNECTORS = ("apache", "nginx", "haproxy", "lighttpd")
 VARIABLE_REFERENCE_RE = re.compile(
     r"\$\{?[A-Z][A-Z0-9_]*\}?|\$\([A-Z][A-Z0-9_]*\)"
 )

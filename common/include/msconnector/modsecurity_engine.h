@@ -11,7 +11,10 @@
 #include <stddef.h>
 
 #ifdef __cplusplus
+#include <atomic>
 extern "C" {
+#else
+#include <stdatomic.h>
 #endif
 
 typedef struct msconnector_modsecurity_engine_ops {
@@ -99,25 +102,9 @@ int msconnector_modsecurity_process_request_body(msconnector_modsecurity_transac
 int msconnector_modsecurity_append_request_body(msconnector_modsecurity_transaction *tx, const unsigned char *data, size_t size, msconnector_error *error);
 int msconnector_modsecurity_finish_request_body(msconnector_modsecurity_transaction *tx, msconnector_decision *decision, msconnector_error *error);
 int msconnector_modsecurity_process_response_headers(msconnector_modsecurity_transaction *tx, const msconnector_response *response, msconnector_decision *decision, msconnector_error *error);
-/* Response-companion variants are reserved for profiles whose request-side
- * protocol cannot carry P3/P4. They retain the same native transaction and
- * use the canonical companion route instead of pretending P3/P4 are direct.
- * They require a bound contract, see msconnector_modsecurity_transaction_bind_contract(). */
-int msconnector_modsecurity_process_response_headers_companion(
-    msconnector_modsecurity_transaction *tx, const msconnector_response *response,
-    msconnector_decision *decision, msconnector_error *error);
 int msconnector_modsecurity_process_response_body(msconnector_modsecurity_transaction *tx, const msconnector_response *response, msconnector_decision *decision, msconnector_error *error);
-int msconnector_modsecurity_process_response_body_companion(
-    msconnector_modsecurity_transaction *tx, const msconnector_response *response,
-    msconnector_decision *decision, msconnector_error *error);
 int msconnector_modsecurity_append_response_body(msconnector_modsecurity_transaction *tx, const unsigned char *data, size_t size, msconnector_error *error);
-int msconnector_modsecurity_append_response_body_companion(
-    msconnector_modsecurity_transaction *tx, const unsigned char *data, size_t size,
-    msconnector_error *error);
 int msconnector_modsecurity_finish_response_body(msconnector_modsecurity_transaction *tx, msconnector_decision *decision, msconnector_error *error);
-int msconnector_modsecurity_finish_response_body_companion(
-    msconnector_modsecurity_transaction *tx, msconnector_decision *decision,
-    msconnector_error *error);
 /* Requires a completed or terminal transaction. An earlier call fails without
  * changing the transaction, so the host can finish it and log afterwards. */
 int msconnector_modsecurity_process_logging(msconnector_modsecurity_transaction *tx, msconnector_error *error);

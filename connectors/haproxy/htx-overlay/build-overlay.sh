@@ -17,6 +17,8 @@ MODSECURITY_INCLUDE_DIR=${MODSECURITY_INCLUDE_DIR:?set MODSECURITY_INCLUDE_DIR}
 MODSECURITY_LIB_DIR=${MODSECURITY_LIB_DIR:?set MODSECURITY_LIB_DIR}
 HAPROXY_MODSECURITY_BINDING_CPPFLAGS=${HAPROXY_MODSECURITY_BINDING_CPPFLAGS:-}
 MAKE_JOBS=${MAKE_JOBS:-2}
+# HTTP/3 needs the QUIC API of OpenSSL 3.5 or newer, so it is opt-in.
+HAPROXY_HTX_QUIC=${HAPROXY_HTX_QUIC:-0}
 CONTRACT_FILE="$SCRIPT_DIR/version-contract.json"
 CONTRACT_PARSER="$SCRIPT_DIR/version_contract.py"
 PATCH_CONTEXT_CHECKER="$SCRIPT_DIR/verify-makefile-patch-context.py"
@@ -83,6 +85,11 @@ require_file "$SCRIPT_DIR/$MAKEFILE_PATCH" "HAProxy Makefile overlay"
 require_file "$PATCH_CONTEXT_CHECKER" "HAProxy Makefile patch context checker"
 command -v sha256sum >/dev/null 2>&1 || die "sha256sum is required for overlay build provenance"
 
+case "$HAPROXY_HTX_QUIC" in
+    0|1) ;;
+    *) die "HAPROXY_HTX_QUIC must be 0 or 1: $HAPROXY_HTX_QUIC" ;;
+esac
+
 version=$(tr -d '[:space:]' < "$SOURCE_DIR/VERSION")
 [ "$version" = "$HAPROXY_VERSION" ] || die "expected HAProxy $HAPROXY_VERSION, found '$version'"
 
@@ -106,18 +113,8 @@ cp "$CONNECTOR_ROOT/connectors/profile_registry.h" "$WORKTREE/src/connectors/pro
 cp -R "$CONNECTOR_ROOT/common/include/msconnector" "$WORKTREE/include/"
 require_file "$CONNECTOR_ROOT/common/src/header_validation_internal.h" "Common internal header"
 cp "$CONNECTOR_ROOT/common/src/header_validation_internal.h" "$WORKTREE/src/header_validation_internal.h"
-require_file "$CONNECTOR_ROOT/common/runtime/response_companion_client.c" "Common MRC1 client source"
-require_file "$CONNECTOR_ROOT/common/runtime/response_companion_client.h" "Common MRC1 client header"
-require_file "$CONNECTOR_ROOT/common/runtime/response_companion_protocol.h" "Common MRC1 protocol helper header"
-require_file "$CONNECTOR_ROOT/common/runtime/response_companion_transport.h" "Common MRC1 transport contract header"
-require_file "$CONNECTOR_ROOT/common/runtime/msconnector_runtime.h" "Common runtime contract header"
-cp "$CONNECTOR_ROOT/common/runtime/response_companion_client.c" "$WORKTREE/src/msconnector_response_companion_client.c"
-cp "$CONNECTOR_ROOT/common/runtime/response_companion_client.h" "$WORKTREE/src/response_companion_client.h"
-cp "$CONNECTOR_ROOT/common/runtime/response_companion_protocol.h" "$WORKTREE/src/response_companion_protocol.h"
-cp "$CONNECTOR_ROOT/common/runtime/response_companion_transport.h" "$WORKTREE/src/response_companion_transport.h"
-cp "$CONNECTOR_ROOT/common/runtime/msconnector_runtime.h" "$WORKTREE/src/msconnector_runtime.h"
 
-COMMON_SOURCES='config.c config_parser.c directive_spec.c directive_adapter.c request_helpers.c response_helpers.c request_mapper_contract.c response_mapper_contract.c headers.c event.c event_jsonl.c json_escape.c rule_id.c log_sanitize.c redaction.c resource_limits.c dos_guard.c error.c status.c body_policy.c crs.c transaction_state.c decision.c decision_action.c late_intervention.c flow_guard.c integrity_event.c rule_loader.c rule_merge.c http_status.c block_statuses.c path_policy.c intervention.c rule_error.c artifacts.c artifact_layout.c'
+COMMON_SOURCES='config.c config_parser.c directive_spec.c directive_adapter.c request_helpers.c response_helpers.c request_mapper_contract.c response_mapper_contract.c headers.c event.c event_jsonl.c json_escape.c rule_id.c log_sanitize.c redaction.c resource_limits.c dos_guard.c error.c status.c body_policy.c crs.c transaction_state.c decision.c decision_action.c late_intervention.c flow_guard.c integrity_event.c rule_loader.c http_status.c block_statuses.c path_policy.c intervention.c'
 for source in $COMMON_SOURCES; do
     require_file "$CONNECTOR_ROOT/common/src/$source" "Common SDK source"
     cp "$CONNECTOR_ROOT/common/src/$source" "$WORKTREE/src/msconnector_$source"
@@ -142,6 +139,7 @@ done
 
 make -C "$WORKTREE" TARGET=linux-glibc -j "$MAKE_JOBS" \
 	USE_OPENSSL=1 \
+	USE_QUIC="$HAPROXY_HTX_QUIC" \
     CFLAGS="-I$WORKTREE/src/connectors -I$MODSECURITY_INCLUDE_DIR $HAPROXY_MODSECURITY_BINDING_CPPFLAGS" \
     ADDLIB="$modsecurity_library -Wl,-rpath,$MODSECURITY_LIB_DIR -lstdc++" \
     haproxy
@@ -149,6 +147,7 @@ make -C "$WORKTREE" TARGET=linux-glibc -j "$MAKE_JOBS" \
 [ -x "$WORKTREE/haproxy" ] || die "HAProxy build did not produce $WORKTREE/haproxy"
 {
     printf 'haproxy_version=%s\n' "$version"
+    printf 'quic=%s\n' "$HAPROXY_HTX_QUIC"
     printf 'source_dir=%s\n' "$SOURCE_DIR"
     printf 'source_makefile_sha256=%s\n' "$(sha256_of "$SOURCE_DIR/Makefile")"
     printf 'overlay_filter_sha256=%s\n' "$(sha256_of "$SCRIPT_DIR/haproxy_modsecurity_htx_filter.c")"

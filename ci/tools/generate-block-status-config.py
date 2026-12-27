@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 
-SUPPORTED_CONNECTORS = ("nginx", "apache", "haproxy", "envoy", "traefik", "lighttpd")
+SUPPORTED_CONNECTORS = ("nginx", "apache", "haproxy", "lighttpd")
 
 # Keep this list in sync with the global block-status contract implemented by
 # common/src/block_statuses.c and exposed through common/include/msconnector/block_statuses.h.

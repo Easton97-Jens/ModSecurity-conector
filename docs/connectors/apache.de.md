@@ -35,22 +35,21 @@ payload-sichere Event-Primitiven; es besitzt keine Apache-Objekte.
 
 | Lifecycle-Bereich | Ausgewählte Apache-Verantwortung | Grenze |
 | --- | --- | --- |
-| P1/P2 | Request-Metadaten mappen und Request-Bodies über den Inputpfad verarbeiten | Request-Body-Verarbeitung bei EOS abschließen |
+| P1/P2 | Request-Metadaten mappen, den Request-Body zurückhalten und über den Inputpfad verarbeiten | Request-Body-Verarbeitung bei EOS abschließen, bevor ein Handler läuft |
 | P3 | Response-Header vor der Commit-Grenze mappen | Ursprungs- und sichtbaren Statuskontext erhalten |
-| P4 | Jeden begrenzten Daten-Bucket genau einmal anhängen; in Safe und Strict bis zu 64 KiB zurückhalten | Ein Phase-4-Finish bei EOS; Next-Filter-Forwarding ist die Source-Commit-Grenze. Siehe [Rückhalt der Antwort](../phase4-mode-budget.de.md#rückhalt-der-antwort) |
+| P4 | Jeden begrenzten Daten-Bucket genau einmal anhängen; eine Antwort bis 64 KiB zurückhalten, eine größere während der Prüfung weiterleiten | Ein Phase-4-Finish am Ende der Antwort; die Weitergabe an den nächsten Filter ist die Commit-Grenze |
 | Logging | Nur Metadaten enthaltende Events ausgeben und Transaktionszustand freigeben | Event-Payloads enthalten keine Response-Bodies |
 
 ### Request-Body vor dem Phase-2-Urteil
 
-Im ausgewählten Streaming-Modus reicht der Input-Filter jeden inspizierten
-Bucket sofort an seinen Leser weiter und schließt P2 bei End-of-Stream ab.
-Ein konsumierender Handler wie <code>mod_proxy</code> kann daher Body-Bytes
-vor dem P2-Urteil erhalten: ein P2-Block bricht den Request ab, aber bereits
-weitergeleitete Buckets werden nicht zurückgeholt. Das Opt-in-Pre-Forward-
-Verdict-Gate, das den Body bis zum P2-Ergebnis halten würde, existiert nur
-als [Design](apache-phase-gate-plan.de.md) und ist nicht ausgeführt.
-Blocking-Profile halten den Request-Body nicht vom Handler fern, bis dieses
-Gate implementiert und in einem Host-Lauf verifiziert ist.
+Das Modul liest den vollständigen Request-Body, bevor ein Handler läuft, und
+entscheidet P2 an dessen Ende. Ein Handler wie <code>mod_proxy</code> bekommt
+dieselben Bytes erst, nachdem P2 die Anfrage erlaubt hat; eine gesperrte Anfrage
+erreicht weder ein Backend noch ein Skript.
+[Request-Body zurückhalten](../../connectors/apache/README.de.md#request-body-zurückhalten)
+beschreibt Speicherung, Grenzen und was damit nicht geht. Die
+[Richtlinie zum Zurückhalten des Request-Bodys](request-body-hold-policy.de.md)
+gilt für alle Connectoren.
 
 Jede erfolgreich erzeugte native <code>Transaction</code> gehört der primären
 Apache-Anfrage, die sie erzeugt hat. Der Adapter veröffentlicht sie erst nach
@@ -69,6 +68,12 @@ Output-Guard <code>EMITTING</code> ist, mit Apache-Marker
 <code>no_local_copy</code> und passendem unmittelbaren
 Vorgängerstatus/<code>REDIRECT_STATUS</code>; der Guard weist einen zweiten Hop
 ab.
+
+Die Common-Transaktionsmetadaten des Connectors fassen eine Request-URI mit
+bis zu 16.383 Byte. Wenn HTTPD eine Request-Zeile oberhalb dieses URI-Limits
+akzeptiert, antwortet der Connector mit `414` und lässt die überlange URI im
+Protokollfehler-Event weg. HTTPDs `LimitRequestLine` kann die Anfrage früher
+abweisen.
 
 ## Build
 
@@ -94,14 +99,12 @@ Enable/Disable-Direktive.
 
 Das native Modul verarbeitet P1 bis P4 in seinen Host-Hooks und Filtern. P3
 kann handeln, bevor die Response committed ist, wenn ausgewählter Case und
-Hostzustand es erlauben. Die normale P4-Regelauswertung endet bei EOS. Jeder
-Response-Daten-Bucket wird genau einmal angehängt, FLUSH und andere
-Apache-Metadaten vor EOS bleiben erhalten. In Safe und Strict hält der Filter bis
-zu 64 KiB einer Antwort zurück, bis P4 entschieden hat, siehe
-[Rückhalt der Antwort](../phase4-mode-budget.de.md#rückhalt-der-antwort). Eine längere Antwort geht so an den nächsten
-Filter, wie sie eintrifft; nur ihr terminales EOS-Fragment wartet auf den
-einmaligen Aufruf von
-`msc_process_response_body` und die Late-Action-Auflösung.
+Hostzustand es erlauben. Die P4-Regelauswertung endet einmal, am Ende der
+Antwort. Der Filter hängt jeden Daten-Bucket genau einmal an und hält eine
+Antwort bis 64 KiB bis zu dieser Entscheidung zurück. Eine P4-Regel kann den
+Status dann noch setzen. Eine größere Antwort wird weitergeleitet, während sie
+geprüft wird. Siehe
+[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../phase4-response-result.de.md).
 
 Response-Inspektion hängt von Connector <code>modsecurity on</code>, dem
 geladenen <code>SecRuleEngine</code>-Modus, <code>SecResponseBodyAccess</code>
@@ -137,10 +140,11 @@ Commit-Grenze des Source-Contracts; zusätzlich behält der Filter seinen
 EOS-Release-Guard und Apaches `r->bytes_sent`-Metadaten.
 
 Die normale P4-Regelauswertung erfolgt nicht pro Chunk, sondern endet bei EOS,
-mit der oben beschriebenen Ausnahme für terminale Inspektionsfehler. Ein Deny
-oder Redirect aus P4 ersetzt eine Antwort deshalb nur, solange der Rückhalt
-dauert. Off bewahrt die native
-Interventionsbehandlung ohne zusätzliche Late-Policy. Safe ordnet ein
+mit der oben beschriebenen Ausnahme für terminale Inspektionsfehler. Ein
+P4-Deny oder Redirect erreicht den Client nur, solange die Antwort
+zurückgehalten wird. Nach der Freigabe bleibt P3 der Punkt, der den Status noch
+setzen kann. Off bewahrt die native Interventionsbehandlung ohne zusätzliche
+Late-Policy und bricht eine freigegebene Antwort ab. Safe ordnet ein
 disruptives EOS-Ergebnis als `log_only` zu und erhält die bereits
 weitergereichte Response. Strict verwendet `abort_connection`. Source-Wiring
 für diesen Abort beweist weiterhin keinen client-sichtbaren Abbruch.
@@ -148,8 +152,8 @@ für diesen Abort beweist weiterhin keinen client-sichtbaren Abbruch.
 | P4-Frage | Erforderliche Beobachtung |
 | --- | --- |
 | Regel beobachtet | Reale Host-Phase-4-Regelbeobachtung mit ausgewählter Regel/Profil |
-| Progressives Präfix | Ein client-sichtbares erstes Byte vor Response-EOS, erhaltenes FLUSH/Metadaten und genau ein Append pro Daten-Bucket |
-| P4-Deny vor Commit | Der Status der Regel für eine Antwort bis 64 KiB in Safe und Strict; keiner nach einem weitergereichten Präfix |
+| Freigegebene Antwort | Bei mehr als 64 KiB: ein client-sichtbares erstes Byte vor Response-EOS und genau ein Append pro Daten-Bucket |
+| P4-Deny vor Commit | Bis 64 KiB: Der Client erhält den Status der Regel und kein Byte der ursprünglichen Antwort |
 | Safe Late Result | Angeforderte Aktion, tatsächliches <code>log_only</code>, unveränderter sichtbarer Status und Late-Flag |
 | Strict Late Result | Tatsächliche Abort-Aktion und Host-/Client-Nachweis des aufgezeichneten Abbruchs |
 
@@ -183,9 +187,7 @@ Direktiven. Verwenden Sie die registrierte Modulsyntax und die vollständige
 Referenz, statt eine Legacy-Direktive, Merge-Regel oder Ausdruckssyntax als
 portabel anzunehmen. P4-Response-Body- und Post-Commit-Verhalten bleiben
 evidence-gesteuert; ein Regelmatch, Quellzweig oder historische Matrix ist
-keine Promotion. Der progressive Apache-Pfad ist eine begrenzte
-Adapterübersetzung, kein generisches Connector-Buffering-Modell und keine
-Behauptung eines client-sichtbaren späten Abbruchs.
+keine Promotion.
 
 ## Verwandte Referenzen
 

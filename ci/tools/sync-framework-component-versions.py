@@ -70,7 +70,6 @@ OFFICIAL_LIGHTTPD_RELEASE_ROOT_URL = "https://download.lighttpd.net/lighttpd"
 OFFICIAL_HAPROXY_RELEASE_ROOT_URL = "https://www.haproxy.org/download"
 OFFICIAL_CRS_REPOSITORY = "https://github.com/coreruleset/coreruleset.git"
 OFFICIAL_MODSECURITY_REPOSITORY = "https://github.com/owasp-modsecurity/ModSecurity.git"
-ENVOY_PROJECTION = "Envoy projection"
 LIGHTTPD_PROJECTION = "Lighttpd projection"
 LIGHTTPD_RESOLUTION_DEPENDENCY = "Lighttpd resolution dependency"
 HAPROXY_RUNTIME_TUPLE = "HAProxy runtime tuple"
@@ -162,7 +161,6 @@ REFERENCES = ("literal", "references")
 # resolve their tuples. Framework-only pins are intentionally not listed and
 # cannot influence Parent output.
 SOURCE_REGISTRY = (
-    SourceField("ENVOY_VERSION", True, LITERAL, _semantic_version, ENVOY_PROJECTION),
     SourceField("LIGHTTPD_SERIES", True, LITERAL, _series, "Lighttpd provenance"),
     SourceField(
         "LIGHTTPD_RELEASE_ROOT_URL",
@@ -359,11 +357,6 @@ class RenderedTarget:
 # Test/provisioning/broker sources are Framework-owned and are never write targets.
 TARGET_REGISTRY = (
     TargetSpec(
-        "connectors/envoy/config/envoy-ext-proc-versions.env",
-        (("ENVOY_RELEASE", "ENVOY_VERSION"), ("ENVOY_IMAGE", "ENVOY_IMAGE")),
-        "shell",
-    ),
-    TargetSpec(
         "connectors/lighttpd/lighttpd-version.contract",
         (
             ("LIGHTTPD_SERIES", "LIGHTTPD_SERIES"),
@@ -416,7 +409,6 @@ FRAMEWORK_SHA_PROJECTION_TARGETS = (
     FrameworkShaProjectionSpec(".github/workflows/ci-findings-regressions.yml", "framework-workflow", 1, 1),
     FrameworkShaProjectionSpec(".github/workflows/lint.yml", "framework-workflow", 1, 1, gate_count=1),
     FrameworkShaProjectionSpec(".github/workflows/nginx-root-broker.yml", "framework-workflow", 1, 0),
-    FrameworkShaProjectionSpec(".github/workflows/open-connectors-smoke.yml", "framework-workflow", 1, 1),
     FrameworkShaProjectionSpec(".github/workflows/protocol-contract.yml", "framework-workflow", 2, 2, gate_count=2),
     FrameworkShaProjectionSpec(".github/workflows/quick-framework-check.yml", "framework-workflow", 1, 1),
     FrameworkShaProjectionSpec(".github/workflows/reusable-five-connectors-profile.yml", "framework-workflow", 3, 3),
@@ -428,13 +420,11 @@ FRAMEWORK_SHA_PROJECTION_TARGETS = (
     FrameworkShaProjectionSpec(".github/workflows/test-apache.yml", "framework-workflow", 2, 2),
     FrameworkShaProjectionSpec(".github/workflows/test-common.yml", "framework-workflow", 1, 1),
     FrameworkShaProjectionSpec(".github/workflows/test-connectors-with-crs-no-mrts.yml", "framework-workflow", 2, 2),
-    FrameworkShaProjectionSpec(".github/workflows/test-envoy.yml", "framework-workflow", 1, 1),
     FrameworkShaProjectionSpec(".github/workflows/test-full-smoke-sequential.yml", "framework-workflow", 2, 2),
     FrameworkShaProjectionSpec(".github/workflows/test-haproxy.yml", "framework-workflow", 1, 1),
     FrameworkShaProjectionSpec(".github/workflows/test-lighttpd.yml", "framework-workflow", 1, 1),
     FrameworkShaProjectionSpec(".github/workflows/test-nginx-exact-head.yml", "framework-workflow", 1, 1),
     FrameworkShaProjectionSpec(".github/workflows/test-nginx.yml", "framework-workflow", 1, 1),
-    FrameworkShaProjectionSpec(".github/workflows/test-traefik.yml", "framework-workflow", 1, 1),
 )
 
 # Security boundary: the general Framework updater must never regain ownership
@@ -807,7 +797,6 @@ def _validate(values: dict[str, str]) -> None:
 
 def _validate_versions(values: dict[str, str]) -> None:
     for key in (
-        "ENVOY_VERSION",
         "LIGHTTPD_VERSION",
         "HAPROXY_VERSION",
         "HAPROXY_HTX_VERSION",
@@ -1321,7 +1310,6 @@ def _render_targets(
     mrts_sha: str | None = None,
 ) -> list[RenderedTarget]:
     derived = {
-        "ENVOY_IMAGE": f"envoyproxy/envoy:v{values['ENVOY_VERSION']}",
         "MODSECURITY_REF_COMMAND": (
             f'MODSECURITY_REF="{values["MODSECURITY_V3_RELEASE_TAG"]}"'
         ),

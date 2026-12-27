@@ -56,10 +56,11 @@ Engine-Regelauswertung über `SecRuleEngine Off`.
 
 [rules/request-only.conf](rules/request-only.conf) aktiviert Request-Inspektion.
 [rules/p1-p4-safe.conf](rules/p1-p4-safe.conf) ergänzt Response-Inspektion und
-die lokale Beispielregel `9002801`. Eine Antwort bis 64 KiB wartet auf Phase 4,
-die Regel bestimmt also ihren Status. Eine längere Antwort hat bereits begonnen;
-Safe zeichnet den Treffer als `log_only` auf und setzt fort. Siehe
-[Rückhalt der Antwort](../../docs/phase4-mode-budget.de.md#rückhalt-der-antwort).
+die lokale Beispielregel `9002801`. Apache hängt jeden Daten-Bucket an die
+Engine an. Eine Response bis 64 KiB hält Apache zurück, bis P4 entschieden hat;
+eine Ablehnung ersetzt sie dann vollständig. Eine größere Response wird
+weitergeleitet, während sie geprüft wird. Ein disruptives Ergebnis kommt für sie
+nach dem Response-Commit: Safe zeichnet es als `log_only` auf und setzt fort.
 
 ## Strict-Profilgrenze <a id="strict-profilgrenze"></a>
 

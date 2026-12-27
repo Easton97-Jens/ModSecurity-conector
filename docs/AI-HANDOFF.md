@@ -4,98 +4,70 @@
 
 ## Snapshot and goal
 
-Snapshot **2026-11-28 UTC** (Claude Code). Goal: take over upstream
-ModSecurity-nginx #410 (`satisfy any`), the #411 request-body post-handler
-context check, and the open upstream PRs #421 (chunked/`Connection` headers
-seen by the rules) and #423 (absolute `Location` seen by the rules) into the
-Parent NGINX connector, and apply them to every other connector where the
-same defect exists. Parent branch: `claude/nginx-upstream-sync-20261128`;
-base `48c4672dc07458411288570515bb8357f1e9e581`. Delivery target: a Draft PR
-from this branch on `Easton97-Jens/ModSecurity-conector`; read back its
-current head, CI and Sonar state before continuing. No merge is authorized.
+Snapshot **2026-12-25 UTC** (Claude Code). Goal: all four native connectors,
+Apache, NGINX, HAProxy (HTX), and lighttpd, work and answer alike where the
+hosts allow it, and the documentation says what each of them can do.
 
-The previous MRTS → Framework → Parent pin chain is complete: Parent #460
-(`d21e34eb`) integrated Framework `b4d619127a3fbd2a4074998e874c592d693413b9`.
-Its details remain in the
-[2026-11-22 Change Record (historical)](https://github.com/Easton97-Jens/ModSecurity-conector/blob/0c8252d118b40afe680eab7f5cc88913568b8ba7/reports/audits/change-records/CR-20261122-reviewed-mrts-pin-chain.md).
+- Merged: the corrections of the C review (Parent #595, Framework #314) and
+  the removal of the retired connectors (Parent #602, Framework #316, #318).
+- Merged: the common Phase 4 behavior, HTTP/2 and HTTP/3, the same request view
+  for rules, and the tables in the [README](../README.md) (Parent #607).
+- Merged: Apache holds the request body until Phase 2 is decided (Parent #613).
+- In this change: the unused response companion is removed. HAProxy inspects
+  everything in its own process.
+- Archive: the branch `master_archiv_20261224` in both repositories keeps
+  every removed file.
+
+Read back the current head, CI and Sonar state before continuing. On
+2026-12-24 the owner allowed merging the pull requests of this task in both
+repositories once CI and Sonar are green.
 
 ## Relevant components and completed work
 
-- `connectors/nginx/src/ngx_http_modsecurity_access.c`:
-  `ngx_http_modsecurity_access_result()` finalizes access-phase interventions
-  under `satisfy any`, keeps returning the status under `satisfy all`, and
-  reports `NGX_OK` as `NGX_DECLINED`; `ngx_http_modsecurity_request_read()`
-  handles a missing context.
-- `connectors/nginx/src/ngx_http_modsecurity_header_filter.c`:
-  `ngx_http_modsecurity_chunked_outcome()` (#421) and
-  `ngx_http_modsecurity_location()` (#423).
-- Provenance in `connectors/nginx/SOURCE_MAP.json` and the EN/DE origin map
-  and README; facts, commands and runtime results in
-  [CR-20261128-nginx-upstream-access-and-response-headers](../reports/audits/change-records/CR-20261128-nginx-upstream-access-and-response-headers.md).
+- Common: `response_hold.h` holds the limit of 64 KiB and the media types that
+  are never held.
+- Apache: `connectors/apache/src/msc_filters.c` holds the response and
+  `msc_request_hold.c` the request body;
+  `msc_apache_mapper.c` maps the path and the accepting address.
+- NGINX: `ngx_http_modsecurity_body_filter.c` and
+  `ngx_http_modsecurity_header_filter.c`.
+- HAProxy: `htx-overlay/haproxy_modsecurity_htx_filter.c`.
+- lighttpd: the core patch with stream hook interface 3 and
+  `module/mod_msconnector.c`.
 
-Cross-connector review: Apache (phase 1 in `post_read_request`, phase 2 in
-`fixups`), HAProxy (HTX `http_reply_and_close()`, SPOE by operator rule
-order), Envoy, Traefik and lighttpd have no equivalent defect, so no other
-connector source changed.
-
-## Changes selected for the PR
-
-The two NGINX source files, `SOURCE_MAP.json`, the EN/DE origin map and
-README, the EN/DE Change Record and this handoff pair. No Framework, MRTS,
-gitlink, workflow or Common change.
+What the client sees is described in
+[phase4-response-result.md](phase4-response-result.md), the protocols in
+[protocol-parity.md](protocol-parity.md), and the request view in
+[connectors/README.md](connectors/README.md#what-rules-see). Results are in
+[CR-20261225-connector-parity](../reports/audits/change-records/CR-20261225-connector-parity.md).
 
 ## Decisions, rejected approaches and open work
 
-- The `satisfy any` handling sits at the single handler exit instead of at
-  the five upstream call sites, because the Parent handler funnels all
-  results through `ngx_http_modsecurity_request_result()`.
-- No Framework case was added: the scenarios need host-specific NGINX
-  directives, the I12 path is frozen, and the compact default suite was not
-  expanded. Run-private before/after checks are the evidence.
-- 407 is normalized to 403 by the Common block-status table, and requests
-  without `Host` are rejected by the Common request mapper; both are existing
-  local policy, not changed here.
-- Open: HTTP/3 runtime; a follow-up sync if upstream #421/#423 change before
-  they merge; upstream #414/#416/#417 touch the same resolvers.
-
-## Executed checks and limitations
-
-| Scope | Result and boundary |
-| --- | --- |
-| `SECURITY_TOOLS_AUTO=0 make check-nginx-c-standards` | passed (C17, C23, c2y with `-Wall -Wextra -Werror`) |
-| NGINX 1.31.8 builds via `prepare-nginx-build.sh` | h1 and h1-h2, fix and `origin/master` baseline; pinned libModSecurity v3.0.17 and PCRE2 from the Codex cache |
-| run-private H1 checks (39) | fix 35/39, baseline 20/39; the four deviations are the Common 407 and `Host` policies |
-| run-private H2/TLS checks (8) | fix 8/8, baseline 4/8 |
-| `make check-nginx-common-adoption` | failed with the old pin `b4d6191` (pre-#423 collection contract); passes with Framework `3ee3ac86`, now pinned on `master` by #465 |
-
-HTTP/3, sanitizers, Valgrind, specialist smokes and Framework cases were not
-run. Raw results:
-`$CODEX_RUN_ROOT/nginx-upstream-sync-20261128/` (local run root, not
-committed).
-Documentation and Change Record check results are in the Change Record.
+- Owner decision of 2026-12-24: every connector holds a response of up to
+  64 KiB until Phase 4 is decided. HTTP/2 and HTTP/3 are wanted where the host
+  offers them.
+- The Apache output filter stays before `mod_headers`. Behind `mod_deflate`,
+  Phase 4 would inspect compressed bodies.
+- Five NGINX protocol flags stay `not_implemented`, although the live test
+  passed. A positive state requires a runner in the Framework.
+- Do not change the branches `ModSecurity-conectoren`, `master2`, `rust` and
+  `codex/rust-migration-20261222`.
+- Approved by the owner for later pull requests, each with proof that nothing
+  needs the files: `connectors/_template`, the Go tool files, unused Common
+  sources and a shorter `.gitleaksignore`. Since 2026-12-25 also the outdated
+  product facts in `.codex/context/`; the rules in those files stay unchanged.
 
 ## Repository-derived start, build and test commands
 
 Use current `AGENTS.md`, routed policies, the root `Makefile` and the pinned
-Framework. Relevant checks for this change: `make check-nginx-c-standards`,
-`make check-bilingual-docs`, `make check-doc-links`,
-`ci/tools/new-change-record.py check` and `bypass git diff --check`.
-Local NGINX builds use `modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh`
-with a run-scoped `BUILD_ROOT` and `MSCONNECTOR_COMMON_SRC` set to `common/src`.
+Framework. Relevant checks: `make quick-check`,
+`common/tests/run-unit-tests.sh`, `make check-bilingual-docs`,
+`make check-doc-links`, `ci/tools/new-change-record.py check` with the
+Framework in `PYTHONPATH`, and `git diff --check`.
 
 ## Next steps
 
-1. Done: Framework #189 merged (`3ee3ac86`); the gitlink was updated on
-   Parent `master` by #465 (`update-submodules.yml`, merged as `0c2698a2`),
-   because the local pre-commit hook admits a staged gitlink only with an
-   operator-owned admission. Follow-up for SonarCloud `c:S1659`: Framework
-   #195 (`987cd754`) and Parent pin #466 (`252991a5`) merged; both
-   declarations are split in this branch. The local Sonar integration is
-   suspended at the user's direction (scanner: "Pending workspace limit
-   reached"); commits and pushes run without the local Sonar hook while PR
-   CI secret scanning and SonarCloud stay in force.
-2. Read back the Draft PR head, CI checks, reviews and the Sonar Quality Gate
-   for this branch; remediate only task-owned findings with follow-up commits.
-3. If upstream #421 or #423 change before merging, compare their final heads
-   with `connectors/nginx/SOURCE_MAP.json` and sync again.
-4. Optional: HTTP/3 runtime check with the `h1-h2-h3-quic` profile.
+1. Deliver the approved removals, Framework references first.
+2. Remove the branches for the earlier Connector from the Framework tests.
+3. Repair the opt-in HTTP/2 acceptance run for HAProxy in the Framework.
+4. Run the canonical evidence targets of all four hosts.

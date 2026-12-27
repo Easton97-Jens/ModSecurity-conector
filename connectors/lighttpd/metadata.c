@@ -16,15 +16,15 @@ static const msconnector_lighttpd_adapter_metadata lighttpd_metadata = {
             MSCONNECTOR_CAPABILITY_RESPONSE_HEADERS |
             MSCONNECTOR_CAPABILITY_CUSTOM_TRANSACTION_ID,
         "lighttpd",
-        "minimal-runtime-smoke",
+        "patched-native-lighttpd",
         "lighttpd",
-        "The stock native Phase-1 request-header path has a real-host smoke producer. Response-header Phase 3 is implemented but not asserted. A separately patched Framework-version-synchronized core/module pair has non-promoted borrowed request and HTTP/1 identity entity-response source hooks; its Phase-4 runtime evidence remains unverified."
+        "The patched lighttpd core and native module expose request and HTTP/1 identity response entity hooks. Matching host evidence is required before runtime qualification."
     },
     "lighttpd",
     "lighttpd",
     "repository-local-native-module",
     "connectors/lighttpd",
-    "native lighttpd plugin with request/response header mapping and Phase-1 deny; stock body modes disabled, with separately patched non-promoted HTTP/1 identity entity-body hooks",
+    "native lighttpd module compiled with the matched patched host and linked to libModSecurity; runtime capabilities require matching host evidence",
     "link_verified",
     "minimal_runtime_smoke",
     "partial_runtime_path"

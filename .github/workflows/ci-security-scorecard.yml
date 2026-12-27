@@ -2,7 +2,7 @@ name: OpenSSF Scorecard
 
 on:
   pull_request:
-    branches: [master, ModSecurity-conectoren]
+    branches: [master]
   push:
     branches: [master]
   schedule:

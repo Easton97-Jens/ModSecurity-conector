@@ -124,7 +124,7 @@ Alle Befehle liefen im Task-Worktree auf dem Branch
 | Befehl | Ergebnis |
 | --- | --- |
 | `SECURITY_TOOLS_AUTO=0 make check-nginx-c-standards` | bestanden: C17, C23 und c2y kompilieren mit `-Wall -Wextra -Werror` |
-| `bypass sh modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh` (`NGINX_PROTOCOL_PROFILE=h1` und `h1-h2`, Fix und `origin/master`-Baseline) | bestanden: vier NGINX-1.31.8-Builds mit dem gepinnten libModSecurity-v3.0.17-Präfix; `ldd` löst `libmodsecurity.so.3` und `libpcre2-8.so.0` aus dem Codex-Komponenten-Cache auf, nicht aus `/usr/lib` |
+| `sh modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh` (`NGINX_PROTOCOL_PROFILE=h1` und `h1-h2`, Fix und `origin/master`-Baseline) | bestanden: vier NGINX-1.31.8-Builds mit dem gepinnten libModSecurity-v3.0.17-Präfix; `ldd` löst `libmodsecurity.so.3` und `libpcre2-8.so.0` aus dem Codex-Komponenten-Cache auf, nicht aus `/usr/lib` |
 | run-privater H1-Regressionsclient (39 Prüfungen), Fix und Baseline | Fix 35/39, Baseline 20/39; die vier verbleibenden Abweichungen sind lokale Common-Regeln (siehe unten) |
 | run-private H2/TLS-Prüfungen mit `curl` (8 Prüfungen), Fix und Baseline | Fix 8/8, Baseline 4/8 |
 | `make check-bilingual-docs` | bestanden |
@@ -132,7 +132,7 @@ Alle Befehle liefen im Task-Worktree auf dem Branch
 | `make check-variable-documentation` | bestanden |
 | `make check-nginx-c-standard-wiring` | bestanden |
 | `ci/tools/new-change-record.py check` | bestanden (nur Struktur) |
-| `bypass git diff --check` | bestanden |
+| `git diff --check` | bestanden |
 | `make check-nginx-common-adoption` mit dem gepinnten Framework `b4d619127a3fbd2a4074998e874c592d693413b9` | fehlgeschlagen: „reviewed validated wrapper surface“ und „reviewed synthetic and chained traversal“; der gepinnte Vertrag verlangt, dass verkettete Header unverändert übergeben werden, was #423 für `Location` bewusst ändert |
 | derselbe Checker aus dem Framework-Branch `claude/nginx-location-contract-20261128` | bestanden (77/77) für diesen Branch und für `origin/master` |
 | lokale Pin-Vorbereitung: `ci/tools/sync-framework-component-versions.py --validate`/`--sync`/`--check` und `--verify-primary --staged` für Framework `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216`; `.codex/bin/validate-codex-inheritance.py --check`; `make check-nginx-common-adoption` mit diesem Pin | alle bestanden; den Commit verweigerte der Sonar-Pre-Commit-Hook, der einen gestagten Gitlink nur mit betreiberseitiger Freigabe zulässt, daher wurde die lokale Vorbereitung verworfen |

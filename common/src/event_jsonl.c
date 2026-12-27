@@ -160,6 +160,15 @@ int msconnector_event_write_jsonl_line(const msconnector_event *event, char *dst
 }
 
 int msconnector_open_private_event_file(const char *path, int *out_fd) {
+#if !defined(_WIN32) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
+    int directory_fd = -1;
+    int fd = -1;
+    int flags = O_WRONLY | O_APPEND | O_CREAT | O_NONBLOCK | O_NOFOLLOW;
+    char path_copy[MSCONNECTOR_EVENT_SINK_PATH_SIZE];
+    const char *component;
+    struct stat directory_status;
+#endif
+
     if (out_fd == NULL) {
         errno = EINVAL;
         return 0;
@@ -183,13 +192,6 @@ int msconnector_open_private_event_file(const char *path, int *out_fd) {
 #endif
     return 0;
 #else
-    int directory_fd = -1;
-    int fd = -1;
-    int flags = O_WRONLY | O_APPEND | O_CREAT | O_NONBLOCK | O_NOFOLLOW;
-    char path_copy[MSCONNECTOR_EVENT_SINK_PATH_SIZE];
-    const char *component;
-    struct stat directory_status;
-
 #if defined(O_CLOEXEC)
     flags |= O_CLOEXEC;
 #endif

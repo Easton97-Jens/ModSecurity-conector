@@ -17,9 +17,11 @@ passende aktuelle [Hostbeispiel](../examples/README.de.md) mit der eigenen
 Konfiguration vergleichen. Service-Identitäten, private Endpunkte,
 Regelzuständigkeit und Logberechtigungen erhalten.
 
-Ein logisches Profil ist eine Topologie und nicht nur ein Hostname. Ein
-Autorisierungs-/Companion-Profil nicht durch natives Streaming ersetzen und
-das gleichzeitig als reine Konfigurationsaktualisierung beschreiben.
+Ein logisches Profil ist eine Integrationstopologie und nicht nur ein Hostname.
+Das aktuelle Repository enthält Apache, NGINX, HAProxy HTX und gepatchtes
+lighttpd. Der Wechsel von einem entfernten externen Dienst oder Sidecar zu
+einer dieser nativen Integrationen erfordert einen Host-Build und neue
+Laufzeitvalidierung.
 
 ## Body-Limits gehören jetzt zur Engine
 
@@ -35,8 +37,6 @@ kumulative Connector-Größenoption als Ersatz.
 | Common Runtime | `request_body_limit`, `response_body_limit`, `body_limit_action` | Native Engine-Regelkonfiguration |
 | Native Connector-Direktiven | `modsecurity_request_body_limit`, `modsecurity_body_limit_action`, `modsecurity_response_body_limit`, `modsecurity_phase4_body_limit` | Native Engine-Regelkonfiguration |
 | HAProxy-Filteroptionen | `request-body-limit`, `response-body-limit` | Native Engine-Regelkonfiguration |
-| Envoy-Serviceoptionen | `max_request_body_bytes`, `max_response_body_bytes` | Native Engine-Regelkonfiguration |
-| Traefik-Native-Middleware-Option | `maxRequestBodyBytes` | Native Engine-Regelkonfiguration |
 
 Für Request-Inspection `SecRequestBodyAccess`, `SecRequestBodyLimit`,
 `SecRequestBodyNoFilesLimit` und `SecRequestBodyLimitAction` prüfen. Für
@@ -52,6 +52,24 @@ Inspection-Präfix kürzen. Ohne explizite Direktiven bleibt die native
 libModSecurity-Semantik bestehen. Auch `DetectionOnly` behält tatsächliche
 Engine-Semantik. Maßgebliche Details stehen unter
 [Body-Limit-Zuständigkeit](phase4-mode-budget.de.md).
+
+## Der Response-Companion von HAProxy ist entfernt
+
+HAProxy prüft Anfragen und Antworten an einer Stelle: im nativen HTX-Filter.
+Den zweiten Weg, bei dem ein eigener Prozess die Response-Phasen über einen
+privaten Unix-Socket an den Filter übergab, gibt es nicht mehr. Die folgenden
+Einstellungen entfernen; eine unbekannte oder entfernte Einstellung lässt die
+Konfigurationsprüfung fehlschlagen.
+
+| Ebene | Entfernte Einstellungen | Ersatz |
+| --- | --- | --- |
+| Optionen des HAProxy-Filters | `response-companion-socket`, `response-companion-timeout-ms`, `response-companion-uid`, `response-companion-gid` | Nicht nötig: Der Filter führt alle vier Phasen selbst aus |
+| Common Runtime | `response_companion_pending_limit`, `response_companion_total_limit`, `response_companion_ttl` | Nicht nötig: Es gibt keine Übergabe mehr, die begrenzt werden muss |
+
+Eine Einrichtung mit dem Socket braucht den HTX-Filter mit eigener Regeldatei in
+der HAProxy-Konfiguration. Als Ausgangspunkt dient das
+[HAProxy-Beispiel](../examples/haproxy/README.de.md). Danach den getrennten
+Dienst beenden und sein Socket-Verzeichnis löschen.
 
 ## Phase-4-Modi sind keine Größenrichtlinien
 
@@ -79,20 +97,10 @@ Dateibereichsvalidierung, geprüfte Lesezugriffe, Pointerprüfungen und
 Überlaufschutz bleiben erhalten. Ein wiederverwendbarer Arbeitsbuffer ist keine
 Grenze für die gesamte Body-Größe.
 
-Autorisierungswege besitzen weiterhin echte Host- oder Protokollgrenzen:
-
-| Profilgrenze | Verbleibende Einschränkung |
-| --- | --- |
-| Envoy ext_authz | Host-`max_request_bytes` begrenzt den an die Autorisierung gelieferten Request-Body; der Response-Observer macht Requests nicht inkrementell |
-| Traefik forwardAuth | Host-`maxBodySize` puffert und begrenzt den weitergereichten Request-Body |
-| Zusammengesetzte Traefik-Autorisierungsresponse | Host-`maxResponseBodySize` begrenzt die Autorisierungsresponse, nicht die Response der Upstream-Anwendung |
-| HAProxy SPOE/SPOP | Eine begrenzte Nachricht trägt eine Request-Stichprobe; eine unvollständige Stichprobe beweist keine vollständige P2-Inspection |
-
-Diese Hosteinstellungen nicht entfernen, nur weil eine ähnlich benannte
-Connector-Option entfernt wurde. Native Streaming-Profile sind getrennte
-Wege. Die [Matrix der zehn Profile](body-inspection-review-matrix.de.md) und
-den passenden Host-Guide zu unvollständigen Stichproben,
-Framing-Einschränkungen und nicht nachgewiesenem Verhalten lesen.
+Native Host-Grenzen für Requestgrößen bleiben unabhängig von den
+Inspektionsgrenzen der Engine. Vor einer Traffic-Migration oder Aussage zur
+Phasenabdeckung die [Matrix der nativen Profile](body-inspection-review-matrix.de.md)
+und den passenden Host-Guide lesen.
 
 ## Testauswahl ist zentralisiert
 

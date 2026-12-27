@@ -14,8 +14,10 @@
 #include <apr_time.h>
 
 #include "mod_security3.h"
+#include "msc_apache_mapper.h"
 #include "msc_utils.h"
 #include "msc_config.h"
+#include "msc_request_hold.h"
 #include "msconnector/intervention.h"
 #include "msconnector/limits.h"
 #include "msconnector/options.h"
@@ -145,7 +147,7 @@ int msc_apache_contract_record_request_metadata(msc_t *msr, request_rec *r)
     }
     return msconnector_transaction_contract_record_request_metadata(&msr->contract,
         r->method == NULL ? "GET" : r->method,
-        r->unparsed_uri == NULL || r->unparsed_uri[0] == '\0' ? "/" : r->unparsed_uri,
+        msc_apache_request_target(r),
         content_type, header_count, header_bytes) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK;
 }
@@ -1127,8 +1129,8 @@ static int hook_request_early(request_rec *r) {
 #error "Currently in v3 connection can only be processed late."
     if (msc_process_connection(msr->t, client_ip,
             client_port,
-            r->server->server_hostname,
-            (int) r->server->port) != 1)
+            msc_apache_local_address(r),
+            msc_apache_local_port(r)) != 1)
     {
         return apache_native_failed(r, "msc_process_connection");
     }
@@ -1200,8 +1202,8 @@ static int hook_request_late(request_rec *r)
 #ifdef LATE_CONNECTION_PROCESS
     if (msc_process_connection(msr->t, client_ip,
             client_port,
-            r->server->server_hostname,
-            (int) r->server->port) != 1)
+            msc_apache_local_address(r),
+            msc_apache_local_port(r)) != 1)
     {
         return apache_native_failed(r, "msc_process_connection");
     }
@@ -1222,8 +1224,7 @@ static int hook_request_late(request_rec *r)
 #endif
 
     /* No-body requests have no input EOS to drive the filter. Complete P2
-     * here; requests that advertise a body remain streaming until
-     * MODSECURITY_IN receives EOS (or Apache drains an unread body). */
+     * here. hook_hold_request_body() completes it for requests with a body. */
     if (!ap_request_has_body(r))
     {
         it = msc_finalize_request_body(msr, r);
@@ -1234,6 +1235,29 @@ static int hook_request_late(request_rec *r)
     }
 
     return DECLINED;
+}
+
+
+/*
+ * Decide Phase 2 before any handler runs, so that a denied request reaches
+ * neither a backend nor a script. The insert_filter hook has already attached
+ * MODSECURITY_IN, which inspects the body while it is read here.
+ */
+static int hook_hold_request_body(request_rec *r)
+{
+    const msc_t *msr;
+
+    /* The same requests as in hook_request_late(). */
+    if (r->main != NULL || r->prev != NULL || !ap_request_has_body(r))
+    {
+        return DECLINED;
+    }
+    msr = retrieve_tx_context(r);
+    if (msr == NULL || msr->request_body_processed)
+    {
+        return DECLINED;
+    }
+    return msc_hold_request_body(msr, r);
 }
 
 
@@ -1380,6 +1404,19 @@ static int apache_emit_phase1_intervention_event(msc_t *msr, request_rec *r,
 
 
 static int process_request_headers(request_rec *r, msc_t *msr) {
+    if (r->unparsed_uri != NULL &&
+        strlen(r->unparsed_uri) >= MSCONNECTOR_TRANSACTION_CONTRACT_URI_SIZE) {
+        (void)msc_apache_contract_fail(msr,
+            MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL);
+        apache_emit_contract_failure_event(msr, r,
+            MSCONNECTOR_PHASE_REQUEST_HEADERS,
+            MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL,
+            HTTP_REQUEST_URI_TOO_LARGE);
+        ap_log_rerror(APLOG_MARK, APLOG_INFO | APLOG_NOERRNO, 0, r,
+            "ModSecurity: request URI exceeds the canonical metadata limit");
+        return HTTP_REQUEST_URI_TOO_LARGE;
+    }
+
     /* P1 begins before URI processing because URI interventions are part of
      * the request-header phase. This binds a terminal URI intervention to
      * bounded request metadata rather than leaving a partial transaction. */
@@ -1422,7 +1459,7 @@ static int process_request_headers(request_rec *r, msc_t *msr) {
         }
         msr->native_event_phase = MSCONNECTOR_PHASE_REQUEST_HEADERS;
         msr->native_event_phase_active = 1;
-        if (msc_process_uri(msr->t, r->unparsed_uri, r->method,
+        if (msc_process_uri(msr->t, msc_apache_request_target(r), r->method,
                 r->protocol + offset) != 1)
         {
             msr->native_event_phase_active = 0;
@@ -1590,6 +1627,8 @@ static void msc_register_hooks(apr_pool_t *pool)
     ap_hook_insert_filter(hook_insert_filter, NULL, NULL, APR_HOOK_FIRST);
     ap_hook_handler(hook_phase4_redirect_handler, NULL, NULL,
         APR_HOOK_REALLY_FIRST);
+    ap_hook_handler(hook_hold_request_body, NULL, NULL,
+        APR_HOOK_REALLY_FIRST);
 
     /* Logging */
     /* ap_hook_error_log is called for every error log entry that apache writes.
@@ -1603,6 +1642,7 @@ static void msc_register_hooks(apr_pool_t *pool)
     /* request body */
     ap_register_input_filter("MODSECURITY_IN", input_filter,
         NULL, AP_FTYPE_CONTENT_SET);
+    msc_register_request_hold();
 
     /* response body */
     ap_register_output_filter("MODSECURITY_OUT", output_filter,

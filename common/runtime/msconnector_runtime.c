@@ -11,7 +11,6 @@
  *   msconnector_runtime_transaction.c    transaction begin, contract phases and the request body
  *   msconnector_runtime_response.c       response headers, response body and commit state
  *   msconnector_runtime_host_action.c    host actions, cancel, timeout and failure
- *   msconnector_runtime_companion.c      response companion registry and opaque-handle sessions
  *   msconnector_runtime_completion.c     body progress, snapshots, finish and destroy
  */
 #include "msconnector_runtime_internal.h"
@@ -320,9 +319,8 @@ size_t header_bytes(const msconnector_header *headers, size_t header_count) {
     }
     return total;
 }
-/* Host instance IDs leave the runtime in response-companion correlation and
- * (for the request-only compatibility service) an HTTP response header.  Do
- * not copy arbitrary host metadata into that boundary. */
+/* Host instance IDs identify the transaction in events. Do not copy arbitrary
+ * host metadata into them. */
 static int safe_host_instance_component(const char *value) {
     if (string_is_empty(value)) {
         return 0;
