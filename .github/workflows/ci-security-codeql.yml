@@ -2,7 +2,7 @@ name: CodeQL security analysis
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, rust]
   push:
     branches: [master]
   schedule:

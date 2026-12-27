@@ -79,7 +79,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-INDEX"
 source = ".codex/context/index.md"
-sha256 = "174b68d829c33fda344d91096886cd635291e29cfed21da0539bc5fc8eb6edd0"
+sha256 = "2293b41175a6f9050e691c44d1a6f3f421d544942398cdfc2fc942411fa8efac"
 inheritable = true
 
 [[policies]]
@@ -134,12 +134,6 @@ inheritable = true
 id = "PARENT-SECURITY-RUNTIME-PREFLIGHT"
 source = ".codex/context/security-runtime-preflight.md"
 sha256 = "6098358ee706c73330f35019025f6f4c5b728157dd338a3d2de337fd27ba3d7a"
-inheritable = true
-
-[[policies]]
-id = "PARENT-SONARQUBE-POLICY"
-source = ".codex/context/sonarqube-policy.md"
-sha256 = "879aeb213d05b078077d1faa685ea549c85c458910f7968bb1a57dc73ab23b86"
 inheritable = true
 
 [[policies]]
@@ -198,8 +192,6 @@ inheritable = true
 "PARENT-QUESTION-AND-CLARIFICATION-POLICY" = "PARENT-TASK-WORKFLOW"
 "PARENT-SECURITY" = "PARENT-SECURITY-POLICY"
 "PARENT-SECURITY-WORKFLOW" = "PARENT-SECURITY-POLICY"
-"PARENT-SONARQUBE" = "PARENT-SONARQUBE-POLICY"
-"PARENT-SONARQUBE-CLOUD-POLICY" = "PARENT-SONARQUBE-POLICY"
 "PARENT-STORAGE-POLICY" = "PARENT-RESOURCES-AND-STORAGE"
 "PARENT-SUBAGENT-ORCHESTRATION-POLICY" = "PARENT-SUBAGENTS-AND-BACKGROUND"
 "PARENT-TESTING" = "PARENT-TESTING-AND-EVIDENCE"

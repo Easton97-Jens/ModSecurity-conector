@@ -20,7 +20,6 @@ Report-Generatoren gehören zum unabhängigen Framework. Siehe
 | `run-trusted-framework.py` | Führt ein festes Framework-Werkzeug aus dem Framework-Gitlink einer authentifizierten Parent-Basis aus |
 | `tools/sync-framework-component-versions.py`, `tools/verify-framework-candidate-contract.py`, `tools/validate-submodule-candidate-state.py`, `tools/submodule-document-projection.py`, `tools/read-framework-revisions.py`, `lib/framework_revision_pins.py` | Update-Kette des Framework-Submoduls (Workflow `update-submodules`) |
 | `tools/new-change-record.py` | Legt ein EN/DE-Change-Record-Paar an |
-| `requirements/sonar-coverage.txt` | Hash-gesperrte Python-Abhängigkeit des Sonar-Coverage-Werkzeugs, gepflegt von Dependabot |
 
 Das Root-Makefile führt `make test-rust` selbst aus und delegiert jedes andere
 Target an `$FRAMEWORK_ROOT/connector_suite/connector.mk`. Die CI ruft gepinnte
@@ -64,13 +63,38 @@ und übergibt den Wert explizit an Vertragsprüfer und Synchronisierung, damit d
 Revisions-Lock konsistent bleibt. Allowlist-Prüfungen für verschachtelte Topologie
 und URLs bleiben aktiv; ein initialisierter MRTS-Checkout ist nicht erforderlich.
 
+## Rust-CI und Analyse
+
+`test-rust.yml` behält die Stable-/MSRV-Prüfungen des Workspace und striktes
+Clippy. `test-rust-framework-contract.yml` prüft auf `rust`-Pull-Requests und
+-Pushes getrennt die Rust-API, authentifizierten Produktquellen und Common-
+Katalogauswahl des exakt aufgezeichneten Framework-Gitlinks. Es verlangt einen
+aufgezeichneten Standardverbund, führt null Fälle aus und ändert keine
+Revisions-Pins. Die geerbte Abhängigkeit
+`42f34b33aeec5751ebc6829edf23996f11f3d23f` stellt die nötige Rust-API noch nicht
+bereit; sie muss über den dedizierten Submodul-Update-Prozess eintreffen.
+
+`sonarqube.yml` besitzt die Rust-Sonar-Integration mit Scope in der Root-Datei
+`sonar-project.properties`. Nötige Prüfungen stehen inline im Workflow-YAML.
+Nur der gepinnte offizielle Scan-Schritt erhält den Token und wartet auf das
+abschließende Quality Gate. Er erzeugt keinen Coverage- oder Clippy-Bericht;
+der entfernte eigenständige Sonar-Coverage-CLI ist kein unterstützter Einstieg.
+Ein lokaler Sonar-Scan ist keine Voraussetzung für Repository-Lesezugriffe.
+Die bestehenden OSV-, Gitleaks- und Actions-/Rust-CodeQL-PR-Prüfungen wählen
+auch `rust`. Siehe [CI-Security-Tooling](../docs/security/ci-security-tooling.de.md)
+für Scope, Vertrauensgrenzen und noch ungeprüfte Voraussetzungen gehosteter
+Analyse.
+
 ## Evidence
 
 Eine statische Prüfung, ein Build, ein Workflowerfolg oder ein
-Konfigurationsladen belegt nur die eigene Ebene. Das Framework testet die
-Rust-Crates noch nicht; bis dahin sind die Prüfungen des Rust-Workspace aus
-`make test-rust` der Testnachweis des Parent. Laufartefakte bleiben außerhalb
-beider Quellcheckouts.
+Konfigurationsladen belegt nur die eigene Ebene. Framework-Rust-Quell-/
+Katalogzulassung und dessen ausdrücklich ausgewählter Common-Probe bleiben
+von Parent-Workspace-Prüfungen und nativen Hostnachweisen getrennt. Der neue
+Workflow für den aufgezeichneten Vertrag schreibt Quell-/Katalognachweise
+mit null ausgeführten Fällen. Entwicklungsverbünde qualifizieren kein
+aufgezeichnetes Standardpaar. Laufartefakte bleiben außerhalb beider
+Quellcheckouts.
 
 ## Pflege
 

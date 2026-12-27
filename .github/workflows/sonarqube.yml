@@ -1,0 +1,126 @@
+name: SonarQube Rust analysis
+
+on:
+  push:
+    branches: [master, rust]
+  pull_request:
+    branches: [master, rust]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sonar-rust-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analysis:
+    if: >-
+      github.repository == 'Easton97-Jens/ModSecurity-conector' &&
+      ((github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name != 'pull_request' &&
+        (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/rust')))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      ANALYZED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Require an exact event revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ANALYZED_SHA" =~ ^[a-f0-9]{40}$ ]]
+
+      - name: Checkout the exact analyzed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.ANALYZED_SHA }}
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: false
+
+      - name: Verify the Parent binding and complete Rust source scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$ANALYZED_SHA"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          python3 -I - <<'PY'
+          from pathlib import Path
+          import stat
+          import subprocess
+
+          expected = {
+              "sonar.projectKey": "Easton97-Jens_ModSecurity-conector",
+              "sonar.organization": "easton97-jens",
+              "sonar.host.url": "https://sonarcloud.io",
+              "sonar.sources": "modsecurity-core,modsecurity-rs,modsecurity-connectors",
+              "sonar.tests": "tests",
+              "sonar.inclusions": "**/*.rs",
+              "sonar.test.inclusions": "**/*.rs",
+          }
+          settings = Path("sonar-project.properties")
+          info = settings.lstat()
+          if not stat.S_ISREG(info.st_mode) or info.st_size > 16384:
+              raise SystemExit("Parent Sonar settings must be a bounded regular file")
+          try:
+              document = settings.read_text(encoding="ascii")
+          except UnicodeError:
+              raise SystemExit("Parent Sonar settings must use plain ASCII")
+          if any(ord(character) < 32 and character not in "\r\n\t" for character in document):
+              raise SystemExit("Parent Sonar settings contain an invalid control character")
+          properties = {}
+          for raw in document.splitlines():
+              line = raw.strip()
+              if not line or line.startswith("#"):
+                  continue
+              key, separator, value = line.partition("=")
+              if not separator or key in properties or "\\" in line:
+                  raise SystemExit("Parent Sonar settings contain an invalid or duplicate property")
+              properties[key] = value
+          if properties != expected:
+              raise SystemExit("Parent Sonar identity or Rust scope differs from the reviewed contract")
+
+          scopes = tuple(expected["sonar.sources"].split(",") + expected["sonar.tests"].split(","))
+          entries = subprocess.run(
+              ["git", "ls-files", "--stage", "-z"],
+              check=True, stdout=subprocess.PIPE,
+          ).stdout.split(b"\0")
+          rust_files = []
+          for entry in filter(None, entries):
+              metadata, relative = entry.split(b"\t", 1)
+              mode, _object, stage = metadata.split()
+              path = relative.decode("utf-8")
+              included = any(path.startswith(scope + "/") for scope in scopes)
+              if included and (mode not in (b"100644", b"100755") or stage != b"0"):
+                  raise SystemExit("Rust analysis scopes must contain regular tracked files")
+              if path.endswith(".rs"):
+                  if not included:
+                      raise SystemExit("A maintained Parent Rust file is outside the Sonar scope")
+                  rust_files.append(path)
+          if not rust_files:
+              raise SystemExit("The maintained Parent Rust source scope is empty")
+          print(f"Parent Rust scope includes all {len(rust_files)} tracked Rust files")
+          PY
+
+      # Strict Clippy remains in test-rust. Import reports only when a real,
+      # source-bound producer exists; this analysis creates no coverage data.
+      - name: Analyze Rust and await the terminal Quality Gate
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_USER_HOME: ${{ runner.temp }}/sonar-rust-cache
+          SONAR_SCANNER_JAVA_OPTS: -Xmx2g
+        with:
+          scannerVersion: 8.5.0.16571
+          args: >-
+            -Dsonar.projectKey=Easton97-Jens_ModSecurity-conector
+            -Dsonar.organization=easton97-jens
+            -Dsonar.host.url=https://sonarcloud.io
+            -Dsonar.scm.revision=${{ env.ANALYZED_SHA }}
+            -Dsonar.working.directory=${{ runner.temp }}/sonar-rust-work
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=600

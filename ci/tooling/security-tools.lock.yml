@@ -3,6 +3,10 @@ checked_at: "2026-08-08"
 
 # These values are revalidated against official upstream tag or release APIs.
 pinned_actions:
+  SonarSource/sonarqube-scan-action:
+    version: v8.5.1
+    commit_sha: 70bad232163b09d998ea0707ee80c0ec80798c16
+    upstream: https://github.com/SonarSource/sonarqube-scan-action
   actions/checkout:
     version: v7.0.1
     commit_sha: 3d3c42e5aac5ba805825da76410c181273ba90b1

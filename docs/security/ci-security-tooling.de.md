@@ -20,18 +20,10 @@ Release-Asset, prüft den SHA-256-Digest vor dem Entpacken, weist absolute und
 Traversal-Archivpfade zurück und extrahiert genau eine deklarierte Executable.
 Das Tool installiert keine Abhängigkeiten und verändert keine Repository-Dateien.
 
-`ci/tooling/go-tools.lock.json` pinnt die Go-Analysewerkzeuge `staticcheck`
-(`honnef.co/go/tools` `v0.8.2`) und `govulncheck` (`golang.org/x/vuln`
-`v1.10.0`) über exakte Modulversion und `h1:`-Modulsumme, mit Upstream, Lizenz
-und Zweck. Sie werden aus genau dieser Version mit dem durch `.go-version`
-gewählten Go gebaut (`GOTOOLCHAIN=local`, `CGO_ENABLED=0`, `-trimpath`); die
-Modulsumme wird vor dem Build geprüft, die Build-Informationen der Binary
-(Go-Version, Paketpfad, Modulversion und -summe) danach.
-
 ### Laufprivate lokale Installation
 
 Für lokale Läufe installiert `ci/tools/ensure-security-tools.py` jedes gelockte
-Release- und Go-Werkzeug zur Laufzeit nach `$RUNNER_TEMP/security-tools`
+Release-Werkzeug zur Laufzeit nach `$RUNNER_TEMP/security-tools`
 (Verzeichnismodus `0700`), den Ort, den die checksum-geprüften Scanner-Checks
 lesen. Jedes an das Framework delegierte Root-Makefile-Target führt es zuerst
 aus, wenn `SECURITY_TOOLS_AUTO=1` (Default außerhalb von CI) und `RUNNER_TEMP`
@@ -39,8 +31,7 @@ gesetzt sind; `make security-tools` führt es ausdrücklich aus und schlägt bei
 jedem fehlenden Werkzeug fehl. Ein Stempel neben jeder Binary hält den
 Lock-Eintrag fest, der sie erzeugt hat; eine fehlende, geänderte, verlinkte oder
 ungestempelte Binary wird atomar über ein Staging-Verzeichnis ersetzt, und
-außerhalb dieses Verzeichnisses wird nichts installiert. Eine von `.go-version`
-abweichende Go-Toolchain blockiert nur die Go-Werkzeuge (`77`). Im automatischen
+außerhalb dieses Verzeichnisses wird nichts installiert. Im automatischen
 Schritt wird ein nicht installierbares Werkzeug als Warnung gemeldet, und die
 Checks, die es benötigen, schlagen mit ihrer eigenen Meldung fehl. CI-Workflows
 holen ihre Werkzeuge weiterhin ausdrücklich; der Helper läuft dort nicht.
@@ -89,6 +80,7 @@ bestehende Connector-Consumer kein paralleles Lock-Schema benötigen.
 
 | Action | Version | Unveränderlicher Commit |
 | --- | --- | --- |
+| `SonarSource/sonarqube-scan-action` | `v8.5.1` | `70bad232163b09d998ea0707ee80c0ec80798c16` |
 | `actions/checkout` | `v7.0.1` | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
 | `actions/create-github-app-token` | `v3.4.0` | `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc` |
 | `actions/download-artifact` | `v8.0.2` | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
@@ -130,9 +122,57 @@ Wartung darf genau zwei Begleitdateien ableiten: `config/testing/active-cases.js
 
 Vier `go.mod`-Deklarationen sowie `requirements-ci.lock`, `requirements-ci-build.lock`, `requirements-dev.txt` sind sieben nicht ausführbare Abhängigkeitsdeklarationen, keine Collector-Quellbindungen. Go-Modul-/Sum-Dateien und die drei Requirements bleiben durch tatsächliche Build-Identität und Quell-Snapshots vor/nach dem Lauf gebunden. Dies vermeidet Metadaten-Churn durch Dependency-Updates, ohne Controller- oder ausführbare Codebindungen zu entfernen.
 
-Das Sonar-Jobbudget beträgt für die ausdrücklich größere Auswahl nun 120 statt 45 Minuten; einzelne 600-Sekunden-Grenzen und die Ein-Sekunden-Timingassertion bleiben unverändert. Beobachtete Profile verringerten 429 AST-Parses auf 41 und 6841 Quell-Lesezugriffe auf wenige Hundert. Die frühere Messung von 15,723 s hatte neun gleichzeitige Workloads, die spätere mit 1,788 s erfolgte im Leerlauf: Diese unterschiedlichen Bedingungen belegen keinen kontrollierten Geschwindigkeitsgewinn.
+## Rust-Analyse und Kompatibilität zum aufgezeichneten Framework
 
-Nach der Fertigmeldung des Nutzers listen beobachtete Dependabot-Secret-Metadaten genau einen Namen: `SONAR_TOKEN`. Der frühere Zustand ohne Namen/mit offener Secret-Einrichtung ist historisch und auf Metadatenebene erledigt. Kein Tokenwert wurde gelesen; weder Live-Bot-Authentifizierung noch ein erfolgreicher Dependabot-PR werden behauptet. Dieser Ausführungsnachweis benötigt weiterhin separat autorisierte Wartungsprüfungen am Default-Branch; die aktuelle PR-Authentifizierung ist ein getrenntes Ergebnis. [GitHubs Regeln für Dependabot auf Actions](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-on-actions) beschreiben diesen getrennten Secret-Kontext. Diese Dokumentation ändert weder Secrets noch Provider-Einstellungen.
+[Der Rust-Sonar-Workflow](../../.github/workflows/sonarqube.yml) analysiert die
+exakte Event-SHA bei Pushes auf `master` und `rust` sowie Pull Requests desselben
+Repositorys; manuelle Läufe sind auf diese Branches beschränkt. Seine einzige
+GitHub-Berechtigung ist `contents: read`. Nur der unveränderlich gepinnte
+offizielle Scan-Schritt erhält `SONAR_TOKEN`. Die geprüfte Action ist
+`SonarSource/sonarqube-scan-action` `v8.5.1` mit Pin
+`70bad232163b09d998ea0707ee80c0ec80798c16`, Scanner `8.5.0.16571` und aktiver
+Signaturprüfung. Die feste Bindung lautet Projekt
+`Easton97-Jens_ModSecurity-conector`, Organisation `easton97-jens` und
+`https://sonarcloud.io`. Der Job ist auf 20 Minuten begrenzt und wartet bis zu
+600 Sekunden auf das abschließende Quality Gate. Scanner- und Gate-Fehler
+bleiben Fehler.
+
+[Die Properties-Datei](../../sonar-project.properties) erfasst Rust-Quellen in
+`modsecurity-core`, `modsecurity-rs` und `modsecurity-connectors` sowie Tests in
+`tests`. Die Inline-Prüfung weist abweichende Projektbindungen, doppelte oder
+mehrdeutige Properties und jede versionierte Rust-Datei außerhalb dieses Scopes
+zurück. Dieser Workflow führt keinen Cargo- oder nativen Build aus und erzeugt
+keinen Clippy- oder Coverage-Bericht. Striktes Clippy bleibt Teil von
+`test-rust`; weder Report-Import noch Coverage-Ausschluss werden erfunden.
+Framework und MRTS behalten ihre unabhängige Ownership. Sonar-spezifische
+Ausführung bleibt im Workflow-YAML mit dieser Properties-Datei; ein lokaler
+Sonar-Scan ist keine Voraussetzung für Repository-Lesezugriffe oder Entwicklung.
+Gewöhnlicher Umgang mit Zugangsdaten und das serverseitige Quality Gate gelten
+weiterhin.
+
+[Der Vertrag zum aufgezeichneten Framework](../../.github/workflows/test-rust-framework-contract.yml)
+läuft bei `rust`-Pushes und Pull Requests mit `contents: read` und einer Grenze
+von 15 Minuten. Er lädt nur den vollständigen offiziellen Framework-Commit aus
+dem Gitlink des ausgewählten Parent, prüft dessen Git-Objekte und verlangt eine
+Standardzulassung `rust-product-v1` mit identischer aufgezeichneter und gewählter
+Revision. Er prüft die beiden ursprünglichen Common-Quell-IDs und wiederholt die
+Quellzulassung. Sein privater Beleg benennt `source-and-catalog` als Nachweisebene
+und `executed_case_count=0`: Kein Common-Fall, Cargo, SDK oder MRTS-Checkout wird
+ausgeführt. Es gibt weder Entwicklungs-Override noch Revisions-Pin-Update.
+Der geerbte Pin `42f34b33aeec5751ebc6829edf23996f11f3d23f` besitzt diese Rust-API
+noch nicht und blockiert daher diesen Workflow, bis die Abhängigkeit über den
+getrennten Submodul-Update-Prozess eintrifft. Ein erfolgreicher
+Entwicklungsverbund kann diesen Nachweis nicht ersetzen.
+
+Der bestehende OSV-Vergleich, der Gitleaks-Bereichsscan und die CodeQL-Jobs für
+Actions/Rust erfassen ebenfalls Pull Requests mit Ziel `rust` und `master`;
+Scanner-Verhalten und Redaktion bleiben unverändert. Beide neuen Workflows
+sind in der exakten Pfad-Allowlist des Workflow-Tool-Publishers registriert;
+die Sonar-Action ist an den zentralen Lock gebunden. Andere vorhandene Pins
+werden dadurch nicht erneut validiert. Cloud-Tarif, Main-Branch-Einstellungen
+und tatsächliche Verfügbarkeit der PR-Analyse wurden nicht geprüft.
+Quellprüfungen und Lint belegen weder eine erfolgreiche gehostete Analyse noch
+ein Quality Gate für den aktuellen Head.
 
 ## Zentrale gewöhnliche Revisions- und Toolchain-Pins
 
@@ -438,26 +478,13 @@ kann, bevor es zur blockierenden Regel wird.
 
 ## CodeQL- und Scorecard-Grenzen
 
-CodeQL analysiert Actions, beide Go-Module über die jeweils neueste stabile
-Go-Release, die die trusted-base-Kopie des begrenzten Go-Updaters auflöst,
-und einen begrenzten C/C++-Scope. Die Root-<code>.go-version</code> bleibt der
-geprüfte aktuelle Selector und die monotone Untergrenze; sie ist kein
-PR-kontrollierter CodeQL-Toolchain-Input. Bevor einer der Go-Jobs startet,
-löst und validiert die trusted base die offiziellen Release-Metadaten und gibt
-nur das exakte numerische Ergebnis an das gepinnte
-<code>actions/setup-go</code> weiter. Dieser Scope führt
-<code>make check-common-helpers-c17</code> sowie einen begrenzten
-15-Sekunden-libFuzzer-Lauf für den Common-HTTP-Header-Parser mit C17,
-AddressSanitizer und UndefinedBehaviorSanitizer aus. Die <code>go.mod</code>
-jedes Moduls behält seine Go-Sprachbaseline. Bei seiner begrenzten planmäßigen
-Auflösung wählt der Updater die höchste stabile numerische Go-Release und
-schlägt sie nach read-only-Candidate-Validierung in einem Draft PR vor. Er darf
-nur das Feld <code>go_version</code> der Projekt-Lockdatei,
-<code>.go-version</code> und das feste, unabhängig validierte Envoy-
-Komponenten-Bundle ändern; beliebige Modul- oder Dependency-Dateien kann er
-nicht ändern. Das C/C++-Ergebnis beansprucht keine vollständige
-Connector-Abdeckung; eine Erweiterung erfordert reproduzierbare Builds für den
-ausgewählten Connector-Scope.
+Das aktuelle `ci-security-codeql.yml` enthält getrennte Analysejobs für
+Actions und Rust mit `build-mode: none`. Pull Requests mit Ziel `master` oder
+`rust` sind enthalten; Pushes, Zeitplan und manuelle Läufe behalten ihre
+bisherige Auswahl. Jeder Job gewährt nur `contents: read` und die
+Code-Scanning-Berechtigung `security-events: write`. Dieser Workflow baut
+kein natives SDK, führt die früheren Go-/C-Jobs nicht aus und belegt keine
+Connector-/Runtimequalifikation.
 
 Scorecard nutzt Read-only-Berechtigungen für Same-Repository-Pull-Requests und
 checkt den exakten Pull-Request-Head aus. Fork-Pull-Requests analysiert dieser

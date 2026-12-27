@@ -1663,3 +1663,53 @@ und strenges All-Target-Clippy bestehen auf installiertem Stable 1.100.1.
 Ein frischer gehosteter Stable-1.101.0-Lauf bleibt erforderlich; die lokalen
 Prüfungen belegen weder dessen Ergebnis noch eine neue Host-/Profilabnahme.
 Cargo.lock und SDK 3.0.19 bleiben unverändert.
+
+### Sonar im Workflow und sinnvolle Rust-CI am 2026-12-27
+
+Der Nutzer erlaubt `sonar-project.properties` und hebt repositoryeigene
+Sonar-Secrets-Voraussetzungen sowie eigenständige Sonar-Helfer auf. Parent
+besitzt jetzt einen Rust-Sonar-Workflow mit der geprüften offiziellen Action
+`v8.5.1` bei `70bad232163b09d998ea0707ee80c0ec80798c16`, Scanner `8.5.0.16571`,
+festem Parent-Projekt/Organisation/Cloud-Host, Signaturprüfung, Token-Grenze
+für dasselbe Repository und 600 Sekunden Wartezeit auf das abschließende
+Quality Gate. Sein Vertrag mit sieben Properties erfasst jede versionierte
+Rust-Datei (196 an diesem Quellstand). Er führt keinen Cargo-/nativen Build aus
+und importiert keinen erfundenen Clippy-/Coverage-Bericht. Striktes Clippy
+bleibt im bestehenden Workspace-Gate. Gewöhnlicher Umgang mit Zugangsdaten
+und unabhängige Sicherheitsprüfungen bleiben verpflichtend.
+
+Das neue `test-rust-framework-contract.yml` prüft die Standard-Rust-Quell-/API-/
+Katalogzulassung des geerbten Framework-Commits und die beiden ursprünglichen
+Common-IDs, ohne Fälle auszuführen. Es hat Leseberechtigungen, eine Grenze von
+15 Minuten, keinen Entwicklungs-Override, keinen MRTS-Fetch und keine Pin-
+Schreibzugriffe. Der geerbten 42f34b33-Abhängigkeit fehlt die nötige API; sie
+bleibt bis zur getrennten Submodul-Integration bewusst blockiert. OSV-, Gitleaks-
+und Actions-/Rust-CodeQL-PR-Filter erfassen jetzt `rust` neben `master`. Der
+offizielle Sonar-Lockeintrag, die gepaarte Guide-Tabelle und die exakte Publisher-
+Allowlist erfassen beide neuen Workflows; andere Action-Pins bleiben unverändert.
+
+Fokussierte Parent-Kontrollen bestehen 5/5 nach der Baseline ohne die Workflows;
+der tatsächliche Inline-Properties-Parser besteht 13 Grenzkontrollen. Fünf
+zusätzliche Quellvertragstests scheitern auf der unveränderlichen veröffentlichten
+341b150f-Baseline und bestehen auf den Arbeitsquellen; dieser Vergleich erfolgte
+nach dem Quellentwurf, ohne rückwirkende Test-first-Behauptung.
+Actionlint 1.7.12 mit ShellCheck 0.11.0 und kanonisches Offline-Zizmor 1.33.1 bestehen
+für alle 14 Parent-Workflows. Repositorylokale Policy-Bereinigung besteht 28
+Kontrollen und beide Checkout-Strukturprüfungen; es erfolgen weder lokaler Scan
+noch globale Einstellungs-, Zugangsdaten- oder MRTS-Schreibzugriffe. Die Doku
+entfernt nicht unterstützte Coverage-/Go-Tool-Einstiege und beschreibt die
+vorhandene Rust-/Actions-CodeQL-Quelle. EN/DE-Guides und dieser bestehende
+Record werden gemeinsam aktualisiert.
+
+Der Kandidaten-Produktvertrag ergänzt exakt die zwei Workflows und Properties:
+Parent-Mitgliedschaft 284→287; das getrennt verantwortete Framework entfernt
+seine veraltete Sonar-Diagnostikbindung 99→98. Die Rust-Auswahl bleibt bei sechs Core-Definitionen plus einem Overflow-Spezialisten. Offizielle Digest-/Archivprüfung und Hosted-CI
+des neuen Heads bleiben getrennte Integrationsprüfungen. Die Prüfung der
+Framework-Helferentfernung und gemeinsamer Vertragszuordnungen läuft an diesem
+Parent-Zwischenstand noch. Nativer Vorbereitungs-Build, Live-Cloud-Scan, Tarif-/Main-Branch-Konfiguration und abschließendes
+Quality Gate wurden für diese Änderung lokal nicht geprüft. Qualifizierte
+Common-Runtime gehört weiter nur zu Parent 341b150f/Framework 73d17cfd,
+Entwicklungsmodus, sechs Fällen/36 Stufen und null nativen WAF-Events/-
+Transaktionen. Volle Profilabnahme bleibt 0/10. Framework-Gitlink/Revisions-Pins,
+MRTS und private lokale C-Befunde bleiben unverändert; dieser Zwischenstand
+erteilt keine Merge-Berechtigung.

@@ -20,7 +20,6 @@ belong to the independent Framework. See
 | `run-trusted-framework.py` | Runs a fixed Framework tool from the Framework gitlink of an authenticated Parent base |
 | `tools/sync-framework-component-versions.py`, `tools/verify-framework-candidate-contract.py`, `tools/validate-submodule-candidate-state.py`, `tools/submodule-document-projection.py`, `tools/read-framework-revisions.py`, `lib/framework_revision_pins.py` | Framework submodule update chain (`update-submodules` workflow) |
 | `tools/new-change-record.py` | Creates an EN/DE Change Record pair |
-| `requirements/sonar-coverage.txt` | Hash-locked Python requirement for the Sonar coverage tooling, maintained by Dependabot |
 
 The root Makefile runs `make test-rust` itself and delegates every other target
 to `$FRAMEWORK_ROOT/connector_suite/connector.mk`. CI calls pinned Framework
@@ -61,12 +60,33 @@ from that exact Framework commit and passes it explicitly to the verifier and
 synchronizer, keeping the revision lock consistent. Nested topology and URL
 allowlists remain enforced; an initialized MRTS checkout is not required.
 
+## Rust CI and analysis
+
+`test-rust.yml` keeps the workspace's Stable/MSRV checks and strict Clippy.
+`test-rust-framework-contract.yml` separately checks the exact recorded
+Framework gitlink's Rust API, authenticated product sources and Common catalog
+selection on `rust` pull requests and pushes. It requires a standard recorded
+combination, runs zero cases and changes no revision pins. The inherited
+`42f34b33aeec5751ebc6829edf23996f11f3d23f` dependency does not yet expose the
+required Rust API; it must arrive through the dedicated submodule-update process.
+
+`sonarqube.yml` owns the Rust Sonar integration, with scope in the root
+`sonar-project.properties`. Required checks are inline in workflow YAML. Only
+the pinned official scan step receives the token, and it waits for the terminal
+Quality Gate. It produces no coverage or Clippy report; the retired standalone
+Sonar coverage CLI is not a supported entrypoint. A local Sonar scan is not a
+repository-read prerequisite. Existing OSV, Gitleaks and Actions/Rust CodeQL PR
+checks also select `rust`. See [CI security tooling](../docs/security/ci-security-tooling.md)
+for scope, trust boundaries and unverified hosted-analysis prerequisites.
+
 ## Evidence
 
 A static check, build, workflow success or configuration load proves only its
-own layer. The Framework does not test the Rust crates yet; until it does, the
-Rust workspace checks of `make test-rust` are the Parent's test evidence. Keep
-run artifacts outside both source checkouts.
+own layer. Framework Rust source/catalog admission and its explicitly selected
+Common probe are separate from Parent workspace checks and native host evidence.
+The new recorded-contract workflow writes source/catalog evidence with zero
+executed cases. Development combinations cannot qualify a recorded standard
+pair. Keep run artifacts outside both source checkouts.
 
 ## Maintenance
 

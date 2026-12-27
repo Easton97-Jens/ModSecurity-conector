@@ -176,6 +176,8 @@ ALLOWED_UPDATE_PATHS = frozenset(
         ".github/workflows/ci-security-workflow-lint.yml",
         ".github/workflows/lint.yml",
         ".github/workflows/test-rust.yml",
+        ".github/workflows/test-rust-framework-contract.yml",
+        ".github/workflows/sonarqube.yml",
         ".github/workflows/update-python-version.yml",
         ".github/workflows/update-submodules.yml",
         ".github/workflows/update-workflow-tools.yml",

@@ -1554,3 +1554,51 @@ and strict all-target Clippy pass on installed Stable 1.100.1. A fresh hosted
 Stable 1.101.0 run is still required; these local checks do not claim that
 result or any new host/profile acceptance. Cargo.lock and SDK 3.0.19 are
 unchanged.
+
+### Workflow-owned Sonar and useful Rust CI on 2026-12-27
+
+The user permits `sonar-project.properties` and retires repository-owned
+Sonar-Secrets prerequisites and standalone Sonar helpers. Parent now has a
+Rust-only Sonar workflow using the reviewed official Action `v8.5.1` at
+`70bad232163b09d998ea0707ee80c0ec80798c16`, scanner `8.5.0.16571`, fixed Parent
+project/organization/Cloud host, signature verification, same-repository token
+boundary and terminal Quality Gate wait of 600 seconds. Its seven-key properties
+contract admits every tracked Rust file (196 in this source checkpoint). It
+runs no Cargo/native build and imports no invented Clippy or coverage report.
+Strict Clippy remains in the existing workspace gate. Ordinary credential
+hygiene and independent security checks remain enforced.
+
+The new `test-rust-framework-contract.yml` checks the inherited Framework
+commit's standard Rust source/API/catalog admission and the two original Common
+IDs without executing cases. It has read-only permissions, a 15-minute bound,
+no development override, no MRTS fetch and no pin writes. The inherited
+42f34b33 dependency lacks the required API and deliberately remains blocked
+until separate submodule integration. OSV, Gitleaks and Actions/Rust CodeQL PR
+filters now include `rust` alongside `master`. The official Sonar lock record,
+paired guide table and exact publisher allowlist cover both new workflows;
+unrelated action pins are unchanged.
+
+Focused Parent controls pass 5/5 after the missing-workflow baseline, and the
+actual inline properties parser passes 13 boundary controls. Five additional
+source-contract tests fail on the immutable published 341b150f baseline and pass
+on the working sources; those comparisons were recorded after the source draft,
+without a retrospective test-first claim. Actionlint 1.7.12 with ShellCheck 0.11.0
+and canonical offline Zizmor 1.33.1 pass all 14 Parent workflows. Repository-local
+policy cleanup passes 28 controls and both checkout structure checks; no local
+scanner, global setting, credential or MRTS write is used. Documentation
+corrections remove unsupported coverage and Go-tool entrypoints and describe
+the actual Rust/Actions CodeQL source. EN/DE guides and this existing record
+are updated together.
+
+The candidate product contract adds exactly the two workflows and properties:
+Parent membership 284→287; the separately owned Framework drops its obsolete
+Sonar diagnostics binding 99→98. The Rust selection remains six core definitions plus one overflow specialist. Official digest/archive verification and new-head hosted CI remain
+separate integration checks. Verification of the Framework helper retirement
+and shared-contract remapping is still in progress at this Parent checkpoint.
+No native preparation build, live Cloud scan,
+subscription/main-branch configuration or terminal Quality Gate was verified
+locally for this change. Qualified Common runtime still belongs only to
+Parent 341b150f/Framework 73d17cfd, development mode, six cases/36 stages and zero
+native WAF events/transactions. Full profile acceptance remains 0/10. The
+Framework gitlink/revision pins, MRTS and private local C findings are unchanged;
+this checkpoint grants no merge authority.
