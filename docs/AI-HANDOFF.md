@@ -2,8 +2,6 @@
 
 **Language:** English | [Deutsch](AI-HANDOFF.de.md)
 
-Current maintenance (2026-12-27): RTK and Sonar integrations are removed from `rust` at the owner’s request. Earlier scanner and wrapper receipts below are historical evidence, not current requirements.
-
 ## Snapshot and goal
 
 Snapshot **2026-11-28 UTC** (Claude Code). Goal: take over upstream
@@ -14,7 +12,7 @@ Parent NGINX connector, and apply them to every other connector where the
 same defect exists. Parent branch: `claude/nginx-upstream-sync-20261128`;
 base `48c4672dc07458411288570515bb8357f1e9e581`. Delivery target: a Draft PR
 from this branch on `Easton97-Jens/ModSecurity-conector`; read back its
-current head and CI state before continuing. No merge is authorized.
+current head, CI and Sonar state before continuing. No merge is authorized.
 
 The previous MRTS → Framework → Parent pin chain is complete: Parent #460
 (`d21e34eb`) integrated Framework `b4d619127a3fbd2a4074998e874c592d693413b9`.
@@ -92,11 +90,11 @@ with a run-scoped `BUILD_ROOT` and `MSCONNECTOR_COMMON_SRC` set to `common/src`.
    because the local pre-commit hook admits a staged gitlink only with an
    operator-owned admission. Follow-up for SonarCloud `c:S1659`: Framework
    #195 (`987cd754`) and Parent pin #466 (`252991a5`) merged; both
-   declarations are split in this branch. At that time, the local Sonar
-   integration was suspended at the user's direction (scanner: "Pending
-   workspace limit reached"); commits and pushes ran without the local Sonar
-   hook while PR CI secret scanning and SonarCloud stayed in force.
-2. Read back the Draft PR head, CI checks and reviews
+   declarations are split in this branch. The local Sonar integration is
+   suspended at the user's direction (scanner: "Pending workspace limit
+   reached"); commits and pushes run without the local Sonar hook while PR
+   CI secret scanning and SonarCloud stay in force.
+2. Read back the Draft PR head, CI checks, reviews and the Sonar Quality Gate
    for this branch; remediate only task-owned findings with follow-up commits.
 3. If upstream #421 or #423 change before merging, compare their final heads
    with `connectors/nginx/SOURCE_MAP.json` and sync again.

@@ -2,8 +2,6 @@
 
 **Sprache:** [English](AI-HANDOFF.md) | Deutsch
 
-Aktuelle Wartung (2026-12-27): RTK- und Sonar-Integrationen sind auf Wunsch des Eigentümers aus `rust` entfernt. Frühere Scanner- und Wrapper-Belege unten sind historische Nachweise, keine aktuellen Anforderungen.
-
 ## Stand und Ziel
 
 Stand **2026-11-28 UTC** (Claude Code). Ziel: Upstream ModSecurity-nginx #410
@@ -15,7 +13,7 @@ anwenden, bei dem derselbe Fehler besteht. Parent-Branch:
 `claude/nginx-upstream-sync-20261128`; Basis
 `48c4672dc07458411288570515bb8357f1e9e581`. Lieferziel: ein Draft-PR aus
 diesem Branch auf `Easton97-Jens/ModSecurity-conector`; vor dem Weiterarbeiten
-dessen aktuellen Head sowie CI-Status zurücklesen. Ein Merge ist
+dessen aktuellen Head sowie CI- und Sonar-Status zurücklesen. Ein Merge ist
 nicht freigegeben.
 
 Die vorherige Pin-Kette MRTS → Framework → Parent ist abgeschlossen: Parent
@@ -103,7 +101,7 @@ mit run-spezifischem `BUILD_ROOT` und `MSCONNECTOR_COMMON_SRC` auf
    Sonar-Integration ist auf Anweisung des Nutzers ausgesetzt (Scanner:
    „Pending workspace limit reached“); Commits und Pushes laufen ohne lokalen
    Sonar-Hook, Secret-Scanning der PR-CI und SonarCloud bleiben wirksam.
-2. Head, CI-Checks und Reviews des Draft-PR zu diesem
+2. Head, CI-Checks, Reviews und Sonar-Quality-Gate des Draft-PR zu diesem
    Branch zurücklesen; nur task-eigene Befunde mit Folge-Commits beheben.
 3. Falls sich Upstream #421 oder #423 vor dem Merge ändern, ihre finalen
    Heads mit `connectors/nginx/SOURCE_MAP.json` vergleichen und erneut
