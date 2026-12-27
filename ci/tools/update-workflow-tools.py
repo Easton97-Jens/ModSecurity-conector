@@ -185,8 +185,6 @@ ALLOWED_UPDATE_PATHS = frozenset(
         ".github/workflows/quick-framework-check.yml",
         ".github/workflows/reusable-five-connectors-profile.yml",
         ".github/workflows/run-protected-nginx-exact-head.yml",
-        ".github/workflows/sonarqube.yml",
-        ".github/workflows/sonar-native-security.yml",
         ".github/workflows/run-protected-nginx-root-broker.yml",
         ".github/workflows/run-trusted-lighttpd-namespace-dispatch.yml",
         ".github/workflows/test-apache.yml",
@@ -233,8 +231,6 @@ REVIEWED_ACTION_RELEASE_RESOLUTIONS = {
 
 # These two files are derived outputs, not caller-editable publisher inputs.
 # Scope admission recomputes their complete bytes from trusted base objects.
-
-
 
 
 @dataclass(frozen=True)
@@ -552,60 +548,7 @@ def workflow_source_paths(root: Path) -> list[Path]:
     return WorkflowInventory(root).source_paths()
 
 
-PRIVATE_SONAR_WORKFLOW = ".github/workflows/sonarqube.yml"
-PRIVATE_SONAR_SUFFIX = "/.github/actions/sonar-private"
 WORKFLOW_DESCRIPTION_PREFIX = "workflow "
-PRIVATE_SONAR_REFERENCE = (
-    "Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@"
-    "4967d2afb771c2d61b1f505a6ae153b169cbcf23"
-)
-PRIVATE_SONAR_UPSTREAM_NAME = "SonarSource/sonarqube-scan-action"
-PRIVATE_SONAR_UPSTREAM_SHA = "e805d875275f728fac1885b413934be6d7c63f65"
-PRIVATE_SONAR_UPSTREAM_VERSION = "v8.4.1"
-
-
-def private_sonar_step() -> dict[str, Any]:
-    """Parent-owned fixed data; no Framework executable import is required."""
-    includes = "${{ steps.native-context.outputs.includes }},/usr/include,/usr/include/apache2,/usr/include/apr-1.0"
-    return {
-        "name": "Analyze exact revision and await Quality Gate", "id": "scan",
-        "uses": PRIVATE_SONAR_REFERENCE,
-        "env": {"SONAR_TOKEN": "${{ secrets.SONAR_TOKEN }}"},
-        "with": {
-            "scannerVersion": "8.2.0.6438", "owner-mode": "parent-cpp${{ matrix.cpp }}",
-            "upstream-action": PRIVATE_SONAR_UPSTREAM_NAME + "@" + PRIVATE_SONAR_UPSTREAM_SHA,
-            "args": "-Dsonar.projectKey=${{ matrix.project }} "
-                    "-Dsonar.cfamily.reportingCppStandardOverride=c++${{ matrix.cpp }} "
-                    "-Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }} "
-                    "-Dsonar.working.directory=${{ runner.temp }}/sonar-work "
-                    f"-Dsonar.cfamily.customCIncludes={includes} "
-                    f"-Dsonar.cfamily.customCppIncludes={includes} "
-                    "-Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600",
-        },
-    }
-
-
-def _collect_mapping_uses(
-    value: dict[str, Any], description: str, values: set[str], private_roles: int
-) -> int | None:
-    """Validate one mapping before traversal; collect only an exact private step."""
-    reference = value.get("uses")
-    if isinstance(reference, str) and reference.startswith(
-        FRAMEWORK_REPOSITORY + PRIVATE_SONAR_SUFFIX
-    ):
-        if description != WORKFLOW_DESCRIPTION_PREFIX + PRIVATE_SONAR_WORKFLOW or value != private_sonar_step():
-            raise UpdateError("private Sonar call differs from its complete frozen Parent contract")
-        private_roles += 1
-        if private_roles != 1:
-            raise UpdateError("private Sonar role must be unique")
-        values.add(reference)
-        values.add(value["with"]["upstream-action"])
-        return private_roles
-    if "upstream-action" in value:
-        raise UpdateError("upstream-action is permitted only in the exact frozen Sonar step")
-    if isinstance(reference, str):
-        values.add(reference)
-    return None
 
 
 def workflow_uses_values(text: str, description: str) -> set[str]:
@@ -625,15 +568,14 @@ def workflow_uses_values(text: str, description: str) -> set[str]:
         raise UpdateError(f"{description} is malformed: {exc}") from exc
 
     values: set[str] = set()
-    private_roles = 0
 
     def visit(value: Any) -> None:
-        nonlocal private_roles
         if isinstance(value, dict):
-            roles = _collect_mapping_uses(value, description, values, private_roles)
-            if roles is not None:
-                private_roles = roles
-                return
+            reference = value.get("uses")
+            if "upstream-action" in value:
+                raise UpdateError("upstream-action is not supported")
+            if isinstance(reference, str):
+                values.add(reference)
             for nested in value.values():
                 visit(nested)
         elif isinstance(value, list):
@@ -647,11 +589,7 @@ def workflow_uses_values(text: str, description: str) -> set[str]:
 def _validate_framework_workflow_suffix(
     value: str, suffix: str, description: str
 ) -> None:
-    """Keep the frozen private role separate from ordinary Framework targets."""
-    if suffix == PRIVATE_SONAR_SUFFIX:
-        if value != PRIVATE_SONAR_REFERENCE or description != WORKFLOW_DESCRIPTION_PREFIX + PRIVATE_SONAR_WORKFLOW:
-            raise UpdateError("private Sonar reference or workflow differs from its frozen role")
-        return
+    """Admit only supported Framework workflow and action targets."""
     if not (suffix.startswith("/.github/actions/connector-ci/")
             or suffix == "/.github/actions/connector-context"
             or suffix.startswith("/.github/workflows/connector-")):
@@ -1203,16 +1141,6 @@ def candidate_changes_record(
 
 def action_candidate(name: str, record: dict[str, Any]) -> dict[str, str] | None:
     identity = release_identity(record, name, require_name_match=True)
-    if name == PRIVATE_SONAR_UPSTREAM_NAME:
-        # The private diagnostic wrapper admits an exact upstream tuple, not
-        # the latest release. Keep it in the lock and workflow inventory, but
-        # never propose an automatic update that the validator must reject.
-        if (
-            identity.current_tag != PRIVATE_SONAR_UPSTREAM_VERSION
-            or record.get("immutable_commit") != PRIVATE_SONAR_UPSTREAM_SHA
-        ):
-            raise UpdateError("frozen Sonar upstream requires a separate reviewed contract change")
-        return None
     release = selected_action_release(identity, name, record)
     tag = selected_action_release_tag(
         identity, name, record, release, f"action {name!r} selected release"
@@ -1624,8 +1552,6 @@ def validate_changed_record(
     if changes["upstream_release"] != expected_release:
         raise UpdateError(f"candidate {group} {name!r} has an untrusted release URL")
     if group == "actions":
-        if name == PRIVATE_SONAR_UPSTREAM_NAME:
-            raise UpdateError("frozen Sonar upstream requires a separate reviewed contract change")
         validate_action_release_tag(identity, name, baseline, version)
         return
     asset = changes["asset"]
@@ -1682,20 +1608,6 @@ def verify_changed_tool_assets(
             fetcher.fetch_record(name, downloader_record, output_dir / name)
         except (OSError, ValueError) as exc:
             raise UpdateError(f"candidate tool {name!r} asset verification failed: {exc}") from exc
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def validate_proposed_tree(root: Path, candidate: dict[str, Any]) -> None:
@@ -1873,27 +1785,6 @@ def validate_action_reference_comments(
             )
 
 
-def validate_private_sonar_update(text: str, relative: Path, name: str,
-                                  changes: dict[str, Any]) -> None:
-    """Preserve the current user contract before any updater write."""
-    if PRIVATE_SONAR_SUFFIX not in text and "upstream-action" not in text:
-        return
-    values = workflow_uses_values(text, WORKFLOW_DESCRIPTION_PREFIX + relative.as_posix())
-    if (PRIVATE_SONAR_REFERENCE in values and name == PRIVATE_SONAR_UPSTREAM_NAME
-            and (changes.get("immutable_commit") != PRIVATE_SONAR_UPSTREAM_SHA
-                 or changes.get("version") != PRIVATE_SONAR_UPSTREAM_VERSION)):
-        raise UpdateError("frozen Sonar upstream requires a separate reviewed contract change")
-
-
-def validate_private_sonar_candidate(root: Path, candidate: dict[str, Any]) -> None:
-    changes = candidate["actions"].get(PRIVATE_SONAR_UPSTREAM_NAME)
-    if changes is not None:
-        relative = Path(PRIVATE_SONAR_WORKFLOW)
-        path = resolve_regular_file(root, relative)
-        validate_private_sonar_update(path.read_text(encoding="utf-8"), relative,
-                                      PRIVATE_SONAR_UPSTREAM_NAME, changes)
-
-
 def update_action_references_in_workflow(
     path: Path,
     relative: Path,
@@ -1906,7 +1797,6 @@ def update_action_references_in_workflow(
     """Validate and replace one Action's approved references in one workflow."""
 
     text = path.read_text(encoding="utf-8")
-    validate_private_sonar_update(text, relative, name, changes)
     validate_action_reference_comments(
         text, relative, name, accepted_comment, source_reference
     )
@@ -1927,7 +1817,6 @@ def update_action_references_in_workflow(
 def update_workflow_references(
     root: Path, lock: dict[str, Any], candidate: dict[str, Any]
 ) -> None:
-    validate_private_sonar_candidate(root, candidate)
     for name, changes in sorted(candidate["actions"].items()):
         baseline = lock_record(lock, "actions", name)
         accepted_comment, source_reference, reference = action_reference_patterns(
@@ -1979,7 +1868,6 @@ def apply_candidate(root: Path, candidate: dict[str, Any]) -> list[str]:
     lock_path, lock, lock_digest = load_lock(root)
     ensure_locked_action_workflow_coverage(root, lock)
     validate_candidate_shape(candidate, lock, lock_digest)
-    validate_private_sonar_candidate(root, candidate)
     primary_before = {
         path: resolve_regular_file(root, Path(path)).read_bytes()
         for path in ALLOWED_UPDATE_PATHS

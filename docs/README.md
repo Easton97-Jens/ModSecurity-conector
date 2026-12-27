@@ -18,7 +18,7 @@ installation, especially if its configuration contains connector body-size optio
 | Choose body limits and a Phase-4 mode | [Body-limit ownership](phase4-mode-budget.md) and [inspection limits by profile](body-inspection-review-matrix.md) |
 | Understand the data flow | [Architecture](architecture.md) and [repository concept](repository-concept.md) |
 | Operate a connector | [Operations and security](operations-and-security.md) and [vulnerability reporting](../SECURITY.md) |
-| Work on CI or analysis | [CI entry points](../ci/README.md), [security tooling](security/ci-security-tooling.md), [SonarQube analysis](sonarqube-analysis.md) and [NGINX root broker](security/trusted-nginx-root-broker.md) |
+| Work on CI or analysis | [CI entry points](../ci/README.md), [security tooling](security/ci-security-tooling.md) and [NGINX root broker](security/trusted-nginx-root-broker.md) |
 | Trace a change or external source | [Change traceability](change-traceability.md) and [origin and license references](../licenses/README.md) |
 | Look up a term | [Glossary](reference/glossary.md) |
 
