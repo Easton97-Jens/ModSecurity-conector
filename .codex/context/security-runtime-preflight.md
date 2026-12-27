@@ -10,7 +10,7 @@ Run the preflight inside the same launcher/namespace and approval context that w
 
 The 2026-11-01 comparison found the ordinary Codex command sandbox had UID/GID maps `0 0 1`, zero effective/bounding capabilities, `NoNewPrivs=1` and seccomp enabled. The approved host command had maps `0 0 4294967295`, the initial user namespace, effective identity/ownership capabilities, `NoNewPrivs=0` and seccomp disabled. This explains the reproduced identity-switch blocker; it does not establish a general Ubuntu-host restriction or independently reconstruct the old assessment process.
 
-For an authorized local native run, select the tool's reviewed `require_escalated` command path when the normal sandbox cannot meet the profile. Markdown instructions grant no Linux rights, and this tool setting grants none independently of the actual approved launcher context and successful probes. Keep ordinary independent static/unit checks in their usable context. The Framework never escalates automatically. RTK and any broker/authentication wrappers still apply. This is a per-command context choice; do not edit global Codex permissions, host services, UID maps or security controls to obtain a pass.
+For an authorized local native run, select the tool's reviewed `require_escalated` command path when the normal sandbox cannot meet the profile. Markdown instructions grant no Linux rights, and this tool setting grants none independently of the actual approved launcher context and successful probes. Keep ordinary independent static/unit checks in their usable context. The Framework never escalates automatically. Any broker/authentication wrappers still apply. This is a per-command context choice; do not edit global Codex permissions, host services, UID maps or security controls to obtain a pass.
 
 ## Fresh invocation
 
@@ -40,7 +40,7 @@ blocker; retain harness guards and continue only independent checks.
 Use the Framework-owned interpreter and explicit Framework source selection. Choose an existing approved external task parent; all output paths must satisfy the current Framework runtime-path validator.
 
 ```sh
-rtk bypass env PYTHONPATH="$TEST_ROOT:$TEST_ROOT/connector_suite" \
+env PYTHONPATH="$TEST_ROOT:$TEST_ROOT/connector_suite" \
   "$FRAMEWORK_PYTHON" -P -m modsecurity_connector_ci.runtime.common.hostruntime_preflight \
   --execution-context-only --connector nginx --profile nginx-native-sequence-h1 \
   --runtime-root "$TASK_RUNTIME" --output-dir "$TASK_RUNTIME/preflight" \

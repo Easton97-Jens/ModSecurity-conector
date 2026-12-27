@@ -120,7 +120,7 @@ Mit frisch entpacktem Originalarchiv, vorhandenem externem `BUILD_ROOT` der
 Aufgabe sowie ausgewählten Rust-/Clang-Werkzeugen und externem Cargo-Cache:
 
 ```sh
-rtk bypass python3 modsecurity-connectors/haproxy/tools/build-native.py \
+python3 modsecurity-connectors/haproxy/tools/build-native.py \
   --source "$HAPROXY_SOURCE" --archive "$HAPROXY_ARCHIVE" \
   --build-root "$BUILD_ROOT/haproxy-rust"
 ```

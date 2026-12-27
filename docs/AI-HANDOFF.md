@@ -667,7 +667,7 @@ It holds validation.jsonl, run-check.py, delivery.json, SDK, task tools and logs
 Framework run root is the corresponding external ModSecurity-test-Framework run.
 Use explicit checkout/revision, Framework Python and external output/temp paths;
 global exported checkout paths can still point at an older repository location.
-All shell commands stay RTK-wrapped. Source bindings are checked before/after
+Execute shell commands directly. Source bindings are checked before/after
 children: finish source edits before running a bound host/Framework invocation.
 
 Scoped Apache checkpoint is published with exact-head CI green; published host
@@ -1079,3 +1079,12 @@ Independent1102 verifies actual rule predicates, separately bound private driver
 source/artifact/input/event/host/origin closure and complete unforced cleanup.
 No executable-source digest changes; this adds actual native state evidence,
 while maintained fixture/CI integration remains a full-profile follow-up.
+
+## Current command execution (2026-12-27)
+
+The current user explicitly removed RTK from project and active agent configuration.
+Execute authorized native commands directly and preserve independently required
+authentication/isolation. Historical wrapped-command receipts remain historical.
+Full Rust migration resumed; the Common Rust fixture work remains the next
+implementation step after direct-execution validation. No full profile is newly
+accepted.

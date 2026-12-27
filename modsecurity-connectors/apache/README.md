@@ -21,7 +21,7 @@ Set external `CARGO_HOME`/`CARGO_TARGET_DIR` and the selected
 `MODSECURITY_INCLUDE_DIR`/`MODSECURITY_LIB_DIR`, then run:
 
 ```sh
-rtk bypass cargo build --locked -p modsecurity-connector-apache
+cargo build --locked -p modsecurity-connector-apache
 ```
 
 Load the resulting `libmodsecurity_connector_apache.so` with

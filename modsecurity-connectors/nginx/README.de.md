@@ -24,7 +24,7 @@ v3.0.19 geprüft. Das API-Minimum des Wrappers bleibt 3.0.18. Externe
 `CARGO_TARGET_DIR`, `NGINX_SOURCE_DIR` und `NGINX_BUILD_DIR` setzen:
 
 ```sh
-rtk bypass cargo build --locked -p modsecurity-connector-nginx
+cargo build --locked -p modsecurity-connector-nginx
 ```
 
 Das Build-Verzeichnis muss `Makefile` und generierte Header des gewählten Hosts

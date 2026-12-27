@@ -1555,3 +1555,21 @@ neues exaktes Head-Runtime-Paar umetikettiert. Framework043b67fe/runtimeef51d8a8
 Gitlink-/MRTS-Pins und lokale C-Befunde bleiben unverändert. Neue Head-CI und beide
 gepflegten PR-Rücklesungen werden gesondert erfasst. Ursprüngliche Gesamtmigration,
 sauberer Rust-Kombinationsvertrag und Profilabnahme bleiben unvollständig;0/10.
+
+### Direkte Befehlsausführung auf Nutzerwunsch vom 27.12.2026
+
+Der Nutzer hat den Befehlsausgabe-Proxy aus Projekt und aktiver Agentenkonfiguration
+entfernt. Native Build-Helfer und gepflegte Beispiele rufen Git, Cargo und andere
+Werkzeuge nun direkt auf. Argumente, Arbeitsverzeichnisse, isolierte Umgebungen,
+Quellbindungen, Cache-Leases und Fehlerbehandlung bleiben erhalten. Projekthook
+und Proxy-Pflichtprüfungen entfallen; unabhängige Authentifizierungs- und
+Sicherheitskontrollen bleiben bei ihren jeweiligen Regelwerken.
+
+Beide nativen Build-Helfer bestehen sechs echte Unterprozesskontrollen für
+literale Argumente, Arbeitsverzeichnis, ausgewählte Umgebung, Exitcode 7 und
+Git-basierte Rust-Quellbindungen. Dieselben Kontrollen scheiterten zuvor am
+fehlenden Proxy. Auch die 22 Tests des Vererbungsaktualisierers und die
+Parent-Strukturprüfung bestehen. Dies prüft Build-Helfer und Steuerregeln;
+es wird keine neue native Hostabnahme behauptet. Bestehende Hostbelege behalten
+ihre ursprünglichen Quellen, Befehle und Gültigkeitsgrenzen. Die vier begonnenen
+Rust-Common-Dateien bleiben für den nächsten Migrationsschritt unverändert.

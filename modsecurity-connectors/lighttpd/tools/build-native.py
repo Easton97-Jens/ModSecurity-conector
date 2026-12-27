@@ -46,7 +46,7 @@ def digest(path: Path) -> str:
 
 
 def command(arguments, root, environment=None):
-    return subprocess.check_output(['rtk', 'bypass', *map(str, arguments)],
+    return subprocess.check_output(list(map(str, arguments)),
         cwd=root, env=environment, text=True)
 
 
@@ -66,7 +66,7 @@ def pairs(path: Path) -> dict[str, str]:
 
 
 def rust_sources(root: Path) -> str:
-    names = subprocess.check_output(['rtk', 'bypass', 'git', 'ls-files',
+    names = subprocess.check_output(['git', 'ls-files',
         '--cached', '--others', '--exclude-standard', '-z', '--', '*.rs',
         'Cargo.toml', 'Cargo.lock', 'rust-toolchain*', '.cargo/*'], cwd=root)
     value = hashlib.sha256()
@@ -226,7 +226,7 @@ def build(args):
     with lock_path.open('a+b') as lease:
         fcntl.flock(lease,fcntl.LOCK_EX)
         with (output/'rust-build.log').open('w') as log:
-            result = subprocess.run(['rtk', 'bypass', 'cargo', 'build', '--locked',
+            result = subprocess.run(['cargo', 'build', '--locked',
                 '-p', 'modsecurity-connector-lighttpd', '--lib', '--no-default-features',
                 '--features', 'native-patched'], cwd=root, env=environment,
                 stdout=log, stderr=subprocess.STDOUT, check=False)

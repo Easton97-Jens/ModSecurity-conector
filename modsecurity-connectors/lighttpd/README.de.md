@@ -130,7 +130,7 @@ Archivvertrag bauen. Danach geschützte libModSecurity-Include-/Bibliothekspfade
 externes Cargo-Target und Build-Root auswählen und aufrufen:
 
 ```sh
-rtk bypass "$PYTHON" modsecurity-connectors/lighttpd/tools/build-native.py \
+"$PYTHON" modsecurity-connectors/lighttpd/tools/build-native.py \
   --sdk-build-info "$SDK_BUILD_INFO" \
   --sdk-build-info-sha256 "$SDK_BUILD_INFO_SHA256" \
   --archive "$LIGHTTPD_ARCHIVE" --build-root "$BUILD_ROOT/native-review" \

@@ -64,21 +64,15 @@ if SKILL not in agents:
 if SKILL not in workflow:
     errors.append('task-workflow.md does not explicitly reference the global goal-driven skill path')
 if 'command-execution-policy.md' not in index:
-    errors.append('index.md does not route RTK/command execution to command-execution-policy.md')
-if 'RTK is the mandatory local execution proxy' not in cmd:
-    errors.append('command-execution-policy.md lacks the mandatory RTK baseline')
+    errors.append('index.md does not route command execution to command-execution-policy.md')
+if 'Execute authorized repository-native commands directly.' not in cmd:
+    errors.append('command-execution-policy.md lacks the direct native command baseline')
 try:
     hook_config = json.loads((ROOT/'.codex/hooks.json').read_text())
-    pre_tool_hooks = hook_config.get('hooks', {}).get('PreToolUse', [])
-    rtk_hooks = [
-        hook
-        for group in pre_tool_hooks
-        if group.get('matcher') == 'Bash'
-        for hook in group.get('hooks', [])
-        if hook.get('type') == 'command' and hook.get('command') == 'rtk hook codex'
-    ]
-    if len(rtk_hooks) != 1:
-        errors.append('hooks.json must register exactly one native RTK Codex PreToolUse/Bash hook')
+    if not isinstance(hook_config, dict) or not isinstance(hook_config.get('hooks'), dict):
+        errors.append('hooks.json must contain a hooks object')
+    elif any(not isinstance(groups, list) for groups in hook_config['hooks'].values()):
+        errors.append('hooks.json events must contain hook-group lists')
 except (OSError, ValueError, AttributeError, TypeError) as exc:
     errors.append(f'invalid Codex hooks.json: {exc}')
 if SONAR_WRAPPER not in sonar:

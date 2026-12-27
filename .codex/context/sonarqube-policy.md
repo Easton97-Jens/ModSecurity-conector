@@ -23,18 +23,16 @@ output and capabilities establish no successful scan or authentication result.
 Never discover credentials or supply them as a replacement for the starter.
 Do not store credentials in configuration, arguments, logs or evidence.
 
-For agent-issued local shell commands, retain RTK and the starter together:
+For agent-issued local shell commands, invoke the existing starter directly:
 
 ```sh
-rtk bypass /usr/local/bin/sonar-with-env remote project
-rtk bypass /usr/local/bin/sonar-with-env analyze secrets --stdin < path/to/file > /dev/null 2>&1
+/usr/local/bin/sonar-with-env remote project
+/usr/local/bin/sonar-with-env analyze secrets --stdin < path/to/file > /dev/null 2>&1
 ```
 
 The installed global Codex Sonar hooks and their scanner children use the direct
-starter **without RTK**. This accepted integration boundary does not exempt
-agent-issued shell commands from `command-execution-policy.md`. Keep the existing
-project RTK `PreToolUse/Bash` hook independent; do not duplicate global Sonar
-registrations in project configuration.
+starter. Agent-issued commands follow `command-execution-policy.md`. Do not
+duplicate global Sonar registrations in project configuration.
 
 ## Mandatory Secrets before reading
 
@@ -81,9 +79,9 @@ or borrow a sibling repository or advisory/native target key.
 After resolving the binding, pass that exact key explicitly:
 
 ```sh
-rtk bypass /usr/local/bin/sonar-with-env list projects
-rtk bypass /usr/local/bin/sonar-with-env list issues -p "$SONAR_PROJECT_KEY"
-rtk bypass /usr/local/bin/sonar-with-env quality-gate status -p "$SONAR_PROJECT_KEY"
+/usr/local/bin/sonar-with-env list projects
+/usr/local/bin/sonar-with-env list issues -p "$SONAR_PROJECT_KEY"
+/usr/local/bin/sonar-with-env quality-gate status -p "$SONAR_PROJECT_KEY"
 ```
 
 Here `SONAR_PROJECT_KEY` denotes the verified current local binding, not a preset
@@ -104,7 +102,7 @@ projects, supported analyzer modes, secret handling and gate waits. Do not
 replace them with Secrets-only checks or launch a local aggregate/agentic scan
 to obtain a quality result. CI's existing scanner action and CI-managed
 authentication remain their own execution context; do not rewrite CI to use
-the local SSH starter or RTK.
+the local SSH starter.
 
 ## Environment hygiene
 

@@ -27,13 +27,13 @@ def digest(path: Path) -> str:
 
 
 def command(args, *, root, environment=None):
-    return subprocess.run(["rtk", "bypass", *map(str, args)], cwd=root,
+    return subprocess.run(list(map(str, args)), cwd=root,
         env=environment, check=True, text=True, capture_output=True).stdout
 
 
 def rust_sources(root: Path) -> str:
     # Bind the complete selected workspace, including untracked task files.
-    names = subprocess.check_output(["rtk", "bypass", "git", "ls-files",
+    names = subprocess.check_output(["git", "ls-files",
         "--cached", "--others", "--exclude-standard", "-z", "--", "*.rs",
         "Cargo.toml", "Cargo.lock", "rust-toolchain*", ".cargo/*"], cwd=root)
     value = hashlib.sha256()
@@ -169,7 +169,7 @@ def build(args):
     for name, argv in stages:
         # Preserve bounded task-local raw compiler output for failure triage.
         with (output / (name + ".log")).open("w") as log:
-            result = subprocess.run(["rtk", "bypass", *map(str, argv)], cwd=root,
+            result = subprocess.run(list(map(str, argv)), cwd=root,
                 env=environment, stdout=log, stderr=subprocess.STDOUT, check=False)
         if result.returncode:
             raise ValueError(f"{name} failed; inspect task-local build log")

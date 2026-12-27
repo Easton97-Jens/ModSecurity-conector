@@ -1455,3 +1455,20 @@ Framework043b67fe/runtimeef51d8a8, gitlink/MRTS pins and local C findings stay
 unchanged. New-head CI and both maintained PR readbacks are recorded separately.
 The original full migration, clean Rust combination contract and profile
 acceptance remain unfinished; full acceptance0/10.
+
+### Direct command execution requested on 2026-12-27
+
+The user removed the command-output proxy from the project and active agent
+configuration. Native builder commands and maintained examples now invoke Git,
+Cargo and other tools directly. Existing argument vectors, working directories,
+isolated environments, source bindings, cache leases and nonzero error handling
+remain in force. The project hook and mandatory-proxy policy checks are removed;
+independent authentication and security controls remain owned by their policies.
+
+Both native builders passed six real subprocess controls for literal arguments,
+working directory, selected environment, exit code 7 and Git-derived Rust-source
+bindings after the same controls failed for the missing proxy. The 22 inheritance
+updater tests and Parent structure validation also pass. This is build-helper and
+control-plane verification; no new native host qualification is claimed. Existing
+host receipts retain their original source, commands and scope. The four Common
+Rust work-in-progress files remain unchanged for the next migration milestone.

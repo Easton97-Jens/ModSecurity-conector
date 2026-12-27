@@ -23,7 +23,7 @@ libModSecurity v3.0.19 release. The wrapper's API minimum remains 3.0.18.
 Set an external `CARGO_TARGET_DIR`, `NGINX_SOURCE_DIR` and `NGINX_BUILD_DIR`:
 
 ```sh
-rtk bypass cargo build --locked -p modsecurity-connector-nginx
+cargo build --locked -p modsecurity-connector-nginx
 ```
 
 The build directory must contain the selected host's `Makefile` and generated

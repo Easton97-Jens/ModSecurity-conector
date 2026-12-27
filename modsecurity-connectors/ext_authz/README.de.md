@@ -27,7 +27,7 @@ diesen Demonstrations-Fallback.
 Mit den gewählten SDK-Include-/Bibliothekswurzeln bauen. Für Operator-Betrieb:
 
 ```sh
-rtk bypass env ENGVOYEXT_PROC_RUNTIME_CONFIG="$RUNTIME_CONFIG" \
+env ENGVOYEXT_PROC_RUNTIME_CONFIG="$RUNTIME_CONFIG" \
   ENGVOYEXT_PROC_LISTEN=127.0.0.1:50051 \
   cargo run --locked --package modsecurity-connector-envoy-ext-authz \
   --bin envoy-ext-authz

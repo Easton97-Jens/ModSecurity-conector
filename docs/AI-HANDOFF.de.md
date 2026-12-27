@@ -714,7 +714,7 @@ Referenzdatei und muss bei Endabnahme entfernt werden; keine Zielausnahme.
 Vollständige Klassifikation und Parität bleiben offen. Private Runroots:
 `/var/tmp/codex/ModSecurity-conector/runs/rust-migration-20261222` und entsprechender
 externer Framework-Run. Exakte Wurzeln/Revisionen, Framework-Python und externe
-Outputs setzen; globale Checkout-Exporte können veraltet sein. Shell stets RTK.
+Outputs setzen; globale Checkout-Exporte können veraltet sein. Shellbefehle direkt ausführen.
 Gebundene Host-/Framework-Läufe erst nach Abschluss relevanter Quellenänderungen
 starten; Source-Bindings werden vor/nach Kindern geprüft.
 
@@ -1137,3 +1137,12 @@ getrennt gebundenen privaten Treiber, Quell-/Artefakt-/Input-/Event-/Host-/Upstr
 Abschluss und vollständig ungezwungenes Cleanup. Kein Ausführungscode-Digest
 ändert sich; das ergänzt echten nativen Zustandsnachweis. Gepflegte Fixture-/
 CI-Integration bleibt Folgearbeit vollständiger Profilabnahme.
+
+## Aktuelle Befehlsausführung (27.12.2026)
+
+Der aktuelle Nutzer hat RTK aus Projekt und aktiver Agentenkonfiguration entfernt.
+Autorisierte native Befehle direkt ausführen; unabhängig erforderliche
+Authentifizierung und Isolation erhalten. Alte Belege mit vorgeschaltetem
+Befehlsproxy bleiben historisch. Die vollständige Rust-Migration läuft wieder;
+nach der Prüfung direkter Ausführung folgt die begonnene Rust-Common-Testanbindung.
+Kein vollständiges Profil wurde neu abgenommen.

@@ -25,16 +25,15 @@ nochmals prüfen. Beispielsweise muss die Shell diesen Befehl mit Exit 0 beenden
 bevor die ausgewählte Datei gelesen wird:
 
 ```sh
-rtk bypass /usr/local/bin/sonar-with-env analyze secrets --stdin < path/to/file > /dev/null 2>&1
+/usr/local/bin/sonar-with-env analyze secrets --stdin < path/to/file > /dev/null 2>&1
 ```
 
 Die installierten globalen Sonar-Hooks `UserPromptSubmit` und
 `PostToolUse/apply_patch` prüfen ausschließlich deterministisch Secrets; letzterer
 wählt die tatsächlich bearbeiteten Dateien aus. Diese Hooks und ihre
-Scanner-Kindprozesse verwenden den direkten Starter **ohne RTK**. Interaktive
-und vom Agenten gestartete Shellbefehle behalten RTK wie hier gezeigt; der
-bestehende unabhängige RTK-Hook `PreToolUse/Bash` bleibt wirksam. Globale
-Sonar-Registrierungen nicht in die Projektkonfiguration kopieren. Bestehende
+Scanner-Kindprozesse verwenden den direkten Starter. Interaktive und vom Agenten
+gestartete Befehle rufen denselben Starter direkt auf. Globale Sonar-Registrierungen
+nicht in die Projektkonfiguration kopieren. Bestehende
 Git-Secrets-Prüfungen bleiben wirksam.
 
 Nach einer sauberen Secrets-Prüfung darf die Entwicklung ohne erfolgreichen
@@ -54,10 +53,10 @@ Das aktuelle Parent-Binding lautet `Easton97-Jens_ModSecurity-conector`;
 ausdrücklich übergeben:
 
 ```sh
-rtk bypass /usr/local/bin/sonar-with-env remote project
-rtk bypass /usr/local/bin/sonar-with-env list projects
-rtk bypass /usr/local/bin/sonar-with-env list issues -p Easton97-Jens_ModSecurity-conector
-rtk bypass /usr/local/bin/sonar-with-env quality-gate status -p Easton97-Jens_ModSecurity-conector
+/usr/local/bin/sonar-with-env remote project
+/usr/local/bin/sonar-with-env list projects
+/usr/local/bin/sonar-with-env list issues -p Easton97-Jens_ModSecurity-conector
+/usr/local/bin/sonar-with-env quality-gate status -p Easton97-Jens_ModSecurity-conector
 ```
 
 Verfügbare Free-Lesezugriffe umfassen Projektbestand, Issues, Quality Gate,
