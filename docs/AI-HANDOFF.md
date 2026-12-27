@@ -77,9 +77,9 @@ Documentation and Change Record check results are in the Change Record.
 ## Repository-derived start, build and test commands
 
 Use current `AGENTS.md`, routed policies, the root `Makefile` and the pinned
-Framework. Relevant checks for this change: `rtk make check-nginx-c-standards`,
-`rtk make check-bilingual-docs`, `rtk make check-doc-links`,
-`ci/tools/new-change-record.py check` and `rtk bypass git diff --check`.
+Framework. Relevant checks for this change: `make check-nginx-c-standards`,
+`make check-bilingual-docs`, `make check-doc-links`,
+`ci/tools/new-change-record.py check` and `git diff --check`.
 Local NGINX builds use `modules/ModSecurity-test-Framework/ci/provisioning/prepare-nginx-build.sh`
 with a run-scoped `BUILD_ROOT` and `MSCONNECTOR_COMMON_SRC` set to `common/src`.
 
