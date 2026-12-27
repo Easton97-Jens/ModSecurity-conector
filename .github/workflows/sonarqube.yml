@@ -116,6 +116,7 @@ jobs:
           SONAR_SCANNER_JAVA_OPTS: -Xmx2g
         with:
           scannerVersion: 8.5.0.16571
+          skipSignatureVerification: "false"
           args: >-
             -Dsonar.projectKey=Easton97-Jens_ModSecurity-conector
             -Dsonar.organization=easton97-jens

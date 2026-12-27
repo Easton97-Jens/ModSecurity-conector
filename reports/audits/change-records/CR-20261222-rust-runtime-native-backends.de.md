@@ -1713,3 +1713,22 @@ Entwicklungsmodus, sechs Fällen/36 Stufen und null nativen WAF-Events/-
 Transaktionen. Volle Profilabnahme bleibt 0/10. Framework-Gitlink/Revisions-Pins,
 MRTS und private lokale C-Befunde bleiben unverändert; dieser Zwischenstand
 erteilt keine Merge-Berechtigung.
+
+### Nachtrag zu offiziellen Scanner-Eingaben, 2026-12-27
+
+Der Sonar-Lauf `52155232268` für den veröffentlichten
+Parent `88b529a6421072f95a25cc07099bc63e5553ae27` bindet die SCM-Revision des Scanners
+an diesen Commit und meldet abschließend `QUALITY GATE STATUS: PASSED` sowie
+`EXECUTION SUCCESS`. Dies belegt ausschließlich diese gehostete Analyse;
+die gespeicherte Framework `42f34b33` API-/Inventarlücke und die vollständige
+Connector-Laufzeitabnahme bleiben offen.
+
+Die unabhängige Prüfung fand in der neuen Parent-Workflow-Regression eine
+unbekannte Schreibweise der Signaturoption. Der veröffentlichte Workflow
+verwendete den sicheren signierten Standard der offiziellen Action. Dieser
+Nachtrag setzt ausdrücklich die echte Eingabe
+`skipSignatureVerification: "false"` und korrigiert die Regression: Sie lehnt
+das Überspringen der Signaturprüfung, eine geänderte Scanner-Downloadquelle und
+unbekannte Eingaben ab. Diese tatsächlichen Negativfälle schlugen zunächst fehl
+und bestanden nach der Korrektur. Scanner-URL, Secret-Geltungsbereich,
+Quality Gate und Rust-Quellumfang werden nicht gelockert.

@@ -1602,3 +1602,19 @@ Parent 341b150f/Framework 73d17cfd, development mode, six cases/36 stages and ze
 native WAF events/transactions. Full profile acceptance remains 0/10. The
 Framework gitlink/revision pins, MRTS and private local C findings are unchanged;
 this checkpoint grants no merge authority.
+
+### Official scanner input follow-up, 2026-12-27
+
+The published Parent `88b529a6421072f95a25cc07099bc63e5553ae27` Sonar run `52155232268`
+binds the scanner SCM revision to that commit and reports the terminal
+`QUALITY GATE STATUS: PASSED` and `EXECUTION SUCCESS`. This qualifies that hosted
+analysis only; it does not resolve the recorded Framework `42f34b33` API/inventory gap
+or establish connector runtime acceptance.
+
+Independent review found that the new Parent workflow regression used an
+unrecognized signature-option spelling. The published workflow used the official
+action's safe signed default. This follow-up explicitly sets the real
+`skipSignatureVerification: "false"` input and corrects the regression to reject
+signature skipping, a scanner-download override and unknown inputs. The actual
+negative cases first failed, then passed after the correction. No scanner URL,
+secret scope, Quality Gate or Rust source scope is relaxed.
