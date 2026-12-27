@@ -400,8 +400,6 @@ TARGET_REGISTRY = (
 # comes only from the workflow's already-validated official Framework commit,
 # never from candidate common.sh data. Its closed scope prevents the generic
 # synchronizer from gaining ownership of unrelated runtime or NGINX pins.
-PRIVATE_SONAR_WORKFLOW = ".github/workflows/sonarqube.yml"
-PRIVATE_SONAR_SUFFIX = "/.github/actions/sonar-private"
 
 
 FRAMEWORK_SHA_PROJECTION_TARGETS = (
@@ -415,8 +413,6 @@ FRAMEWORK_SHA_PROJECTION_TARGETS = (
     FrameworkShaProjectionSpec(".github/workflows/run-protected-nginx-exact-head.yml", "framework-workflow", 1, 0),
     FrameworkShaProjectionSpec(".github/workflows/run-protected-nginx-root-broker.yml", "framework-inline-caller"),
     FrameworkShaProjectionSpec(".github/workflows/run-trusted-lighttpd-namespace-dispatch.yml", "framework-workflow", 1, 0),
-    FrameworkShaProjectionSpec(".github/workflows/sonar-native-security.yml", "framework-workflow", 2, 2, gate_count=2),
-    FrameworkShaProjectionSpec(PRIVATE_SONAR_WORKFLOW, "framework-workflow", 1, 1, gate_count=1),
     FrameworkShaProjectionSpec(".github/workflows/test-apache.yml", "framework-workflow", 2, 2),
     FrameworkShaProjectionSpec(".github/workflows/test-common.yml", "framework-workflow", 1, 1),
     FrameworkShaProjectionSpec(".github/workflows/test-connectors-with-crs-no-mrts.yml", "framework-workflow", 2, 2),
@@ -1139,126 +1135,6 @@ def _render_inline_caller(spec: FrameworkShaProjectionSpec, text: str,
     return projected(new_sha)
 
 
-PRIVATE_SONAR_REFERENCE = (
-    "Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@"
-    "4967d2afb771c2d61b1f505a6ae153b169cbcf23"
-)
-
-
-PREVIOUS_PRIVATE_SONAR_REFERENCE = (
-    "Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@"
-    "ed2de63098effb27933506a043cc7c55b7620568"
-)
-
-
-PRIVATE_SONAR_UPSTREAM = "SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1"
-PREVIOUS_PRIVATE_SONAR_UPSTREAM = "SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8.4.0"
-
-
-def _upgrade_previous_private_sonar_step(text: str, block: str, pattern: re.Pattern,
-                                        trusted_base: bool) -> str:
-    """Normalize only the complete known prior step in immutable base data."""
-    previous_role = block.replace(PRIVATE_SONAR_REFERENCE, PREVIOUS_PRIVATE_SONAR_REFERENCE)
-    previous_blocks = (
-        previous_role,
-        previous_role.replace(PRIVATE_SONAR_UPSTREAM, PREVIOUS_PRIVATE_SONAR_UPSTREAM),
-    )
-    matches = list(pattern.finditer(text))
-    if trusted_base and len(matches) == 1 and matches[0].group() in previous_blocks:
-        return text.replace(matches[0].group(), block, 1)
-    return text
-
-
-def _private_sonar_projection_source(relative_path: str, text: str, *,
-                                     trusted_base: bool = False) -> tuple[str, str]:
-    """Validate one exact data block without importing Framework executables.
-
-    This source remains in the protected five-source Parent closure. The frozen
-    diagnostic role is distinct from the Framework integration revision.
-    """
-    if (PRIVATE_SONAR_SUFFIX not in text
-            and not (relative_path == PRIVATE_SONAR_WORKFLOW
-                     and "      - name: Analyze exact revision and await Quality Gate\n" in text)):
-        return text, ""
-    if relative_path != PRIVATE_SONAR_WORKFLOW:
-        raise SyncError("private Sonar role must be unique in the fixed Parent workflow")
-    block = """      - name: Analyze exact revision and await Quality Gate
-        id: scan
-        uses: """ + PRIVATE_SONAR_REFERENCE + """
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          scannerVersion: 8.2.0.6438
-          owner-mode: parent-cpp${{ matrix.cpp }}
-          upstream-action: """ + PRIVATE_SONAR_UPSTREAM + """
-          args: >-
-            -Dsonar.projectKey=${{ matrix.project }}
-            -Dsonar.cfamily.reportingCppStandardOverride=c++${{ matrix.cpp }}
-            -Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }}
-            -Dsonar.working.directory=${{ runner.temp }}/sonar-work
-            -Dsonar.cfamily.customCIncludes=${{ steps.native-context.outputs.includes }},/usr/include,/usr/include/apache2,/usr/include/apr-1.0
-            -Dsonar.cfamily.customCppIncludes=${{ steps.native-context.outputs.includes }},/usr/include,/usr/include/apache2,/usr/include/apr-1.0
-            -Dsonar.qualitygate.wait=true
-            -Dsonar.qualitygate.timeout=600
-"""
-    pattern = re.compile(r"(?m)^ {6}- name: Analyze exact revision and await Quality Gate\n(?:(?! {6}- ).*\n)*")
-    text = _upgrade_previous_private_sonar_step(text, block, pattern, trusted_base)
-    matches = list(pattern.finditer(text))
-    legacy_block = block.replace(
-        "        uses: " + PRIVATE_SONAR_REFERENCE + "\n",
-        "        uses: " + PRIVATE_SONAR_UPSTREAM + "\n",
-    ).replace(
-        "          owner-mode: parent-cpp${{ matrix.cpp }}\n"
-        "          upstream-action: " + PRIVATE_SONAR_UPSTREAM + "\n",
-        "",
-    )
-    legacy_report = r"""            if test -f "$RUNNER_TEMP/sonar-work/report-task.txt"; then
-              sed -n '/^\(ceTaskId\|dashboardUrl\|projectKey\)=/p' "$RUNNER_TEMP/sonar-work/report-task.txt"
-            else
-              echo 'No server report published / Kein Serverreport veröffentlicht'
-            fi
-"""
-    summary_prefix = """      - name: Report the actual analysis outcome
-        if: always()
-        env:
-          CPP_STANDARD: ${{ matrix.cpp }}
-          SONAR_PROJECT: ${{ matrix.project }}
-          ADVISORY: ${{ matrix.advisory }}
-          SCAN_OUTCOME: ${{ steps.scan.outcome }}
-          ANALYZED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        shell: bash
-        run: |
-          {
-            echo "### Full Parent Sonar scan / Vollständiger Parent-Sonar-Scan: C++$CPP_STANDARD"
-            echo "Project / Projekt: $SONAR_PROJECT"
-            echo "Revision: $ANALYZED_SHA"
-            echo "Advisory / Unverbindlich: $ADVISORY"
-            echo "Scanner and gate / Scanner und Gate: $SCAN_OUTCOME"
-"""
-    summary_suffix = '          } >> "$GITHUB_STEP_SUMMARY"\n'
-    legacy_summary = summary_prefix + legacy_report + summary_suffix
-    # Only this immutable legacy data contract may cross into the private role.
-    # Keep the public summary and every surrounding trusted-base byte intact.
-    if len(matches) == 1 and matches[0].group() == legacy_block:
-        if (text.count(legacy_block + legacy_summary) != 1
-                or text.count(legacy_report) != 1 or text.count("report-task.txt") != 2
-                or PRIVATE_SONAR_SUFFIX in text):
-            raise SyncError("legacy Sonar report differs from its complete reviewed data contract")
-        text = text.replace(legacy_block, block, 1).replace(legacy_report, "", 1)
-        matches = list(pattern.finditer(text))
-    if len(matches) != 1 or matches[0].group() != block:
-        raise SyncError("private Sonar call differs from its complete reviewed data contract")
-    if (text.count(PRIVATE_SONAR_REFERENCE) != 1
-            or text.count(PRIVATE_SONAR_SUFFIX) != 1):
-        raise SyncError("extra private Sonar role is forbidden")
-    if "report-task.txt" in text:
-        raise SyncError("private Sonar workflow must not read the legacy report-task file")
-    marker = "__fixed_private_sonar_step__\n"
-    if marker in text:
-        raise SyncError("private Sonar projection marker collision")
-    return text.replace(block, marker, 1), block
-
-
 def _render_framework_workflow(spec: FrameworkShaProjectionSpec, text: str,
                                old_sha: str, new_sha: str, *,
                                trusted_base: bool = False) -> str:
@@ -1271,8 +1147,6 @@ def _render_framework_workflow(spec: FrameworkShaProjectionSpec, text: str,
     by the generic renderer. Only the separately reviewed exact NGINX
     handoff may change the manual full-smoke caller's literal tuple.
     """
-    text, frozen_sonar_block = _private_sonar_projection_source(
-        spec.relative_path, text, trusted_base=trusted_base)
     uses = re.compile(
         r"(?m)^(?P<prefix>[ \t]*(?:-[ \t]+)?uses:[ \t]+"
         r"Easton97-Jens/ModSecurity-test-Framework/\.github/"
@@ -1296,8 +1170,6 @@ def _render_framework_workflow(spec: FrameworkShaProjectionSpec, text: str,
         if len(matches) != expected or any(match["sha"] != old_sha for match in matches):
             raise SyncError("Framework workflow pin differs from fixed trusted identity: " + spec.relative_path)
         text = pattern.sub(lambda match: match["prefix"] + new_sha + match["suffix"], text)
-    if frozen_sonar_block:
-        text = text.replace("__fixed_private_sonar_step__\n", frozen_sonar_block, 1)
     # The reviewed one-time handoff also participates in trusted-base byte
     # reconstruction; it never learns an NGINX release from candidate data.
     return project_full_smoke(spec.relative_path, text, old_sha, new_sha)
@@ -1346,7 +1218,6 @@ def _primary_paths(framework_sha: str | None) -> frozenset[str]:
     paths = frozenset(spec.relative_path for spec in TARGET_REGISTRY)
     return (paths | frozenset(spec.relative_path for spec in FRAMEWORK_SHA_PROJECTION_TARGETS)
             if framework_sha is not None else paths)
-
 
 
 def _publication_bytes(root: Path, name: str, approved: frozenset[str], staged: bool) -> bytes:

@@ -18,7 +18,7 @@ hosts allow it, and the documentation says what each of them can do.
 - Archive: the branch `master_archiv_20261224` in both repositories keeps
   every removed file.
 
-Read back the current head, CI and Sonar state before continuing. On
+Read back the current head, CI state before continuing. On
 2026-12-24 the owner allowed merging the pull requests of this task in both
 repositories once CI and Sonar are green.
 

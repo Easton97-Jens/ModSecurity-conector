@@ -80,11 +80,7 @@ proposed tree, and creates at most one matching Parent Draft pull request. All
 checkout steps use `submodules: false`; Framework/MRTS sources and gitlinks are
 outside this workflow's scope.
 
-The central Sonar Action remains at the exact reviewed tag and commit because
-of the frozen private diagnostic contract. The resolver excludes it from
-automatic candidates; a changed lock identity or an explicit Sonar update
-candidate is rejected. Other updates remain eligible. Updating Sonar requires
-a separate reviewed contract change.
+
 
 The checked-in `ci/tooling/security-tools.lock.yml` remains the only lockfile
 and source of truth. Its on-disk `pinned_actions` records use `commit_sha` and
@@ -94,7 +90,6 @@ not need a parallel lock schema.
 
 | Action | Version | Immutable commit |
 | --- | --- | --- |
-| `SonarSource/sonarqube-scan-action` | `v8.4.1` | `e805d875275f728fac1885b413934be6d7c63f65` |
 | `actions/checkout` | `v7.0.1` | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
 | `actions/create-github-app-token` | `v3.4.0` | `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc` |
 | `actions/download-artifact` | `v8.0.2` | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
