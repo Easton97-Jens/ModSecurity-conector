@@ -71,7 +71,7 @@ Numeric storage limits come only from `.codex/config.toml`. Use all available lo
 
 Prefer current repository-native `make` targets and checked-in scripts. Discover target names from the current checkout; never invent a target because an old report or policy mentions it.
 
-Before issuing local project commands, read `command-execution-policy.md`. Use repository-native commands directly.
+Before issuing local project commands, read `command-execution-policy.md`. Use repository-native commands directly. Tool-specific authentication wrappers remain separate mandatory controls and no wrapper may bypass another policy boundary.
 
 Do not install packages, change system services, introduce toolchains, or mutate dependency files unless the current task and applicable policy authorize it.
 

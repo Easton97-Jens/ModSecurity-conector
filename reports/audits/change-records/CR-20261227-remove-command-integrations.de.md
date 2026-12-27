@@ -57,3 +57,5 @@ Vollständige Connector-Runtime-Tests und gehostete CI wurden für diese Konfigu
 ## Finaler Diff- und Review-Status
 
 Der abgegrenzte Diff wurde geprüft. Die Auslieferung beschränkt sich auf eine Aufgabenbranch; die vorherige Framework-Gitlink-Änderung und fremde lokale Dateien bleiben ausgeschlossen.
+
+Die Konfliktlösung integriert `216f0138` (RTK-Entfernung aus `master`), erhält die erweiterte Autorisierungspolicy für direkte Befehle und entfernt die verbleibenden Sonar-Anforderungen. Die Parent-Policy-Hashes werden neu erzeugt.

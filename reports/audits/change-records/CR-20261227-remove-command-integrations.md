@@ -57,3 +57,5 @@ Full connector runtime tests and hosted CI were not run for this configuration r
 ## Final diff and review status
 
 The scoped diff was reviewed. Delivery is restricted to a task branch; the pre-existing Framework gitlink change and unrelated local files are excluded.
+
+Conflict resolution integrates `216f0138` (RTK removal from `master`), retains the expanded direct-command authorization policy and removes the remaining Sonar requirements. Parent policy digests are regenerated.

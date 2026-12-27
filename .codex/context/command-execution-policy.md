@@ -1,9 +1,45 @@
 # Command Execution Policy
 
-Use repository-native commands directly through the shell. Prefer current Make targets and checked-in scripts; discover their supported interfaces before use.
+Execute authorized repository-native commands directly. Prefer current Make targets
+and checked-in scripts. Preserve full output for machine-readable results and evidence.
 
-For machine-readable output and evidence, preserve complete command output. Record the command, working directory, scope, exit status, and limitations when evidence is required.
+## Authorization
 
-Command execution does not authorize package installation, service changes, credential access, writes outside the task, Git delivery, merge, or changes across repository boundaries. The owning domain policy remains authoritative.
+Command execution never grants permission to:
 
-Do not dump environments or credentials. Keep secrets out of arguments, logs, plans, configuration, and reports. Preserve unrelated hooks and security checks.
+- install or update packages;
+- change system services or global configuration;
+- write outside the current task/repository/storage authority;
+- perform a Git write that the Git policy does not allow;
+- commit, push, create/update a PR, merge, release, or deploy without the corresponding authority;
+- bypass Framework or MRTS repository boundaries;
+- expose or inject credentials;
+- weaken tests, scanners, warnings, branch protection, or quality gates.
+
+The owning domain policy remains authoritative for the action itself.
+
+## Tool-specific wrappers
+
+When another mandatory wrapper also applies, **both boundaries remain active**.
+
+This applies to any task-specific authentication, sandbox, or provenance wrapper: command execution and tool authentication are separate controls and neither substitutes for the other.
+
+## Environment and secret handling
+
+Command execution does not permit environment dumping or secret discovery. Follow the active shell-environment and security policies.
+
+Do not place secret values in:
+
+- command arguments;
+- logs or evidence records;
+- wrapper configuration;
+- task plans;
+- reports.
+
+Record only the minimum command/evidence needed to reproduce or explain the action.
+
+## Failure and evidence
+
+Diagnose unavailable commands and report missing prerequisites under the feasibility
+policy. Record the actual command, working directory, exit status, and limitations.
+Preserve historical command records as executed.
