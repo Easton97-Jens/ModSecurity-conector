@@ -1642,3 +1642,31 @@ No two absent Go updater references become Rust PASS/skip cases. The Parent
 recorded Framework gitlink and revision pins remain unchanged; ordinary hosted
 CI still requires the separately authorized submodule delivery before it can
 consume the new recorded-pair API. Full profile acceptance remains 0/10.
+
+
+### Observed Rust infrastructure checkpoint, 2026-12-27
+
+Actual development combination Parent `54ddb8eafbcf7f30d3efbe58a69d77ff117246e5` /
+Framework `4241f0a663eeba74ec99d8d4d646ee66891c127f` passes all eleven original
+infrastructure cases: three installer supply controls, four scanner workflow
+fixtures and four runtime-path policy cases. Results are nonempty with no skips,
+expected failures or unrecorded selections. The normal Parent
+`make report-governance` then passes all four policy bodies and the existing
+archived-output layout checker, in that order. This is fifteen passing final
+case attempts across eleven unique infrastructure cases, with zero native WAF
+transactions/events.
+
+The first isolated attempt is retained: nine cases passed and two shell cases
+failed because the caller omitted its existing `HOME`. Repeating all groups
+with that unchanged host value passes; no source, policy assertion or deadline
+is relaxed. Including this earlier attempt, the retained history contains
+twenty-six case attempts. The exact existing eight-module CI guard selection
+also passes 155 tests. Argument recorders and these guards remain separate
+from actual infrastructure results and from the historical Common 6/36 source.
+
+Authentication preserves the recorded Framework `42f34b33` and MRTS `488e7538`
+pins. This is an explicit development combination, not the standard recorded
+pair. The known source bindings cover 120 Framework and 287 Parent inputs;
+known tool identities are unchanged before/after. Complete external tool and
+configuration access observation remains open. Hosted checks on later delivery
+heads remain separate; full profile acceptance is still 0/10.

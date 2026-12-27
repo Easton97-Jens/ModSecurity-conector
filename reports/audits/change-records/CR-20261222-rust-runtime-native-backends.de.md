@@ -1758,3 +1758,35 @@ Gespeicherter Parent-Framework-Gitlink und Revisionspins bleiben unverändert;
 reguläre gehostete CI benötigt weiterhin die separat autorisierte
 Submodul-Auslieferung, bevor sie die neue API im gespeicherten Paar verwenden
 kann. Die vollständige Profilabnahme bleibt 0/10.
+
+
+### Beobachteter Rust-Infrastrukturcheckpoint, 2026-12-27
+
+Die tatsächliche Entwicklungskombination Parent
+`54ddb8eafbcf7f30d3efbe58a69d77ff117246e5` / Framework
+`4241f0a663eeba74ec99d8d4d646ee66891c127f` besteht alle elf ursprünglichen
+Infrastrukturfälle: drei Installer-Supply-Kontrollen, vier Scanner-Workflow-
+Fixtures und vier Runtime-Pfad-Policy-Fälle. Die Ergebnisse sind nichtleer;
+Skips, erwartete Fehler oder unprotokollierte Auswahlen gibt es nicht. Der
+normale Parent-Aufruf `make report-governance` besteht anschließend alle vier
+Policy-Fallkörper und danach den vorhandenen Prüfer für archivierte Ausgaben.
+Das sind fünfzehn bestandene finale Fallversuche mit elf eindeutigen
+Infrastrukturfällen und null nativen WAF-Transaktionen/-Events.
+
+Der erste isolierte Versuch bleibt erhalten: neun Fälle bestanden, zwei
+Shellfälle scheiterten, weil der Aufrufer seinen vorhandenen `HOME`-Wert nicht
+mitgab. Die Wiederholung aller Gruppen mit diesem unveränderten Hostwert
+besteht; Quellen, Policy-Assertions und Deadlines werden nicht gelockert. Mit
+diesem früheren Versuch umfasst die erhaltene Historie sechsundzwanzig
+Fallversuche. Die exakte bestehende CI-Guardauswahl mit acht Modulen besteht
+außerdem 155 Tests. Argumentaufzeichnungen und diese Guards bleiben von den
+tatsächlichen Infrastrukturergebnissen sowie der historischen Common-Quelle
+mit 6/36 getrennt.
+
+Die Authentifizierung erhält die gespeicherten Framework-`42f34b33`- und
+MRTS-`488e7538`-Pins. Es handelt sich um eine ausdrückliche Entwicklungskombination,
+keinen Standardlauf des gespeicherten Paars. Die bekannten Quellbindungen
+umfassen 120 Framework- und 287 Parent-Eingaben; bekannte Werkzeugidentitäten
+sind vor/nach unverändert. Die vollständige Beobachtung externer Tool- und
+Konfigurationszugriffe bleibt offen. Gehostete Prüfungen späterer Lieferheads
+bleiben separat; die vollständige Profilabnahme steht weiterhin bei 0/10.
