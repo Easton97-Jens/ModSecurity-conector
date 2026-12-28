@@ -158,12 +158,7 @@ unsafe fn header_inner(r: *mut ngx_http_request_t) -> ngx_int_t {
         }
         if (*saved).terminal.is_some() {
             (*saved).decision_applied = true;
-            let status = request::decision_status(r, saved);
-            return ngx_http_filter_finalize_request(
-                r,
-                ptr::addr_of_mut!(ngx_http_modsecurity_module).cast(),
-                status,
-            );
+            return decision_before_headers(r, saved);
         }
         let mode = (*saved)
             .session
@@ -183,12 +178,7 @@ unsafe fn header_inner(r: *mut ngx_http_request_t) -> ngx_int_t {
             }
             if (*saved).terminal.is_some() {
                 (*saved).decision_applied = true;
-                let status = request::decision_status(r, saved);
-                return ngx_http_filter_finalize_request(
-                    r,
-                    ptr::addr_of_mut!(ngx_http_modsecurity_module).cast(),
-                    status,
-                );
+                return decision_before_headers(r, saved);
             }
         }
         let result = next_header(r);
@@ -206,6 +196,27 @@ unsafe fn header_inner(r: *mut ngx_http_request_t) -> ngx_int_t {
             return NGX_ERROR as _;
         }
         result
+    }
+}
+
+unsafe fn decision_before_headers(
+    r: *mut ngx_http_request_t,
+    saved: *mut NgxRequestCtx,
+) -> ngx_int_t {
+    unsafe {
+        if (*r).http_version == NGX_HTTP_VERSION_30 as _ && (*r).header_sent() == 0 {
+            // Stock content/upstream callers stop the original body on a
+            // positive header result. The filter-finalize API instead marks
+            // the connection as errored, which resets a valid H3 denial.
+            ngx_http_clean_header(r);
+            return request::decision_status(r, saved);
+        }
+        let status = request::decision_status(r, saved);
+        ngx_http_filter_finalize_request(
+            r,
+            ptr::addr_of_mut!(ngx_http_modsecurity_module).cast(),
+            status,
+        )
     }
 }
 

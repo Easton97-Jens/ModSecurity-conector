@@ -90,6 +90,15 @@ Client-Antwort bleiben getrennte Nachweise; ein unbeobachtetes Reset-/Abort-
 Ereignis wird nicht erfunden. Ein Fehler nach P3 gibt den abgewiesenen Body
 nicht bei einem späteren Filteraufruf erneut frei.
 
+Vor dem Commit von HTTP/3-Response-Headern bereinigt eine terminale P3-Entscheidung
+die bisherigen Header, wendet danach Status und gegebenenfalls Redirect-Location
+an und gibt den positiven Status an den Stock-Content-/Upstream-Aufrufer zurück.
+Diese Aufrufer stoppen den ursprünglichen Body; die normale Finalisierung der
+Spezialantwort kann die lokale Antwort abschließen. HTTP/1 und HTTP/2 behalten
+die Filter-Finalize-API; spätes Strict bleibt unverändert. Der erste echte H3-Lauf
+bewahrt einen P3-Resetfehler. Vor einem PASS erfordert die Korrektur eine frische
+quellengebundene Hostabnahme.
+
 ## Prüfung und ausstehende Abnahme
 
 Im separaten Framework prüft `connector_native_tests/nginx_native.py` Preflight

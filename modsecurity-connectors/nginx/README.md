@@ -87,6 +87,14 @@ claim client acknowledgement. Strict's engine decision and truncated client
 response are separate evidence; the adapter does not invent an unobserved reset
 or abort event. An error after P3 cannot resume the rejected response body.
 
+Before HTTP/3 response headers commit, a terminal P3 decision cleans the old
+headers, then applies its status and any redirect Location and returns that
+positive status to the stock content/upstream caller. Those callers stop the
+original body and let normal special-response finalization complete the local
+response. The HTTP/1 and HTTP/2 path retains the filter-finalize API; late Strict
+handling is unchanged. The first real H3 run retained a P3 reset failure, and
+the correction requires a fresh source-bound host acceptance before any PASS.
+
 ## Verification and remaining acceptance
 
 The separate Framework's `connector_native_tests/nginx_native.py` performs
