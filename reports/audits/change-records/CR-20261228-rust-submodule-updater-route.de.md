@@ -2,7 +2,7 @@
 
 **Sprache:** [English](CR-20261228-rust-submodule-updater-route.md) | Deutsch
 
-Lokale Workflowvorbereitung; Veröffentlichung, CI-Prüfung und Abhängigkeitsintegration bleiben getrennte Schritte.
+Workflow-Codevorbereitung; der Liefercheckpoint steht unten. Die Abhängigkeitsintegration bleibt ein getrennter Schritt.
 
 ## Identität
 
@@ -129,17 +129,43 @@ einen späteren Lauf scheitern lassen. Eine Merge-Freigabe ist nicht enthalten.
 
 Kein Workflowstart, GitHub-Publisher, Merge, Pinupdate, nativer Runtime-Test oder
 Sicherheitsscan wurde ausgeführt. Diese Aktionen gehören nicht zur
-Codevorbereitung. Unabhängiger Schlussreview und getrennte Framework-
-Vertragslieferung bleiben offen; gehostete Prüfungen benötigen eine spätere
-autorisierte Draft-Lieferung. Globale Dokumentationsfehler sind oben erfasst,
-statt übersprungen oder abgeschwächt zu werden.
+Codevorbereitung. Getrennte Framework-Vertragslieferung und gehostete Abnahme
+bleiben offen. Die ersten gehosteten Fehler sind unten erfasst. Globale
+Dokumentationsfehler sind oben erfasst, statt übersprungen oder abgeschwächt zu
+werden.
 
 ## Finaler Diff- und Review-Status
 
 Die finale Workflow-SHA-256 ist
 `5fa603148162d38d5718a19d470b32071dcec9ec977ac1dd9c91abc6d95ee393`.
 Der Implementierungsworker hat den Fünfdateienumfang und die EN/DE-Fakten
-geprüft; unabhängiger Review bleibt offen. Globale Dokumentationsgates bleiben
-mit den genannten Grenzen fehlgeschlagen. Der Implementierungsworker hat keinen
-Commit, Push, PR, Workflowstart oder Merge ausgeführt. Die getrennte
-Framework-Abhängigkeit bleibt ausdrücklich bestehen.
+geprüft. Ein getrennter funktionaler Review des Codecommits
+`d305b3c7870a49f07ae1d3a123999d382f05cd58` ergab keine funktionalen Findings.
+Er bestätigt 30 unveränderte bestehende Steps, 12 unveränderte Publisherfunktionen
+und sechs unveränderte Parenthelfer. Die drei Checkoutjobs verwenden den
+Resolver-SHA; der vierte Ergebnisjob hat keinen Checkout und behält seine
+Kontrolllogik. Alle 25 gelesenen Dateien bleiben bis zum Readercutoff
+2026-12-28T16:44:22.415434Z unverändert, verbleibende Reviewerprozesse null.
+Die sechs bestehenden Routingtests sind in den 20 lokalen Git-Tests enthalten;
+der Review führte sie nicht erneut aus.
+
+## Root-Liefercheckpoint
+
+Root hat den Codecommit normal gepusht und
+[Draft-PR #628](https://github.com/Easton97-Jens/ModSecurity-conector/pull/628)
+mit Basis `rust` eröffnet. Unabhängiges Rücklesen bestätigt lokale HEAD-SHA,
+Remotebranch und ursprünglichen PR-Head gleich der vollständigen Code-SHA oben;
+die vorbereitete Beschreibung stimmt exakt überein. Diese spätere Readeränderung
+erhält die geprüfte Workflow-SHA-256 und Quellenbindung.
+
+An dieser Code-SHA stehen die gehosteten
+[Lint 52339243427](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/52339243427)
+und
+[Report Governance 52339243309](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/52339243309)
+auf FAILURE. Die Lint-Dokumentationsausgabe bestätigt den bereits fehlenden
+Begleiter `docs/sonarqube-analysis.de.md`; daraus wird keine weitere Ursache
+abgeleitet. Spätere Readerhead-CI bleibt ein getrennter Beleg. Globale
+Dokumentationsfehler, der ausstehende getrennte Framework-Vertrag und der
+unveränderte offizielle Framework-Pin bleiben ausdrücklich erfasst. Es lief kein
+Updaterstart, Merge oder Pinupdate; dieser Draft ist kein verifizierter PR und
+keine Connector-/Profilabnahme.

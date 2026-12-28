@@ -2,7 +2,7 @@
 
 **Language:** English | [Deutsch](CR-20261228-rust-submodule-updater-route.de.md)
 
-Local workflow preparation; publication, CI verification and dependency integration remain separate steps.
+Workflow code preparation; the delivery checkpoint is below. Dependency integration remains a separate step.
 
 ## Identity
 
@@ -123,15 +123,40 @@ authority is implied.
 
 No workflow dispatch, GitHub publisher, merge, pin update, native runtime or
 security scan was run. Those actions are outside this code-preparation task.
-Independent final review and separate Framework contract delivery remain open;
-hosted checks require a later authorized draft delivery. Global documentation
-failures are recorded above rather than skipped or weakened.
+Separate Framework contract delivery and hosted acceptance remain open. The
+initial hosted failures are recorded below. Global documentation failures are
+recorded above rather than skipped or weakened.
 
 ## Final diff and review status
 
 The final workflow SHA-256 is
 `5fa603148162d38d5718a19d470b32071dcec9ec977ac1dd9c91abc6d95ee393`.
-The implementation worker reviewed the five-file scope and EN/DE facts;
-independent review remains open. Global documentation gates remain failed with
-the limits above. No commit, push, PR, dispatch or merge has been performed by
-the implementation worker. The separate Framework dependency remains explicit.
+The implementation worker reviewed the five-file scope and EN/DE facts. A
+separate functional review of code commit
+`d305b3c7870a49f07ae1d3a123999d382f05cd58` found no functional findings. It
+confirmed 30 unchanged existing steps, 12 unchanged publisher functions and six
+unchanged Parent helpers. The three checkout jobs use the resolver SHA; the
+fourth outcome job has no checkout and retains its control logic. All 25 read
+files stayed unchanged through the 2026-12-28T16:44:22.415434Z reader cutoff,
+with zero remaining reviewer processes. Existing six routing tests are included
+in the 20 local Git tests; the review did not rerun them.
+
+## Root delivery checkpoint
+
+Root normally pushed the code commit and opened
+[Draft PR #628](https://github.com/Easton97-Jens/ModSecurity-conector/pull/628)
+with base `rust`. Independent readback confirmed local HEAD, remote branch and
+the initial PR head equal the full code SHA above, and the prepared description
+matched exactly. This later reader update preserves that reviewed workflow
+SHA-256 and source binding.
+
+At that code SHA, hosted
+[Lint 52339243427](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/52339243427)
+and
+[Report Governance 52339243309](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/52339243309)
+are FAILURE. The Lint documentation output confirms the existing missing
+`docs/sonarqube-analysis.de.md` companion; no additional cause is inferred from
+that message. Later reader-head CI is separate evidence. Global documentation
+failures, the pending separate Framework contract and the unchanged official
+Framework pin remain explicit. No updater dispatch, merge or pin update ran;
+this Draft is not a verified PR or connector/profile acceptance.
