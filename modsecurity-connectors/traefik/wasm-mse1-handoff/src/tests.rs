@@ -164,7 +164,10 @@ fn actual_source_and_configured_listener_are_encoded_without_header_identity() {
 fn early_deny_retains_original_owner_for_host_completion() {
     let (transport, state) = io(vec![result(1, 2, 1, true)]);
     let session = BufferedSession::begin(transport, &metadata(), b"original body");
-    assert!(session.is_ok(), "a native denial must reach the host action path");
+    assert!(
+        session.is_ok(),
+        "a native denial must reach the host action path"
+    );
     assert_eq!(commands(&state), [1]);
     assert_eq!(state.borrow().drops, 0);
     drop(session);
@@ -286,4 +289,226 @@ fn missing_host_source_has_no_fallback_to_forwarded_header() {
         Headers::default()
     )
     .is_ok());
+}
+
+fn action_reply(command: u8, phase: u8, flags: u16, redirect: bool) -> Vec<u8> {
+    let mut payload = result(command, phase, flags, true);
+    if redirect {
+        const LOCATION: &[u8] = b"https://example.test/next?q=%2f#fragment";
+        payload[2] = 3;
+        payload[4..6].copy_from_slice(&307_u16.to_be_bytes());
+        payload[12..14].copy_from_slice(&u16::try_from(LOCATION.len()).unwrap().to_be_bytes());
+        payload.extend(LOCATION);
+    }
+    payload
+}
+
+fn action_replies(stage: u8, redirect: bool) -> (Vec<Vec<u8>>, Vec<u8>) {
+    let mut replies = Vec::new();
+    let mut expected = Vec::new();
+    for (command, phase, flags) in [
+        (1, 2, 0),
+        (2, 3, 0),
+        (3, 3, 4),
+        (4, 4, 12),
+        (5, 5, 12),
+        (6, 5, 28),
+    ] {
+        expected.push(command);
+        if command == stage {
+            replies.push(action_reply(command, phase, flags | 1, redirect));
+            replies.push(action_reply(10, phase, flags | 1, redirect));
+            replies.push(ack(8, 6, flags | 32));
+            replies.push(ack(9, 6, flags | 96));
+            break;
+        }
+        replies.push(ack(command, phase, flags));
+    }
+    (replies, expected)
+}
+
+fn host_action_completes(stage: u8, redirect: bool) {
+    use modsecurity_connector_traefik::engine_request::RequestDecision;
+    let (replies, mut expected) = action_replies(stage, redirect);
+    let (transport, state) = io(replies);
+    let session = BufferedSession::begin(transport, &metadata(), b"request bytes").unwrap();
+    assert_eq!(session.intervention_pending(), stage <= 3);
+    let mut called = false;
+    let apply = |decision: &RequestDecision| {
+        assert_eq!(commands(&state), expected);
+        assert_eq!(state.borrow().drops, 0);
+        if redirect {
+            assert_eq!(
+                decision,
+                &RequestDecision::Redirect {
+                    status: 307,
+                    location: zeroize::Zeroizing::new(
+                        "https://example.test/next?q=%2f#fragment".into()
+                    ),
+                }
+            );
+        } else {
+            assert_eq!(decision, &RequestDecision::Deny { status: 403 });
+        }
+        called = true;
+        Ok(())
+    };
+    let replaced = if stage <= 3 {
+        session.finish_with(apply)
+    } else {
+        session.complete_with(200, &Headers::default(), b"original response", apply)
+    }
+    .unwrap();
+    assert!(replaced && called);
+    expected.extend([10, 8, 9]);
+    assert_eq!(commands(&state), expected);
+    let frames = frames(&state);
+    assert_eq!(
+        &*frames[frames.len() - 3].payload,
+        if redirect {
+            &[3, 1, 1, 51]
+        } else {
+            &[2, 1, 1, 147]
+        }
+    );
+    assert!(!commands(&state).contains(&7));
+    assert_eq!(state.borrow().drops, 1);
+}
+
+#[test]
+fn p1_deny_calls_host_before_outcome_and_original_cleanup() {
+    host_action_completes(1, false);
+}
+#[test]
+fn p1_redirect_calls_host_before_outcome_and_original_cleanup() {
+    host_action_completes(1, true);
+}
+#[test]
+fn p2_deny_waits_for_original_request_eos_then_calls_host() {
+    host_action_completes(3, false);
+}
+#[test]
+fn p2_redirect_waits_for_original_request_eos_then_calls_host() {
+    host_action_completes(3, true);
+}
+#[test]
+fn p3_deny_replaces_original_response_without_p4_or_commit() {
+    host_action_completes(4, false);
+}
+#[test]
+fn p3_redirect_replaces_original_response_without_p4_or_commit() {
+    host_action_completes(4, true);
+}
+#[test]
+fn p4_deny_replaces_original_response_after_eos_without_commit() {
+    host_action_completes(6, false);
+}
+#[test]
+fn p4_redirect_replaces_original_response_after_eos_without_commit() {
+    host_action_completes(6, true);
+}
+
+#[test]
+fn failed_request_host_action_drops_without_acknowledgement_or_finalization() {
+    let (replies, expected) = action_replies(1, false);
+    let (transport, state) = io(replies);
+    let session = BufferedSession::begin(transport, &metadata(), b"request bytes").unwrap();
+    assert_eq!(
+        session.finish_with(|_| Err(AdapterError::Context)),
+        Err(AdapterError::Context)
+    );
+    assert_eq!(commands(&state), expected);
+    assert_eq!(state.borrow().drops, 1);
+}
+
+#[test]
+fn failed_response_host_action_drops_without_acknowledgement_or_finalization() {
+    let (replies, expected) = action_replies(6, true);
+    let (transport, state) = io(replies);
+    let session = BufferedSession::begin(transport, &metadata(), b"request bytes").unwrap();
+    assert_eq!(
+        session.complete_with(200, &Headers::default(), b"original response", |_| Err(
+            AdapterError::Context
+        )),
+        Err(AdapterError::Context)
+    );
+    assert_eq!(commands(&state), expected);
+    assert_eq!(state.borrow().drops, 1);
+}
+
+#[test]
+fn outcome_failure_after_host_completion_never_claims_native_finish() {
+    let (transport, state) = io(vec![result(1, 2, 1, true), ack(10, 2, 1)]);
+    let session = BufferedSession::begin(transport, &metadata(), b"").unwrap();
+    let mut called = false;
+    assert_eq!(
+        session.finish_with(|_| {
+            called = true;
+            Ok(())
+        }),
+        Err(AdapterError::Client(
+            modsecurity_connector_traefik::engine_request::ClientError::Protocol
+        ))
+    );
+    assert!(called);
+    assert_eq!(commands(&state), [1, 10]);
+    assert_eq!(state.borrow().drops, 1);
+}
+
+#[test]
+fn finish_failure_after_host_completion_never_sends_destroy() {
+    let (transport, state) = io(vec![
+        result(1, 2, 1, true),
+        result(10, 2, 1, true),
+        ack(8, 6, 0),
+    ]);
+    let session = BufferedSession::begin(transport, &metadata(), b"").unwrap();
+    assert!(session.finish_with(|_| Ok(())).is_err());
+    assert_eq!(commands(&state), [1, 10, 8]);
+    assert_eq!(state.borrow().drops, 1);
+}
+
+#[test]
+fn no_body_p2_handoff_keeps_pending_decision_through_explicit_request_eos() {
+    let (transport, state) = io(vec![
+        result(1, 3, 1, true),
+        ack(3, 3, 4),
+        result(10, 3, 5, true),
+        ack(8, 6, 36),
+        ack(9, 6, 100),
+    ]);
+    let session = BufferedSession::begin(transport, &metadata(), b"").unwrap();
+    assert!(session
+        .finish_with(|_| {
+            assert_eq!(commands(&state), [1, 3]);
+            Ok(())
+        })
+        .unwrap());
+    assert_eq!(commands(&state), [1, 3, 10, 8, 9]);
+    assert_eq!(state.borrow().drops, 1);
+}
+
+#[test]
+fn log_only_preserves_allow_path_without_calling_host_action() {
+    let mut replies = vec![
+        ack(1, 2, 0),
+        ack(3, 3, 4),
+        ack(4, 4, 12),
+        ack(6, 5, 28),
+        ack(8, 6, 60),
+        ack(9, 6, 124),
+    ];
+    for reply in &mut replies[..4] {
+        reply[2] = 1;
+    }
+    let (transport, state) = io(replies);
+    let session = BufferedSession::begin(transport, &metadata(), b"").unwrap();
+    assert!(!session.intervention_pending());
+    assert!(!session
+        .complete_with(200, &Headers::default(), b"", |_| panic!(
+            "Allow/LogOnly has no host action"
+        ))
+        .unwrap());
+    assert_eq!(commands(&state), [1, 3, 4, 6, 8, 9]);
+    assert_eq!(state.borrow().drops, 1);
 }

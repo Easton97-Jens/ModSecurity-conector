@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Buffered guest adapter for the existing MSE1 client. No physical HTTP-write
-//! acknowledgements or disruptive host-action outcomes are inferred here.
+//! Buffered guest adapter for the existing MSE1 client. Completed host API
+//! mutations remain separate from physical downstream HTTP delivery.
 #![deny(unsafe_code)]
 
 pub mod budget;
@@ -29,7 +29,7 @@ pub enum AdapterError {
     BodyLimit,
     /// A busy, missing, stale or exhausted guest request context.
     Context,
-    /// The host adapter cannot yet prove the requested disruptive action.
+    /// The caller supplied no usable host path for the requested intervention.
     UnsupportedIntervention,
     /// Existing client errors remain explicitly classified and fail closed.
     Client(modsecurity_connector_traefik::engine_request::ClientError),

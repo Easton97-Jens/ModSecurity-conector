@@ -224,9 +224,10 @@ BEGIN in der Verbindungsphase.
 Diese synchronen Clients stellen die Protokollschicht für die Rust-Migration
 bereit. Transport und HTTP-Writer bleiben beim Aufrufer; die Clients wählen
 keine Wasm-API und belegen keinen physischen Client-Verbindungsabbruch. Der
-gepufferte Guest unten besitzt getrennte Hostbelege für den Allow-Pfad;
-Go-Middleware-Ersatz, disruptive Hostaktionen und vollständige Profilabnahme
-bleiben offen.
+gepufferte Guest unten besitzt getrennte historische Hostbelege für den
+Allow-Pfad. Er führt jetzt gepufferte Precommit-Interventionen aus;
+Go-Middleware-Ersatz, Streaming-/Late-Action-Gleichwertigkeit und vollständige
+Profilabnahme bleiben offen.
 
 ## Gepufferter WASI-Handoff-Gast
 
@@ -261,18 +262,33 @@ der Responsecallback verbraucht sie über Response-EOS und FINISH/DESTROY.
 Jeder Austausch erneuert nach Origin-Wartezeit ein endliches I/O-Budget von
 500 ms, während die ursprüngliche native Lebensdauer erhalten bleibt.
 
-Dieser erste Adapter behandelt den erlaubten gepufferten Pfad. Nicht
-unterstützte Interventionen und Betriebsfehler liefern eine feste 502-Antwort
-und geben den ursprünglichen Besitzer frei. Er sendet weder COMMIT noch
-HostOutcome aus unbestätigten Host-Schreibvorgängen. Der Guest behält höchstens
+Der Adapter erhält Allow-/LogOnly-Bytes und führt natives P1/P2-Deny oder
+Redirect vor dem Backendaufruf aus. P3/P4-Interventionen ersetzen die gepufferte
+Origin-Antwort vor der Hostfreigabe. Er entfernt Origin-Header, setzt exakten
+nativen Status und Redirect-Location und ersetzt den Body durch `request rejected\n`.
+Erst nach Rückkehr dieser tatsächlichen SDK-Aufrufe sendet der ursprüngliche
+MSE1-Owner OUTCOME und prüft FINISH/DESTROY. Request-Body-None behält sein explizites
+Wire-EOS, wenn bereits BEGIN eine P2-Entscheidung liefert. Ein COMMIT der
+ursprünglichen Antwort wird nicht gesendet. SDK-Abschluss beweist keine spätere
+HTTP-Zustellung an den Client.
+
+Betriebsfehler vor abgeschlossenem Hostaufruf liefern eine feste 502 und geben
+den ursprünglichen Owner frei. Scheitert ein späterer MSE1-Bestätigungs- oder
+Finalisierungsaustausch nach abgeschlossener SDK-Mutation, bleibt die vorbereitete
+Interventionsantwort erhalten; native Normalbereinigung und Clientzustellung
+werden nicht erfunden. Ein zweiter SDK-Body-Write würde anhängen und kann die erste
+Mutation nicht zurücknehmen. Aufrufer ohne Hostwriter lehnen Interventionen
+weiterhin ohne OUTCOME oder Finalisierung ab. Der Guest behält höchstens
 64 KiB je Body und 48 KiB/128 kopierte Header; temporäre SDK-Allokationen und
 die gepufferte Origin-Antwort des Hosts benötigen zusätzlichen Speicher.
 Das sind keine Gesamtgrenzen für Guest- oder Host-Heap.
 
-Tatsächliche Rust-Versionen 1.100.1 und 1.90.0 bestehen jeweils elf Adaptertests,
-frische WASI-Builds sowie strenge native/WASI-Clippy- und Rustdoc-Prüfungen.
-Vorhandene physische Formatter prüfen die Formatierung. Dies bleiben
-Komponentenergebnisse. Die bestehende Stable/MSRV-CI-Matrix prüft auch dieses
+Tatsächliche Rust-Versionen 1.100.1 und 1.90.0 bestehen jeweils 26 portable
+Adapter-/Sessiontests und frische WASI-Builds. Die Tests prüfen alle acht
+P1-P4-Deny-/Redirect-Kombinationen, Hostcallback vor OUTCOME, Fehler ohne falsche
+Finalisierung, NoBody-P2-EOS und LogOnly-Fortsetzung. Dies bleiben
+Komponentenergebnisse; echte SDK-Callbacks und HTTP-Clientergebnisse benötigen
+die separat gebundene Host-Lane. Die bestehende Stable/MSRV-CI-Matrix prüft auch dieses
 eigenständige Paket nach den nativen Prüfungen.
 
 Getrennte tatsächliche Traefik-3.8.3-Läufe mit Guest-SDK 1.2.0 und nativem SDK
@@ -289,9 +305,11 @@ Native Marker und geordnete Events stützen die Fortsetzung der ursprünglichen
 Transaktion und ihres Zustands über die Callbacks. Ein FD, eine Verbindung und
 ein BEGIN bleiben eine Folgerung aus eingefrorener Quelle plus diesen Läufen;
 eine direkte Syscall-, Peer-PID- oder VM-Identitätsmessung fand nicht statt.
-Dies ist der erste Hoststand für den gepufferten Allow-Pfad, ohne Qualifikation
-von COMMIT/HostOutcome oder physischen Deny-/Redirect-/Late-Aktionen.
-Streaming und First-Byte-Semantik bleiben offen.
+Dies ist der historische Hoststand für den gepufferten Allow-Pfad, ohne
+Qualifikation von COMMIT/HostOutcome oder physischen Deny-/Redirect-/Late-Aktionen
+des neuen Codes. Streaming und First-Byte-Semantik bleiben offen. Das SDK verlangt
+weiter BufferRequest und BufferResponse; dieser begrenzte Guest ersetzt die
+streamende Go-Middleware nicht vollständig.
 
 Die Läufe binden Parent d11f3a92 / Framework 0c3e6f07 als Entwicklungskombination;
 die aufgezeichnete Framework-Revision bleibt unverändert. Sie qualifizieren
