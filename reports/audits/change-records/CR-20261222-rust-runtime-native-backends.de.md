@@ -2142,3 +2142,37 @@ Response-Pufferung liegt vor dem Callback und belegt keine Streaming-/First-
 Byte-Semantik. Go-Middleware-Ablösung, vollständige Aktionsparität und
 vollständige Profilabnahme bleiben offen. Die Gesamtabnahme der Migration
 bleibt bei 0/10.
+
+### Kandidat zur HTTP/3-Precommit-Antwortkorrektur, 2026-12-28
+
+Der erste echte HTTP/3-Lauf mit Stock-NGINX 1.31.11 und physischem Rust 1.100.1
+bestand Build, Loader, Preflight und TLS/h3-Handshake, blieb insgesamt jedoch
+FAIL. Elf Clientbeobachtungen und zehn ursprüngliche native Transaktionen sind
+mit den 28 ursprünglichen Belegdateien und unverändertem Fehlertarget erhalten.
+Eine gültige HEAD-Antwort zeigte eine Content-Length-Annahme des optionalen
+Clients; eine P3-Ablehnung lieferte 403 und alle 17 Ersatzbytes, danach jedoch
+einen unerwünschten Streamreset. Das ist keine vollständige H3-Abnahme.
+
+Das Rust-Modul verwendet nach dem Headerbereinigen einen positiven HTTP-Status
+für noch nicht gesendete HTTP/3-Interventionen. Status und Location werden danach
+über den unveränderten Entscheidungshelfer gesetzt. Der Filter-Finalizer, der
+diese erfolgreiche Ersatzantwort als fehlerhaft markiert, entfällt dort. H1/H2
+und die bestehende Behandlung von committed Strict/späten Bodyfehlern bleiben
+erhalten. Nur die vorhandene Antwortquelle und die zweisprachige Komponentendoku
+ändern sich; C, SDK und Bibliotheksdateien bleiben unverändert.
+
+Der Framework-Client merkt sich die tatsächliche Requestmethode und akzeptiert
+bei HEAD exakt null Bodybytes; Headerprüfung und Content-Length-Regeln aller
+anderen Methoden bleiben beim Originalparser. Echte QPACK/FIN-Tests reproduzierten
+zuerst den Fehler; negative GET-, nichtleere HEAD-DATA- und fehlerhafte Längenfälle
+bleiben erhalten. Ein getrennter P3-Redirectfall prüft 307, Location und sauberes
+FIN. Seine 164 erwarteten Bytes stammen fest aus beiden ausgewählten Stockquellen
+mit abgeschalteten Servertokens, niemals aus beobachtetem Output. Die bisherigen
+19 geplanten Requests bewahren Eingaben und Erwartungen.
+
+Beide physischen Compiler bestehen Builds, drei Bibliothekstests und striktes
+Clippy. 26 H3-Guards sowie ein fokussierter 72er-Lauf für H3/H2/H1/Katalog bestehen;
+die Umfänge überlappen. Warnungs-/Format- und native EN/DE-Dokumentationsprüfungen
+bestehen. Alle vier korrigierten Stock-/Compiler-Hosttuples sind hier NOT_RUN.
+Der unveränderte optionale Clientlock bleibt Framework-eigen. Gesamtmigration
+und vollständige Protokoll-/Profilabnahme bleiben offen.

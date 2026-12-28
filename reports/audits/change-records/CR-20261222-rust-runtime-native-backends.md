@@ -1982,3 +1982,36 @@ limits are not total guest/host heap limits; response buffering precedes the
 callback and proves no streaming/first-byte semantics. Go middleware retirement,
 full action parity and complete profile acceptance remain open. Full migration
 acceptance remains 0/10.
+
+### HTTP/3 precommit response correction candidate, 2026-12-28
+
+The first actual stock NGINX 1.31.11 / physical Rust 1.100.1 HTTP/3 run
+passed build, loader, preflight and TLS/h3 handshake, but remained FAIL. Its
+eleven client observations and ten original native transactions are retained
+with the original 28-file evidence and unchanged failed target. A valid HEAD
+response exposed the optional client's Content-Length assumption; a P3 denial
+returned 403 and all 17 replacement bytes followed by an unwanted stream reset.
+These observations do not constitute a complete H3 acceptance.
+
+The Rust module now uses a positive HTTP status after clearing headers for an
+uncommitted HTTP/3 intervention. Status and Location are then applied through
+the unchanged decision helper. It no longer invokes the filter-finalizer that
+marks this successful replacement response as errored. H1/H2 and committed
+Strict/later body-error handling retain their existing paths. Only the existing
+response source and paired component guide change; no C/SDK/library patch.
+
+The Framework-owned client records the actual request method and accepts zero
+HEAD body bytes while retaining the original parser's header validation and
+all other methods' Content-Length rules. Real QPACK/FIN tests first reproduced
+the failure and retain negative GET, nonempty HEAD-DATA and malformed-length
+controls. A separate P3 Redirect case checks 307, Location and clean FIN; its
+164-byte expected entity is fixed from both selected stock source contracts
+with server tokens off, not derived from observed output. The original nineteen
+planned requests retain their inputs and expectations.
+
+Both physical compilers pass builds, three library tests and strict Clippy.
+Twenty-six H3 guards pass, as does a focused 72-test H3/H2/H1/catalogue run;
+these scopes overlap. Warning/format and native EN/DE documentation checks pass.
+All four corrected stock/compiler host tuples are NOT_RUN at this checkpoint.
+The unchanged optional client lock remains Framework-owned. Full migration
+and complete protocol/profile acceptance remain open.
