@@ -161,6 +161,17 @@ fn actual_source_and_configured_listener_are_encoded_without_header_identity() {
 }
 
 #[test]
+fn early_deny_retains_original_owner_for_host_completion() {
+    let (transport, state) = io(vec![result(1, 2, 1, true)]);
+    let session = BufferedSession::begin(transport, &metadata(), b"original body");
+    assert!(session.is_ok(), "a native denial must reach the host action path");
+    assert_eq!(commands(&state), [1]);
+    assert_eq!(state.borrow().drops, 0);
+    drop(session);
+    assert_eq!(state.borrow().drops, 1);
+}
+
+#[test]
 fn disruptive_decisions_drop_owner_without_outcome_or_finish() {
     for stage in [1, 3, 4, 6] {
         let mut replies = Vec::new();
