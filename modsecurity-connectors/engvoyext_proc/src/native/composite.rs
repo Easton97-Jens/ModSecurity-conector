@@ -88,6 +88,7 @@ impl Drop for PendingHandoff {
 }
 
 enum Control {
+    Probe(oneshot::Sender<()>),
     Open {
         id: u64,
         admission: Admission,
@@ -144,6 +145,28 @@ impl Engine {
         limits: StreamLimits,
     ) -> Result<(Self, JoinHandle<()>), String> {
         Self::start_selected(Selection::Configuration(path), limits)
+    }
+
+    /// Loads a worker-specific event partition on the original native owner.
+    pub(crate) fn start_process_worker(
+        path: String,
+        index: usize,
+        limits: StreamLimits,
+    ) -> Result<(Self, JoinHandle<()>), String> {
+        Self::start_selected(Selection::WorkerConfiguration(path, index), limits)
+    }
+
+    /// Observes that the native owner loop responds, without creating a transaction.
+    pub(crate) async fn probe(&self) -> Result<(), Status> {
+        let (reply, result) = oneshot::channel();
+        self.0
+            .sender
+            .send(Control::Probe(reply))
+            .await
+            .map_err(|_| Status::unavailable("native authorization owner stopped"))?;
+        result
+            .await
+            .map_err(|_| Status::unavailable("native authorization owner stopped"))
     }
 
     fn start_selected(
@@ -336,6 +359,7 @@ async fn run(
     loop {
         tokio::select! {
             control=controls.recv(),if accepting=>match control {
+                Some(Control::Probe(reply))=>{let _=reply.send(());}
                 Some(Control::Open {id,admission})=>{
                     let Admission {commands,permit,deadline}=admission;
                     active.insert(id,Active {stream:Stream::new(&backend),permit,deadline,expires:deadline});

@@ -1711,3 +1711,94 @@ remain open. Full migration acceptance remains 0/10.
 Matching LLVM tooling measures only the two new production files: 213/224
 lines (95.0893%), 24/25 functions and 268/284 regions. This is neither branch
 coverage nor repository or host coverage. Format and diff checks also pass.
+
+### Bounded MSE1 adversarial checks, 2026-12-28
+
+Private copies of the published request client retain the original 23/23
+portable tests and pass a finite deterministic corpus of 11857 cases and 19793
+operations, seed `4d53453120261228`, with zero panics or contract violations.
+The checks include 11004 terminal-error poison probes and 7565 local input/state
+rejections without another write. Six selected single-control mutants are each
+independently compiled and killed by an unchanged original test: expected
+command, transaction identity, text bounds, poisoning, premature handoff and
+recognized no-body state. These are six selected mutants, not a project-wide
+mutation score or coverage-guided fuzz qualification.
+
+Earlier shared-target mutant attempts lack proven executable/source association
+and remain excluded. An initial corpus run stopped on its own inconsistent
+transaction-ID fixture; only that private fixture was corrected. Original
+failures, source/compiler/executable identities and the successful bounded runs
+are retained. No production source, dependency or native host was changed, and
+no new production defect was observed. Full fuzz/host/profile acceptance remains
+open.
+
+### Isolated Envoy composite gRPC owner, 2026-12-28
+
+Explicit composite gRPC now supports exactly one process worker. The frontend
+forwards authorization and its response-only ext_proc observer to the same
+authenticated native child, preserving the original Runtime, transaction and
+CompanionRegistry. Both public programs use the shared bootstrap. Existing
+native admission remains held while pending, claimed and until actual cleanup
+or expiry; a completed authorization RPC does not free that transaction.
+Resolved worker counts above one and HTTP authorization with a pool are rejected
+before listener/native startup. `auto` follows normal CPU/stream resolution;
+there is no silent singleton fallback.
+
+A shared gate admits both public RPC services before protobuf decoding.
+Composite reserves `8 * (max_message + 5 + 32 KiB + 1 MiB)` wire bytes per RPC,
+including conservative codec and existing HTTP/2 send-buffer allowances. Inner
+bodies drop before their permits; emitted data frames retain the same permit
+beyond body EOS. The actual generated private unary and streaming clients also
+retain this reservation at their HTTP service/body boundary, before Channel
+queue ownership. Tracked work, cancellation and finite connection age/grace
+bound transport ownership separately from the native transaction. Direct-pool
+reservations and its eight existing tests remain unchanged. The counters do
+not measure decoded protobuf object heaps, native memory or total RSS.
+
+The initial singleton startup test fails on the former direct-only guard and
+then passes with the implementation. Retained intermediate failures isolate
+body/permit drop ordering and the parent idle timer masking the child's native
+timeout cause. Their controls pass after focused corrections. Ten actual
+composite tests now exercise pending/claimed capacity, single-use ownership,
+expiry, P1/P2 denials, observer EOF/idle/cancellation, early invalid-mode refusal,
+child failure/stall, unary cancellation and active-observer shutdown. A stronger
+native control sets a TX variable only from the authorization request in P1;
+P3 checks its presence and P4 requires both that variable and an actual response
+body. This supplies native continuity evidence beyond matching public IDs.
+
+Stable 1.100.1 and actual Rust 1.90.0 each pass 100 tests across both Envoy
+packages, with zero ignored. These include 30 library, 10 composite, one
+HTTP-startup, 19 native-gRPC, eight unchanged Direct and 32 existing standalone/
+contract/HTTP checks. These runs overlap and are not a count of distinct project
+cases. Both compilers pass final warnings-denied Clippy/Rustdoc and formatting.
+Earlier 67/17/99-test source boundaries remain historical.
+
+Matching LLVM 23.1.5 tools run 100 instrumented tests and measure 1267/1399 executable
+production lines (90.5647%) across the five changed Rust production files;
+each file exceeds 80%. Inline test sections, integration tests, dependencies,
+C and host code are excluded. This is scoped line coverage, not branch,
+repository or host acceptance. Independent source/security review checks the
+private IPC/ownership/gate/dependency boundaries and finds no additional
+validated security issue in this singleton scope. All 160 locked package
+identities remain unchanged; only the direct edge to existing `http-body` is
+added. README and ADR-007 are maintained in English/German.
+
+The generated-client ownership regression first demonstrates premature release
+after caller cancellation, then passes while a controlled transport holds the
+encoded body and finally only a sliced output frame. Installed Tonic/Tower/Hyper
+primary sources establish the asynchronous queue/cancellation ownership; this
+control does not reproduce live Hyper scheduling. Final test-only diagnostic
+corrections use fixed messages and leave production code unchanged. Both
+compilers rerun the affected control and strict checks successfully; the final
+instrumented 100-test run uses that source. Intermediate Clippy failures remain
+retained, with no weakened lint or assertion. The original v5 boundary's inherited
+historical flags were inaccurate; its corrected receipt computes the real source
+delta and preserves the original, rather than claiming v2 production equivalence.
+
+These are SDK 3.0.19 process/gRPC proofs. The selected SDK still resolves a
+system-PCRE dependency outside same-prefix production qualification. They do
+not prove physical Envoy delivery/abort, multicore performance, total native
+memory bounds, HTTP/multi-worker routing, reload/replacement or complete
+profile acceptance. The dependent Framework source contract and its separate
+delivery retain their own source identity; Parent gitlink/pins and MRTS are
+unchanged. Full migration acceptance remains 0/10.

@@ -114,11 +114,41 @@ produces no invented transaction/cleanup. These are native service tests, not
 an actual Envoy host benchmark or proof of simultaneous native CPU execution.
 Complete workspace results are recorded in the existing Change Record.
 
-Composite/ext_authz pool mode explicitly refuses startup until companion/token
-affinity is implemented. Other external services, native-host MPM coverage,
+At this pilot checkpoint, composite/ext_authz pool mode refused startup pending
+companion/token affinity. The singleton continuation below updates that scope.
+Other external services, native-host MPM coverage,
 1/2/4/CPU-count performance, p50/p95/p99, long-duration memory, reload, broad
 fault/fuzz/mutation and full original-profile acceptance remain open. No
 project-wide multicore or production acceptance is claimed.
+
+## Isolated composite owner, 2026-12-28
+
+Explicit composite gRPC now accepts exactly one process worker. Both public
+entry points use the shared bootstrap and forward authorization and the
+response-only ext_proc observer to that same authenticated child. Its existing
+Runtime and CompanionRegistry retain the original native transaction. The
+frontend contains RPC admission and transport state; native handles and Core
+admission stay with the child owner through handoff, claim and cleanup/expiry.
+
+An authorization RPC finishing does not release a pending native transaction.
+Separate global RPC/wire reservations precede protobuf decoding and follow
+public/private bodies, tracked relay work and outbound data ownership. These counters
+are not measurements of decoded protobuf object heaps, native memory or total
+RSS. Public gRPC connections have a finite age from the configured stream
+maximum lifetime plus worker shutdown grace, including when a peer stops reading.
+
+Composite reserves eight wire slots of `max_message + 5 + 32 KiB + 1 MiB`
+each, including conservative framing/codec and existing HTTP/2 send-buffer
+allowances. This differs from the direct pilot's eight maximum-message slots.
+Emitted data frames retain their reservation even beyond body EOS.
+
+Composite counts above one remain rejected, including `auto` when its normal
+resolution exceeds one. No silent singleton fallback is introduced. HTTP
+authorization with a pool is rejected before listener/native startup; existing
+HTTP mode without a pool remains available. Multiple-worker companion affinity,
+HTTP pool routing, automatic replacement/reload and full host/profile acceptance
+remain required work. The current connector README and existing Change Record
+describe the implemented settings and source-qualified verification.
 
 ## Decision
 

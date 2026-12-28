@@ -123,11 +123,45 @@ Diensttests, kein echter Envoy-Host-Benchmark oder Beweis gleichzeitiger nativer
 CPU-Ausführung. Vollständige Workspace-Ergebnisse stehen im bestehenden Change
 Record.
 
-Composite-/ext_authz-Pool-Modus verweigert den Start ausdrücklich, bis Companion-/
-Token-Zuordnung implementiert ist. Andere externe Dienste, native Host-MPMs,
+An diesem Pilotstand verweigerte Composite-/ext_authz-Pool den Start bis zur
+Companion-/Token-Zuordnung. Die Singleton-Fortsetzung unten aktualisiert diesen
+Umfang. Andere externe Dienste, native Host-MPMs,
 1/2/4/CPU-Anzahl-Leistung, p50/p95/p99, Langzeitspeicher, Reload, breite Fehler-/
 Fuzz-/Mutationstests und vollständige ursprüngliche Profilabnahme bleiben offen.
 Eine projektweite Mehrkern- oder Produktionsabnahme wird nicht behauptet.
+
+## Isolierter Composite-Besitzer, 2026-12-28
+
+Ausdrückliches Composite-gRPC nimmt jetzt genau einen Prozess-Worker an. Beide
+öffentlichen Einstiege nutzen den gemeinsamen Bootstrap und leiten Autorisierung
+und den ausschließlich für Antworten zuständigen ext_proc-Beobachter an dasselbe
+authentifizierte Kind weiter. Dessen vorhandene Runtime und CompanionRegistry
+halten die ursprüngliche native Transaktion. Das Frontend enthält RPC-Zulassung
+und Transportzustand; native Handles und Core-Zulassung bleiben über Übergabe,
+Übernahme und Cleanup/Ablauf beim Besitzer im Kind.
+
+Ein abgeschlossener Autorisierungs-RPC gibt keine ausstehende native Transaktion
+frei. Getrennte globale RPC-/Drahtreservierungen liegen vor der Protobuf-
+Decodierung und folgen öffentlichen/privaten Bodies, nachverfolgter Relay-Arbeit und dem
+Besitz ausgehender Daten. Diese Zähler messen keine decodierten Protobuf-
+Objektheaps, nativen Speicher oder Gesamt-RSS. Öffentliche gRPC-Verbindungen haben
+ein endliches Alter aus konfigurierter maximaler Streamlebensdauer plus Worker-
+Shutdown-Frist, auch wenn ein Peer keine Antworten mehr liest.
+
+Composite reserviert acht Drahtplätze mit jeweils
+`max_message + 5 + 32 KiB + 1 MiB`, einschließlich konservativer Framing-/Codec-
+und bestehender HTTP/2-Sendepufferanteile. Dies unterscheidet sich von den acht
+maximalen Nachrichtenplätzen des direkten Piloten. Ausgegebene Datenframes
+halten ihre Reservierung auch über das Body-EOS hinaus.
+
+Composite-Anzahlen über eins bleiben abgewiesen, auch `auto`, wenn seine normale
+Auflösung über eins liegt. Es gibt keinen stillschweigenden Singleton-Rückfall.
+HTTP-Autorisierung mit Pool wird vor Listener-/Native-Start abgewiesen; der
+bisherige HTTP-Modus ohne Pool bleibt verfügbar. Companion-Zuordnung für mehrere
+Worker, HTTP-Pool-Routing, automatischer Ersatz/Reload und vollständige Host-/
+Profilabnahme bleiben erforderliche Arbeit. Aktuelle Connector-README und
+bestehender Change Record beschreiben implementierte Einstellungen und die an
+ihre Quellen gebundene Prüfung.
 
 ## Entscheidung
 

@@ -640,6 +640,7 @@ version = "0.1.0"
 dependencies = [
  "envoy-types",
  "futures-util",
+ "http-body",
  "hyper-util",
  "log",
  "modsecurity-connector-native-engine",

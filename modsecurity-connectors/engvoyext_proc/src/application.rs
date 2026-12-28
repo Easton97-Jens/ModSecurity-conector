@@ -10,9 +10,10 @@
 //! - `ENGVOYEXT_PROC_LISTEN`: listen address, default `127.0.0.1:9903`
 //!   (loopback; bind another address explicitly). The service is plaintext
 //!   and unauthenticated, like a local ext_proc sidecar.
-//! - `ENGVOYEXT_PROC_MAX_MESSAGE_BYTES`: largest accepted `ProcessingRequest`,
-//!   default 4194304 (tonic's default). Raise it when Envoy buffers bodies
-//!   larger than that; an oversized message ends the stream with an error.
+//! - `ENGVOYEXT_PROC_MAX_MESSAGE_BYTES`: largest decoded `ProcessingRequest`
+//!   or authorization `CheckRequest`, default 4194304. Process workers also
+//!   bound encoded replies and private RPC messages to this size; an oversized
+//!   message ends its RPC with an error.
 //! - `ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS`: aggregate limit, default 64, capped at 128.
 //! - `ENGVOYEXT_PROC_STREAM_IDLE_TIMEOUT_MS`: receive idle timeout, default 30000.
 //! - `ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS`: stream deadline, default 300000.
@@ -24,15 +25,19 @@
 //!   path in an owned canonical mode-0700 directory. Linux kernel peer UID/GID
 //!   must match the service; the socket is mode0600, with no TCP fallback.
 //! - `ENGVOYEXT_PROC_ENGINE_WORKERS`: explicit `auto` or 1..=128, also bounded
-//!   by active-stream capacity. Unset retains the single native owner. The
-//!   process-pool pilot currently accepts direct ext_proc only.
+//!   by active-stream capacity. Unset retains the in-process native owner.
+//!   Composite gRPC requires a resolved count of exactly one. HTTP pools and
+//!   composite counts above one remain unsupported; direct ext_proc supports
+//!   the configured count.
 //! - `ENGVOYEXT_PROC_ENGINE_SOCKET_DIR`: mandatory unused absolute directory
 //!   for a pool; created mode0700 under protected canonical ancestors. Each
 //!   child endpoint is mode0600 and checks the exact parent/child kernel PID.
-//! - `ENGVOYEXT_PROC_WORKER_BUFFER_BYTES`: total relay wire-frame reservations,
-//!   default eight maximum messages per active stream. Child shares never round
-//!   the total up; one stream reserves eight maximum messages. Native heaps and
-//!   protocol allocation overhead are not measured by this counter.
+//! - `ENGVOYEXT_PROC_WORKER_BUFFER_BYTES`: aggregate wire/relay reservations.
+//!   Direct RPCs reserve `8 * max_message`; composite RPCs reserve
+//!   `8 * (max_message + 5 + 32768 + 1048576)` for codec/H2 floors and framing.
+//!   The default funds one reservation per active RPC. Child shares never
+//!   round the aggregate up. Decoded protobuf/native heaps, other protocol
+//!   allocations and total RSS are outside this wire/relay counter.
 //! - `ENGVOYEXT_PROC_WORKER_SHUTDOWN_MS`: grace per frontend/relay/child drain stage,
 //!   default10000, range1..=300000, followed by bounded kill/reap on failure.
 //! - `ENGVOYEXT_PROC_WORKER_STALL_MS`: native-owner health deadline, default30000,
@@ -223,10 +228,8 @@ pub async fn serve(invocation: Invocation) -> Result<(), Box<dyn std::error::Err
         Some(_) => return Err("ENGVOYEXT_PROC_AUTHZ_TRANSPORT must be grpc or http".into()),
     };
     let http_socket = env_text("ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET")?;
-    let http_listener = match (http, http_socket) {
-        (true, Some(path)) if !path.is_empty() => Some(crate::http_authz::Listener::bind(
-            std::path::Path::new(&path),
-        )?),
+    let http_socket = match (http, http_socket) {
+        (true, Some(path)) if !path.is_empty() => Some(path),
         (true, _) => {
             return Err("HTTP authorization requires ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET".into())
         }
@@ -262,6 +265,7 @@ pub async fn serve(invocation: Invocation) -> Result<(), Box<dyn std::error::Err
     if crate::worker_pool::serve_if_configured(
         addr,
         composite,
+        http,
         runtime_config.clone(),
         rules_file.clone(),
         limits,
@@ -271,6 +275,10 @@ pub async fn serve(invocation: Invocation) -> Result<(), Box<dyn std::error::Err
     {
         return Ok(());
     }
+    let http_listener = http_socket
+        .as_deref()
+        .map(|path| crate::http_authz::Listener::bind(std::path::Path::new(path)))
+        .transpose()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
     let bound = listener.local_addr()?;
     let (processor, authorization, http_authorization, worker) = if composite {

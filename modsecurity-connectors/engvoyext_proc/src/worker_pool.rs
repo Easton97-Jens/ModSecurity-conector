@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Explicit process isolation for direct ext_proc; native handles never move.
+//! Explicit process isolation; native handles stay on their original child owner.
 #![forbid(unsafe_code)]
+
+mod composite;
+mod io_gate;
 
 use std::{
     fs, io,
@@ -214,7 +217,9 @@ async fn probe(channel: Channel, max_message: usize) -> Result<(), Status> {
     request
         .metadata_mut()
         .insert(HEALTH, "1".parse().expect("static metadata"));
-    let mut client = ExternalProcessorClient::new(channel).max_decoding_message_size(max_message);
+    let mut client = ExternalProcessorClient::new(channel)
+        .max_decoding_message_size(max_message)
+        .max_encoding_message_size(max_message);
     let mut response = client.process(request).await?.into_inner();
     if response.message().await?.is_some() {
         return Err(Status::internal("private worker health returned a payload"));
@@ -432,9 +437,16 @@ impl Drop for Pool {
     }
 }
 
-struct Reservation {
-    _transaction: WorkerLease,
-    _bytes: WorkerBytes,
+enum Reservation {
+    Direct {
+        _transaction: WorkerLease,
+        _bytes: WorkerBytes,
+    },
+    // Transport-only reservation. The child's Core admission remains held
+    // through pending handoff, claim and native cleanup/TTL independently.
+    Composite {
+        _io: Arc<io_gate::Reservation>,
+    },
 }
 struct Cancel(watch::Sender<bool>);
 impl Drop for Cancel {
@@ -575,7 +587,11 @@ async fn relay_job(job: RelayJob) {
     } = job;
     let deadline = input.deadline;
     let forwarded = Forwarded(Box::pin(stream::unfold(input, input_step)));
-    let mut client = ExternalProcessorClient::new(channel)
+    let io = match reservation.as_ref() {
+        Reservation::Composite { _io } => Some(Arc::clone(_io)),
+        Reservation::Direct { .. } => None,
+    };
+    let mut client = ExternalProcessorClient::new(io_gate::Transport::new(channel, io))
         .max_decoding_message_size(max_message)
         .max_encoding_message_size(max_message);
     // Private administrative metadata is never copied from the frontend.
@@ -639,6 +655,7 @@ struct Relay {
     limits: StreamLimits,
     max_message: usize,
     frame_budget: usize,
+    composite: bool,
 }
 #[tonic::async_trait]
 impl ExternalProcessor for Relay {
@@ -653,20 +670,34 @@ impl ExternalProcessor for Relay {
             .gate
             .lock()
             .map_err(|_| Status::unavailable("native worker admission gate failed"))?;
-        let lease = self
-            .admission
-            .try_acquire()
-            .map_err(|_| Status::resource_exhausted("native worker admission unavailable"))?;
-        let index = lease.worker_index();
-        let bytes = lease.try_reserve_bytes(self.frame_budget).map_err(|_| {
-            Status::resource_exhausted("native worker relay buffer budget exhausted")
-        })?;
-        let reservation = Arc::new(Reservation {
-            _transaction: lease,
-            _bytes: bytes,
-        });
-        let deadline =
-            Instant::now() + Duration::from_millis(u64::from(self.limits.max_lifetime_ms.get()));
+        if self.tasks.is_closed() {
+            return Err(Status::unavailable("native worker relay admission closed"));
+        }
+        let (reservation, index, deadline) = if self.composite {
+            let io = request
+                .extensions()
+                .get::<Arc<io_gate::Reservation>>()
+                .cloned()
+                .ok_or_else(|| Status::unavailable("composite RPC admission missing"))?;
+            let deadline = io.deadline;
+            (Arc::new(Reservation::Composite { _io: io }), 0, deadline)
+        } else {
+            let lease = self
+                .admission
+                .try_acquire()
+                .map_err(|_| Status::resource_exhausted("native worker admission unavailable"))?;
+            let index = lease.worker_index();
+            let bytes = lease.try_reserve_bytes(self.frame_budget).map_err(|_| {
+                Status::resource_exhausted("native worker relay buffer budget exhausted")
+            })?;
+            let reservation = Arc::new(Reservation::Direct {
+                _transaction: lease,
+                _bytes: bytes,
+            });
+            let deadline = Instant::now()
+                + Duration::from_millis(u64::from(self.limits.max_lifetime_ms.get()));
+            (reservation, index, deadline)
+        };
         let (cancel, cancelled) = watch::channel(false);
         let (failure, failed) = watch::channel(None);
         let input = Input {
@@ -675,7 +706,15 @@ impl ExternalProcessor for Relay {
             failure,
             _reservation: Arc::clone(&reservation),
             deadline,
-            idle: Duration::from_millis(u64::from(self.limits.idle_timeout_ms.get())),
+            // Composite's native observer owns the idle cause. An earlier
+            // parent idle EOF would turn it into a false protocol failure.
+            // The parent's global RPC lifetime and owner watchdog still bound
+            // every stalled transport, including an unopened child stream.
+            idle: Duration::from_millis(u64::from(if self.composite {
+                self.limits.max_lifetime_ms.get()
+            } else {
+                self.limits.idle_timeout_ms.get()
+            })),
         };
         let (sender, receiver) = mpsc::channel(1);
         // TaskTracker owns completion independently of the client's HTTP/2
@@ -700,7 +739,7 @@ impl ExternalProcessor for Relay {
 }
 struct WorkerService {
     processor: ExtProcProcessor,
-    engine: Engine,
+    engine: composite::Owner,
 }
 #[tonic::async_trait]
 impl ExternalProcessor for WorkerService {
@@ -729,6 +768,7 @@ struct ChildRole {
 
 async fn child(
     role: ChildRole,
+    composite: bool,
     runtime: Option<String>,
     rules: Option<String>,
     limits: StreamLimits,
@@ -737,11 +777,7 @@ async fn child(
 ) -> Result<(), Error> {
     let owner = PrivateListener::bind(&role.path, 8)?;
     let socket = UnixListener::from_std(owner.duplicate_nonblocking_listener()?)?;
-    let (engine, worker) = if let Some(path) = runtime {
-        Engine::start_process_worker(path, role.index)?
-    } else {
-        Engine::start(rules.ok_or_else(|| invalid("worker rules selection missing"))?)?
-    };
+    let (engine, worker) = composite::Owner::start(composite, runtime, rules, role.index, limits)?;
     let health = engine.clone();
     let watchdog = tokio::spawn(async move {
         loop {
@@ -765,11 +801,14 @@ async fn child(
             }
         }
     });
-    let service = WorkerService {
-        processor: ExtProcProcessor::with_native_engine(engine.clone(), limits),
-        engine,
-    };
+    let (processor, authorization) = engine.services(limits);
+    let service = WorkerService { processor, engine };
     let served = Server::builder()
+        .add_optional_service(authorization.map(|authorization| {
+            envoy_types::pb::envoy::service::auth::v3::authorization_server::AuthorizationServer::new(authorization)
+                .max_decoding_message_size(max_message)
+                .max_encoding_message_size(max_message)
+        }))
         .add_service(
             ExternalProcessorServer::new(service)
                 .max_decoding_message_size(max_message)
@@ -793,6 +832,7 @@ async fn child(
 pub(crate) async fn serve_if_configured(
     addr: std::net::SocketAddr,
     composite: bool,
+    http: bool,
     runtime: Option<String>,
     rules: Option<String>,
     limits: StreamLimits,
@@ -803,10 +843,8 @@ pub(crate) async fn serve_if_configured(
     let index = text(WORKER_INDEX)?;
     let count = text(COUNT)?;
     if socket.is_some() || parent.is_some() || index.is_some() {
-        if composite || count.is_some() || text(DIRECTORY)?.is_some() || text(BYTES)?.is_some() {
-            return Err(
-                invalid("private workers require direct ext_proc and cannot nest pools").into(),
-            );
+        if http || count.is_some() || text(DIRECTORY)?.is_some() || text(BYTES)?.is_some() {
+            return Err(invalid("private workers require gRPC and cannot nest pools").into());
         }
         let path = socket.ok_or_else(|| invalid("private worker socket missing"))?;
         let parent: u32 = parent
@@ -821,12 +859,16 @@ pub(crate) async fn serve_if_configured(
         if index >= modsecurity_connector_native_engine::workers::MAX_WORKERS {
             return Err(invalid("private worker index out of range").into());
         }
+        if composite && index != 0 {
+            return Err(invalid("composite private worker requires index zero").into());
+        }
         child(
             ChildRole {
                 path: path.into(),
                 parent,
                 index,
             },
+            composite,
             runtime,
             rules,
             limits,
@@ -848,17 +890,25 @@ pub(crate) async fn serve_if_configured(
         }
         return Ok(false);
     };
-    if composite {
-        return Err(invalid(
-            "process worker pools currently require direct ext_proc; composite affinity is pending",
-        )
-        .into());
+    if http {
+        return Err(
+            invalid("composite process workers currently require gRPC authorization").into(),
+        );
     }
     let active = limits.max_active_streams.min(MAX_ACTIVE_STREAMS).get();
     let workers = count.parse::<WorkerCount>()?.resolve(active)?;
-    let frame_budget = max_message
-        .checked_mul(RELAY_FRAME_SLOTS)
-        .ok_or_else(|| invalid("worker frame budget overflow"))?;
+    if composite && workers.get() != 1 {
+        return Err(invalid(
+            "process worker pools currently require direct ext_proc; composite affinity is pending for multiple workers",
+        ).into());
+    }
+    let frame_budget = if composite {
+        composite::frame_budget(max_message)?
+    } else {
+        max_message
+            .checked_mul(RELAY_FRAME_SLOTS)
+            .ok_or_else(|| invalid("worker frame budget overflow"))?
+    };
     let default_bytes = frame_budget
         .checked_mul(active)
         .ok_or_else(|| invalid("worker aggregate buffer budget overflow"))?;
@@ -877,6 +927,9 @@ pub(crate) async fn serve_if_configured(
     let stall = milliseconds(STALL, 30_000)?;
     let listener = TcpListener::bind(addr).await?;
     let mut pool = Pool::start(directory, quotas, grace, stall, max_message).await?;
+    if composite {
+        return composite::serve(listener, pool, limits, max_message, bytes, frame_budget).await;
+    }
     let relay = Relay {
         channels: Arc::new(pool.channels.clone()),
         admission: pool.admission.clone(),
@@ -886,6 +939,7 @@ pub(crate) async fn serve_if_configured(
         limits,
         max_message,
         frame_budget,
+        composite: false,
     };
     log::info!(
         "ext_proc process pool ready workers={} listener={}",
@@ -941,7 +995,7 @@ mod tests {
             admission.mark_ready(0).unwrap();
             let lease = admission.try_acquire().unwrap();
             let bytes = lease.try_reserve_bytes(8).unwrap();
-            let reservation = Arc::new(Reservation {
+            let reservation = Arc::new(Reservation::Direct {
                 _transaction: lease,
                 _bytes: bytes,
             });

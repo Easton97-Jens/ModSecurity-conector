@@ -5,8 +5,9 @@
 `engvoyext_proc` runs the actual libModSecurity backend through Core
 `Runtime`/`RuntimeTransaction`. One dedicated native owner handles admitted
 gRPC streams using bounded channels and local futures. Native handles stay on
-that thread. This is I/O concurrency; CPU/process workers and hard native
-interruption remain required migration work.
+that thread. An explicit process pool isolates direct ext_proc owners; composite
+gRPC supports exactly one isolated child as described below. Full multicore,
+native-hang and profile acceptance remain required migration work.
 
 The operator selects exactly one nonempty input:
 
@@ -145,6 +146,43 @@ Empty/ambiguous inputs and direct-mode selection are refused. Both entry points
 share limits, original native transactions/registry and graceful shutdown.
 Resolved SDK runtime-path metadata passes through the application library to the
 thin final executable. This does not add another SDK inspection path.
+
+## Isolated composite gRPC owner
+
+Select `ENGVOYEXT_PROC_COMPOSITE=1`, `ENGVOYEXT_PROC_AUTHZ_TRANSPORT=grpc` and
+`ENGVOYEXT_PROC_ENGINE_WORKERS=1`, with an unused private
+`ENGVOYEXT_PROC_ENGINE_SOCKET_DIR`. Both public entry points use this same mode.
+The frontend forwards authorization and its response-only ext_proc observer to
+one authenticated child. That child owns the original Runtime, transaction and
+CompanionRegistry for both RPCs. The frontend does not create another native
+Runtime or transfer native handles.
+
+Counts above one are rejected. `auto` is accepted only when its ordinary
+CPU/active-stream resolution produces one; composite mode never silently clamps
+the result. HTTP authorization with a process pool is rejected before listener
+or native-owner startup. HTTP without a pool keeps its existing behavior. The
+[parallel-processing decision](../../docs/decisions/ADR-007-parallel-processing.md)
+defines the shared private-path, health, event-partition and shutdown settings.
+
+Both public RPC services share admission before protobuf decoding. Within
+`ENGVOYEXT_PROC_WORKER_BUFFER_BYTES` and the global active-stream limit, each RPC
+reserves `8 * (max_message + 5 + 32 KiB + 1 MiB)` bytes. Here `max_message` is
+`ENGVOYEXT_PROC_MAX_MESSAGE_BYTES`; the added bytes allow for conservative framing,
+codec and existing HTTP/2 send-buffer allowances. These wire reservations do
+not measure decoded protobuf object heaps, native memory or total RSS.
+They cover public and private RPC request/response bodies and tracked relay
+work, and remain held by emitted data frames that outlive body EOS or caller
+cancellation. They are separate from the
+child's native admission, which remains held through
+pending handoff, claim and actual cleanup or expiry. Ending an authorization RPC
+does not release that native transaction or prove delivery to an HTTP client.
+
+This mode also configures the public gRPC connection's maximum age from
+`ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS`, followed by the configured worker
+shutdown grace. Clients must handle reconnection. These limits and the existing
+watchdog bound transport/process ownership; they do not preempt a synchronous
+native call on its owner thread. Multiple composite workers, HTTP pool routing,
+reload/replacement and complete Envoy-host/profile acceptance remain open.
 
 ## Private HTTP authorization
 

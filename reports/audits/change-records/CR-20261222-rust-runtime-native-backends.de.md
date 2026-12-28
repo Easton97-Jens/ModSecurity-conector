@@ -1837,3 +1837,106 @@ Passende LLVM-Werkzeuge messen ausschließlich die zwei neuen
 Produktionsdateien: 213/224 Zeilen (95,0893%), 24/25 Funktionen und 268/284
 Regionen. Das ist keine Branch-, Repository- oder Hostabdeckung. Format- und
 Diffprüfung bestehen ebenfalls.
+
+### Begrenzte adversariale MSE1-Prüfung, 2026-12-28
+
+Private Kopien des veröffentlichten Requestclients bestehen weiterhin die
+ursprünglichen 23/23 portablen Tests sowie einen endlichen deterministischen
+Korpus mit 11857 Fällen und 19793 Operationen, Seed `4d53453120261228`, ohne
+Panics oder Vertragsverletzungen. Darin enthalten sind 11004 Poison-Prüfungen
+nach terminalen Fehlern und 7565 lokale Input-/State-Abweisungen ohne weiteren
+Schreibvorgang. Sechs ausgewählte Einzelmutanten werden jeweils unabhängig
+kompiliert und von einem unveränderten ursprünglichen Test erkannt: erwarteter
+Befehl, Transaktionsidentität, Textgrenzen, Poison-Zustand, vorzeitiger Handoff
+und erkannter No-Body-Modus. Dies sind sechs ausgewählte Mutanten, kein
+projektweiter Mutationswert oder Coverage-gesteuerte Fuzz-Qualifikation.
+
+Frühere Mutantenversuche mit gemeinsamem Target haben keine nachgewiesene
+Zuordnung von Executable und Quelle und bleiben ausgeschlossen. Ein erster
+Korpuslauf stoppte an seiner eigenen widersprüchlichen Transaktions-ID-Fixture;
+nur diese private Fixture wurde korrigiert. Ursprüngliche Fehler, Quell-/
+Compiler-/Executable-Identitäten und erfolgreiche begrenzte Läufe bleiben
+erhalten. Produktionsquellen, Abhängigkeiten und native Hosts wurden nicht
+geändert; ein neuer Produktionsfehler wurde nicht beobachtet. Vollständige
+Fuzz-/Host-/Profilabnahme bleibt offen.
+
+### Isolierter Envoy-Composite-gRPC-Besitzer, 2026-12-28
+
+Ausdrückliches Composite-gRPC unterstützt jetzt genau einen Prozess-Worker.
+Das Frontend leitet Autorisierung und den ausschließlich für Antworten
+zuständigen ext_proc-Beobachter an dasselbe authentifizierte native Kind
+weiter und erhält ursprüngliche Runtime, Transaktion und CompanionRegistry.
+Beide öffentlichen Programme nutzen den gemeinsamen Bootstrap. Der vorhandene
+native Platz bleibt ausstehend und nach Übernahme bis zum tatsächlichen Cleanup
+oder Ablauf belegt; ein abgeschlossener Autorisierungs-RPC gibt ihn nicht frei.
+Aufgelöste Worker-Anzahlen über eins und HTTP-Autorisierung mit Pool werden vor
+Listener-/Native-Start abgewiesen. `auto` nutzt die normale CPU-/Streamauflösung;
+es gibt keinen stillschweigenden Singleton-Rückfall.
+
+Ein gemeinsames Gate lässt beide öffentlichen RPC-Dienste vor der Protobuf-
+Decodierung zu. Composite reserviert je RPC
+`8 * (max_message + 5 + 32 KiB + 1 MiB)` Drahtbytes einschließlich konservativer
+Codec- und bestehender HTTP/2-Sendepufferanteile. Innere Bodies werden vor ihren
+Plätzen freigegeben; ausgegebene Datenframes halten denselben Platz über das
+Body-EOS hinaus. Auch die tatsächlich verwendeten generierten privaten Unary-/
+Streaming-Clients halten diese Reservierung an ihrer HTTP-Service-/Body-Grenze
+vor dem Besitz der Channel-Queue. Nachverfolgte Arbeit, Abbruch und endliches Verbindungsalter
+mit Grace begrenzen Transportbesitz getrennt von der nativen Transaktion.
+Reservierungen des direkten Pools und seine acht vorhandenen Tests bleiben
+unverändert. Die Zähler messen keine decodierten Protobuf-Objektheaps, nativen
+Speicher oder Gesamt-RSS.
+
+Der erste Singleton-Starttest scheitert an der bisherigen Direct-only-Grenze
+und besteht anschließend mit der Umsetzung. Erhaltene Zwischenfehler isolieren
+Body-/Permit-Freigabereihenfolge und den Parent-Idle-Timer, der die native
+Timeout-Ursache des Kindes überdeckte. Nach gezielten Korrekturen bestehen die
+Gegenproben. Zehn echte Composite-Tests prüfen ausstehende/übernommene Kapazität,
+einmaligen Besitz, Ablauf, P1-/P2-Sperren, Beobachter-EOF/Idle/Abbruch, frühe
+Ablehnung ungültiger Modi, Kindfehler/-Stillstand, Unary-Abbruch und Shutdown
+mit aktivem Beobachter. Eine stärkere native Kontrolle setzt in P1 eine
+TX-Variable ausschließlich aus dem Autorisierungsrequest; P3 prüft ihre
+Anwesenheit und P4 benötigt sowohl diese Variable als auch einen tatsächlichen
+Response-Body. Das belegt native Kontinuität über übereinstimmende öffentliche
+IDs hinaus.
+
+Stable 1.100.1 und tatsächliches Rust 1.90.0 bestehen jeweils 100 Tests über
+beide Envoy-Pakete, ohne ignorierte Tests. Darin enthalten sind 30 Bibliotheks-,
+zehn Composite-, ein HTTP-Start-, 19 native gRPC-, acht unveränderte Direct- und
+32 vorhandene Standalone-/Vertrags-/HTTP-Prüfungen. Die Läufe überlappen und
+zählen keine unterschiedlichen Projektfälle. Beide Compiler bestehen finales
+Clippy/Rustdoc mit Warnungen als Fehler sowie Formatprüfung. Frühere
+67/17/99-Test-Quellgrenzen bleiben historisch.
+
+Passende LLVM-23.1.5-Werkzeuge führen 100 instrumentierte Tests aus und messen
+1267/1399 ausführbare Produktionszeilen (90,5647%) über die fünf geänderten
+Rust-Produktionsdateien; jede Datei liegt über 80%. Inline-Testabschnitte,
+Integrationstests, Abhängigkeiten, C und Hostcode sind ausgeschlossen. Dies
+ist begrenzte Zeilenabdeckung, keine Branch-, Repository- oder Hostabnahme.
+Unabhängiges Quell-/Security-Review prüft private IPC-, Besitz-, Gate- und
+Abhängigkeitsgrenzen und findet in diesem Singleton-Umfang kein weiteres
+validiertes Sicherheitsproblem. Alle 160 gelockten Paketidentitäten bleiben
+gleich; nur die direkte Kante zu vorhandenem `http-body` wird ergänzt.
+README und ADR-007 werden auf Englisch/Deutsch gepflegt.
+
+Die Besitzregression mit generiertem Client zeigt zuerst vorzeitige Freigabe
+nach Caller-Abbruch und besteht anschließend, während ein kontrollierter
+Transport den codierten Body und zuletzt nur einen ausgeschnittenen
+Ausgabeframe hält. Installierte Tonic-/Tower-/Hyper-Primärquellen belegen den
+asynchronen Queue-/Abbruchbesitz; diese Kontrolle stellt kein Live-Hyper-
+Scheduling nach. Abschließende reine Testdiagnostikkorrekturen verwenden feste
+Meldungen und lassen Produktionscode unverändert. Beide Compiler wiederholen
+die betroffene Kontrolle und strenge Prüfungen erfolgreich; der finale
+instrumentierte 100-Test-Lauf nutzt diesen Stand. Zwischenzeitliche Clippy-
+Fehler bleiben erhalten, ohne gelockerte Linter oder Assertions. Die geerbten
+historischen Flags der ursprünglichen v5-Quellgrenze waren ungenau; ihr
+korrigierter Beleg berechnet das tatsächliche Quelldelta und erhält das Original,
+statt Produktionsgleichheit zu v2 zu behaupten.
+
+Dies sind Prozess-/gRPC-Nachweise mit SDK 3.0.19. Das ausgewählte SDK löst
+weiterhin eine System-PCRE-Abhängigkeit außerhalb der Produktionsqualifikation
+mit gemeinsamem Prefix auf. Die Belege beweisen keine physische Envoy-
+Zustellung/-Abbruchwirkung, Mehrkernleistung, gesamte native Speichergrenzen,
+HTTP-/Mehrworker-Routing, Reload/Ersatz oder vollständige Profilabnahme. Der
+abhängige Framework-Quellvertrag und seine getrennte Auslieferung behalten ihre
+eigene Quellidentität; Parent-Gitlink/Pins und MRTS bleiben unverändert. Die
+Gesamtabnahme der Migration bleibt bei 0/10.

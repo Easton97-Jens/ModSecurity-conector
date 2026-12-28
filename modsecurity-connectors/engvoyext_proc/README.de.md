@@ -5,8 +5,10 @@
 `engvoyext_proc` verwendet das tatsächliche libModSecurity-Backend über Core
 `Runtime`/`RuntimeTransaction`. Ein eigener nativer Besitzer verarbeitet
 zugelassene gRPC-Streams mit begrenzten Kanälen und lokalen Futures. Native
-Handles bleiben auf diesem Thread. Dies ist I/O-Nebenläufigkeit; CPU-/Prozess-
-Worker und harte native Unterbrechung bleiben erforderliche Migrationsarbeit.
+Handles bleiben auf diesem Thread. Ein ausdrücklicher Prozess-Pool isoliert
+direkte ext_proc-Besitzer; Composite-gRPC unterstützt genau ein isoliertes Kind
+wie unten beschrieben. Vollständige Mehrkern-, Native-Hang- und Profilabnahme
+bleiben erforderliche Migrationsarbeit.
 
 Der Operator wählt genau einen nicht leeren Eingang:
 
@@ -151,6 +153,48 @@ Moduswahl werden zurückgewiesen. Beide Einstiege teilen Grenzen, ursprüngliche
 native Transaktionen/Registry und geordnetes Herunterfahren. Aufgelöste SDK-
 Laufzeitpfade werden als Metadaten durch die Anwendungsbibliothek an das dünne
 finale Programm gereicht. Es entsteht keine weitere SDK-Prüfstrecke.
+
+## Isolierter Composite-gRPC-Besitzer
+
+`ENGVOYEXT_PROC_COMPOSITE=1`, `ENGVOYEXT_PROC_AUTHZ_TRANSPORT=grpc` und
+`ENGVOYEXT_PROC_ENGINE_WORKERS=1` mit einem unbenutzten privaten
+`ENGVOYEXT_PROC_ENGINE_SOCKET_DIR` wählen. Beide öffentlichen Einstiege nutzen
+denselben Modus. Das Frontend leitet Autorisierung und den ausschließlich für
+Antworten zuständigen ext_proc-Beobachter an ein authentifiziertes Kind weiter.
+Dieses Kind besitzt für beide RPCs die ursprüngliche Runtime, Transaktion und
+CompanionRegistry. Das Frontend erzeugt keine weitere native Runtime und
+überträgt keine nativen Handles.
+
+Anzahlen über eins werden abgewiesen. `auto` wird nur angenommen, wenn die
+normale CPU-/Streambudget-Auflösung eins ergibt; Composite begrenzt das Ergebnis
+nicht stillschweigend. HTTP-Autorisierung mit Prozess-Pool wird vor Listener-
+oder nativem Besitzerstart abgewiesen. HTTP ohne Pool behält sein bisheriges
+Verhalten. Die
+[Parallelverarbeitungsentscheidung](../../docs/decisions/ADR-007-parallel-processing.de.md)
+beschreibt die gemeinsamen Einstellungen für private Pfade, Health,
+Eventpartitionierung und Shutdown.
+
+Beide öffentlichen RPC-Dienste teilen die Zulassung vor der Protobuf-Decodierung.
+Innerhalb von `ENGVOYEXT_PROC_WORKER_BUFFER_BYTES` und des globalen Streamlimits
+reserviert jeder RPC `8 * (max_message + 5 + 32 KiB + 1 MiB)` Byte. Dabei ist
+`max_message` der Wert von `ENGVOYEXT_PROC_MAX_MESSAGE_BYTES`; die zusätzlichen
+Byteanteile berücksichtigen konservativ Framing, Codec und bestehende HTTP/2-
+Sendepuffer. Diese Drahtreservierungen messen keine decodierten Protobuf-
+Objektheaps, nativen Speicher oder Gesamt-RSS. Sie umfassen öffentliche und
+private RPC-Request-/Response-Bodies sowie nachverfolgte Relay-Arbeit;
+ausgegebene Datenframes halten sie auch über Body-EOS oder Caller-Abbruch hinaus.
+Sie sind vom nativen Platz im Kind getrennt,
+der über ausstehende Übergabe, Übernahme und tatsächliches Cleanup
+oder Ablauf erhalten bleibt. Das Ende eines Autorisierungs-RPCs gibt diese
+native Transaktion nicht frei und belegt keine Zustellung an einen HTTP-Client.
+
+Dieser Modus konfiguriert außerdem das Höchstalter der öffentlichen gRPC-
+Verbindung aus `ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS`, gefolgt von der
+konfigurierten Worker-Shutdown-Frist. Clients müssen Neuverbindungen behandeln.
+Diese Grenzen und der bestehende Watchdog begrenzen Transport-/Prozessbesitz;
+sie unterbrechen keinen synchronen nativen Aufruf auf dessen Besitzerthread.
+Mehrere Composite-Worker, HTTP-Pool-Routing, Reload/Ersatz und vollständige
+Envoy-Host-/Profilabnahme bleiben offen.
 
 ## Private HTTP-Autorisierung
 

@@ -23,6 +23,7 @@ modsecurity-connector-native-engine = { path = "../native-engine", optional = tr
 envoy-types = "0.8"
 tonic = "0.14"
 prost = "0.14"
+http-body = "1"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 hyper-util = { version = "0.1", features = ["tokio"], optional = true }
 tower = { version = "0.5", features = ["util"], optional = true }
