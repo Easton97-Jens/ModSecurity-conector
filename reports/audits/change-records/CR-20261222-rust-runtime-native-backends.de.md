@@ -2059,9 +2059,86 @@ Die bestehende Rust-CI-Matrix ergänzt Standalone-Hosttests sowie WASI-Build/
 Clippy/Dokumentation nach allen unveränderten nativen Prüfungen. Ihr Stable-
 Auswahlschritt exportiert die gewählte Toolchain vor der Versionsausgabe.
 Actionlint mit ShellCheck und Diffprüfung bestehen lokal; Hosted-Checks
-benötigen den nächsten Push. Die Komponentenbelege beweisen weder tatsächliche
-Traefik-VM-/FD-/Native-TX-Fortsetzung noch physischen Host-Write. Guest-Limits
-betreffen eigene Kopien, nicht temporäre SDK-Allokationen oder Hostpufferung.
+benötigen den nächsten Push. Zu diesem Komponentenstand beweisen die
+Ergebnisse weder tatsächliche Traefik-VM-/FD-/Native-TX-Fortsetzung noch
+physischen Host-Write. Guest-Limits betreffen eigene Kopien, nicht temporäre
+SDK-Allokationen oder Hostpufferung.
 Getrennte qualifizierte Host-Lane und tatsächliche Originalfall-Ausführung
-bleiben offen. Neue Scanner, Master-/Merge-, geschützte Abhängigkeitspin- oder
-MRTS-Änderungen erfolgen nicht. Die Gesamtabnahme bleibt bei 0/10.
+bleiben zu diesem Stand offen. Neue Scanner, Master-/Merge-, geschützte
+Abhängigkeitspin- oder MRTS-Änderungen erfolgen nicht. Die Gesamtabnahme bleibt
+bei 0/10.
+
+### Tatsächlicher gepufferter WASI/MSE1-Allow-Hoststand, 2026-12-28
+
+Die getrennte Framework-Lane `traefik-wasm-mse1-handoff` besteht jetzt
+wirkliche Läufe mit Traefik 3.8.3 / http-wasm-guest 1.2.0 / nativem SDK 3.0.19
+auf frischen Artefakten beider physischen privaten Compiler 1.100.1 und 1.90.0.
+Die Runtime-Produzenten binden Parent
+`d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5` und Framework
+`0c3e6f07737d079a06fac1be83fbd7464eae85aa`; spätere Dokumentationsheads
+übernehmen diese Runtime-Identität nicht.
+
+Jeder Compiler schließt drei HTTP-Ausführungen, drei ursprüngliche native
+Transaktionen, fünfzehn Originalevents und drei normale Cleanups ab: insgesamt
+6/6/30/6. Eine unveränderte Originaldefinition,
+`v3_request_headers_names_pass_no_match.yaml` (Regel 3362, GET /,
+X-Smoke-Header: present, Status 200/pass), wird viermal ausgeführt, normal und
+mit gemessenen Origin-Pausen von 750.285129 ms / 750.217218 ms. Ursprüngliche
+Request-/Regel-/Erwartungsbytes und Assertions bleiben erhalten. Zwei getrennte
+Zustandsmarker-Läufe setzen TX nur in P1 auf 47; P3-/P4-Regeln verlangen
+sowohl Existenz als auch diesen Wert. Alle sechs tatsächlichen Antworten
+behalten die exakt erwarteten 24 Bytes, Status 200 und ungekürztes Framing.
+
+Markerbedingungen und geordnete ursprüngliche P1-P4-Events stützen die
+Fortsetzung der ursprünglichen nativen Transaktion und ihres Zustands über
+die Callbacks. Die Kardinalität ein FD/eine Verbindung/ein BEGIN ist
+ausdrücklich eine Folgerung aus eingefrorener Guest-/Sitzungsquelle und Engine
+mit Verbindungslimit eins plus tatsächlichem Lauf. Eine direkte Syscall-,
+Peer-PID- oder VM-Identitätsbeobachtung wird nicht behauptet. Daraus folgt keine
+COMMIT-/HostOutcome-Bestätigung oder Qualifikation physischer
+Deny-/Redirect-/Abbruch- oder Late-Aktionen.
+
+| Tatsächlicher Compiler | SHA256 des nativen Engine-Dienstes | SHA256 des Guest-WASM |
+| --- | --- | --- |
+| 1.100.1 | `39f09feb5a01b2aa8d2d5cb689e56285ca9b4624345ddd3bc2d08caff5a3f9d0` | `fd64acb055cdfd0d8a50a7cd319acaa1e14f033e88cbc4e4f4472f089c3cd2f9` |
+| 1.90.0 | `aab19d8eccb345aed68a3b31ee31383195a1f64f1b0b86a38e159fbe61f1e09a` | `4c3439ff030e239613e36ec5715b166903ed340bc078c5aec456131d48a024ab` |
+
+Dies sind die frischen Produzenten der Hostläufe; die früheren Standalone-
+Komponentenartefakte behalten ihre eigenen Identitäten. Die wirkliche Engine
+mappt die ausgewählte SDK-Bibliothek; Traefik selbst mappt keine native
+WAF-Bibliothek.
+Parent-Rust-Quelle
+`a002d354f840ded899346accf4197ccf0514100ca6aa766491ebff854ac61714`
+und Framework-Native-Python-Quelle
+`7f0fd258ee4e71c744006af7c6e8ece7eadf1e68bbe1fd58f6195638c7290cd5`
+bleiben vor/nach den Läufen unverändert.
+
+Eine unabhängige rein lesende Verifikation bestätigt beide ursprünglichen
+Belegsätze. Sie prüft alle dreißig Common-Hashes, exakte Antwortbytes/Originalassertions,
+natives ELF .comment und WASM-producers sowie 145/146 ausgewählte
+Inputdateihashes vor/nach erneut. Der SHA256 ihres Aggregatebelegs lautet
+`5d3d4d1d25916176d90fd2ad4fe9f412e45ce9c98acb9b41c2b56f73e4572bc5`.
+Alle zwölf Host-/Engine-Prozessgruppen enden ohne erzwungenen Abbruch mit
+Exitcode null und sind verschwunden; Fixturethreads/-Sockets sind weg und
+alle dreißig auftragseigenen Pluginverzeichnisse werden mit 0700 gemessen.
+Dieser Reader-Nachtrag startet keinen neuen Build, Produkttest oder Hostlauf.
+
+Die erhaltene Framework-Korrektur vor dem Hostlauf ändert ausschließlich das
+eigene Validator-/Guard-Literal transaction_phase auf das tatsächliche
+Produzentenliteral phase_complete, mit echtem RED 33, vierzehn bestandenen
+Guards und getrennter v3-Deltaprüfung. Parent-Core war durchgehend korrekt und
+unverändert; dies ist weder ein neuer Produkt-Runtime-Fix noch eine gelockerte
+gemeinsame Validierung.
+
+Die Runtime-Quellbindung hält `connector_worktree_dirty=true` für den erwarteten
+Entwicklungscheckout des ausgewählten Frameworks fest. Aufgezeichnete
+Framework-Revision und MRTS-Pin bleiben unverändert; dies ist keine Behauptung
+eines sauberen Standardpaars oder verifizierten PR. Die System-PCRE-Abhängigkeit
+des SDK bleibt außerhalb der
+Produktionsqualifikation mit einem gemeinsamen Prefix. Dieser erste Hoststand
+belegt nur gepuffertes Allow. Die Grenzen von 64 KiB je Body und 48 KiB/128
+eigenen Headerkopien sind keine gesamten Guest-/Host-Heapgrenzen; die
+Response-Pufferung liegt vor dem Callback und belegt keine Streaming-/First-
+Byte-Semantik. Go-Middleware-Ablösung, vollständige Aktionsparität und
+vollständige Profilabnahme bleiben offen. Die Gesamtabnahme der Migration
+bleibt bei 0/10.

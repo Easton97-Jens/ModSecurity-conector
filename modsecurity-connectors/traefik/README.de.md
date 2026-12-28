@@ -223,9 +223,10 @@ BEGIN in der Verbindungsphase.
 
 Diese synchronen Clients stellen die Protokollschicht für die Rust-Migration
 bereit. Transport und HTTP-Writer bleiben beim Aufrufer; die Clients wählen
-keine Wasm-API und belegen keinen physischen Client-Verbindungsabbruch. Echte
-Rust-/Wasm-Anbindung an die Engine in Traefik, Ersatz der Go-Middleware und
-vollständige Profilabnahme bleiben offen.
+keine Wasm-API und belegen keinen physischen Client-Verbindungsabbruch. Der
+gepufferte Guest unten besitzt getrennte Hostbelege für den Allow-Pfad;
+Go-Middleware-Ersatz, disruptive Hostaktionen und vollständige Profilabnahme
+bleiben offen.
 
 ## Gepufferter WASI-Handoff-Gast
 
@@ -270,8 +271,32 @@ Das sind keine Gesamtgrenzen für Guest- oder Host-Heap.
 
 Tatsächliche Rust-Versionen 1.100.1 und 1.90.0 bestehen jeweils elf Adaptertests,
 frische WASI-Builds sowie strenge native/WASI-Clippy- und Rustdoc-Prüfungen.
-Vorhandene physische Formatter prüfen die Formatierung. Dies sind
-Komponentenergebnisse. Die tatsächliche Traefik-Callback-/FD-/Native-TX-
-Fortsetzung verlangt noch den getrennten Hostlauf; Go-Middleware-Ersatz und
-vollständige Profilabnahme bleiben offen. Die bestehende Stable/MSRV-CI-Matrix
-prüft auch dieses eigenständige Paket nach den nativen Prüfungen.
+Vorhandene physische Formatter prüfen die Formatierung. Dies bleiben
+Komponentenergebnisse. Die bestehende Stable/MSRV-CI-Matrix prüft auch dieses
+eigenständige Paket nach den nativen Prüfungen.
+
+Getrennte tatsächliche Traefik-3.8.3-Läufe mit Guest-SDK 1.2.0 und nativem SDK
+3.0.19 bestehen je drei HTTP-Ausführungen pro Compiler: insgesamt sechs
+ursprüngliche native Transaktionen, 30 Originalevents und sechs normale
+Cleanups. Der unveränderte Originalfall
+`v3_request_headers_names_pass_no_match.yaml` läuft viermal, normal und mit
+gemessenen Origin-Pausen von 750.285129 ms / 750.217218 ms. Zwei zusätzliche
+Läufe mit nur in P1 gesetztem TX-Marker prüfen dessen Existenz und Wert 47 in
+P3/P4. Alle sechs Antworten bestehen die Prüfungen auf erwarteten Status 200
+und den exakten 24-Byte-Body.
+
+Native Marker und geordnete Events stützen die Fortsetzung der ursprünglichen
+Transaktion und ihres Zustands über die Callbacks. Ein FD, eine Verbindung und
+ein BEGIN bleiben eine Folgerung aus eingefrorener Quelle plus diesen Läufen;
+eine direkte Syscall-, Peer-PID- oder VM-Identitätsmessung fand nicht statt.
+Dies ist der erste Hoststand für den gepufferten Allow-Pfad, ohne Qualifikation
+von COMMIT/HostOutcome oder physischen Deny-/Redirect-/Late-Aktionen.
+Streaming und First-Byte-Semantik bleiben offen.
+
+Die Läufe binden Parent d11f3a92 / Framework 0c3e6f07 als Entwicklungskombination;
+die aufgezeichnete Framework-Revision bleibt unverändert. Sie qualifizieren
+weder ein sauberes Standardpaar noch einen verifizierten PR. Die System-PCRE-
+Abhängigkeit des SDK bleibt außerhalb der Produktionsqualifikation mit einem
+gemeinsamen Prefix. Die obigen Grenzen eigener Kopien sind keine gesamten
+Heapgrenzen. Go-Middleware-Ersatz und vollständige Profilabnahme bleiben offen;
+die Gesamtabnahme der Migration bleibt bei 0/10.

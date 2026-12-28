@@ -1908,9 +1908,77 @@ The existing Rust CI matrix adds the standalone host tests and WASI
 build/Clippy/docs after all unchanged native checks. Its Stable-selection
 step exports the chosen toolchain before printing versions. Actionlint with
 ShellCheck and diff checks pass locally; hosted checks require the next push.
-These component results prove neither same-VM/FD/native-TX retention in actual
-Traefik nor a physical host write. Guest limits cover retained copies only,
-not temporary SDK allocations or host buffering. A separate qualified host
-lane and actual original-case execution remain pending. No new scanner,
-master/merge, protected dependency pin or MRTS change is performed. Full
-migration acceptance remains 0/10.
+At this component checkpoint, the results prove neither same-VM/FD/native-TX
+retention in actual Traefik nor a physical host write. Guest limits cover
+retained copies only, not temporary SDK allocations or host buffering. A
+separate qualified host lane and actual original-case execution remain pending
+at that stage. No new scanner, master/merge, protected dependency pin or MRTS
+change is performed. Full migration acceptance remains 0/10.
+
+### Actual buffered WASI/MSE1 Allow host checkpoint, 2026-12-28
+
+The separate Framework lane `traefik-wasm-mse1-handoff` now passes actual
+Traefik 3.8.3 / http-wasm-guest 1.2.0 / native SDK 3.0.19 runs on fresh
+artifacts from both physical private compilers 1.100.1 and 1.90.0. Runtime
+producer bindings are Parent `d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5` and
+Framework `0c3e6f07737d079a06fac1be83fbd7464eae85aa`; later documentation
+heads do not acquire this runtime identity.
+
+Each compiler completes three HTTP executions, three original native
+transactions, fifteen original events and three normal cleanups: totals
+6/6/30/6. One unchanged original definition,
+`v3_request_headers_names_pass_no_match.yaml` (rule 3362, GET /,
+X-Smoke-Header: present, status 200/pass), executes four times, normally and
+with measured origin gaps of 750.285129 ms / 750.217218 ms. Its original
+request/rule/expectation bytes and assertions are preserved. Two separate
+state-marker runs set TX to 47 only in P1; P3/P4 rules require both presence
+and that value. All six actual responses retain the exact expected 24 bytes,
+status 200 and untruncated framing.
+
+The marker conditions and ordered original P1-P4 events support continuity
+of the original native transaction/state across callbacks. The one-FD,
+one-connection and one-BEGIN cardinality is explicitly a source-plus-run
+inference from the frozen guest/session and quota-one engine. No direct
+syscall, peer-PID or VM-identity observation is claimed. These runs provide no
+COMMIT/HostOutcome acknowledgement or physical deny/redirect/abort/late-action
+qualification.
+
+| Actual compiler | Native engine service SHA256 | Guest WASM SHA256 |
+| --- | --- | --- |
+| 1.100.1 | `39f09feb5a01b2aa8d2d5cb689e56285ca9b4624345ddd3bc2d08caff5a3f9d0` | `fd64acb055cdfd0d8a50a7cd319acaa1e14f033e88cbc4e4f4472f089c3cd2f9` |
+| 1.90.0 | `aab19d8eccb345aed68a3b31ee31383195a1f64f1b0b86a38e159fbe61f1e09a` | `4c3439ff030e239613e36ec5715b166903ed340bc078c5aec456131d48a024ab` |
+
+These are the fresh host-run producers; the earlier standalone component
+artifacts retain their own identities. The actual engine maps the selected
+SDK library; Traefik itself maps no native WAF library. Parent Rust source
+`a002d354f840ded899346accf4197ccf0514100ca6aa766491ebff854ac61714`
+and Framework native-Python source
+`7f0fd258ee4e71c744006af7c6e8ece7eadf1e68bbe1fd58f6195638c7290cd5`
+remain unchanged before/after the runs.
+
+Independent read-only verification of both original evidence sets passes,
+rechecking all thirty Common hashes, exact response bytes/original assertions,
+native ELF .comment and WASM producers, and 145/146 selected input-file hashes
+before/after. Its aggregate receipt SHA256 is
+`5d3d4d1d25916176d90fd2ad4fe9f412e45ce9c98acb9b41c2b56f73e4572bc5`.
+All twelve host/engine process groups exit zero without forced termination
+and are gone; fixture threads/sockets are gone and all thirty task-owned
+plugin directories are measured 0700. This reader follow-up starts no new
+build, product test or host run.
+
+The retained Framework pre-host correction changes only its own validator/
+guard literal from transaction_phase to the actual producer's phase_complete,
+with real RED 33, fourteen passing guards and a separate v3 delta review.
+Parent Core was correct and unchanged throughout; this is not a new product
+runtime fix or a relaxed shared validator.
+
+The runtime source binding records `connector_worktree_dirty=true` for the
+expected selected-Framework development checkout.
+The recorded Framework revision and MRTS pin remain unchanged; this is no clean
+standard-pair or verified-PR claim. The SDK's system-PCRE dependency remains
+outside same-prefix production qualification. This first host checkpoint
+covers buffered Allow only. The 64 KiB body and 48 KiB/128 retained-header
+limits are not total guest/host heap limits; response buffering precedes the
+callback and proves no streaming/first-byte semantics. Go middleware retirement,
+full action parity and complete profile acceptance remain open. Full migration
+acceptance remains 0/10.
