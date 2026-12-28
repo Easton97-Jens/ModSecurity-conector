@@ -144,7 +144,9 @@ pub static mut security3_module: module = module {
     merge_server_config: Some(settings::merge_server),
     cmds: &raw const settings::COMMANDS as _,
     register_hooks: Some(register_hooks),
-    flags: AP_MODULE_FLAG_NONE as _,
+    // Apache otherwise aliases a directive-free vhost to the main config.
+    // Each owner-registry server needs the merger's distinct identity.
+    flags: AP_MODULE_FLAG_ALWAYS_MERGE as _,
 };
 
 unsafe extern "C" fn register_hooks(_pool: *mut apr_pool_t) {

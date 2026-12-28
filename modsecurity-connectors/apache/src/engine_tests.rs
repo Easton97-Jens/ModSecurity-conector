@@ -262,36 +262,7 @@ SecRule RESPONSE_BODY "@contains directory-phase-4" "id:992103,phase:4,deny,stat
         event_run_id: Some("apache-multi-vhost".into()),
         ..Default::default()
     };
-    let mut servers = Vec::new();
-    for id in 1..=5 {
-        let mut policy = base.clone();
-        match id {
-            3 => policy.phase4_mode = Some(modsecurity_core::options::Phase4Mode::Strict),
-            4 => policy.phase4_mode = Some(modsecurity_core::options::Phase4Mode::Off),
-            5 => policy.enable = Some(false),
-            _ => {}
-        }
-        // Static global Directory/Location scopes can enable an Off vhost,
-        // so both destinations are opened before privilege drop as in the hook.
-        let mut event_policy = policy.clone();
-        event_policy.enable = Some(true);
-        let primary_events =
-            PreparedEvents::open(&event_policy.runtime_configuration().unwrap()).unwrap();
-        event_policy.phase4_log_path = Some(scope_events.clone());
-        let directory_events =
-            PreparedEvents::open(&event_policy.runtime_configuration().unwrap()).unwrap();
-        servers.push(ServerSpec {
-            id,
-            events: BTreeMap::from([
-                (policy.phase4_log_path.clone(), primary_events),
-                (Some(scope_events.clone()), directory_events),
-            ]),
-            policy,
-        });
-    }
-    let configuration = Configuration {
-        servers,
-        fragments: vec![
+    let fragments = vec![
             engine::Fragment {
                 id: 101,
                 rules: vec![RuleSource::File(directory.to_str().unwrap().into())],
@@ -302,12 +273,57 @@ SecRule RESPONSE_BODY "@contains directory-phase-4" "id:992103,phase:4,deny,stat
                     "SecRule REQUEST_HEADERS:X-Location \"@streq block\" \"id:992201,phase:1,deny,status:409\"".into(),
                 )],
             },
-        ],
-    };
-    engine::validate_configuration(configuration.clone())
-        .expect("master native validation must accept the actual five-server scope shape");
-    let mut owner = Owner::start(configuration, || 1)
-        .expect("child owner preparation is separate from master validation");
+        ];
+    let mut configuration = None;
+    // Apache reparses both scoped sources before each of two master passes.
+    // These are native lifecycle checks; actual host merge IDs need host proof.
+    for cycle in 0..2 {
+        drop(configuration.take());
+        for fragment in &fragments {
+            assert!(
+                engine::validate_fragment(&fragment.rules).is_ok(),
+                "both scoped sources must parse before master pass {cycle}"
+            );
+        }
+        let mut servers = Vec::new();
+        for slot in 1..=5 {
+            let mut policy = base.clone();
+            match slot {
+                3 => policy.phase4_mode = Some(modsecurity_core::options::Phase4Mode::Strict),
+                4 => policy.phase4_mode = Some(modsecurity_core::options::Phase4Mode::Off),
+                5 => policy.enable = Some(false),
+                _ => {}
+            }
+            // Static global Directory/Location scopes can enable an Off vhost,
+            // so both destinations are opened before privilege drop as in the hook.
+            let mut event_policy = policy.clone();
+            event_policy.enable = Some(true);
+            let primary_events =
+                PreparedEvents::open(&event_policy.runtime_configuration().unwrap()).unwrap();
+            event_policy.phase4_log_path = Some(scope_events.clone());
+            let directory_events =
+                PreparedEvents::open(&event_policy.runtime_configuration().unwrap()).unwrap();
+            servers.push(ServerSpec {
+                id: cycle * 5 + slot,
+                events: BTreeMap::from([
+                    (policy.phase4_log_path.clone(), primary_events),
+                    (Some(scope_events.clone()), directory_events),
+                ]),
+                policy,
+            });
+        }
+        let prepared = Configuration {
+            servers,
+            fragments: fragments.clone(),
+        };
+        assert!(
+            engine::validate_configuration(prepared.clone()).is_ok(),
+            "native master preparation must succeed after parsing pass {cycle}"
+        );
+        configuration = Some(prepared);
+    }
+    let mut owner = Owner::start(configuration.unwrap(), || 1)
+        .expect("child owner preparation is separate from both master passes");
     owner.shutdown().unwrap();
     for destination in ["events.jsonl", "scoped-events.jsonl"] {
         assert_eq!(fs::read(path.join(destination)).unwrap(), b"");
