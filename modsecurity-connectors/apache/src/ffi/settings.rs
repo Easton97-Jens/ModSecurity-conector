@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Server/vhost and Directory/Location policies, prepared before privileges drop.
 use super::*;
+use crate::config::RuleSource;
 use modsecurity_core::{config_parser, options::BoolOption};
 
 const fn command(name: &std::ffi::CStr, tag: usize) -> command_rec {
@@ -90,21 +91,26 @@ pub(super) unsafe extern "C" fn merge_directory(
         ) else {
             return ptr::null_mut();
         };
-        let mut policy = child.policy.borrow().clone();
-        policy.inherit(&parent.policy.borrow());
+        let (Ok(parent_policy), Ok(child_policy)) =
+            (parent.policy.try_read(), child.policy.try_read())
+        else {
+            return ptr::null_mut();
+        };
+        let mut policy = child_policy.clone();
+        policy.inherit(&parent_policy);
         let mut fragments = parent.fragments.clone();
         for source in &child.fragments {
             if !fragments
                 .iter()
-                .any(|previous| Rc::ptr_eq(previous, source))
+                .any(|previous| Arc::ptr_eq(previous, source))
             {
-                fragments.push(Rc::clone(source));
+                fragments.push(Arc::clone(source));
             }
         }
-        let server = if child.local.server.get() == 0 {
-            parent.local.server.get()
+        let server = if child.local.server.load(Ordering::Relaxed) == 0 {
+            parent.local.server.load(Ordering::Relaxed)
         } else {
-            child.local.server.get()
+            child.local.server.load(Ordering::Relaxed)
         };
         pool_box(pool, directory_configuration(policy, fragments, server)).cast()
     }))
@@ -164,7 +170,10 @@ unsafe fn set_inner(
             let Some(directory) = per_dir.cast::<DirConf>().as_ref() else {
                 return c"missing Rust Apache directory configuration".as_ptr();
             };
-            directory.local.server.set((*cmd).server as usize);
+            directory
+                .local
+                .server
+                .store((*cmd).server as usize, Ordering::Relaxed);
             Some(directory)
         };
         let Ok(value) = request::text(argument, 8191) else {
@@ -176,7 +185,7 @@ unsafe fn set_inner(
         let tag = (*cmd).info as usize;
         let mut directory_policy;
         let policy = if let Some(directory) = directory {
-            let Ok(borrowed) = directory.policy.try_borrow_mut() else {
+            let Ok(borrowed) = directory.policy.try_write() else {
                 return c"Rust Apache directory policy is already borrowed".as_ptr();
             };
             directory_policy = borrowed;
@@ -283,30 +292,18 @@ unsafe fn set_inner(
         }
         if matches!(tag, 1 | 2) {
             if let Some(directory) = directory {
-                let Ok(mut prepared) = directory.local.rules.try_borrow_mut() else {
+                let Ok(mut sources) = directory.local.rules.try_write() else {
                     return c"Rust Apache rules are already borrowed".as_ptr();
                 };
-                if prepared.is_none() {
-                    let mut ops = native_ops();
-                    let Ok(rules) = ops.prepare_rules() else {
-                        return c"cannot prepare Rust Apache rule source".as_ptr();
-                    };
-                    if remember_engine(&ops).is_err() {
-                        return c"cannot retain Rust Apache native owner".as_ptr();
-                    }
-                    *prepared = Some(rules);
-                }
-                let Some(prepared) = prepared.as_mut() else {
-                    return c"missing Rust Apache prepared rule source".as_ptr();
+                let Some(source) = policy.rules.last() else {
+                    return c"missing Rust Apache rule source".as_ptr();
                 };
-                let result = match policy.rules.last() {
-                    Some(RuleSource::Inline(value)) => prepared.add_inline(value),
-                    Some(RuleSource::File(path)) => prepared.add_file(path),
-                    None => return c"missing Rust Apache rule source".as_ptr(),
-                };
-                if result.is_err() {
+                let mut next = sources.clone();
+                next.push(source.clone());
+                if engine::validate_fragment(&next).is_err() {
                     return c"Rust Apache rule source was rejected".as_ptr();
                 }
+                *sources = next;
             }
         }
         ptr::null()

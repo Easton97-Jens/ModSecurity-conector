@@ -89,30 +89,17 @@ impl ApacheRequestCtx {
 
 #[cfg(not(test))]
 pub(crate) mod native {
-    use modsecurity_connector_native_engine::NativeOps;
+    use crate::engine::Transaction;
     use modsecurity_core::{
         decision::{self, OwnedDecision},
-        error::{Error, ErrorCode},
-        request::Request,
-        runtime::connector_runtime::{Runtime, RuntimeTransaction},
-    };
-    use std::{
-        rc::Rc,
-        time::{Duration, Instant},
+        error::Error,
     };
 
-    type Transaction<'a> = RuntimeTransaction<'a, NativeOps>;
-    self_cell::self_cell!(
-        pub(crate) struct Session {
-            owner: Rc<Runtime<NativeOps>>,
-            #[not_covariant]
-            dependent: Transaction,
-        }
-    );
-
+    /// APR-owned host state contains no native handle and may be resumed or
+    /// cleaned up by a different Event worker. The proxy retains its TX owner.
     pub(crate) struct NativeRequest {
         pub request: usize,
-        pub session: Session,
+        pub session: Transaction,
         pub terminal: Option<OwnedDecision>,
         pub request_eos: bool,
         pub response_headers: bool,
@@ -126,31 +113,12 @@ pub(crate) mod native {
         pub spool_file: usize,
         pub spool_length: i64,
         pub replay_offset: i64,
-        budget: Duration,
     }
 
     impl NativeRequest {
-        pub fn begin(
-            request_pointer: usize,
-            runtime: Rc<Runtime<NativeOps>>,
-            request: &Request<'_>,
-            id: &str,
-            run_id: Option<&str>,
-            budget_ms: u32,
-        ) -> Result<Self, Error> {
-            let started = Instant::now();
-            let mut decision = OwnedDecision::new();
-            let session = Session::try_new(runtime, |runtime| match run_id {
-                Some(run_id) => runtime.transaction_begin_request_stream_with_trusted_run_id(
-                    request,
-                    Some(id),
-                    run_id,
-                    &mut decision,
-                ),
-                None => runtime.transaction_begin_request_stream(request, Some(id), &mut decision),
-            })?;
-            let mut result = Self {
-                request: request_pointer,
+        pub fn new(request: usize, session: Transaction, decision: OwnedDecision) -> Self {
+            Self {
+                request,
                 session,
                 terminal: decision::is_disruptive(Some(&decision.view())).then_some(decision),
                 request_eos: false,
@@ -165,53 +133,24 @@ pub(crate) mod native {
                 spool_file: 0,
                 spool_length: 0,
                 replay_offset: 0,
-                budget: Duration::from_millis(u64::from(budget_ms)),
-            };
-            result.check_budget(started)?;
-            Ok(result)
-        }
-
-        pub fn engine_call<T>(
-            &mut self,
-            call: impl FnOnce(&mut Transaction<'_>) -> Result<T, Error>,
-        ) -> Result<T, Error> {
-            let started = Instant::now();
-            let result = self.session.with_dependent_mut(|_, tx| call(tx));
-            if result.is_ok() {
-                self.check_budget(started)?;
             }
-            result
-        }
-
-        fn check_budget(&mut self, start: Instant) -> Result<(), Error> {
-            if !self.budget.is_zero() && start.elapsed() > self.budget {
-                self.failed = true;
-                let _ = self.session.with_dependent_mut(|_, tx| tx.timeout());
-                return Err(Error::with(
-                    ErrorCode::Timeout,
-                    "engine call exceeded post-return budget",
-                    "apache",
-                ));
-            }
-            Ok(())
         }
 
         pub fn finish(&mut self) -> Result<(), Error> {
             if self.finished {
                 return Ok(());
             }
-            self.finished = true;
-            self.session.with_dependent_mut(|_, tx| tx.finish())
+            let result = self.session.finish();
+            self.finished = result.is_ok();
+            result
         }
     }
 
     impl Drop for NativeRequest {
         fn drop(&mut self) {
             if !self.finished {
-                if !self.response_eos && self.terminal.is_none() && !self.failed {
-                    let _ = self.session.with_dependent_mut(|_, tx| tx.cancel(false));
-                }
-                let _ = self.finish();
+                let cancel = !self.response_eos && self.terminal.is_none() && !self.failed;
+                self.session.defer_cleanup(cancel, self.failed);
             }
         }
     }

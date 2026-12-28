@@ -8,6 +8,7 @@
 
 mod config;
 mod ctx;
+mod engine;
 #[cfg(test)]
 mod engine_tests;
 #[cfg(not(test))]

@@ -2,9 +2,11 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
-Die Crate exportiert den echten Datendeskriptor `security3_module`. Der aktuelle
-Kandidat unterstützt Server-/VHost- und Directory-/Location-Policies mit Prefork.
-Thread-MPMs Worker/Event und dynamische .htaccess-Policies werden ausdrücklich abgewiesen. Das ist begrenzte
+Die Crate exportiert den echten Datendeskriptor `security3_module`. Die aktuelle
+Aufnahme akzeptiert erfolgreiche bekannte Prefork-/Worker-/Event-Threading-
+Abfragen für Server-/VHost- und Directory-/Location-Policies. Dynamische .htaccess-
+Policies werden ausdrücklich abgewiesen. Der neue Besitzerthread-Kandidat benötigt
+noch seine eigene tatsächliche MPM-Hostqualifikation. Das ist begrenzte
 H1-Integration, keine vollständige Apache- oder Gesamtmigrationsabnahme. Die
 [C-Referenz](../../connectors/apache/README.de.md) bleibt erhalten.
 
@@ -47,10 +49,15 @@ Remote-Regeln werden abgewiesen. Vererbung erhält explizites Off; Elternregeln
 stehen zuerst. Statische und Ausdrucks-IDs schließen sich im selben Scope aus.
 Ausdrucks-/Runtime-ID-Parität benötigt weiterhin eine eigene Host-Matrix.
 
-Der Master parst Regeln in wiederverwendbare threadgebundene Fragmente und öffnet
-private Event-Ziele vor Fork/Rechtewechsel. Apache mergt Verzeichnis-Policies
-zur Request-Zeit; ein Request-Ruleset mergt Server- und eindeutige geerbte
-Fragmente geordnet, ohne Regel-/Event-Pfade erneut zu öffnen. Alle konfigurierten
+Der Master validiert Regelfragmente, öffnet private Event-Ziele und zerstört
+seinen nativen Validierungszustand auf demselben Thread. Das Child startet in
+`drop_privileges` vor dem Unixd-Rechtewechsel genau einen nativen Besitzerthread
+und wartet, bis dort alle statischen Regelquellen geladen sind. `child_init`
+bindet den Abbau an den tatsächlichen Child-Pool; Event übergibt dem früheren
+Privilege-Hook seinen Konfigurationspool. Apache-Konfiguration und Directory-
+Merges enthalten nur eigene Daten und synchronisierte gemeinsame Konfiguration.
+Request-Hooks adressieren vorbereitete Server-/Fragment-Identitäten, ohne Regel-/
+Event-Pfade erneut zu öffnen. Alle konfigurierten
 Event-Ziele eines anwendbaren Server-/Global-Scopes müssen bei aktiviertem
 Scope die privaten Dateiprüfungen beim Start bestehen. Explizites Off verhindert
 Request-Transaktionen; ein Child kann Inspektion erneut aktivieren. Ein fehlender
@@ -59,8 +66,27 @@ Ein aktivierter Server/VHost benötigt nach aktueller Core-Validierung weiterhin
 eine eigene Regelquelle; ausschließlich in Verzeichnissen definierte Regeln
 benötigen gesonderte Qualifikation.
 
-Rc/Weak und self_cell halten native Handles auf ihrem Prefork-Besitzerthread/-
-prozess. Ein APR-Request-Cleanup besitzt genau einen Rust-Kontext. P1 beginnt
+Rc und self_cell halten Engine, Regeln und ursprüngliche Transaktionen allein
+auf diesem Besitzerthread. Apache-Frontend und fortgesetzte Callbacks übertragen
+kopierte Daten und eine Transaktionsidentität. Native Ausführung ist innerhalb
+jedes Child-Prozesses serialisiert; mehrere Apache-Child-Prozesse ermöglichen
+native Parallelität. Die Mailbox hält höchstens 32 wartende Aufrufe und 1.024
+aktive Transaktionen. Kopierte Body-Stücke nutzen 16 KiB Arbeitspuffer ohne
+kumulatives Inspektionsbytelimit. Einreihen und Antwort teilen eine 60-Sekunden-
+Frist. Shutdown schließt die Neuaufnahme und entscheidet innerhalb 60 Sekunden.
+Ein nativer C-Aufruf lässt sich nicht als Rust-Thread unterbrechen: Fristfehler
+werden gemeldet; ein nicht abbaubares Child benötigt Prozessbeendigung.
+APR-Shutdownfehler verhindern eine Hostabnahme.
+
+Jede aufgenommene native Transaktion besitzt außerdem ein skalares Cleanup-Signal
+außerhalb der Payload-Queue. Fehlgeschlagene Finish-Aufnahme oder APR-Abbau können
+ihren nativen Slot nicht verlieren: der ursprüngliche Besitzer führt verzögertes
+Finish-, Abbruch- oder Fehler-Cleanup aus. APR-Drop erfasst das Signal ohne zweite
+blockierende RPC. Hostabschluss wird erst nach erfolgreichem nativen P5 bestätigt;
+ein gescheitertes Finish wird bei Wiederholung nicht als erfolgreich gemeldet.
+Owner-Drop wiederholt keine bereits abgelaufene Shutdown-Wartezeit.
+
+Ein APR-Request-Cleanup besitzt genau einen Rust-Kontext. P1 beginnt
 wie im erhaltenen Pfad in Fixups, nach Request-Aufbau und an derselben
 Keepalive-Grenze. Eine private, beim Schließen gelöschte APR-Datei gibt den
 inspizierten Request-Body an den Host-Handler weiter. Inspektion nutzt begrenzten
@@ -79,7 +105,20 @@ geprüft und unterbricht die Engine nicht hart.
 
 ## Beobachtete Prüfung und offene Arbeit
 
-Framework-Profil `apache-rust-native-prefork-h1` prüft tatsächliches Modulladen,
+Der Besitzerthread-Kandidat baut und besteht native Unit- sowie Clippy-Prüfungen
+mit verbotenen Warnungen unter den vorhandenen physischen Rust-Tools 1.100.1 und
+1.90.0. Die Unit-Prüfungen umfassen tatsächliches natives Allow/Deny, Fortsetzung
+auf einem anderen Thread, genau einmaliges Cleanup sowie begrenzte Entscheidungen
+bei voller Mailbox und Shutdown. Das sind Build-/Unit-Belege; der Kandidat
+benötigt eigene Hostläufe an eingefrorenen Quellen. Ausdrückliche Nutzerfreigabe
+aktiviert jetzt erfolgreiche bekannte Threading-Abfragewerte 0/1; fehlerhafte oder
+unbekannte Abfragen bleiben abgewiesen. Der Runner behält sechs echte Prüfungen
+ungültiger Konfigurationen und erfasst zwei MPM-Syntaxakzeptanzen ausschließlich
+als Konfigurationsbelege mit Laufzeit NOT_RUN. Hier werden weder eine gemessene
+Coverage noch eine neue MPM-Laufzeitqualifikation behauptet.
+
+Der erhaltene frühere Prefork-Checkpoint für Framework-Profil
+`apache-rust-native-prefork-h1` prüft tatsächliches Modulladen,
 zwei nobody/nogroup-Worker, P1/P2/P3, statisches/progressives Safe-P4, Strict-/Off-
 Chunked-Trunkierung, HEAD, deaktivierten VHost, byteerhaltenden Redirect,
 32.014-Byte-Spool/Replay, Keepalive, Parallelität und Graceful-Reload. Der
@@ -92,7 +131,7 @@ Remote-Laden, ID-Konflikte, ungültige Run-IDs, unsichere Scope-Logs und Thread-
 haben acht Konfigurationsablehnungen. Private Preflight-Prüfung im selben Kontext und
 sauberer Abbau sind Pflicht. Siehe [Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).
 
-Vollständige Directory-/Regex-/VHost-Kombinationen, .htaccess-Unterstützung, Worker-/Event-Besitz, normale interne
+Vollständige Directory-/Regex-/VHost-Kombinationen, .htaccess-Unterstützung, Worker-/Event-Hostqualifikation, normale interne
 Redirects und eigene ErrorDocuments, Subrequests, sämtliche Eingabe-/Filtermodi,
 Streaming-/Limitfehler, Abbruch, vollständige Audit-/Fehlerlog-Weiterleitung,
 ID-Ausdrücke, TLS/H2, breite Differential-/Sanitizer-/Fuzz-/Mutations-/Last- und

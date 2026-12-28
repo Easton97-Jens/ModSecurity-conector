@@ -2,6 +2,11 @@
 //! Apache main and location configuration structures.
 #![forbid(unsafe_code)]
 
+/// A failed or unknown host query cannot silently select a runtime model.
+pub(crate) fn mpm_query_allows_native_owner(query_status: i32, threaded: i32) -> bool {
+    query_status == 0 && matches!(threaded, 0 | 1)
+}
+
 /// Apache main configuration (one per process).
 #[derive(Debug, Default, Clone)]
 pub struct ApacheMainConf {
@@ -119,6 +124,18 @@ impl ServerPolicy {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn classic_mpm_admission_requires_a_successful_known_threading_query() {
+        assert!(mpm_query_allows_native_owner(0, 0), "Prefork is admitted");
+        assert!(
+            mpm_query_allows_native_owner(0, 1),
+            "Worker/Event use the prepared child owner"
+        );
+        for (status, threaded) in [(1, 0), (1, 1), (-1, 0), (0, -1), (0, 2)] {
+            assert!(!mpm_query_allows_native_owner(status, threaded));
+        }
+    }
 
     #[test]
     fn virtual_host_off_and_expression_override_parent_static_id() {

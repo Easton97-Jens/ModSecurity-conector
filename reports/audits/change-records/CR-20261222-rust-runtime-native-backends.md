@@ -1982,3 +1982,31 @@ limits are not total guest/host heap limits; response buffering precedes the
 callback and proves no streaming/first-byte semantics. Go middleware retirement,
 full action parity and complete profile acceptance remain open. Full migration
 acceptance remains 0/10.
+
+### Apache child engine owner and threaded MPM candidate, 2026-12-28
+
+One Rust owner thread per Apache child keeps the native engine, prepared rules
+and original transactions local. Frontend callbacks transfer bounded owned
+metadata, 16 KiB pieces and logical identities. The master validates static
+configuration; the child's drop-privileges hook waits for owner READY before
+unixd changes credentials. Shutdown is registered on the actual child pool,
+including Event MPM. Directory/Location configuration retains static inheritance;
+.htaccess remains unsupported. Native handles gain no Send/Sync implementation.
+
+The bounded 32-slot queue uses one submission/reply deadline. A monotonic
+cleanup intent outside that payload queue lets the original owner reap a TX
+when finish/drop cannot enqueue. Real native saturation tests first reproduced
+the leaked active slot, then verified exactly one cleanup and a free slot before
+shutdown. APR drop signals without a second blocking RPC. An unresolved native
+C hang requires Apache child termination; no unsafe C-thread interruption or
+complete hard-hang qualification is claimed.
+
+Both physical compilers 1.100.1 and 1.90.0 pass nine native/unit tests, actual
+DSO builds and warning-denied all-target Clippy. Twenty-nine Framework guards
+pass. Coverage is not measured. The user explicitly approved admitting validated
+threaded values 0/1 for isolated Worker/Event tests. Six real invalid-configuration
+controls remain unchanged; two former MPM refusals now check syntax only and
+explicitly report runtime NOT_RUN. Five new Rust sources, including the original
+RED test module, require 316 Parent paths, 123 Framework bindings and 439 indices
+per preserved selector. All 24 planned actual host cohorts are still pending
+at this source checkpoint. No shared Core, SDK, dependency, pin or C change.

@@ -2142,3 +2142,33 @@ Response-Pufferung liegt vor dem Callback und belegt keine Streaming-/First-
 Byte-Semantik. Go-Middleware-Ablösung, vollständige Aktionsparität und
 vollständige Profilabnahme bleiben offen. Die Gesamtabnahme der Migration
 bleibt bei 0/10.
+
+### Apache-Engine-Owner je Kind und Kandidat für Thread-MPMs, 2026-12-28
+
+Ein Rust-Ownerthread je Apache-Kind hält native Engine, vorbereitete Regeln
+und ursprüngliche Transaktionen lokal. Frontend-Callbacks übertragen begrenzte
+eigene Metadaten, 16-KiB-Teile und logische Identitäten. Der Master validiert
+statische Konfiguration; der Drop-Privileges-Hook des Kindes wartet vor dem
+Unixd-Berechtigungswechsel auf READY des Owners. Shutdown hängt am tatsächlichen
+Kindpool, auch bei Event-MPM. Statische Directory/Location-Vererbung bleibt
+erhalten; .htaccess bleibt ununterstützt. Native Handles erhalten kein Send/Sync.
+
+Die begrenzte 32-Slot-Queue verwendet eine gemeinsame Zustell-/Antwortfrist.
+Ein monotones Cleanup-Intent außerhalb der Datenqueue erlaubt dem ursprünglichen
+Owner den Abschluss, wenn Finish/Drop nicht eingereiht werden kann. Echte native
+Sättigungstests reproduzierten zuerst den verlorenen aktiven Slot und belegen
+danach genau ein Cleanup und einen freien Slot vor Shutdown. APR-Drop signalisiert
+ohne zweiten blockierenden RPC. Ein ungelöster nativer C-Hänger erfordert die
+Beendigung des Apache-Kindprozesses; unsicherer C-Threadabbruch und vollständige
+Hard-Hang-Abnahme werden nicht behauptet.
+
+Beide physischen Compiler 1.100.1 und 1.90.0 bestehen neun native/Unit-Tests,
+echte DSO-Builds und All-Target-Clippy mit verweigerten Warnungen. 29 Framework-
+Guards bestehen. Coverage wurde nicht gemessen. Der Nutzer gab validierte
+Threadwerte 0/1 für isolierte Worker/Event-Tests ausdrücklich frei. Sechs echte
+Fehlkonfigurationskontrollen bleiben unverändert; zwei frühere MPM-Ablehnungen
+prüfen jetzt nur Syntax und nennen Runtime ausdrücklich NOT_RUN. Fünf neue
+Rustquellen einschließlich ursprünglichem RED-Testmodul benötigen 316 Parentpfade,
+123 Framework-Bindings und 439 Indizes je erhaltenem Selektor. Alle 24 geplanten
+echten Hostkohorten stehen bei diesem Quellenstand noch aus. Shared Core, SDK,
+Abhängigkeiten, Pins und C bleiben unberührt.

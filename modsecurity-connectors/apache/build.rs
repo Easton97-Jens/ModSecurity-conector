@@ -46,6 +46,7 @@ fn main() {
 #include <http_request.h>
 #include <http_log.h>
 #include <http_connection.h>
+#include <mpm_common.h>
 #include <ap_mpm.h>
 #include <ap_release.h>
 #include <ap_expr.h>
