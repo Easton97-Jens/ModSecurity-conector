@@ -224,8 +224,8 @@ BEGIN in der Verbindungsphase.
 Diese synchronen Clients stellen die Protokollschicht für die Rust-Migration
 bereit. Transport und HTTP-Writer bleiben beim Aufrufer; die Clients wählen
 keine Wasm-API und belegen keinen physischen Client-Verbindungsabbruch. Der
-gepufferte Guest unten besitzt getrennte historische Hostbelege für den
-Allow-Pfad. Er führt jetzt gepufferte Precommit-Interventionen aus;
+gepufferte Guest unten besitzt separat gebundene Hostbelege für Allow und
+gepufferte Aktionen. Er führt Precommit-Interventionen aus;
 Go-Middleware-Ersatz, Streaming-/Late-Action-Gleichwertigkeit und vollständige
 Profilabnahme bleiben offen.
 
@@ -291,6 +291,8 @@ Komponentenergebnisse; echte SDK-Callbacks und HTTP-Clientergebnisse benötigen
 die separat gebundene Host-Lane. Die bestehende Stable/MSRV-CI-Matrix prüft auch dieses
 eigenständige Paket nach den nativen Prüfungen.
 
+### Historischer Hoststand nur für Allow
+
 Getrennte tatsächliche Traefik-3.8.3-Läufe mit Guest-SDK 1.2.0 und nativem SDK
 3.0.19 bestehen je drei HTTP-Ausführungen pro Compiler: insgesamt sechs
 ursprüngliche native Transaktionen, 30 Originalevents und sechs normale
@@ -318,3 +320,51 @@ Abhängigkeit des SDK bleibt außerhalb der Produktionsqualifikation mit einem
 gemeinsamen Prefix. Die obigen Grenzen eigener Kopien sind keine gesamten
 Heapgrenzen. Go-Middleware-Ersatz und vollständige Profilabnahme bleiben offen;
 die Gesamtabnahme der Migration bleibt bei 0/10.
+
+### Qualifizierte gepufferte Aktions-Hostläufe, 2026-12-28
+
+Echte Läufe mit Traefik 3.8.3 / http-wasm-guest 1.2.0 / nativem SDK 3.0.19
+bestehen an Parent `90690b9b2b40c1e8f1623506081e7c8ecf4af65a` / Framework
+`d8fcacc189195f6019a91b274e0b33f9c64038b1`. Jeder physische Compiler, Rust
+1.100.1 und 1.90.0, schließt 11 HTTP-Ausführungen, 11 ursprüngliche native
+Transaktionen, 51 originale Common-Events und 11 normale Cleanups ab: gesamt
+22/22/102/22. Dies sind elf zweimal ausgeführte Szenarien mit acht Aktionen je
+Compiler. Sechs eindeutige Original-YAML-Definitionen ergeben vierzehn
+Ausführungen; acht Ausführungen verwenden separate Zustands-/Redirect-Marker.
+Originalregeln, IDs, Anfragen, Auditvorgaben und Erwartungen bleiben gleich.
+
+Die tatsächlichen Clients erhalten Deny-Status 403 in P1-P4, ursprüngliches
+P1-Redirect mit Status 302 und `https://no-crs.invalid/redirect` sowie
+synthetisches P2/P3/P4-Redirect mit Status 307 und exakten Locations
+`https://example.test/mse1/p2?q=%2f#fragment`,
+`https://example.test/mse1/p3?q=%2f#fragment` und
+`https://example.test/mse1/p4?q=%2f#fragment`. Jede Aktion liefert exakt
+17 Bytes, `request rejected\n`; Allow erhält den erwarteten 24-Byte-Body.
+P1/P2-Aktionen lösen null Origin-Anfragen aus; P3/P4 lösen eine aus und
+bewahren die ursprünglichen Anfrageassertionen.
+
+Natives `engine_decision` und die getrennten Hostberichte
+`phase1_intervention` bis `phase4_intervention` bestehen unabhängig voneinander.
+OUTCOME meldet die abgeschlossene SDK-Änderung der Antwort; tatsächlicher
+Clientstatus, Location, Bodybytes und Origin-Aufrufe werden separat beobachtet.
+Ein COMMIT der ursprünglichen Antwort wird nicht gesendet. In den P2-Aktionsbelegen
+ist `body_bytes_inspected` trotz positivem `body_bytes_seen` null; Regelmatches
+und tatsächliche Antworten bestehen, aber die Zähler belegen keine exakte
+Anzahl inspizierter Bytes.
+
+Vier Cargo-Artefaktbelege enthalten `fresh=false`: je ein neu kompilierter
+nativer Dienst und WASM-Gast pro Compiler aus unabhängigen neuen Targets.
+Alle 44 Engine-/Hostprozessgruppen enden ungezwungen mit Exitcode null;
+Fixturethreads und eigene Sockets sind entfernt. Die unabhängige rein lesende
+Ergebnisprüfung besteht. Der
+[bestehende Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md)
+erhält Produzentenidentitäten und die getrennten früheren Schema-/Parser-FAILs.
+
+Verbindungs-/BEGIN-Kardinalität und Owner über beide Callbacks bleiben
+Quell-plus-Lauf-Folgerungen ohne direkte FD-/Syscall-, Peer-PID- oder
+VM-Identitätsbeobachtung. Die Runtime-Bindung hält die gewählte
+Framework-Entwicklungskombination fest; spätere Readerheads erhalten keine neue
+Hostqualifikation. BufferRequest und BufferResponse bleiben Pflicht. Grenzen
+eigener Kopien sind keine gesamten Heapgrenzen; Streaming, First-Byte-Verhalten,
+späte Aktionen, vollständiger Go-Ersatz und vollständige Profilabnahme bleiben
+offen. Die Gesamtabnahme der Migration bleibt 0/10.

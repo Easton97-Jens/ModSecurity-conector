@@ -210,7 +210,7 @@ and only after the matching connection-phase BEGIN.
 These synchronous clients provide the protocol layer for the Rust migration.
 The transport and HTTP writer remain caller-owned; the clients do not select a
 Wasm API or prove a physical client connection abort. The buffered guest below
-has separate historical Allow-path host evidence. It now applies buffered
+has separately bound Allow and buffered-action host evidence below. It applies
 precommit interventions; Go middleware replacement, streaming/late-action
 parity and complete profile acceptance remain open.
 
@@ -271,6 +271,8 @@ NoBody P2 EOS and LogOnly continuation. These remain component results; actual
 SDK callbacks and HTTP client results require the separately bound host lane. The existing
 Stable/MSRV CI matrix also checks this standalone package after native checks.
 
+### Historical Allow-only host checkpoint
+
 Separate actual Traefik 3.8.3 runs with guest SDK 1.2.0 and native SDK 3.0.19
 pass three HTTP executions per compiler: six original native transactions,
 30 original events and six normal cleanups in total. The unchanged original
@@ -294,3 +296,48 @@ standard pair or a verified PR. The SDK's system-PCRE dependency remains outside
 same-prefix production qualification. The retained-copy limits above are not
 total heap limits. Go middleware replacement and full profile acceptance
 remain open; full migration acceptance is still 0/10.
+
+### Qualified buffered action host runs, 2026-12-28
+
+Actual Traefik 3.8.3 / http-wasm-guest 1.2.0 / native SDK 3.0.19 runs pass at
+Parent `90690b9b2b40c1e8f1623506081e7c8ecf4af65a` / Framework
+`d8fcacc189195f6019a91b274e0b33f9c64038b1`. Each physical compiler, Rust
+1.100.1 and 1.90.0, completes 11 HTTP executions, 11 original native
+transactions, 51 original Common events and 11 normal cleanups: totals
+22/22/102/22. These are eleven scenarios executed twice, with eight actions per
+compiler. Six unique original YAML definitions account for fourteen executions;
+eight executions use separate state/Redirect markers. Original rules, IDs,
+requests, audit requirements and expectations remain unchanged.
+
+The actual clients receive Deny status 403 in P1-P4, original P1 Redirect
+status 302 with `https://no-crs.invalid/redirect`, and synthetic P2/P3/P4
+Redirect status 307 with exact Locations
+`https://example.test/mse1/p2?q=%2f#fragment`,
+`https://example.test/mse1/p3?q=%2f#fragment` and
+`https://example.test/mse1/p4?q=%2f#fragment`. Every action returns exactly
+17 bytes, `request rejected\n`; Allow preserves the expected 24-byte body.
+P1/P2 actions dispatch zero origin requests; P3/P4 dispatch one and preserve
+the original request assertions.
+
+The native `engine_decision` and separate `phase1_intervention` through
+`phase4_intervention` host reports pass independently. OUTCOME reports the
+completed SDK response mutation; actual client status, Location, body bytes
+and origin dispatch are separate observations. No original-response COMMIT
+is sent. In the P2 action receipts `body_bytes_inspected` is zero despite
+nonzero `body_bytes_seen`; rule matches and actual responses pass, but these
+counters do not establish an exact inspected-byte count.
+
+Four Cargo artifact records have `fresh=false`: one newly compiled native
+service and one WASM guest per compiler, built in independent new targets.
+All 44 engine/host process groups exit unforced with code zero; fixture threads
+and owned sockets are gone. Independent read-only result review passes. The
+[existing Change Record](../../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.md)
+retains producer identities and the separate earlier schema/parser FAILs.
+
+Connection/BEGIN cardinality and cross-callback ownership remain source-plus-run
+inferences, without direct FD/syscall, peer-PID or VM-identity observation.
+The runtime binding records the selected development Framework combination;
+later Reader heads do not acquire a new host qualification. BufferRequest and
+BufferResponse remain required. Retained-copy bounds are not total heap bounds;
+streaming, first-byte behavior, late actions, complete Go replacement and full
+profile acceptance remain open. Full migration acceptance remains 0/10.

@@ -2163,3 +2163,86 @@ neben den drei bestehenden Allow-Kontrollen. Die echte Hostprüfung folgt auf
 diesen Quellenstand und wird hier noch nicht behauptet. Beide SDK-Puffer bleiben
 erforderlich; Streaming, First-Byte-Verhalten, Go-Ablösung und vollständige
 Profilabnahme bleiben offen. Shared Core, Abhängigkeiten und C bleiben unberührt.
+
+### Echte Hostqualifikation gepufferter WASI/MSE1-Aktionen, 2026-12-28
+
+Die vollständige `--actions`-Lane besteht getrennt mit physischem Rust 1.100.1
+und 1.90.0, echtem Traefik 3.8.3, http-wasm-guest 1.2.0 und unverändertem
+nativem SDK 3.0.19. Beide Läufe binden Parent
+`90690b9b2b40c1e8f1623506081e7c8ecf4af65a` und Framework
+`d8fcacc189195f6019a91b274e0b33f9c64038b1`. Spätere Readercommits übernehmen
+diese Runtime-Identität nicht und sind kein weiterer Hostlauf. Die Quellbindungen
+halten `connector_worktree_dirty=true` für die erwartete Entwicklungskombination
+mit ausgewähltem Framework und einen sauberen Framework-Worktree fest; sie
+qualifizieren kein sauberes Standardpaar und keinen verifizierten PR.
+
+Jeder Compiler besteht elf HTTP-Ausführungen, elf ursprüngliche native
+Transaktionen, 51 originale Common-Events und elf normale Cleanups. Aggregiert:
+22 HTTP, 22 native Transaktionen, 102 Events und 22 normale Cleanups. Elf
+Szenarien laufen zweimal: Sechs eindeutige Original-YAML-Definitionen ergeben
+vierzehn Ausführungen, separate TX-/Redirect-Marker acht. Acht Aktionen je
+Compiler decken Deny und Redirect in P1-P4 ab. Ursprüngliche IDs, Regeln, URIs,
+Header, Auditvorgaben, Erwartungen und Fallfristen bleiben exakt.
+
+Tatsächliche Clients beobachten alle vier Deny-Phasen als 403. Ursprüngliches
+P1-Redirect liefert 302 nach `https://no-crs.invalid/redirect`; separate
+P2/P3/P4-Redirects liefern 307 mit den exakten Locations
+`https://example.test/mse1/p2?q=%2f#fragment`,
+`https://example.test/mse1/p3?q=%2f#fragment` und
+`https://example.test/mse1/p4?q=%2f#fragment`. Jede Aktion hat den exakten
+17-Byte-Body `request rejected\n`; alle Allow-Antworten behalten die erwarteten
+24 Bytes. P1/P2-Aktionen lösen null Origin-Aufrufe aus, P3/P4 einen;
+ursprüngliche Anfrage- und Auditassertionen bestehen.
+
+Ursprüngliches natives `engine_decision` bleibt vom zusätzlichen phasenrichtigen
+Bericht `phase1_intervention` bis `phase4_intervention` getrennt, bei Deny und
+Redirect gleichermaßen. Der Gast sendet OUTCOME erst nach der tatsächlichen
+abgeschlossenen SDK-Änderung der Antwort und prüft dann FINISH/DESTROY am
+ursprünglichen Owner. Dieser API-Abschluss und die separat beobachteten
+Clientbytes, Status und Location sind unterschiedliche Belege. Ein COMMIT der
+ursprünglichen Antwort wird nicht eingeführt. In P2-Aktionsereignissen steht
+`body_bytes_inspected=0` neben positivem `body_bytes_seen`; ursprüngliche
+inhaltsprüfende Regel-IDs und tatsächliche Aktionen bestehen, ohne den Zähler
+als exakte Messung inspizierter Bytes auszulegen.
+
+| Tatsächlicher Compiler | SHA256 des nativen Engine-Dienstes | SHA256 des Guest-WASM |
+| --- | --- | --- |
+| 1.100.1 | `0d14e3bb6a6179d8be1e64718fa85a5fe1b5e959ba8c0ea7d9d09901bc185676` | `eb3c352192a584450d7d4f6021b75a56a0aeac156e268e4358646aa4ab7f3a3e` |
+| 1.90.0 | `aff4201b44a6a4d50f82c111447d135f1aebfc1abe9caf0c6181385eb25f961a` | `0db812974cfc0f3f970e63e25dbdf33bd842332e9002f71e44b84bec5bdf092e` |
+
+Alle vier tatsächlichen Cargo-Compiler-Artefaktbelege enthalten `fresh=false`:
+neue Native- und WASM-Kompilierungen in unabhängigen frischen Targets mit dem
+vorhandenen gesperrten Paketcache. Dies sind die Produzenten der Hostläufe,
+getrennt von Komponentenartefakten und früheren fehlgeschlagenen Läufen. Alle
+44 Engine-/Hostprozessgruppen enden ohne erzwungenen Abbruch mit Exitcode null;
+Fixturethreads und eigene Sockets sind entfernt. Die gewählte Bibliothek bleibt
+unverändertes SDK 3.0.19 mit SHA256
+`57ac2eae5b21603213cd853d141287410847b4e114e6fda3004bbba8671da298`.
+Die Quelldigests bleiben für Parent-Rust
+`8f7a86ff89853afa153a3ec6b0cbda1dcd2d2f5f7de03f77608a2d76ffbf8a13`
+und Framework-Native-Python
+`bb7fd461ec89928f52dd58bd74ea53febcee509127702e523c97cf1c09ce60c9`.
+
+Der SHA256 des privaten finalen Belegmanifests lautet
+`ae12bee8175153147f288aab0e026bcce93d9aa54aa86b284894cd91ca59b5c9`;
+die unabhängige rein lesende Ergebnisverifikation besteht mit Beleg-SHA256
+`383295ffacc660ec679516c5257c2895c1aceacef66b18831df01c289c64dca0`
+und Cutoff 2026-12-28T19:25:57.741632Z. Sie prüft ursprüngliche Clientbytes,
+alle 102 Common-Integritätshashes, Produzentenbindungen, normale Bereinigung
+und Abwesenheit erfasster Prozesse/Sockets erneut. Beide früheren aggregierten
+FAIL-Bundles bleiben gleich: Das erste zeigte nach einer echten 403 einen
+Frameworkfehler bei der Klassifikation des Hostbericht-Events; das zweite nach
+acht bestandenen Fällen die SDK-Parserablehnung der synthetischen
+Redirect-Materialisierung. Ihre getrennten Korrekturen und ursprünglichen
+Fehlergebnisse bleiben im Framework-Change-Record erhalten; die neuen
+Ausführungen qualifizieren den korrigierten Kandidaten.
+
+Verbindungs-/BEGIN-Kardinalität und ursprünglicher Owner über beide Callbacks
+bleiben Quell-plus-Lauf-Folgerungen, keine direkten FD-/Syscall-, Peer-PID- oder
+VM-Identitätsmessungen. BufferRequest und BufferResponse bleiben Pflicht;
+64 KiB je eigenem Body und 48 KiB/128 kopierte Header sind keine gesamten
+Heapgrenzen. System-PCRE-Abhängigkeitshülle, Streaming-/First-Byte-Semantik,
+späte Aktionen, vollständiger Go-Ersatz und vollständige Profilabnahme bleiben
+offen. Die Gesamtabnahme der Migration bleibt 0/10. Dieser Reader-Nachtrag
+ändert nur Dokumentation und startet keinen neuen Host-, Build- oder
+kanonischen Lauf.
