@@ -2011,3 +2011,57 @@ physische Hostaktionen, Go-Ablösung und vollständige Profilabnahme bleiben
 offen. Dienst, Wire, Manifeste/Lockdatei, C-/Go-Referenzen, geschützte
 Abhängigkeitspins und MRTS ändern sich nicht. Die Gesamtabnahme der Migration
 bleibt bei 0/10.
+
+### Gepufferte WASI-MSE1-Handoff-Komponente, 2026-12-28
+
+Der neue eigenständige Traefik-Gast verwendet die bestehende MSE1-Bibliothek
+mit abgeschalteten nativen Features und exakt ausgewähltem http-wasm-guest
+1.2.0. Seine zwölf Dateien enthalten erforderliche Listener-/Socketkonfiguration,
+echte SDK-Requestmetadaten, begrenzte eigene Header-/Bodykopien, eine im
+Requestkontext gehaltene Sitzung und den erlaubten Response-FINISH-/DESTROY-
+Pfad. Für nicht unterstützte Interventionen oder Fehler werden weder COMMIT,
+HostOutcome noch normaler Abschluss erfunden. Dieser erste gepufferte Adapter
+liefert dafür Betriebsfehler 502; er ersetzt keine erhaltene Go-Middleware und
+belegt keine vollständige Aktionsparität.
+
+Das bestehende Verzeichnis-Marker-Cargo-Manifest blockiert geerbte Metadaten
+beim Import der Traefik-Crate durch einen separaten Workspace. Ausschließlich
+explizites `package.workspace = "../.."` behebt diese Suche. Die vollständige
+Root-Ausgabe von `cargo metadata --no-deps` ist vorher/nachher für alle zehn
+Mitglieder identisch, und die Root-Lockdatei bleibt byte-identisch. Der Guest-
+Lock wählt sechzehn vorhandene Registry-Identitäten; es erfolgen weder
+Paketdownloads noch Toolchain-Installation oder Änderungen gemeinsamer Caches.
+Bestehender nativer Dienst/Wire, C-/Go-Referenzen und ABI bleiben unverändert.
+
+Der erste Budget-RED führt drei Tests mit zwei Erfolgen und einem Fehler aus,
+nachdem eine simulierte zweisekündige Origin-Pause die alte 500-ms-Verbindungsfrist
+überschreitet. Das neue Austauschbudget besteht alle drei Kontrollen auf
+beiden tatsächlichen Compilern. Der Handoff-RED führt elf Tests mit sechs
+Erfolgen/fünf Fehlern aus; final bestehen elf Tests je Compiler. Ursprüngliche
+Quellen und Log bleiben erhalten, aber sein temporärer ursprünglicher Test-ELF
+wurde vor getrennter Aufbewahrung neu gebaut; dessen ursprüngliche
+Artefaktidentität wird ausdrücklich nicht behauptet. Der Budget-RED erhält
+ursprüngliche Quelle, Log und ELF. Ein Launcherfehler vor Compilerstart und ein
+strikter Clippy-Type-Complexity-Fehler bleiben getrennt; Letzterer wird mit
+äquivalentem benanntem Headertyp ohne Warnungslockerung behoben.
+
+Tatsächliche private Rust-Versionen 1.100.1 und 1.90.0 mit bereits installierten
+WASI-Zielen bestehen frische Guest-Builds, jeweils elf Adaptertests, strenges
+natives/WASI-Clippy und natives/WASI-Rustdoc mit Warnungen als Fehler.
+Vorhandenes globales rustfmt 1.11.0 und privates MSRV-rustfmt 1.8.0 werden für
+Formatprüfung explizit gewählt; der private Stable-Compiler enthält kein
+rustfmt. Beide finalen WASM-Dateien und Test-ELFs bleiben mit tatsächlichen
+Compiler-/Cargo-/Rustdoc-/Clippy-Identitäten erhalten. Der eingefrorene v2-Digest
+lautet `d53ada1730f7c6a6a9ba4f50034f5a3fdd10bec275a1ad597bf16ae0f55e4122`.
+Unabhängige rein lesende Prüfung findet keinen konkreten Funktionsfehler.
+
+Die bestehende Rust-CI-Matrix ergänzt Standalone-Hosttests sowie WASI-Build/
+Clippy/Dokumentation nach allen unveränderten nativen Prüfungen. Ihr Stable-
+Auswahlschritt exportiert die gewählte Toolchain vor der Versionsausgabe.
+Actionlint mit ShellCheck und Diffprüfung bestehen lokal; Hosted-Checks
+benötigen den nächsten Push. Die Komponentenbelege beweisen weder tatsächliche
+Traefik-VM-/FD-/Native-TX-Fortsetzung noch physischen Host-Write. Guest-Limits
+betreffen eigene Kopien, nicht temporäre SDK-Allokationen oder Hostpufferung.
+Getrennte qualifizierte Host-Lane und tatsächliche Originalfall-Ausführung
+bleiben offen. Neue Scanner, Master-/Merge-, geschützte Abhängigkeitspin- oder
+MRTS-Änderungen erfolgen nicht. Die Gesamtabnahme bleibt bei 0/10.

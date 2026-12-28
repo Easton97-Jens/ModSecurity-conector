@@ -226,3 +226,52 @@ bereit. Transport und HTTP-Writer bleiben beim Aufrufer; die Clients wählen
 keine Wasm-API und belegen keinen physischen Client-Verbindungsabbruch. Echte
 Rust-/Wasm-Anbindung an die Engine in Traefik, Ersatz der Go-Middleware und
 vollständige Profilabnahme bleiben offen.
+
+## Gepufferter WASI-Handoff-Gast
+
+Das eigenständige Paket [`wasm-mse1-handoff`](wasm-mse1-handoff/Cargo.toml)
+verbindet die Rust-Clients mit Callbacks von http-wasm-guest 1.2.0. Es verwendet
+diese Crate mit `default-features = false`; native Runtime und SDK-Verarbeitung
+bleiben im getrennten MSE1-Dienst. Das explizite `package.workspace` dieser Crate
+benennt den bestehenden Root-Workspace beim Import durch den separaten
+Guest-Workspace.
+
+Mit installierter Standardbibliothek für `wasm32-wasip1` und externem
+Targetverzeichnis bauen:
+
+```sh
+cargo build --manifest-path modsecurity-connectors/traefik/wasm-mse1-handoff/Cargo.toml \
+  --target wasm32-wasip1 --bin modsecurity-traefik-wasm-mse1 --locked
+```
+
+Das Modul liegt als
+`wasm32-wasip1/debug/modsecurity-traefik-wasm-mse1.wasm` unter dem gewählten
+Targetverzeichnis. Die geschlossene Konfiguration verlangt nativen Socket und
+tatsächlichen vertrauenswürdigen Listener-Endpunkt:
+
+```json
+{"unixPath":"/run/modsecurity/traefik-engine.sock","listenerAddress":"127.0.0.1","listenerPort":8080}
+```
+
+Das SDK liefert Methode, URI, Protokoll und Clientadresse. Die Listener-Identität
+stammt aus dieser Konfiguration. Request- und Response-Pufferung sind Pflicht.
+Der Requestcallback speichert die ursprüngliche Sitzung in seinem Kontext;
+der Responsecallback verbraucht sie über Response-EOS und FINISH/DESTROY.
+Jeder Austausch erneuert nach Origin-Wartezeit ein endliches I/O-Budget von
+500 ms, während die ursprüngliche native Lebensdauer erhalten bleibt.
+
+Dieser erste Adapter behandelt den erlaubten gepufferten Pfad. Nicht
+unterstützte Interventionen und Betriebsfehler liefern eine feste 502-Antwort
+und geben den ursprünglichen Besitzer frei. Er sendet weder COMMIT noch
+HostOutcome aus unbestätigten Host-Schreibvorgängen. Der Guest behält höchstens
+64 KiB je Body und 48 KiB/128 kopierte Header; temporäre SDK-Allokationen und
+die gepufferte Origin-Antwort des Hosts benötigen zusätzlichen Speicher.
+Das sind keine Gesamtgrenzen für Guest- oder Host-Heap.
+
+Tatsächliche Rust-Versionen 1.100.1 und 1.90.0 bestehen jeweils elf Adaptertests,
+frische WASI-Builds sowie strenge native/WASI-Clippy- und Rustdoc-Prüfungen.
+Vorhandene physische Formatter prüfen die Formatierung. Dies sind
+Komponentenergebnisse. Die tatsächliche Traefik-Callback-/FD-/Native-TX-
+Fortsetzung verlangt noch den getrennten Hostlauf; Go-Middleware-Ersatz und
+vollständige Profilabnahme bleiben offen. Die bestehende Stable/MSRV-CI-Matrix
+prüft auch dieses eigenständige Paket nach den nativen Prüfungen.

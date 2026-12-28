@@ -1864,3 +1864,53 @@ outside same-prefix production qualification. Actual Rust/Wasm-to-engine
 Traefik integration, physical host actions, Go retirement and full profile
 acceptance remain open. No server, wire, manifest/lock, C/Go reference, protected
 dependency pin or MRTS change is included. Full migration acceptance remains 0/10.
+
+### Buffered WASI MSE1 handoff component, 2026-12-28
+
+The new standalone Traefik guest uses the existing MSE1 library with native
+features disabled and exact selected http-wasm-guest 1.2.0. Its twelve files
+provide required listener/socket configuration, real SDK request metadata,
+bounded retained header/body copies, one owned request-context session and
+the allowed response FINISH/DESTROY path. No COMMIT, HostOutcome or normal
+completion is fabricated for unsupported interventions or failures. This first
+buffered adapter returns operational 502 for those unsupported/error paths;
+it does not replace the retained Go middleware or qualify full action parity.
+
+The existing directory-marker Cargo manifest blocks inherited metadata when
+the Traefik crate is imported from a separate workspace. Adding only explicit
+`package.workspace = "../.."` fixes that lookup. Complete root `cargo metadata
+--no-deps` output before/after is identical for all ten members, and the root
+lock remains byte-identical. The guest lock selects sixteen existing registry
+identities; no package download, toolchain installation or shared-cache change
+is performed. Existing native service/wire, C/Go references and ABI are unchanged.
+
+The first budget RED executes three tests with two passes and one failure
+when a simulated two-second origin gap exceeds the old 500 ms connect-time deadline.
+The new exchange budget passes all three controls on both actual compilers.
+The handoff RED executes eleven tests with six passes/five failures, followed
+by eleven final passes per compiler. That original source/log is retained,
+but its transient original test ELF was rebuilt before separate retention;
+its original artifact identity is explicitly not claimed. The budget RED keeps
+its original source, log and ELF. A failed launcher before compiler execution
+and strict type-complexity Clippy failure remain separate; the latter is fixed
+with an equivalent named header type, without relaxing warnings.
+
+Actual private Rust 1.100.1 and 1.90.0, with already installed WASI targets, pass
+fresh guest builds, eleven adapter tests each, strict native/WASI Clippy and
+warnings-denied native/WASI Rustdoc. Existing global rustfmt 1.11.0 and private
+MSRV rustfmt 1.8.0 are explicitly selected for formatting; the private Stable
+toolchain does not contain rustfmt. Both final WASM files and test ELFs are
+retained with compiler/Cargo/Rustdoc/Clippy identities. The frozen v2 digest is
+`d53ada1730f7c6a6a9ba4f50034f5a3fdd10bec275a1ad597bf16ae0f55e4122`.
+Independent read-only review finds no concrete functional defect.
+
+The existing Rust CI matrix adds the standalone host tests and WASI
+build/Clippy/docs after all unchanged native checks. Its Stable-selection
+step exports the chosen toolchain before printing versions. Actionlint with
+ShellCheck and diff checks pass locally; hosted checks require the next push.
+These component results prove neither same-VM/FD/native-TX retention in actual
+Traefik nor a physical host write. Guest limits cover retained copies only,
+not temporary SDK allocations or host buffering. A separate qualified host
+lane and actual original-case execution remain pending. No new scanner,
+master/merge, protected dependency pin or MRTS change is performed. Full
+migration acceptance remains 0/10.

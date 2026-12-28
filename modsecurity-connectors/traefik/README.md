@@ -212,3 +212,48 @@ The transport and HTTP writer remain caller-owned; the clients do not select a
 Wasm API or prove a physical client connection abort. Actual Rust/Wasm-to-engine
 integration in Traefik, Go middleware replacement and complete profile
 acceptance remain open.
+
+## Buffered WASI handoff guest
+
+The standalone [`wasm-mse1-handoff`](wasm-mse1-handoff/Cargo.toml) package
+connects the Rust clients to http-wasm-guest 1.2.0 callbacks. It uses this crate
+with `default-features = false`; native Runtime and SDK work stay in the
+separate MSE1 service. The explicit `package.workspace` in this crate identifies
+the existing root workspace when imported by that separate guest workspace.
+
+Build with an installed `wasm32-wasip1` standard library and an external target
+directory:
+
+```sh
+cargo build --manifest-path modsecurity-connectors/traefik/wasm-mse1-handoff/Cargo.toml \
+  --target wasm32-wasip1 --bin modsecurity-traefik-wasm-mse1 --locked
+```
+
+The module is `wasm32-wasip1/debug/modsecurity-traefik-wasm-mse1.wasm` beneath
+the selected target directory. Its closed configuration requires the native
+socket and actual trusted listener endpoint:
+
+```json
+{"unixPath":"/run/modsecurity/traefik-engine.sock","listenerAddress":"127.0.0.1","listenerPort":8080}
+```
+
+The SDK supplies method, URI, protocol and client address. Listener identity
+comes from this configuration. Request and response buffering are required.
+The request callback stores the original session in its context; the response
+callback consumes it through response EOS and FINISH/DESTROY. Each exchange
+renews a finite 500 ms I/O budget after origin idle time, preserving the
+original native lifetime.
+
+This first adapter handles the allowed buffered path. Unsupported interventions
+and operational errors return a fixed 502 response and drop the original owner.
+It sends no COMMIT or HostOutcome based on unconfirmed host writes. The guest
+retains at most 64 KiB of each body and 48 KiB/128 copied headers; SDK temporary
+allocations and the host's buffered origin response are additional memory.
+These are not total guest or host heap limits.
+
+Both actual Rust 1.100.1 and 1.90.0 pass eleven adapter tests, fresh WASI builds,
+strict native/WASI Clippy and Rustdoc checks. Formatting is checked with the
+existing physical formatters. These are component results. Actual Traefik
+callback/FD/native-transaction continuity still requires the separate host run;
+Go middleware replacement and full profile acceptance remain open. The existing
+Stable/MSRV CI matrix also checks this standalone package after native checks.
