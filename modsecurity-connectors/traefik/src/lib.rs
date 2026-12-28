@@ -21,6 +21,8 @@ pub mod authorization_io;
 pub mod authorization_service;
 /// Bounded request-side MSE1 client over a caller-owned synchronous transport.
 pub mod engine_request;
+/// Bounded response and explicit completion on the original MSE1 transaction.
+pub mod engine_response;
 pub mod engine_wire;
 /// Owner-thread MTP1 reservations for the private forwardAuth binding.
 #[cfg(feature = "native-engine")]

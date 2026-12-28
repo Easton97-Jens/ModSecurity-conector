@@ -11,7 +11,7 @@
 //! host that must apply and acknowledge an intervention. No OUTCOME, FINISH or
 //! DESTROY command is fabricated by this request-side adapter.
 
-mod payload;
+pub(crate) mod payload;
 
 use crate::engine_wire::{read_frame, write_frame};
 use std::{
@@ -138,11 +138,40 @@ enum Stage {
     Failed,
 }
 
+#[derive(Default)]
+pub(crate) struct HandoffState {
+    pub(crate) request_eos: bool,
+    pub(crate) no_body_request: bool,
+    pub(crate) http1: bool,
+    pub(crate) connection_begin: bool,
+    pub(crate) pending: Option<PendingDecision>,
+}
+
+pub(crate) struct PendingDecision {
+    pub(crate) phase: u8,
+    pub(crate) decision: RequestDecision,
+}
+
+impl PendingDecision {
+    pub(crate) fn capture(decision: &RequestDecision, phase: u8) -> Option<Self> {
+        let decision = match decision {
+            RequestDecision::Deny { status } => RequestDecision::Deny { status: *status },
+            RequestDecision::Redirect { status, location } => RequestDecision::Redirect {
+                status: *status,
+                location: location.clone(),
+            },
+            _ => return None,
+        };
+        Some(Self { phase, decision })
+    }
+}
+
 /// One request and one native transaction on a caller-configured transport.
 pub struct RequestClient<T> {
     transport: T,
     stage: Stage,
     id: Zeroizing<String>,
+    context: HandoffState,
 }
 
 impl<T: Read + Write> RequestClient<T> {
@@ -152,6 +181,7 @@ impl<T: Read + Write> RequestClient<T> {
             transport,
             stage: Stage::Start,
             id: Zeroizing::new(String::new()),
+            context: HandoffState::default(),
         }
     }
 
@@ -164,7 +194,9 @@ impl<T: Read + Write> RequestClient<T> {
     pub fn begin(&mut self, head: &RequestHead<'_>) -> Result<RequestDecision, ClientError> {
         self.require(Stage::Start)?;
         let payload = payload::encode_begin(head)?;
-        self.exchange(1, &payload, Stage::Request)
+        let decision = self.exchange(1, &payload, Stage::Request)?;
+        self.context.http1 = matches!(head.http_version, "HTTP/1.0" | "HTTP/1.1");
+        Ok(decision)
     }
 
     /// Sends at most [`MAX_REQUEST_CHUNK`] bytes without accumulating a body.
@@ -207,7 +239,7 @@ impl<T: Read + Write> RequestClient<T> {
         Ok(RequestHandoff {
             transport: self.transport,
             id: self.id,
-            intervention_pending: self.stage == Stage::Intervened,
+            context: self.context,
         })
     }
 
@@ -234,11 +266,20 @@ impl<T: Read + Write> RequestClient<T> {
             .map_err(classify_read)?
             .ok_or(ClientError::Protocol)?;
         let result = payload::parse_result(&frame, command)?;
+        if command == 3 && result.phase == 0 && !self.context.connection_begin {
+            return Err(ClientError::Protocol);
+        }
         if self.id.is_empty() {
             self.id.push_str(result.transaction_id);
         } else if self.id.as_str() != result.transaction_id {
             return Err(ClientError::Protocol);
         }
+        if command == 1 {
+            self.context.connection_begin = result.phase == 0;
+            self.context.no_body_request = result.no_body_begin;
+        }
+        self.context.request_eos |= command == 3;
+        self.context.pending = PendingDecision::capture(&result.decision, result.phase);
         self.stage = if result.decision.intervenes() {
             Stage::Intervened
         } else if result.no_body_begin {
@@ -252,7 +293,7 @@ impl<T: Read + Write> RequestClient<T> {
     }
 }
 
-fn classify_read(error: io::Error) -> ClientError {
+pub(crate) fn classify_read(error: io::Error) -> ClientError {
     match error.kind() {
         io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof => ClientError::Protocol,
         kind => ClientError::Transport(kind),
@@ -264,7 +305,7 @@ fn classify_read(error: io::Error) -> ClientError {
 pub struct RequestHandoff<T> {
     transport: T,
     id: Zeroizing<String>,
-    intervention_pending: bool,
+    context: HandoffState,
 }
 
 impl<T> RequestHandoff<T> {
@@ -275,13 +316,17 @@ impl<T> RequestHandoff<T> {
 
     /// Whether a Deny/Redirect still requires the host's actual outcome.
     pub fn intervention_pending(&self) -> bool {
-        self.intervention_pending
+        self.context.pending.is_some()
     }
 
     /// Gives the next protocol owner the unchanged connection. That owner must
     /// retain this handoff's transaction ID before consuming it when needed.
     pub fn into_transport(self) -> T {
         self.transport
+    }
+
+    pub(crate) fn into_parts(self) -> (T, Zeroizing<String>, HandoffState) {
+        (self.transport, self.id, self.context)
     }
 }
 

@@ -1940,3 +1940,74 @@ HTTP-/Mehrworker-Routing, Reload/Ersatz oder vollständige Profilabnahme. Der
 abhängige Framework-Quellvertrag und seine getrennte Auslieferung behalten ihre
 eigene Quellidentität; Parent-Gitlink/Pins und MRTS bleiben unverändert. Die
 Gesamtabnahme der Migration bleibt bei 0/10.
+
+
+### Traefik-Response- und Abschlussclient, 2026-12-28
+
+Der MSE1-Rust-Client setzt jetzt einen geprüften RequestHandoff über
+Responseheader, begrenzte Chunks, Response-EOS, explizites Commit, gemeldetes
+Host-Ergebnis und verbrauchenden Abschluss fort. Private Übergabemetadaten
+enthalten ausschließlich den bereits geprüften Requestverlauf und die
+ausstehende Intervention. Derselbe Transport und dieselbe native
+Transaktions-ID bleiben erhalten; kein nativer Kontext wird neu aufgebaut.
+Bestehende Request-API und natives Dienst-/Wire-Protokoll bleiben erhalten.
+
+Commit-Flags sind monoton, Body setzt Header voraus, und kein Schreibvorgang
+der Ursprungsantwort wird abgeleitet. HostOutcome unterscheidet angewandtes
+Deny/Redirect, späte Safe-Fortsetzung und einen vom Aufrufer beobachteten
+Strict-HTTP/1-Abbruch. Die Safe-/Strict-Policy bleibt beim Dienst. MSE1 v1 kann
+keinen HTTP/2-Reset bestätigen und committed nativen Body-Reject nicht von
+anderen terminalen Runtime-Fehlern unterscheiden. Diese API-Grenzen bleiben
+ausdrücklich erhalten. FINISH muss die ursprüngliche ID bestätigen, DESTROY
+eine leere; nach fehlgeschlagenem FINISH wird kein DESTROY gesendet. Drop sendet
+weder ein erfundenes Outcome noch einen erfolgreichen Abschluss.
+
+Request-Body None behält explizites EOS, einschließlich einer getrennten
+optionalen EOS-Bestätigung für eine geprüfte ausstehende Phase-2-Intervention
+aus BEGIN. Response-Body None besitzt keinen Wire-Hinweis; der Aufrufer sendet
+EOS ohne Chunks. Ein echter SDK-Test reproduzierte zunächst Protocol statt
+Allow beim Request-EOS einer deaktivierten Engine. Die Korrektur akzeptiert
+ausschließlich erfolgreiches EOS in der Verbindungsphase nach einem passenden
+BEGIN in der Verbindungsphase. Andere Prüfungen von Phase, Aktion und Flags
+bleiben erhalten. Die fehlgeschlagenen nativen und portablen Beobachtungen
+bleiben neben ihren bestandenen Folgeprüfungen erhalten.
+
+Finales v2 besteht auf tatsächlichem Stable 1.100.1 und Rust 1.90.0: jeweils
+36 portable Tests (die bisherigen 23, eine Disabled-Engine-Regression und zwölf
+Responsetests) sowie 29 SDK-Diensttests (16 unveränderte und 13 neue), ohne
+ignorierte Tests. Native Fälle prüfen normalen Abschluss, P1-P4-Interventionen,
+einen nur in P1 gesetzten nativen Marker als Voraussetzung von P3-/P4-Regeln,
+ursprüngliche Identität und Cleanup, gemeldete Safe-/Strict-H1-Ergebnisse,
+die nicht unterstützte H2-Bestätigung, None-/Disabled-Modi und terminalen
+committed nativen Reject. Beide Compiler bestehen All-Target-Package-Clippy
+und Rustdoc mit Warnungen als Fehler; alle neun Quell-/Testdateien bestehen
+die Formatprüfung. Eine unabhängige rein lesende Funktionsprüfung fand in v1
+keinen konkreten Fehler; eine getrennte v2-Deltaprüfung bestätigt äquivalente
+Bool-Änderungen und unveränderte API.
+
+Frühere Beobachtungen bleiben getrennte Fehlläufe: Neun der ersten 13 SDK-Fälle
+erreichten nach erfolgreichen Clientoperationen eine falsche Erwartung der
+Fixture zum Cleanup-Namen; ausschließlich diese Erwartung wechselte zum
+kanonischen Eventwert. Strenges Clippy verlangte danach zwei äquivalente
+Bool-Vereinfachungen und das Entfernen eines concat-Makros um ein einzelnes
+Literal im neuen Test. Weder Warnungen noch Assertions, native Regelbytes oder
+Protokollprüfungen wurden gelockert. Die bestandenen finalen Kommandos sind
+neue, an v2 gebundene Ausführungen und keine umetikettierten v1-Ergebnisse.
+
+Passendes LLVM 23.1.5 misst dieselben 65 instrumentierten Tests über genau vier
+Produktionsdateien: 526/541 ausführbare Zeilen (97,2274%), 50/51 Funktionen und
+644/681 Regionen. Die Zeilenzahlen je Datei sind Request 121/132,
+Request-Payload 144/145, Response 165/165 und Response-Payload 96/99. Alle
+48 Rohprofile der Abdeckungsmessung und vier exakten instrumentierten ELF-Dateien bleiben erhalten.
+Tests, Abhängigkeiten, C, natives SDK und andere Connectoren sind von der
+Messung ausgeschlossen; sie belegt keine Branch-, Gesamtprojekt- oder
+Hostabdeckung. Für eine Abdeckungsquote wurden keine Fälle hinzugefügt.
+
+Die bestehende Traefik-README in EN/DE beschreibt API und Aufgaben des Aufrufers.
+Die Prüfungen gelten für die Client-/Dienstschicht mit SDK 3.0.19; dessen
+System-PCRE-Abhängigkeit bleibt außerhalb der Produktionsqualifikation mit
+einem gemeinsamen Prefix. Echte Rust-/Wasm-Anbindung an die Engine in Traefik,
+physische Hostaktionen, Go-Ablösung und vollständige Profilabnahme bleiben
+offen. Dienst, Wire, Manifeste/Lockdatei, C-/Go-Referenzen, geschützte
+Abhängigkeitspins und MRTS ändern sich nicht. Die Gesamtabnahme der Migration
+bleibt bei 0/10.

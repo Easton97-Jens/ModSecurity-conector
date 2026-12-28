@@ -2,8 +2,9 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
-The crate contains the MSE1 engine service, private MTP1 binding and an actual
-asynchronous forwardAuth controller/CLI with one native owner. The retained C/Go
+The crate contains the MSE1 engine service and Rust protocol clients, private
+MTP1 binding and an actual asynchronous forwardAuth controller/CLI with one
+native owner. The retained C/Go
 connector remains the parity reference. Middleware replacement, multicore
 process workers and complete host/parity acceptance remain required.
 
@@ -151,7 +152,7 @@ attestation false. With no arguments the legacy `TRAEFIK_ENGINE_SOCKET`,
 `TRAEFIK_ENGINE_RULES_FILE` and optional `TRAEFIK_ENGINE_PHASE4_MODE` entry
 remains available, with streaming body modes and default phase4 `safe`.
 
-Ten executable/SDK tests cover Allow, P1-P4 rules, Safe/Strict acknowledgements,
+The original ten executable/SDK tests cover Allow, P1-P4 rules, Safe/Strict acknowledgements,
 body-none EOS, a configured Core header budget and committed native body Reject.
 A separate actual Runtime test verifies local owner-abandonment classification
 and exactly one cleanup, without invented client/upstream disconnects. The
@@ -168,3 +169,46 @@ Full host/CLI/configuration/fault/load parity and Go middleware replacement
 remain open. A committed native body-limit rejection returns a terminal Runtime
 failure because MSE1v1 has no body-limit bit; it cannot become a Safe log-only
 continuation. No retained C/Go implementation or build entrypoint is removed.
+
+## MSE1 Rust clients
+
+`engine_request::RequestClient<T>` accepts an existing `Read + Write` transport.
+Its owner establishes peer identity and read/write deadlines. The client sends
+validated `RequestHead` metadata, chunks of at most 32768 bytes and explicit
+request EOS. Allow, LogOnly, Deny and Redirect remain distinct decisions. After
+an allowed EOS, or an intervention requiring the caller's action, `handoff()`
+transfers the original connection and transaction to
+`engine_response::ResponseClient::new`. It opens no second connection and
+creates no replacement native context.
+
+The response client sends `ResponseHead` through `begin_response`, then bounded
+`append_chunk` calls and `end_response`. `ResponseDecision` is the same decision
+type as the request client. `commit(headers_sent, body_started)` reports actual
+origin-response writes monotonically: body implies headers, and neither flag
+can be reversed. An intervention pauses response processing until the caller
+reports its actual `HostOutcome` using `acknowledge_outcome`. Denied and
+Redirected carry the applied status. Late LogOnly and Http1ConnectionAborted
+retain the original visible response status; acceptance still depends on the
+service's configured Safe/Strict policy. MSE1 v1 has no acknowledgement for an
+HTTP/2 stream reset.
+
+`finish(self)` consumes the owner and validates FINISH followed by DESTROY. It
+requires a completed response or an acknowledged intervention, checks the
+original transaction ID through FINISH and an empty ID after DESTROY. Failed
+transport, protocol or remote exchanges prevent further commands. Dropping an
+incomplete client only drops its transport; it sends no automatic commitment,
+outcome or successful finalization.
+
+For the recognized request-body None mode, an allowed request still sends
+explicit EOS. A phase-2 intervention already returned by BEGIN can instead
+use `acknowledge_request_eos()` on the response owner while preserving the
+pending decision. Response-body None has no capability bit in MSE1 v1: callers
+using that configuration send response EOS without offering chunks. With the
+engine disabled, only a successful connection-phase request EOS is accepted,
+and only after the matching connection-phase BEGIN.
+
+These synchronous clients provide the protocol layer for the Rust migration.
+The transport and HTTP writer remain caller-owned; the clients do not select a
+Wasm API or prove a physical client connection abort. Actual Rust/Wasm-to-engine
+integration in Traefik, Go middleware replacement and complete profile
+acceptance remain open.

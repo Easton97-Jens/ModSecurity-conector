@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Exact bounded BEGIN encoding and request RESULT validation.
+//! Exact bounded metadata encoding and MSE1 RESULT envelope validation.
 
-use super::{ClientError, RemoteError, RequestDecision, RequestHead};
+use super::{ClientError, Header, RemoteError, RequestDecision, RequestHead};
 use crate::engine_wire::Frame;
 use std::{net::IpAddr, str};
 use zeroize::Zeroizing;
@@ -34,8 +34,16 @@ pub(super) fn encode_begin(head: &RequestHead<'_>) -> Result<Zeroizing<Vec<u8>>,
     field(&mut out, head.server_address.as_bytes(), 255, false)?;
     out.extend_from_slice(&head.server_port.to_be_bytes());
     field(&mut out, head.host_request_id.as_bytes(), 256, false)?;
-    out.extend_from_slice(&(head.headers.len() as u16).to_be_bytes());
-    for header in head.headers {
+    encode_headers(&mut out, head.headers)?;
+    Ok(out)
+}
+
+pub(crate) fn encode_headers(out: &mut Vec<u8>, headers: &[Header<'_>]) -> Result<(), ClientError> {
+    if headers.len() > 128 || out.len() + 2 > MAX_PAYLOAD {
+        return Err(ClientError::InvalidInput);
+    }
+    out.extend_from_slice(&(headers.len() as u16).to_be_bytes());
+    for header in headers {
         if !header.name.iter().copied().all(is_header_name_byte)
             || header
                 .value
@@ -44,13 +52,18 @@ pub(super) fn encode_begin(head: &RequestHead<'_>) -> Result<Zeroizing<Vec<u8>>,
         {
             return Err(ClientError::InvalidInput);
         }
-        field(&mut out, header.name, 256, true)?;
-        field(&mut out, header.value, 8192, false)?;
+        field(out, header.name, 256, true)?;
+        field(out, header.value, 8192, false)?;
     }
-    Ok(out)
+    Ok(())
 }
 
-fn field(out: &mut Vec<u8>, value: &[u8], max: usize, required: bool) -> Result<(), ClientError> {
+pub(crate) fn field(
+    out: &mut Vec<u8>,
+    value: &[u8],
+    max: usize,
+    required: bool,
+) -> Result<(), ClientError> {
     if value.len() > max
         || (required && value.is_empty())
         || value.contains(&0)
@@ -62,18 +75,20 @@ fn field(out: &mut Vec<u8>, value: &[u8], max: usize, required: bool) -> Result<
     out.extend_from_slice(value);
     Ok(())
 }
-
 fn is_header_name_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte)
 }
 
-pub(super) struct ParsedResult<'a> {
-    pub(super) transaction_id: &'a str,
-    pub(super) decision: RequestDecision,
-    pub(super) no_body_begin: bool,
+pub(crate) struct ResultEnvelope<'a> {
+    pub(crate) transaction_id: &'a str,
+    pub(crate) redirect: &'a str,
+    pub(crate) action: u8,
+    pub(crate) phase: u8,
+    pub(crate) status: u16,
+    pub(crate) flags: u16,
 }
 
-pub(super) fn parse_result(frame: &Frame, command: u8) -> Result<ParsedResult<'_>, ClientError> {
+pub(crate) fn decode_result(frame: &Frame, command: u8) -> Result<ResultEnvelope<'_>, ClientError> {
     let data = &frame.payload;
     if frame.opcode != 128 || data.len() < 14 || data[0] != command {
         return Err(ClientError::Protocol);
@@ -83,8 +98,7 @@ pub(super) fn parse_result(frame: &Frame, command: u8) -> Result<ParsedResult<'_
         return Err(ClientError::Protocol);
     }
     let [id, _rule_id, redirect] = strings(data)?;
-    // Error results are terminal and may legitimately have no transaction ID
-    // and phase Connection. Never reinterpret their action byte as success.
+    // Error results can legitimately omit ID and successful phase metadata.
     match data[1] {
         0 => (),
         1 => return Err(ClientError::Remote(RemoteError::Protocol)),
@@ -94,40 +108,63 @@ pub(super) fn parse_result(frame: &Frame, command: u8) -> Result<ParsedResult<'_
         5 => return Err(ClientError::Remote(RemoteError::Internal)),
         _ => return Err(ClientError::Protocol),
     }
-    // Existing native No-Body processing can reach phase3 during BEGIN; this
-    // does not set the session's separate request_eos flag.
-    if id.is_empty() || (command == 1 && data[3] > 3) || (command != 1 && data[3] != 3) {
+    Ok(ResultEnvelope {
+        transaction_id: id,
+        redirect,
+        action: data[2],
+        phase: data[3],
+        status: u16::from_be_bytes([data[4], data[5]]),
+        flags,
+    })
+}
+
+pub(super) struct ParsedResult<'a> {
+    pub(super) transaction_id: &'a str,
+    pub(super) decision: RequestDecision,
+    pub(super) no_body_begin: bool,
+    pub(super) phase: u8,
+}
+
+pub(super) fn parse_result(frame: &Frame, command: u8) -> Result<ParsedResult<'_>, ClientError> {
+    let result = decode_result(frame, command)?;
+    let connection_eos = command == 3 && result.phase == 0 && result.action == 0;
+    if result.transaction_id.is_empty()
+        || (command == 1 && result.phase > 3)
+        || (command != 1 && result.phase != 3 && !connection_eos)
+    {
         return Err(ClientError::Protocol);
     }
     let eos = if command == 3 { 4 } else { 0 };
-    let status = u16::from_be_bytes([data[4], data[5]]);
-    let decision = match data[2] {
-        0 | 1 if flags == eos && status == 0 && redirect.is_empty() => {
-            if data[2] == 0 {
+    let decision = match result.action {
+        0 | 1 if result.flags == eos && result.status == 0 && result.redirect.is_empty() => {
+            if result.action == 0 {
                 RequestDecision::Allow
             } else {
                 RequestDecision::LogOnly
             }
         }
         2 if command != 2
-            && flags == eos | 1
-            && (400..=599).contains(&status)
-            && redirect.is_empty() =>
+            && result.flags == eos | 1
+            && (400..=599).contains(&result.status)
+            && result.redirect.is_empty() =>
         {
-            RequestDecision::Deny { status }
+            RequestDecision::Deny {
+                status: result.status,
+            }
         }
-        3 if command != 2 && flags == eos | 1 && (300..=399).contains(&status) => {
+        3 if command != 2 && result.flags == eos | 1 && (300..=399).contains(&result.status) => {
             RequestDecision::Redirect {
-                status,
-                location: Zeroizing::new(redirect.to_owned()),
+                status: result.status,
+                location: Zeroizing::new(result.redirect.to_owned()),
             }
         }
         _ => return Err(ClientError::Protocol),
     };
     Ok(ParsedResult {
-        transaction_id: id,
+        transaction_id: result.transaction_id,
         decision,
-        no_body_begin: command == 1 && data[3] == 3,
+        no_body_begin: command == 1 && result.phase == 3,
+        phase: result.phase,
     })
 }
 

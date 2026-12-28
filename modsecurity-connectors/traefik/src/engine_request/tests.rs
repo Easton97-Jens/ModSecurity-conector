@@ -573,3 +573,25 @@ fn no_body_begin_still_rejects_wire_eos_response_phases_and_other_flags() {
         assert!(matches!(client.handoff(), Err(ClientError::InvalidState)));
     }
 }
+
+#[test]
+fn disabled_connection_phase_eos_requires_the_same_begin_history_and_allow() {
+    let mut begin = result(1, 0, 0, b"native-id");
+    begin[3] = 0;
+    let mut eos = result(3, 0, 4, b"native-id");
+    eos[3] = 0;
+    let mut client = RequestClient::new(transport(&[begin.clone(), eos.clone()]));
+    assert_eq!(client.begin(&head(&[])), Ok(RequestDecision::Allow));
+    assert_eq!(client.end_request(), Ok(RequestDecision::Allow));
+    assert!(client.handoff().is_ok());
+
+    for (begin_phase, action, flags) in [(2, 0, 4), (0, 1, 4), (0, 2, 5)] {
+        begin[3] = begin_phase;
+        let mut reply = result(3, action, flags, b"native-id");
+        reply[3] = 0;
+        let mut client = RequestClient::new(transport(&[begin.clone(), reply]));
+        client.begin(&head(&[])).unwrap();
+        assert_eq!(client.end_request(), Err(ClientError::Protocol));
+        assert!(matches!(client.handoff(), Err(ClientError::InvalidState)));
+    }
+}

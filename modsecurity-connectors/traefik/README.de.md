@@ -2,8 +2,9 @@
 
 **Sprache:** Deutsch | [English](README.md)
 
-Die Crate enthält MSE1-Engine-Dienst, privates MTP1-Binding und echten asynchronen
-ForwardAuth-Controller/CLI mit einem nativen Besitzer. Der erhaltene C-/Go-
+Die Crate enthält MSE1-Engine-Dienst und Rust-Protokollclients, privates
+MTP1-Binding und echten asynchronen ForwardAuth-Controller/CLI mit einem nativen
+Besitzer. Der erhaltene C-/Go-
 Connector bleibt Paritätsreferenz. Middleware-Ersatz, Mehrkern-Prozess-Worker
 und vollständige Host-/Paritätsabnahme bleiben Pflicht.
 
@@ -162,7 +163,7 @@ bleibt der Legacy-Einstieg mit `TRAEFIK_ENGINE_SOCKET`,
 `TRAEFIK_ENGINE_RULES_FILE` und optional `TRAEFIK_ENGINE_PHASE4_MODE` erhalten,
 mit Streaming-Body-Modi und Phase4-Standard `safe`.
 
-Zehn Programm-/SDK-Tests prüfen Allow, P1-P4-Regeln, Safe-/Strict-Bestätigungen,
+Die ursprünglichen zehn Programm-/SDK-Tests prüfen Allow, P1-P4-Regeln, Safe-/Strict-Bestätigungen,
 Body-none-EOS, ein konfiguriertes Core-Headerbudget und committed nativen Body-
 Reject. Ein eigener echter Runtime-Test prüft die Einstufung lokaler Besitzer-
 Aufgabe und genau ein Cleanup ohne erfundene Client-/Upstream-Trennung. Das
@@ -180,3 +181,48 @@ Vollständige Host-/CLI-/Konfigurations-/Fehler-/Lastparität und der Ersatz der
 Middleware bleiben offen. Ein committed nativer Body-Limit-Reject liefert einen
 terminalen Runtime-Fehler, weil MSE1v1 kein Body-Limit-Bit hat; er kann keine Safe-
 Log-only-Fortsetzung werden. Kein erhaltener C-/Go-Code oder Build-Einstieg entfällt.
+
+## MSE1-Rust-Clients
+
+`engine_request::RequestClient<T>` übernimmt einen vorhandenen `Read + Write`-
+Transport. Dessen Besitzer stellt Peer-Identität und Lese-/Schreibfristen her.
+Der Client sendet geprüfte `RequestHead`-Metadaten, Chunks mit höchstens 32768
+Bytes und explizites Request-EOS. Allow, LogOnly, Deny und Redirect bleiben
+getrennte Entscheidungen. Nach erlaubtem EOS oder einer Intervention, die eine
+Aktion des Aufrufers benötigt, überträgt `handoff()` die ursprüngliche Verbindung
+und Transaktion an `engine_response::ResponseClient::new`. Dabei entstehen
+weder eine zweite Verbindung noch ein neuer nativer Kontext.
+
+Der Responseclient sendet `ResponseHead` über `begin_response`, danach begrenzte
+`append_chunk`-Aufrufe und `end_response`. `ResponseDecision` verwendet denselben
+Entscheidungstyp wie der Requestclient. `commit(headers_sent, body_started)`
+meldet tatsächliche Schreibvorgänge der Ursprungsantwort monoton: Body setzt
+Header voraus, und kein Flag kann zurückgenommen werden. Eine Intervention
+pausiert die Responseverarbeitung, bis der Aufrufer sein tatsächliches
+`HostOutcome` mit `acknowledge_outcome` meldet. Denied und Redirected enthalten
+den angewandten Status. Spätes LogOnly und Http1ConnectionAborted erhalten den
+ursprünglichen sichtbaren Antwortstatus; die Annahme hängt weiterhin von der
+Safe-/Strict-Konfiguration des Dienstes ab. MSE1 v1 besitzt keine Bestätigung
+für einen HTTP/2-Stream-Reset.
+
+`finish(self)` verbraucht den Besitzer und prüft FINISH gefolgt von DESTROY.
+Erforderlich sind eine abgeschlossene Antwort oder eine bestätigte Intervention;
+die ursprüngliche Transaktions-ID gilt bis FINISH, nach DESTROY muss sie leer
+sein. Fehler bei Transport, Protokoll oder Remote-Verarbeitung sperren weitere
+Kommandos. Drop eines unvollständigen Clients gibt nur dessen Transport frei;
+Commit, Outcome oder erfolgreicher Abschluss werden nicht automatisch gesendet.
+
+Beim erkannten Request-Body-Modus None sendet auch ein erlaubter Request
+explizites EOS. Eine bereits durch BEGIN zurückgegebene Phase-2-Intervention
+kann stattdessen `acknowledge_request_eos()` am Responsebesitzer verwenden,
+wobei die Entscheidung ausstehend bleibt. Response-Body None besitzt in MSE1 v1
+kein Capability-Bit: Aufrufer mit dieser Konfiguration senden Response-EOS ohne
+Chunks. Bei deaktivierter Engine wird ausschließlich ein erfolgreiches
+Request-EOS in der Verbindungsphase akzeptiert, und nur nach dem passenden
+BEGIN in der Verbindungsphase.
+
+Diese synchronen Clients stellen die Protokollschicht für die Rust-Migration
+bereit. Transport und HTTP-Writer bleiben beim Aufrufer; die Clients wählen
+keine Wasm-API und belegen keinen physischen Client-Verbindungsabbruch. Echte
+Rust-/Wasm-Anbindung an die Engine in Traefik, Ersatz der Go-Middleware und
+vollständige Profilabnahme bleiben offen.

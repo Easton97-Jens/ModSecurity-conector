@@ -1802,3 +1802,65 @@ memory bounds, HTTP/multi-worker routing, reload/replacement or complete
 profile acceptance. The dependent Framework source contract and its separate
 delivery retain their own source identity; Parent gitlink/pins and MRTS are
 unchanged. Full migration acceptance remains 0/10.
+
+
+### Traefik response and completion client, 2026-12-28
+
+The MSE1 Rust client now continues a validated RequestHandoff through response
+headers, bounded chunks, response EOS, explicit commitment, caller-reported
+outcome and consuming finalization. Private handoff metadata carries only the
+already validated request history and pending intervention. The same transport
+and native transaction ID are retained; no native context is reconstructed.
+The existing request API and native service/wire protocol are preserved.
+
+Commit flags are monotonic, body requires headers, and no origin write is
+inferred. HostOutcome distinguishes applied denial/redirect, late Safe
+continuation and a caller-observed Strict HTTP/1 abort. The service remains the
+authority for Safe/Strict policy. MSE1 v1 cannot acknowledge an HTTP/2 reset or
+distinguish committed native body Reject from other terminal Runtime failures.
+These remain explicit API limits. FINISH must acknowledge the original ID,
+DESTROY an empty ID; a failed FINISH sends no DESTROY. Drop sends neither
+synthetic outcome nor successful finalization.
+
+Request-body None retains explicit EOS, including a separate optional EOS
+acknowledgement for a verified pending phase-2 BEGIN intervention. Response-body
+None has no wire hint; its caller sends EOS without chunks. An actual SDK test
+first reproduced the disabled-engine request EOS returning Protocol instead of
+Allow. The correction accepts only successful connection-phase EOS after a
+matching connection-phase BEGIN. Other phase, action and flag checks stay intact.
+The failed native and portable observations are retained beside their passing
+follow-ups.
+
+Final v2 passes on actual Stable 1.100.1 and Rust 1.90.0: each runs 36 portable
+tests (the previous 23, one disabled-engine regression and 12 response tests)
+and 29 SDK service tests (16 unchanged and 13 new), with zero ignored. Native
+cases cover ordinary completion, P1-P4 interventions, a P1-only native marker
+consumed by P3/P4 rules, original identity and cleanup, reported Safe/Strict-H1
+outcomes, the unsupported H2 acknowledgement, None/disabled modes and terminal
+committed native Reject. Both compilers pass all-target package Clippy and
+Rustdoc with warnings denied; all nine source/test files pass formatting.
+An independent read-only functional review found no concrete defect in v1;
+a separate v2 delta review confirms equivalent Boolean changes and unchanged API.
+
+Earlier observations remain separate failures: nine of the first 13 SDK cases
+reached a wrong fixture cleanup-name expectation after their successful client
+operations; only that expectation changed to the canonical event value. Strict
+Clippy then required two equivalent Boolean simplifications and removal of a
+single-literal concat macro in the new test. Neither warnings nor assertions,
+native rule bytes or protocol checks were relaxed. The passing final commands
+are new executions bound to v2, rather than relabelled v1 results.
+
+Matching LLVM 23.1.5 measures the same 65 instrumented tests over exactly four
+production files: 526/541 executable lines (97.2274%), 50/51 functions and
+644/681 regions. Per-file line counts are request 121/132, request payload
+144/145, response 165/165 and response payload 96/99. All 48 raw coverage profiles
+and four exact instrumented ELF files are retained. The measurement excludes tests,
+dependencies, C, the native SDK and other connectors; it establishes no branch,
+whole-project or host coverage. No cases were added to meet a coverage quota.
+
+Existing Traefik README EN/DE describes the API and caller duties. These are
+client/service-layer checks with SDK 3.0.19; its system-PCRE dependency remains
+outside same-prefix production qualification. Actual Rust/Wasm-to-engine
+Traefik integration, physical host actions, Go retirement and full profile
+acceptance remain open. No server, wire, manifest/lock, C/Go reference, protected
+dependency pin or MRTS change is included. Full migration acceptance remains 0/10.
