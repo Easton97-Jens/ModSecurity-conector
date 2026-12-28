@@ -19,6 +19,8 @@ pub mod authorization_io;
 /// Single-owner bounded asynchronous forwardAuth controller.
 #[cfg(feature = "native-engine")]
 pub mod authorization_service;
+/// Bounded request-side MSE1 client over a caller-owned synchronous transport.
+pub mod engine_request;
 pub mod engine_wire;
 /// Owner-thread MTP1 reservations for the private forwardAuth binding.
 #[cfg(feature = "native-engine")]

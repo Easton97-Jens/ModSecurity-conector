@@ -3,6 +3,9 @@
 #![cfg(feature = "native-engine")]
 #![forbid(unsafe_code)]
 
+use modsecurity_connector_traefik::engine_request::{
+    ClientError, Header as RequestHeader, RemoteError, RequestClient, RequestDecision, RequestHead,
+};
 use modsecurity_connector_traefik::engine_wire::{read_frame, write_frame, Frame};
 use std::{
     fs::{self, DirBuilder, File},
@@ -362,4 +365,221 @@ fn committed_native_body_rejection_is_a_terminal_failure_under_safe_mode() {
     assert_eq!(stream.read(&mut end).unwrap(), 0);
     drop(stream);
     service.stopped();
+}
+
+fn client_native_phase(phase: u8) {
+    let mut service = Service::start(
+        "request_body_mode=streaming\nresponse_body_mode=streaming",
+        RULES,
+    );
+    let headers = [
+        RequestHeader {
+            name: b"host",
+            value: b"example.test",
+        },
+        RequestHeader {
+            name: b"content-type",
+            value: b"application/x-www-form-urlencoded",
+        },
+        RequestHeader {
+            name: b"x-rust-phase",
+            value: if phase == 1 { b"1" } else { b"0" },
+        },
+    ];
+    let head = RequestHead {
+        method: "POST",
+        uri: "/mse1",
+        http_version: "HTTP/1.1",
+        hostname: "example.test",
+        client_address: "127.0.0.1",
+        client_port: 12345,
+        server_address: "127.0.0.1",
+        server_port: 80,
+        host_request_id: "mse1-client-host-request",
+        headers: &headers,
+    };
+    let mut client = RequestClient::new(service.connect());
+    let begin = client.begin(&head).unwrap();
+    let id = client.transaction_id().unwrap().to_owned();
+    if phase == 1 {
+        assert_eq!(begin, RequestDecision::Deny { status: 403 });
+        assert_eq!(client.end_request(), Err(ClientError::InvalidState));
+    } else {
+        assert_eq!(begin, RequestDecision::Allow);
+        assert_eq!(
+            client.append_chunk(if phase == 2 {
+                b"marker=rust-phase-2"
+            } else {
+                b"marker=ordinary"
+            }),
+            Ok(RequestDecision::Allow)
+        );
+        assert_eq!(
+            client.end_request(),
+            Ok(if phase == 2 {
+                RequestDecision::Deny { status: 403 }
+            } else {
+                RequestDecision::Allow
+            })
+        );
+    }
+    let handoff = client.handoff().unwrap();
+    assert!(
+        handoff.transaction_id() == id,
+        "original native identity at handoff"
+    );
+    assert_eq!(handoff.intervention_pending(), phase != 0);
+    let mut stream = handoff.into_transport();
+    if phase == 0 {
+        // Continue the original native transaction through P3/P4 and normal
+        // finish/destroy. The request client has not ended it at request EOS.
+        let response_result = command(&mut stream, 4, &response("0"), 0, 0);
+        let id_len = usize::from(u16::from_be_bytes([
+            response_result.payload[8],
+            response_result.payload[9],
+        ]));
+        assert!(
+            &response_result.payload[14..14 + id_len] == id.as_bytes(),
+            "original native identity in response phase"
+        );
+        command(&mut stream, 5, b"ordinary response", 0, 0);
+        command(&mut stream, 6, &[], 0, 0);
+        finish(&mut stream);
+    } else {
+        // Coordination-only fixture acknowledgement: no actual Traefik host
+        // decision or physical HTTP transport action is claimed by this test.
+        early_outcome(&mut stream);
+    }
+    drop(stream);
+    service.stopped();
+}
+
+#[test]
+fn request_client_native_allow_preserves_transaction_for_response_and_cleanup() {
+    client_native_phase(0);
+}
+
+#[test]
+fn request_client_native_p1_deny_hands_off_pending_outcome() {
+    client_native_phase(1);
+}
+
+#[test]
+fn request_client_native_p2_deny_waits_for_eos_and_hands_off_pending_outcome() {
+    client_native_phase(2);
+}
+
+#[test]
+fn request_client_native_limit_is_a_terminal_remote_error() {
+    let mut service = Service::start("max_header_count=1", RULES);
+    let headers = [
+        RequestHeader {
+            name: b"host",
+            value: b"example.test",
+        },
+        RequestHeader {
+            name: b"content-type",
+            value: b"text/plain",
+        },
+    ];
+    let head = RequestHead {
+        method: "POST",
+        uri: "/mse1",
+        http_version: "HTTP/1.1",
+        hostname: "example.test",
+        client_address: "127.0.0.1",
+        client_port: 12345,
+        server_address: "127.0.0.1",
+        server_port: 80,
+        host_request_id: "mse1-client-host-request",
+        headers: &headers,
+    };
+    let mut client = RequestClient::new(service.connect());
+    assert_eq!(
+        client.begin(&head),
+        Err(ClientError::Remote(RemoteError::Limit))
+    );
+    assert_eq!(client.end_request(), Err(ClientError::InvalidState));
+    assert!(matches!(client.handoff(), Err(ClientError::InvalidState)));
+    service.stopped();
+}
+
+fn client_no_body(deny: bool) {
+    let rules = if deny {
+        format!(
+            "{RULES}SecRule REQUEST_METHOD \"@streq POST\" \"id:9005,phase:2,deny,status:403\"\n"
+        )
+    } else {
+        RULES.to_owned()
+    };
+    let mut service = Service::start("request_body_mode=none\nresponse_body_mode=none", &rules);
+    let head = RequestHead {
+        method: "POST",
+        uri: "/mse1",
+        http_version: "HTTP/1.1",
+        hostname: "example.test",
+        client_address: "127.0.0.1",
+        client_port: 12345,
+        server_address: "127.0.0.1",
+        server_port: 80,
+        host_request_id: "mse1-no-body-client",
+        headers: &[],
+    };
+    let mut client = RequestClient::new(service.connect());
+    assert_eq!(
+        client.begin(&head),
+        Ok(if deny {
+            RequestDecision::Deny { status: 403 }
+        } else {
+            RequestDecision::Allow
+        })
+    );
+    let id = client.transaction_id().unwrap().to_owned();
+    assert_eq!(
+        client.append_chunk(b"unavailable"),
+        Err(ClientError::InvalidState)
+    );
+    if deny {
+        assert_eq!(client.end_request(), Err(ClientError::InvalidState));
+    } else {
+        assert_eq!(client.end_request(), Ok(RequestDecision::Allow));
+    }
+    let handoff = client.handoff().unwrap();
+    assert!(
+        handoff.transaction_id() == id,
+        "original no-body native identity at handoff"
+    );
+    assert_eq!(handoff.intervention_pending(), deny);
+    let mut stream = handoff.into_transport();
+    if deny {
+        // The next owner retains the pending Deny while acknowledging the
+        // explicit MSE1 no-body EOS; the ACK is not a changed WAF decision.
+        let ack = command(&mut stream, 3, &[], 0, 0);
+        assert_ne!(ack.payload[7] & 4, 0);
+        early_outcome(&mut stream);
+    } else {
+        let response_result = command(&mut stream, 4, &response("0"), 0, 0);
+        let id_len = usize::from(u16::from_be_bytes([
+            response_result.payload[8],
+            response_result.payload[9],
+        ]));
+        assert!(
+            &response_result.payload[14..14 + id_len] == id.as_bytes(),
+            "original no-body native response identity"
+        );
+        command(&mut stream, 6, &[], 0, 0);
+        finish(&mut stream);
+    }
+    drop(stream);
+    service.stopped();
+}
+
+#[test]
+fn request_client_native_no_body_allow_requires_wire_eos_and_preserves_response() {
+    client_no_body(false);
+}
+
+#[test]
+fn request_client_native_no_body_p2_deny_keeps_pending_outcome_through_wire_eos() {
+    client_no_body(true);
 }

@@ -1790,3 +1790,50 @@ umfassen 120 Framework- und 287 Parent-Eingaben; bekannte Werkzeugidentitäten
 sind vor/nach unverändert. Die vollständige Beobachtung externer Tool- und
 Konfigurationszugriffe bleibt offen. Gehostete Prüfungen späterer Lieferheads
 bleiben separat; die vollständige Profilabnahme steht weiterhin bei 0/10.
+
+### Traefik-Requestclient für MSE1, 2026-12-28
+
+Die Traefik-Bibliothek enthält jetzt einen synchronen MSE1-Requestclient,
+der keinen bestimmten Transport auswählt. Er prüft und sendet begrenzte
+BEGIN-Metadaten, Requestchunks mit höchstens 32768 Bytes und explizites
+Request-EOS. Exaktes RESULT-Framing, Kommando, Phase, Flags, Status, begrenzte
+Texte und gleichbleibende Transaktionsidentität werden vor typisierten
+Allow-, LogOnly-, Deny- oder Redirect-Ergebnissen geprüft. Transport-,
+Protokoll- und Remote-Fehler sperren weitere Kommandos und die Übergabe der
+Transaktion dauerhaft. Peer-Authentisierung und Fristen bleiben Aufgabe des
+Transportbesitzers.
+
+Die erlaubte Requestübergabe erhält dieselbe Verbindung und native
+Transaktion für die Responseverarbeitung. Nach einer Intervention bleibt das
+tatsächliche Host-Ergebnis ausstehend; der Client erfindet weder OUTCOME
+noch FINISH oder DESTROY. Kennzeichnet BEGIN die getestete native No-Body-
+Konfiguration durch Phase 3, bleibt explizites Wire-EOS vor einer erlaubten
+Übergabe nötig; Requestchunks werden in diesem erkannten Zustand lokal
+abgewiesen. Andere BEGIN-Phasen kennzeichnen den nativen Body-Modus lokal
+nicht; ungültige Chunks werden weiterhin vom Dienst abgewiesen. Debug legt keine sensiblen Metadaten offen, Fehlermeldungen
+bleiben fest, eigene kodierte Metadaten und Redirecttexte werden beim
+Freigeben genullt.
+
+Stable 1.100.1 und Rust 1.90.0 bestehen jeweils 23 portable und 16 native
+Diensttests, ohne ignorierte Tests. Das sind 20 neue portable Prüfungen plus
+drei bestehende Framing-Prüfungen sowie sechs neue native Prüfungen plus
+zehn bestehende Dienstprüfungen. Die neuen nativen Pfade umfassen Allow mit
+dem ursprünglichen P3/P4- und Abschlussablauf, P1/P2-Deny, ein terminales
+Laufzeitlimit und No-Body-Allow/Deny. Der ursprüngliche RED der fehlenden
+API und die unabhängig reproduzierten No-Body-Protokollfehler bleiben
+erhalten; Rule-ID-/Redirect-Grenztests isolieren ihre Grenzen nun mit
+ansonsten gültigen Ergebnissen. Beide Compiler bestehen All-Target-Clippy
+mit Warnungen als Fehler. Cargo-Manifeste/-Lockdatei und natives Server-/
+Wire-Protokoll bleiben unverändert.
+
+Die Prüfungen gelten für die Client-/Dienstschicht mit dem erhaltenen SDK
+3.0.19. Der Dienstloader löst den ausgewählten SDK-Prefix auf; dessen
+System-PCRE-Abhängigkeit bleibt außerhalb der Produktionsqualifikation mit
+einem gemeinsamen Prefix. Echte Traefik-/Wasm-Hostintegration, ein
+Rust-Responseclient und vollständige Profilabnahme bleiben offen. Die
+Gesamtabnahme der Migration bleibt bei 0/10.
+
+Passende LLVM-Werkzeuge messen ausschließlich die zwei neuen
+Produktionsdateien: 213/224 Zeilen (95,0893%), 24/25 Funktionen und 268/284
+Regionen. Das ist keine Branch-, Repository- oder Hostabdeckung. Format- und
+Diffprüfung bestehen ebenfalls.

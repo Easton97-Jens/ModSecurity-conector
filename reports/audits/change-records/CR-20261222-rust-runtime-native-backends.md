@@ -1670,3 +1670,44 @@ pair. The known source bindings cover 120 Framework and 287 Parent inputs;
 known tool identities are unchanged before/after. Complete external tool and
 configuration access observation remains open. Hosted checks on later delivery
 heads remain separate; full profile acceptance is still 0/10.
+
+### Traefik request-side MSE1 client, 2026-12-28
+
+The Traefik library now provides a transport-neutral synchronous MSE1 request
+client. It validates and sends bounded BEGIN metadata, request chunks of at
+most 32768 bytes and explicit request EOS. Exact RESULT framing, command,
+phase, flags, status, bounded text and stable transaction identity are checked
+before returning typed Allow, LogOnly, Deny or Redirect. A transport, protocol
+or remote error permanently prevents further commands or transaction handoff.
+The transport owner remains responsible for peer authentication and deadlines.
+
+A successful request handoff preserves the same connection and native
+transaction for response processing. An intervention handoff remains pending
+the host's real outcome; the client fabricates no OUTCOME, FINISH or DESTROY.
+When BEGIN identifies the tested native no-body configuration through phase 3,
+explicit wire EOS is still required before an allowed handoff; request chunks
+are locally rejected in that recognized state. Other BEGIN phases do not
+locally identify the native body mode; the service still rejects invalid chunks.
+Sensitive metadata is not exposed through Debug, error messages stay fixed,
+and owned encoded metadata and redirect text are zeroized on drop.
+
+Stable 1.100.1 and Rust 1.90.0 each pass 23 portable and 16 native service
+tests, with zero ignored. These comprise 20 new portable checks plus three
+existing framing checks, and six new native checks plus ten existing service
+checks. The new native paths cover ordinary Allow with the original P3/P4 and
+finalization sequence, P1/P2 Deny, a terminal runtime limit and no-body
+Allow/Deny. The original missing-API RED and independently reproduced no-body
+Protocol failures are retained; rule/redirect bound tests now isolate their
+limits with otherwise valid results. Both compilers pass warnings-denied
+all-target Clippy. Cargo manifests/lock and native server/wire protocol are
+unchanged.
+
+These are client/service-layer checks using the retained SDK 3.0.19. The
+service loader resolves the selected SDK prefix; its system-PCRE dependency
+remains outside same-prefix production qualification. Actual Traefik/Wasm
+host integration, a response-side Rust client and complete profile acceptance
+remain open. Full migration acceptance remains 0/10.
+
+Matching LLVM tooling measures only the two new production files: 213/224
+lines (95.0893%), 24/25 functions and 268/284 regions. This is neither branch
+coverage nor repository or host coverage. Format and diff checks also pass.
