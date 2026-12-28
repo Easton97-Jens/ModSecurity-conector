@@ -175,3 +175,142 @@ fn frontend_threads_share_one_owner_and_resume_original_native_transactions() {
     drop(client);
     fs::remove_dir_all(path).unwrap();
 }
+
+/// Reproduce the actual host's master validation separately from child startup.
+#[test]
+fn five_host_servers_and_scopes_prepare_before_child_owner_start() {
+    let _serial = engine::NATIVE_TEST
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let path = std::env::temp_dir().join(format!("apache-multi-vhost-{}", std::process::id()));
+    fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
+    fs::create_dir(path.join("audit")).unwrap();
+    let primary = path.join("rules.conf");
+    fs::write(&primary, r###"# Canonical connector-neutral No-CRS verification rules.
+#
+# This file intentionally contains no CRS include and no payload logging.  The
+# reserved 1100000-1100999 range belongs to the framework baseline.  A host
+# runner may exercise only the rules supported by its declared capabilities;
+# loading a rule does not by itself verify the matching host phase.
+
+SecRuleEngine On
+SecRequestBodyAccess On
+SecResponseBodyAccess On
+SecResponseBodyMimeType text/plain text/html application/json
+
+# Native core probe compatibility: keep this exact header/value/ID contract.
+SecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq block" \
+    "id:1100001,phase:1,deny,status:403,log,t:none,msg:'no-crs phase-1 deny'"
+
+SecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq alternative-status" \
+    "id:1100002,phase:1,deny,status:429,log,t:none,msg:'no-crs phase-1 alternative status'"
+
+SecRule REQUEST_HEADERS:X-Modsec-Transaction-Id "@rx ^[A-Za-z0-9._:-]{1,128}$" \
+    "id:1100003,phase:1,pass,log,t:none,msg:'no-crs transaction-id metadata'"
+
+SecRule REQUEST_BODY "@contains no-crs-request-body-marker" \
+    "id:1100101,phase:2,deny,status:403,log,t:none,msg:'no-crs phase-2 deny'"
+
+SecRule RESPONSE_HEADERS:X-Modsec-Upstream "@streq block" \
+    "id:1100201,phase:3,deny,status:403,log,t:none,msg:'no-crs phase-3 intervention probe'"
+
+SecRule RESPONSE_HEADERS:X-Modsec-Upstream "@streq redirect" \
+    "id:1100202,phase:3,redirect:'https://no-crs.invalid/phase3-redirect',status:302,log,t:none,msg:'no-crs phase-3 redirect probe'"
+
+SecRule RESPONSE_BODY "@contains no-crs-response-body-marker" \
+    "id:1100301,phase:4,deny,status:403,log,t:none,msg:'no-crs phase-4 intervention probe'"
+
+# A non-disruptive body-only witness proves Phase-4 inspection for allow controls.
+SecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" \
+    "id:1100399,phase:4,pass,log,t:none,msg:'no-crs phase-4 execution sentinel'"
+
+SecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq redirect" \
+    "id:1100401,phase:1,redirect:'https://no-crs.invalid/redirect',status:302,log,t:none,msg:'no-crs redirect'"
+
+SecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq log-only" \
+    "id:1100402,phase:1,pass,log,t:none,msg:'no-crs log-only'"
+
+SecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq drop" \
+    "id:1100403,phase:1,drop,log,t:none,msg:'no-crs drop or abort'"
+SecRuleEngine On
+SecAuditEngine RelevantOnly
+SecAuditLogType Serial
+SecAuditLogParts ABHZ
+SecAuditLog "@STATE@/audit.log"
+SecAuditLogStorageDir "@STATE@/audit"
+"###.replace("@STATE@", path.to_str().unwrap())).unwrap();
+    let directory = path.join("directory-rules.conf");
+    fs::write(
+        &directory,
+        r###"SecRule REQUEST_HEADERS:X-Directory "@streq block" "id:992101,phase:1,deny,status:406"
+SecRule ARGS:marker "@streq directory-block" "id:992102,phase:2,deny,status:406"
+SecRule RESPONSE_BODY "@contains directory-phase-4" "id:992103,phase:4,deny,status:406"
+"###,
+    )
+    .unwrap();
+    let main_events = path.join("events.jsonl").to_str().unwrap().to_owned();
+    let scope_events = path
+        .join("scoped-events.jsonl")
+        .to_str()
+        .unwrap()
+        .to_owned();
+    let base = ServerPolicy {
+        enable: Some(true),
+        rules: vec![RuleSource::File(primary.to_str().unwrap().into())],
+        phase4_mode: Some(modsecurity_core::options::Phase4Mode::Safe),
+        phase4_log_path: Some(main_events),
+        event_run_id: Some("apache-multi-vhost".into()),
+        ..Default::default()
+    };
+    let mut servers = Vec::new();
+    for id in 1..=5 {
+        let mut policy = base.clone();
+        match id {
+            3 => policy.phase4_mode = Some(modsecurity_core::options::Phase4Mode::Strict),
+            4 => policy.phase4_mode = Some(modsecurity_core::options::Phase4Mode::Off),
+            5 => policy.enable = Some(false),
+            _ => {}
+        }
+        // Static global Directory/Location scopes can enable an Off vhost,
+        // so both destinations are opened before privilege drop as in the hook.
+        let mut event_policy = policy.clone();
+        event_policy.enable = Some(true);
+        let primary_events =
+            PreparedEvents::open(&event_policy.runtime_configuration().unwrap()).unwrap();
+        event_policy.phase4_log_path = Some(scope_events.clone());
+        let directory_events =
+            PreparedEvents::open(&event_policy.runtime_configuration().unwrap()).unwrap();
+        servers.push(ServerSpec {
+            id,
+            events: BTreeMap::from([
+                (policy.phase4_log_path.clone(), primary_events),
+                (Some(scope_events.clone()), directory_events),
+            ]),
+            policy,
+        });
+    }
+    let configuration = Configuration {
+        servers,
+        fragments: vec![
+            engine::Fragment {
+                id: 101,
+                rules: vec![RuleSource::File(directory.to_str().unwrap().into())],
+            },
+            engine::Fragment {
+                id: 102,
+                rules: vec![RuleSource::Inline(
+                    "SecRule REQUEST_HEADERS:X-Location \"@streq block\" \"id:992201,phase:1,deny,status:409\"".into(),
+                )],
+            },
+        ],
+    };
+    engine::validate_configuration(configuration.clone())
+        .expect("master native validation must accept the actual five-server scope shape");
+    let mut owner = Owner::start(configuration, || 1)
+        .expect("child owner preparation is separate from master validation");
+    owner.shutdown().unwrap();
+    for destination in ["events.jsonl", "scoped-events.jsonl"] {
+        assert_eq!(fs::read(path.join(destination)).unwrap(), b"");
+    }
+    fs::remove_dir_all(path).unwrap();
+}

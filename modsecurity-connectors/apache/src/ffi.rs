@@ -333,14 +333,37 @@ unsafe fn snapshot(mut server: *mut server_rec) -> Result<Configuration, String>
     Ok(Configuration { servers, fragments })
 }
 
+#[derive(Clone, Copy)]
+enum PreparationStage {
+    MpmQuery,
+    Policy,
+    EventPreparation,
+    NativeValidation,
+}
+
 unsafe fn prepare(mut server: *mut server_rec) -> c_int {
     let first = server;
+    let mut stage = PreparationStage::MpmQuery;
     let result = (|| -> Result<(), String> {
         // Prefork and classic threaded MPMs use the same prepared child owner.
         // A failed or unknown query must not fall back to another runtime model.
         let mut threaded = 0;
         let query_status = unsafe { ap_mpm_query(AP_MPMQ_IS_THREADED as _, &mut threaded) };
         if !crate::config::mpm_query_allows_native_owner(query_status, threaded) {
+            // Query failure diagnostics contain only the two host enum values.
+            unsafe {
+                ap_log_error_(
+                    c"modsecurity-rust".as_ptr(),
+                    0,
+                    -1,
+                    APLOG_ERR as _,
+                    0,
+                    first,
+                    c"Rust ModSecurity MPM query rejected (status=%d threaded=%d)".as_ptr(),
+                    query_status,
+                    threaded,
+                )
+            };
             return Err("unsupported Apache MPM threading query".into());
         }
         let directory_sources = DIRECTORY_SOURCES.with(|slot| {
@@ -350,6 +373,7 @@ unsafe fn prepare(mut server: *mut server_rec) -> c_int {
                 .collect::<Vec<_>>()
         });
         while !server.is_null() {
+            stage = PreparationStage::Policy;
             let conf = unsafe { server_conf(server).as_mut() }
                 .ok_or("missing Apache server configuration")?;
             let mut scopes = Vec::new();
@@ -388,26 +412,38 @@ unsafe fn prepare(mut server: *mut server_rec) -> c_int {
                 );
                 for path in paths {
                     if let Entry::Vacant(entry) = conf.events.entry(path) {
+                        stage = PreparationStage::Policy;
                         event_policy.phase4_log_path.clone_from(entry.key());
-                        entry.insert(PreparedEvents::open(
-                            &event_policy.runtime_configuration()?,
-                        )?);
+                        let configuration = event_policy.runtime_configuration()?;
+                        stage = PreparationStage::EventPreparation;
+                        entry.insert(PreparedEvents::open(&configuration)?);
                     }
                 }
             } else if let Entry::Vacant(entry) =
                 conf.events.entry(conf.policy.phase4_log_path.clone())
             {
+                stage = PreparationStage::EventPreparation;
                 entry.insert(PreparedEvents::open(&configuration)?);
             }
             server = unsafe { (*server).next };
         }
         // Master validation destroys every native handle on this same thread.
         // No Rc/native allocation is inherited by a child or stored in config.
-        engine::validate_configuration(unsafe { snapshot(first)? })
+        stage = PreparationStage::Policy;
+        let configuration = unsafe { snapshot(first)? };
+        stage = PreparationStage::NativeValidation;
+        engine::validate_configuration(configuration)
     })();
     match result {
         Ok(()) => 0,
         Err(_) => {
+            // Fixed stage metadata only. Never copy native/rule/path diagnostics.
+            let message = match stage {
+                PreparationStage::MpmQuery => c"Rust ModSecurity configuration or selected MPM rejected [stage=mpm-query]",
+                PreparationStage::Policy => c"Rust ModSecurity configuration or selected MPM rejected [stage=policy]",
+                PreparationStage::EventPreparation => c"Rust ModSecurity configuration or selected MPM rejected [stage=event-preparation]",
+                PreparationStage::NativeValidation => c"Rust ModSecurity configuration or selected MPM rejected [stage=native-validation]",
+            };
             unsafe {
                 ap_log_error_(
                     c"modsecurity-rust".as_ptr(),
@@ -416,7 +452,7 @@ unsafe fn prepare(mut server: *mut server_rec) -> c_int {
                     APLOG_ERR as _,
                     0,
                     first,
-                    c"Rust ModSecurity configuration or selected MPM rejected".as_ptr(),
+                    message.as_ptr(),
                 )
             };
             500
