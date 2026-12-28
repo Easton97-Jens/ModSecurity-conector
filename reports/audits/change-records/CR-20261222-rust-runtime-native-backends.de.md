@@ -2142,3 +2142,24 @@ Response-Pufferung liegt vor dem Callback und belegt keine Streaming-/First-
 Byte-Semantik. Go-Middleware-Ablösung, vollständige Aktionsparität und
 vollständige Profilabnahme bleiben offen. Die Gesamtabnahme der Migration
 bleibt bei 0/10.
+
+### Gepufferte native WASI-Aktionen als Komponente, 2026-12-28
+
+Der ursprüngliche MSE1-Transport behält P1/P2-Deny/Redirect-Entscheidungen,
+bis die tatsächliche SDK-Änderung der Antwort abgeschlossen ist. Gepufferte
+P3/P4-Entscheidungen verwenden denselben Owner. Erst danach sendet der Gast
+das getrennte Host-Ergebnis und prüft FINISH/DESTROY; er erfindet kein COMMIT
+der ursprünglichen Antwort. Scheitert der native Abschluss nach der fertigen
+SDK-Änderung, bleibt diese Antwort erhalten, ohne einen zweiten Fehlertext
+anzuhängen. Allow bewahrt die ursprünglichen Bytes.
+
+Beide physischen Compiler 1.100.1 und 1.90.0 bestehen die 26 portablen
+Gasttests, WASI-Builds, natives/WASI-Clippy mit verweigerten Warnungen und
+Rustdoc. Zwanzig funktionale Framework-Prüfungen bestehen. Die Zeilenabdeckung
+der portablen Module beträgt 95,57 %; SDK-Callbacks und echte Host-Auslieferung
+sind davon ausgenommen. Die isolierte Framework-Aktionslane bewahrt fünf
+ursprüngliche Aktionsdefinitionen und ergänzt drei getrennte Redirect-Marker
+neben den drei bestehenden Allow-Kontrollen. Die echte Hostprüfung folgt auf
+diesen Quellenstand und wird hier noch nicht behauptet. Beide SDK-Puffer bleiben
+erforderlich; Streaming, First-Byte-Verhalten, Go-Ablösung und vollständige
+Profilabnahme bleiben offen. Shared Core, Abhängigkeiten und C bleiben unberührt.

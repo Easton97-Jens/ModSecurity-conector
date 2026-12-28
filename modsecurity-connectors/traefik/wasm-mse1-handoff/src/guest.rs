@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Actual http-wasm callbacks for the first explicitly buffered allow profile.
+//! Actual buffered http-wasm callbacks, including precommit native actions.
 use crate::{
     collect_body,
     config::Config,
@@ -13,7 +13,8 @@ use http_wasm_guest::{
     host::{admin, feature, Header, Request, Response},
     register, Guest,
 };
-use std::cell::RefCell;
+use modsecurity_connector_traefik::engine_request::RequestDecision;
+use std::cell::{Cell, RefCell};
 
 struct Adapter {
     config: Config,
@@ -44,8 +45,38 @@ fn failed(response: &Response) {
     response.body.write(b"mse1_adapter_failed\n");
 }
 
+fn apply(response: &Response, decision: &RequestDecision) -> Result<(), AdapterError> {
+    let (status, location) = match decision {
+        RequestDecision::Deny { status } => (*status, None),
+        RequestDecision::Redirect { status, location } => (*status, Some(location.as_bytes())),
+        RequestDecision::Allow | RequestDecision::LogOnly => {
+            return Err(AdapterError::UnsupportedIntervention);
+        }
+    };
+    // BufferResponse makes these mutations legal in handle_response. The first
+    // body write replaces the original entity. A host failure traps before this
+    // function can return and before the original native owner receives OUTCOME.
+    for name in response.header.names_iter() {
+        response.header.remove(&name);
+    }
+    if let Some(location) = location {
+        response.header.set(b"location", location);
+    }
+    response
+        .header
+        .set(b"content-type", b"text/plain; charset=utf-8");
+    response.set_status(i32::from(status));
+    response.body.write(b"request rejected\n");
+    Ok(())
+}
+
 impl Adapter {
-    fn request(&self, request: &Request) -> Result<i32, AdapterError> {
+    fn request(
+        &self,
+        request: &Request,
+        response: &Response,
+        applied: &Cell<bool>,
+    ) -> Result<Option<i32>, AdapterError> {
         if !self.contexts.borrow().available() {
             return Err(AdapterError::Context);
         }
@@ -64,10 +95,18 @@ impl Adapter {
             )
         })?;
         let session = BufferedSession::begin(stream, &metadata, &body)?;
+        if session.intervention_pending() {
+            session.finish_with(|decision| {
+                apply(response, decision)?;
+                applied.set(true);
+                Ok(())
+            })?;
+            return Ok(None);
+        }
         let context = self.contexts.borrow_mut().store(session)?;
         // Reading the request has consumed it. Restore the exact bytes for next.
         request.body.write(&body);
-        Ok(context)
+        Ok(Some(context))
     }
 
     fn response(
@@ -75,6 +114,7 @@ impl Adapter {
         context: i32,
         response: &Response,
         is_error: bool,
+        applied: &Cell<bool>,
     ) -> Result<(), AdapterError> {
         let session = self.contexts.borrow_mut().take(context)?;
         if is_error {
@@ -84,18 +124,28 @@ impl Adapter {
         let status = u16::try_from(response.status()).map_err(|_| AdapterError::Metadata)?;
         let headers = headers(&response.header)?;
         let body = collect_body(response.body.read_iter())?;
-        session.complete(status, &headers, &body)?;
-        response.body.write(&body);
+        let replaced = session.complete_with(status, &headers, &body, |decision| {
+            apply(response, decision)?;
+            applied.set(true);
+            Ok(())
+        })?;
+        if !replaced {
+            response.body.write(&body);
+        }
         Ok(())
     }
 }
 
 impl Guest for Adapter {
     fn handle_request(&self, request: &Request, response: &Response) -> (bool, i32) {
-        match self.request(request) {
-            Ok(context) => (true, context),
+        let applied = Cell::new(false);
+        match self.request(request, response, &applied) {
+            Ok(Some(context)) => (true, context),
+            Ok(None) => (false, 0),
             Err(_) => {
-                failed(response);
+                if !applied.get() {
+                    failed(response);
+                }
                 (false, 0)
             }
         }
@@ -108,9 +158,18 @@ impl Guest for Adapter {
         response: &Response,
         is_error: bool,
     ) {
-        if self.response(context, response, is_error).is_err() {
+        let applied = Cell::new(false);
+        if self
+            .response(context, response, is_error, &applied)
+            .is_err()
+            && !applied.get()
+        {
             failed(response);
         }
+        // If a later MSE1 exchange failed after the SDK mutation completed,
+        // retain that denial/redirect. Another SDK body write would append to
+        // it, and cannot undo the original completed API calls. Native normal
+        // finalization and physical client delivery remain separately unproved.
     }
 }
 

@@ -97,6 +97,14 @@ impl<T: Read + Write> ResponseClient<T> {
         self.context.pending.is_some()
     }
 
+    /// Whether a pending NoBody P2 BEGIN still needs the separate wire EOS.
+    /// This query neither sends EOS nor acknowledges a host intervention.
+    pub fn request_eos_pending(&self) -> bool {
+        self.context.no_body_request
+            && !self.context.request_eos
+            && self.context.pending.as_ref().is_some_and(|p| p.phase == 3)
+    }
+
     /// Sends bounded response metadata after a completed allowed request.
     ///
     /// # Errors

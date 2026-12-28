@@ -1982,3 +1982,22 @@ limits are not total guest/host heap limits; response buffering precedes the
 callback and proves no streaming/first-byte semantics. Go middleware retirement,
 full action parity and complete profile acceptance remain open. Full migration
 acceptance remains 0/10.
+
+### Buffered WASI native actions component, 2026-12-28
+
+The original MSE1 transport now retains P1/P2 Deny/Redirect decisions until
+the actual SDK response mutation completes. Buffered P3/P4 decisions use the
+same owner. Only then does the guest send the separate host outcome and
+validate FINISH/DESTROY; no original-response COMMIT is invented. Native
+finalization failure after a completed SDK mutation preserves that response
+instead of appending a second error body. Allow preserves the original bytes.
+
+Both physical compilers 1.100.1 and 1.90.0 pass the 26 portable guest tests,
+WASI build, native/WASI warning-denied Clippy and Rustdoc. Twenty Framework
+functional guards pass. Portable module line coverage is 95.57%; SDK callbacks
+and actual host delivery are outside that measurement. The isolated Framework
+action lane preserves five original action definitions and adds three separate
+redirect markers, alongside the three existing Allow controls. Actual host
+qualification follows this source checkpoint and is not claimed here. Both SDK
+buffers remain mandatory; streaming, first-byte behavior, Go replacement and
+complete profile acceptance remain open. No shared Core, dependency or C change.

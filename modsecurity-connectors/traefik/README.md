@@ -210,8 +210,9 @@ and only after the matching connection-phase BEGIN.
 These synchronous clients provide the protocol layer for the Rust migration.
 The transport and HTTP writer remain caller-owned; the clients do not select a
 Wasm API or prove a physical client connection abort. The buffered guest below
-has separate Allow-path host evidence; Go middleware replacement, disruptive
-host actions and complete profile acceptance remain open.
+has separate historical Allow-path host evidence. It now applies buffered
+precommit interventions; Go middleware replacement, streaming/late-action
+parity and complete profile acceptance remain open.
 
 ## Buffered WASI handoff guest
 
@@ -244,16 +245,30 @@ callback consumes it through response EOS and FINISH/DESTROY. Each exchange
 renews a finite 500 ms I/O budget after origin idle time, preserving the
 original native lifetime.
 
-This first adapter handles the allowed buffered path. Unsupported interventions
-and operational errors return a fixed 502 response and drop the original owner.
-It sends no COMMIT or HostOutcome based on unconfirmed host writes. The guest
+The adapter preserves Allow/LogOnly bytes and applies native P1/P2 Deny or
+Redirect before calling the backend. P3/P4 interventions replace the buffered
+origin response before host release. It clears origin headers, sets the exact
+native status and redirect Location, and replaces the body with `request rejected\n`.
+Only after those actual SDK calls return does the original MSE1 owner send
+OUTCOME and validate FINISH/DESTROY. Request-body None keeps its explicit wire
+EOS when a P2 decision already came from BEGIN. No original-response COMMIT is
+sent. SDK completion does not prove later HTTP delivery to the client.
+
+Operational failures before a completed host action return a fixed 502 and drop
+the original owner. If a later MSE1 acknowledgement/finalization fails after the
+SDK mutation completed, the staged intervention stays intact and the owner is
+dropped; native normal cleanup and client delivery are not fabricated. A second
+SDK body write would append and cannot undo the first mutation. Callers without
+a host writer still reject interventions without OUTCOME or finalization. The guest
 retains at most 64 KiB of each body and 48 KiB/128 copied headers; SDK temporary
 allocations and the host's buffered origin response are additional memory.
 These are not total guest or host heap limits.
 
-Both actual Rust 1.100.1 and 1.90.0 pass eleven adapter tests, fresh WASI builds,
-strict native/WASI Clippy and Rustdoc checks. Formatting is checked with the
-existing physical formatters. These remain component results. The existing
+Both actual Rust 1.100.1 and 1.90.0 pass 26 portable adapter/session tests and
+fresh WASI builds. The tests cover all eight P1-P4 Deny/Redirect combinations,
+host-callback-before-OUTCOME ordering, failure without false finalization,
+NoBody P2 EOS and LogOnly continuation. These remain component results; actual
+SDK callbacks and HTTP client results require the separately bound host lane. The existing
 Stable/MSRV CI matrix also checks this standalone package after native checks.
 
 Separate actual Traefik 3.8.3 runs with guest SDK 1.2.0 and native SDK 3.0.19
@@ -267,9 +282,11 @@ responses pass the expected status 200 and exact 24-byte body checks.
 The native markers and ordered events support original transaction/state
 continuity through the callbacks. One FD, connection and BEGIN remain an
 inference from frozen source plus these runs; no direct syscall, peer-PID or
-VM-identity measurement was made. This is the first buffered Allow-path host
+VM-identity measurement was made. This is the historical buffered Allow-path host
 checkpoint, without COMMIT/HostOutcome or physical deny/redirect/late-action
-qualification. Streaming and first-byte semantics remain open.
+qualification of the new code. Streaming and first-byte semantics remain open.
+The SDK still requires BufferRequest and BufferResponse; this bounded guest is
+not a complete replacement for the streaming Go middleware.
 
 The runs bind Parent d11f3a92 / Framework 0c3e6f07 in a development combination;
 the recorded Framework revision remains unchanged. They do not qualify a clean
