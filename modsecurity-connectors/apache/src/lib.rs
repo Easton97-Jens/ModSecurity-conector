@@ -8,6 +8,8 @@
 
 mod config;
 mod ctx;
+#[cfg(test)]
+mod engine_tests;
 #[cfg(not(test))]
 mod ffi;
 /// Borrowed header conversion and Common resource-budget helpers for adapters.
