@@ -84,8 +84,8 @@ are the routes of the template connectors; the Rust connectors take them over.
 
 `compatibility_only` is a promotion/evidence designation, not an exemption from
 the shared transaction contract. Where an enabled compatibility route can
-carry traffic, it uses its listed contract profile: `ext_authz` is
-`compatibility_only` and requires its response companion for P3/P4;
+carry traffic, it uses its listed contract profile. `ext_authz` is `compatibility_only`
+and requires its response companion for P3/P4;
 `forwardAuth` is `compatibility_only` and requires its response companion for
 P3/P4. The selected Stock lighttpd route is the traffic-owning
 `stock-lighttpd-sidecar`: a private literal-loopback HTTP/1.1 sidecar owns one
