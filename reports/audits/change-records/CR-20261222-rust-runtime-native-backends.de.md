@@ -3302,3 +3302,30 @@ mit 285 physisch geprüften Belegen und Root-Artefaktbindung
 `2b5b23635e93cbb983ac197c728e23e98b7a4c39ed79a27ead9fba9070285c99`
 bleiben vom früheren Stable-Review getrennt. Docs, Commit und Source-Checkpoint
 sind keine neue Envoy-Proxy- oder vollständige Profilabnahme; 0/10 bleiben offen.
+
+
+### Apache-Quellstand für behandelte Outputfehler (2026-12-29)
+
+Der Rust-Outputfilter von Apache gibt jetzt `AP_FILTER_ERROR` aus dem
+ausgewählten HTTPD-SDK zurück, nachdem `ap_die` eine Ablehnung vor dem
+Commit behandelt hat. Der leere Phase-4-Zweig reicht diesen behandelten
+Status weiter; andere Fehler behalten den bisherigen Fehler- und
+Abbruchpfad. Die aktuellen HTTPD-2.4.72-Header dokumentieren diesen
+Rückgabevertrag. Apache- und libModSecurity-Quellen werden nicht geändert.
+
+Für diese Quellkorrektur liegen die unabhängige Prüfung der zwei Stellen
+und die Formatterprüfung mit physischem Rust1.90 vor. Kompilierung, native
+Unittests, Clippy und der neue Hosttest stehen an diesem Quellstand noch
+aus. Der unveränderte ursprüngliche Phase-3-Fall liefert an Parent028/
+Frameworkfe22 bereits403; seine echte Lane bleibt aber FAIL: Der strikte
+abschließende Bytejoin beobachtet263 Hostbytes gegenüber239 Clientbytes.
+Dieser Patch beweist keine Behebung der Abweichung. Beide fehlgeschlagenen
+Rohbelege und eine unabhängige exakte alte DSO bleiben erhalten; nur ihre
+zwei neuen reproduzierbaren Cargo-Caches wurden nach vollständiger
+Manifest- und Aliasprüfung freigegeben.
+
+Die nächsten Hostprüfungen behalten Originalfall, Regeln, Erwartungen und
+strikte Bytegleichheit. Eine separate ausdrücklich gewählte synthetische
+leere Phase-4-Antwort muss null native Responsebytes, EOS und sämtliche
+Precommit-Felder belegen, bevor sie die zweite Rückgabestelle qualifiziert.
+Quellprüfung und ein leerer Clientbody belegen diesen Laufzeitpfad nicht.

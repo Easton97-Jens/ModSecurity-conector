@@ -96,7 +96,7 @@ unsafe fn reject_before_commit(
         ap_remove_output_filter(filter);
         if status >= 300 {
             ap_die(status, r);
-            0
+            AP_FILTER_ERROR as _
         } else {
             APR_EGENERAL as _
         }
@@ -281,8 +281,12 @@ unsafe fn visit_body(
                 // A healthy completed rule decision is not a connector
                 // failure. Preserve its first cause and finalization state.
                 return Ok(abort_output(r, saved));
-            } else if reject_before_commit(filter, terminal, saved) != 0 {
-                return Err(host_error());
+            } else {
+                let status = reject_before_commit(filter, terminal, saved);
+                if status != AP_FILTER_ERROR as _ {
+                    return Err(host_error());
+                }
+                return Ok(status);
             }
         } else {
             // P4 is complete but the contract remains nonterminal. Mark the

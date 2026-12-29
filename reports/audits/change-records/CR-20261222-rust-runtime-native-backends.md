@@ -3057,3 +3057,28 @@ with 285 physically checked records and Root artifact retention
 remain distinct from the earlier Stable review. Docs, commits and source
 checkpoints do not establish new Envoy proxy-host or complete profile acceptance;
 0/10 remain open.
+
+
+### Apache handled-output source checkpoint (2026-12-29)
+
+The Apache Rust output filter now returns the selected HTTPD SDK's
+`AP_FILTER_ERROR` after `ap_die` has handled a precommit denial. The empty
+phase-4 branch propagates that handled status; other errors retain the
+existing failure and abort path. The current HTTPD 2.4.72 headers document
+this return contract. No Apache or libModSecurity source is changed.
+
+This source correction has an independent two-site review and the physical
+Rust 1.90 formatter check. Compilation, native unit tests, Clippy and the
+fresh host regression are still pending at this source checkpoint. The
+unchanged original phase-3 case already returns 403 at Parent028/Frameworkfe22,
+but its genuine lane remains FAIL: the strict final access-byte join observes
+263 host bytes versus239 client bytes. This patch is not evidence that the
+discrepancy is resolved. Both failed raw runs and an independent exact old
+DSO remain retained; only their two new reproducible Cargo caches were
+released after complete manifest/alias review.
+
+The next host checks retain the original case, rules, assertions and strict
+byte equality. A separate opt-in synthetic empty phase-4 response must prove
+zero native response bytes, EOS and all precommit fields before it can
+qualify the second return site. Neither source inspection nor an empty
+client body establishes that runtime result.
