@@ -121,8 +121,10 @@ serializes actual native owners. Tokio and the futures-aware mutex are retained;
 these tests are not replaced with mocks. After retirement, physical Rust1.100.1
 passes all3 default library tests (including both actual SDK tests), all3 mock
 library tests and strict all-target Clippy offline/locked. Core547/547 and the
-nine-profile registry checks pass. Native-HTX feature tests, a fresh host build/run
-and MSRV verification remain pending. The default library build still does not
+nine-profile registry checks pass. Componentf677 additionally passes all13 native-HTX/engine feature tests, strict
+feature Clippy and a fresh HAProxy3.2.28 direct-SDK build without the optional
+--direct-engine flag. Fresh HTTP-host/MSRV results and qualification of Main
+with its additional Envoy test change remain pending. The default library build still does not
 register a native filter.
 
 Full direct/companion host, protocol/version, configuration/worker, reload/load
