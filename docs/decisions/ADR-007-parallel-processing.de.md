@@ -124,7 +124,7 @@ CPU-Ausführung. Vollständige Workspace-Ergebnisse stehen im bestehenden Change
 Record.
 
 An diesem Pilotstand verweigerte Composite-/ext_authz-Pool den Start bis zur
-Companion-/Token-Zuordnung. Die Singleton-Fortsetzung unten aktualisiert diesen
+Companion-/Token-Zuordnung. Die datierten Fortsetzungen unten aktualisieren diesen
 Umfang. Andere externe Dienste, native Host-MPMs,
 1/2/4/CPU-Anzahl-Leistung, p50/p95/p99, Langzeitspeicher, Reload, breite Fehler-/
 Fuzz-/Mutationstests und vollständige ursprüngliche Profilabnahme bleiben offen.
@@ -132,8 +132,8 @@ Eine projektweite Mehrkern- oder Produktionsabnahme wird nicht behauptet.
 
 ## Isolierter Composite-Besitzer, 2026-12-28
 
-Ausdrückliches Composite-gRPC nimmt jetzt genau einen Prozess-Worker an. Beide
-öffentlichen Einstiege nutzen den gemeinsamen Bootstrap und leiten Autorisierung
+Am Stand 2026-12-28 nahm ausdrückliches Composite-gRPC genau einen Prozess-Worker
+an. Beide öffentlichen Einstiege nutzen den gemeinsamen Bootstrap und leiten Autorisierung
 und den ausschließlich für Antworten zuständigen ext_proc-Beobachter an dasselbe
 authentifizierte Kind weiter. Dessen vorhandene Runtime und CompanionRegistry
 halten die ursprüngliche native Transaktion. Das Frontend enthält RPC-Zulassung
@@ -154,14 +154,57 @@ und bestehender HTTP/2-Sendepufferanteile. Dies unterscheidet sich von den acht
 maximalen Nachrichtenplätzen des direkten Piloten. Ausgegebene Datenframes
 halten ihre Reservierung auch über das Body-EOS hinaus.
 
-Composite-Anzahlen über eins bleiben abgewiesen, auch `auto`, wenn seine normale
-Auflösung über eins liegt. Es gibt keinen stillschweigenden Singleton-Rückfall.
-HTTP-Autorisierung mit Pool wird vor Listener-/Native-Start abgewiesen; der
-bisherige HTTP-Modus ohne Pool bleibt verfügbar. Companion-Zuordnung für mehrere
-Worker, HTTP-Pool-Routing, automatischer Ersatz/Reload und vollständige Host-/
-Profilabnahme bleiben erforderliche Arbeit. Aktuelle Connector-README und
-bestehender Change Record beschreiben implementierte Einstellungen und die an
-ihre Quellen gebundene Prüfung.
+An diesem Stand wurden Composite-Anzahlen über eins abgewiesen, auch `auto`,
+wenn seine normale Auflösung über eins lag. Die datierte Fortsetzung unten ersetzt
+diese Startbeschränkung. Es gibt keinen stillen Singleton-Rückfall. HTTP-
+Autorisierung mit Pool bleibt vor Listener-/Native-Start abgewiesen; der bisherige
+HTTP-Modus ohne Pool bleibt verfügbar. HTTP-Pool-Routing, automatischer Ersatz/
+Reload und vollständige Host-/Profilabnahme bleiben erforderliche Arbeit.
+
+### Finanzierte Composite-gRPC-Pools, 2026-12-29
+
+Der aktuelle Code unterstützt finanzierte ausdrückliche Mehrworker-Pools und
+erhält `ENGVOYEXT_PROC_ENGINE_WORKERS=1` sowie den bestehenden Besitzerpfad ohne
+`ENGVOYEXT_PROC_ENGINE_WORKERS`. `auto` nutzt seine tatsächliche CPU-/Stream-
+Auflösung und muss diese exakte Anzahl finanzieren; ein Ergebnis über eins ist
+nicht pauschal verboten, hat in den ausdrücklichen N=2-Belegen aber keine
+Runtimequalifikation. Die
+[Connector-README](../../modsecurity-connectors/engvoyext_proc/README.de.md)
+enthält das bestehende Konfigurations-/CLI-Beispiel und die Drahtbilanz.
+
+P/T werden auf das globale Aktivbudget geklemmt; konservative Pi/Ti/Ai/Bi-Anteile
+summieren sich zu den jeweiligen globalen Grenzen. Fehlende positive Companion-
+Anteile oder ein Workerbyteanteil unter einem begrenzten RPC werden vor dem
+Start abgewiesen. Das Frontend hält Kanäle und Routing-/IO-Zustand; ursprünglicher
+nativer Besitzer, Einmalübernahme-Register, TTL und Cleanup bleiben je Kind.
+Erfolgreiche Autorisierung ergänzt kanonische Dezimalstrings
+`pool_slot`/`pool_generation` in `envoy.filters.http.ext_authz` neben unverändertem
+`lease` und numerischem Protobuf-`version`-Wert `1`. Die Generation stammt von
+`mark_ready` für den tatsächlichen Slot. Weder Token-Besitzersuche noch Retry oder
+Broadcast findet statt.
+
+Der erste Beobachterframe wird nach nachverfolgter Registrierung/globaler
+IO-Reservierung innerhalb der ursprünglichen/Idle-Deadline gelesen und ohne
+verlängerte Lebensdauer einmal an das gewählte Kind weitergereicht. Native TX-
+Plätze bleiben von globalen/Worker-Drahtplätzen getrennt, die vorhandene Bodies/
+Frames halten; keiner belegt native Heaps/RSS. Unter dem kurzen Registrierungsmutex
+wird kein Await gehalten.
+
+Der Source-v3-Snapshot
+`ec1e0982bb5618f1eecb3ceda6a8c4c096073167f888c85f91bf91798d651a59`
+hat drei bestandene Stable-1.100.1-/SDK-3.0.19-Pooltests: 8 ursprüngliche TX,
+39 FNV-Events, 8 normale P5 und sechs Kindidentitäten. Mit 36 ausgewählten
+Regressionen (18 Library/10 Singleton/8 Direct) bestehen 39 verschiedene
+gewählte Stable-Tests; Clippy `-D warnings` besteht. Physisches Rust 1.90.0
+besteht dieselben 39 gewählten Fälle auf Source-v3: Compile 108.490 s
+(0 fresh/101 rebuilt), danach Clippy `-D warnings` in 80.626 s ohne Diagnose.
+Stable39 plus MSRV39 bedeutet 78 Ausführungen von 39 Definitionen; drei SDK-
+Poolfälle je Compiler bleiben von den 36 Regressionsdefinitionen getrennt.
+Coverage ist **NOT_RUN**. Historische Envoy-1.40.2-Hostergebnisse behalten ihre
+Quellen-/Artefaktidentität;
+diese Tests ergänzen keine Proxyhost-/Vollprofil- oder gemessene Mehrkernabnahme.
+Der bestehende Change Record erhält ursprüngliche RED-/FAILs und exakte Belege.
+Es wird kein unveröffentlichter Featurecommit unterstellt.
 
 ## Entscheidung
 

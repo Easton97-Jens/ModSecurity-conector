@@ -5,6 +5,7 @@
 # Required: cargo with rustfmt, and an absolute OUTPUT_ROOT (default:
 # RUNNER_TEMP) outside the checkout; Cargo writes its build output to
 # $OUTPUT_ROOT/rust-target and $OUTPUT_ROOT/rust-target-mock.
+# An unset TMPDIR defaults to this validated output root for runtime fixtures.
 #
 # The engine backend links libModSecurity >= 3.0.18; the build refuses older
 # headers. MODSECURITY_INCLUDE_DIR and MODSECURITY_LIB_DIR select that build;
@@ -43,6 +44,11 @@ case "$output_root" in /*) ;; *) fail "OUTPUT_ROOT (or RUNNER_TEMP) must be an a
 case "$output_root/" in "$repo_root"/*) fail "OUTPUT_ROOT must be outside the checkout" ;; *) : ;; esac
 command -v cargo >/dev/null 2>&1 || blocked "cargo is not installed"
 [ -d "$output_root" ] || fail "OUTPUT_ROOT does not exist: $output_root"
+
+if [ "${TMPDIR+x}" != x ]; then
+    TMPDIR=$output_root
+    export TMPDIR
+fi
 
 manifest="$repo_root/Cargo.toml"
 

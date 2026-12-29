@@ -115,7 +115,7 @@ an actual Envoy host benchmark or proof of simultaneous native CPU execution.
 Complete workspace results are recorded in the existing Change Record.
 
 At this pilot checkpoint, composite/ext_authz pool mode refused startup pending
-companion/token affinity. The singleton continuation below updates that scope.
+companion/token affinity. The dated continuations below update that scope.
 Other external services, native-host MPM coverage,
 1/2/4/CPU-count performance, p50/p95/p99, long-duration memory, reload, broad
 fault/fuzz/mutation and full original-profile acceptance remain open. No
@@ -123,8 +123,8 @@ project-wide multicore or production acceptance is claimed.
 
 ## Isolated composite owner, 2026-12-28
 
-Explicit composite gRPC now accepts exactly one process worker. Both public
-entry points use the shared bootstrap and forward authorization and the
+At the 2026-12-28 checkpoint, explicit composite gRPC accepted exactly one
+process worker. Both public entry points use the shared bootstrap and forward authorization and the
 response-only ext_proc observer to that same authenticated child. Its existing
 Runtime and CompanionRegistry retain the original native transaction. The
 frontend contains RPC admission and transport state; native handles and Core
@@ -142,13 +142,52 @@ each, including conservative framing/codec and existing HTTP/2 send-buffer
 allowances. This differs from the direct pilot's eight maximum-message slots.
 Emitted data frames retain their reservation even beyond body EOS.
 
-Composite counts above one remain rejected, including `auto` when its normal
-resolution exceeds one. No silent singleton fallback is introduced. HTTP
-authorization with a pool is rejected before listener/native startup; existing
-HTTP mode without a pool remains available. Multiple-worker companion affinity,
-HTTP pool routing, automatic replacement/reload and full host/profile acceptance
-remain required work. The current connector README and existing Change Record
-describe the implemented settings and source-qualified verification.
+At that checkpoint, composite counts above one were rejected, including `auto`
+when its normal resolution exceeded one. The dated continuation below supersedes
+that startup restriction. There is no silent singleton fallback. HTTP authorization
+with a pool is still rejected before listener/native startup; existing HTTP mode
+without a pool remains available. HTTP pool routing, automatic replacement/reload
+and full host/profile acceptance remain required work.
+
+### Funded composite gRPC pools, 2026-12-29
+
+Current code supports funded explicit multiworker pools while retaining
+`ENGVOYEXT_PROC_ENGINE_WORKERS=1` and the existing owner path when
+`ENGVOYEXT_PROC_ENGINE_WORKERS` is unset. `auto` uses its actual CPU/active-stream
+resolution and must fund that exact count; an above-one result is not forbidden
+unconditionally, but has no runtime qualification in the explicit N=2 evidence.
+The [connector README](../../modsecurity-connectors/engvoyext_proc/README.md)
+contains the existing configuration/CLI example and wire accounting.
+
+P/T are clamped to the global active budget; conservative Pi/Ti/Ai/Bi shares sum
+to the corresponding global limits. Missing positive companion shares or a worker
+byte share below one bounded RPC are refused before startup. The frontend keeps
+channels and routing/IO state, and the original native owner/one-claim registry,
+TTL and cleanup remain in each child. Successful authorization adds canonical
+decimal-string `pool_slot`/`pool_generation` in `envoy.filters.http.ext_authz` beside
+unchanged `lease` and numeric Protobuf `version` value `1`. Generation comes from
+`mark_ready` for the actual slot. No token-owner search, retry or broadcast occurs.
+
+The first observer frame is read after tracked registration/global IO reservation
+within the original/idle deadline, then forwarded once to the selected child
+without renewing lifetime. Native TX permits are separate from global/worker
+wire permits retained by existing bodies/frames; neither proves native heap/RSS.
+No await is held under the short registration mutex.
+
+The source-v3 snapshot
+`ec1e0982bb5618f1eecb3ceda6a8c4c096073167f888c85f91bf91798d651a59`
+has three passing Stable 1.100.1/SDK 3.0.19 pool tests: 8 original TX, 39 FNV events,
+8 normal P5 and six child identities. Together with 36 selected regressions
+(18 library/10 singleton/8 direct), 39 distinct selected Stable tests pass;
+Clippy `-D warnings` passes. Physical Rust 1.90.0 passes those same 39 selected
+cases on source-v3: compile 108.490 s (0 fresh/101 rebuilt), followed by Clippy
+`-D warnings` in 80.626 s without a diagnostic. Stable39 plus MSRV39 means 78
+executions of 39 definitions, including three SDK pool cases per compiler
+separately from the 36 regression definitions. Coverage is **NOT_RUN**.
+Historical Envoy 1.40.2 host results keep their
+original source/artefacts; these tests add no proxy-host/full-profile or measured
+multicore acceptance. The existing Change Record retains the original RED/FAILs
+and exact receipts. No unpublished feature commit is implied.
 
 ## Decision
 

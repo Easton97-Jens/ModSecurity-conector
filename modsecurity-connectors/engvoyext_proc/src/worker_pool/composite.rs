@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! One private native owner serves authorization and its response observer.
+//! Each authorization and response observer stay on the original private owner.
 #![forbid(unsafe_code)]
 
 use super::*;
@@ -35,14 +35,25 @@ impl Owner {
         rules: Option<String>,
         index: usize,
         limits: StreamLimits,
+        capacity: Option<composite_quotas::Capacity>,
     ) -> Result<(Self, JoinHandle<()>), Error> {
         if composite {
+            let capacity =
+                capacity.ok_or_else(|| invalid("composite private worker share is missing"))?;
             let (engine, worker) = if let Some(path) = runtime {
-                CompositeEngine::start_process_worker(path, index, limits)?
+                CompositeEngine::start_process_worker(
+                    path,
+                    index,
+                    limits,
+                    capacity.pending,
+                    capacity.total,
+                )?
             } else {
-                CompositeEngine::start(
+                CompositeEngine::start_rules_process_worker(
                     rules.ok_or_else(|| invalid("worker rules selection missing"))?,
                     limits,
+                    capacity.pending,
+                    capacity.total,
                 )?
             };
             Ok((Self::Composite(engine), worker))
@@ -83,7 +94,8 @@ impl Owner {
 
 #[derive(Clone)]
 struct FrontendAuthorization {
-    channel: Channel,
+    routes: composite_routes::Routes,
+    admission: WorkerAdmission,
     gate: Arc<Mutex<()>>,
     tasks: TaskTracker,
     cancel: CancellationToken,
@@ -109,6 +121,13 @@ impl Authorization for FrontendAuthorization {
             if self.tasks.is_closed() {
                 return Err(Status::unavailable("native worker relay admission closed"));
             }
+            // This lease bounds only unary dispatch and chooses a ready
+            // generation. The original child's native permit survives it.
+            let dispatch = self.admission.try_acquire().map_err(|_| {
+                Status::resource_exhausted("native authorization dispatch unavailable")
+            })?;
+            let selected = self.routes.selected(&dispatch)?;
+            selected.bind(&reservation)?;
             // No native transaction lease is created/released here. If an
             // internal gRPC handoff cannot be delivered, the child's pending
             // Core admission remains held until its canonical cleanup/TTL.
@@ -116,6 +135,8 @@ impl Authorization for FrontendAuthorization {
                 self.clone(),
                 request.into_inner(),
                 reservation,
+                selected,
+                dispatch,
                 sender,
             ));
         }
@@ -128,10 +149,13 @@ async fn unary_job(
     frontend: FrontendAuthorization,
     request: CheckRequest,
     reservation: Arc<io_gate::Reservation>,
+    selected: composite_routes::Selected,
+    dispatch: WorkerLease,
     mut reply: oneshot::Sender<Result<Response<CheckResponse>, Status>>,
 ) {
+    let _dispatch = dispatch;
     let mut client = AuthorizationClient::new(io_gate::Transport::new(
-        frontend.channel,
+        selected.channel.clone(),
         Some(Arc::clone(&reservation)),
     ))
     .max_decoding_message_size(frontend.max_message)
@@ -144,7 +168,7 @@ async fn unary_job(
         () = reply.closed() => return,
         result = timeout_at(reservation.deadline, client.check(Request::new(request))) => {
             match result {
-                Ok(result) => result.map(|response| Response::new(response.into_inner())),
+                Ok(result) => result.and_then(|response| selected.associate(response.into_inner()).map(Response::new)),
                 Err(_) => Err(Status::deadline_exceeded("native authorization relay deadline exceeded")),
             }
         }
@@ -167,6 +191,13 @@ pub(super) async fn serve(
         frame_budget,
         lifetime,
     )?;
+    let routes = composite_routes::Routes::new(
+        &pool.channels,
+        &pool.generations,
+        pool.limits,
+        frame_budget,
+        lifetime,
+    )?;
     let relay = Relay {
         channels: Arc::new(pool.channels.clone()),
         admission: pool.admission.clone(),
@@ -177,16 +208,19 @@ pub(super) async fn serve(
         max_message,
         frame_budget,
         composite: true,
+        routes: Some(routes.clone()),
     };
     let authorization = FrontendAuthorization {
-        channel: pool.channels[0].clone(),
+        routes,
+        admission: pool.admission.clone(),
         gate: Arc::clone(&pool.gate),
         tasks: pool.tasks.clone(),
         cancel: pool.cancel.clone(),
         max_message,
     };
     log::info!(
-        "ext_authz process pool ready workers=1 listener={}",
+        "ext_authz process pool ready workers={} listener={}",
+        pool.channels.len(),
         listener.local_addr()?
     );
     let (shutdown, receiver) = watch::channel(false);

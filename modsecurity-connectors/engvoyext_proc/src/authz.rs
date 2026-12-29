@@ -246,7 +246,6 @@ fn http_terminal_status(metadata: &Struct) -> Option<u16> {
 }
 
 /// Authenticated by the local Envoy filter chain, never by HTTP headers.
-#[cfg(test)]
 pub(crate) fn local_reply(message: &ProcessingRequest) -> bool {
     local_reply_for(message, Transport::Grpc)
 }

@@ -325,9 +325,13 @@ async fn observer_eof_cancel_and_idle_finish_the_original_transaction_and_recove
 }
 
 #[tokio::test]
-async fn composite_http_multiple_and_auto_workers_reject_before_binding_or_native_start() {
+async fn composite_http_and_underfunded_worker_counts_reject_before_binding_or_native_start() {
     for selection in ["http", "2", "auto"] {
         let fixture = Fixture::new();
+        fixture.configure(
+            "",
+            "response_companion_pending_limit=1\nresponse_companion_total_limit=1",
+        );
         let mut command = fixture.command();
         if selection == "http" {
             command.env("ENGVOYEXT_PROC_AUTHZ_TRANSPORT", "http").env(

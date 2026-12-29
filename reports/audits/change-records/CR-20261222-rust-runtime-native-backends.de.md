@@ -3192,3 +3192,113 @@ Profilabnahme bleibt 0/10**; die gesamte Migration bleibt unvollständig.
 ### Nachtrag zu Dokumentationslinks mit gepinntem Framework (2026-12-29)
 
 Die tatsächliche Parent-CI an `7fb2b3da` lehnte einen lokalen Link auf den neuen Framework-Katalog ab, weil der aufgezeichnete Framework-Gitlink weiterhin `42f34b33` auswählt. Die vier Readerlinks nennen jetzt die unveränderliche, bereits veröffentlichte Framework-Quelle an `45026f1319eb6585a6207ce26cecb7d04bbba04c`. Der aufgezeichnete Gitlink und sämtliche Prüfungen bleiben unverändert. Die früheren 97 Quelltests, sechs Dokuziele und der kanonische PASS mit 83.096s bleiben an den Integrationscheckpoint `7fb2b3da` / `45026f13` gebunden; dieser Nachtrag ändert ausschließlich Dokumentationslinks.
+
+
+### Finanzierter Envoy-Composite-gRPC-Pool, 2026-12-29
+
+Diese datierte Fortsetzung erhält jedes vorherige CR-Byte und historische N=1-
+Ergebnis unverändert. Der geprüfte Source-v3-Snapshot ist
+`ec1e0982bb5618f1eecb3ceda6a8c4c096073167f888c85f91bf91798d651a59`,
+auf Basis `e3f7becb7230a2779f449b011cd9de7c96fa1b6d` plus zehn deklarierter Quell-/
+Testdateien. Dies ist ein privater Quellsnapshot, kein erfundener veröffentlichter
+Featurecommit.
+
+#### Implementierter Vertrag
+
+Finanzierte Composite-gRPC-Pools erhalten konservative Pi/Ti/Ai/Bi-Summen und
+weisen unfinanzierte aufgelöste Anzahlen vor dem Start ab. Erfolgreiche
+Autorisierung und ihr Beobachter verwenden denselben tatsächlichen bereiten
+Slot und dieselbe `mark_ready`-Generation. Kanonische Dezimalstrings
+`pool_slot`/`pool_generation` begleiten den unveränderten opaken `lease` und den
+numerischen Protobuf-`version`-Wert `1` in `envoy.filters.http.ext_authz`.
+Der erste Beobachterframe bleibt innerhalb nachverfolgter Registrierung/globaler
+IO-Reservierung und ursprünglicher/Idle-Deadline, bindet den Workeranteil und
+wird einmal weitergeleitet. Weder Token-Besitzersuche/Retry/Broadcast noch eine
+native Parent-TX wird eingeführt. Native Einmalübernahme-/TTL-/P5-Ownership bleibt
+im Kind, getrennt von globalen/Worker-Drahtplätzen für Bodies/Frames; IO-Gewichte
+messen keine nativen Heaps/RSS. Ausdrückliches N=1 und der Pfad ohne Workeranzahl
+bleiben erhalten. HTTP-Pools bleiben abgewiesen. `auto` verwendet die tatsächliche
+Finanzierungsprüfung der aufgelösten Anzahl; finanziertes auto>1 ist implementiert,
+durch die N=2-Belege aber nicht runtimequalifiziert.
+
+#### Beobachtete Validierung und erhaltene Fehler
+
+- [x] Echtes Baseline-Guard-RED bleibt erhalten. Auch das spätere tatsächliche
+  Protobuf-Value-Literal-Compile-FAIL `E0639` bleibt; bestehende APIs
+  `crate::string_value` und `Struct::default` korrigieren die Konstruktion ohne
+  Änderung an Routing/Ownership.
+- [x] Green4 erhält 38 Rohbelege und drei exakte Stable-1.100.1-/SDK-3.0.19-Pool-
+  PASSes: 8 ursprüngliche native TX, 39 unabhängig verifizierte FNV-Events,
+  8 normale P5, sechs konkrete native Kind-PIDs. Unabhängiges Review: 0 Befunde.
+- [x] Stable-Regression und Fortsetzung bestehen 36 verschiedene ausgewählte
+  Tests: 18 Library, 10 Singleton, 8 Direct. Mit den drei neuen Poolfällen sind
+  das 39 verschiedene gewählte Stable-Tests; keine vollständige Workspace-
+  Behauptung folgt daraus.
+- [x] Ausgewähltes Clippy `-D warnings` besteht in 73.970 s.
+- [x] Physisches Rust 1.90.0 besteht dieselben 39 exakten gewählten Fälle auf
+  Source-v3: 18 Library, 3 SDK-Pool, 10 Singleton und 8 Direct. Compile PASS in
+  108.490 s (0 fresh/101 rebuilt); anschließendes Clippy `-D warnings` PASS
+  in 80.626 s ohne Diagnose. Stable39 plus MSRV39 sind 78 Ausführungen derselben
+  39 Definitionen; drei SDK-Poolfälle je Compiler bleiben von den 36
+  Regressionsdefinitionen getrennt. Das folgende Result bindet nur Source-v3/
+  ec1e0982 am E3-plus-zehn-Dateien-Snapshot, ohne erfundenen Featurecommit oder
+  Proxyhost.
+- [ ] Coverage ist **NOT_RUN**; kein Prozentwert wird behauptet. Neue physische
+  Envoy-Proxyhost-, Last-/Mehrkern- und Vollprofilabnahme bleiben offen (0/10).
+
+| Privater Beleg | SHA256 |
+| --- | --- |
+| `native-baseline-20261229/result.json` | `3da7d3d72aaee4452ce9c3bdc3fbc918b7556e9b96ae843bd5bcc6af71bc0599` |
+| `green-run-3/result.json` | `a4e983ddb76c4b2b6df0b0729bd5e74d89acabb3c1cc7ccfd58e210f38b08d31` |
+| `green-run-4/result.json` | `9139e03f77078dc4ef868f49cf6c096f15308293d2a47300ff1e886d4a4f85d5` |
+| `green-run-4/raw-manifest.json` | `72c4abbfc19f38f7b00e5861b14a38fc277021c3b25647d377cd0619e740c4e1` |
+| `native-result-review/result.json` | `72c6eddad611828427fef35aaa52a766db3d8f92c0cb8c62f404bb24a33410d1` |
+| `stable-regression-1/result.json` | `25a0937a7d36e9b9071673c4f12acd441abb51367a1bb7b844be7cd28e3ab05f` |
+| `stable-direct-continuation-1/result.json` | `6adef3c3d8b12e29cecb33a974654933601e452cd6eec6ab4393ac554bf59c67` |
+| `stable-clippy-1/result.json` | `eec630e2e44ea8e335fe3ae4658fc0b83213f4a67459f2059ab2ce0bf61268f9` |
+| Root-Result für physisches Rust 1.90.0, Source-v3 | `7be51b8c173122cf3073ff6991fdb21e866274bdcda5cc18fc56f8d05e0556ef` |
+
+Native Kindidentitäten sind durch bestandene Fixture-Assertions für Exe/SDK/
+Sockets und gespeicherte Start-/Cleanupmarker belegt. Der langsame Sampler ist
+kein vollständiger OS-Census. Unabhängige `0500`-/nlink1-ELFkopien erhalten die
+geprüften Images; das aktuelle MSRV-Target und Home bleiben nach der unten belegten
+Stable-Freigabe unversiegelt.
+Historische Envoy-1.40.2-Hostbelege behalten ihr Quellen-/Artefaktpaar und
+qualifizieren diesen neuen Quellenstand nicht.
+
+#### Finale Testrunner-, Artefakt- und Metadatenbindung
+
+Der bestehende `ci/tools/run-rust-tests.sh` exportiert jetzt nur bei leerem
+`${TMPDIR+x}` den bereits validierten `OUTPUT_ROOT` als `TMPDIR`; gesetzte
+Callerwerte bleiben erhalten. `sh -n` besteht. ShellCheck hat vorher/nachher
+nur dieselben zwei vorhandenen SC2016-Informationen, keine neue Diagnose;
+kein uneingeschränkter ShellCheck-PASS und keine deaktivierte Warnung.
+
+Die SDK-Tests liefen am Source-v3-Snapshot ohne initialisiertes Framework/MRTS.
+Nach MSRV-/Clippy-Abschluss verschob Root den vorbereiteten Framework-Worktree
+mit sechs unveränderten Metadatendateien in das tatsächliche Nestedlayout.
+MRTS bleibt uninitialisiert. Vier Rustpfade sind lokal registriert:
+320 Parent + 128 Framework, 14 Zeilen mit je 448 Referenzen. Dies ist
+Metadatenintegration, keine zusätzliche Host-/Callerqualifikation.
+Ohne `--product-contract` wählt die Legacy-CLI den C-Vertrag und scheitert im
+Rustprodukt an 154 fehlenden von 234 alten Parentpfaden. Defaultbytes und
+75/98 bleiben erhalten; die explizite Rust-Volladmission folgt nach Checkpoint.
+
+Neun unabhängige `0500`-/nlink1-Kopien erhalten sieben Stable- und zwei MSRV-ELFs.
+Root gab nur den eigenen neuen, unversiegelten Stable-Cargotarget nach geprüften
+Kopien und einem vollständigen Manifest mit 2093 Einträgen frei; Beleg
+`5e3fa7237e778c8ab056d644ad1309eafafd6da87a636c78d58ed22d65c7ff0e`.
+MSRV-Target und Home bleiben unversiegelt. Retained-Test-ELFs benötigen zum
+Replay den ursprünglichen `CARGO_BIN_EXE`-Pfad aus dem passenden Produktimage
+und die gespeicherte SDK-Umgebung.
+
+| Rust | Product ELF SHA256 | Pool-test ELF SHA256 |
+| --- | --- | --- |
+| 1.100.1 | `255ef711cf20e0ef931e2890413b23a52f17d0357e24d14d9859fab6675e82cf` | `9549bb9d5145e93395d63339a6d2c28d6aa07d710b45a0a007dbb04e533b00ac` |
+| 1.90.0 | `c2d8c9bacbd4e24d1b228e1d37c9c2cecc210ac08b1bbeea7d46b0caf6753b27` | `bc6b2a3960be204aa73358d244e24a5accbbf67fc55068bba245394d32738564` |
+
+Das MSRV-Rawmanifest `257ab4cb22e0e79e962777619e1430d53351899fe24defcd399526485e59ffae`
+mit 285 physisch geprüften Belegen und Root-Artefaktbindung
+`2b5b23635e93cbb983ac197c728e23e98b7a4c39ed79a27ead9fba9070285c99`
+bleiben vom früheren Stable-Review getrennt. Docs, Commit und Source-Checkpoint
+sind keine neue Envoy-Proxy- oder vollständige Profilabnahme; 0/10 bleiben offen.

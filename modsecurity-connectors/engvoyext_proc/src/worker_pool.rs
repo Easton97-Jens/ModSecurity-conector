@@ -3,6 +3,8 @@
 #![forbid(unsafe_code)]
 
 mod composite;
+mod composite_quotas;
+mod composite_routes;
 mod io_gate;
 
 use std::{
@@ -236,6 +238,8 @@ struct Worker {
 struct Pool {
     workers: Vec<Worker>,
     channels: Vec<Channel>,
+    generations: Vec<u64>,
+    limits: WorkerLimits,
     admission: WorkerAdmission,
     gate: Arc<Mutex<()>>,
     tasks: TaskTracker,
@@ -253,10 +257,13 @@ impl Pool {
         grace: Duration,
         stall: Duration,
         max_message: usize,
+        companion: Option<composite_quotas::Plan>,
     ) -> Result<Self, Error> {
         let mut pool = Self {
             workers: Vec::new(),
             channels: Vec::new(),
+            generations: Vec::new(),
+            limits,
             admission: WorkerAdmission::new(limits),
             gate: Arc::new(Mutex::new(())),
             tasks: TaskTracker::new(),
@@ -266,7 +273,7 @@ impl Pool {
             stall,
             max_message,
         };
-        let result = timeout(Duration::from_secs(30), pool.launch(limits)).await;
+        let result = timeout(Duration::from_secs(30), pool.launch(limits, companion)).await;
         match result {
             Ok(Ok(())) => Ok(pool),
             failure => {
@@ -279,7 +286,11 @@ impl Pool {
         }
     }
 
-    async fn launch(&mut self, limits: WorkerLimits) -> Result<(), Error> {
+    async fn launch(
+        &mut self,
+        limits: WorkerLimits,
+        companion: Option<composite_quotas::Plan>,
+    ) -> Result<(), Error> {
         let executable = std::env::current_exe()?;
         for index in 0..limits.workers().get() {
             let path = self._directory.path.join(format!("w{index}.sock"));
@@ -298,6 +309,12 @@ impl Pool {
                 .env_remove(COUNT)
                 .env_remove(DIRECTORY)
                 .env_remove(BYTES);
+            if let Some(plan) = companion {
+                let share = plan.share(index)?;
+                command
+                    .env(composite_quotas::PENDING, share.pending.to_string())
+                    .env(composite_quotas::TOTAL, share.total.to_string());
+            }
             let child = command.spawn()?;
             log::info!("ext_proc engine slot={index} spawned pid={:?}", child.id());
             self.workers.push(Worker {
@@ -324,7 +341,7 @@ impl Pool {
                 sleep(Duration::from_millis(20)).await;
             };
             self.channels.push(channel);
-            self.admission.mark_ready(index)?;
+            self.generations.push(self.admission.mark_ready(index)?);
         }
         Ok(())
     }
@@ -456,6 +473,7 @@ impl Drop for Cancel {
 }
 struct Input {
     inbound: Streaming<ProcessingRequest>,
+    first: Option<ProcessingRequest>,
     cancelled: watch::Receiver<bool>,
     failure: watch::Sender<Option<Status>>,
     _reservation: Arc<Reservation>,
@@ -477,6 +495,15 @@ fn input_step(
     Box::pin(async move {
         if *input.cancelled.borrow() {
             return None;
+        }
+        if let Some(first) = input.first.take() {
+            if Instant::now() >= input.deadline {
+                input.failure.send_replace(Some(Status::deadline_exceeded(
+                    "native worker opening deadline exceeded",
+                )));
+                return None;
+            }
+            return Some((first, input));
         }
         let received = tokio::select! {
             biased;
@@ -564,12 +591,17 @@ impl Stream for RelayReplies {
         }
     }
 }
+enum Destination {
+    Direct(Channel),
+    Composite(composite_routes::Routes),
+}
 struct RelayJob {
     input: Input,
     failure: watch::Receiver<Option<Status>>,
     cancel_input: Cancel,
     reservation: Arc<Reservation>,
-    channel: Channel,
+    destination: Destination,
+    opening_idle: Duration,
     max_message: usize,
     shutdown: CancellationToken,
     sender: mpsc::Sender<RelayReply>,
@@ -580,11 +612,26 @@ async fn relay_job(job: RelayJob) {
         failure,
         cancel_input,
         reservation,
-        channel,
+        destination,
+        opening_idle,
         max_message,
         shutdown,
         sender,
     } = job;
+    // Composite decoding/routing happens only after task registration and
+    // outside the admission mutex. The original IO permit/deadline is retained.
+    let (channel, input) = match destination {
+        Destination::Direct(channel) => (channel, input),
+        Destination::Composite(routes) => {
+            match composite_routes::open(input, routes, &shutdown, &sender, opening_idle).await {
+                Ok(selected) => selected,
+                Err(status) => {
+                    let _ = sender.try_send(RelayReply::Failed(status));
+                    return;
+                }
+            }
+        }
+    };
     let deadline = input.deadline;
     let forwarded = Forwarded(Box::pin(stream::unfold(input, input_step)));
     let io = match reservation.as_ref() {
@@ -656,6 +703,7 @@ struct Relay {
     max_message: usize,
     frame_budget: usize,
     composite: bool,
+    routes: Option<composite_routes::Routes>,
 }
 #[tonic::async_trait]
 impl ExternalProcessor for Relay {
@@ -680,7 +728,7 @@ impl ExternalProcessor for Relay {
                 .cloned()
                 .ok_or_else(|| Status::unavailable("composite RPC admission missing"))?;
             let deadline = io.deadline;
-            (Arc::new(Reservation::Composite { _io: io }), 0, deadline)
+            (Arc::new(Reservation::Composite { _io: io }), None, deadline)
         } else {
             let lease = self
                 .admission
@@ -696,12 +744,13 @@ impl ExternalProcessor for Relay {
             });
             let deadline = Instant::now()
                 + Duration::from_millis(u64::from(self.limits.max_lifetime_ms.get()));
-            (reservation, index, deadline)
+            (reservation, Some(index), deadline)
         };
         let (cancel, cancelled) = watch::channel(false);
         let (failure, failed) = watch::channel(None);
         let input = Input {
             inbound: request.into_inner(),
+            first: None,
             cancelled,
             failure,
             _reservation: Arc::clone(&reservation),
@@ -716,6 +765,15 @@ impl ExternalProcessor for Relay {
                 self.limits.idle_timeout_ms.get()
             })),
         };
+        let destination = if let Some(index) = index {
+            Destination::Direct(self.channels[index].clone())
+        } else {
+            Destination::Composite(
+                self.routes
+                    .clone()
+                    .ok_or_else(|| Status::internal("composite native routes are unavailable"))?,
+            )
+        };
         let (sender, receiver) = mpsc::channel(1);
         // TaskTracker owns completion independently of the client's HTTP/2
         // receive window. Cancellation and wait happen before child shutdown.
@@ -724,7 +782,8 @@ impl ExternalProcessor for Relay {
             failure: failed,
             cancel_input: Cancel(cancel),
             reservation: Arc::clone(&reservation),
-            channel: self.channels[index].clone(),
+            destination,
+            opening_idle: Duration::from_millis(u64::from(self.limits.idle_timeout_ms.get())),
             max_message: self.max_message,
             shutdown: self.cancel.clone(),
             sender,
@@ -764,6 +823,7 @@ struct ChildRole {
     path: PathBuf,
     parent: u32,
     index: usize,
+    companion: Option<composite_quotas::Capacity>,
 }
 
 async fn child(
@@ -777,7 +837,14 @@ async fn child(
 ) -> Result<(), Error> {
     let owner = PrivateListener::bind(&role.path, 8)?;
     let socket = UnixListener::from_std(owner.duplicate_nonblocking_listener()?)?;
-    let (engine, worker) = composite::Owner::start(composite, runtime, rules, role.index, limits)?;
+    let (engine, worker) = composite::Owner::start(
+        composite,
+        runtime,
+        rules,
+        role.index,
+        limits,
+        role.companion,
+    )?;
     let health = engine.clone();
     let watchdog = tokio::spawn(async move {
         loop {
@@ -859,14 +926,18 @@ pub(crate) async fn serve_if_configured(
         if index >= modsecurity_connector_native_engine::workers::MAX_WORKERS {
             return Err(invalid("private worker index out of range").into());
         }
-        if composite && index != 0 {
-            return Err(invalid("composite private worker requires index zero").into());
-        }
+        let companion = composite_quotas::child(
+            composite,
+            limits.max_active_streams.min(MAX_ACTIVE_STREAMS).get(),
+            text(composite_quotas::PENDING)?.as_deref(),
+            text(composite_quotas::TOTAL)?.as_deref(),
+        )?;
         child(
             ChildRole {
                 path: path.into(),
                 parent,
                 index,
+                companion,
             },
             composite,
             runtime,
@@ -879,17 +950,27 @@ pub(crate) async fn serve_if_configured(
         return Ok(true);
     }
     let Some(count) = count else {
-        if [DIRECTORY, BYTES, GRACE, STALL]
-            .into_iter()
-            .map(text)
-            .collect::<Result<Vec<_>, _>>()?
-            .iter()
-            .any(Option::is_some)
+        if [
+            DIRECTORY,
+            BYTES,
+            GRACE,
+            STALL,
+            composite_quotas::PENDING,
+            composite_quotas::TOTAL,
+        ]
+        .into_iter()
+        .map(text)
+        .collect::<Result<Vec<_>, _>>()?
+        .iter()
+        .any(Option::is_some)
         {
             return Err(invalid("worker options require explicit ENGINE_WORKERS").into());
         }
         return Ok(false);
     };
+    if text(composite_quotas::PENDING)?.is_some() || text(composite_quotas::TOTAL)?.is_some() {
+        return Err(invalid("companion shares require a private worker role").into());
+    }
     if http {
         return Err(
             invalid("composite process workers currently require gRPC authorization").into(),
@@ -897,11 +978,15 @@ pub(crate) async fn serve_if_configured(
     }
     let active = limits.max_active_streams.min(MAX_ACTIVE_STREAMS).get();
     let workers = count.parse::<WorkerCount>()?.resolve(active)?;
-    if composite && workers.get() != 1 {
-        return Err(invalid(
-            "process worker pools currently require direct ext_proc; composite affinity is pending for multiple workers",
-        ).into());
-    }
+    let companion = if composite {
+        Some(composite_quotas::Plan::configured(
+            workers,
+            active,
+            runtime.as_deref(),
+        )?)
+    } else {
+        None
+    };
     let frame_budget = if composite {
         composite::frame_budget(max_message)?
     } else {
@@ -926,7 +1011,7 @@ pub(crate) async fn serve_if_configured(
     let grace = milliseconds(GRACE, 10_000)?;
     let stall = milliseconds(STALL, 30_000)?;
     let listener = TcpListener::bind(addr).await?;
-    let mut pool = Pool::start(directory, quotas, grace, stall, max_message).await?;
+    let mut pool = Pool::start(directory, quotas, grace, stall, max_message, companion).await?;
     if composite {
         return composite::serve(listener, pool, limits, max_message, bytes, frame_budget).await;
     }
@@ -940,6 +1025,7 @@ pub(crate) async fn serve_if_configured(
         max_message,
         frame_budget,
         composite: false,
+        routes: None,
     };
     log::info!(
         "ext_proc process pool ready workers={} listener={}",

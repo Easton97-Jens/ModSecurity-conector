@@ -39,6 +39,24 @@ pub(super) struct Gate(Arc<Inner>);
 pub(super) struct Reservation {
     owner: Arc<Inner>,
     pub(super) deadline: Instant,
+    // Bind once after routing. Every already retained public/private frame then
+    // keeps the selected worker share too; no parent/child Arc cycle is formed.
+    worker: Mutex<Option<Arc<Reservation>>>,
+}
+impl Reservation {
+    pub(super) fn bind_worker(&self, gate: &Gate) -> Result<(), Status> {
+        let mut worker = self
+            .worker
+            .lock()
+            .map_err(|_| Status::unavailable("composite worker buffer admission failed"))?;
+        if worker.is_some() {
+            return Err(Status::internal(
+                "composite worker buffer share already bound",
+            ));
+        }
+        *worker = Some(gate.reserve()?);
+        Ok(())
+    }
 }
 impl Drop for Reservation {
     fn drop(&mut self) {
@@ -94,6 +112,7 @@ impl Gate {
         Ok(Arc::new(Reservation {
             owner: Arc::clone(&self.0),
             deadline: Instant::now() + self.0.lifetime,
+            worker: Mutex::new(None),
         }))
     }
     pub(super) fn close(&self) {
@@ -302,6 +321,36 @@ mod tests {
     fn available(gate: &Gate) -> (usize, usize) {
         let state = gate.0.state.lock().unwrap();
         (state.active, state.bytes)
+    }
+    #[test]
+    fn routed_worker_share_follows_every_existing_rpc_owner_without_a_cycle() {
+        let global = limits(2, 16);
+        let worker = limits(1, 8);
+        let permit = global.reserve().unwrap();
+        let deadline = permit.deadline;
+        // A public decoder/frame may already own the RPC before routing.
+        let old_owner = Arc::clone(&permit);
+        let weak = Arc::downgrade(&permit);
+        permit.bind_worker(&worker).unwrap();
+        assert_eq!(permit.deadline, deadline);
+        assert_eq!(available(&worker), (1, 8));
+        assert_eq!(
+            permit.bind_worker(&worker).unwrap_err().code(),
+            tonic::Code::Internal
+        );
+        let other = global.reserve().unwrap();
+        assert_eq!(
+            other.bind_worker(&worker).unwrap_err().code(),
+            tonic::Code::ResourceExhausted
+        );
+        drop(other);
+        drop(permit);
+        assert_eq!(available(&global), (1, 8));
+        assert_eq!(available(&worker), (1, 8));
+        drop(old_owner);
+        assert!(weak.upgrade().is_none());
+        assert_eq!(available(&global), (0, 0));
+        assert_eq!(available(&worker), (0, 0));
     }
     #[tokio::test]
     async fn rejects_before_decoder_and_retains_response_until_eof_or_drop() {

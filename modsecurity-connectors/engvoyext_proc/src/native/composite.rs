@@ -133,7 +133,7 @@ impl Engine {
     /// # Errors
     /// Configuration, native engine, registry or owner startup failed.
     pub fn start(rules: String, limits: StreamLimits) -> Result<(Self, JoinHandle<()>), String> {
-        Self::start_selected(Selection::Rules(rules), limits)
+        Self::start_selected(Selection::Rules(rules), limits, None)
     }
 
     /// Load operator configuration without transferring any native handle.
@@ -144,7 +144,7 @@ impl Engine {
         path: String,
         limits: StreamLimits,
     ) -> Result<(Self, JoinHandle<()>), String> {
-        Self::start_selected(Selection::Configuration(path), limits)
+        Self::start_selected(Selection::Configuration(path), limits, None)
     }
 
     /// Loads a worker-specific event partition on the original native owner.
@@ -152,8 +152,24 @@ impl Engine {
         path: String,
         index: usize,
         limits: StreamLimits,
+        pending: usize,
+        total: usize,
     ) -> Result<(Self, JoinHandle<()>), String> {
-        Self::start_selected(Selection::WorkerConfiguration(path, index), limits)
+        Self::start_selected(
+            Selection::WorkerConfiguration(path, index),
+            limits,
+            Some((pending, total)),
+        )
+    }
+
+    /// Rules-only private workers receive the same finite companion shares.
+    pub(crate) fn start_rules_process_worker(
+        rules: String,
+        limits: StreamLimits,
+        pending: usize,
+        total: usize,
+    ) -> Result<(Self, JoinHandle<()>), String> {
+        Self::start_selected(Selection::Rules(rules), limits, Some((pending, total)))
     }
 
     /// Observes that the native owner loop responds, without creating a transaction.
@@ -172,6 +188,7 @@ impl Engine {
     fn start_selected(
         selection: Selection,
         limits: StreamLimits,
+        capacity: Option<(usize, usize)>,
     ) -> Result<(Self, JoinHandle<()>), String> {
         let (sender, receiver) = mpsc::channel(MAX_ACTIVE_STREAMS.get());
         let (ready, result) = std::sync::mpsc::sync_channel(1);
@@ -188,7 +205,7 @@ impl Engine {
                 })();
                 match initialized {
                     Ok((scheduler, backend)) => {
-                        scheduler.block_on(run(backend, receiver, ready, limits))
+                        scheduler.block_on(run(backend, receiver, ready, limits, capacity))
                     }
                     Err(error) => {
                         let _ = ready.send(Err(error));
@@ -331,15 +348,23 @@ async fn run(
     mut controls: mpsc::Receiver<Control>,
     ready: std::sync::mpsc::SyncSender<Result<usize, String>>,
     limits: StreamLimits,
+    capacity: Option<(usize, usize)>,
 ) {
     let registry = CompanionRegistry::new();
     let config = backend.runtime.configuration();
-    let total = config
+    let configured_total = config
         .response_companion_total_limit()
         .min(limits.max_active_streams.min(MAX_ACTIVE_STREAMS).get());
-    if registry
-        .configure(config.response_companion_pending_limit().min(total), total)
-        .is_err()
+    let configured_pending = config
+        .response_companion_pending_limit()
+        .min(configured_total);
+    let (pending_limit, total) = capacity.unwrap_or((configured_pending, configured_total));
+    if pending_limit == 0
+        || total == 0
+        || pending_limit > total
+        || pending_limit > configured_pending
+        || total > configured_total
+        || registry.configure(pending_limit, total).is_err()
     {
         let _ = ready.send(Err(
             "native authorization registry configuration failed".to_owned()
