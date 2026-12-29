@@ -34,6 +34,11 @@ observer-only WAF build fallback. Build acceptance alone is not HTTP proof.
 
 ## Direct HTX configuration
 
+The checked-in [direct HTX example](examples/direct-htx.cfg) uses the Framework's
+local evaluation rules fixture and loopback endpoints. Run it from the Parent
+checkout; replace the fixture and endpoints for a deployment. A configuration
+check does not provide HTTP/runtime acceptance.
+
 ```haproxy
 global
     nbthread 1
