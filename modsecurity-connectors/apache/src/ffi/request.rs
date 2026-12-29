@@ -84,16 +84,10 @@ pub(super) unsafe fn context(r: *mut request_rec) -> *mut NativeRequest {
     }
 }
 
-unsafe fn begin(
-    r: *mut request_rec,
-    policy: &ServerPolicy,
-    runtime: Rc<Runtime<NativeOps>>,
-) -> Result<NativeRequest, Error> {
-    let mut id = NEXT_REQUEST.with(|slot| {
-        let next = slot.get().checked_add(1).ok_or_else(host_error)?;
-        slot.set(next);
-        Ok::<_, Error>(format!("httpd-{}-{next}", std::process::id()))
-    })?;
+unsafe fn begin(r: *mut request_rec, effective: &EffectivePolicy) -> Result<NativeRequest, Error> {
+    let policy = &effective.policy;
+    let next = engine::next_identity(&NEXT_REQUEST).ok_or_else(host_error)?;
+    let mut id = format!("httpd-{}-{next}", std::process::id());
     unsafe {
         let connection = (*r).connection.as_ref().ok_or_else(host_error)?;
         let client_address = connection.client_addr.as_ref().ok_or_else(host_error)?;
@@ -140,14 +134,38 @@ unsafe fn begin(
                 }
             }
         }
-        NativeRequest::begin(
-            r as usize,
-            runtime,
+        let client = OWNER.get().ok_or_else(host_error)?;
+        let (session, decision) = client.begin(
+            effective.server,
+            policy.clone(),
+            effective.fragments.clone(),
             &request,
             &id,
             policy.event_run_id.as_deref(),
             policy.engine_call_budget_ms.unwrap_or(0),
-        )
+        )?;
+        if (*r).notes.is_null() {
+            return Err(host_error());
+        }
+        let identity = CString::new(session.identity()).map_err(|_| host_error())?;
+        let owner_tid = CString::new(client.owner_tid().to_string()).map_err(|_| host_error())?;
+        let frontend_tid = CString::new(libc::gettid().to_string()).map_err(|_| host_error())?;
+        apr_table_setn(
+            (*r).notes,
+            c"modsecurity-rust-id".as_ptr(),
+            apr_pstrdup((*r).pool, identity.as_ptr()),
+        );
+        apr_table_setn(
+            (*r).notes,
+            c"modsecurity-rust-owner-tid".as_ptr(),
+            apr_pstrdup((*r).pool, owner_tid.as_ptr()),
+        );
+        apr_table_setn(
+            (*r).notes,
+            c"modsecurity-rust-frontend-tid".as_ptr(),
+            apr_pstrdup((*r).pool, frontend_tid.as_ptr()),
+        );
+        Ok(NativeRequest::new(r as usize, session, decision))
     }
 }
 
@@ -171,8 +189,8 @@ unsafe fn early_inner(r: *mut request_rec) -> c_int {
             close_keepalive(r);
             return 500;
         };
-        let (policy, runtime) = match effective_runtime(conf, Some(directory)) {
-            Ok(Some(EffectiveRuntime { policy, runtime })) => (policy, runtime),
+        let effective = match effective_policy(conf, Some(directory)) {
+            Ok(Some(effective)) => effective,
             Ok(None) => return DECLINED,
             Err(_) => {
                 close_keepalive(r);
@@ -183,7 +201,7 @@ unsafe fn early_inner(r: *mut request_rec) -> c_int {
             close_keepalive(r);
             return 500;
         }
-        let saved = match begin(r, &policy, runtime) {
+        let saved = match begin(r, &effective) {
             Ok(value) => pool_box((*r).pool, value),
             Err(error) => {
                 close_keepalive(r);
@@ -283,7 +301,7 @@ unsafe fn read_body(r: *mut request_rec, saved: *mut NativeRequest) -> Result<()
                 if n > scratch.len() {
                     return Err(host_error());
                 }
-                (*saved).engine_call(|tx| tx.append_request_body_chunk(&scratch[..n]))?;
+                (*saved).session.append_request_body(&scratch[..n])?;
                 (*saved).spool_length = (*saved)
                     .spool_length
                     .checked_add(n as i64)
@@ -305,8 +323,7 @@ unsafe fn read_body(r: *mut request_rec, saved: *mut NativeRequest) -> Result<()
             (*r).remaining = (*saved).spool_length;
             (*r).read_length = 0;
         }
-        let mut decision = OwnedDecision::new();
-        (*saved).engine_call(|tx| tx.finish_request_body(&mut decision))?;
+        let decision = (*saved).session.finish_request_body()?;
         (*saved).request_eos = true;
         if decision::is_disruptive(Some(&decision.view())) {
             (*saved).terminal = Some(decision);
@@ -484,9 +501,7 @@ pub(super) unsafe extern "C" fn log_transaction(r: *mut request_rec) -> c_int {
             }
         }
         if !(*saved).response_eos && (*saved).terminal.is_none() && !(*saved).failed {
-            let _ = (*saved)
-                .session
-                .with_dependent_mut(|_, tx| tx.cancel(false));
+            let _ = (*saved).session.cancel();
         }
         if (*saved).finish().is_ok() {
             0

@@ -72,8 +72,7 @@ unsafe fn inspect_headers(r: *mut request_rec, saved: *mut NativeRequest) -> Res
             headers: &headers,
             body: modsecurity_core::request::Bytes::EMPTY,
         };
-        let mut decision = OwnedDecision::new();
-        (*saved).engine_call(|tx| tx.process_response_headers(&response, &mut decision))?;
+        let decision = (*saved).session.process_response_headers(&response)?;
         (*saved).response_headers = true;
         if decision::is_disruptive(Some(&decision.view())) {
             (*saved).terminal = Some(decision);
@@ -145,9 +144,7 @@ unsafe fn pass_prefix(
         }
         (*saved).body_committed |= has_body;
         let body = (*saved).body_committed;
-        (*saved)
-            .session
-            .with_dependent_mut(|_, tx| tx.set_response_commit_state(true, body))
+        (*saved).session.set_response_commit_state(true, body)
     }
 }
 
@@ -245,7 +242,7 @@ unsafe fn visit_body(
                     // File-bucket reads can insert another bucket. Follow the
                     // resulting ring only after the native read has returned.
                     let chunk = slice::from_raw_parts(data.cast::<u8>(), length);
-                    (*saved).engine_call(|tx| tx.append_response_body_chunk(chunk))?;
+                    (*saved).session.append_response_body(chunk)?;
                     has_body = true;
                 }
             }
@@ -264,22 +261,21 @@ unsafe fn visit_body(
         if terminal.is_null() {
             return Ok(0);
         }
-        let mut decision = OwnedDecision::new();
-        (*saved).engine_call(|tx| tx.finish_response_body(&mut decision))?;
+        let decision = (*saved).session.finish_response_body()?;
         (*saved).response_eos = true;
         if decision::is_disruptive(Some(&decision.view())) {
             (*saved).terminal = Some(decision.clone());
             let safe = (*saved)
                 .session
-                .with_dependent(|_, tx| tx.can_continue_committed_safe_response(&decision.view()));
+                .can_continue_committed_safe_response(&decision)?;
             if safe {
                 if ap_pass_brigade((*filter).next, terminal) != 0 {
                     return Err(host_error());
                 }
                 let body = (*saved).body_committed;
-                (*saved).session.with_dependent_mut(|_, tx| {
-                    tx.record_safe_response_continuation(&decision.view(), (*r).status, body)
-                })?;
+                (*saved)
+                    .session
+                    .record_safe_response_continuation(&decision, (*r).status, body)?;
                 (*saved).decision_applied = true;
             } else if (*saved).headers_committed {
                 // A healthy completed rule decision is not a connector
@@ -296,9 +292,7 @@ unsafe fn visit_body(
                 return Err(host_error());
             }
             let body = (*saved).body_committed;
-            (*saved)
-                .session
-                .with_dependent_mut(|_, tx| tx.set_response_commit_state(true, body))?;
+            (*saved).session.set_response_commit_state(true, body)?;
         }
         Ok(0)
     }
