@@ -912,8 +912,12 @@ async fn composite_response_claim_is_single_use_and_retains_admission_until_clea
 #[tokio::test]
 async fn composite_expired_pending_lease_cleans_original_state_and_recovers_capacity() {
     let fixture = Fixture::new();
-    let mut command = configured(&fixture, "SecRuleEngine On\n", "off",
-        "response_companion_ttl=1000\nresponse_companion_pending_limit=1\nresponse_companion_total_limit=1");
+    let mut command = configured(
+        &fixture,
+        "SecRuleEngine On\n",
+        "off",
+        "response_companion_ttl=1000\nresponse_companion_pending_limit=1\nresponse_companion_total_limit=1",
+    );
     command
         .env("ENGVOYEXT_PROC_COMPOSITE", "1")
         .env("ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS", "2");
@@ -930,15 +934,36 @@ async fn composite_expired_pending_lease_cleans_original_state_and_recovers_capa
             .code(),
         tonic::Code::ResourceExhausted
     );
-    wait_for_cleanup(&fixture, "unclaimed-expiry").await;
-    assert_eq!(
-        composite_open(&mut client, expired, true)
-            .await
-            .unwrap_err()
-            .code(),
-        tonic::Code::FailedPrecondition
-    );
-    let next = composite_allow(&mut authorization, "expiry-recovery").await;
+    let next = tokio::time::timeout(Duration::from_secs(5), async {
+        wait_for_cleanup(&fixture, "unclaimed-expiry").await;
+        assert_eq!(
+            composite_open(&mut client, expired, true)
+                .await
+                .unwrap_err()
+                .code(),
+            tonic::Code::FailedPrecondition
+        );
+        // The native owner is dropped before its admission permit. Its log
+        // event does not acknowledge the subsequent permit release.
+        loop {
+            match authorization
+                .check(authorization_request("expiry-recovery"))
+                .await
+            {
+                Ok(response) => {
+                    let checked = response.into_inner();
+                    assert_eq!(checked.status.unwrap().code, 0);
+                    break checked.dynamic_metadata.unwrap();
+                }
+                Err(status) => {
+                    assert_eq!(status.code(), tonic::Code::ResourceExhausted);
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            }
+        }
+    })
+    .await
+    .expect("native cleanup and authorization admission release deadline");
     let (sender, mut inbound) = composite_open(&mut client, next, true).await.unwrap();
     assert!(inbound.message().await.unwrap().is_some());
     assert!(inbound.message().await.unwrap().is_none());
