@@ -35,6 +35,11 @@ HTTP-Nachweis.
 
 ## Direkte HTX-Konfiguration
 
+Das eingecheckte [direkte HTX-Beispiel](examples/direct-htx.cfg) verwendet die
+lokale Regelfixture des Frameworks und Loopback-Endpunkte. Vom Parent-Checkout
+starten; für ein Deployment Fixture und Endpunkte ersetzen. Eine Konfigurations-
+prüfung belegt keine HTTP-/Runtime-Abnahme.
+
 ```haproxy
 global
     nbthread 1
