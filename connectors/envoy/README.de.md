@@ -371,3 +371,58 @@ Connector-Fehler vor geprüftem Abschluss und Freigabe auf. Beide erfinden keine
 Response-Phasen und kein EOS. Ein gewöhnlicher unvollständiger Stream-Abschluss,
 Ausgabefehler des Timeout-Events und gespeicherte Adapterfehler bleiben
 Cleanup-Fehler.
+
+
+## Begrenzte Envoy-Composite-gRPC/H1-Hostbelege (2026-12-29)
+
+Das tatsächliche Runtime-Quellpaar ist Parent `028f61494071637d7862c1df55f1aebba7a83b51`
+und Framework `dceec0249dc9c973864efd9d230f79a6c1435eea`, mit SDK 3.0.19,
+Envoy 1.40.2 sowie physischem Rust 1.100.1 und 1.90.0. Je Compiler liefen die
+beiden bestehenden öffentlichen CLIs mit ausdrücklich `engvoyext_proc` /
+`ext_authz` / gRPC / `--engine-workers 2`, mit HTTP/1.1 TLS für Downstream
+und Upstream.
+
+| Auswahl je Compiler | HTTP | Pools | Native TX | Common-Ereignisse | P5-Cleanup |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Native kontrollierte Szenarien | 17 | 6 | 16 | 69 | 15 normal + 1 erwartetes `transaction_error` / `error` |
+| Zehn unveränderte Original-YAMLs | 10 | 10 | 10 | 32 | 10 normal |
+
+Über beide Compiler: 54 HTTP-Prüfungen, 52 Native TX, 202 Common-Ereignisse,
+50 normale P5-Cleanups und zwei erwartete Native-Limit-Fehlercleanups.
+Die Host-Body-Aufnahmekohorte hat zwei HTTP-Beobachtungen, aber nur eine
+Native TX. EOS-Flags behalten ihre tatsächlich beobachteten Werte je Transaktion.
+
+Je Compiler wurden 32 konkrete Kinder beobachtet/konfiguriert; 20 führten
+Transaktionen in Originaljournalen aus. Beide Kinder führten tatsächlich in
+vier normalen Mehrrequest-Kohorten aus: `streaming-off` (8 HTTP),
+`streaming-safe` (2), `streaming-strict` (2) und `buffered-off` (2).
+Jedes Original-YAML startet einen neuen Pool; seine einzelne Transaktion
+belegt nicht die Ausführung beider Kinder. Originaljournale bleiben getrennt,
+jede TX gehört genau einem Kind mit ihrer originalen FNV-Kette. Quellen und
+die gebundenen Artefaktmanifeste mit 32 Belegen blieben unverändert; der
+Shutdown war ungezwungen und ließ keinen eigenen Prozess oder Port zurück.
+
+Beide Compiler-Producer und beide öffentlichen CLI-Auswahlen bestanden.
+Die unabhängigen Stable- und MSRV-Reviews ihrer jeweils 273 Rawdateien
+bestanden ohne Findings. Native17 erhält tatsächliche Originalvalidator-/
+Clientbeobachtungen ohne gespeicherte Raw-HTTP-Bodybytes. Die zehn Katalog-
+Bodies und Audits wurden aus ihren Originaldateien erneut geprüft. Prüfungen
+eigener Prozesse/Ports gelten für die aufgezeichneten Identitäten; sie sind
+kein vollständiger OS-Census.
+
+Die getrennte Quell-/SDK-Evidenz bleibt bei 39 Fällen je Compiler und beiden
+Clippy-Prüfungen; der Caller bei Framework `dceec024` hat 23 Unitmethoden.
+Apaches Komponentencheckpoint `3342d1bb8293c433705aaa6ebb01c840e0cebf7b`
+enthält 49 Quellunit-Definitionen: V1 führte die vollständige Auswahl mit
+48 Methoden aus; V2 führte danach 27 Apache-Methoden aus, während Shared22
+bytegleich blieb und nicht erneut lief. Produktaufnahme, 17 Infrastruktur-
+Methoden und echter Canonical dieses Checkpoints bestanden. Dessen früherer
+Exit2 vor dem Checkpoint bleibt historisch. Der originale Apache-P3-Hostfall
+bleibt `NOT_RUN` / `NO_GO`; erforderlicher Origin-Request und separate Readiness
+wurden nicht neu ausgeführt.
+
+Dies qualifiziert nur die aufgezeichnete ausdrückliche Auswahl mit zwei
+Kindern über gRPC/H1. Die früheren reinen Quellenaussagen mit `NOT_RUN` und
+offenem Checkpoint behalten ihren historischen Cutoff. Integrierte Main-
+Quellen/Reader sind kein neuer Main-Hostlauf. Auto größer eins, HTTP-Pools,
+H2/H3, Reload- und Lastabnahme bleiben offen; Main-/Vollprofilabnahme bleibt 0/10.

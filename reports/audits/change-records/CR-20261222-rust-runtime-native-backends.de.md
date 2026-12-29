@@ -3302,3 +3302,90 @@ mit 285 physisch geprüften Belegen und Root-Artefaktbindung
 `2b5b23635e93cbb983ac197c728e23e98b7a4c39ed79a27ead9fba9070285c99`
 bleiben vom früheren Stable-Review getrennt. Docs, Commit und Source-Checkpoint
 sind keine neue Envoy-Proxy- oder vollständige Profilabnahme; 0/10 bleiben offen.
+
+
+### Begrenzte Envoy-Composite-gRPC/H1-Hostbelege (2026-12-29)
+
+Das tatsächliche Runtime-Quellpaar ist Parent `028f61494071637d7862c1df55f1aebba7a83b51`
+und Framework `dceec0249dc9c973864efd9d230f79a6c1435eea`, mit SDK 3.0.19,
+Envoy 1.40.2 sowie physischem Rust 1.100.1 und 1.90.0. Je Compiler liefen die
+beiden bestehenden öffentlichen CLIs mit ausdrücklich `engvoyext_proc` /
+`ext_authz` / gRPC / `--engine-workers 2`, mit HTTP/1.1 TLS für Downstream
+und Upstream.
+
+| Auswahl je Compiler | HTTP | Pools | Native TX | Common-Ereignisse | P5-Cleanup |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Native kontrollierte Szenarien | 17 | 6 | 16 | 69 | 15 normal + 1 erwartetes `transaction_error` / `error` |
+| Zehn unveränderte Original-YAMLs | 10 | 10 | 10 | 32 | 10 normal |
+
+Über beide Compiler: 54 HTTP-Prüfungen, 52 Native TX, 202 Common-Ereignisse,
+50 normale P5-Cleanups und zwei erwartete Native-Limit-Fehlercleanups.
+Die Host-Body-Aufnahmekohorte hat zwei HTTP-Beobachtungen, aber nur eine
+Native TX. EOS-Flags behalten ihre tatsächlich beobachteten Werte je Transaktion.
+
+Je Compiler wurden 32 konkrete Kinder beobachtet/konfiguriert; 20 führten
+Transaktionen in Originaljournalen aus. Beide Kinder führten tatsächlich in
+vier normalen Mehrrequest-Kohorten aus: `streaming-off` (8 HTTP),
+`streaming-safe` (2), `streaming-strict` (2) und `buffered-off` (2).
+Jedes Original-YAML startet einen neuen Pool; seine einzelne Transaktion
+belegt nicht die Ausführung beider Kinder. Originaljournale bleiben getrennt,
+jede TX gehört genau einem Kind mit ihrer originalen FNV-Kette. Quellen und
+die gebundenen Artefaktmanifeste mit 32 Belegen blieben unverändert; der
+Shutdown war ungezwungen und ließ keinen eigenen Prozess oder Port zurück.
+
+Beide Compiler-Producer und beide öffentlichen CLI-Auswahlen bestanden.
+Die unabhängigen Stable- und MSRV-Reviews ihrer jeweils 273 Rawdateien
+bestanden ohne Findings. Native17 erhält tatsächliche Originalvalidator-/
+Clientbeobachtungen ohne gespeicherte Raw-HTTP-Bodybytes. Die zehn Katalog-
+Bodies und Audits wurden aus ihren Originaldateien erneut geprüft. Prüfungen
+eigener Prozesse/Ports gelten für die aufgezeichneten Identitäten; sie sind
+kein vollständiger OS-Census.
+
+Die getrennte Quell-/SDK-Evidenz bleibt bei 39 Fällen je Compiler und beiden
+Clippy-Prüfungen; der Caller bei Framework `dceec024` hat 23 Unitmethoden.
+Apaches Komponentencheckpoint `3342d1bb8293c433705aaa6ebb01c840e0cebf7b`
+enthält 49 Quellunit-Definitionen: V1 führte die vollständige Auswahl mit
+48 Methoden aus; V2 führte danach 27 Apache-Methoden aus, während Shared22
+bytegleich blieb und nicht erneut lief. Produktaufnahme, 17 Infrastruktur-
+Methoden und echter Canonical dieses Checkpoints bestanden. Dessen früherer
+Exit2 vor dem Checkpoint bleibt historisch. Der originale Apache-P3-Hostfall
+bleibt `NOT_RUN` / `NO_GO`; erforderlicher Origin-Request und separate Readiness
+wurden nicht neu ausgeführt.
+
+Dies qualifiziert nur die aufgezeichnete ausdrückliche Auswahl mit zwei
+Kindern über gRPC/H1. Die früheren reinen Quellenaussagen mit `NOT_RUN` und
+offenem Checkpoint behalten ihren historischen Cutoff. Integrierte Main-
+Quellen/Reader sind kein neuer Main-Hostlauf. Auto größer eins, HTTP-Pools,
+H2/H3, Reload- und Lastabnahme bleiben offen; Main-/Vollprofilabnahme bleibt 0/10.
+
+| Erhaltene Evidenz | SHA256 / status |
+| --- | --- |
+| Stable-Rawmanifest mit 273 Dateien | `5676d5b2207ca846313b97c1aaeda4997b246eab2e8aff64fe3011952cb1900e` |
+| Unabhängiges Stable-Hostreview | `40ca509846fdc317b7cc423cb8491d73c5213ae526993584e7efe67ddc8529e0` |
+| MSRV-Host-Producer-Ergebnis | `1ed1324880dc22f50e8e182201e418dbbf9a4269e0d7965c41c5cd8ac640e185` |
+| MSRV-Rawmanifest mit 273 Dateien | `6f6d6b27df5515d0ceb64a73e5072abe6fd74b7b81e96f54ab6145e88a2202da` |
+| Unabhängiges MSRV-Rawreview | `c13633fd53aed3c0f44fd0e16da4237fa5522aadd7692994dbd2e82c49393b4f` |
+| Apache3342-Produktaufnahme-Log | `e2da4fb743347c9286b00f54a822c8d19ea2a8e2a457de111f6eb7f3fdf1eb06` |
+| Apache3342-Canonical-Log | `3711a0f64871b1504684030d6bbecf462e362750c0d4364f28c27212aa209bab` |
+
+Das unabhängige MSRV-Review bestätigte 116 PID-/Birth-Identitäten, 32 Gruppen und 50 anschließend geschlossene Ports. Zwei private Replayreader-Korrekturen (pauschales EOS und Renderer vor dem Start) bleiben getrennt vom tatsächlichen Native-PASS erhalten; sie zählen weder als Native-FAIL noch als neue Produkttests.
+
+
+### Nachfolgender Apache-Original-P3-Abnahmestand, 2026-12-29
+
+Das spätere Komponenten-Quellpaar028f6149/fe22adf1 bestand die echte
+Rust-Produktaufnahme, 17 Infrastrukturmethoden und Canonical. Die gezielte
+Proxy-Regression reproduzierte zuerst die ursprüngliche URI-Verdopplung;
+danach bestanden alle28 Apache-Unitmethoden mit korrigierter Capture und
+Rückreferenz. Original-YAML, Regeln, Erwartungen und alter404-Beleg bleiben.
+
+Der zweite tatsächliche Prefork-/Stable-Lauf lieferte die verlangte
+Client403 und genau einen ursprünglichen Backend-GET; die ursprünglichen
+Fallassertions bestanden. Der öffentliche native Caller meldete weiterhin
+**FAIL**: Das Accesslog zählt263 Bodybytes, die vollständig aufbewahrte
+Clientantwort enthält239. Original-FNV-, Gruppierungs- und Fallprüfungen
+bestanden im Replay; der strenge Host-/Client-Byteabgleich jedoch nicht.
+Daraus folgt kein zusätzlicher Apache-Host-PASS und keine Vollabnahme. Beide
+Fehlläufe und Targets bleiben erhalten, mit ungezwungenem Cleanup und ohne
+eigenen Restprozess. Kein neuer Lauf und keine gelockerte Byteassertion
+werden hieraus abgeleitet.

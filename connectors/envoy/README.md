@@ -350,3 +350,55 @@ a controlled coordinator restart records its typed connector error before
 checked finish/destruction. Neither fabricates response phases or EOS.
 Ordinary incomplete stream closure, timeout-event output failures and retained
 adapter errors remain cleanup failures.
+
+
+## Bounded Envoy composite gRPC/H1 host evidence (2026-12-29)
+
+The actual runtime source pair is Parent `028f61494071637d7862c1df55f1aebba7a83b51`
+and Framework `dceec0249dc9c973864efd9d230f79a6c1435eea`, with SDK 3.0.19,
+Envoy 1.40.2, physical Rust 1.100.1 and 1.90.0. Each compiler ran the two
+existing public CLIs with explicit `engvoyext_proc` / `ext_authz` / gRPC /
+`--engine-workers 2`, downstream and upstream HTTP/1.1 TLS.
+
+| Per compiler selection | HTTP | Pools | Native TX | Common events | P5 cleanup |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Native controlled scenarios | 17 | 6 | 16 | 69 | 15 normal + 1 expected `transaction_error` / `error` |
+| Ten unchanged original YAMLs | 10 | 10 | 10 | 32 | 10 normal |
+
+Across both compilers: 54 HTTP checks, 52 Native TX, 202 Common events,
+50 normal P5 cleanups and two expected Native-limit error cleanups. The
+host-body admission cohort has two HTTP observations but only one Native TX.
+EOS flags retain their actual per-transaction values.
+
+Per compiler, 32 concrete children were observed/configured and 20 executed
+transactions in original journals. Both children actually executed in the
+four normal multi-request cohorts: `streaming-off` (8 HTTP),
+`streaming-safe` (2), `streaming-strict` (2) and `buffered-off` (2).
+Each original YAML starts a new pool; its single transaction does not prove
+that both children executed. Original journals remain separate, with each TX
+owned by exactly one child and its original FNV chain. Sources and the bound
+32-artifact manifests stayed unchanged; shutdown was unforced and left no
+owned process or port.
+
+Both compiler producers and both public CLI selections passed. The independent
+Stable and MSRV reviews of their 273 raw files each passed with zero findings.
+Native17 retains actual original validator/client observations, without saved
+raw HTTP body bytes. The ten catalogue bodies and audits were replayed from
+their original files. Owned-process/port checks are bounded to the recorded
+identities; they are not a full OS census.
+
+The separate source/SDK evidence remains 39 cases per compiler plus both
+Clippy checks; the caller at Framework `dceec024` has 23 unit methods.
+Apache's component checkpoint `3342d1bb8293c433705aaa6ebb01c840e0cebf7b`
+contains 49 source-unit definitions: V1 ran the complete 48-method selection,
+then V2 ran 27 Apache methods while the unchanged Shared22 were not rerun.
+That checkpoint's genuine Rust product admission, 17 infrastructure methods
+and Canonical passed. Its earlier pre-checkpoint Exit2 remains historical.
+The original Apache P3 host case remains `NOT_RUN` / `NO_GO`; its required
+origin request and separate readiness have not been newly executed.
+
+This qualifies only the recorded explicit two-child gRPC/H1 selections.
+The earlier source-only `NOT_RUN` and pending-checkpoint paragraphs retain
+their historical cutoffs. The integrated Main sources/readers are not a new
+Main host run. Auto greater than one, HTTP pools, H2/H3, reload and load
+acceptance remain open; Main/full-profile acceptance stays 0/10.

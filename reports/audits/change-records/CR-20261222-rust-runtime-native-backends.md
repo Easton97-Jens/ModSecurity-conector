@@ -3057,3 +3057,85 @@ with 285 physically checked records and Root artifact retention
 remain distinct from the earlier Stable review. Docs, commits and source
 checkpoints do not establish new Envoy proxy-host or complete profile acceptance;
 0/10 remain open.
+
+
+### Bounded Envoy composite gRPC/H1 host evidence (2026-12-29)
+
+The actual runtime source pair is Parent `028f61494071637d7862c1df55f1aebba7a83b51`
+and Framework `dceec0249dc9c973864efd9d230f79a6c1435eea`, with SDK 3.0.19,
+Envoy 1.40.2, physical Rust 1.100.1 and 1.90.0. Each compiler ran the two
+existing public CLIs with explicit `engvoyext_proc` / `ext_authz` / gRPC /
+`--engine-workers 2`, downstream and upstream HTTP/1.1 TLS.
+
+| Per compiler selection | HTTP | Pools | Native TX | Common events | P5 cleanup |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Native controlled scenarios | 17 | 6 | 16 | 69 | 15 normal + 1 expected `transaction_error` / `error` |
+| Ten unchanged original YAMLs | 10 | 10 | 10 | 32 | 10 normal |
+
+Across both compilers: 54 HTTP checks, 52 Native TX, 202 Common events,
+50 normal P5 cleanups and two expected Native-limit error cleanups. The
+host-body admission cohort has two HTTP observations but only one Native TX.
+EOS flags retain their actual per-transaction values.
+
+Per compiler, 32 concrete children were observed/configured and 20 executed
+transactions in original journals. Both children actually executed in the
+four normal multi-request cohorts: `streaming-off` (8 HTTP),
+`streaming-safe` (2), `streaming-strict` (2) and `buffered-off` (2).
+Each original YAML starts a new pool; its single transaction does not prove
+that both children executed. Original journals remain separate, with each TX
+owned by exactly one child and its original FNV chain. Sources and the bound
+32-artifact manifests stayed unchanged; shutdown was unforced and left no
+owned process or port.
+
+Both compiler producers and both public CLI selections passed. The independent
+Stable and MSRV reviews of their 273 raw files each passed with zero findings.
+Native17 retains actual original validator/client observations, without saved
+raw HTTP body bytes. The ten catalogue bodies and audits were replayed from
+their original files. Owned-process/port checks are bounded to the recorded
+identities; they are not a full OS census.
+
+The separate source/SDK evidence remains 39 cases per compiler plus both
+Clippy checks; the caller at Framework `dceec024` has 23 unit methods.
+Apache's component checkpoint `3342d1bb8293c433705aaa6ebb01c840e0cebf7b`
+contains 49 source-unit definitions: V1 ran the complete 48-method selection,
+then V2 ran 27 Apache methods while the unchanged Shared22 were not rerun.
+That checkpoint's genuine Rust product admission, 17 infrastructure methods
+and Canonical passed. Its earlier pre-checkpoint Exit2 remains historical.
+The original Apache P3 host case remains `NOT_RUN` / `NO_GO`; its required
+origin request and separate readiness have not been newly executed.
+
+This qualifies only the recorded explicit two-child gRPC/H1 selections.
+The earlier source-only `NOT_RUN` and pending-checkpoint paragraphs retain
+their historical cutoffs. The integrated Main sources/readers are not a new
+Main host run. Auto greater than one, HTTP pools, H2/H3, reload and load
+acceptance remain open; Main/full-profile acceptance stays 0/10.
+
+| Retained evidence | SHA256 / status |
+| --- | --- |
+| Stable 273-file raw manifest | `5676d5b2207ca846313b97c1aaeda4997b246eab2e8aff64fe3011952cb1900e` |
+| Stable independent host review | `40ca509846fdc317b7cc423cb8491d73c5213ae526993584e7efe67ddc8529e0` |
+| MSRV host producer result | `1ed1324880dc22f50e8e182201e418dbbf9a4269e0d7965c41c5cd8ac640e185` |
+| MSRV 273-file raw manifest | `6f6d6b27df5515d0ceb64a73e5072abe6fd74b7b81e96f54ab6145e88a2202da` |
+| MSRV independent raw review | `c13633fd53aed3c0f44fd0e16da4237fa5522aadd7692994dbd2e82c49393b4f` |
+| Apache3342 product admission log | `e2da4fb743347c9286b00f54a822c8d19ea2a8e2a457de111f6eb7f3fdf1eb06` |
+| Apache3342 Canonical log | `3711a0f64871b1504684030d6bbecf462e362750c0d4364f28c27212aa209bab` |
+
+The independent MSRV review confirmed 116 PID/birth identities, 32 groups and 50 subsequently closed ports. Two private replay-reader corrections (blanket EOS and a renderer before startup) remain separate from the actual Native PASS; they count as neither Native FAIL nor new product tests.
+
+
+### Subsequent Apache original-P3 qualification status, 2026-12-29
+
+The later component source pair028f6149/fe22adf1 passed genuine Rust
+product admission, 17 infrastructure methods and Canonical. Its focused
+proxy regression first reproduced the original URI duplication, then all
+28 Apache unit methods passed with the corrected capture/backreference.
+The original YAML, rules, expectations and the earlier404 evidence remain.
+
+The second actual Prefork/Stable run produced the required client403 and
+exactly one original backend GET; its original case assertions passed. The
+public native caller still returned **FAIL**: the access log reports263
+body bytes while the retained complete client body contains239. Original
+FNV/grouping/case-assertion replay passed, but the strict host/client byte
+join did not. No additional Apache host PASS or full acceptance follows.
+Both failed runs and targets remain retained, with unforced cleanup and no
+owned process. No new run or relaxed byte assertion is inferred here.
