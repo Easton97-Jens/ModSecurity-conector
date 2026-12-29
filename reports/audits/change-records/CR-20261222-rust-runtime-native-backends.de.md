@@ -2143,6 +2143,196 @@ Byte-Semantik. Go-Middleware-Ablösung, vollständige Aktionsparität und
 vollständige Profilabnahme bleiben offen. Die Gesamtabnahme der Migration
 bleibt bei 0/10.
 
+### Gepufferte native WASI-Aktionen als Komponente, 2026-12-28
+
+Der ursprüngliche MSE1-Transport behält P1/P2-Deny/Redirect-Entscheidungen,
+bis die tatsächliche SDK-Änderung der Antwort abgeschlossen ist. Gepufferte
+P3/P4-Entscheidungen verwenden denselben Owner. Erst danach sendet der Gast
+das getrennte Host-Ergebnis und prüft FINISH/DESTROY; er erfindet kein COMMIT
+der ursprünglichen Antwort. Scheitert der native Abschluss nach der fertigen
+SDK-Änderung, bleibt diese Antwort erhalten, ohne einen zweiten Fehlertext
+anzuhängen. Allow bewahrt die ursprünglichen Bytes.
+
+Beide physischen Compiler 1.100.1 und 1.90.0 bestehen die 26 portablen
+Gasttests, WASI-Builds, natives/WASI-Clippy mit verweigerten Warnungen und
+Rustdoc. Zwanzig funktionale Framework-Prüfungen bestehen. Die Zeilenabdeckung
+der portablen Module beträgt 95,57 %; SDK-Callbacks und echte Host-Auslieferung
+sind davon ausgenommen. Die isolierte Framework-Aktionslane bewahrt fünf
+ursprüngliche Aktionsdefinitionen und ergänzt drei getrennte Redirect-Marker
+neben den drei bestehenden Allow-Kontrollen. Die echte Hostprüfung folgt auf
+diesen Quellenstand und wird hier noch nicht behauptet. Beide SDK-Puffer bleiben
+erforderlich; Streaming, First-Byte-Verhalten, Go-Ablösung und vollständige
+Profilabnahme bleiben offen. Shared Core, Abhängigkeiten und C bleiben unberührt.
+
+### Echte Hostqualifikation gepufferter WASI/MSE1-Aktionen, 2026-12-28
+
+Die vollständige `--actions`-Lane besteht getrennt mit physischem Rust 1.100.1
+und 1.90.0, echtem Traefik 3.8.3, http-wasm-guest 1.2.0 und unverändertem
+nativem SDK 3.0.19. Beide Läufe binden Parent
+`90690b9b2b40c1e8f1623506081e7c8ecf4af65a` und Framework
+`d8fcacc189195f6019a91b274e0b33f9c64038b1`. Spätere Readercommits übernehmen
+diese Runtime-Identität nicht und sind kein weiterer Hostlauf. Die Quellbindungen
+halten `connector_worktree_dirty=true` für die erwartete Entwicklungskombination
+mit ausgewähltem Framework und einen sauberen Framework-Worktree fest; sie
+qualifizieren kein sauberes Standardpaar und keinen verifizierten PR.
+
+Jeder Compiler besteht elf HTTP-Ausführungen, elf ursprüngliche native
+Transaktionen, 51 originale Common-Events und elf normale Cleanups. Aggregiert:
+22 HTTP, 22 native Transaktionen, 102 Events und 22 normale Cleanups. Elf
+Szenarien laufen zweimal: Sechs eindeutige Original-YAML-Definitionen ergeben
+vierzehn Ausführungen, separate TX-/Redirect-Marker acht. Acht Aktionen je
+Compiler decken Deny und Redirect in P1-P4 ab. Ursprüngliche IDs, Regeln, URIs,
+Header, Auditvorgaben, Erwartungen und Fallfristen bleiben exakt.
+
+Tatsächliche Clients beobachten alle vier Deny-Phasen als 403. Ursprüngliches
+P1-Redirect liefert 302 nach `https://no-crs.invalid/redirect`; separate
+P2/P3/P4-Redirects liefern 307 mit den exakten Locations
+`https://example.test/mse1/p2?q=%2f#fragment`,
+`https://example.test/mse1/p3?q=%2f#fragment` und
+`https://example.test/mse1/p4?q=%2f#fragment`. Jede Aktion hat den exakten
+17-Byte-Body `request rejected\n`; alle Allow-Antworten behalten die erwarteten
+24 Bytes. P1/P2-Aktionen lösen null Origin-Aufrufe aus, P3/P4 einen;
+ursprüngliche Anfrage- und Auditassertionen bestehen.
+
+Ursprüngliches natives `engine_decision` bleibt vom zusätzlichen phasenrichtigen
+Bericht `phase1_intervention` bis `phase4_intervention` getrennt, bei Deny und
+Redirect gleichermaßen. Der Gast sendet OUTCOME erst nach der tatsächlichen
+abgeschlossenen SDK-Änderung der Antwort und prüft dann FINISH/DESTROY am
+ursprünglichen Owner. Dieser API-Abschluss und die separat beobachteten
+Clientbytes, Status und Location sind unterschiedliche Belege. Ein COMMIT der
+ursprünglichen Antwort wird nicht eingeführt. In P2-Aktionsereignissen steht
+`body_bytes_inspected=0` neben positivem `body_bytes_seen`; ursprüngliche
+inhaltsprüfende Regel-IDs und tatsächliche Aktionen bestehen, ohne den Zähler
+als exakte Messung inspizierter Bytes auszulegen.
+
+| Tatsächlicher Compiler | SHA256 des nativen Engine-Dienstes | SHA256 des Guest-WASM |
+| --- | --- | --- |
+| 1.100.1 | `0d14e3bb6a6179d8be1e64718fa85a5fe1b5e959ba8c0ea7d9d09901bc185676` | `eb3c352192a584450d7d4f6021b75a56a0aeac156e268e4358646aa4ab7f3a3e` |
+| 1.90.0 | `aff4201b44a6a4d50f82c111447d135f1aebfc1abe9caf0c6181385eb25f961a` | `0db812974cfc0f3f970e63e25dbdf33bd842332e9002f71e44b84bec5bdf092e` |
+
+Alle vier tatsächlichen Cargo-Compiler-Artefaktbelege enthalten `fresh=false`:
+neue Native- und WASM-Kompilierungen in unabhängigen frischen Targets mit dem
+vorhandenen gesperrten Paketcache. Dies sind die Produzenten der Hostläufe,
+getrennt von Komponentenartefakten und früheren fehlgeschlagenen Läufen. Alle
+44 Engine-/Hostprozessgruppen enden ohne erzwungenen Abbruch mit Exitcode null;
+Fixturethreads und eigene Sockets sind entfernt. Die gewählte Bibliothek bleibt
+unverändertes SDK 3.0.19 mit SHA256
+`57ac2eae5b21603213cd853d141287410847b4e114e6fda3004bbba8671da298`.
+Die Quelldigests bleiben für Parent-Rust
+`8f7a86ff89853afa153a3ec6b0cbda1dcd2d2f5f7de03f77608a2d76ffbf8a13`
+und Framework-Native-Python
+`bb7fd461ec89928f52dd58bd74ea53febcee509127702e523c97cf1c09ce60c9`.
+
+Der SHA256 des privaten finalen Belegmanifests lautet
+`ae12bee8175153147f288aab0e026bcce93d9aa54aa86b284894cd91ca59b5c9`;
+die unabhängige rein lesende Ergebnisverifikation besteht mit Beleg-SHA256
+`383295ffacc660ec679516c5257c2895c1aceacef66b18831df01c289c64dca0`
+und Cutoff 2026-12-28T19:25:57.741632Z. Sie prüft ursprüngliche Clientbytes,
+alle 102 Common-Integritätshashes, Produzentenbindungen, normale Bereinigung
+und Abwesenheit erfasster Prozesse/Sockets erneut. Beide früheren aggregierten
+FAIL-Bundles bleiben gleich: Das erste zeigte nach einer echten 403 einen
+Frameworkfehler bei der Klassifikation des Hostbericht-Events; das zweite nach
+acht bestandenen Fällen die SDK-Parserablehnung der synthetischen
+Redirect-Materialisierung. Ihre getrennten Korrekturen und ursprünglichen
+Fehlergebnisse bleiben im Framework-Change-Record erhalten; die neuen
+Ausführungen qualifizieren den korrigierten Kandidaten.
+
+Verbindungs-/BEGIN-Kardinalität und ursprünglicher Owner über beide Callbacks
+bleiben Quell-plus-Lauf-Folgerungen, keine direkten FD-/Syscall-, Peer-PID- oder
+VM-Identitätsmessungen. BufferRequest und BufferResponse bleiben Pflicht;
+64 KiB je eigenem Body und 48 KiB/128 kopierte Header sind keine gesamten
+Heapgrenzen. System-PCRE-Abhängigkeitshülle, Streaming-/First-Byte-Semantik,
+späte Aktionen, vollständiger Go-Ersatz und vollständige Profilabnahme bleiben
+offen. Die Gesamtabnahme der Migration bleibt 0/10. Dieser Reader-Nachtrag
+ändert nur Dokumentation und startet keinen neuen Host-, Build- oder
+kanonischen Lauf.
+
+### HAProxy 3.2.28: zwei unveränderte Original-P1-Fälle mit beiden Compilern (2026-12-29)
+
+Der abgeschlossene begrenzte Meilenstein gehört zu Runtime-Produzent Parent
+`cbc0a6c23f6420417ed8f365f8f37ba7cba81e3c` und Framework
+`8d2c8b241aab4b48babb9c9ed51b935878fd9a55`. Seine Quellfingerprints lauten
+Parent Rust
+`8f7a86ff89853afa153a3ec6b0cbda1dcd2d2f5f7de03f77608a2d76ffbf8a13`
+und Framework Native
+`d195019801e5a6f629648cc1a31386bbb173ab814d5722e661d810c6b9543b57`.
+Die aufgezeichnete Entwicklungskombination enthält
+`connector_worktree_dirty=true` für den ausgewählten Framework-Gitlink und
+`framework_worktree_dirty=false`. Spätere Readercommits sind weder neue
+Hostqualifikation noch Behauptung eines sauberen Standardpaars. Dieser
+Dokumentationsnachtrag startet keinen neuen Build-, Host- oder Testlauf.
+
+Die vorhandenen Original-YAMLs bleiben
+`tests/cases/no-crs-baseline/deny_header_marker_403.yaml` und
+`tests/cases/no-crs-baseline/deny_with_alternative_status.yaml`. Ihre Regeln,
+Anfragen, Erwartungen und Dateibytes sind unverändert, ebenso
+`tests/rules/no-crs-baseline.conf`; nur ihre beiden vorhandenen Auditmakros
+werden gerendert. Das originale GET `/no-crs/deny` mit
+`X-Modsec-Smoke: block` liefert HTTP 403, Regel 1100001 und Auditmeldung
+`no-crs phase-1 deny`. Das originale GET `/no-crs/alternative-status` mit
+`X-Modsec-Smoke: alternative-status` liefert HTTP 429, Regel 1100002 und
+`no-crs phase-1 alternative status`. Der Caller ergänzt nur den erforderlichen
+Standard `Host: example.test` bei Fehlen; ein Korrelationsheader kommt nicht
+hinzu. Die Identität der Originalanfragen ist eine Quellserialisierungs-plus-
+Lauf-Aussage, verbunden über tatsächliche Methoden-/URI-/Stream-ID-Accessrecords
+mit `haproxy-htx-1` und `haproxy-htx-2`, ursprünglichen nativen Transaktionen
+und Auditregeln. Ein Paket- oder Syscalltrace wird nicht behauptet.
+
+Für physisches Rust 1.100.1 und 1.90.0 gibt es jeweils neue Stock-HAProxy-
+3.2.28-Host- und Rust-Staticlib-Builds mit exakt ausgewählten ABI-/Headerflags
+und ohne Wiederverwendung alter nativer Targets. Tatsächliche ELF-Produzenten-
+metadaten, beide Preflights im selben Kontext und beide nativen SDK-
+Identitätsproben bestehen mit unverändertem libModSecurity 3.0.19 über
+modsecurity-rs. Beide Stock-Quellkopien entsprechen den originalen Archivbytes
+und internen Symlinks; weder Stock-Quellpatch noch kopiertes C-Plugin kommen hinzu.
+
+| Physisches Rust | HTTP-Requests | Ursprüngliche native Transaktionen | Common-Events | Normale P5-Cleanups | Origin-Dispatches | Summary-SHA256 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 1.100.1 | 2 | 2 | 6 | 2 | 0 | `d98cdde4b7ebcd8307e1ff70fec2371c8a0888ab9aaac4b40091edbb33fdd82c` |
+| 1.90.0 | 2 | 2 | 6 | 2 | 0 | `7a0a3742487abbf0e7d289a2656db434a4adb89c9be8d58c526ac106c5cf3739` |
+| Gesamt | 4 | 4 | 12 | 4 | 0 | Zwei Definitionen, vier Ausführungen |
+
+Die vollständigen Clientbodys sind ungekürzt und haben unter beiden Compilern
+identische SHA256: HTTP 403 umfasst 93 Bytes,
+`0d3e98ca727fc1201b436170af5a63f23348aaf146a3ac6234f6c4da283e8b34`;
+HTTP 429 umfasst 117 Bytes,
+`ae138caf8767f7be2fe6f47f1663b0e2e28d903264707aa9b6f73bb7b223902c`.
+Alle Originalassertionen und Auditbeobachtungen bestehen. Unabhängige
+Neuberechnung prüft die 12 ursprünglichen Common-Eventhashes mit tatsächlicher
+Kette je Lauf und nativer Transaktionspartition. Jede ursprüngliche Transaktion
+hat genau einen normalen P5-Cleanup und keinen Origin-Dispatch.
+
+Beide Hostprozessgruppen enden ohne erzwungene Terminierung mit Exit null.
+Erfasste Host-/Controller-/Build-PIDs und Prozessgruppenmitglieder,
+Originthreads, alle vier TCP-Listener und die aktuelle private UDS-Wurzel sind
+abwesend. Ein früherer Setupaufruf bleibt separat mit Exit 2, null Hosts und
+null HTTP erhalten: Ihm fehlte `CONNECTOR_TEST_OUTPUT_ROOT`; vor den
+bestandenen Lanes wurde nur diese Umgebungsauswahl ergänzt. Dafür gab es keine
+Guard- oder Produktänderung. Die zehn Runtime-Quellen, drei Original-YAML-
+Eingaben und 17 historischen pausierten Records behalten ihre geprüften Bytes
+und Modi.
+
+Der SHA256 des finalen Produzentenbelegs lautet
+`f15723c83d9d1aa3538573697bac118cba2890630aa17c9079ca609f445a5086`.
+Der SHA256 seines Runtime-Belegmanifests lautet
+`132cb99c6af1953477b475e1cef27157a2f888521c05dfeffc9fb74032d6599c`
+mit 67 Dateien und 152027 Bytes. Die unabhängige rein lesende Prüfung besteht
+ohne Findings mit Beleg-SHA256
+`daf365827c9a6d0824e3142f64f8e63aade35b417c87ece30e9dab8320e3f9e5`
+und Cutoff 2026-12-29T05:26:57.416879Z. Sie liest tatsächliche Quell-, Artefakt-,
+ABI-, Compiler-/ELF-, SDK-, originale HTTP-/Audit-/Event- und Bereinigungsbindungen,
+statt nur ein Summarylabel anzunehmen. Der Reader startet keinen neuen Host-,
+Build-, Test-, Scanner- oder Tracelauf und hinterlässt null eigene Prozesse.
+
+Dieses Ergebnis qualifiziert nur die beiden Original-P1-Definitionen unter
+HTTP/1 mit `nbthread 1`. Originales gepuffertes P2 bleibt vor nativer Vorbereitung
+verweigert; Strict, Multithreading, Reload, SPOP, andere Hostversionen und
+vollständige Profilabnahme bleiben unqualifiziert. Native Heapgrenzen,
+Produktionsreife und Coverage sind nicht belegt. Die ältere Legacy-Beobachtung
+mit 47 Fällen unter 3.2.26 und weitere frühere versionsgebundene Beobachtungen
+qualifizieren nicht automatisch 3.2.28. Die Gesamtabnahme der Migration bleibt
+0/10; alle anderen offenen Kriterien bleiben bestehen.
+
 ### Kandidat zur HTTP/3-Precommit-Antwortkorrektur, 2026-12-28
 
 Der erste echte HTTP/3-Lauf mit Stock-NGINX 1.31.11 und physischem Rust 1.100.1
