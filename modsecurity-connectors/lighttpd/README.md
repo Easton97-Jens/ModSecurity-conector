@@ -181,3 +181,38 @@ and actual Rust 1.90 runs use libModSecurity 3.0.19. This qualifies bounded
 single-process, identity-encoded H1 only. Full version/protocol/configuration,
 reload/worker/multicore, encoding, C differential, fault/fuzz/mutation/load and
 hard native-hang acceptance remain required.
+
+### Original P1 catalogue source candidate (2026-12-29)
+
+The Framework now provides an explicit `connector_native_tests.lighttpd_catalog`
+caller for separate `--route stock` and `--route patched` original-case runs.
+It preserves both original No-CRS P1 YAML definitions, rules/preamble, input
+bytes, HTTP 403/429 expectations and audit IDs 1100001/1100002/messages. It adds
+no request correlation header. Stock uses a fresh one-shot service for each
+case and binds Core fallback `lighttpd-1` through the owned process/event file/
+snapshot; patched joins its native response ID and host PID. Existing Stock
+429 `rate_limit` and patched `deny` host actions remain distinct.
+
+The minimal existing host-preparation extracts preserve all original statement
+sequences and checks, including 12 patched configuration controls. Both routes
+retain streaming body modes and refuse buffered-P2 cases before native work.
+The [Framework native caller documentation](../../modules/ModSecurity-test-Framework/connector_native_tests/README.md)
+provides the explicit profiles, original paths, build-review/SDK/source
+prerequisites and command. Default75 selectors/98 cases are unchanged.
+
+This increment changes Framework callers and paired reader documentation;
+Parent Rust, SDK, dependencies and version/pointer contracts remain unchanged.
+The 43 focused methods (16 new/27 existing) pass, including original request
+serialization, audit failure, event ownership/normal cleanup and one-shot
+process sequencing. Native/compiler builds, hosted original-case execution,
+canonical acceptance, independent review and publication have not run for this
+candidate. Earlier host evidence stays at its original source pair. Coverage
+is NOT_RUN because the already-owned environments lack `coverage.py`; no tool
+is installed. Full-profile acceptance remains 0/10; stock protected attestation,
+P2 buffering, Strict/late action, threads, reload and whole-heap claims stay open.
+
+The two affected real metadata guards also pass: 45 focused methods in total.
+Official Rust/default binding checks and archive generation/check pass with
+125 Framework sources, 311 Parent sources and all 14 rows referencing the exact
+436-source graph. The archive records 10181 available definitions/767 sources,
+not executed WAF cases.

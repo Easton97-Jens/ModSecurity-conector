@@ -193,3 +193,40 @@ libModSecurity 3.0.19. Das qualifiziert begrenztes H1 in einem Prozess mit
 Identity-Encoding. Vollständige Versions-/Protokoll-/Konfigurations-, Reload-/
 Worker-/Mehrkern-, Encoding-, C-Differenz-, Fehler-/Fuzz-/Mutations-/Last- und
 Hard-Native-Hang-Abnahme bleiben erforderlich.
+
+### Quellkandidat für ursprüngliche P1-Katalogfälle (2026-12-29)
+
+Das Framework bietet jetzt einen ausdrücklichen Aufrufer
+`connector_native_tests.lighttpd_catalog` für getrennte Originalfallläufe mit
+`--route stock` und `--route patched`. Beide ursprünglichen No-CRS-P1-YAML-
+Definitionen, Regeln/Präambel, Eingabebytes, HTTP-403/429-Erwartungen sowie
+Audit-IDs 1100001/1100002/Meldungen bleiben erhalten. Kein Korrelationsheader
+wird zum Request ergänzt. Stock verwendet je Fall einen frischen One-Shot-
+Service und bindet Core-Fallback `lighttpd-1` über eigenen Prozess/Eventdatei/
+Snapshot; Patched verknüpft native Antwort-ID und Host-PID. Vorhandene Stock-
+Hostaktion `rate_limit` bei429 und Patched-Hostaktion `deny` bleiben getrennt.
+
+Die minimalen bestehenden Hostvorbereitungs-Extracts erhalten alle bisherigen
+Anweisungsfolgen und Prüfungen, einschließlich 12 Patched-Konfigurationskontrollen.
+Beide Routen behalten Streaming-Bodymodi und verweigern gepufferte P2-Fälle vor
+nativer Arbeit. Die [Framework-Dokumentation nativer Aufrufer](../../modules/ModSecurity-test-Framework/connector_native_tests/README.de.md)
+beschreibt ausdrückliche Profile, Originalpfade, Buildreview-/SDK-/Quellen-
+voraussetzungen und Befehl. Default75 Selektoren/98 Fälle bleiben unverändert.
+
+Dieses Inkrement ändert Framework-Aufrufer und gepaarte Leserdokumentation;
+Parent-Rust, SDK, Abhängigkeiten sowie Versions-/Pointerverträge bleiben erhalten.
+Die 43 gezielten Methoden (16 neu/27 vorhanden) bestehen einschließlich
+Originalrequest-Serialisierung, Auditfehler, Eventbesitz/normalem Cleanup und
+One-Shot-Prozessfolge. Native/Compiler-Builds, tatsächliche Originalfall-
+Hostausführung, kanonische Abnahme, unabhängiger Review und Veröffentlichung
+wurden für diesen Kandidaten nicht ausgeführt. Frühere Hostbelege behalten ihr
+ursprüngliches Quellpaar. Coverage ist NOT_RUN, da `coverage.py` in den bereits
+eigenen Umgebungen fehlt; kein Werkzeug wird installiert. Vollständige
+Profilabnahme bleibt 0/10; geschützte Stock-Attestierung, gepufferte P2-, Strict-/
+Spätaktions-, Thread-, Reload- und Whole-Heap-Aussagen bleiben offen.
+
+Die zwei betroffenen echten Metadatenguards bestehen ebenfalls: insgesamt
+45 gezielte Methoden. Offizielle Rust-/Defaultbindings und Archiverzeugung/-
+prüfung bestehen mit 125 Frameworkquellen, 311 Parentquellen und allen 14 Zeilen
+im exakten Graph aus 436 Quellen. Das Archiv verzeichnet 10181 verfügbare
+Definitionen/767 Quellen, keine ausgeführten WAF-Fälle.
