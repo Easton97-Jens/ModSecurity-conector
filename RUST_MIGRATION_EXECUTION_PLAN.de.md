@@ -29,7 +29,11 @@ Autorisierung.
 
 ## Nachweisbezogener Reifegrad
 
-Dies sind Zwischenstände pro Profil ohne vollständige Protokoll-/Produktionsfreigabe.
+Die Tabelle erhält den früheren Profilzwischenstand; damalige abgewiesene oder
+nicht implementierte Grenzen sind historisch. Aktuelle Quellen und begrenzte
+Fortschritte stehen im jeweiligen Crate-Leitfaden und Change Record. Die HAProxy-
+Zeile berücksichtigt den HTX-only-Umfang. Keine Zeile ist eine vollständige
+Protokoll-/Produktionsfreigabe.
 
 | Profil | Zwischenstand | Nachweisgrenze und verbleibende Arbeit |
 | --- | --- | --- |

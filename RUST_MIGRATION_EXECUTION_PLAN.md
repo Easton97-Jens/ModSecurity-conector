@@ -26,7 +26,10 @@ merge and master integration require separate authority.
 
 ## Evidence-scoped maturity
 
-These are interim profile states, not all-protocol or production certification.
+The table retains the earlier interim profile snapshot; its former rejected or
+unimplemented boundaries are historical. Current source and bounded progress
+are recorded in each crate guide and the Change Record. The HAProxy row reflects
+the HTX-only scope amendment. No row is all-protocol or production certification.
 
 | Profile | Interim state | Observed boundary and remaining work |
 | --- | --- | --- |

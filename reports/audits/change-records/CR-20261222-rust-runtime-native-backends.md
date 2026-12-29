@@ -3180,3 +3180,29 @@ feature tests, MSRV verification, broader protocol/worker/operational acceptance
 and current-head CI remain separately required. No manual scanner campaign,
 security deepening, dependency upgrade, production-pin change, gitlink update,
 MRTS write or merge is part of this source checkpoint.
+
+
+### HTX-only build verification and preserved CI recovery test, 2026-12-29
+
+The published Parentf677 HTX-only component now passes an actual fresh stock
+HAProxy3.2.28 build on physical Rust1.100.1 against the unchanged3.0.19 SDK.
+The builder was deliberately invoked without `--direct-engine`: the resulting
+receipt records `native_engine_feature=true` and the real selected SDK digest.
+All13 native-HTX/engine feature tests and strict all-target feature Clippy pass.
+Development/test debug symbols alone were omitted to limit the task cache;
+debug assertions, overflow checks, compiler warnings and product validation
+remain unchanged. This is build/library proof, with no new host HTTP receipt
+or MSRV/full-profile qualification. Build review SHA256:
+`40f65644756b2b070e91c1ab0dc7e4ed591f12baede48c5360fe42ae1386dc49`.
+
+Main additionally preserves the earlier reviewed Envoy test-only correction:
+`composite_expired_pending_lease_cleans_original_state_and_recovers_capacity`
+waits for the native owner cleanup and released capacity within its existing
+five-second deadline. It retries only ResourceExhausted while recovering the
+slot; every other error still fails. Original TTL, worker/capacity limits,
+exact transaction/cleanup assertions and production source remain unchanged.
+The old Stable CI failure is retained. The complete19-method local/CI rerun
+is pending fresh source/budget binding; the change is not recorded as a
+current-head test PASS. Parentf677 host/build evidence does not qualify Main's
+additional Envoy test source. Existing required CI gates remain independently
+applicable. Full migration remains0/9.

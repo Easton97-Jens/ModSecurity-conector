@@ -3433,3 +3433,29 @@ MSRV-Prüfung, breitere Protokoll-/Worker-/Betriebsabnahme und Current-Head-CI
 bleiben eigene Anforderungen. Keine manuelle Scannerkampagne, Sicherheits-
 vertiefung, Abhängigkeitsaktualisierung, Produktpinänderung, Gitlinkaktualisierung,
 MRTS-Schreibaktion oder Merge gehört zu diesem Quellzwischenstand.
+
+
+### HTX-only-Buildprüfung und erhaltener CI-Recoverytest, 2026-12-29
+
+Die publizierte Parentf677-HTX-only-Komponente besteht nun einen echten frischen
+Stock-HAProxy3.2.28-Build mit physischem Rust1.100.1 gegen unverändertes3.0.19-SDK.
+Der Builder wurde bewusst ohne `--direct-engine` aufgerufen: Sein Receipt nennt
+`native_engine_feature=true` und den echten ausgewählten SDK-Digest. Alle13
+nativen HTX-/Engine-Featuretests sowie strenges Feature-Clippy über alle Targets
+bestehen. Nur Development-/Test-Debugsymbole entfielen zur Cachebegrenzung;
+Debugassertions, Überlaufprüfungen, Compilerwarnungen und Produktvalidierung
+bleiben erhalten. Dies sind Build-/Bibliotheksbelege ohne neuen Host-HTTP-Beleg
+oder MSRV-/Vollprofilabnahme. SHA256 des Buildreviews:
+`40f65644756b2b070e91c1ab0dc7e4ed591f12baede48c5360fe42ae1386dc49`.
+
+Main erhält zusätzlich die zuvor unabhängig geprüfte reine Envoy-Testkorrektur:
+`composite_expired_pending_lease_cleans_original_state_and_recovers_capacity`
+wartet auf nativen Owner-Abbau und freigegebene Kapazität innerhalb der bisherigen
+Fünf-Sekunden-Frist. Nur ResourceExhausted wird bei Slotfreigabe erneut versucht;
+jeder andere Fehler scheitert weiterhin. Original-TTL, Worker-/Kapazitätsgrenzen,
+exakte Transaktions-/Cleanupassertions und Produktquellen bleiben unverändert.
+Der alte Stable-CI-Fehler bleibt erhalten. Der vollständige lokale/CI-Lauf aller19
+Methoden wartet auf frische Quell-/Budgetbindung; die Änderung zählt nicht als
+Current-Head-Test-PASS. Parentf677-Host-/Buildbelege qualifizieren Mains zusätzliche
+Envoy-Testquelle nicht. Bestehende CI-Gates gelten unabhängig weiterhin. Die
+vollständige Migration bleibt0/9.
