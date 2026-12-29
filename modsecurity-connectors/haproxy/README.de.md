@@ -126,7 +126,10 @@ bleiben; die Tests werden nicht durch Mocks ersetzt. Nach der Stilllegung besteh
 mit physischem Rust1.100.1 alle3 Standard-Bibliothekstests (einschließlich beider
 echten SDK-Tests), alle3 Mock-Bibliothekstests und strenges Clippy über alle Targets,
 offline/locked. Core547/547 und die Neun-Profil-Registryprüfungen bestehen.
-Native-HTX-Featuretests, frischer Host-Build/-Lauf und MSRV-Prüfung bleiben offen.
+Komponentef677 besteht zusätzlich alle13 nativen HTX-/Engine-Featuretests,
+strenges Feature-Clippy und einen frischen HAProxy3.2.28-Direct-SDK-Build ohne
+das optionale --direct-engine-Flag. Frische HTTP-Host-/MSRV-Ergebnisse und die
+Qualifikation von Main mit seiner zusätzlichen Envoy-Teständerung bleiben offen.
 Der Standard-Bibliotheksbuild registriert weiterhin keinen nativen Filter.
 
 Vollständige Direkt-/Companion-Host-, Protokoll-/Versions-, Konfigurations-/
