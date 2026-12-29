@@ -96,26 +96,18 @@ int haproxy_modsecurity_transaction_begin(
     const haproxy_modsecurity_request *request,
     haproxy_modsecurity_decision *decision,
     haproxy_modsecurity_transaction **transaction);
-/* Atomic P1/P2 finite authorization. Response phases and companion handoff
- * are deliberately unavailable; finish consumes the transaction exactly once. */
-int haproxy_modsecurity_transaction_begin_request_authorization(
-    haproxy_modsecurity_engine *engine,
-    const haproxy_modsecurity_request *request,
-    haproxy_modsecurity_decision *decision,
-    haproxy_modsecurity_transaction **transaction);
 /* Start a transaction through Phase 1 only.  Hosts that receive request data
  * incrementally must use this entry point followed by append_request_body_chunk
  * for each borrowed chunk and finish_request_body exactly once at request EOS.
- * The legacy transaction_begin() wrapper remains atomic for the SPOP path. */
+ * The transaction_begin() wrapper remains atomic for the HTX profile. */
 int haproxy_modsecurity_transaction_begin_request(
     haproxy_modsecurity_engine *engine,
     const haproxy_modsecurity_request *request,
     haproxy_modsecurity_decision *decision,
     haproxy_modsecurity_transaction **transaction);
-/* Selects one explicit HAProxy host profile for a streaming transaction.
- * The generic begin_request() entry point remains the SPOE/SPOP compatibility
- * wrapper. HTX callers must select ``haproxy-htx`` so the shared contract
- * cannot silently inherit the SPOE/SPOP connector identity. */
+/* Selects the explicit haproxy-htx profile for a streaming transaction.
+ * The generic begin_request() entry point selects the same HTX profile.
+ * Removed host profiles are rejected rather than mapped to HTX. */
 int haproxy_modsecurity_transaction_begin_request_with_profile(
     haproxy_modsecurity_engine *engine,
     const haproxy_modsecurity_request *request,
@@ -140,10 +132,8 @@ int haproxy_modsecurity_transaction_finish_request_body(
 int haproxy_modsecurity_transaction_request_body_event(
     const haproxy_modsecurity_transaction *transaction, msconnector_event *event,
     msconnector_error *error);
-/* SPOE/SPOP owns the native ModSecurity transaction.  Its P3/P4 bridge must
- * explicitly move the Common contract into the response-companion state and
- * then claim it in that same owner process.  Direct HAProxy HTX transactions
- * must not call either function. */
+/* Shared response-companion contract entrypoints remain separate from direct
+ * HTX processing. Direct HAProxy HTX transactions must not call either function. */
 int haproxy_modsecurity_transaction_handoff_response_companion(
     haproxy_modsecurity_transaction *transaction);
 int haproxy_modsecurity_transaction_claim_response_companion(
@@ -186,8 +176,7 @@ int haproxy_modsecurity_transaction_append_response_body_chunk(
 int haproxy_modsecurity_transaction_finish_response_body(
     haproxy_modsecurity_transaction *transaction,
     haproxy_modsecurity_decision *decision);
-/* Returns zero when the declared scope completed normally: P1--P4 for the
- * full lifecycle, P1/P2 only for explicit finite request authorization.
+/* Returns zero when the declared P1--P4 HTX lifecycle completed normally.
  * An incomplete, missing, or unclaimed companion phase is a terminal Common failure
  * before deterministic cleanup.  Existing callers may safely ignore the
  * return value, but new bridge code must propagate it as a fail-closed host

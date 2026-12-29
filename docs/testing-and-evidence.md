@@ -8,7 +8,7 @@ This guide describes how the Rust workspace is tested and what each check can
 establish. Passing one layer does not imply that another layer passed. Scoped
 native Apache, NGINX H1/H2, Envoy, HAProxy and lighttpd host runs exist for
 their recorded source pairs. They do not qualify the merged head or all
-protocols and profiles. Complete Rust profile acceptance remains 0/10; this
+protocols and profiles. Complete Rust profile acceptance remains 0/9; this
 guide makes no production, broad parity or complete-matrix claim.
 
 ## Test layers

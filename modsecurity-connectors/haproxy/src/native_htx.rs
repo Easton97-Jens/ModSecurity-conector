@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Native HAProxy response-companion filter. All engine/protocol ownership is
-//! in Core and the Rust SPOP backend; this host module only observes HTX and
+//! in Core and the native runtime; this host module only observes HTX and
 //! performs the host operation before confirming its outcome.
 
 mod buffer;

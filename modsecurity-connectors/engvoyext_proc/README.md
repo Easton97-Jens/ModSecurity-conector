@@ -2,6 +2,10 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
+Current scope, 2026-12-29: HAProxy SPOP/SPOA is retired at the user's request.
+Nine profiles remain; complete migration acceptance is 0/9. Ten-profile counts
+in dated checkpoints below describe their historical scope.
+
 `engvoyext_proc` runs the actual libModSecurity backend through Core
 `Runtime`/`RuntimeTransaction`. Each native process keeps admitted gRPC streams
 on one dedicated owner using bounded channels and local futures; native handles

@@ -2,7 +2,7 @@
 
 **Language:** English | [Deutsch](RUST_MIGRATION_EXECUTION_PLAN.de.md)
 
-Updated 2026-12-22. **The complete migration remains unfinished.** This versioned
+Updated 2026-12-29. **The complete migration remains unfinished.** This versioned
 roadmap replaces the inherited 2026-12-21 checklist's unsupported completion and
 dependency claims. The detailed living execution contract is local; current
 run evidence is summarized in the [Change Record](reports/audits/change-records/CR-20261222-rust-runtime-native-backends.md).
@@ -10,11 +10,13 @@ run evidence is summarized in the [Change Record](reports/audits/change-records/
 ## Goal and constraints
 
 Replace all project-owned C/C++/Go implementations with equivalent Rust across
-ten profiles, shared runtime, management tools and the separate Framework.
+nine profiles, shared runtime, management tools and the separate Framework.
 External libModSecurity and unchanged third-party hosts/libraries retain their
 languages. Engine access goes exclusively through `modsecurity-rs`. Generated
 ABI declarations are allowed. Keep reference implementations until their exact
 Rust replacement passes full acceptance; do not retire them from a build alone.
+The user explicitly retired HAProxy SPOP/SPOA on 2026-12-29; HAProxy HTX remains
+the only HAProxy profile. Removing SPOP is a scope change, not a passed acceptance.
 
 Preserve security controls, behavior, tests, CI and user changes. Use safe Rust
 outside reviewed FFI boundaries, explicit ownership, ordered per-transaction
@@ -30,8 +32,7 @@ These are interim profile states, not all-protocol or production certification.
 | --- | --- | --- |
 | Apache native | PARTIALLY_IMPLEMENTED | Actual descriptor, APR pools/replay/filters and bounded Prefork H1 verified. Directory/Location and Worker/Event remain rejected; full acceptance open. |
 | NGINX native | FUNCTIONALLY_INTEGRATED | Real DSO, configuration, async body, P1-P5/pools/workers and bounded H1 evidence. Complete version/protocol/error/limit/differential/load acceptance remains open. |
-| HAProxy HTX | PARTIALLY_IMPLEMENTED | Mapping compiles; native filter registration/lifecycle remain open. |
-| HAProxy SPOP/SPOE | PARTIALLY_IMPLEMENTED | Shared Runtime P1/P2 and same-context private MRC1 P3/P4; nine executable/SDK tests and partial-ACK ownership controls pass. Real Rust HTX, full CLI/worker compatibility and actual-host acceptance remain open. |
+| HAProxy HTX | PARTIALLY_IMPLEMENTED | Native direct-engine HTX filter and bounded earlier HTTP/1 evidence exist. The HTX-only source change requires fresh build/host verification; complete operational/protocol/worker acceptance remains open. |
 | Envoy ext_proc | COMPILED | Rust gRPC service/engine tests; full fresh Envoy acceptance remains open. |
 | Envoy ext_authz | COMPILED | gRPC authorization/composite pieces; complete shared HTTP management and host parity remain open. |
 | Traefik native UDS | PARTIALLY_IMPLEMENTED | Rust MSE1 engine service compiles; Go middleware replacement and host qualification remain open. |
@@ -79,7 +80,7 @@ negative combinations, MSRV 1.90 and Stable, final ELF/loader paths, docs and
 all required feature combinations. Compile only the necessary host FFI against
 matching source/generated headers; verify actual loading and runtime behavior.
 
-Completion requires all ten real-host profiles, applicable H1/H2/H3, ordered
+Completion requires all nine real-host profiles, applicable H1/H2/H3, ordered
 phases, payload/limit/redirect behavior, faults, cancel/timeouts, audit, reload,
 shutdown and cleanup. Complete retained C/Go differential comparisons, relevant
 fuzz/property/mutation/sanitizer checks, reproducible load/worker/resource/latency

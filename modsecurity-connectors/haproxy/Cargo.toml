@@ -6,19 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 build = "build.rs"
+autobins = false
 
 [lib]
 crate-type = ["cdylib", "staticlib", "rlib"]
-
-[[bin]]
-name = "haproxy_spop_request"
-path = "src/bin/haproxy_spop_request.rs"
-required-features = ["native-engine"]
-
-[[bin]]
-name = "haproxy_modsecurity_spoa"
-path = "src/bin/haproxy_modsecurity_spoa.rs"
-required-features = ["native-engine"]
 
 [features]
 default = ["native-engine"]

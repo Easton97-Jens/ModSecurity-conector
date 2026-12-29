@@ -2,6 +2,10 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
+Current scope, 2026-12-29: HAProxy SPOP/SPOA is retired at the user's request.
+Nine profiles remain; complete migration acceptance is 0/9. Ten-profile counts
+in dated checkpoints below describe their historical scope.
+
 The crate contains the MSE1 engine service and Rust protocol clients, private
 MTP1 binding and an actual asynchronous forwardAuth controller/CLI with one
 native owner. The retained C/Go

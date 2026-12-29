@@ -3139,3 +3139,44 @@ FNV/grouping/case-assertion replay passed, but the strict host/client byte
 join did not. No additional Apache host PASS or full acceptance follows.
 Both failed runs and targets remain retained, with unforced cleanup and no
 owned process. No new run or relaxed byte assertion is inferred here.
+
+
+### HAProxy SPOP retired; HTX retained, 2026-12-29
+
+The user explicitly removed HAProxy SPOP/SPOA from the active product and
+Framework. This changes the migration scope from ten to nine profiles; full
+acceptance remains **0/9**. It does not mark the former SPOP work complete.
+Historical source-bound evidence and earlier results remain unchanged.
+
+Parent removes the two SPOP binaries, their Rust codec/agent/diagnostic modules
+and the exclusive legacy C agent/runtime/backend/configuration/test files.
+The native HTX filter, mapper, binding and shared Core/MRC1 contracts remain.
+The HTX builder now always links the genuine direct engine and explicitly
+selected native SDK; `--direct-engine` remains a compatibility alias. Build
+and smoke entry points select this HTX route. The C/Rust registries contain
+nine profiles: HTX keeps id3, retired id4 stays reserved, and all later IDs
+keep their values. Current EN/DE guides describe HTX only; dated checkpoints
+are explicitly historical. The dependency set and root Cargo.lock are unchanged.
+
+Observed checks on physical Rust1.100.1, offline/locked:
+
+- Registry regression: genuine RED with two failures, then two passing tests
+  for nine entries, stable IDs and rejection of the removed name/adapter.
+- All547 Core library tests pass. The first run failed eight Unix-socket setup
+  checks with an overlong task temp path; its539/547 result is retained. The
+  rerun uses a fresh short private external temp directory and changes no
+  product guard.
+- HAProxy default library:3/3 tests, including both actual native-SDK lifecycle
+  tests, pass. Mock selection:3/3 pass. Strict all-target HAProxy Clippy passes.
+- Cargo metadata has no HAProxy binary targets. The first HAProxy compilation
+  was stopped at the declared cache bound; a fresh passing storage preflight
+  authorized bounded continuation. No failed/partial run is counted as a pass.
+- Changed Rust formatting, Python builder syntax/style and source wiring checks
+  pass. These library/source checks are not a fresh native HTX host receipt.
+
+Framework inventory remapping, current-source admission and separate delivery
+are in progress at this checkpoint. The actual HTX host rebuild/run, native
+feature tests, MSRV verification, broader protocol/worker/operational acceptance
+and current-head CI remain separately required. No manual scanner campaign,
+security deepening, dependency upgrade, production-pin change, gitlink update,
+MRTS write or merge is part of this source checkpoint.

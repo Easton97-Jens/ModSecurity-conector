@@ -2020,9 +2020,9 @@ mod tests {
     #[test]
     fn routes_and_companion_handoff() {
         let profile = Profile {
-            profile_id: 2,
-            connector_id: Some("haproxy"),
-            host_adapter_id: Some("spoa"),
+            profile_id: 5,
+            connector_id: Some("envoy"),
+            host_adapter_id: Some("ext_authz"),
             direct_phase_mask: PHASE_MASK_P1 | PHASE_MASK_P2,
             companion_phase_mask: PHASE_MASK_P3 | PHASE_MASK_P4,
             ..Profile::default()

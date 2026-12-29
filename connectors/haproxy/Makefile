@@ -1,6 +1,7 @@
 CC ?= cc
 CXX ?= c++
 BUILD_ROOT ?= /src/ModSecurity-conector-build
+export BUILD_ROOT
 REPO_ROOT ?= ../..
 FRAMEWORK_ROOT ?= $(REPO_ROOT)/modules/ModSecurity-test-Framework
 
@@ -17,23 +18,26 @@ export PYTHONSAFEPATH := 1
 export PYTHONNOUSERSITE := 1
 ACTIVE_TEST_RUNNER = $(PYTHON) -P -m modsecurity_test_framework.connector
 HAPROXY_BUILD_DIR ?= $(BUILD_ROOT)/haproxy-build-starter
-HAPROXY_SPOA_RUNTIME_DIR ?= $(BUILD_ROOT)/haproxy-spoa-runtime
 HAPROXY_MODSECURITY_BINDING_DIR ?= $(BUILD_ROOT)/haproxy-modsecurity-binding
 HAPROXY_HTX_RUNTIME_ROOT ?= $(BUILD_ROOT)/haproxy-htx-runtime-smoke
-HAPROXY_HTX_BUILD_DIR ?= $(HAPROXY_HTX_RUNTIME_ROOT)/overlay-build
-HAPROXY_HTX_BIN ?= $(HAPROXY_HTX_BUILD_DIR)/worktree/haproxy
-HAPROXY_HTX_EVENT_LOG_PATH ?= $(HAPROXY_HTX_RUNTIME_ROOT)/events.jsonl
-HAPROXY_HTX_HOST_EVIDENCE_LOG_PATH ?= $(HAPROXY_HTX_RUNTIME_ROOT)/host-runtime-evidence.jsonl
-HAPROXY_HTX_CANONICAL_RULES_FILE ?= $(FRAMEWORK_ROOT)/tests/rules/no-crs-baseline.conf
+ifeq ($(origin HAPROXY_HTX_BUILD_DIR), undefined)
+HAPROXY_HTX_BUILD_DIR := $(abspath $(HAPROXY_HTX_RUNTIME_ROOT)/native-build)
+endif
+HAPROXY_HTX_SOURCE_DIR ?=
+HAPROXY_HTX_ARCHIVE ?=
+HAPROXY_HTX_BUILD_REVIEW ?=
+HAPROXY_HTX_BUILD_REVIEW_SHA256 ?=
+MODSECURITY_VERSION ?=
+# Preserve caller values as literal argv rather than expanding them as Make code.
+unexport HAPROXY_HTX_SOURCE_DIR HAPROXY_HTX_ARCHIVE HAPROXY_HTX_BUILD_DIR \
+	HAPROXY_HTX_BUILD_REVIEW HAPROXY_HTX_BUILD_REVIEW_SHA256 MODSECURITY_VERSION
+htx_native_quote = '$(subst ','"'"',$(value $(1)))'
 COMMON_INCLUDE := $(REPO_ROOT)/common/include
 COMMON_SRC := $(REPO_ROOT)/common/src
 COMMON_CPPFLAGS := -I$(COMMON_INCLUDE)
 REPO_ROOT_CPPFLAGS := -I$(abspath $(REPO_ROOT))
 PROFILE_REGISTRY_SOURCE := $(REPO_ROOT)/connectors/profile_registry.c
 COMMON_SDK_SRCS := $(COMMON_SRC)/config.c $(COMMON_SRC)/config_parser.c $(COMMON_SRC)/directive_spec.c $(COMMON_SRC)/directive_adapter.c $(COMMON_SRC)/request_helpers.c $(COMMON_SRC)/response_helpers.c $(COMMON_SRC)/request_mapper_contract.c $(COMMON_SRC)/response_mapper_contract.c $(COMMON_SRC)/headers.c $(COMMON_SRC)/event.c $(COMMON_SRC)/event_jsonl.c $(COMMON_SRC)/json_escape.c $(COMMON_SRC)/rule_id.c $(COMMON_SRC)/log_sanitize.c $(COMMON_SRC)/redaction.c $(COMMON_SRC)/resource_limits.c $(COMMON_SRC)/dos_guard.c $(COMMON_SRC)/error.c $(COMMON_SRC)/status.c $(COMMON_SRC)/body_policy.c $(COMMON_SRC)/crs.c $(COMMON_SRC)/memory.c $(COMMON_SRC)/modsecurity_engine.c $(COMMON_SRC)/transaction_id.c $(COMMON_SRC)/transaction_state.c $(COMMON_SRC)/decision.c $(COMMON_SRC)/decision_action.c $(COMMON_SRC)/late_intervention.c $(COMMON_SRC)/flow_guard.c $(COMMON_SRC)/integrity_event.c $(COMMON_SRC)/rule_loader.c $(COMMON_SRC)/rule_merge.c $(COMMON_SRC)/http_status.c $(COMMON_SRC)/block_statuses.c $(COMMON_SRC)/path_policy.c $(COMMON_SRC)/intervention.c $(COMMON_SRC)/rule_error.c $(COMMON_SRC)/rule_event.c $(COMMON_SRC)/artifacts.c $(COMMON_SRC)/artifact_layout.c
-RESPONSE_COMPANION_SRCS := $(REPO_ROOT)/common/runtime/msconnector_runtime.c $(REPO_ROOT)/common/runtime/msconnector_runtime_config.c $(REPO_ROOT)/common/runtime/msconnector_runtime_engine.c $(REPO_ROOT)/common/runtime/msconnector_runtime_events.c $(REPO_ROOT)/common/runtime/msconnector_runtime_transaction.c $(REPO_ROOT)/common/runtime/msconnector_runtime_response.c $(REPO_ROOT)/common/runtime/msconnector_runtime_host_action.c $(REPO_ROOT)/common/runtime/msconnector_runtime_companion.c $(REPO_ROOT)/common/runtime/msconnector_runtime_completion.c $(REPO_ROOT)/common/runtime/response_companion_transport.c $(REPO_ROOT)/common/runtime/response_companion_client.c $(PROFILE_REGISTRY_SOURCE) src/haproxy_spop_response_companion_backend.c
-SPOA_STARTER_BIN := $(HAPROXY_BUILD_DIR)/haproxy-spoa-agent-starter
-SPOA_RUNTIME_BIN := $(HAPROXY_SPOA_RUNTIME_DIR)/haproxy-modsecurity-spoa
 MODSECURITY_BINDING_BIN := $(HAPROXY_MODSECURITY_BINDING_DIR)/libhaproxy-modsecurity-binding.a
 MODSECURITY_BINDING_LIFECYCLE_RULES := $(abspath $(FRAMEWORK_ROOT)/connector_suite/adapters/haproxy/harness/fixtures/modsecurity-binding-lifecycle.conf)
 MODSECURITY_INCLUDE_CANDIDATES ?= $(MODSECURITY_INCLUDE_DIR) $(MODSECURITY_SHARED_PREFIX)/include $(BUILD_ROOT)/nginx-build/output/modsecurity/include $(BUILD_ROOT)/apache-build/output/modsecurity/include /src/ModSecurity_V3/headers
@@ -75,7 +79,7 @@ unexport HAPROXY_HOSTRUNTIME_PROFILE HAPROXY_HOSTRUNTIME_LOCK \
 	HAPROXY_HOSTRUNTIME_LOCK_ROOT HAPROXY_HOSTRUNTIME_RUNTIME_ROOT \
 	HAPROXY_HOSTRUNTIME_BINARY_ROOT HAPROXY_HOSTRUNTIME_PREFLIGHT_OUTPUT_DIR
 
-.PHONY: build-metadata build-starter build-spoa-starter build-spoa-runtime build-modsecurity-binding build-htx-overlay check-htx-overlay test-htx-overlay runtime-smoke-haproxy-htx hostruntime-preflight-haproxy hostruntime-preflight-haproxy-htx hostruntime-preflight-haproxy-spoe-spop self-test self-test-spoa self-test-spoa-runtime self-test-modsecurity-binding self-test-modsecurity-binding-crs clean FORCE
+.PHONY: build-metadata build-starter build-modsecurity-binding build-htx-overlay check-htx-overlay test-htx-overlay runtime-smoke-haproxy-htx hostruntime-preflight-haproxy hostruntime-preflight-haproxy-htx self-test self-test-modsecurity-binding self-test-modsecurity-binding-crs clean FORCE
 
 # Take variable names, not their values: this preserves caller text as data,
 # doubles Make metacharacters for the child Make process, and shell-quotes the
@@ -100,32 +104,13 @@ hostruntime-preflight-haproxy:
 hostruntime-preflight-haproxy-htx:
 	$(MAKE) HAPROXY_HOSTRUNTIME_PROFILE=haproxy-htx hostruntime-preflight-haproxy
 
-hostruntime-preflight-haproxy-spoe-spop:
-	$(MAKE) HAPROXY_HOSTRUNTIME_PROFILE=haproxy-spoe-spop hostruntime-preflight-haproxy
-
 build-metadata: $(HAPROXY_BUILD_DIR)/metadata.o
-	@echo "HAProxy build-starter: metadata object built at $(HAPROXY_BUILD_DIR)/metadata.o"
-	@echo "HAProxy build-starter only; no HAProxy API, SPOE/SPOA protocol, libmodsecurity, or runtime adapter is built."
+	@echo "HAProxy HTX reference metadata built at $(HAPROXY_BUILD_DIR)/metadata.o"
+	@echo "Metadata compilation is not native host-runtime qualification."
 
-build-starter: build-metadata build-spoa-starter
-	@echo "HAProxy starter build complete: metadata object and SPOA agent starter binary built."
-	@echo "Scope: local starter binaries only; no HAProxy runtime compatibility is claimed."
+build-starter: build-htx-overlay
 
-build-spoa-starter: $(SPOA_STARTER_BIN)
-	@echo "HAProxy SPOA agent starter built at $(SPOA_STARTER_BIN)"
-	@echo "Scope: local request-decision starter only; no SPOP frame parser or HAProxy runtime harness is built."
-
-self-test: self-test-spoa
-
-self-test-spoa:
-	$(MAKE) -C ../.. framework-native-selftest NATIVE_TEST_TARGET=haproxy-spoa-starter
-
-build-spoa-runtime: $(SPOA_RUNTIME_BIN)
-	@echo "HAProxy ModSecurity SPOA production agent built at $(SPOA_RUNTIME_BIN)"
-	@echo "Scope: selected SPOP agent path with request phases, response headers, and audit/decision logging; response-body Phase 4 is disabled."
-
-self-test-spoa-runtime:
-	$(MAKE) -C ../.. framework-native-selftest NATIVE_TEST_TARGET=haproxy-spop-runtime
+self-test: test-htx-overlay
 
 build-modsecurity-binding: $(MODSECURITY_BINDING_BIN)
 	@echo "HAProxy ModSecurity binding archive built at $(MODSECURITY_BINDING_BIN)"
@@ -141,36 +126,23 @@ else
 	$(ACTIVE_TEST_RUNNER) --group haproxy
 endif
 
-build-htx-overlay: check-htx-overlay build-modsecurity-binding
-	@set -eu; \
-	source_dir="$(HAPROXY_HTX_SOURCE_DIR)"; \
-	build_dir="$(HAPROXY_HTX_BUILD_DIR)"; \
-	: "$${source_dir:?set HAPROXY_HTX_SOURCE_DIR to a verified HAProxy source tree}"; \
-	: "$${build_dir:?set HAPROXY_HTX_BUILD_DIR to an empty path outside the checkout}"; \
-	. "$(HAPROXY_MODSECURITY_BINDING_DIR)/paths.env"; \
-	CONNECTOR_ROOT="$(abspath $(REPO_ROOT))" \
-	HAPROXY_HTX_SOURCE_DIR="$$source_dir" \
-	HAPROXY_HTX_BUILD_DIR="$$build_dir" \
-	MODSECURITY_INCLUDE_DIR="$$MODSECURITY_INCLUDE_DIR" \
-	MODSECURITY_LIB_DIR="$$MODSECURITY_LIB_DIR" \
-	HAPROXY_MODSECURITY_BINDING_CPPFLAGS="$$HAPROXY_MODSECURITY_BINDING_CPPFLAGS" \
-	MAKE_JOBS="$${MAKE_JOBS:-2}" \
-	sh htx-overlay/build-overlay.sh
+# The active HTX host contains the Rust DirectEngine/native SDK WAF. The
+# retained C overlay and shared binding are references, not this build route.
+build-htx-overlay: check-htx-overlay
+	env -u MAKEFLAGS -u MAKEOVERRIDES $(PYTHON) -B -P "$(abspath $(REPO_ROOT))/modsecurity-connectors/haproxy/tools/build-native.py" \
+		--source $(call htx_native_quote,HAPROXY_HTX_SOURCE_DIR) \
+		--archive $(call htx_native_quote,HAPROXY_HTX_ARCHIVE) \
+		--build-root $(call htx_native_quote,HAPROXY_HTX_BUILD_DIR) --direct-engine
 
-# This target is deliberately independent of runtime-smoke-haproxy and the
-# selected SPOE/SPOP path. It uses the Framework's canonical No-CRS rules for
-# real host requests and proves local P1/P3 native replies (including 429).
-# It remains non-promoted until a Common-runtime bridge and canonical evidence
-# selection approve the path; P2/P4 are recorded only as host observations.
-runtime-smoke-haproxy-htx: test-htx-overlay build-htx-overlay
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error native HTX runtime qualification is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	HAPROXY_BIN="$(HAPROXY_HTX_BIN)" \
-	RUNTIME_ROOT="$(HAPROXY_HTX_RUNTIME_ROOT)" \
-	EVENT_LOG_PATH="$(HAPROXY_HTX_EVENT_LOG_PATH)" \
-	HAPROXY_HTX_HOST_EVIDENCE_LOG_PATH="$(HAPROXY_HTX_HOST_EVIDENCE_LOG_PATH)" \
-	FRAMEWORK_ROOT="$(FRAMEWORK_ROOT)" \
-	HAPROXY_HTX_CANONICAL_RULES_FILE="$(abspath $(HAPROXY_HTX_CANONICAL_RULES_FILE))" \
-	PYTHON="$(PYTHON)" sh "$(FRAMEWORK_ROOT)/connector_suite/adapters/haproxy/harness/run_haproxy_htx_runtime.sh"
+# Consume one completed, hash-bound Rust/native host build; do not rebuild or
+# start a compatibility agent implicitly. Native execution remains opt-in.
+runtime-smoke-haproxy-htx:
+	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error native HTX runtime qualification requires explicit ON_DEMAND_TESTS=1))
+	CONNECTOR_TEST_PROFILE=haproxy-rust-htx-direct-native $(PYTHON) -B -P \
+		-m connector_native_tests.haproxy_direct_native \
+		--haproxy-build-review $(call htx_native_quote,HAPROXY_HTX_BUILD_REVIEW) \
+		--haproxy-build-review-sha256 $(call htx_native_quote,HAPROXY_HTX_BUILD_REVIEW_SHA256) \
+		--modsecurity-version $(call htx_native_quote,MODSECURITY_VERSION)
 
 self-test-modsecurity-binding:
 	$(MAKE) -C ../.. framework-native-selftest NATIVE_TEST_TARGET=haproxy-modsecurity-binding NATIVE_TEST_MODE=binding NATIVE_TEST_RULES_FILE="$(MODSECURITY_BINDING_LIFECYCLE_RULES)"
@@ -181,51 +153,6 @@ self-test-modsecurity-binding-crs:
 $(HAPROXY_BUILD_DIR)/metadata.o: metadata.c metadata.h $(COMMON_INCLUDE)/msconnector/origin.h
 	@mkdir -p "$(HAPROXY_BUILD_DIR)"
 	$(CC) $(CPPFLAGS) $(COMMON_CPPFLAGS) $(CFLAGS) -c metadata.c -o "$@"
-
-$(SPOA_STARTER_BIN): src/haproxy_spoa_main.c src/haproxy_spoa_agent_starter.c src/haproxy_spoa_agent_starter.h $(COMMON_INCLUDE)/msconnector/request.h $(COMMON_INCLUDE)/msconnector/intervention.h $(COMMON_INCLUDE)/msconnector/status.h $(COMMON_SRC)/intervention.c $(COMMON_SRC)/block_statuses.c $(COMMON_SRC)/http_status.c
-	@mkdir -p "$(HAPROXY_BUILD_DIR)"
-	$(CC) $(CPPFLAGS) $(COMMON_CPPFLAGS) $(CFLAGS) -Iconnectors/haproxy/src -Isrc \
-		src/haproxy_spoa_main.c src/haproxy_spoa_agent_starter.c "$(COMMON_SRC)/intervention.c" "$(COMMON_SRC)/block_statuses.c" "$(COMMON_SRC)/http_status.c" \
-		-o "$@"
-
-# The SPOP runtime is compiled as separate modules. They share only the
-# private interface haproxy_spop_runtime_internal.h and the wire and state
-# types in haproxy_spop_runtime_types.h. SPOP_RUNTIME_SOURCES lists the main
-# file first, then the modules in the order of the former single translation
-# unit. The Framework reads this list.
-SPOP_RUNTIME_HEADERS := src/haproxy_spop_runtime_internal.h src/haproxy_spop_runtime_types.h
-SPOP_RUNTIME_SOURCES := src/haproxy_spop_diagnostic_runtime.c src/haproxy_spop_runtime_support.c src/haproxy_spop_runtime_wire.c src/haproxy_spop_runtime_notify.c src/haproxy_spop_runtime_frames.c src/haproxy_spop_runtime_config.c src/haproxy_spop_runtime_decision_log.c src/haproxy_spop_runtime_transactions.c src/haproxy_spop_runtime_production.c src/haproxy_spop_runtime_owner_queue.c src/haproxy_spop_runtime_native_bridge.c src/haproxy_spop_runtime_connections.c src/haproxy_spop_runtime_agent.c
-
-$(SPOA_RUNTIME_BIN): FORCE $(SPOP_RUNTIME_SOURCES) $(SPOP_RUNTIME_HEADERS) src/haproxy_modsecurity_binding.c src/haproxy_modsecurity_binding.h src/haproxy_modsecurity_mapper.c src/haproxy_modsecurity_mapper.h $(COMMON_SDK_SRCS) $(RESPONSE_COMPANION_SRCS) $(MODSECURITY_BINDING_BIN)
-	@set -eu; \
-	mkdir -p "$(HAPROXY_SPOA_RUNTIME_DIR)"; \
-	. "$(HAPROXY_MODSECURITY_BINDING_DIR)/paths.env"; \
-	$(CC) $(CPPFLAGS) $(CFLAGS) $$HAPROXY_MODSECURITY_BINDING_CPPFLAGS -I"$$MODSECURITY_INCLUDE_DIR" $(REPO_ROOT_CPPFLAGS) $(COMMON_CPPFLAGS) -Isrc -c src/haproxy_modsecurity_binding.c -o "$(HAPROXY_SPOA_RUNTIME_DIR)/haproxy_modsecurity_binding.o" || { \
-		echo "FAIL: HAProxy ModSecurity binding source did not compile for diagnostic SPOP runtime" >&2; \
-		exit 1; \
-	}; \
-	runtime_objects=""; \
-	for src in $(SPOP_RUNTIME_SOURCES); do \
-		obj="$(HAPROXY_SPOA_RUNTIME_DIR)/$$(basename "$$src" .c).o"; \
-		$(CC) $(CPPFLAGS) $(CFLAGS) -I"$$MODSECURITY_INCLUDE_DIR" $(COMMON_CPPFLAGS) -I"$(REPO_ROOT)/common/runtime" -Isrc -c "$$src" -o "$$obj" || { \
-			echo "FAIL: HAProxy ModSecurity SPOA runtime source did not compile: $$src" >&2; \
-			exit 1; \
-		}; \
-		runtime_objects="$$runtime_objects $$obj"; \
-	done; \
-	common_objects=""; \
-	for src in src/haproxy_modsecurity_mapper.c $(COMMON_SDK_SRCS) $(RESPONSE_COMPANION_SRCS); do \
-		obj="$(HAPROXY_SPOA_RUNTIME_DIR)/$$(printf '%s' "$$src" | tr '/.' '__').o"; \
-		$(CC) $(CPPFLAGS) $(COMMON_CPPFLAGS) $(CFLAGS) -I"$$MODSECURITY_INCLUDE_DIR" -I"$(REPO_ROOT)/common/runtime" -Isrc -c "$$src" -o "$$obj" || { \
-			echo "FAIL: HAProxy Common SDK source did not compile: $$src" >&2; \
-			exit 1; \
-		}; \
-		common_objects="$$common_objects $$obj"; \
-	done; \
-	$(CXX) $(LDFLAGS) $$runtime_objects "$(HAPROXY_SPOA_RUNTIME_DIR)/haproxy_modsecurity_binding.o" $$common_objects "$$MODSECURITY_LIBRARY" -Wl,-rpath,"$$MODSECURITY_LIB_DIR" $(LDLIBS) -o "$@" || { \
-		echo "FAIL: HAProxy ModSecurity SPOA runtime did not link with libmodsecurity" >&2; \
-		exit 1; \
-	}
 
 $(MODSECURITY_BINDING_BIN): FORCE src/haproxy_modsecurity_binding.c src/haproxy_modsecurity_binding.h src/haproxy_modsecurity_mapper.c src/haproxy_modsecurity_mapper.h $(COMMON_SDK_SRCS) $(PROFILE_REGISTRY_SOURCE)
 	@set -eu; \
@@ -341,6 +268,6 @@ $(MODSECURITY_BINDING_BIN): FORCE src/haproxy_modsecurity_binding.c src/haproxy_
 	printf '%s\n' "MODSECURITY_INCLUDE_DIR=$$include_dir" "MODSECURITY_LIB_DIR=$$lib_dir" "MODSECURITY_LIBRARY=$$modsecurity_library" "HAPROXY_MODSECURITY_RULE_IDS_API=$$optional_rule_ids_api" "HAPROXY_MODSECURITY_BINDING_CPPFLAGS=$$binding_cppflags" "MODSECURITY_BINDING_BIN=$@" > "$(HAPROXY_MODSECURITY_BINDING_DIR)/paths.env"
 
 clean:
-	rm -rf "$(HAPROXY_BUILD_DIR)" "$(HAPROXY_SPOA_RUNTIME_DIR)" "$(HAPROXY_MODSECURITY_BINDING_DIR)" "$(HAPROXY_HTX_RUNTIME_ROOT)"
+	rm -rf "$(HAPROXY_BUILD_DIR)" "$(HAPROXY_MODSECURITY_BINDING_DIR)" "$(HAPROXY_HTX_RUNTIME_ROOT)"
 
 FORCE:

@@ -5,7 +5,7 @@
 Adopted 2026-12-14 for the earlier C/Go routes and retained as a Rust migration
 target. This is a requirement, not a current Rust runtime result. The Rust crate
 guides and source describe implemented behavior; complete profile acceptance
-remains 0/10. The reference mechanisms below do not prove Rust parity.
+remains 0/9. The reference mechanisms below do not prove Rust parity.
 
 ## Requirement
 

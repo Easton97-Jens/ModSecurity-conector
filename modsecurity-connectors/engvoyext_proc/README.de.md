@@ -2,6 +2,10 @@
 
 **Sprache:** Deutsch | [English](README.md)
 
+Aktueller Umfang, 2026-12-29: HAProxy SPOP/SPOA entfällt auf Nutzerwunsch.
+Neun Profile bleiben; vollständige Migrationsabnahme bleibt 0/9. Zehn-Profil-
+Zähler in den datierten Ständen unten beschreiben deren historischen Umfang.
+
 `engvoyext_proc` verwendet das tatsächliche libModSecurity-Backend über Core
 `Runtime`/`RuntimeTransaction`. Jeder native Prozess verarbeitet zugelassene
 gRPC-Streams auf einem eigenen Besitzer mit begrenzten Kanälen und lokalen

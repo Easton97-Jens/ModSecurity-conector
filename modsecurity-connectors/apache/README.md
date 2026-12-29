@@ -2,6 +2,10 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
+Current scope, 2026-12-29: HAProxy SPOP/SPOA is retired at the user's request.
+Nine profiles remain; complete migration acceptance is 0/9. Ten-profile counts
+in dated checkpoints below describe their historical scope.
+
 The crate exports the real `security3_module` data descriptor. Its current
 admission accepts successful known Prefork/Worker/Event threading queries for
 server/vhost and Directory/Location policies. Dynamic .htaccess policies are

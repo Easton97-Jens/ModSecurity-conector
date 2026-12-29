@@ -2,6 +2,10 @@
 
 **Sprache:** [English](reviewed-version-upgrades.md) | Deutsch
 
+Aktueller Umfang, 2026-12-29: HAProxy SPOP/SPOA entfällt auf Nutzerwunsch.
+Neun Profile bleiben; vollständige Migrationsabnahme bleibt 0/9. Zehn-Profil-
+Zähler in den datierten Ständen unten beschreiben deren historischen Umfang.
+
 ## Aktuelle Versionsquellen und Freigabe
 
 Der Rust-Workspace bezieht seine minimale Compilerversion aus `Cargo.toml` und

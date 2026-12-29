@@ -1,3 +1,10 @@
+> Aktuelle Route, 2026-12-29: Nur `haproxy-htx` (ID3) bleibt aktiv.
+> SPOP/SPOA-Quellen und aktuelle Beispiele sind entfernt; ID4 bleibt ohne Alias reserviert.
+> Der aktive Host nutzt die Rust-DirectEngine/native-SDK-WAF. Gemeinsames C-Binding,
+> Mapper und C-HTX-Overlay bleiben Referenzen. Siehe [README.de.md](README.de.md).
+> Alles Folgende ist der erhaltene historische Herkunftsbeleg; damalige Routen,
+> Befehle, Identitäten und Laufzeitzahlen sind keine aktuelle HTX-Abnahme.
+
 # Ursprung des HAProxy-Connectors
 
 **Sprache:** [English](ORIGIN.md) | Deutsch

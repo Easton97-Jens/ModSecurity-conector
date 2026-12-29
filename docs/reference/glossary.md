@@ -44,7 +44,7 @@ or evidence guide.
 | Promotion | The evidence-gated act of allowing a run result to support a stated capability or completion assertion. Source wiring, configuration, or a compatibility smoke cannot promote themselves. |
 | QUIC | UDP-based transport used by HTTP/3. A configured binary or protocol label is not QUIC/HTTP/3 validation. |
 | Safe | The late-intervention policy that records an action without claiming a client-visible post-commit status rewrite or connection abort. |
-| SPOA / SPOE / SPOP | HAProxy Stream Processing Offload Agent, Engine, and Protocol. They describe the HAProxy agent integration vocabulary; they are not interchangeable with the selected native HTX filter mode. |
+| SPOA / SPOE / SPOP | Historical HAProxy offload vocabulary: Agent, Engine and Protocol. The project retired this route on 2026-12-29; current HAProxy integration uses HTX only. |
 | Strict | A distinct late-intervention policy/path that may require a host-visible abort after commit. It is only meaningful when the selected host and evidence prove it. |
 | TTFB | Time to first byte. In this repository, first-byte claims need the stronger synchronized “First Byte Before EOS” evidence where that case applies. |
 | UDS | Unix domain socket, a local inter-process communication endpoint. The selected Traefik native middleware uses a local UDS service; a UDS path must be private and writable by the intended processes. |

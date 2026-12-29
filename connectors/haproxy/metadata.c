@@ -3,7 +3,7 @@
 
 static const msconnector_haproxy_adapter_metadata haproxy_metadata = {
     {
-        "HAProxy repository SPOP agent",
+        "HAProxy repository native HTX filter",
         "repository-owned",
         "not applicable",
         "not applicable",
@@ -19,15 +19,15 @@ static const msconnector_haproxy_adapter_metadata haproxy_metadata = {
             MSCONNECTOR_CAPABILITY_ERROR_LOG_ARTIFACTS |
             MSCONNECTOR_CAPABILITY_CUSTOM_TRANSACTION_ID,
         "haproxy",
-        "repository-spop-agent",
+        "haproxy-native-htx-filter",
         "HAProxy",
-        "The selected HAProxy/SPOP compatibility path implements requests and optional response headers. The former wait-for-body response sample is disabled; the separate native HTX observer is selected only by the non-promoted full-lifecycle profile and is not wired into this SPOP path."
+        "The active haproxy-htx route embeds the Rust DirectEngine/native SDK WAF. Shared C binding and HTX overlay sources remain references. Source declarations and builds do not prove current complete host acceptance."
     },
     "haproxy",
     "HAProxy",
-    "repository-local-spop-agent",
+    "haproxy-native-htx-filter",
     "connectors/haproxy",
-    "HAProxy SPOE/SPOP notifications to a repository-owned libmodsecurity agent; starter self-tests are non-runtime",
+    "Native HAProxy HTX callbacks with a Rust-owned libmodsecurity transaction; metadata and reference self-tests are non-runtime",
     "implemented_not_asserted",
     "implemented_not_asserted",
     "requires_runtime_evidence"

@@ -16,7 +16,7 @@ runtime, production-readiness, or capability-promotion claim.
 
 The [shared transaction and phase contract](transaction-phase-contract.md)
 is the authority for source-derived P1--P4 meaning, bounded state, decision
-policy, and all ten logical connector identities. It binds the Rust port in
+policy, and all nine logical connector identities. It binds the Rust port in
 the same way it bound the C implementation.
 
 ## What `common/` still contains
@@ -77,16 +77,15 @@ are the routes of the template connectors; the Rust connectors take them over.
 | --- | --- | --- |
 | Apache | `native-httpd-module` | No selected compatibility route |
 | NGINX | `native-nginx-http-module` | No selected compatibility route |
-| HAProxy | `native-htx-filter` | `spoe-spop-agent` is `compatibility_only` |
+| HAProxy | `native-htx-filter` | No active compatibility route |
 | Envoy | `ext_proc` | `ext_authz` is `compatibility_only` |
 | Traefik | `native-traefik-middleware` | `forwardAuth` is `compatibility_only` |
 | lighttpd | `patched-native-lighttpd` | canonical Stock logical route is `stock-lighttpd-sidecar`; native `stock-lighttpd` is an explicit P1/P3 `compatibility_only` translation |
 
 `compatibility_only` is a promotion/evidence designation, not an exemption from
 the shared transaction contract. Where an enabled compatibility route can
-carry traffic, it uses its listed contract profile: raw SPOP carries direct
-P1/P2 and requires the native-HTX response companion for P3/P4; `ext_authz` is `compatibility_only`
-and requires its response companion for P3/P4;
+carry traffic, it uses its listed contract profile: `ext_authz` is
+`compatibility_only` and requires its response companion for P3/P4;
 `forwardAuth` is `compatibility_only` and requires its response companion for
 P3/P4. The selected Stock lighttpd route is the traffic-owning
 `stock-lighttpd-sidecar`: a private literal-loopback HTTP/1.1 sidecar owns one

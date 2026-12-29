@@ -2,6 +2,15 @@
 
 **Sprache:** [English](ADR-005-native-host-bindings.md) | Deutsch
 
+
+## Umfangsänderung, 2026-12-29
+
+HAProxy SPOP/SPOA wurde auf ausdrücklichen Nutzerwunsch entfernt. Neun Profile
+bleiben; HAProxy HTX bleibt erhalten. Die unten beschriebene SPOP-Topologie,
+ihre Kandidaten und Nachweise sind historisch und begründen kein aktuelles
+Build-, Runtime- oder Abnahmeziel. Gemeinsame Phasensemantik und alle anderen
+Profilanforderungen gelten weiterhin.
+
 ## ID
 
 ADR-005

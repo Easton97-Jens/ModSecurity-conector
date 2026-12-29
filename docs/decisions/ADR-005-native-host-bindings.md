@@ -2,6 +2,14 @@
 
 **Language:** English | [Deutsch](ADR-005-native-host-bindings.de.md)
 
+
+## Scope amendment, 2026-12-29
+
+HAProxy SPOP/SPOA was explicitly retired by the user. Nine profiles remain;
+HAProxy HTX is retained. The SPOP topology, candidates and evidence described
+below are historical and impose no current build, runtime or acceptance target.
+Shared phase semantics and all other profile requirements remain applicable.
+
 ## ID
 
 ADR-005

@@ -2,20 +2,23 @@
 
 **Sprache:** [English](RUST_MIGRATION_EXECUTION_PLAN.md) | Deutsch
 
-Aktualisiert am 2026-12-22. **Die Gesamtmigration bleibt unvollständig.** Diese
+Aktualisiert am 2026-12-29. **Die Gesamtmigration bleibt unvollständig.** Diese
 versionierte Roadmap ersetzt unbelegte Abschluss-/Abhängigkeitsbehauptungen der
 übernommenen Checkliste vom 2026-12-21. Der detaillierte Ausführungsvertrag bleibt
 lokal; aktuelle Nachweise stehen im [Change Record](reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).
 
 ## Ziel und Grenzen
 
-Alle projekteigenen C-/C++-/Go-Implementierungen der zehn Profile, gemeinsamen
+Alle projekteigenen C-/C++-/Go-Implementierungen der neun Profile, gemeinsamen
 Runtime, Verwaltungswerkzeuge und des separaten Frameworks durch gleichwertiges
 Rust ersetzen. Externe libModSecurity sowie unveränderte Drittanbieterhosts/-
 bibliotheken behalten ihre Sprache. Engine-Zugriffe erfolgen ausschließlich über
 `modsecurity-rs`. Generierte ABI-Deklarationen sind zulässig. Referenzen bis zur
 vollständigen Abnahme des jeweiligen Rust-Ersatzes erhalten; ein Build genügt
 nicht zum Entfernen.
+Der Nutzer hat HAProxy SPOP/SPOA am 2026-12-29 ausdrücklich entfernt; HAProxy
+HTX bleibt das einzige HAProxy-Profil. Der Entfall ändert den Umfang und ist
+keine bestandene Profilabnahme.
 
 Sicherheitskontrollen, Verhalten, Tests, CI und Benutzeränderungen erhalten.
 Sicheres Rust außerhalb geprüfter FFI-Grenzen, eindeutigen Besitz, geordnete
@@ -32,8 +35,7 @@ Dies sind Zwischenstände pro Profil ohne vollständige Protokoll-/Produktionsfr
 | --- | --- | --- |
 | Apache nativ | PARTIALLY_IMPLEMENTED | Echtes Modul, APR-Pools/Replay/Filter und begrenztes Prefork-H1 geprüft. Directory/Location und Worker/Event werden noch abgewiesen; vollständige Abnahme offen. |
 | NGINX nativ | FUNCTIONALLY_INTEGRATED | Echtes DSO, Konfiguration, asynchroner Body, P1-P5/Pools/Worker und begrenzte H1-Nachweise. Vollständige Versions-/Protokoll-/Fehler-/Limit-/Differential-/Lastabnahme offen. |
-| HAProxy HTX | PARTIALLY_IMPLEMENTED | Mapping kompiliert; native Filterregistrierung/Lifecycle offen. |
-| HAProxy SPOP/SPOE | PARTIALLY_IMPLEMENTED | Gemeinsame Runtime-P1/P2 und private MRC1-P3/P4 auf demselben Kontext; neun Programm-/SDK-Tests und Teil-ACK-Ownership-Kontrollen bestehen. Echtes Rust-HTX, volle CLI-/Worker-Kompatibilität und Host-Abnahme bleiben offen. |
+| HAProxy HTX | PARTIALLY_IMPLEMENTED | Nativer HTX-Filter mit direkter Engine und begrenzte frühere HTTP/1-Nachweise vorhanden. Die HTX-only-Quelländerung benötigt frische Build-/Hostprüfung; vollständige Betriebs-/Protokoll-/Worker-Abnahme bleibt offen. |
 | Envoy ext_proc | COMPILED | Rust-gRPC-Dienst-/Engine-Tests; vollständige frische Envoy-Abnahme offen. |
 | Envoy ext_authz | COMPILED | gRPC-Autorisierungs-/Composite-Komponenten; gemeinsame HTTP-Verwaltung und volle Host-Parität offen. |
 | Traefik native UDS | PARTIALLY_IMPLEMENTED | Rust-MSE1-Engine-Dienst kompiliert; Go-Middleware-Ersatz und Host-Qualifikation offen. |
@@ -79,7 +81,7 @@ Kombinationen, MSRV 1.90 und Stable, finale ELF-/Loader-Pfade, Dokumentation und
 alle erforderlichen Features prüfen. Nötige Host-FFI nur gegen passende Quellen/
 generierte Header bauen; tatsächliches Laden und Laufzeitverhalten belegen.
 
-Zum Abschluss gehören alle zehn echten Host-Profile, anwendbares H1/H2/H3,
+Zum Abschluss gehören alle neun echten Host-Profile, anwendbares H1/H2/H3,
 geordnete Phasen, Payload-/Limit-/Redirect-Verhalten, Fehler, Cancel/Timeout,
 Audit, Reload, Shutdown und Cleanup. Erhaltene C-/Go-Differentialvergleiche,
 relevante Fuzz-/Property-/Mutations-/Sanitizer-Tests, reproduzierbare Last-/Worker-/

@@ -1,123 +1,20 @@
-# Rust-HAProxy-SPOP-Agent und native HTX-Filter
+# Rust-HAProxy-HTX-Filter
 
 **Sprache:** Deutsch | [English](README.md)
 
-`haproxy_modsecurity_spoa` führt die vorhandene gemeinsame Core-Runtime auf einem
-nativen Owner aus. Ein vollständiger SPOP-Request durchläuft P1/P2; ein erlaubter
-Request liefert ein opakes `response_handle` für private MRC1-v3-P3/P4 auf
-demselben ursprünglichen nativen Kontext. Alle Engine-Aufrufe laufen über die
-native Anbindung und modsecurity-rs. Das optionale Feature `native-htx` stellt
-einen nativen HTTP/1-Response-Companion-Filter bereit. Zusammen mit `native-engine`
-liefert es auch den separaten direkten Engine-Pfad `haproxy-htx`. Vollständige
-Profilabnahme und vollständige Migration bleiben offen.
+Diese Crate behält HTX-Headmapping, die native direkte `haproxy-htx`-Engine und
+die native Response-Companion-Schnittstelle. Der SPOP-/SPOA-Transport ist stillgelegt:
+`haproxy_spop_request` und `haproxy_modsecurity_spoa` wurden ohne Alias oder
+Fallbackhandler entfernt. Der aktuelle Migrationsumfang hat neun Profile; die
+Stilllegung ist keine erfolgreiche SPOP-Abnahme. Vollständige HTX-Abnahme bleibt offen.
 
-## Start und Konfiguration
+## Direkten HTX-Filter bauen
 
-Mit den expliziten externen SDK- und Target-Verzeichnissen aus der
-[Workspace-Anleitung](../README.de.md) bauen. Das ausgewählte getestete SDK ist
-libModSecurity 3.0.19; die native Anbindung verlangt mindestens 3.0.18.
-
-```ini
-enabled=on
-rules_file=/private/haproxy/modsecurity.conf
-event_path=/private/haproxy/events.jsonl
-request_body_mode=streaming
-response_body_mode=streaming
-phase4_mode=safe
-response_companion_pending_limit=64
-response_companion_total_limit=128
-response_companion_ttl=30000
-```
-
-```sh
-MSCONNECTOR_HAPROXY_SPOP_RUN_ID=operator_run-1 \
-  "$CARGO_TARGET_DIR/debug/haproxy_modsecurity_spoa" \
-  --config /private/haproxy/runtime.conf \
-  --listen 127.0.0.1:18190 \
-  --companion-socket /private/haproxy/response.sock
-```
-
-Der private Socket-Parent muss bereits als absolutes, vom Owner kontrolliertes
-0700-Verzeichnis bestehen. Core prüft Vorfahren, Eigentümer und Symlinks,
-erstellt einen 0600-Socket, vergleicht tatsächliche Kernel-Peer-UID/GID mit der
-effektiven Dienstidentität und entfernt nur den eigenen Socket-Inode. Das
-Binding gelingt vor Bereitschaft oder Handle-Ausgabe. Peers mit anderer
-Identität benötigen weitere Betriebsarbeit.
-
-| Option | Bedeutung/Standard |
-| --- | --- |
-| `--config PATH` | Erforderliche gemeinsame Runtime-Konfiguration |
-| `--listen ADDRESS` | Erforderlich: wörtlich `127.0.0.1`, Port ungleich null |
-| `--companion-socket PATH` | Erforderlicher absoluter privater MRC1-Endpunkt |
-| `--max-connections N` | SPOP-Sockets einschließlich wartender I/O/Healthchecks; Standard 16, Bereich 1..64 |
-| `--io-timeout-ms N` | Budget für vollständiges SPOP-Lesen/Schreiben und Signal-Schonfrist; Standard 2000, Bereich 1..300000 |
-| `--max-sessions N` | Angenommene TCP-/SPOP-Sitzungen bis zum Leerlaufen einschließlich Healthchecks; Standard 0/unbegrenzt |
-| `--check-config` | Konfiguration und native Regeln laden/prüfen, dann beenden; benötigt `--config` |
-
-Dies sind begrenzte Optionen für einen Owner, nicht der erhaltene C-Vertrag für
-Worker, Standards und CLI. Runtime-Companion-Quoten behalten ihr Maximum 1024.
-Die ausstehende Übernahme ist auf fünf Sekunden oder die kürzere konfigurierte
-TTL begrenzt; ein Claim startet die konfigurierte TTL für den gesamten Kontext.
-MRC1-Frame-I/O nutzt einen positiven `late_intervention_timeout`, sonst das
-SPOP-I/O-Budget. Operator-Run-IDs bestehen aus höchstens 80 ASCII-Buchstaben/
-Ziffern oder `._-`; SPOP-/HTTP-Felder können sie nicht auswählen. Statische oder
-ausdrucksbasierte Transaktions-ID-Overrides werden abgelehnt: Die validierte
-HAProxy-Unique-ID bleibt die ursprüngliche Transaktions-/Event-ID. Cores separat
-erzeugte kanonische Kontext-ID und opakes Handle bleiben unverändert.
-HTTP-Header behalten Namen und Werte; ein synthetischer Request-ID-Header wird
-nicht eingefügt.
-
-## Wire- und Ownership-Grenze
-
-Der Dienst teilt den vorhandenen SPOP-2.0-Frame-/HELLO-/Sample-Decoder. Er
-bewirbt keine Fragmentierung oder Pipelining-Fähigkeit. Frames enthalten höchstens
-65536 Bytes, Request-IDs höchstens 63 und Targets höchstens 4095 Bytes. Echte
-gesampelte Client-/Server-Endpunkte, HTTP-Version, Header, Body-Feld und exakte
-`body_len` sind erforderlich. Binäre und textuelle Header-Samples müssen
-übereinstimmen, wenn beide vorliegen. Nur vollständige HTTP/1.0-, HTTP/1.1- und
-HTTP/2.0-Samples gelangen in die native Verarbeitung. HTTP/2 benötigt auch für
-null Bytes Content-Length; leeres HTTP/1 darf darauf verzichten. Mehrdeutige
-Längen, Transfer-Encoding und unvollständige Samples erhalten sperrende
-Zulassungs-ACKs, ohne erfundene native Limits oder EOS.
-
-ACKs behalten transaktionsbezogene `blocked`, `action`, `status`, `phase`,
-`rule_id`, `redirect_url`, feste öffentliche `error`-Texte und optional
-`response_handle`. Der ursprüngliche unbeanspruchte Kontext bleibt bis zum
-vollständigen ACK-Schreiben geschützt. Teilweise/fehlerhafte/abgelaufene oder
-abgebrochene Writes nehmen ihn mit tatsächlichem technischem Fehlergrund zurück;
-ein bereits übernehmender Observer behält die Ownership. Kodierung, Einreihen
-oder ACK-Schreiben belegt keinen HTTP-Status oder Client-Stopp durch HAProxy.
-Nur der vertrauenswürdige MRC1-Peer kann auf diesem ursprünglichen Kontext ein
-OUTCOME melden.
-
-MRC1 verlangt P3 und COMMIT vor Body-Chunks/EOS. Die native angeforderte
-Entscheidung bleibt erhalten: Eine gewöhnliche späte Regel bleibt ein
-Deny-RESULT; erlaubtes Weiterlaufen unter Off/Safe wird separat durch ein
-LogOnly-OUTCOME bestätigt. Das unveränderte kanonische Profil weist keine
-Strict-Aktion nach Commitment aus, deshalb scheitert Strict vor Bereitschaft.
-Natives Response-Reject hat sein eigenes erfolgreiches EOS-/Body-Limit-Flag und
-nativen Status 403; ein LogOnly-OUTCOME wird auch unter Safe abgelehnt. Eine
-ungültige Bestätigung verbraucht den Transport. RESULT oder Verbindungsende
-belegen keinen physischen Abbruch.
-
-SIGTERM/SIGINT stoppen die SPOP-Zulassung und lassen innerhalb der konfigurierten
-Schonfrist leerlaufen. Verworfene Socket-Futures räumen aktive Kontexte vor dem
-typisierten Shutdown ausstehender Kontexte auf. Frames, kopierte Endpunkttexte
-und Handles werden beim Drop gelöscht. Registry-Zulassung, Ablauf und P5/Free
-bleiben Core-Aufgaben, einschließlich tatsächlichem Ablehnungsgrund vor Cleanup
-eines konsumierten Handoffs. Native Callbacks sind synchron und nicht hart
-unterbrechbar.
-
-## Nativer HTX-Response-Observer
-
-Linux-`native-htx` erzeugt Deklarationen aus den exakt ausgewählten HAProxy-Headern
-und tatsächlichen Build-Flags. Der aktuelle Overlay-Vertrag wählt 3.2.28.
-Der Buildhelfer prüft Archivdigest, jedes Originalmitglied und die materialisierte
-Quellkopie; er kopiert keinen Projekt-C-Filter und patcht keine Quelle.
-Lizenz- und Header-Hinweise des ausgewählten SDK bleiben bei dessen Quellbaum.
-
-Mit frisch entpacktem Originalarchiv, vorhandenem externem `BUILD_ROOT` der
-Aufgabe sowie ausgewählten Rust-/Clang-Werkzeugen und externem Cargo-Cache:
+Explizite externe SDK-/Targetpfade aus dem
+[Workspace-Leitfaden](../README.de.md) verwenden. `MODSECURITY_INCLUDE_DIR` und
+`MODSECURITY_LIB_DIR` wählen das geprüfte libModSecurity3.0.19-SDK; die native
+Bridge verlangt mindestens3.0.18. Mit unverändertem ausgewähltem HAProxy-Archiv/
+Quellbaum und vorhandenen externen `BUILD_ROOT`-, Rust-/Clang- und Cargo-Werkzeugen:
 
 ```sh
 python3 modsecurity-connectors/haproxy/tools/build-native.py \
@@ -125,60 +22,18 @@ python3 modsecurity-connectors/haproxy/tools/build-native.py \
   --build-root "$BUILD_ROOT/haproxy-rust"
 ```
 
-Die Ausgabe muss neu, extern und unter `BUILD_ROOT` liegen. Native Make-Pfade
-erlauben ASCII-Buchstaben, Ziffern und `/._-`; eigene C-ABI-/Compiler-/Make-/
-Target-Overrides scheitern. Der Helfer baut `--no-default-features --features
-native-htx`, linkt Rust statisch und erzeugt Quell-/Lock-/Compiler-/Artefaktbezug.
-Ein Build-Review allein qualifiziert kein HTTP-Verhalten.
+Das aktuelle Overlay wählt HAProxy3.2.28. Der unveränderte Helfer prüft Archiv,
+Originaleinträge und materialisierte Quellen, kopiert keinen Projekt-C-Filter
+und patcht keine Upstreamquelle. SDK-Lizenz-/Headerhinweise bleiben erhalten.
+Output muss neu, extern und unter `BUILD_ROOT` sein; native Make-Pfade erlauben
+ASCII-Buchstaben, Ziffern und `/._-`. Eigene ABI-/Compiler-/Make-/Targetvorgaben
+bleiben abgelehnt. Der direkte Build wählt `native-htx,native-engine`, expliziten
+SDK-Runpath und Source-/Lock-/Compiler-/Artefaktbelege. `--direct-engine` bleibt
+ein Kompatibilitätsalias; dieselbe direkte Engine wird ohne diese Option gewählt.
+Es gibt keinen Observer-only-WAF-Buildfallback. Buildabnahme allein ist kein
+HTTP-Nachweis.
 
-Den nativen Filter auf dem Frontend nach dem requestseitigen SPOE-Filter setzen:
-
-```haproxy
-filter modsecurity-htx response-companion-socket /private/haproxy/response.sock response-companion-uid 1000 response-companion-gid 1000 response-companion-timeout-ms 2000 phase4-mode safe
-```
-
-Beispiel-UID/GID durch die tatsächliche effektive Dienstidentität ersetzen. Diese
-begrenzte Rolle verwendet dieselbe Identität für HAProxy und privaten Dienst,
-den privaten 0700-Parent und echte Kernel-Credentials. Das Frontend muss weiterhin
-die SPOP-Request-Prüfung senden, deren Sperrentscheidung umsetzen und ohne
-vollständiges ACK sperrend scheitern. Die separat gelieferte On-Demand-Framework-Lane
-enthält die getestete kombinierte Konfiguration in
-[Framework-Draft-PR #307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307).
-
-Der Observer übernimmt `txn.modsec.response_handle` mit Cores vorhandenem
-MRC1-Client. Er erzeugt keine zweite Engine/Transaktion und keine Tokio-Runtime
-in HAProxy. P3 liest nach Zwischenantworten die aktuelle HTX-Analyseposition;
-leere Payload-Callbacks erfinden weder Bytes noch EOS. DATA wird einmal konsumiert;
-echte End-/Reset-/Reply-/Detach-Callbacks erhalten oder beenden den ursprünglichen
-Owner. Frühe Resets behalten ein ungenutztes P3-Handle; Resets nach P3 beenden es
-ohne Wiederholung. Peer-Ownership verlässt vor reentranten Host-Operationen den
-Kontext; Detach leert dessen Zeiger vor der Freigabe.
-
-Header werden vor MRC1-Body-Verarbeitung konservativ an der Weiterleitungsgrenze
-versiegelt; COMMIT allein belegt keinen Client-Write. Späte Off-/Safe-Regeln
-laufen mit explizitem LogOnly-Outcome weiter. Authentifiziertes natives Reject
-stoppt auch unter Safe den eigenen HTTP/1-Stream und die verbleibende Queue;
-die Bestätigung folgt der tatsächlichen Host-Operation. Dies belegt weder TCP-RST
-noch multiplexierten Stream-Reset. Die Backend-Runtime besitzt die Phase-4-Policy.
-Der Filter akzeptiert Off/Safe und lehnt Strict passend zur unveränderten
-Strict-Fähigkeit null ab. Reine Client-Builds lehnen `rules-file` ab; gemischte
-Companion-/Direktoptionen und nicht unterstützte Request-Protokollversionen
-scheitern sperrend.
-
-Native MRC1-Aufrufe warten synchron innerhalb ihres Budgets auf dem HAProxy-Thread.
-Vier parallele Fixture-Requests qualifizieren weder CPU-Worker noch Isolation
-blockierender oder hart hängender Aufrufe.
-
-## Native direkte HTX-Engine
-
-Mit explizitem `MODSECURITY_INCLUDE_DIR` und `MODSECURITY_LIB_DIR` für das
-geprüfte native SDK dem obigen Buildhelfer `--direct-engine` hinzufügen und ein
-neues Buildverzeichnis verwenden. Das wählt `native-htx,native-engine`, linkt
-das ausgewählte SDK mit explizitem Runpath und hält dessen geschützten
-Bibliotheksdigest im Build-Review fest. Der Standardaufruf des Helfers bleibt
-der reine Companion-Build.
-
-Das direkte Frontend nutzt diese nativen Optionen:
+## Direkte HTX-Konfiguration
 
 ```haproxy
 global
@@ -219,25 +74,71 @@ Connector-Fehler ohne erfundenen Client-Abbruch oder EOS. Native SDK-Ausführung
 bleibt synchron; Deadlines, Prozess-Worker und Isolation hart hängender Aufrufe
 benötigen weiterhin ihre eigene Implementierung und Abnahme.
 
+## Beibehaltene Response-Companion-Schnittstelle
+
+Der Response-Companion-Client bleibt im nativen Quellcode und der C-API. Der
+Builder enthält immer die direkte native Engine; eine explizite Companion-
+Konfiguration braucht weiterhin einen ursprünglichen Core-Kontext samt opakem
+Handle eines kompatiblen privaten MRC1-Producers. Den stillgelegten Request-Dienst
+liefert diese Crate nicht mehr. Dies ist kein eigenständiger Request-Prüfpfad. C-API, Peer-/
+Ownership-Guards und Hostcallbacks bleiben. Ein Frontend mit bereits gültigem
+Originalkontext kann die vorhandene Schnittstelle auswählen:
+
+```haproxy
+filter modsecurity-htx response-companion-socket /private/haproxy/response.sock response-companion-uid 1000 response-companion-gid 1000 response-companion-timeout-ms 2000 phase4-mode safe
+```
+
+Tatsächliche Producer-UID/GID, vorhandenen eigenen0700-Socketparent und passende
+Kernel-Credentials verwenden. Ein fehlender Originalhandle/Producer ist kein
+Fallback auf einen anderen Transport. Diese Stilllegung behauptet weder einen
+Ersatzproducer noch eine neue kombinierte Hostqualifikation.
+
+Der Observer übernimmt `txn.modsec.response_handle` mit Cores vorhandenem
+MRC1-Client. Er erzeugt keine zweite Engine/Transaktion und keine Tokio-Runtime
+in HAProxy. P3 liest nach Zwischenantworten die aktuelle HTX-Analyseposition;
+leere Payload-Callbacks erfinden weder Bytes noch EOS. DATA wird einmal konsumiert;
+echte End-/Reset-/Reply-/Detach-Callbacks erhalten oder beenden den ursprünglichen
+Owner. Frühe Resets behalten ein ungenutztes P3-Handle; Resets nach P3 beenden es
+ohne Wiederholung. Peer-Ownership verlässt vor reentranten Host-Operationen den
+Kontext; Detach leert dessen Zeiger vor der Freigabe.
+
+Header werden vor MRC1-Body-Verarbeitung konservativ an der Weiterleitungsgrenze
+versiegelt; COMMIT allein belegt keinen Client-Write. Späte Off-/Safe-Regeln
+laufen mit explizitem LogOnly-Outcome weiter. Authentifiziertes natives Reject
+stoppt auch unter Safe den eigenen HTTP/1-Stream und die verbleibende Queue;
+die Bestätigung folgt der tatsächlichen Host-Operation. Dies belegt weder TCP-RST
+noch multiplexierten Stream-Reset. Die Backend-Runtime besitzt die Phase-4-Policy.
+Der Filter akzeptiert Off/Safe und lehnt Strict passend zur unveränderten
+Strict-Fähigkeit null ab. Reine Client-Builds lehnen `rules-file` ab; gemischte
+Companion-/Direktoptionen und nicht unterstützte Request-Protokollversionen
+scheitern sperrend.
+
+Native MRC1-Aufrufe warten synchron innerhalb ihres Budgets auf dem HAProxy-Thread.
+Vier parallele Fixture-Requests qualifizieren weder CPU-Worker noch Isolation
+blockierender oder hart hängender Aufrufe.
+
 ## Prüfung und verbleibende Abnahme
 
-Executable-SDK-Tests nutzen echtes Loopback-TCP/private UDS und libModSecurity
-3.0.19. Sie prüfen P1/P2/Header/Identität, P3/P4 abhängig von einer nativen
-P1-TX-Variable, Off/Safe/native Limits, Quoten/Ablauf/Erholung, Teilframes,
-typisierten Cancel, Signal-Cleanup und unsicheren Start. Komponententests prüfen
-echte Kernel-Credentials und deterministische teilweise ACK-Fehler, Deadlines
-und Abbrüche mit der produktiven Delivery-Future und echtem SDK. Originale
-Event-Verkettung, genau ein Cleanup und fehlende erfundene HTTP-Peer-Abbrüche
-werden geprüft. Unabhängige Common-Hash-Neuberechnung und echte HTTP-Aktionen
-von HAProxy bleiben separate Nachweise.
+HTX-Mapper-/native Komponententests und beide asynchronen Direct-Engine-SDK-Tests
+bleiben erhalten. Ihr gemeinsamer Guard `NATIVE_SDK_TEST_OWNER.lock().await`
+serialisiert weiterhin echte native Owner. Tokio und futuresfähiger Mutex
+bleiben; die Tests werden nicht durch Mocks ersetzt. Nach der Stilllegung bestehen
+mit physischem Rust1.100.1 alle3 Standard-Bibliothekstests (einschließlich beider
+echten SDK-Tests), alle3 Mock-Bibliothekstests und strenges Clippy über alle Targets,
+offline/locked. Core547/547 und die Neun-Profil-Registryprüfungen bestehen.
+Native-HTX-Featuretests, frischer Host-Build/-Lauf und MSRV-Prüfung bleiben offen.
+Der Standard-Bibliotheksbuild registriert weiterhin keinen nativen Filter.
 
-`haproxy_spop_request` bleibt ausdrücklich ein reiner Request-Diagnoseeintrag
-für Kompatibilität. Er aktiviert dieses kanonische Companion-Profil nicht.
-Vollständige native Direkt-HTX-/Host-/C-Peer-Prüfung, Betriebs-CLI-/
-Konfigurations-/Standard-/Worker-Kompatibilität, sämtliche Host-/Protokoll-/
-Versions-/Differential-/Fehler-/Fuzz-/Mutation-/Last-/Reload-Prüfungen sowie
-Multicore und Isolation hängender nativer Aufrufe bleiben erforderlich. Ein
-Standard-Bibliotheksbuild aktiviert keine native Filterregistrierung.
+Vollständige Direkt-/Companion-Host-, Protokoll-/Versions-, Konfigurations-/
+Worker-, Reload-/Last- und Multicore-/Hard-Hang-Abnahme bleiben separate Arbeit.
+Die folgenden quellgebundenen Beobachtungen bleiben historisch; sie
+qualifizieren die geänderte Crate nicht.
+
+## Historische kombinierte Transportbeobachtung
+
+Dieses frühere kombinierte Request-/Response-Companion-Ergebnis gehört zu
+seinen gespeicherten Producerquellen. Die Stilllegung wiederholt es nicht und
+macht den stillgelegten Transport nicht zu einem Direct-HTX-Nachweis.
 
 Die quellgebundene echte HTTP/1-Lane prüft 45 Requests/45 ursprüngliche native
 Kontexte/220 unabhängig verifizierte Common-Events. Sie umfasst P1/P2-Sperre,
@@ -249,6 +150,12 @@ Fehler behalten ursprünglichen typisierten Grund und genau ein Cleanup ohne
 erfundenes EOS/Outcomes. Prozesse, Origin-/Relay-Threads und private Sockets werden
 entfernt. Diese begrenzten Fixtures qualifizieren keine vollständige Protokoll-/
 Versions-/Fehler-/Lastmatrix.
+
+## Historische direkte HTX-Originalfälle
+
+Das datierte Ergebnis behält exakte Produceridentitäten, Zahlen und damalige
+Scope-/Abnahmestände. Der damalige Nenner zehn Profile und die SPOP-Lücke sind
+historisch; aktuell bleiben neun Profile und ausschließlich HTX erhalten.
 
 ### Zwei Original-P1-Fälle mit HAProxy 3.2.28 (2026-12-29)
 

@@ -2,6 +2,10 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
+Current scope, 2026-12-29: HAProxy SPOP/SPOA is retired at the user's request.
+Nine profiles remain; complete migration acceptance is 0/9. Ten-profile counts
+in dated checkpoints below describe their historical scope.
+
 The crate implements a native HTTP module using the official `ngx` bindings,
 the shared Core Runtime and `modsecurity-rs`. The bounded H1 lane has loaded the
 real module and exercised rule decisions, worker replacement and cleanup.

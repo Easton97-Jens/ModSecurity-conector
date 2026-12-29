@@ -17,7 +17,7 @@ Capability-Promotion-Claim.
 
 Der [gemeinsame Transaktions- und Phasenvertrag](transaction-phase-contract.de.md)
 ist die Autorität für quellengestützte P1--P4-Bedeutung, begrenzten Zustand,
-Entscheidungsrichtlinie und alle zehn logischen Connectoridentitäten. Er
+Entscheidungsrichtlinie und alle neun logischen Connectoridentitäten. Er
 bindet den Rust-Port ebenso, wie er die C-Implementierung gebunden hat.
 
 ## Was `common/` noch enthält
@@ -81,17 +81,15 @@ Rust-Connectoren übernehmen sie.
 | --- | --- | --- |
 | Apache | `native-httpd-module` | Keine ausgewählte Kompatibilitätsroute |
 | NGINX | `native-nginx-http-module` | Keine ausgewählte Kompatibilitätsroute |
-| HAProxy | `native-htx-filter` | `spoe-spop-agent` ist `compatibility_only` |
+| HAProxy | `native-htx-filter` | Keine aktive Kompatibilitätsroute |
 | Envoy | `ext_proc` | `ext_authz` ist `compatibility_only` |
 | Traefik | `native-traefik-middleware` | `forwardAuth` ist `compatibility_only` |
 | lighttpd | `patched-native-lighttpd` | kanonische Stock-Route ist `stock-lighttpd-sidecar`; native `stock-lighttpd` ist eine ausdrückliche P1/P3-Übersetzung (`compatibility_only`) |
 
 `compatibility_only` bezeichnet Promotion/Evidence, keine Ausnahme vom
 gemeinsamen Transaktionsvertrag. Soweit eine aktivierte Kompatibilitätsroute
-Verkehr tragen kann, verwendet sie ihr aufgeführtes Vertragsprofil: Rohes SPOP
-trägt P1/P2 direkt und benötigt für P3/P4 die native-HTX-Response-
-Begleitkomponente; `ext_authz` ist `compatibility_only` und benötigt für P3/P4
-seine Response-Begleitkomponente; `forwardAuth` ist `compatibility_only` und
+Verkehr tragen kann, verwendet sie ihr aufgeführtes Vertragsprofil: `ext_authz`
+ist `compatibility_only` und benötigt für P3/P4 seine Response-Begleitkomponente; `forwardAuth` ist `compatibility_only` und
 benötigt für P3/P4 seine Response-Begleitkomponente. Die ausgewählte
 Stock-lighttpd-Route ist das traffic-owning `stock-lighttpd-sidecar`: Ein
 privates Sidecar mit wörtlichem Loopback und HTTP/1.1 besitzt einen begrenzten
