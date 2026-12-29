@@ -92,8 +92,8 @@ headers, then applies its status and any redirect Location and returns that
 positive status to the stock content/upstream caller. Those callers stop the
 original body and let normal special-response finalization complete the local
 response. The HTTP/1 and HTTP/2 path retains the filter-finalize API; late Strict
-handling is unchanged. The first real H3 run retained a P3 reset failure, and
-the correction requires a fresh source-bound host acceptance before any PASS.
+handling is unchanged. The first real H3 run retains its P3 reset failure; the
+four corrected source-bound host results are recorded below.
 
 ## Verification and remaining acceptance
 
@@ -189,3 +189,63 @@ configuration/fault/fuzz/mutation/version or full-profile acceptance. The source
 qualified6d570be1/b61835bc candidate remains distinct from later publication
 heads and exact-head CI. Normal separate Framework/Parent publication, current
 CI and both maintained PR readbacks are recorded separately. Full acceptance0/10.
+
+### Four native NGINX H3 cohorts (2026-12-29)
+
+The bounded `nginx-rust-native-h3` result belongs to runtime producer Parent
+`be9a4b144c297ddb9baaf6a9e0305df4d6934b61` / Framework
+`693762adbee28d6df357afccbd3c3d0a6917fcad`, with unchanged native SDK 3.0.19
+through modsecurity-rs. All four selected stock-host/physical-compiler cohorts
+pass the synthetic H3 fixture, including its separate P3 redirect request.
+
+| Stock NGINX | Physical Rust | HTTP requests | Original native transactions | Common events | Normal cleanups |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1.31.11 | 1.100.1 | 20 | 19 | 91 | 19 |
+| 1.31.11 | 1.90.0 | 20 | 19 | 91 | 19 |
+| 1.30.9 | 1.100.1 | 20 | 19 | 91 | 19 |
+| 1.30.9 | 1.90.0 | 20 | 19 | 91 | 19 |
+| Total | Four cohorts | 80 | 76 | 364 | 76 |
+
+Eight verified TLS 1.3/ALPN h3 connections use actual UDP and retain eight
+original Strict/default-Off `StreamReset` events with code `0x102`. Sixteen
+initial/reloaded workers have captured kernel UID/GID 65534; eight distinct
+workers actually own native transactions. These counts describe observed
+workers and executing owners separately. Each original transaction has one
+normal cleanup. Common hash predecessors continue per worker, while transaction
+sequences remain separate; all 364 original event hashes are independently
+recomputed.
+
+All four cohorts observe P3 deny HTTP 403 with a complete 17-byte body and FIN,
+HEAD HTTP 200 with zero body bytes and FIN, and P3 redirect HTTP 307 with the
+fixed 164-byte stock entity, FIN and exact Location
+`https://redirect.invalid/keep%2Fbytes`. Safe returns the full 13-byte body;
+Strict/default-Off reset their request streams, while the unaffected stream,
+post-reset follow-up and traffic after reload pass. Trusted URI/stream/worker
+access records retain association with the original native transaction IDs.
+The client reset is a separate wire observation, not a new native reset event.
+
+The four Rust module productions have `fresh=false` in their actual Cargo
+records. Four Root build reviews bind physical compiler/ELF metadata, selected
+HTTP/3 ABI inputs, host/module/SDK artifacts and recorded live mappings. The
+existing Mainline stock host is explicitly reused read-only. Original stock
+source files remain byte-identical to their archives: 519 for 1.31.11 and 504
+for 1.30.9. This result does not rerun or requalify historical H1/H2 receipts.
+
+Independent read-only review passes at cutoff 2026-12-29T05:49:12.488446Z,
+receipt SHA256
+`8f6d068a9c28a1cdef2ce2a975202ecbd777b45835e8f47a508393fd30eb7978`.
+It reads all 128 runtime files, 774431 bytes, from evidence manifest SHA256
+`82c3b21e1a02608bbef9b4ca490c55b9d563caf14252a7b04b76e4c6c7514c71`.
+At that review cutoff all 17 bound source inputs match. The older 28-file
+runtime FAIL and 6034 sealed target files retain their exact paths, hashes,
+sizes and modes. Three separate setup refusals retain exits 2, 1 and 77, each
+with zero native hosts and zero HTTP requests. All 20 recorded host PIDs, four
+process groups and 12 UDP ports are absent; masters exit zero without forced
+termination, and private keys and worker projections are removed.
+
+Stored response lengths and SHA256 are compared against fixed source fixtures;
+separate raw response-body files and packet traces are unavailable. This is a
+bounded synthetic H3 result. Full protocol/version/configuration/fault/load,
+legacy/C differential and profile acceptance remain required; full migration
+acceptance stays 0/10. No VM identity, whole-heap bound or coverage percentage
+is established. Later Reader commits are not new host qualifications.
