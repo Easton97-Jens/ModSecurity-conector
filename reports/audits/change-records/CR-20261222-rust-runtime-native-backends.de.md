@@ -3389,3 +3389,47 @@ Daraus folgt kein zusätzlicher Apache-Host-PASS und keine Vollabnahme. Beide
 Fehlläufe und Targets bleiben erhalten, mit ungezwungenem Cleanup und ohne
 eigenen Restprozess. Kein neuer Lauf und keine gelockerte Byteassertion
 werden hieraus abgeleitet.
+
+
+### HAProxy SPOP entfernt; HTX erhalten, 2026-12-29
+
+Der Nutzer hat HAProxy SPOP/SPOA aus aktivem Produkt und Framework ausdrücklich
+entfernt. Der Migrationsumfang sinkt von zehn auf neun Profile; die vollständige
+Abnahme bleibt **0/9**. Frühere SPOP-Arbeit gilt dadurch nicht als abgeschlossen.
+Historische quellengestützte Nachweise und alte Ergebnisse bleiben unverändert.
+
+Parent entfernt die beiden SPOP-Binaries, deren Rust-Codec-/Agent-/Diagnosemodule
+und die exklusiven bisherigen C-Agent-/Runtime-/Backend-/Konfigurations-/Testdateien.
+Nativer HTX-Filter, Mapper, Binding und gemeinsame Core-/MRC1-Verträge bleiben.
+Der HTX-Builder linkt nun immer die echte direkte Engine mit ausdrücklich
+ausgewähltem nativem SDK; `--direct-engine` bleibt ein kompatibler Alias. Build-
+und Smoke-Einstiege wählen diesen HTX-Pfad. C-/Rust-Registries enthalten neun
+Profile: HTX behält id3, die entfernte id4 bleibt reserviert, spätere IDs bleiben
+unverändert. Aktuelle EN/DE-Anleitungen beschreiben ausschließlich HTX; datierte
+Stände sind ausdrücklich historisch. Abhängigkeiten und Root-Cargo.lock bleiben
+unverändert.
+
+Beobachtete Prüfungen mit physischem Rust1.100.1, offline/locked:
+
+- Registry-Regression: echtes RED mit zwei Fehlschlägen, danach zwei bestandene
+  Tests für neun Einträge, stabile IDs und Ablehnung von entferntem Namen/Adapter.
+- Alle547 Core-Bibliothekstests bestehen. Der erste Lauf scheiterte bei acht
+  Unix-Socket-Startprüfungen am überlangen Task-Temppfad;539/547 bleibt erhalten.
+  Der Wiederholungslauf nutzt ein frisches kurzes privates externes Tempverzeichnis
+  und verändert keine Produktprüfung.
+- HAProxy-Standardbibliothek:3/3 Tests einschließlich beider echten nativen
+  SDK-Lifecycle-Tests bestehen. Mock-Auswahl:3/3 bestehen. Strenges HAProxy-Clippy
+  über alle Targets besteht.
+- Cargo-Metadaten enthalten keine HAProxy-Binärtargets. Der erste HAProxy-Bau
+  wurde an der erklärten Cachegrenze gestoppt; ein neuer bestandener Speicher-
+  Preflight erlaubte die begrenzte Fortsetzung. Fehl-/Teilläufe zählen nicht als PASS.
+- Formatierung geänderter Rust-Quellen, Python-Builder-Syntax/-Stil und Source-
+  Verdrahtungsprüfungen bestehen. Diese Bibliotheks-/Quellprüfungen sind kein
+  frischer nativer HTX-Hostbeleg.
+
+Framework-Inventarremapping, aktuelle Quellaufnahme und getrennte Auslieferung
+laufen an diesem Stand noch. Echter HTX-Host-Neubau/-Lauf, native Featuretests,
+MSRV-Prüfung, breitere Protokoll-/Worker-/Betriebsabnahme und Current-Head-CI
+bleiben eigene Anforderungen. Keine manuelle Scannerkampagne, Sicherheits-
+vertiefung, Abhängigkeitsaktualisierung, Produktpinänderung, Gitlinkaktualisierung,
+MRTS-Schreibaktion oder Merge gehört zu diesem Quellzwischenstand.

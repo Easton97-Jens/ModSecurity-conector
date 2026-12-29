@@ -2,6 +2,10 @@
 
 **Sprache:** Deutsch | [English](README.md)
 
+Aktueller Umfang, 2026-12-29: HAProxy SPOP/SPOA entfällt auf Nutzerwunsch.
+Neun Profile bleiben; vollständige Migrationsabnahme bleibt 0/9. Zehn-Profil-
+Zähler in den datierten Ständen unten beschreiben deren historischen Umfang.
+
 `lighttpd_stock_sidecar` besitzt den HTTP/1.1-Austausch und verwendet Core
 `Runtime`/`RuntimeTransaction` mit libModSecurity über modsecurity-rs.
 Requests fließen vor der Wiedergabe an einen festen Origin in einen privaten

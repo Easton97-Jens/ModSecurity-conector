@@ -45,7 +45,7 @@ Konfiguration oder einem Evidence-Guide erforderlich ist.
 | Promotion | Der evidence-gesteuerte Vorgang, ein Run-Ergebnis zur Stützung einer genannten Capability- oder Completion-Aussage zuzulassen. Source-Wiring, Konfiguration oder ein Compatibility-Smoke können sich nicht selbst promoten. |
 | QUIC | UDP-basiertes Transportprotokoll von HTTP/3. Ein konfiguriertes Binary oder Protocol-Label ist keine QUIC-/HTTP/3-Validierung. |
 | Safe | Die Late-Intervention-Policy, die eine Aktion aufzeichnet, ohne einen client-sichtbaren Post-Commit-Status-Rewrite oder Connection-Abort zu behaupten. |
-| SPOA / SPOE / SPOP | HAProxy Stream Processing Offload Agent, Engine und Protocol. Sie beschreiben den HAProxy-Agent-Integrationswortschatz; sie sind nicht gleichbedeutend mit dem ausgewählten nativen HTX-Filtermodus. |
+| SPOA / SPOE / SPOP | Historischer HAProxy-Offload-Wortschatz: Agent, Engine und Protocol. Das Projekt hat diesen Pfad am 2026-12-29 entfernt; die aktuelle HAProxy-Anbindung verwendet ausschließlich HTX. |
 | Strict | Eine getrennte Late-Intervention-Policy/-Route, die möglicherweise einen Host-sichtbaren Abort nach Commit erfordert. Sie ist nur bedeutsam, wenn ausgewählter Host und Evidence sie nachweisen. |
 | TTFB | Time to first byte. In diesem Repository benötigen First-Byte-Claims bei anwendbarem Case die stärkere synchronisierte „First Byte Before EOS“-Evidence. |
 | UDS | Unix domain socket, ein lokaler Interprozess-Kommunikationsendpunkt. Die ausgewählte native Traefik-Middleware verwendet einen lokalen UDS-Service; ein UDS-Pfad muss privat und für die vorgesehenen Prozesse beschreibbar sein. |

@@ -2,6 +2,18 @@
 
 **Language:** English | [Deutsch](AI-HANDOFF.de.md)
 
+
+## Current scope: HAProxy HTX only, 2026-12-29
+
+The user explicitly removed HAProxy SPOP/SPOA. The current migration covers nine
+profiles with HAProxy HTX retained; full-profile acceptance remains 0/9. Remove
+active SPOP code, tools, selectors and instructions in Parent and Framework.
+Preserve shared HTX/Core/MRC1 behavior and all other profile requirements.
+The following dated integration checkpoints describe earlier source versions;
+their SPOP commands and ten-profile scope are historical and must not be used as
+current entry points or as HTX evidence. Current removal validation is recorded
+in the existing Rust migration Change Record.
+
 ## Active goal and authority
 
 Integration snapshot 2026-12-27 UTC. Complete the user's full project-owned C/C++/Go to Rust

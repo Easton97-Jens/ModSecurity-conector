@@ -2,6 +2,10 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
+Aktueller Umfang, 2026-12-29: HAProxy SPOP/SPOA entfällt auf Nutzerwunsch.
+Neun Profile bleiben; vollständige Migrationsabnahme bleibt 0/9. Zehn-Profil-
+Zähler in den datierten Ständen unten beschreiben deren historischen Umfang.
+
 Die Crate exportiert den echten Datendeskriptor `security3_module`. Die aktuelle
 Aufnahme akzeptiert erfolgreiche bekannte Prefork-/Worker-/Event-Threading-
 Abfragen für Server-/VHost- und Directory-/Location-Policies. Dynamische .htaccess-

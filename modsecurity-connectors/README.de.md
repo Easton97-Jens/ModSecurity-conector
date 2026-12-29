@@ -18,7 +18,6 @@ weder den Composite-Dienst noch einen Nachweis der Produktionsreife.
 | `engvoyext_proc` | Envoy ext_authz (gRPC-Composite) | P1/P2-Autorisierung, danach Response-ext_proc auf derselben Rust-Transaktion. Frische Envoy-Host-Abnahme und separate HTTP-/MRC1-Dienstübernahme bleiben offen. |
 | `apache` | Apache-httpd-Modul | Native Prefork-Hooks/-Filter und Bereichs-Merging implementiert; begrenzte H1-Nachweise. Vollständige Host-/MPM-/Konfigurationsparität bleibt offen. |
 | `haproxy` | HAProxy HTX | Native direkte Core-Engine und separate Response-Companion-Callbacks. Begrenzte echte Host-Lanes bestehen; vollständige Profilabnahme bleibt erforderlich. |
-| `haproxy` | HAProxy SPOE/SPOP | Gemeinsame Runtime, MRC1 auf ursprünglichem Kontext und optionaler nativer HTTP/1-Observer. Echte Host-Fixtures prüfen 45 HTTP/45 native Kontexte/220 Originalevents; vollständige Profilabnahme bleibt erforderlich. Die Request-Diagnose bleibt separat. |
 | `lighttpd` | lighttpd gepatcht | Optionales echtes ABI-2-Rust-Plugin, gemeinsame native Core-Ownership und Request-/Response-/Body-/Abort-/Reset-Callbacks. Begrenzte H1-Lane besteht; vollständige Profilabnahme bleibt erforderlich. |
 | `lighttpd` | lighttpd stock/Sidecar | Gemeinsame Runtime/CLI, privater Request-Spool, fortlaufende HTTP/1.1-Responses, beobachtete Schreibvorgänge und Receipts. Volle lighttpd-Host-/Differenz-/Last-/Mehrkernabnahme offen. |
 | `nginx` | NGINX-HTTP-Modul | Native Registrierung, Hooks und Filter implementiert; begrenzte H1-Nachweise. Vollständige Protokoll-/Hostparität bleibt offen. |
@@ -99,7 +98,7 @@ stehen im [Envoy-Diensthandbuch](engvoyext_proc/README.de.md).
   HTTP/2-Keepalive und beendet sich bei SIGTERM und SIGINT geordnet.
 
 Die bisherigen Connector-Implementierungen in `../connectors/` sind die
-Verhaltensreferenz für ihren Ersatz in Rust. Die Migration umfasst alle zehn
+Verhaltensreferenz für ihren Ersatz in Rust. Die Migration umfasst alle neun
 logischen Profile einschließlich der nativen Host-Module und separaten
 Dienste. Eine bisherige Implementierung wird entfernt, sobald der Rust-Ersatz
 gleichwertiges Verhalten im zugehörigen Host-Profil nachgewiesen hat.
@@ -171,8 +170,8 @@ ENGVOYEXT_PROC_RULES_FILE=/absolute/path/to/modsecurity.conf \
 ```
 
 `CARGO_TARGET_DIR` muss auf ein externes Verzeichnis zeigen. Der Workspace
-baut außerdem `haproxy_modsecurity_spoa`, `haproxy_spop_request`, `lighttpd_stock_sidecar` und
-`traefik_engine_service` und `traefik_forwardauth_service`. Diese Binaries
+baut außerdem `lighttpd_stock_sidecar`, `traefik_engine_service` und
+`traefik_forwardauth_service`. Diese Binaries
 teilen die native Engine-Anbindung. Apache und NGINX liefern auch native
 Rust-Modulartefakte mit begrenzten Host-Nachweisen; volle Profilabnahme bleibt offen.
 
@@ -199,37 +198,18 @@ Die [Stock-Sidecar-Anleitung](lighttpd/README.de.md)
 beschreibt Einstellungen, Programmtests und genaue Abnahmegrenzen. Frühere
 Sidecar-Reverse-Proxy-Tests sind von heutigen nativen Apache-/NGINX-Modulnachweisen getrennt.
 
-## HAProxy-Dienst mit gemeinsamer Runtime und SPOP/MRC1
+## HAProxy HTX
 
-`haproxy_modsecurity_spoa --config PATH --listen 127.0.0.1:PORT
---companion-socket PATH` führt kanonisches `haproxy-spoe-spop`-P1/P2 aus und
-behält denselben nativen Kontext für private MRC1-P3/P4/Cleanup. Das ACK behält
-ein unbeanspruchtes Handle bis zum vollständigen Socket-Schreiben, ohne
-physische HTTP-Ausgabe zu behaupten. Das unveränderte Profil verweigert Strict
-beim Start; Off/Safe und native Body-Limit-Protokollergebnisse bleiben getrennt.
-Die [HAProxy-Anleitung](haproxy/README.de.md) beschreibt exakte Grenzen für
-vollständige Samples, Credentials, CLI, Quoten/Deadlines und Abnahme.
-Das optionale Feature `native-htx` liefert echte HTTP/1-Response-Callbacks; exakter
-Host-Build und Grenzen stehen in der Anleitung. Reine HTX-Engine-Verarbeitung,
-volle Betriebskompatibilität und vollständige Host-/Lastabnahme bleiben erforderlich.
+HAProxy verwendet ausschließlich den nativen Rust-HTX-Filter mit direkter
+libModSecurity-Anbindung. Der Builder wählt standardmäßig `native-htx` und
+`native-engine`; `--direct-engine` bleibt ein Alias für denselben Buildpfad.
+Die [HAProxy-Anleitung](haproxy/README.de.md) beschreibt den Build gegen passende
+HAProxy-Quellen, die HTX-Konfiguration und die weiterhin geltenden Grenzen.
 
-## HAProxy-SPOE-Dienst für Requests
-
-```sh
-HAPROXY_SPOP_REQUEST_LISTEN=127.0.0.1:18190 \
-HAPROXY_SPOP_REQUEST_RULES_FILE=/absolute/path/to/modsecurity.conf \
-  "$CARGO_TARGET_DIR/debug/haproxy_spop_request"
-```
-
-SPOP 2.0 auf Loopback mit `check-request` und vollständigem Request-Sample
-mit fester Länge konfigurieren. Die
-[Framework-Request-Fixture](../modules/ModSecurity-test-Framework/connector_suite/adapters/haproxy/harness/i12_spop_host.py)
-enthält die Argumente. Das Frontend muss die Transaktion als gesperrt
-initialisieren und den ACK-Status sowie die Block-Variable auswerten, auch
-wenn der Agent ausfällt. Die Frame-Grenze muss zum HAProxy-Puffer passen. Der
-Host-Test prüfte Allow und regelbasierte Sperren in P1 und P2.
-Die Diagnose bleibt requestseitig; separater Runtime-Dienst und nativer Observer
-stellen die oben beschriebene Companion-Route bereit.
+SPOP/SPOA-Dienste, deren Binaries und die zugehörigen aktiven Profile sind auf
+Nutzerwunsch entfernt. Frühere SPOP-Belege sind historische Quellenstände und
+belegen keine aktuelle HTX-Abnahme. Die vollständige Migration umfasst neun
+Profile und bleibt offen.
 
 Der Build-Adapter beachtet die Framework-Vertragsvariablen
 `MODSECURITY_INCLUDE_DIR` und `MODSECURITY_LIB_DIR`, versucht danach

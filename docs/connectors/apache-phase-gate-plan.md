@@ -6,7 +6,7 @@ This is a historical C-route design and a Rust acceptance target, not a result
 for the current native Apache crate. The [Rust Apache lifecycle](../../modsecurity-connectors/apache/README.md#directives-and-lifecycle)
 already uses private APR body spool/replay; GETLINE, the full filter-mode matrix,
 and complete profile acceptance remain open. No Rust profile is fully accepted
-(0/10).
+(0/9).
 
 At revision `b74a6c56`, [request fixups](../../connectors/apache/src/mod_security3.c) finish P2 early only for bodyless requests. `MODSECURITY_IN` otherwise forwards inspected buckets to its caller and finalizes P2 at EOS. The [output filter](../../connectors/apache/src/msc_filters.c) calls its response-header processor before handling the response brigade; that ordering is source evidence, not proof on a running host.
 

@@ -2,6 +2,10 @@
 
 **Sprache:** Deutsch | [English](README.md)
 
+Aktueller Umfang, 2026-12-29: HAProxy SPOP/SPOA entfällt auf Nutzerwunsch.
+Neun Profile bleiben; vollständige Migrationsabnahme bleibt 0/9. Zehn-Profil-
+Zähler in den datierten Ständen unten beschreiben deren historischen Umfang.
+
 Die Crate enthält MSE1-Engine-Dienst und Rust-Protokollclients, privates
 MTP1-Binding und echten asynchronen ForwardAuth-Controller/CLI mit einem nativen
 Besitzer. Der erhaltene C-/Go-

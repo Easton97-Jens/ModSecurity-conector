@@ -1,113 +1,20 @@
-# Rust HAProxy SPOP agent and native HTX filters
+# Rust HAProxy HTX filters
 
 **Language:** English | [Deutsch](README.de.md)
 
-`haproxy_modsecurity_spoa` runs the existing shared Core Runtime on one native
-owner. A complete SPOP request runs P1/P2; an allowed request publishes an opaque
-`response_handle` for private MRC1-v3 P3/P4 on the same original native context.
-All engine calls use the native bridge and modsecurity-rs. The optional
-`native-htx` feature supplies a native HTTP/1 response-companion filter. Combined
-with `native-engine`, it also supplies the separate direct `haproxy-htx` engine
-path. Complete profile acceptance and full migration remain unfinished.
+This crate retains HTX head mapping, the native direct `haproxy-htx` engine and
+the native response-companion interface. The SPOP/SPOA transport is retired:
+`haproxy_spop_request` and `haproxy_modsecurity_spoa` are removed, with no alias
+or fallback handler. Current migration scope has nine profiles; retirement is
+not a successful SPOP qualification. Complete HTX acceptance remains unfinished.
 
-## Start and configuration
+## Build the direct HTX filter
 
-Build with the explicit external SDK and target directories described in the
-[workspace guide](../README.md). The selected tested SDK is libModSecurity
-3.0.19; the native bridge requires at least 3.0.18.
-
-```ini
-enabled=on
-rules_file=/private/haproxy/modsecurity.conf
-event_path=/private/haproxy/events.jsonl
-request_body_mode=streaming
-response_body_mode=streaming
-phase4_mode=safe
-response_companion_pending_limit=64
-response_companion_total_limit=128
-response_companion_ttl=30000
-```
-
-```sh
-MSCONNECTOR_HAPROXY_SPOP_RUN_ID=operator_run-1 \
-  "$CARGO_TARGET_DIR/debug/haproxy_modsecurity_spoa" \
-  --config /private/haproxy/runtime.conf \
-  --listen 127.0.0.1:18190 \
-  --companion-socket /private/haproxy/response.sock
-```
-
-The private socket parent must already be an absolute, owner-controlled 0700
-directory. Core checks ancestors, ownership and symlinks, creates a 0600 socket,
-checks actual kernel peer UID/GID against the service's effective identity and
-removes only its own socket inode. Binding succeeds before readiness or any
-handle publication. Cross-identity peers require further operational work.
-
-| Option | Meaning/default |
-| --- | --- |
-| `--config PATH` | Required shared Runtime configuration |
-| `--listen ADDRESS` | Required literal `127.0.0.1`, nonzero port |
-| `--companion-socket PATH` | Required absolute private MRC1 endpoint |
-| `--max-connections N` | SPOP sockets including pending I/O/health checks; default 16, range 1..64 |
-| `--io-timeout-ms N` | Whole SPOP read/write budget and signal grace; default 2000, range 1..300000 |
-| `--max-sessions N` | Accepted TCP/SPOP sessions before draining, including health checks; default 0/unlimited |
-| `--check-config` | Load/check the config and native rules, then exit; requires `--config` |
-
-These are bounded single-owner options, not the retained C worker/default/CLI
-contract. Runtime companion quotas retain their existing maximum 1024. Pending
-claim time is at most five seconds or the configured shorter TTL; a claim starts
-the configured whole-context TTL. MRC1 frame I/O uses positive
-`late_intervention_timeout`, otherwise the SPOP I/O budget. Operator run IDs are
-at most 80 ASCII letters/digits or `._-`; SPOP/HTTP fields cannot select them.
-Static/expression transaction-ID overrides are refused: the validated HAProxy
-unique ID is the original transaction/event ID. Core's separately generated
-canonical context ID and opaque handle remain unchanged. HTTP headers retain
-their original names/values; no synthetic request-ID header is inserted.
-
-## Wire and ownership boundary
-
-The service shares the existing SPOP 2.0 frame/HELLO/sample decoder. It advertises
-no fragmentation or pipelining capability. Frames are at most 65536 bytes;
-request IDs at most 63 bytes and targets at most 4095 bytes. Real sampled client
-and server endpoints, HTTP version, headers, body field and exact `body_len` are
-required. Binary and text header samples must agree if both are supplied.
-Only complete HTTP/1.0, HTTP/1.1 and HTTP/2.0 samples enter native processing.
-HTTP/2 needs an explicit Content-Length even for zero bytes; empty HTTP/1 may
-omit it. Ambiguous lengths, Transfer-Encoding and incomplete samples receive
-fail-closed admission ACKs, without invented native limits or EOS.
-
-ACKs retain transaction-scoped `blocked`, `action`, `status`, `phase`, `rule_id`,
-`redirect_url`, fixed public `error` and optional `response_handle` fields.
-The original unclaimed context stays guarded through the complete ACK write.
-Partial/error/deadline/cancel drops revoke it with the actual technical cause;
-an observer that already claimed it retains ownership. Encoding, queueing or an
-ACK write is no evidence that HAProxy emitted an HTTP status or stopped a client.
-Only the trusted MRC1 peer can report an OUTCOME on that original context.
-
-MRC1 requires P3 and COMMIT before body chunks/EOS. It retains the native
-requested decision: an ordinary committed rule remains a Deny RESULT, while a
-permitted Off/Safe continuation is acknowledged separately as a LogOnly OUTCOME.
-The unchanged canonical profile declares no Strict postcommit action, so Strict
-configuration fails before readiness. Native response Reject has its dedicated
-successful EOS/body-limit flag and native 403; a LogOnly OUTCOME is refused even
-under Safe. Invalid confirmation consumes the transport. No physical abort is
-inferred from a RESULT or connection close.
-
-SIGTERM/SIGINT stop SPOP admission and drain within the configured grace.
-Dropped socket futures clean active contexts before typed pending shutdown.
-Frames, copied endpoint text and handles are wiped on drop. Registry admission,
-expiry and P5/free remain Core-owned, including the actual refusal cause before
-consumed handoff cleanup. Native callbacks are synchronous and not hard-preempted.
-
-## Native HTX response observer
-
-Linux `native-htx` generates declarations from the exact selected HAProxy
-headers and actual build flags. The current overlay contract selects 3.2.28.
-The build helper verifies the archive digest, every original member and the
-materialized source copy; it copies no project C filter and patches no source.
-The selected SDK's license/header notices stay with its source tree.
-
-With a pristine extracted archive, the task's existing external `BUILD_ROOT`,
-Rust/Clang tools and external Cargo cache selected:
+Use the explicit external SDK and target directories from the
+[workspace guide](../README.md). Select `MODSECURITY_INCLUDE_DIR` and
+`MODSECURITY_LIB_DIR` for the reviewed libModSecurity3.0.19 SDK; the native bridge
+requires at least3.0.18. With a pristine selected HAProxy archive/source and the
+existing external `BUILD_ROOT`, Rust/Clang tools and Cargo cache:
 
 ```sh
 python3 modsecurity-connectors/haproxy/tools/build-native.py \
@@ -115,57 +22,17 @@ python3 modsecurity-connectors/haproxy/tools/build-native.py \
   --build-root "$BUILD_ROOT/haproxy-rust"
 ```
 
-The output must be fresh, external and below `BUILD_ROOT`. Native Make paths
-permit ASCII letters, digits and `/._-`; custom C ABI/compiler/Make/target
-overrides fail. The helper builds `--no-default-features --features native-htx`,
-statically links Rust and emits source/lock/compiler/artifact provenance. A build
-review alone does not qualify HTTP behavior.
+The current overlay selects HAProxy3.2.28. The unchanged helper verifies archive,
+original members and materialized source, copies no project C filter and patches
+no upstream source. Selected SDK license/header notices remain. Output must be
+fresh, external and below `BUILD_ROOT`; native Make paths permit ASCII letters,
+digits and `/._-`. Custom ABI/compiler/Make/target overrides remain refused.
+The direct build selects `native-htx,native-engine`, an explicit SDK runpath and
+source/lock/compiler/artifact provenance. `--direct-engine` remains a compatibility
+alias; the same direct engine is selected without that option. There is no
+observer-only WAF build fallback. Build acceptance alone is not HTTP proof.
 
-Place the native filter after the request-side SPOE filter on the frontend:
-
-```haproxy
-filter modsecurity-htx response-companion-socket /private/haproxy/response.sock response-companion-uid 1000 response-companion-gid 1000 response-companion-timeout-ms 2000 phase4-mode safe
-```
-
-Replace the example UID/GID with the service's actual effective identity. This
-bounded role uses the same identity for HAProxy and the private service, the
-private 0700 parent and real kernel credentials. The frontend must still send
-the SPOP request check, enforce its deny decision and fail closed without a
-complete ACK. The separately delivered on-demand Framework lane provides the
-tested combined configuration in [Framework Draft PR #307](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/307).
-
-The observer claims `txn.modsec.response_handle` using Core's existing MRC1
-client. It creates no second engine/transaction or Tokio runtime inside HAProxy.
-P3 reads the current HTX analysis position after informational replies; empty
-payload callbacks invent neither bytes nor EOS. DATA is consumed once and actual
-end/reset/reply/detach callbacks retain or cancel the original owner. Early
-resets keep an unconsumed P3 handle; resets after P3 cancel without replay. Peer
-ownership leaves the context before reentrant host operations; detach nulls its
-pointer before freeing it.
-
-Headers are conservatively sealed at the forwarding boundary before MRC1 body
-processing; COMMIT alone proves no client write. Off/Safe late rules continue
-with an explicit LogOnly outcome. Authenticated native Reject stops the owned
-HTTP/1 stream and remaining queue even under Safe; confirmation follows the
-actual host operation. This proves neither TCP RST nor multiplexed stream reset.
-The backend Runtime owns phase-4 policy. The filter accepts Off/Safe and refuses
-Strict, matching the unchanged profile's zero Strict capability. Client-only
-builds refuse `rules-file`; mixed companion/direct options and unsupported
-request protocol versions fail closed.
-
-Native MRC1 calls wait synchronously within their budget on the HAProxy thread.
-Four parallel fixture requests do not qualify CPU workers or blocking/hard-hang
-isolation.
-
-## Native direct HTX engine
-
-With explicit `MODSECURITY_INCLUDE_DIR` and `MODSECURITY_LIB_DIR` selecting the
-reviewed native SDK, add `--direct-engine` to the build helper above and use a
-fresh build directory. This selects `native-htx,native-engine`, links the selected
-SDK with an explicit runpath and records its protected library digest in the
-build review. The default helper invocation remains the companion-only build.
-
-The direct frontend uses these native options:
+## Direct HTX configuration
 
 ```haproxy
 global
@@ -204,23 +71,69 @@ a Connector error without inventing client cancellation or EOS. Native SDK
 execution remains synchronous; deadlines, process workers and hard-hang
 isolation still require their separate implementation and acceptance.
 
+## Retained response-companion interface
+
+The response-companion client remains in the native source and C API. The builder
+always includes the direct native engine; an explicit companion configuration
+still requires an original Core context and opaque handle from a compatible private
+MRC1 producer. This crate no longer supplies the retired request-side service.
+It is not a standalone request-inspection path. Its C API, peer/ownership guards
+and host callbacks remain. A frontend that already has a valid original context
+may select the existing interface:
+
+```haproxy
+filter modsecurity-htx response-companion-socket /private/haproxy/response.sock response-companion-uid 1000 response-companion-gid 1000 response-companion-timeout-ms 2000 phase4-mode safe
+```
+
+Use the actual producer UID/GID, the existing owner-controlled0700 socket parent
+and matching kernel credentials. A missing original handle/producer is not a
+fallback to another transport. No replacement producer or new combined-host
+qualification is claimed by this retirement.
+
+The observer claims `txn.modsec.response_handle` using Core's existing MRC1
+client. It creates no second engine/transaction or Tokio runtime inside HAProxy.
+P3 reads the current HTX analysis position after informational replies; empty
+payload callbacks invent neither bytes nor EOS. DATA is consumed once and actual
+end/reset/reply/detach callbacks retain or cancel the original owner. Early
+resets keep an unconsumed P3 handle; resets after P3 cancel without replay. Peer
+ownership leaves the context before reentrant host operations; detach nulls its
+pointer before freeing it.
+
+Headers are conservatively sealed at the forwarding boundary before MRC1 body
+processing; COMMIT alone proves no client write. Off/Safe late rules continue
+with an explicit LogOnly outcome. Authenticated native Reject stops the owned
+HTTP/1 stream and remaining queue even under Safe; confirmation follows the
+actual host operation. This proves neither TCP RST nor multiplexed stream reset.
+The backend Runtime owns phase-4 policy. The filter accepts Off/Safe and refuses
+Strict, matching the unchanged profile's zero Strict capability. Client-only
+builds refuse `rules-file`; mixed companion/direct options and unsupported
+request protocol versions fail closed.
+
+Native MRC1 calls wait synchronously within their budget on the HAProxy thread.
+Four parallel fixture requests do not qualify CPU workers or blocking/hard-hang
+isolation.
+
 ## Verification and remaining acceptance
 
-Executable SDK tests use actual loopback TCP/private UDS and libModSecurity
-3.0.19. They cover P1/P2/headers/identity, P3/P4 dependent on a P1 native TX
-variable, Off/Safe/native limits, quota/expiry/recovery, partial frames, typed
-cancel, signal cleanup and unsafe startup. Component tests exercise real kernel
-credentials and deterministic partial ACK error/deadline/cancellation on the
-production delivery future with the actual SDK. Original event links, one
-cleanup and absence of invented HTTP-peer disconnects are checked. Independent
-Common hash recomputation and real HAProxy HTTP action proof remain separate.
+The HTX mapper/native component tests and both asynchronous direct-engine SDK
+tests remain. Their shared `NATIVE_SDK_TEST_OWNER.lock().await` guard still
+serializes actual native owners. Tokio and the futures-aware mutex are retained;
+these tests are not replaced with mocks. After retirement, physical Rust1.100.1
+passes all3 default library tests (including both actual SDK tests), all3 mock
+library tests and strict all-target Clippy offline/locked. Core547/547 and the
+nine-profile registry checks pass. Native-HTX feature tests, a fresh host build/run
+and MSRV verification remain pending. The default library build still does not
+register a native filter.
 
-The retained `haproxy_spop_request` is explicitly a request-only diagnostic
-compatibility entry. It does not activate this canonical companion profile.
-Complete native direct HTX/actual-host/C-peer qualification, full operational
-CLI/config/default/worker compatibility, all host/protocol/version/differential/
-fault/fuzz/mutation/load/reload checks and multicore/hard-hang isolation remain
-required. The default library build does not enable native filter registration.
+Full direct/companion host, protocol/version, configuration/worker, reload/load
+and multicore/hard-hang acceptance remain separate work. The original source-bound
+observations below remain historical; they do not qualify this changed crate.
+
+## Historical combined-transport observation
+
+This earlier combined request-side/response-companion result belongs to its
+recorded producer source. The transport retirement neither reruns it nor turns
+its retired transport into direct-HTX evidence.
 
 The source-bound actual HTTP/1 lane checks 45 requests/45 original native
 contexts/220 independently verified Common events. It covers P1/P2 deny, P3
@@ -231,6 +144,12 @@ IPC deadline with recovery, client reset and premature upstream close. Failures
 retain the original typed cause and one cleanup without invented EOS/outcomes.
 Processes, origin/relay threads and private sockets are removed. These bounded
 fixtures do not qualify the full protocol/version/error/load matrix.
+
+## Historical direct-HTX original cases
+
+The dated result retains its exact producer identities, counts and former
+scope/acceptance statements. Its former ten-profile denominator and SPOP gap are
+historical; current scope retains nine profiles and HTX only.
 
 ### Two original P1 cases on HAProxy 3.2.28 (2026-12-29)
 

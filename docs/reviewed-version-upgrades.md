@@ -2,6 +2,10 @@
 
 **Language:** English | [Deutsch](reviewed-version-upgrades.de.md)
 
+Current scope, 2026-12-29: HAProxy SPOP/SPOA is retired at the user's request.
+Nine profiles remain; complete migration acceptance is 0/9. Ten-profile counts
+in dated checkpoints below describe their historical scope.
+
 ## Current version sources and approval
 
 The Rust workspace takes its minimum compiler version from `Cargo.toml` and

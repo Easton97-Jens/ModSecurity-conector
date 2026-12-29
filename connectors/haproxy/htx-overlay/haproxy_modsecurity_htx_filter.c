@@ -337,7 +337,7 @@ static int haproxy_modsecurity_htx_copy_common_headers(
 }
 
 /*
- * The SPOP owner publishes only a bounded opaque MRC1 handle.  The HTX side
+ * The request-side owner publishes only a bounded opaque MRC1 handle.  The HTX side
  * must copy it while the sample is valid and must never treat arbitrary HAProxy
  * variable text as a socket/session identifier.  A missing handle is allowed
  * for the existing native binding path; a malformed published handle is a
@@ -2062,7 +2062,7 @@ static int haproxy_modsecurity_htx_finish_request(
     }
     ctx->request.finished = 1;
     if (ctx->companion.mode) {
-        /* The SPOP owner has already evaluated and handed off P1/P2.  This
+        /* The request-side owner has already evaluated and handed off P1/P2.  This
          * local EOS only establishes the HTX-side ordering precondition for
          * CLAIM/P3; it must not synthesize a second engine phase. */
         if (!ctx->request.headers_seen) {
@@ -2163,7 +2163,7 @@ static int haproxy_modsecurity_htx_handle_request_headers(
     }
     ctx->request.headers_seen = 1;
     if (ctx->companion.mode) {
-        /* SPOP owns P1/P2 in companion mode.  Creating a local binding here
+        /* The request-side owner owns P1/P2 in companion mode.  Creating a local binding here
          * would split one logical transaction across two engines. */
         if (haproxy_modsecurity_htx_set_transaction_id(s, ctx) != 0) {
             haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,

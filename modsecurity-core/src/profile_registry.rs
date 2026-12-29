@@ -13,25 +13,24 @@ pub enum ProfileId {
     /// No configured profile.
     Unknown = 0,
     /// Native Apache module.
-    Apache,
+    Apache = 1,
     /// Native NGINX module.
-    Nginx,
+    Nginx = 2,
     /// HAProxy HTX filter.
-    HaproxyHtx,
-    /// HAProxy SPOE/SPOP agent.
-    HaproxySpoeSpop,
+    HaproxyHtx = 3,
+    // Value 4 is reserved for the retired transport.
     /// Envoy ext_authz.
-    EnvoyExtAuthz,
+    EnvoyExtAuthz = 5,
     /// Envoy ext_proc.
-    EnvoyExtProc,
+    EnvoyExtProc = 6,
     /// Traefik forwardAuth service.
-    TraefikForwardauth,
+    TraefikForwardauth = 7,
     /// Traefik native middleware/UDS.
-    TraefikNativeUds,
+    TraefikNativeUds = 8,
     /// Stock lighttpd integration.
-    LighttpdStock,
+    LighttpdStock = 9,
     /// Patched native lighttpd module.
-    LighttpdPatched,
+    LighttpdPatched = 10,
 }
 
 const REQUEST: u32 = PHASE_MASK_P1 | PHASE_MASK_P2;
@@ -78,14 +77,6 @@ const PROFILES: &[Profile<'static>] = &[
         "haproxy",
         "htx-filter",
         (PHASE_MASK_ALL, 0),
-        0,
-    ),
-    profile(
-        ProfileId::HaproxySpoeSpop,
-        "haproxy-spoe-spop",
-        "haproxy",
-        "spoe-spop-agent",
-        (REQUEST, RESPONSE),
         0,
     ),
     profile(
@@ -146,7 +137,7 @@ const STOCK_TRANSLATION: Profile<'static> = profile(
     0,
 );
 
-/// All ten canonical profiles in their retained registry order. Capability
+/// All nine canonical profiles in their retained registry order. Capability
 /// declarations describe the route contract, not current host acceptance.
 #[must_use]
 pub const fn all() -> &'static [Profile<'static>] {
@@ -182,7 +173,14 @@ mod tests {
         let mut ids = std::collections::BTreeSet::new();
         let mut names = std::collections::BTreeSet::new();
         let mut routes = std::collections::BTreeSet::new();
-        assert_eq!(all().len(), 10);
+        assert_eq!(all().len(), 9);
+        assert_eq!(
+            all()
+                .iter()
+                .map(|profile| profile.profile_id)
+                .collect::<Vec<_>>(),
+            [1, 2, 3, 5, 6, 7, 8, 9, 10]
+        );
         for profile in all() {
             assert_ne!(profile.profile_id, ProfileId::Unknown as u32);
             assert!(ids.insert(profile.profile_id));
@@ -216,6 +214,7 @@ mod tests {
             "",
             "TRAEFIK-FORWARDAUTH",
             "traefik",
+            "haproxy-spoe-spop",
             "lighttpd-stock-native-translation",
         ] {
             assert!(find(name).is_none());
@@ -225,6 +224,7 @@ mod tests {
             ("traefik", ""),
             ("traefik", "ext_proc"),
             ("envoy", "forwardAuth"),
+            ("haproxy", "spoe-spop-agent"),
             ("Traefik", "forwardAuth"),
         ] {
             assert!(find_route(connector, adapter).is_none());

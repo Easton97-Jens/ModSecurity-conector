@@ -6,7 +6,7 @@ Dies ist ein historischer Entwurf für den C-Pfad und ein Rust-Abnahmeziel,
 kein Ergebnis für das aktuelle native Apache-Crate. Der [Rust-Apache-Lebenszyklus](../../modsecurity-connectors/apache/README.de.md#direktiven-und-lebenszyklus)
 nutzt bereits einen privaten APR-Body-Spool mit Replay; GETLINE, die vollständige
 Filtermodus-Matrix und die vollständige Profilabnahme bleiben offen. Kein
-Rust-Profil ist vollständig abgenommen (0/10).
+Rust-Profil ist vollständig abgenommen (0/9).
 
 Im Stand `b74a6c56` schließen die [Request-Fixups](../../connectors/apache/src/mod_security3.c) P2 nur bei Anfragen ohne Body vorzeitig ab. Sonst gibt `MODSECURITY_IN` geprüfte Buckets an seinen Aufrufer weiter und entscheidet P2 am Datenende. Der [Ausgabefilter](../../connectors/apache/src/msc_filters.c) prüft die Antwort-Header vor der Verarbeitung der Antwortbrigade. Das ist ein Befund aus dem Quellcode, kein Host-Nachweis.
 

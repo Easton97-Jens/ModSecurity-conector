@@ -2,6 +2,10 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
+Aktueller Umfang, 2026-12-29: HAProxy SPOP/SPOA entfällt auf Nutzerwunsch.
+Neun Profile bleiben; vollständige Migrationsabnahme bleibt 0/9. Zehn-Profil-
+Zähler in den datierten Ständen unten beschreiben deren historischen Umfang.
+
 Die Crate implementiert ein natives HTTP-Modul mit offiziellen `ngx`-Bindings,
 gemeinsamer Core-Runtime und `modsecurity-rs`. Die begrenzte H1-Lane hat das echte
 Modul geladen sowie Regelentscheidungen, Worker-Wechsel und Cleanup geprüft.

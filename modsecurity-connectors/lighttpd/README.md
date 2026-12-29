@@ -2,6 +2,10 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
+Current scope, 2026-12-29: HAProxy SPOP/SPOA is retired at the user's request.
+Nine profiles remain; complete migration acceptance is 0/9. Ten-profile counts
+in dated checkpoints below describe their historical scope.
+
 `lighttpd_stock_sidecar` owns the HTTP/1.1 exchange and uses Core
 `Runtime`/`RuntimeTransaction` with libModSecurity through modsecurity-rs.
 Requests stream into a private disk spool before replay to one fixed origin;

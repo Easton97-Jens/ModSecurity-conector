@@ -11,12 +11,12 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shlex
 import shutil
 import subprocess
 import tarfile
+from pathlib import Path
 
 
 def digest(path: Path) -> str:
@@ -120,17 +120,17 @@ def build(args):
     contract_path = root / "connectors/haproxy/htx-overlay/version-contract.json"
     contract = json.loads(contract_path.read_text())
     verify_source(source, archive, contract)
-    native_sdk = None
-    native_link = ""
-    if args.direct_engine:
-        sdk_directory = Path(os.environ["MODSECURITY_LIB_DIR"]).resolve(strict=True)
-        if re.fullmatch(r"/[A-Za-z0-9_./-]+", str(sdk_directory)) is None:
-            raise ValueError("native SDK Make path contains unsupported characters")
-        sdk = (sdk_directory / "libmodsecurity.so").resolve(strict=True)
-        if not sdk.is_file() or sdk.stat().st_mode & 0o022:
-            raise ValueError("select a protected native SDK shared library")
-        native_sdk = {"path": str(sdk), "sha256": digest(sdk)}
-        native_link = f" -L{sdk_directory} -Wl,-rpath,{sdk_directory} -lmodsecurity"
+    sdk_include = Path(os.environ["MODSECURITY_INCLUDE_DIR"]).resolve(strict=True)
+    if not (sdk_include / "modsecurity/modsecurity.h").is_file():
+        raise ValueError("select the native SDK headers")
+    sdk_directory = Path(os.environ["MODSECURITY_LIB_DIR"]).resolve(strict=True)
+    if re.fullmatch(r"/[A-Za-z0-9_./-]+", str(sdk_directory)) is None:
+        raise ValueError("native SDK Make path contains unsupported characters")
+    sdk = (sdk_directory / "libmodsecurity.so").resolve(strict=True)
+    if not sdk.is_file() or sdk.stat().st_mode & 0o022:
+        raise ValueError("select a protected native SDK shared library")
+    native_sdk = {"path": str(sdk), "sha256": digest(sdk)}
+    native_link = f" -L{sdk_directory} -Wl,-rpath,{sdk_directory} -lmodsecurity"
     binding = rust_sources(root)
     lock = digest(root / "Cargo.lock")
     output.mkdir(mode=0o700)
@@ -162,7 +162,7 @@ def build(args):
     stages = [
         ("rust-build", ["cargo", "build", "--locked", "-p", "modsecurity-connector-haproxy",
             "--lib", "--no-default-features", "--features",
-            "native-htx,native-engine" if args.direct_engine else "native-htx"]),
+            "native-htx,native-engine"]),
         ("host-build", ["make", "-C", host_source, *make_arguments, "-j", str(args.jobs),
             "ADDLIB=-Wl,--whole-archive " + str(output / "rust-target/debug/libmodsecurity_connector_haproxy.a")
             + " -Wl,--no-whole-archive -ldl -lpthread -lm -lrt -lutil" + native_link, "haproxy"]),
@@ -176,7 +176,7 @@ def build(args):
             raise ValueError(f"{name} failed; inspect task-local build log")
     if rust_sources(root) != binding or digest(root / "Cargo.lock") != lock:
         raise ValueError("selected Rust sources changed during build")
-    if native_sdk and digest(Path(native_sdk["path"])) != native_sdk["sha256"]:
+    if digest(Path(native_sdk["path"])) != native_sdk["sha256"]:
         raise ValueError("selected native SDK changed during build")
     host = host_source / "haproxy"
     native = output / "rust-target/debug/libmodsecurity_connector_haproxy.a"
@@ -184,7 +184,7 @@ def build(args):
     if not version.startswith(f"HAProxy version {contract['version']}"):
         raise ValueError("built HAProxy reports another release")
     receipt = {"schema_version": 1, "version": contract["version"],
-        "native_engine_feature": args.direct_engine, "native_sdk": native_sdk,
+        "native_engine_feature": True, "native_sdk": native_sdk,
         "source_url": contract["source_url"], "archive_sha256": contract["sha256"],
         "version_contract_sha256": digest(contract_path), "rust_source_sha256": binding,
         "cargo_lock_sha256": lock, "builder_sha256": digest(Path(__file__)),
@@ -207,8 +207,8 @@ def main():
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--build-root", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
-    parser.add_argument("--direct-engine", action="store_true",
-        help="link the original-context direct engine through the explicitly selected native SDK")
+    parser.add_argument("--direct-engine", action="store_true", default=True,
+        help="compatibility alias: every build links the direct HTX engine and selected native SDK")
     args = parser.parse_args()
     if not 1 <= args.jobs <= (os.cpu_count() or 1):
         parser.error("jobs must fit available logical CPUs")

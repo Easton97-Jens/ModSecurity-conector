@@ -9,7 +9,7 @@ Prüfung belegen kann. Das Bestehen einer Ebene bedeutet nicht, dass eine andere
 bestanden ist. Begrenzte native Host-Läufe für Apache, NGINX H1/H2, Envoy,
 HAProxy und lighttpd liegen für ihre aufgezeichneten Quellpaare vor. Sie
 qualifizieren weder den gemergten Head noch alle Protokolle und Profile. Die
-vollständige Rust-Profilabnahme bleibt 0/10; diese Anleitung erhebt keinen
+vollständige Rust-Profilabnahme bleibt 0/9; diese Anleitung erhebt keinen
 Produktions-, breiten Paritäts- oder Vollmatrix-Anspruch.
 
 ## Testebenen

@@ -5,7 +5,7 @@
 Am 14.12.2026 für die früheren C-/Go-Pfade beschlossen und als Rust-Migrationsziel
 erhalten. Dies ist eine Anforderung, kein aktuelles Rust-Laufzeitergebnis.
 Rust-Crate-Leitfäden und Quellen beschreiben implementiertes Verhalten; die
-vollständige Profilabnahme bleibt 0/10. Die Referenzmechanismen unten belegen
+vollständige Profilabnahme bleibt 0/9. Die Referenzmechanismen unten belegen
 keine Rust-Parität.
 
 ## Anforderung

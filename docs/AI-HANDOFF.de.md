@@ -2,6 +2,18 @@
 
 **Sprache:** [English](AI-HANDOFF.md) | Deutsch
 
+
+## Aktueller Umfang: ausschließlich HAProxy HTX, 2026-12-29
+
+Der Nutzer hat HAProxy SPOP/SPOA ausdrücklich entfernt. Die aktuelle Migration
+umfasst neun Profile mit erhaltenem HAProxy HTX; vollständige Profilabnahme
+bleibt 0/9. Aktiven SPOP-Code, Werkzeuge, Selektoren und Anleitungen in Parent
+und Framework entfernen. Gemeinsam genutztes HTX-/Core-/MRC1-Verhalten und alle
+anderen Profilanforderungen erhalten. Die folgenden datierten Integrationsstände
+beschreiben frühere Quellenstände; ihre SPOP-Befehle und ihr Zehn-Profil-Umfang
+sind historisch und gelten weder als aktuelle Einstiegspunkte noch als HTX-
+Nachweise. Die Entfernungsprüfung steht im bestehenden Rust-Migrations-Change-Record.
+
 ## Aktives Ziel und Befugnisse
 
 Integrationsstand27.12.2026 UTC. Vollständige Migration des projekteigenen C/C++/Go-Codes
