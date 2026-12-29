@@ -88,8 +88,8 @@ Rust-Connectoren übernehmen sie.
 
 `compatibility_only` bezeichnet Promotion/Evidence, keine Ausnahme vom
 gemeinsamen Transaktionsvertrag. Soweit eine aktivierte Kompatibilitätsroute
-Verkehr tragen kann, verwendet sie ihr aufgeführtes Vertragsprofil: `ext_authz`
-ist `compatibility_only` und benötigt für P3/P4 seine Response-Begleitkomponente; `forwardAuth` ist `compatibility_only` und
+Verkehr tragen kann, verwendet sie ihr aufgeführtes Vertragsprofil.
+`ext_authz` ist `compatibility_only` und benötigt für P3/P4 seine Response-Begleitkomponente; `forwardAuth` ist `compatibility_only` und
 benötigt für P3/P4 seine Response-Begleitkomponente. Die ausgewählte
 Stock-lighttpd-Route ist das traffic-owning `stock-lighttpd-sidecar`: Ein
 privates Sidecar mit wörtlichem Loopback und HTTP/1.1 besitzt einen begrenzten
