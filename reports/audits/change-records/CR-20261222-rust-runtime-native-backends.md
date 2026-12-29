@@ -3180,3 +3180,39 @@ feature tests, MSRV verification, broader protocol/worker/operational acceptance
 and current-head CI remain separately required. No manual scanner campaign,
 security deepening, dependency upgrade, production-pin change, gitlink update,
 MRTS write or merge is part of this source checkpoint.
+
+### Observed HTX build and original-case checkpoint after SPOP removal
+
+The new Stable build on physical Rust1.100.1 uses stock HAProxy3.2.28 and the
+existing libModSecurity3.0.19 SDK. The builder is deliberately invoked without
+`--direct-engine`: the resulting review records the native-engine feature and
+the actual SDK, host and Rust static-library digests. All13 retained native
+feature library tests and strict all-target Clippy pass. The newly checked-in
+direct-HTX example loads successfully in that host. These observations verify
+the retained default build/configuration path.
+
+A separate unchanged-source development pair, Parent
+`ee4b14d4cf24c88e77db7bf98bdde952d56c8255` and Framework
+`6173eb194dd13cbad202819822109989d310e6a1`, passes genuine source admission and
+Canonical. Its actual original-case caller then passes both existing P1 cases:
+the client receives403 and429 with the corresponding original audit rule IDs.
+The first attempt stops before host startup because the SDK path variable was
+missing; that failed result is retained. The corrected environment proves SDK
+version3.0.19 through the existing lifecycle test and runs the existing caller
+without changing requests, rules or expectations. The caller returns0 after
+25.459 seconds; its raw/source/artifact/cleanup readback is a separate step.
+This is evidence for those two cases and that exact source pair, not a complete
+HTX profile or newest-Main qualification. The reviewed build digest is
+`40f65644756b2b070e91c1ab0dc7e4ed591f12baede48c5360fe42ae1386dc49`.
+
+The remaining14 mixed Framework test modules and source inventories are now
+reconciled. The portable contract target passes29/29 tests and preserves the
+legacy five-connector aggregate's explicit unavailable HAProxy cell. Default
+remains70 executions/92 cases; the actual direct-HTX configuration adds one
+Rust product source, giving312 Parent paths plus124 Framework bindings,436
+indices. The official authors/archive and17 infrastructure/5 setup/9 retirement
+tests pass. Independent final source review has no findings. The exact current
+HTX action amendment retains immutable action anchors and gates. There are no
+new blanket skips or transferred SPOP results. Full acceptance remains0/9;
+broader host/MSRV/protocol/operational work and independent current-head gates
+remain open.

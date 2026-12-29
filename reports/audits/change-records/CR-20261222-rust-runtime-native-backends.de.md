@@ -3433,3 +3433,41 @@ MSRV-Prüfung, breitere Protokoll-/Worker-/Betriebsabnahme und Current-Head-CI
 bleiben eigene Anforderungen. Keine manuelle Scannerkampagne, Sicherheits-
 vertiefung, Abhängigkeitsaktualisierung, Produktpinänderung, Gitlinkaktualisierung,
 MRTS-Schreibaktion oder Merge gehört zu diesem Quellzwischenstand.
+
+### Beobachteter HTX-Build und Originalfall-Stand nach SPOP-Entfernung
+
+Der neue Stable-Build auf physischem Rust1.100.1 verwendet unverändertes
+HAProxy3.2.28 und das vorhandene libModSecurity3.0.19-SDK. Der Builder wird
+bewusst ohne `--direct-engine` aufgerufen: Die Buildprüfung verzeichnet das
+native Enginefeature und die tatsächlichen SDK-, Host- und Rust-Staticlib-
+Digests. Alle13 verbliebenen nativen Feature-Bibliothekstests und striktes
+All-Target-Clippy bestehen. Das neu eingecheckte direkte HTX-Beispiel wird von
+diesem Host erfolgreich geladen. Das belegt den verbliebenen standardmäßigen
+Build-/Konfigurationspfad.
+
+Ein getrenntes Entwicklungspaar mit unveränderten Quellen, Parent
+`ee4b14d4cf24c88e77db7bf98bdde952d56c8255` und Framework
+`6173eb194dd13cbad202819822109989d310e6a1`, besteht echte Quellaufnahme und
+Canonical. Sein tatsächlicher Originalfall-Caller besteht anschließend beide
+bestehenden P1-Fälle: Der Client erhält403 und429 mit den zugehörigen alten
+Audit-Regel-IDs. Der erste Versuch endet vor dem Hoststart wegen einer fehlenden
+SDK-Pfadvariablen; dieses fehlgeschlagene Ergebnis bleibt erhalten. Die
+korrigierte Umgebung belegt SDK-Version3.0.19 durch den bestehenden Lifecycle-
+Test und führt den bestehenden Caller ohne Änderung von Anfragen, Regeln oder
+Erwartungen aus. Der Caller liefert0 nach25.459 Sekunden; die Nachprüfung von
+Rohdaten, Quellen, Artefakten und Cleanup ist ein eigener Schritt. Das belegt
+diese zwei Fälle und das genaue Quellpaar, keine vollständige HTX-Profilabnahme
+oder Qualifikation des neuesten Main-Stands. Der geprüfte Builddigest lautet
+`40f65644756b2b070e91c1ab0dc7e4ed591f12baede48c5360fe42ae1386dc49`.
+
+Die verbliebenen14 gemischten Framework-Testmodule und Quellinventare sind
+jetzt abgeglichen. Das portable Vertragsziel besteht29/29 Tests und erhält die
+ausdrücklich nicht verfügbare HAProxy-Zelle des alten Fünf-Connector-Aggregats.
+Default bleibt bei70 Ausführungen/92 Fällen; die echte direkte HTX-Konfiguration
+ergänzt eine Rust-Produktquelle auf312 Parentpfade plus124 Frameworkbindungen,
+436 Indizes. Offizielle Autoren/Archiv sowie17 Infrastruktur-/5 Setup-/9
+Retirementtests bestehen. Die unabhängige finale Quellprüfung hat keine Befunde.
+Die exakte aktuelle HTX-Actionergänzung erhält unveränderliche Actionanker und
+Gates. Es gibt keine neuen pauschalen Skips oder übertragenen SPOP-Ergebnisse.
+Vollständige Abnahme bleibt0/9; breitere Host-/MSRV-/Protokoll-/Betriebsarbeit
+und unabhängige aktuelle CI-Gates bleiben offen.
