@@ -2434,7 +2434,7 @@ inherit a new host qualification. Full-profile acceptance remains 0/10.
 
 #### Original NGINX H1 P1 catalogue (source checkpoint, 2026-12-29)
 
-[The Framework H1 catalogue](../../../modules/ModSecurity-test-Framework/connector_native_tests/nginx_catalog.py) selects exactly the existing `deny_header_marker_403` and
+[The Framework H1 catalogue](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/45026f1319eb6585a6207ce26cecb7d04bbba04c/connector_native_tests/nginx_catalog.py) selects exactly the existing `deny_header_marker_403` and
 `deny_with_alternative_status` YAMLs. Original GET targets, `X-Modsec-Smoke`
 values, canonical no-CRS preamble, rules, normalizers and expectations remain
 unchanged: HTTP403/audit1100001 and HTTP429/audit1100002. No correlation header
@@ -2949,3 +2949,8 @@ No code, guard, original case, default selection, inventory/archive or revision
 pin changes belong to this result-documentation step. No new whole-Main, P2,
 threads, reload, load or full-profile qualification follows. **Full-profile
 acceptance remains 0/10**; the wider migration remains unfinished.
+
+
+### Pinned Framework documentation-link follow-up (2026-12-29)
+
+The actual Parent CI at `7fb2b3da` rejected a local link to the new Framework catalogue because the recorded Framework gitlink still selects `42f34b33`. The four reader links now name the immutable, already published Framework source at `45026f1319eb6585a6207ce26cecb7d04bbba04c`. The recorded gitlink and all validation gates are unchanged. The earlier 97 source tests, six doc targets and 83.096s canonical PASS remain bound to the `7fb2b3da` / `45026f13` integration checkpoint; this follow-up changes documentation links only.

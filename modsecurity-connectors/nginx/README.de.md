@@ -299,7 +299,7 @@ Profilabnahme bleibt bei 0/10.
 
 ### Originaler NGINX-H1-P1-Katalog (Quellenstand, 2026-12-29)
 
-[Der Framework-H1-Katalog](../../modules/ModSecurity-test-Framework/connector_native_tests/nginx_catalog.py) wählt genau die bestehenden YAMLs `deny_header_marker_403` und
+[Der Framework-H1-Katalog](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/45026f1319eb6585a6207ce26cecb7d04bbba04c/connector_native_tests/nginx_catalog.py) wählt genau die bestehenden YAMLs `deny_header_marker_403` und
 `deny_with_alternative_status`. Originale GET-Ziele, `X-Modsec-Smoke`-Werte,
 kanonische No-CRS-Präambel, Regeln, Normalizer und Erwartungen bleiben
 unverändert: HTTP403/Audit1100001 und HTTP429/Audit1100002. Es wird kein

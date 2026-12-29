@@ -2624,7 +2624,7 @@ Profilabnahme bleibt bei 0/10.
 
 #### Originaler NGINX-H1-P1-Katalog (Quellenstand, 2026-12-29)
 
-[Der Framework-H1-Katalog](../../../modules/ModSecurity-test-Framework/connector_native_tests/nginx_catalog.py) wählt genau die bestehenden YAMLs `deny_header_marker_403` und
+[Der Framework-H1-Katalog](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/45026f1319eb6585a6207ce26cecb7d04bbba04c/connector_native_tests/nginx_catalog.py) wählt genau die bestehenden YAMLs `deny_header_marker_403` und
 `deny_with_alternative_status`. Originale GET-Ziele, `X-Modsec-Smoke`-Werte,
 kanonische No-CRS-Präambel, Regeln, Normalizer und Erwartungen bleiben
 unverändert: HTTP403/Audit1100001 und HTTP429/Audit1100002. Es wird kein
@@ -3187,3 +3187,8 @@ keine Code-, Guard-, Originalfall-, Defaultauswahl-, Inventar-/Archiv- oder
 Revisionspinänderungen. Daraus folgen keine neue Whole-Main-, P2-, Thread-,
 Reload-, Last- oder vollständige Profilqualifikation. **Vollständige
 Profilabnahme bleibt 0/10**; die gesamte Migration bleibt unvollständig.
+
+
+### Nachtrag zu Dokumentationslinks mit gepinntem Framework (2026-12-29)
+
+Die tatsächliche Parent-CI an `7fb2b3da` lehnte einen lokalen Link auf den neuen Framework-Katalog ab, weil der aufgezeichnete Framework-Gitlink weiterhin `42f34b33` auswählt. Die vier Readerlinks nennen jetzt die unveränderliche, bereits veröffentlichte Framework-Quelle an `45026f1319eb6585a6207ce26cecb7d04bbba04c`. Der aufgezeichnete Gitlink und sämtliche Prüfungen bleiben unverändert. Die früheren 97 Quelltests, sechs Dokuziele und der kanonische PASS mit 83.096s bleiben an den Integrationscheckpoint `7fb2b3da` / `45026f13` gebunden; dieser Nachtrag ändert ausschließlich Dokumentationslinks.
