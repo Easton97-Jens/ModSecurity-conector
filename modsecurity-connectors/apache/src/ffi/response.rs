@@ -96,7 +96,7 @@ unsafe fn reject_before_commit(
         ap_remove_output_filter(filter);
         if status >= 300 {
             ap_die(status, r);
-            0
+            AP_FILTER_ERROR as _
         } else {
             APR_EGENERAL as _
         }
@@ -212,6 +212,7 @@ unsafe fn visit_body(
         let mut current = (*bb).list.next;
         let mut count = 0usize;
         let mut has_body = false;
+        let mut has_prefix_metadata = false;
         let mut eos = ptr::null_mut();
         while current != sentinel {
             count += 1;
@@ -245,6 +246,8 @@ unsafe fn visit_body(
                     (*saved).session.append_response_body(chunk)?;
                     has_body = true;
                 }
+            } else {
+                has_prefix_metadata = true;
             }
             current = (*current).link.next;
         }
@@ -257,7 +260,13 @@ unsafe fn visit_body(
             }
             tail
         };
-        pass_prefix(filter, bb, saved, has_body)?;
+        // Metadata can flush headers without body bytes; only empty data
+        // buckets may be discarded without invoking the downstream chain.
+        if has_body || has_prefix_metadata {
+            pass_prefix(filter, bb, saved, has_body)?;
+        } else if apr_brigade_cleanup(bb.cast()) != 0 {
+            return Err(host_error());
+        }
         if terminal.is_null() {
             return Ok(0);
         }
@@ -281,8 +290,12 @@ unsafe fn visit_body(
                 // A healthy completed rule decision is not a connector
                 // failure. Preserve its first cause and finalization state.
                 return Ok(abort_output(r, saved));
-            } else if reject_before_commit(filter, terminal, saved) != 0 {
-                return Err(host_error());
+            } else {
+                let status = reject_before_commit(filter, terminal, saved);
+                if status != AP_FILTER_ERROR as _ {
+                    return Err(host_error());
+                }
+                return Ok(status);
             }
         } else {
             // P4 is complete but the contract remains nonterminal. Mark the
