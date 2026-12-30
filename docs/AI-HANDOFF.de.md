@@ -88,6 +88,14 @@ eigene Zulassung. Der separat integrierte Framework-Original-P2/P4-Caller aus
 drei Dateien besteht36Units und Ruff; der tatsächliche Apache-Original-P4-
 Hostlauf bleibt `NOT_RUN`.
 
+Vier neue reine Interventions-Testmethoden erhalten jetzt41alte Framework-
+Vektoren; Produktion und zehn alte Tests bleiben gleich. Tatsächlicher Stable-
+All-Target-Build,565ganze Coretests und Clippy bestehen. Der Supervisor bleibt
+wegen der Zeitstempelprüfung einer bytegleichen Cargo-Depinfo insgesamt STOP;
+unabhängiger Datenreview b56bc70c bestätigt die Codequalifikation. MSRV der
+neuen Methoden und C-Fixture-/Caller-/Katalogstilllegung folgen; C-Fixture
+weiter vorhanden.
+
 ## Historischer SPOP-Entfernungsumfang, 2026-12-29
 
 Der Nutzer hat HAProxy SPOP/SPOA ausdrücklich entfernt. Die aktuelle Migration

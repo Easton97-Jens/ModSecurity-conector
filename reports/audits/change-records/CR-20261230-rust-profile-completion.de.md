@@ -480,3 +480,43 @@ fünf Framework-Dokumentationschecks bestehen ebenfalls vor diesem ausschließli
 Parent betreffenden Dokunachtrag. Parent-Dokumentationschecks, neue committete
 Kombinationszulassung und aktuelle Head-CI bleiben eigene Folgeprüfungen; keine
 künftige Revision und kein PASS werden hier erfunden.
+
+### Originale Framework-Interventionsvektoren in Rust erhalten
+
+Vier angehängte Methoden in `intervention.rs::tests` erhalten sämtliche
+Originaleingaben und Erwartungen der Framework-Normalisierungsfixture:
+38 CHECK-Stellen ergeben 41 Vektoren (3 Redirect, 14 Status, 7 Request-Limit
+und 17 Response-Limit). Produktionsmodul, Helfer und zehn bisherige Methoden
+bleiben bytegleich. Die unabhängige Quellprüfung bestätigt Konstruktoren,
+Feldmutationen und Assertions einschließlich rohem disruptive=2 sowie None-/
+Leerwertunterschieden. Das ergänzt genaue Abdeckung vorhandenen Verhaltens;
+kein künstlicher Implementierungs-RED oder C-Lauf wird behauptet. Rustfmt1.90
+besteht als reine Formatprüfung.
+
+Tatsächlicher Core-All-Target-Build, alle 565 ungefilterten Librarytests und
+All-Target-Clippy mit `-D warnings` bestehen auf physischem Rust 1.100.1,
+mit null fehlgeschlagenen, ignorierten oder gefilterten Tests. Alle vierzehn
+Phasenfreigabe- und vier neuen Originalvektormethoden sind beobachtet. Ergebnis
+`56bdb656f4564a1edbac07812b1fd958aca867ddcce26ce1e02c993003baf243`
+behält insgesamt STOP: Die abschließende Artefakt-Metadatenprüfung hatte die
+exakte Cargo-Sidecardatei `debug/libmodsecurity_core.d` nicht zugeordnet. Die
+unabhängige Datenprüfung
+`b56bc70c70286408363ecd353ab02521504f427c9ea125b69039d077bcbd949a`
+bestätigt Stufenlogs, Source316, Artefakte, Prozess-Cleanup und Ressourcengrenzen.
+Bytes/Hash/Modus/Inode/Linkzahl dieser Datei sind unverändert; nur Zeitstempel
+änderten sich. Weitere unerwartete Targetänderungen bestehen nicht. Das belegt
+die genannte Codequalifikation, ohne den ursprünglichen Supervisor-STOP
+umzuschreiben.
+
+Der erste Versuch stoppte vor Tests, weil seine konservative Reservierung
+Initialbytes nach Cargos Entfernen einer alten Zwischenbibliothek doppelt
+zählte. Der getrennt geprüfte Nachlauf reserviert Initialbytes einmal, erhält
+alle absoluten Grenzen und bewahrt den ersten STOP. Beide Läufe ändern keine
+Quellguards, Tests, Warnungen oder Quality Gates.
+
+Ausgeführtes Test-ELF: `2749fa5fae39bc5e55280802fe8aafb1075e703a2815c89b2f215e00b661df7d`.
+Core-rlib: `0ce00a5b3895fc4e56a17826837d827119eca5b1c75b124cc3ec012f00014c1a`.
+Ganze-Core-MSRV-Prüfung dieser vier neuen Methoden sowie Framework-Caller-/
+Katalogstilllegung folgen getrennt. Die C-Fixture ist an diesem Checkpoint
+weiter vorhanden. Daraus folgt kein neuer Host-/Profilnachweis; Vollabnahme
+bleibt IN_PROGRESS, 0/9.

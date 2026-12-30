@@ -82,6 +82,13 @@ source/catalogue checks; the new committed pair and CI need their own admission.
 The separately integrated three-file Framework original-P2/P4 caller passes36
 units and Ruff; the actual Apache original-P4 host run remains `NOT_RUN`.
 
+Original intervention-vector coverage now adds four test-only methods/41 old
+Framework vectors with unchanged production and old ten tests. Actual Stable
+all-target build,565full Core tests and Clippy pass. Overall supervisor STOP
+remains on a byte-identical Cargo dep-info timestamp check; independent stored
+data review b56bc70c confirms code qualification. New-method MSRV and C-fixture/
+caller/catalogue retirement remain next; C fixture still present.
+
 ## Historical SPOP retirement scope, 2026-12-29
 
 The user explicitly removed HAProxy SPOP/SPOA. The current migration covers nine

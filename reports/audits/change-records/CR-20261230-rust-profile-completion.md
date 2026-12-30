@@ -447,3 +447,39 @@ a host run. Prior official Default/Rust/archive checks pass for316Parent+
 Parent-only documentation update. Parent documentation checks, new committed
 combination admission and current-head CI remain separate follow-up; no future
 revision or PASS is invented here.
+
+### Original Framework intervention vectors retained in Rust
+
+Four test methods appended to `intervention.rs::tests` preserve every original
+input and expected result of the Framework intervention-normalization fixture:
+38 CHECK sites expand to 41 vectors (3 redirect, 14 status, 7 request-limit and
+17 response-limit). The production module, helpers and ten earlier methods
+remain byte-identical. An independent source review matches all constructors,
+field mutations and assertions, including raw disruptive=2 and None/empty
+distinctions. This adds explicit coverage of existing behavior; no artificial
+implementation RED or C execution is claimed. Rustfmt 1.90 check passes.
+
+A real physical Rust 1.100.1 all-target Core build, all 565 unfiltered library
+tests and all-target Clippy with `-D warnings` pass, with zero failed, ignored
+or filtered tests. All fourteen phase-release and four new original-vector
+methods are observed. Result `56bdb656f4564a1edbac07812b1fd958aca867ddcce26ce1e02c993003baf243`
+retains overall STOP: its final artifact-metadata check omitted the exact
+Cargo-generated `debug/libmodsecurity_core.d` sidecar. Independent stored-data
+review `b56bc70c70286408363ecd353ab02521504f427c9ea125b69039d077bcbd949a`
+confirms all stage logs, source316, artifacts, process cleanup and resource
+guards. That sidecar's bytes/hash/mode/inode/link count are unchanged; only
+timestamps changed. No other unexpected Target change exists. This supports
+the stated code qualification without rewriting the original supervisor STOP.
+
+The first attempt stopped before tests because its conservative reserve
+calculation counted initial bytes twice after Cargo removed a temporary old
+library. The separately reviewed next run reserves those initial bytes once,
+retains every absolute limit and preserves the first STOP. Neither run changes
+source guards, tests, warnings or quality gates.
+
+Executed test ELF: `2749fa5fae39bc5e55280802fe8aafb1075e703a2815c89b2f215e00b661df7d`.
+Built Core rlib: `0ce00a5b3895fc4e56a17826837d827119eca5b1c75b124cc3ec012f00014c1a`.
+Full Core MSRV qualification of these four new methods and the Framework
+caller/catalogue retirement follow separately. The C fixture remains present
+at this checkpoint. No new host/profile result follows; full acceptance stays
+IN_PROGRESS, 0/9.
