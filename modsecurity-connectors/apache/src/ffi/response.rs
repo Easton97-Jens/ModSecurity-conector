@@ -103,7 +103,7 @@ unsafe fn reject_before_commit(
     }
 }
 
-unsafe fn abort_output(r: *mut request_rec, saved: *mut NativeRequest) -> apr_status_t {
+pub(super) unsafe fn abort_output(r: *mut request_rec, saved: *mut NativeRequest) -> apr_status_t {
     unsafe {
         close_keepalive(r);
         (*(*r).connection).aborted = 1;
@@ -188,12 +188,29 @@ unsafe fn output_inner(filter: *mut ap_filter_t, bb: *mut apr_bucket_brigade) ->
                 return APR_EGENERAL as _;
             }
             if (*saved).terminal.is_some() {
+                if (*saved).response_capture.is_some() {
+                    return match buffered::reject(filter, bb, saved) {
+                        Ok(status) => status,
+                        Err(_) => {
+                            mark_failed(r, saved);
+                            abort_output(r, saved)
+                        }
+                    };
+                }
                 return reject_before_commit(filter, bb, saved);
             }
         }
-        match visit_body(filter, bb, saved) {
+        let outcome = if (*saved).response_capture.is_some() {
+            buffered::output(filter, bb, saved)
+        } else {
+            visit_body(filter, bb, saved)
+        };
+        match outcome {
             Ok(status) => status,
             Err(_) => {
+                if let Some(state) = (*saved).response_capture.as_mut() {
+                    state.fail();
+                }
                 mark_failed(r, saved);
                 abort_output(r, saved)
             }

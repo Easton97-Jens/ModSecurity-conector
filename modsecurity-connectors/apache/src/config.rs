@@ -46,6 +46,8 @@ pub(crate) struct ServerPolicy {
     pub phase4_log_path: Option<String>,
     pub event_run_id: Option<String>,
     pub engine_call_budget_ms: Option<u32>,
+    pub response_body_mode: Option<crate::buffered::ResponseMode>,
+    pub response_capture_limit: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,6 +61,10 @@ impl ServerPolicy {
         self.enable = self.enable.or(parent.enable);
         self.use_error_log = self.use_error_log.or(parent.use_error_log);
         self.phase4_mode = self.phase4_mode.or(parent.phase4_mode);
+        self.response_body_mode = self.response_body_mode.or(parent.response_body_mode);
+        self.response_capture_limit = self
+            .response_capture_limit
+            .or(parent.response_capture_limit);
         self.engine_call_budget_ms = self.engine_call_budget_ms.or(parent.engine_call_budget_ms);
         if self.transaction_id.is_none() && self.transaction_expr.is_none() {
             self.transaction_id.clone_from(&parent.transaction_id);
@@ -75,10 +81,29 @@ impl ServerPolicy {
         self.rules = rules;
     }
 
+    /// The connector spool bound is independent of native SecResponseBodyLimit.
+    /// Buffered mode requires an explicit bound; streaming remains the default.
+    pub(crate) fn capture_limit(&self) -> Result<Option<usize>, String> {
+        if self.response_body_mode.unwrap_or_default() == crate::buffered::ResponseMode::Streaming {
+            return Ok(None);
+        }
+        self.response_capture_limit
+            .filter(|value| *value != 0 && *value <= crate::buffered::CHILD_BYTES)
+            .map(Some)
+            .ok_or_else(|| {
+                "buffered Apache response requires a capture limit in 1..=67108864".into()
+            })
+    }
+
     pub(crate) fn runtime_configuration(
         &self,
     ) -> Result<modsecurity_core::runtime::connector_runtime::RuntimeConfig, String> {
         use modsecurity_core::{options::Phase4Mode, runtime::connector_runtime::RuntimeConfig};
+        let response_mode = if self.capture_limit()?.is_some() {
+            "buffered"
+        } else {
+            "streaming"
+        };
         let mode = match self.phase4_mode.unwrap_or(Phase4Mode::Off) {
             Phase4Mode::Safe => "safe",
             Phase4Mode::Strict => "strict",
@@ -102,7 +127,7 @@ impl ServerPolicy {
                 },
             ),
             ("request_body_mode", "streaming"),
-            ("response_body_mode", "streaming"),
+            ("response_body_mode", response_mode),
             ("phase4_mode", mode),
         ];
         if let Some(first) = self.rules.first() {
@@ -178,5 +203,50 @@ mod tests {
             configuration.response_body_mode(),
             modsecurity_core::body_policy::BodyMode::Streaming
         );
+    }
+    #[test]
+    fn buffered_capture_is_explicit_bounded_and_inherited_with_mode() {
+        let parent = ServerPolicy {
+            response_body_mode: Some(crate::buffered::ResponseMode::Buffered),
+            response_capture_limit: Some(26),
+            ..Default::default()
+        };
+        let mut child = ServerPolicy::default();
+        child.inherit(&parent);
+        assert_eq!(child.capture_limit().unwrap(), Some(26));
+        child.response_body_mode = Some(crate::buffered::ResponseMode::Streaming);
+        assert_eq!(child.capture_limit().unwrap(), None);
+        let missing = ServerPolicy {
+            response_capture_limit: None,
+            ..parent.clone()
+        };
+        assert!(missing.capture_limit().is_err());
+        let excessive = ServerPolicy {
+            response_capture_limit: Some(crate::buffered::CHILD_BYTES + 1),
+            ..parent
+        };
+        assert!(excessive.capture_limit().is_err());
+        assert_eq!(ServerPolicy::default().capture_limit().unwrap(), None);
+    }
+
+    #[test]
+    fn core_and_host_choose_the_same_buffered_mode_without_rewriting_native_limits() {
+        let policy = ServerPolicy {
+            enable: Some(true),
+            rules: vec![RuleSource::Inline("SecRuleEngine On".into())],
+            response_body_mode: Some(crate::buffered::ResponseMode::Buffered),
+            response_capture_limit: Some(26),
+            ..Default::default()
+        };
+        assert_eq!(policy.capture_limit().unwrap(), Some(26));
+        assert_eq!(
+            policy.runtime_configuration().unwrap().response_body_mode(),
+            modsecurity_core::body_policy::BodyMode::Buffered
+        );
+        let missing = ServerPolicy {
+            response_capture_limit: None,
+            ..policy
+        };
+        assert!(missing.runtime_configuration().is_err());
     }
 }

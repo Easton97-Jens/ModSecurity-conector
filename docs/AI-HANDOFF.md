@@ -31,30 +31,48 @@ middleware and actual Traefik host acceptance remain open.
 The user selected full Traefik native-UDS functionality. The private external
 host-API proposal is prepared, with35 unexecuted regression vectors; acceptance
 stays open until the required API and full implementation are available.
-Never downgrade it to buffered-only behavior. Private NGINX/Apache buffering
-and lighttpd Rust-host-ABI work is not compiled or host-qualified yet.
+Never downgrade it to buffered-only behavior. Private NGINX buffering and
+lighttpd Rust-host-ABI work are not compiled or host-qualified yet.
+
+Apache buffered output is now integrated in this migration worktree. The exact
+v4 Rust files pass an actual full package build,30 lib tests (including the four
+transport-status regressions) and all-target Clippy with -D warnings on physical
+Rust1.100.1, Apache2.4.72 and external SDK3.0.19. The private source qualification
+is Parent473098e2/Framework2a906c39 plus patch6c498b96, result0eea5b21; module
+334bb974 and testELF8e8480a2. The preceding v3 build/tests passed but Clippy failed
+on two APR-list while conditions; v4 expresses fresh head reads explicitly and
+keeps every test and warning policy. No actual buffered Original-P4/MPM/MSRV or
+load/host acceptance follows from this type/link/unit check. All owned processes
+exited. The two Apache READMEs describe the opt-in directives and boundaries.
 
 Parent Draft PR635 targets `rust`. Framework PR345 has passing ordinary checks
 but a failed Sonar gate and remains open; the additional Apache/MTP1 source
-retirement/archive checkpoint `fbe3aa8f` is pushed on its separate development
-branch. Its native proof retains the earlier `09af377d` source identity. Keep the recorded
+retirement/archive/author checkpoint `2a906c39` is pushed on its separate
+development branch. Its native peer proof retains the earlier `09af377d` source
+identity. Parent473098e2 Sonar and Rust CI passed; three other dependency/workflow
+gates remain open. Keep the recorded
 Framework gitlink/pins unchanged in the dependent Parent PR; use the official
 Update submodules workflow after the separate Framework dependency is merged.
 The original checkout's unrelated policy conflict remains preserved. The local
 German decision overview and Traefik API draft are in that checkout's main
 folder and are maintained separately from public records.
 
-The unused Parent `tests/cargo-test.rs` script containing a C mock is now
-removed in the next local source checkpoint; the active Rust mock/caller are
-unchanged and keep their original Stable/MSRV ten-test proof. The separate
-Framework author now supports explicit `--refresh-rust-membership`, with22
-real RED/GREEN tests,93.617% line coverage and functional review. Its registry
-and official derived closure move312→311Parent paths (124Framework,14x435).
-Exact development source admission now passes on Parent7c0970a1/Framec7475960
-(13core+1offline definition,13selected); all47focused tests and canonical
-authors pass. The empty Root tests/ scope is retired from the closed policy;
-all extra-source/directory guards stay intact. Normal source checkpoint
-delivery follows; no native/profile result is promoted by this retirement.
+The unused Parent `tests/cargo-test.rs` driver containing a C mock is retired
+at7c0970a1. The active Rust mock/caller retain their original Stable/MSRV ten-test
+proof. Framework's explicit --refresh-rust-membership author passed22 real
+RED/GREEN tests,93.617% measured line coverage and functional review. The previous
+311Parent+124Framework closure passed source admission on473098e2/2a906c39,
+with47focused tests and canonical authors. Retiring the empty Root tests/ scope
+kept every extra-source/directory guard. Apache now adds exactly three Rust
+paths:314Parent+124Framework,14x438. The official author was applied; the new
+committed source pair and its CI still need their own final checks. Default
+70selectors/92cases and13Core+1Offline definition stay unchanged.
+
+A safe Rust phase-release port is privately prepared and independently reviewed.
+Actual standalone tests pass on1.100.1 and1.90.0:14new contract tests plus2existing
+phase tests per compiler. Full Core integration/Cargo and retirement of the old
+C helper/test remain pending. The German main-folder decision files track these
+layers separately; no complete connector/profile is claimed.
 
 ## Historical SPOP retirement scope, 2026-12-29
 

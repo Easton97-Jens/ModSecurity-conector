@@ -333,3 +333,62 @@ then GREEN8/0errors/skips; all eight method ASTs are preserved. Only the old
 helper's exact property-key set changes7→5. Ruff and diff checks pass. No local
 scanner runs; the ordinary next-head workflow remains the actual analysis and
 Quality Gate proof. Other failing current gates are not overridden.
+
+### Buffered Apache response: integrated source and bounded qualification
+
+The next Parent increment adds opt-in `modsecurity_response_body_mode buffered`
+and explicit/inherited `modsecurity_response_capture_limit` in `1..=67108864`
+bytes; `streaming` remains the default. APR spooling holds original output until
+EOS and completed P4, then allow replays once. HTTP replacements retain Apache's
+error handler and real transport decisions retain its connection-abort path;
+limits/errors do not select a streaming fallback. Native engine limits stay
+separate. The three new Rust files under `modsecurity-connectors/apache/` are
+`src/buffered.rs`, `src/buffered/tests.rs` and `src/ffi/buffered.rs`. Eight existing
+Rust files wire configuration, context, generated SDK declarations and request/
+response handling. The paired [Apache README](../../../modsecurity-connectors/apache/README.md)
+documents modes, limits, child quotas and remaining host obligations.
+
+The actual v4 qualification uses the isolated source basis Parent
+`473098e2863d36e2c58f1f38990d8fc375884478` / Framework
+`2a906c39591068317d5b058005f9d89caa744634` plus full implementation patch SHA256
+`6c498b96fa7e8062e23bc872037d3353da391227a10961b68ae86a2f05114811`.
+All eleven integrated Rust files now match that qualified snapshot; the README
+changes are documentation follow-up. This is not a new committed source-pair
+admission. The earlier v3 candidate passed the build and all 30 library tests but stopped
+Clippy on two immutable-loop-condition diagnostics. V4 reads each APR-mutated
+ring head afresh and explicitly breaks at its sentinel. No warning suppression
+or changed loop body replaces that correction; all 30 test definitions remain byte-identical.
+
+The observed physical tools are Rust/Cargo/rustdoc `1.100.1`, Apache SDK
+`2.4.72` and external libModSecurity `3.0.19`. These exact commands each exited0:
+
+```sh
+cargo build --locked --offline -p modsecurity-connector-apache --all-targets --message-format=json-render-diagnostics
+cargo test --locked --offline -p modsecurity-connector-apache --lib --message-format=json-render-diagnostics
+cargo clippy --locked --offline -p modsecurity-connector-apache --all-targets --message-format=json-render-diagnostics -- -D warnings
+```
+
+All-target build and all-target Clippy with warnings denied pass. The library
+run passes 30 tests with 0 failures, 0 ignored and 0 filtered. The four transport-status
+regressions are included in the always-built module:
+
+- `buffered::transport_rejection_tests::done_routes_each_real_transport_decision_to_abort`
+- `buffered::transport_rejection_tests::done_does_not_make_another_terminal_action_a_success`
+- `buffered::transport_rejection_tests::other_negative_and_nonterminal_statuses_stay_errors`
+- `buffered::transport_rejection_tests::http_replacements_keep_the_existing_status`
+
+The run finished in `49.103774 s`; all task-owned child processes exited.
+Result SHA256: `0eea5b216d63fb3cb6e58289774564703f9851ba03067c0105aeb688ef14db6f`.
+Built module SHA256: `334bb974af50d2b085f6983bfe0664cd33f64eacf52c2caa6aa693307ffa034f`.
+Executed test ELF SHA256: `8e8480a22130b056a75c3c86321ad77f3c013fe8db4699d94463ff1645a2d953`.
+
+The separate Framework registry changes 311→314 Parent paths. Its derived target
+is 314 Parent + 124 Framework bindings, with 14 full rows of 438 indices. Official author
+refresh and admission of the new committed pair remain separate checks;
+no such PASS is claimed here. Default 70 selectors/92 cases and 13 core + 1 offline
+remain unchanged. The production gitlink/pins require their separate workflow.
+
+This qualification proves isolated build/unit/Clippy only. No new Apache host
+run, original full-body P4 success, Worker/Event runtime, complete new-change
+MSRV, protocol or load acceptance follows. Earlier host evidence retains its
+original pair. Full migration remains IN_PROGRESS, with 0/9 profiles accepted.

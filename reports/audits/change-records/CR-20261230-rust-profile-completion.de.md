@@ -358,3 +358,67 @@ Nur die exakte Property-Key-Menge im alten Helper ändert7→5. Ruff und
 Diffprüfungen bestehen. Kein lokaler Scanner läuft; der gewöhnliche Workflow
 des nächsten Heads bleibt der tatsächliche Analyse-/Quality-Gate-Nachweis.
 Andere fehlgeschlagene aktuelle Gates werden nicht übergangen.
+
+### Gepufferte Apache-Antwort: integrierte Quellen und begrenzte Qualifikation
+
+Das nächste Parent-Inkrement ergänzt ausdrücklich gewähltes
+`modsecurity_response_body_mode buffered` und ein konfiguriertes/geerbtes
+`modsecurity_response_capture_limit` in `1..=67108864` Bytes; `streaming`
+bleibt Default. APR-Spooling hält die Originalausgabe bis EOS und abgeschlossener
+P4 zurück; Allow gibt sie anschließend genau einmal weiter. HTTP-Ersatz behält
+Apaches Fehlerbehandlung und echte Transportentscheidungen dessen Verbindungs-
+abbruch; Limits/Fehler wählen keinen Streaming-Fallback. Native Engine-Limits
+bleiben getrennt. Die drei neuen Rust-Dateien unter
+`modsecurity-connectors/apache/` sind `src/buffered.rs`, `src/buffered/tests.rs`
+und `src/ffi/buffered.rs`. Acht bestehende Rust-Dateien binden Konfiguration,
+Kontext, erzeugte SDK-Deklarationen und Request-/Responseverarbeitung an.
+Das gepaarte [Apache-README](../../../modsecurity-connectors/apache/README.de.md)
+beschreibt Modi, Limits, Kindprozessquoten und verbleibende Hostpflichten.
+
+Die tatsächliche v4-Qualifikation verwendet die isolierte Quellbasis Parent
+`473098e2863d36e2c58f1f38990d8fc375884478` / Framework
+`2a906c39591068317d5b058005f9d89caa744634` mit vollständigem Implementierungspatch-SHA256
+`6c498b96fa7e8062e23bc872037d3353da391227a10961b68ae86a2f05114811`.
+Alle elf integrierten Rust-Dateien entsprechen jetzt diesem qualifizierten
+Snapshot; die README-Änderungen sind ein Dokunachtrag. Das ist keine neue
+Zulassung eines committeten Quellpaars. Der frühere v3-Kandidat bestand Build
+und alle 30 Librarytests, stoppte aber in Clippy mit zwei Diagnosen unveränderlicher
+Schleifenbedingungen. V4 liest den durch APR veränderten Ringkopf jedes Mal
+neu und bricht ausdrücklich am Sentinel ab. Keine Warnungsunterdrückung oder
+geänderter Schleifenrumpf ersetzt diese Korrektur; alle 30 Testdefinitionen bleiben bytegleich.
+
+Tatsächlich verwendet wurden Rust/Cargo/rustdoc `1.100.1`, Apache-SDK `2.4.72`
+und externe libModSecurity `3.0.19`. Diese exakten Befehle endeten jeweils mit 0:
+
+```sh
+cargo build --locked --offline -p modsecurity-connector-apache --all-targets --message-format=json-render-diagnostics
+cargo test --locked --offline -p modsecurity-connector-apache --lib --message-format=json-render-diagnostics
+cargo clippy --locked --offline -p modsecurity-connector-apache --all-targets --message-format=json-render-diagnostics -- -D warnings
+```
+
+All-Target-Build und All-Target-Clippy mit verbotenen Warnungen bestehen. Der
+Librarylauf besteht 30 Tests mit 0 Fehlern, 0 ignorierten und 0 gefilterten Tests. Die
+vier Transportstatus-Regressionen sind im immer gebauten Modul enthalten:
+
+- `buffered::transport_rejection_tests::done_routes_each_real_transport_decision_to_abort`
+- `buffered::transport_rejection_tests::done_does_not_make_another_terminal_action_a_success`
+- `buffered::transport_rejection_tests::other_negative_and_nonterminal_statuses_stay_errors`
+- `buffered::transport_rejection_tests::http_replacements_keep_the_existing_status`
+
+Der Lauf endete nach `49.103774 s`; alle taskeigenen Kindprozesse sind beendet.
+Ergebnis-SHA256: `0eea5b216d63fb3cb6e58289774564703f9851ba03067c0105aeb688ef14db6f`.
+SHA256 des gebauten Moduls: `334bb974af50d2b085f6983bfe0664cd33f64eacf52c2caa6aa693307ffa034f`.
+SHA256 des ausgeführten Test-ELF: `8e8480a22130b056a75c3c86321ad77f3c013fe8db4699d94463ff1645a2d953`.
+
+Die separate Framework-Registry wechselt 311→314 Parentpfade. Ihr Ableitungsziel
+umfasst 314 Parent + 124 Framework-Bindings und 14 vollständige Zeilen mit 438 Indizes.
+Offizieller Autorenrefresh und Zulassung des neuen committeten Paars bleiben
+separate Prüfungen; ein solches PASS wird hier nicht behauptet. Default 70
+Selektoren/92 Fälle und 13 core + 1 offline bleiben erhalten. Produktionsgitlink/-pins
+benötigen weiterhin ihren separaten Workflow.
+
+Diese Qualifikation belegt nur isolierten Build/Units/Clippy. Daraus folgen kein
+neuer Apache-Hostlauf, kein erfolgreicher ursprünglicher vollständiger Body-P4-
+Fall, keine Worker-/Event-Runtime und keine vollständige MSRV-, Protokoll- oder
+Lastabnahme der neuen Änderung. Frühere Hostbelege behalten ihr ursprüngliches
+Quellpaar. Gesamtmigration bleibt IN_PROGRESS; 0/9 Profile sind abgenommen.

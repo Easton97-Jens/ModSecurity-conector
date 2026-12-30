@@ -32,14 +32,27 @@ Paar getrennt. Produktive Go-Middleware und echte Traefik-Hostabnahme bleiben of
 Der Nutzer hat volle Traefik-Native-UDS-Funktion gewählt. Der private externe
 Host-API-Vorschlag mit35 unausgeführten Regressionstestvektoren ist vorbereitet;
 die Abnahme bleibt bis zur nötigen API und vollständigen Implementierung offen.
-Keine Herabstufung auf ausschließlich gepuffertes Verhalten. Private NGINX-/
-Apache-Pufferung und lighttpd-Rust-Host-ABI sind noch nicht kompiliert oder hostgeprüft.
+Keine Herabstufung auf ausschließlich gepuffertes Verhalten. Private NGINX-
+Pufferung und lighttpd-Rust-Host-ABI sind noch nicht kompiliert oder hostgeprüft.
+
+Gepufferte Apache-Ausgabe ist jetzt in diesem Migrationsworktree integriert. Die
+exakten v4-Rustdateien bestehen den echten vollständigen Paketbuild,30Libtests
+(einschließlich vier Transportstatus-Regressionen) und All-Target-Clippy mit
+-D warnings auf physischem Rust1.100.1, Apache2.4.72 und externem SDK3.0.19.
+Die private Quellqualifikation ist Parent473098e2/Framework2a906c39 plus
+Patch6c498b96, Ergebnis0eea5b21; Modul334bb974 und TestELF8e8480a2. V3 bestand
+Build/Tests, scheiterte aber an zwei APR-Listen-While-Diagnosen; v4 liest den
+Listenanfang ausdrücklich neu, Tests und Warnungspolitik bleiben erhalten.
+Diese Typ-/Link-/Unitprüfung ersetzt keine echte Buffered-Original-P4-, MPM-,
+MSRV-, Last- oder Hostabnahme. Alle eigenen Prozesse sind beendet. Die beiden
+Apache-READMEs beschreiben Opt-in-Direktiven und Grenzen.
 
 Parent-Draft-PR635 zielt auf `rust`. Framework-PR345 hat bestandene gewöhnliche
 Prüfungen, aber ein fehlgeschlagenes Sonar-Gate und bleibt offen; der zusätzliche
-Apache-/MTP1-Retirement-/Archivstand `fbe3aa8f` ist auf seinem separaten
-Entwicklungsbranch hochgeladen. Sein nativer Nachweis behält die frühere
-Quellenidentität `09af377d`.
+Apache-/MTP1-Retirement-/Archiv-/Autorstand `2a906c39` ist auf seinem separaten
+Entwicklungsbranch hochgeladen. Sein nativer Peer-Nachweis behält die frühere
+Quellenidentität `09af377d`. Parent473098e2 besteht Sonar und Rust-CI; drei andere
+Abhängigkeits-/Workflowgates bleiben offen.
 Aufgezeichnete Framework-Gitlinks/Pins im abhängigen Parent-PR unverändert halten;
 nach separater Framework-Zusammenführung den offiziellen Update-submodules-
 Workflow verwenden. Der unabhängige Policykonflikt im ursprünglichen Checkout
@@ -47,19 +60,23 @@ bleibt erhalten. Die lokale deutsche Entscheidungsübersicht und der Traefik-
 API-Entwurf liegen dort im Hauptordner und werden getrennt von öffentlichen
 Records gepflegt.
 
-Das ungenutzte Parent-Skript `tests/cargo-test.rs` mit eingebettetem C-Mock
-ist im nächsten lokalen Quellcheckpoint entfernt; aktiver Rust-Mock und
-Aufrufer bleiben unverändert und behalten ihren ursprünglichen Stable-/MSRV-
-Nachweis mit zehn Tests. Der getrennte Framework-Autor unterstützt jetzt
-explizites `--refresh-rust-membership`, mit22echten RED/GREEN-Tests,93,617%
-Zeilenabdeckung und funktionaler Gegenprüfung. Registry und offizielle
-Ableitung ändern312→311Parentpfade (124Framework,14x435). Aktuelle
-Kombinationsprüfung besteht jetzt auf Parent7c0970a1/Framec7475960
-(13Core-+1Offline-Definition,13ausgewählt); alle47fokussierten Tests und
-kanonischen Autoren bestehen. Der leere Root-Testbereich ist aus der festen
-Policy entfernt; Zusatzquellen-/Verzeichnisguards bleiben erhalten. Normale
-Quellcheckpointlieferung folgt; die Stilllegung qualifiziert keinen neuen
-nativen Profilnachweis.
+Der ungenutzte Parent-Treiber `tests/cargo-test.rs` mit eingebettetem C-Mock
+ist bei7c0970a1 stillgelegt. Aktiver Rust-Mock/Aufrufer behalten den ursprünglichen
+Stable-/MSRV-Nachweis mit zehn Tests. Der ausdrückliche Framework-Autor
+--refresh-rust-membership besteht22echte RED/GREEN-Tests,93,617% gemessene
+Zeilenabdeckung und funktionale Gegenprüfung. Die bisherige Bindung311Parent+
+124Framework besteht auf473098e2/2a906c39, mit47fokussierten Tests und offiziellen
+Autoren. Der leere Root-Testbereich ist entfernt; Zusatzquellen-/Verzeichnisguards
+bleiben erhalten. Apache ergänzt jetzt genau drei Rustpfade:314Parent+124Framework,
+14x438. Der offizielle Autor ist angewendet; neues committed Quellpaar und dessen
+CI benötigen eigene abschließende Prüfungen. Standard70Selektoren/92Fälle sowie
+13Core-+1Offline-Definition bleiben erhalten.
+
+Ein sicherer Rust-Phase-Release-Port ist privat vorbereitet und unabhängig geprüft.
+Echte eigenständige Modultests bestehen auf1.100.1 und1.90.0: je14neue Vertrags-
+und2vorhandene Phasentests. Vollständige Core-Integration/Cargo und Stilllegung
+des alten C-Helfers/-Tests stehen aus. Die deutschen Entscheidungsdateien im
+Hauptordner trennen diese Nachweise; kein ganzes Connectorprofil ist abgenommen.
 
 ## Historischer SPOP-Entfernungsumfang, 2026-12-29
 
