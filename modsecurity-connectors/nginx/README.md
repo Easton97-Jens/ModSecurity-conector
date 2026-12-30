@@ -55,6 +55,10 @@ Load the resulting library through NGINX `load_module`. Use `http`, `server` or
 | `modsecurity_rules_remote key url` | Rejected; no implicit network rule loading. |
 | `modsecurity_transaction_id value` | Core-validated literal ID; dynamic `$variable` expressions are explicitly rejected in this revision. Default IDs contain the worker PID and a worker-local counter. |
 | `modsecurity_phase4_mode off\|safe\|strict` | Default off selects legacy late handling and keeps configured engine body inspection. Safe may continue an eligible committed P4 rule response; Strict stops that output. |
+| `modsecurity_request_body_mode none\|buffered\|streaming` | Engine request-body mode; default streaming. |
+| `modsecurity_response_body_mode none\|buffered\|streaming` | Engine response-body mode; buffered defers headers until EOS. |
+| `modsecurity_response_spool_dir path` | Required worker-owned private0700 directory for buffered responses. |
+| `modsecurity_response_capture_limit bytes` | Required decimal byte bound1–8388608 for buffered responses; additional64MiB per-worker reservation. |
 | `modsecurity_phase4_log path` | Shared Core JSONL events, opened privately by the master. |
 | `modsecurity_event_run_id token` | Optional trusted launcher/configuration identity validated by Core; never copied from a client header. |
 | `modsecurity_engine_call_budget_ms number` | 0 disables the budget; maximum 600000. Measured after synchronous calls return, including Core bookkeeping. No hard interruption; exact legacy timing parity remains open. |
@@ -64,6 +68,25 @@ Enabled scopes require rules. Duplicate scalar directives, empty/NUL-bearing
 values, invalid modes and unsupported dynamic IDs fail configuration. Private
 rules/event paths are opened before workers fork/drop privileges; workers do
 not reopen them. A configuration-test pass remains distinct from host execution.
+
+## Buffered responses: integrated qualification checkpoint
+
+Buffered response support is integrated for qualification. Select
+`modsecurity_response_body_mode buffered`, an explicit worker-owned0700
+`modsecurity_response_spool_dir` and a decimal byte
+`modsecurity_response_capture_limit` from1 through8388608. The default remains
+streaming. Capture owns an anonymous bounded spool through request cleanup;
+headers are deferred until engine EOS. An allowed original response is replayed
+once; a denied original is replaced before commit. No-body P4 uses header-only
+output. Body-filter close intent uses the caller's error control; header-filter
+close intent retains444. Pending generated output accepts only empty drains.
+
+The private output-routing regressions pass27 identical tests on physical
+Rust1.90.0 and1.100.1 after genuine behavioral RED. The integrated files also pass
+physical1.90 formatting. Complete normal FFI/package build, all-target Clippy
+and actual-host qualification of this increment remain pending. Earlier dated
+host results below retain their own source/artifact identities; full acceptance
+remains0/9.
 
 ## Ownership and phase handling
 

@@ -56,6 +56,10 @@ Erzeugte Bibliothek mit NGINX `load_module` laden. Diese Direktiven gelten in
 | `modsecurity_rules_remote key url` | Abgewiesen; kein implizites Netzwerk-Regelladen. |
 | `modsecurity_transaction_id value` | Durch Core validierte literale ID; dynamische `$variable`-Ausdrücke werden in diesem Stand ausdrücklich abgewiesen. Standard-IDs enthalten Worker-PID und Worker-lokalen Zähler. |
 | `modsecurity_phase4_mode off\|safe\|strict` | Standard off wählt bisherigen Late-Handling-Pfad und erhält konfigurierte Engine-Body-Inspektion. Safe darf eine geeignete committed P4-Regelantwort fortsetzen; Strict stoppt diese Ausgabe. |
+| `modsecurity_request_body_mode none\|buffered\|streaming` | Engine-Requestbody-Modus; Standard streaming. |
+| `modsecurity_response_body_mode none\|buffered\|streaming` | Engine-Responsebody-Modus; buffered hält Header bis EOS zurück. |
+| `modsecurity_response_spool_dir path` | Für buffered erforderliches Worker-eigenes privates0700-Verzeichnis. |
+| `modsecurity_response_capture_limit bytes` | Für buffered erforderliches dezimales Bytelimit1–8388608; zusätzlich64MiB Workerreserve. |
 | `modsecurity_phase4_log path` | Gemeinsame Core-JSONL-Ereignisse, vom Master privat geöffnet. |
 | `modsecurity_event_run_id token` | Optionale vertrauenswürdige Launcher-/Konfigurations-ID, durch Core validiert; keine Übernahme aus Client-Headern. |
 | `modsecurity_engine_call_budget_ms number` | 0 deaktiviert; maximal 600000. Messung nach synchroner Rückkehr einschließlich Core-Verwaltung. Keine harte Unterbrechung; genaue bisherige Timing-Parität bleibt offen. |
@@ -66,6 +70,26 @@ Werte, ungültige Modi und nicht unterstützte dynamische IDs lassen die
 Konfiguration scheitern. Private Regeln/Ereignisse werden vor Fork und
 Rechtewechsel geöffnet; Worker öffnen sie nicht erneut. Ein Konfigurationstest
 bleibt von tatsächlicher Host-Ausführung getrennt.
+
+## Gepufferte Antworten: integrierter Qualifikationsstand
+
+Die gepufferte Antwortverarbeitung ist für die Qualifikation integriert.
+`modsecurity_response_body_mode buffered` benötigt ein ausdrückliches,
+Worker-eigenes0700-Verzeichnis `modsecurity_response_spool_dir` und das dezimale
+Bytelimit `modsecurity_response_capture_limit` zwischen1 und8388608. Standard
+bleibt Streaming. Die Erfassung besitzt eine anonyme begrenzte Spooldatei bis
+zum Request-Cleanup; Header bleiben bis zum Engine-EOS zurückgehalten. Erlaubte
+Originalantworten werden genau einmal wiedergegeben, abgelehnte vor Commit
+ersetzt. P4 ohne Body verwendet reine Headerausgabe. Close im Bodyfilter nutzt
+den Fehler-Kontrollwert seines Aufrufers; im Headerfilter bleibt444 erhalten.
+Ausstehende erzeugte Ausgabe lässt nur leere Drains zu.
+
+Die privaten Regressionen der Ausgaberouten bestehen nach echtem Verhaltens-RED
+27 identische Tests auf physischem Rust1.90.0 und1.100.1. Die integrierten Dateien
+bestehen außerdem die Formatprüfung mit1.90. Vollständiger normaler FFI-/Paketbuild,
+Clippy über alle Targets und echte Hostqualifikation dieses Inkrements stehen
+noch aus. Frühere datierte Hostresultate behalten ihre Quell-/Artefaktidentität;
+vollständige Abnahme bleibt0/9.
 
 ## Besitz und Phasen
 

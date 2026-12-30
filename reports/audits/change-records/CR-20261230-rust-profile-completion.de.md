@@ -20,6 +20,25 @@ Pakete desselben PRs fortgeschrieben. Die Apache-Ergebnisse gelten nur für den
 protokollierten Quellstand und Prefork/H1. Ein späterer Dokumentationscommit ist
 kein neuer Lauf und qualifiziert keinen neueren HEAD zur Laufzeit.
 
+## NGINX-Integration gepufferter Antworten, 30.12.2026
+
+Zehn Rustdateien integrieren ausdrückliche Bodymodi, begrenzte anonyme
+Antworterfassung, einmalige Allow-Wiedergabe und erzeugte Ablehnung vor Commit.
+Streamingstandard und ursprünglicher Core-Owner bleiben erhalten. Body-/Header-
+Close verwenden die Verträge der gewählten unveränderten NGINX1.31.11-Aufrufer;
+P4 ohne Body erhält ausdrücklich reine Headersemantik, ausstehende erzeugte
+Ausgabe lässt nur leere Drains zu.
+
+Die finalen privaten Ausgabetests sind auf echtem Rust1.90.0 und1.100.1 identisch:
+27 ausgeführt,0failed/ignored/filtered nach echtem RED20pass/7semantischen
+Assertionfehlern. Der frühere26er-Checkpoint bleibt erhalten. Root prüft alle zehn
+Quellhashes, reviewt die zwei vorherigen Funktionsblocker und formatiert nur die
+integrierten Kopien mit physischem1.90; private Quellen/Tests bleiben unverändert.
+Vollständiger normaler Paket-/FFI-Build, Libtests/Clippy aller Targets und neue
+echte Hostevidenz bleiben `NOT_RUN`. Originalfalladapter und kanonische
+Quellregistrierung sind getrennte Framework-Arbeit. Auf Basis dieser reinen
+Tests wird keine C-Referenz retiriert; vollständige Abnahme0/9.
+
 ## Motivation und Problemstellung
 
 Der Nutzer verlangt den vollständigen funktional gleichwertigen Rust-Ersatz

@@ -3,6 +3,10 @@
 **Language:** English | [Deutsch](AI-HANDOFF.de.md)
 
 
+## NGINX qualification in progress, 2026-12-30
+
+NGINX buffering is now integrated in ten Rust files for normal qualification. Final private output routing passes the same27tests on1.90.0/1.100.1; physical1.90 formatting passes on integrated copies. Full package/FFI/libtest/all-target Clippy and actual selected1.31.11/H3-host qualification remain pending. Framework original P2/P3/P4 materialization is integrated; independent review found a missing preceding-phase event sequence and its TDD correction is active. Source registry adds five Parent Rust paths and one Framework test (321+127/full448); canonical authors/checkpoint/delivery are pending. Full migration remainsIN_PROGRESS0/9.
+
 ## Latest verified checkpoint, 2026-12-30
 
 Five unchanged Apache Framework originals now pass through three normal CLI lanes on Parent `9ef44f6b` / Framework `7b048479`, physical Rust `1.100.1`, Apache `2.4.72` Prefork/H1 and SDK `3.0.19`. The first lane covers header403, alternative429 and the26-byte P2-body403 case. Buffered P4 denies the27-byte original200 response before commit and replays the24-byte allow response exactly once.

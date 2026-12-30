@@ -3,6 +3,10 @@
 **Sprache:** [English](AI-HANDOFF.md) | Deutsch
 
 
+## Laufender NGINX-Qualifikationsstand, 30.12.2026
+
+NGINX-Pufferung ist jetzt in zehn Rustdateien für die normale Qualifikation integriert. Finale private Ausgaberouten bestehen dieselben27Tests auf1.90.0/1.100.1; integrierte Kopien bestehen die Formatprüfung mit physischem1.90. Vollständiger Paket-/FFI-/Libtest-/Clippylauf aller Targets und echte Qualifikation am gewählten1.31.11/H3-Host stehen aus. Der originale Framework-P2/P3/P4-Adapter ist integriert; das unabhängige Review fand fehlende vorherige Phasen-Events, seine TDD-Korrektur läuft. Das Quellregister ergänzt fünf Parent-Rustpfade und einen Frameworktest (321+127/voll448); kanonische Autoren/Checkpoint/Lieferung stehen aus. Gesamtmigration bleibtIN_PROGRESS0/9.
+
 ## Neuester geprüfter Stand, 30.12.2026
 
 Fünf unveränderte Apache-Framework-Originale bestehen jetzt über drei normale CLI-Läufe auf Parent `9ef44f6b` / Framework `7b048479`, physischem Rust `1.100.1`, Apache `2.4.72` Prefork/H1 und SDK `3.0.19`. Der erste Lauf umfasst Header403, alternativen429 und den26-Byte-P2-Body403-Fall. Buffered-P4 blockiert die27-Byte-Originalantwort200 vor Commit und gibt die24-Byte-Allow-Antwort genau einmal weiter.

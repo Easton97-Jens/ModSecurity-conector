@@ -20,6 +20,23 @@ packages in that same PR. The Apache results below qualify their recorded
 source snapshot and Prefork/H1 conditions only. A later documentation commit
 is not another runtime execution or a latest-HEAD qualification.
 
+## NGINX buffered-response integration, 2026-12-30
+
+Ten Rust files integrate explicit body modes, bounded anonymous response capture,
+single-use allow replay and generated precommit denial. Default streaming and
+original Core ownership remain. Body/header close controls follow the selected
+unchanged NGINX1.31.11 caller contracts; no-body P4 explicitly keeps header-only
+semantics and pending generated output permits only empty drains.
+
+The final private output tests are identical across actual Rust1.90.0 and1.100.1:
+27 run,0failed/ignored/filtered after real RED20pass/7semantic assertion failures.
+The earlier26-test checkpoint remains retained. Root checks all ten source hashes,
+reviews the two prior functional blockers and formats only the integrated copies
+with physical1.90; private source/tests remain immutable. Full normal package/FFI
+build, libtests/all-target Clippy and new actual host evidence remain `NOT_RUN`.
+The Framework original-case adapter and canonical source registration are separate
+Framework work. No C reference is retired on these pure tests; full acceptance0/9.
+
 ## Motivation and problem statement
 
 The user requires complete replacement of project-owned C/C++/Go implementations

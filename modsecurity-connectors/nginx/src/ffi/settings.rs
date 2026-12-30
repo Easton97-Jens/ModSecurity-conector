@@ -14,7 +14,7 @@ const fn command(name: ngx_str_t, kind: ngx_uint_t, tag: usize) -> ngx_command_t
         post: ptr::null_mut(),
     }
 }
-pub(super) static mut COMMANDS: [ngx_command_t; 11] = [
+pub(super) static mut COMMANDS: [ngx_command_t; 15] = [
     command(ngx::ngx_string!("modsecurity"), NGX_CONF_FLAG as _, 0),
     command(
         ngx::ngx_string!("modsecurity_rules"),
@@ -60,6 +60,26 @@ pub(super) static mut COMMANDS: [ngx_command_t; 11] = [
         ngx::ngx_string!("modsecurity_event_run_id"),
         NGX_CONF_TAKE1 as _,
         9,
+    ),
+    command(
+        ngx::ngx_string!("modsecurity_request_body_mode"),
+        NGX_CONF_TAKE1 as _,
+        10,
+    ),
+    command(
+        ngx::ngx_string!("modsecurity_response_body_mode"),
+        NGX_CONF_TAKE1 as _,
+        11,
+    ),
+    command(
+        ngx::ngx_string!("modsecurity_response_spool_dir"),
+        NGX_CONF_TAKE1 as _,
+        12,
+    ),
+    command(
+        ngx::ngx_string!("modsecurity_response_capture_limit"),
+        NGX_CONF_TAKE1 as _,
+        13,
     ),
     ngx_command_t::empty(),
 ];
@@ -156,6 +176,31 @@ unsafe extern "C" fn set(
                 if conf.event_run_id.is_some() { return duplicate; }
                 if !modsecurity_core::runtime::connector_runtime::valid_trusted_provenance_text(value) { return invalid; }
                 conf.event_run_id = Some(value.into());
+            }
+            10 | 11 => {
+                let slot = if command.offset == 10 { &mut conf.request_body_mode } else { &mut conf.response_body_mode };
+                if slot.is_some() { return duplicate; }
+                *slot = Some(match value {
+                    "none" => modsecurity_core::body_policy::BodyMode::None,
+                    "buffered" => modsecurity_core::body_policy::BodyMode::Buffered,
+                    "streaming" => modsecurity_core::body_policy::BodyMode::Streaming,
+                    _ => return invalid,
+                });
+            }
+            12 => {
+                if conf.response_spool_dir.is_some() { return duplicate; }
+                if value.len() >= 4096 { return invalid; }
+                let mut path = *argument;
+                if ngx_conf_full_name(cf.cycle, &mut path, 1) != NGX_OK as _ { return NGX_CONF_ERROR; }
+                let Ok(path) = path.to_str() else { return invalid; };
+                conf.response_spool_dir = Some(path.into());
+            }
+            13 => {
+                if conf.response_capture_limit.is_some() { return duplicate; }
+                let Ok(limit) = value.parse::<u64>() else { return invalid; };
+                if !(1..=crate::buffered::MAX_CAPTURE_BYTES).contains(&limit)
+                    || !value.bytes().all(|byte| byte.is_ascii_digit()) { return invalid; }
+                conf.response_capture_limit = Some(limit);
             }
             _ => return NGX_CONF_ERROR,
         }
