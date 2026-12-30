@@ -3497,3 +3497,13 @@ Die exakte aktuelle HTX-Actionergänzung erhält unveränderliche Actionanker un
 Gates. Es gibt keine neuen pauschalen Skips oder übertragenen SPOP-Ergebnisse.
 Vollständige Abnahme bleibt0/9; breitere Host-/MSRV-/Protokoll-/Betriebsarbeit
 und unabhängige aktuelle CI-Gates bleiben offen.
+
+Bei der Integration in den Rust-Branch erfasst die NGINX-Body-ready-Grenze jetzt
+ihre Eintrittsphase vor der Callbackarbeit. Wird der synchrone Starting-Callback
+durch Unwinding beendet, speichert er failed/status500/Ready am ursprünglichen
+Requestkontext und überlässt die Finalisierung dem aufrufenden Access-Handler.
+Die bestehende asynchrone Finalisierung und Bodyreader-Referenz-/Resume-Logik
+bleiben erhalten. Kein Rustborrow überquert den Callback. Begrenztes Quellreview
+und Rustfmt1.90-Fragmentprüfung bestehen; Kompilierung und reguläre CI am neuen
+Stand sind bei diesem Commit noch offen. Es laufen weder Host-Fehlerinjektion
+noch eine neue Sicherheitsbewertung. Vollständige Profilabnahme bleibt0/9.

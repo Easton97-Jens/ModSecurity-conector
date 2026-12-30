@@ -3242,3 +3242,13 @@ HTX action amendment retains immutable action anchors and gates. There are no
 new blanket skips or transferred SPOP results. Full acceptance remains0/9;
 broader host/MSRV/protocol/operational work and independent current-head gates
 remain open.
+
+During Rust-branch integration, the NGINX body-ready boundary now records its
+entry phase before callback work. If the synchronous Starting callback unwinds,
+it stores failed/status500/Ready on the original request context and leaves
+finalization to the initiating access handler. The existing asynchronous
+finalization and body-reader reference/resume path are preserved. No Rust borrow
+crosses the callback. The bounded source review and Rustfmt1.90 fragment check
+pass; compilation and current-head regular CI are pending at this commit. No
+host error injection or new security assessment is performed. Full profile
+acceptance remains0/9.

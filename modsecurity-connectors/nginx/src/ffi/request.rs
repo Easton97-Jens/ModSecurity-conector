@@ -274,9 +274,25 @@ unsafe fn access_inner(r: *mut ngx_http_request_t) -> ngx_int_t {
 }
 
 unsafe extern "C" fn body_ready(r: *mut ngx_http_request_t) {
+    // Preserve the entry phase without borrowing across callback work: the
+    // inner path may already have marked the context Ready before unwinding.
+    let starting = unsafe {
+        let saved = context(r);
+        (!saved.is_null() && (*saved).body == BodyState::Starting).then_some(saved)
+    };
     let result = catch_unwind(AssertUnwindSafe(|| unsafe { body_ready_inner(r) }));
     if result.is_err() && !r.is_null() {
-        unsafe { ngx_http_finalize_request(r, 500) };
+        if let Some(saved) = starting {
+            // The initiating access_inner still owns this synchronous path
+            // and returns the failure status to NGINX after the callback.
+            unsafe {
+                (*saved).failed = true;
+                (*saved).failure_status = 500;
+                (*saved).body = BodyState::Ready;
+            }
+        } else {
+            unsafe { ngx_http_finalize_request(r, 500) };
+        }
     }
 }
 unsafe fn body_ready_inner(r: *mut ngx_http_request_t) {
