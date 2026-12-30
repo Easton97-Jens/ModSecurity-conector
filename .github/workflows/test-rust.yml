@@ -1,0 +1,101 @@
+name: test-rust
+
+on:
+  push:
+    branches: [master, rust, 'codex/rust-*']
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: test-rust-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned validation SDK; the FFI's API minimum is checked separately.
+  LIBMODSECURITY_VERSION: 3.0.19
+  LIBMODSECURITY_SHA256: 4e8f62b55980e8fc922750878105be7720a8f3286faafa57a2bf8c3f5a68dc81
+  CARGO_TERM_COLOR: never
+
+jobs:
+  rust:
+    name: rust (${{ matrix.toolchain }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # msrv: the channel pinned in rust-toolchain.toml; stable: latest release.
+        toolchain: [msrv, stable]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install libModSecurity and native host build prerequisites
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes \
+            build-essential pkg-config libpcre2-dev libyajl-dev libxml2-dev \
+            libcurl4-openssl-dev libmaxminddb-dev libfuzzy-dev \
+            libclang-dev libssl-dev zlib1g-dev apache2-dev
+
+      - name: Build the pinned libModSecurity release
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/libmodsecurity"
+          mkdir -p "$root/src"
+          archive="$root/modsecurity-v${LIBMODSECURITY_VERSION}.tar.gz"
+          curl --fail --location --proto '=https' --tlsv1.2 --silent --show-error \
+            --output "$archive" \
+            "https://github.com/owasp-modsecurity/ModSecurity/releases/download/v${LIBMODSECURITY_VERSION}/modsecurity-v${LIBMODSECURITY_VERSION}.tar.gz"
+          printf '%s  %s\n' "$LIBMODSECURITY_SHA256" "$archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$root/src"
+          cd "$root/src/modsecurity-v${LIBMODSECURITY_VERSION}"
+          ./configure --prefix="$root/prefix" --disable-doxygen-doc --disable-examples --without-lua
+          make -j"$(nproc)"
+          make install
+          {
+            echo "MODSECURITY_INCLUDE_DIR=$root/prefix/include"
+            echo "MODSECURITY_LIB_DIR=$root/prefix/lib"
+            echo "LD_LIBRARY_PATH=$root/prefix/lib"
+          } >> "$GITHUB_ENV"
+
+      - name: Select the Rust toolchain
+        env:
+          TOOLCHAIN: ${{ matrix.toolchain }}
+        run: |
+          set -eu
+          if [ "$TOOLCHAIN" = stable ]; then
+            rustup toolchain install stable --profile minimal --component clippy,rustfmt
+            export RUSTUP_TOOLCHAIN=stable
+            echo "RUSTUP_TOOLCHAIN=stable" >> "$GITHUB_ENV"
+          else
+            # Installs the channel and components pinned in rust-toolchain.toml.
+            rustup toolchain install
+          fi
+          cargo --version
+          rustc --version
+
+      - name: Check and test the Rust workspace
+        env:
+          CLIPPY: require
+          OUTPUT_ROOT: ${{ runner.temp }}
+        run: make test-rust
+
+      - name: Check the standalone WASI handoff guest
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/rust-wasm-guest-target
+        run: |
+          set -euo pipefail
+          rustup target add wasm32-wasip1
+          manifest="$GITHUB_WORKSPACE/modsecurity-connectors/traefik/wasm-mse1-handoff/Cargo.toml"
+          cargo fmt --manifest-path "$manifest" -- --check
+          cargo test --manifest-path "$manifest" --lib --locked
+          cargo build --manifest-path "$manifest" --target wasm32-wasip1 --locked
+          cargo clippy --manifest-path "$manifest" --all-targets --target wasm32-wasip1 --locked -- -D warnings
+          RUSTDOCFLAGS='-D warnings' cargo doc --manifest-path "$manifest" --target wasm32-wasip1 --no-deps --locked

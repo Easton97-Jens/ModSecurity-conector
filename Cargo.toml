@@ -1,0 +1,38 @@
+[workspace]
+members = [
+    "modsecurity-rs",
+    "modsecurity-core",
+    "modsecurity-connectors/apache",
+    "modsecurity-connectors/engvoyext_proc",
+    "modsecurity-connectors/haproxy",
+    "modsecurity-connectors/lighttpd",
+    "modsecurity-connectors/native-engine",
+    "modsecurity-connectors/nginx",
+    "modsecurity-connectors/traefik",
+    "modsecurity-connectors/ext_authz",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+# envoy-types 0.8 (engvoyext_proc) requires Rust 1.88 minimum; workspace
+# raised to 1.90 to allow newer dependency versions while remaining
+# compatible with envoy-types 0.8.
+rust-version = "1.90"
+license = "Apache-2.0"
+authors = ["Easton97-Jens"]
+
+[workspace.dependencies]
+log = "0.4"
+
+# Official upstream generator update required by the canonical NGINX ABI.
+# Pin the complete source identity; keep host source/config selection explicit.
+[patch.crates-io]
+nginx-sys = { git = "https://github.com/nginx/ngx-rust", rev = "1070e741708843c0b1c8fa740df7abf4e0c89e3f" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }

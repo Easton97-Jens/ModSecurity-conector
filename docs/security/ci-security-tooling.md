@@ -20,27 +20,18 @@ asset, verifies the SHA-256 digest before extraction, rejects absolute and
 traversal archive paths, and extracts exactly one declared executable. It does
 not install dependencies or modify repository files.
 
-`ci/tooling/go-tools.lock.json` pins the Go analysis tools `staticcheck`
-(`honnef.co/go/tools` `v0.8.2`) and `govulncheck` (`golang.org/x/vuln`
-`v1.10.0`) by exact module version and `h1:` module sum, with upstream, license
-and purpose. They are built from that exact version with the Go selected by
-`.go-version` (`GOTOOLCHAIN=local`, `CGO_ENABLED=0`, `-trimpath`); the module
-sum is checked before the build and the binary's build information (Go version,
-package path, module version and sum) after it.
-
 ### Run-private local installation
 
 For local runs, `ci/tools/ensure-security-tools.py` installs every locked
-release tool and Go tool at run time into `$RUNNER_TEMP/security-tools`
+release tool at run time into `$RUNNER_TEMP/security-tools`
 (directory mode `0700`), the location the checksum-verified scanner checks
 read. Every Framework-delegated root Makefile target runs it first when
 `SECURITY_TOOLS_AUTO=1` (default outside CI) and `RUNNER_TEMP` is set;
 `make security-tools` runs it explicitly and fails on any missing tool. A stamp
 next to each binary records the lock entry that produced it; a missing,
 changed, symlinked or unstamped binary is replaced atomically through a staging
-directory, and nothing is installed outside that directory. A Go toolchain
-that differs from `.go-version` blocks only the Go tools (`77`). In the
-automatic step a tool that cannot be installed is reported as a warning, and
+directory, and nothing is installed outside that directory. In the automatic
+step a tool that cannot be installed is reported as a warning, and
 the checks that need it fail with their own message. CI workflows keep fetching
 their tools explicitly; the helper does not run there.
 
@@ -85,6 +76,7 @@ not need a parallel lock schema.
 
 | Action | Version | Immutable commit |
 | --- | --- | --- |
+| `SonarSource/sonarqube-scan-action` | `v8.5.1` | `70bad232163b09d998ea0707ee80c0ec80798c16` |
 | `actions/checkout` | `v7.0.1` | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
 | `actions/create-github-app-token` | `v3.4.0` | `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc` |
 | `actions/download-artifact` | `v8.0.2` | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
@@ -125,9 +117,51 @@ Maintenance may derive exactly two companion files: `config/testing/active-cases
 
 Four `go.mod` declarations and `requirements-ci.lock`, `requirements-ci-build.lock`, `requirements-dev.txt` are seven non-executable dependency declarations, not collector source bindings. Go module/sum files and the three requirements remain bound by actual build identity and pre/post source snapshots. This avoids dependency-metadata churn without removing controller or executable-code bindings.
 
-Sonar's job budget is now 120 minutes instead of 45 for the explicitly larger selection; individual 600-second limits and the one-second timing assertion remain unchanged. Observed profiles reduced 429 AST parses to 41 and 6841 source reads to a few hundred. The earlier 15.723 s measurement had nine concurrent workloads, whereas the later 1.788 s measurement was idle: these different conditions do not establish a controlled speedup.
+## Rust analysis and recorded Framework compatibility
 
-After the user marked configuration complete, observed Dependabot secret metadata lists exactly one name: `SONAR_TOKEN`. The earlier zero-name/pending-secret state is historical and resolved at the metadata layer. No token value was read, and neither live bot authentication nor a successful Dependabot PR is claimed. That execution proof still requires separately authorized default-branch maintenance checks; current PR authentication is a separate result. [GitHub's Dependabot-on-Actions rules](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-on-actions) describe that separate secret context. No secret or provider setting is changed by this documentation.
+[The Rust Sonar workflow](../../.github/workflows/sonarqube.yml) analyzes the
+exact event SHA on `master` and `rust` pushes and same-repository pull requests;
+manual runs are restricted to those branches. Its only GitHub permission is
+`contents: read`. Only the immutable official scan step receives `SONAR_TOKEN`.
+The reviewed Action is `SonarSource/sonarqube-scan-action` `v8.5.1`, pinned to
+`70bad232163b09d998ea0707ee80c0ec80798c16`, with scanner `8.5.0.16571` and signature
+verification enabled. The fixed binding is project
+`Easton97-Jens_ModSecurity-conector`, organization `easton97-jens`, and
+`https://sonarcloud.io`. The job has a 20-minute bound and waits up to 600 seconds
+for the terminal Quality Gate. Scanner and gate failures remain failures.
+
+[The properties file](../../sonar-project.properties) includes Rust sources in
+`modsecurity-core`, `modsecurity-rs` and `modsecurity-connectors`, and tests in
+`tests`. Inline validation rejects changed project bindings, duplicate or
+ambiguous properties, and any tracked Rust file outside that scope. This
+workflow runs no Cargo or native build and produces no Clippy or coverage
+report. Strict Clippy remains part of `test-rust`; no report import or coverage
+exclusion is invented. Framework and MRTS retain their independent ownership.
+Sonar-specific execution stays in workflow YAML with this properties file;
+a local Sonar scan is not a prerequisite for repository reads or development.
+Ordinary credential handling and the server-side Quality Gate still apply.
+
+[The recorded Framework contract](../../.github/workflows/test-rust-framework-contract.yml)
+runs on `rust` pushes and pull requests with `contents: read` and a 15-minute
+bound. It fetches only the full official Framework commit recorded in the
+selected Parent gitlink, checks its Git objects, and requires standard
+`rust-product-v1` admission with the recorded and selected revisions identical.
+It checks the two original Common source IDs and rechecks source admission.
+Its private receipt identifies `source-and-catalog` evidence and
+`executed_case_count=0`: no Common case, Cargo, SDK or MRTS checkout is run.
+There is no development override or revision-pin update. The inherited
+`42f34b33aeec5751ebc6829edf23996f11f3d23f` pin lacks this Rust API and therefore
+blocks this workflow until the dependency arrives through the separate
+submodule-update process. A development-combination success cannot replace it.
+
+The existing OSV comparison, Gitleaks range scan and Actions/Rust CodeQL jobs
+also cover pull requests targeting `rust` as well as `master`; their scanner
+behavior and redaction remain unchanged. Both new workflows are registered in
+the workflow-tool publisher's exact path allowlist, and the Sonar Action is
+bound by the central lock. This does not revalidate unrelated existing pins.
+Cloud subscription, main-branch settings and actual PR analysis availability
+have not been inspected. Source checks and lint do not establish a successful
+hosted analysis or a current-head Quality Gate.
 
 ## Central ordinary revision and toolchain pins
 
@@ -408,23 +442,12 @@ triaged before it becomes a blocking policy.
 
 ## CodeQL and Scorecard boundaries
 
-CodeQL analyzes Actions, each Go module through the newest stable Go release
-resolved by the trusted-base copy of the bounded Go updater, and a bounded
-C/C++ scope. The root <code>.go-version</code> remains the checked current
-selector and monotonic lower bound; it is not a PR-controlled CodeQL toolchain
-input. Before either Go job starts, the trusted base resolves and validates the
-official release metadata, then passes only the exact numeric result to pinned
-<code>actions/setup-go</code>. That scope runs
-<code>make check-common-helpers-c17</code> plus a bounded 15-second libFuzzer
-run for the Common HTTP header parser with C17, AddressSanitizer, and
-UndefinedBehaviorSanitizer. Each module's <code>go.mod</code> still owns its Go
-language baseline. At its bounded scheduled resolution, the updater selects
-the greatest stable numeric Go release and proposes it in a Draft PR after
-read-only candidate validation. It may change only the <code>go_version</code> field of the project lock,
-<code>.go-version</code> and the fixed, independently validated Envoy component bundle; it cannot alter
-arbitrary module or dependency files. The C/C++ result does not claim full
-connector coverage; expanding it requires reproducible builds for the selected
-connector scope.
+The current `ci-security-codeql.yml` has separate Actions and Rust analysis
+jobs using `build-mode: none`. Pull requests targeting `master` or `rust` are
+included; pushes, schedules and manual runs retain their existing selection.
+Each job grants only `contents: read` and the Code Scanning
+`security-events: write` permission. This workflow does not build the native
+SDK, run the former Go/C jobs, or establish connector/runtime qualification.
 
 Scorecard uses read-only permissions for same-repository pull requests and
 checks out the exact pull-request head. Fork pull requests are intentionally

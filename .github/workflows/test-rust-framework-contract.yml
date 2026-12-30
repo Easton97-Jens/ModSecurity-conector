@@ -1,0 +1,155 @@
+name: Rust and recorded Framework contract
+
+on:
+  pull_request:
+    branches: [rust]
+  push:
+    branches: [rust]
+
+permissions: {}
+
+concurrency:
+  group: rust-framework-contract-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  recorded-source-contract:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      CONTRACT_PARENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONNOUSERSITE: "1"
+      PYTHONSAFEPATH: "1"
+    steps:
+      - name: Validate exact selected Parent revision
+        run: |
+          set -euo pipefail
+          [[ "$CONTRACT_PARENT_SHA" =~ ^[a-f0-9]{40}$ ]]
+
+      - name: Checkout exact Parent source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CONTRACT_PARENT_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: false
+
+      - name: Set up reviewed Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+
+      - name: Materialize only the recorded official Framework commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CONTRACT_PARENT_SHA"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          framework_sha=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
+          [[ "$framework_sha" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git ls-tree HEAD -- modules/ModSecurity-test-Framework | cut -d ' ' -f 1)" = 160000
+          framework_root="$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework"
+          if [ -e "$framework_root" ]; then
+            test -d "$framework_root"
+            test ! -L "$framework_root"
+            test -z "$(find "$framework_root" -mindepth 1 -maxdepth 1 -print -quit)"
+          fi
+          umask 077
+          mkdir -p "$framework_root" "$RUNNER_TEMP/rust-framework-contract"
+          chmod 0700 "$framework_root" "$RUNNER_TEMP/rust-framework-contract"
+          GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=0 \
+            git -c protocol.file.allow=never init --quiet "$framework_root"
+          GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=0 \
+            GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false \
+            git -C "$framework_root" -c credential.helper= \
+            -c protocol.file.allow=never fetch --depth=1 --no-tags \
+            --no-recurse-submodules \
+            https://github.com/Easton97-Jens/ModSecurity-test-Framework.git \
+            "$framework_sha"
+          git -C "$framework_root" cat-file -e "${framework_sha}^{commit}"
+          git -C "$framework_root" fsck --strict --connectivity-only
+          # Preserve private metadata and canonical source-file modes.
+          umask 022
+          git -C "$framework_root" checkout --quiet --detach "$framework_sha"
+          test "$(git -C "$framework_root" rev-parse HEAD)" = "$framework_sha"
+          test -z "$(git -C "$framework_root" status --porcelain --untracked-files=all)"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          {
+            echo "CONNECTOR_ROOT=$GITHUB_WORKSPACE"
+            echo "CONNECTOR_REVISION=$CONTRACT_PARENT_SHA"
+            echo "FRAMEWORK_ROOT=$framework_root"
+            echo "TEST_ROOT=$framework_root"
+            echo "FRAMEWORK_REVISION=$framework_sha"
+            echo "PYTHONPATH=$framework_root:$framework_root/connector_suite"
+            echo "CONNECTOR_TEST_PROFILE=rust-common"
+            echo "CONNECTOR_TEST_OUTPUT_ROOT=$RUNNER_TEMP/rust-framework-contract"
+            echo "PYTHONPYCACHEPREFIX=$RUNNER_TEMP/rust-framework-contract/pycache"
+          } >> "$GITHUB_ENV"
+
+      - name: Admit the complete Rust source and catalog contract
+        run: |
+          set -euo pipefail
+          umask 022
+          python3 -P - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+          from modsecurity_test_framework.connector_context import ConnectorContext
+          from modsecurity_connector_ci.lib import active_test_inventory as active
+
+          if not callable(getattr(active, "load_product_inventory", None)):
+              raise SystemExit(
+                  "The recorded Framework does not expose Rust product admission; "
+                  "deliver the dependency through the separate submodule update."
+              )
+          context = ConnectorContext.from_environment()
+          inventory = active.load_product_inventory(
+              context, expected_product_contract_id="rust-product-v1"
+          )
+          admission = inventory.product_admission
+          if admission is None:
+              raise SystemExit("The recorded pair did not produce Rust admission")
+          binding = admission.receipt_binding()
+          if not (binding["standard_combination"] is True):
+              raise SystemExit("The recorded dependency cannot be a development combination")
+          if binding["combination_mode"] != "standard":
+              raise SystemExit("The recorded dependency has a different combination mode")
+          for field in ("recorded_framework_revision", "selected_framework_revision"):
+              if binding[field] != os.environ["FRAMEWORK_REVISION"]:
+                  raise SystemExit("The receipt changed the inherited Framework identity")
+          selection = active.select_executions(inventory, groups=("common",))
+          summary = active.selection_summary(inventory, selection)
+          expected = {
+              "common.header-valid-length.case",
+              "common.header-duplicate-length.case",
+          }
+          if (len(summary["selected_case_ids"]) != len(expected) or
+                  set(summary["selected_case_ids"]) != expected):
+              raise SystemExit("The recorded pair lost an original active Common case")
+          admission.recheck()
+          result = {
+              "schema_version": 1,
+              "evidence_layer": "source-and-catalog",
+              "status": "passed",
+              "parent_revision": context.revision,
+              "recorded_framework_revision": os.environ["FRAMEWORK_REVISION"],
+              "selected_framework_revision": os.environ["FRAMEWORK_REVISION"],
+              "standard_combination": True,
+              "executed_case_count": 0,
+              "selected_source_case_ids": sorted(expected),
+              "product_admission": admission.receipt_binding(),
+          }
+          output = Path(os.environ["CONNECTOR_TEST_OUTPUT_ROOT"]) / "source-admission.json"
+          descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+          with os.fdopen(descriptor, "w") as stream:
+              json.dump(result, stream, sort_keys=True)
+              stream.write("\n")
+          print("PASS: recorded Rust source/catalog compatibility; zero cases executed")
+          PYTHON

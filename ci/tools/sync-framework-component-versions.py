@@ -11,8 +11,8 @@ lock; it is never read from ``common.sh``.
 
 The official ModSecurity v3 provenance tuple is a bounded source-data
 exception: only its exact repository, stable v3 release tag, and lowercase
-commit may project to the compiler-guide sources. NGINX remains outside this
-generic synchronizer; its privileged release tuple stays owned by the dedicated
+commit remain validated source data with no Rust SDK or retired guide write
+authority. NGINX remains outside this generic synchronizer; its privileged release tuple stays owned by the dedicated
 root-broker workflow and requires an independently reviewed NGINX change.
 """
 from __future__ import annotations
@@ -80,7 +80,7 @@ HAPROXY_HTX_TUPLE = "HAProxy HTX tuple"
 HAPROXY_HTX_PROJECTION = "HAProxy HTX projection"
 HAPROXY_HTX_RESOLUTION_DEPENDENCY = "HAProxy HTX resolution dependency"
 CRS_PROJECTION = "CRS Parent projections"
-MODSECURITY_V3_PROJECTION = "ModSecurity v3 documentation projection"
+MODSECURITY_V3_PROJECTION = "ModSecurity v3 validated source data"
 INLINE_CALLER_SOURCE = ".github/workflows/connector-protected-nginx-root-broker-caller.yml"
 INLINE_CALLER_SOURCE_SHA256 = "11ee98f070a5a4c088e0c10466c0e867869f1769e5832bacf6bf2c5986a2cb3c"
 LEGACY_CALLER_FRAMEWORK_SHA = "bb6c7580208a05c17d6d6674571731b6a71028cb"
@@ -393,14 +393,6 @@ TARGET_REGISTRY = (
         ),
         "haproxy-contract",
     ),
-    TargetSpec(
-        "scripts/generate_compiler_guides.py",
-        (
-            ("MODSECURITY_REF_COMMAND", "MODSECURITY_REF_COMMAND"),
-            ("MODSECURITY_COMMIT_COMMAND", "MODSECURITY_COMMIT_COMMAND"),
-        ),
-        "python",
-    ),
 )
 
 # This target class is deliberately separate from TARGET_REGISTRY. The value
@@ -411,26 +403,7 @@ TARGET_REGISTRY = (
 
 FRAMEWORK_SHA_PROJECTION_TARGETS = (
     FrameworkShaProjectionSpec(LOCK_RELATIVE_PATH, "project-versions-lock"),
-    FrameworkShaProjectionSpec(".github/workflows/ci-findings-regressions.yml", "framework-workflow", 1, 1),
     FrameworkShaProjectionSpec(".github/workflows/lint.yml", "framework-workflow", 1, 1, gate_count=1),
-    FrameworkShaProjectionSpec(".github/workflows/nginx-root-broker.yml", "framework-workflow", 1, 0),
-    FrameworkShaProjectionSpec(".github/workflows/open-connectors-smoke.yml", "framework-workflow", 1, 1),
-    FrameworkShaProjectionSpec(".github/workflows/protocol-contract.yml", "framework-workflow", 2, 2, gate_count=2),
-    FrameworkShaProjectionSpec(".github/workflows/quick-framework-check.yml", "framework-workflow", 1, 1),
-    FrameworkShaProjectionSpec(".github/workflows/reusable-five-connectors-profile.yml", "framework-workflow", 3, 3),
-    FrameworkShaProjectionSpec(".github/workflows/run-protected-nginx-exact-head.yml", "framework-workflow", 1, 0),
-    FrameworkShaProjectionSpec(".github/workflows/run-protected-nginx-root-broker.yml", "framework-inline-caller"),
-    FrameworkShaProjectionSpec(".github/workflows/run-trusted-lighttpd-namespace-dispatch.yml", "framework-workflow", 1, 0),
-    FrameworkShaProjectionSpec(".github/workflows/test-apache.yml", "framework-workflow", 2, 2),
-    FrameworkShaProjectionSpec(".github/workflows/test-common.yml", "framework-workflow", 1, 1),
-    FrameworkShaProjectionSpec(".github/workflows/test-connectors-with-crs-no-mrts.yml", "framework-workflow", 2, 2),
-    FrameworkShaProjectionSpec(".github/workflows/test-envoy.yml", "framework-workflow", 1, 1),
-    FrameworkShaProjectionSpec(".github/workflows/test-full-smoke-sequential.yml", "framework-workflow", 2, 2),
-    FrameworkShaProjectionSpec(".github/workflows/test-haproxy.yml", "framework-workflow", 1, 1),
-    FrameworkShaProjectionSpec(".github/workflows/test-lighttpd.yml", "framework-workflow", 1, 1),
-    FrameworkShaProjectionSpec(".github/workflows/test-nginx-exact-head.yml", "framework-workflow", 1, 1),
-    FrameworkShaProjectionSpec(".github/workflows/test-nginx.yml", "framework-workflow", 1, 1),
-    FrameworkShaProjectionSpec(".github/workflows/test-traefik.yml", "framework-workflow", 1, 1),
 )
 
 # Security boundary: the general Framework updater must never regain ownership

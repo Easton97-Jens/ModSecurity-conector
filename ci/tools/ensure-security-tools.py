@@ -6,10 +6,7 @@ Local Make runs call this helper for `$RUNNER_TEMP/security-tools`, the
 directory the checksum-verified scanner checks read. It installs exactly:
 
 - the release tools of `ci/tooling/security-tools.lock.yml`, through the
-  checksum-verifying `fetch_security_tool.py`;
-- the Go tools of `ci/tooling/go-tools.lock.json`, built with the exact Go of
-  `.go-version` after the module sum is verified, and checked afterwards
-  against the binary's recorded build information.
+  checksum-verifying `fetch_security_tool.py`.
 
 A per-tool stamp records the lock entry that produced the binary; a missing,
 changed or unstamped binary is replaced atomically. Nothing is installed
@@ -28,7 +25,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -38,13 +34,6 @@ BLOCKED = 77
 SCHEMA = 1
 ROOT = Path(__file__).resolve().parents[2]
 RELEASE_LOCK = ROOT / "ci/tooling/security-tools.lock.yml"
-GO_LOCK = ROOT / "ci/tooling/go-tools.lock.json"
-GO_VERSION_FILE = ROOT / ".go-version"
-SAFE_NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
-MODULE_PATH = re.compile(r"^[a-z0-9.-]+(?:/[A-Za-z0-9_.-]+)+$")
-GO_RELEASE = re.compile(r"^v\d+\.\d+\.\d+$")
-MODULE_SUM = re.compile(r"^h1:[A-Za-z0-9+/]{43}=$")
-GO_FIELDS = ("module", "package", "version", "module_sum", "executable", "upstream", "license")
 
 
 class Blocked(Exception):
@@ -80,50 +69,6 @@ def release_tool_names() -> list[str]:
     return names
 
 
-def go_records() -> dict[str, dict[str, str]]:
-    data = json.loads(GO_LOCK.read_text(encoding="utf-8"))
-    if data.get("schema_version") != SCHEMA or not isinstance(data.get("tools"), dict):
-        raise ValueError("Go tool lock has an unsupported schema")
-    records = {}
-    for name, entry in data["tools"].items():
-        if not SAFE_NAME.fullmatch(name) or not isinstance(entry, dict):
-            raise ValueError("Go tool lock entry is malformed")
-        record = {field: entry.get(field) for field in GO_FIELDS}
-        if not all(isinstance(value, str) for value in record.values()):
-            raise ValueError(f"{name}: incomplete Go tool lock entry")
-        valid = (MODULE_PATH.fullmatch(record["module"])
-                 and (record["package"] == record["module"]
-                      or record["package"].startswith(record["module"] + "/"))
-                 and GO_RELEASE.fullmatch(record["version"])
-                 and MODULE_SUM.fullmatch(record["module_sum"])
-                 and SAFE_NAME.fullmatch(record["executable"]))
-        if not valid:
-            raise ValueError(f"{name}: Go tool lock entry fails validation")
-        records[name] = record
-    return records
-
-
-def go_toolchain() -> tuple[str, str]:
-    """Return the go executable and its version; require .go-version exactly."""
-    go = shutil.which("go")
-    if go is None:
-        raise Blocked("go is not on PATH")
-    expected = "go" + GO_VERSION_FILE.read_text(encoding="ascii").strip()
-    observed = subprocess.run([go, "env", "GOVERSION"], env=go_environment(), check=False,
-                              capture_output=True, text=True).stdout.strip()
-    if observed != expected:
-        raise Blocked(f"go reports {observed or 'nothing'}, .go-version selects {expected}")
-    return go, expected
-
-
-def go_environment(gobin: Path | None = None) -> dict[str, str]:
-    child = dict(os.environ)
-    child.update(GOTOOLCHAIN="local", CGO_ENABLED="0", GOFLAGS="-trimpath")
-    if gobin is not None:
-        child["GOBIN"] = str(gobin)
-    return child
-
-
 def stamp_path(destination: Path, executable: str) -> Path:
     return destination / f".{executable}.lock-record.json"
 
@@ -142,31 +87,6 @@ def is_current(destination: Path, executable: str, expected: dict) -> bool:
     except (OSError, ValueError):
         return False
     return stamp.get("source") == expected and stamp.get("file") == file_identity(target)
-
-
-def build_go_tool(name: str, record: dict[str, str], go: str, go_version: str,
-                  staging: Path) -> Path:
-    module = f"{record['module']}@{record['version']}"
-    downloaded = subprocess.run([go, "mod", "download", "-json", module], env=go_environment(),
-                                cwd=staging, check=False, capture_output=True, text=True)
-    try:
-        observed_sum = json.loads(downloaded.stdout).get("Sum")
-    except ValueError:
-        observed_sum = None
-    if downloaded.returncode or observed_sum != record["module_sum"]:
-        raise RuntimeError(f"{name}: module sum of {module} does not match the lock")
-    package = f"{record['package']}@{record['version']}"
-    if subprocess.run([go, "install", package], env=go_environment(staging), cwd=staging,
-                      check=False).returncode:
-        raise RuntimeError(f"{name}: go install {package} failed")
-    binary = staging / record["executable"]
-    info = subprocess.run([go, "version", "-m", str(binary)], env=go_environment(),
-                          check=False, capture_output=True, text=True).stdout
-    expected_lines = (f": {go_version}", f"\tpath\t{record['package']}",
-                      f"\tmod\t{record['module']}\t{record['version']}\t{record['module_sum']}")
-    if not all(line in info for line in expected_lines):
-        raise RuntimeError(f"{name}: built binary's build information differs from the lock")
-    return binary
 
 
 def install(destination: Path, name: str, executable: str, source: dict, staged: Path) -> None:
@@ -200,22 +120,11 @@ class Provisioner:
         self.destination = destination
         self.verbose = verbose
         self.fetcher = load_fetcher()
-        self.go_records = go_records()
-        self._go: tuple[str, str] | None = None
 
     def known(self) -> list[str]:
-        return release_tool_names() + sorted(self.go_records)
-
-    def go(self) -> tuple[str, str]:
-        if self._go is None:
-            self._go = go_toolchain()
-        return self._go
+        return release_tool_names()
 
     def source(self, name: str) -> tuple[str, dict]:
-        if name in self.go_records:
-            record = self.go_records[name]
-            return record["executable"], {"kind": "go", "record": record,
-                                          "go": self.go()[1]}
         record = self.fetcher.record(name)
         return record["executable"], {"kind": "release", "record": record}
 
@@ -229,11 +138,7 @@ class Provisioner:
         with tempfile.TemporaryDirectory(prefix=".staging-", dir=self.destination,
                                          ignore_cleanup_errors=True) as temporary:
             staging = Path(temporary)
-            if source["kind"] == "go":
-                go, go_version = self.go()
-                staged = build_go_tool(name, source["record"], go, go_version, staging)
-            else:
-                staged = self.fetcher.fetch_record(name, source["record"], staging / "bin")
+            staged = self.fetcher.fetch_record(name, source["record"], staging / "bin")
             install(self.destination, name, executable, source, staged)
         say(f"{name} ready: {self.destination / executable}")
 

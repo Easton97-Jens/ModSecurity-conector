@@ -383,7 +383,7 @@ def atomic_update_version[VersionT](
 
 
 PROJECT_VERSION_LOCK = "ci/tooling/project-versions.lock.json"
-TOOLCHAIN_FIELDS = {".python-version": "python_version", ".go-version": "go_version"}
+TOOLCHAIN_FIELDS = {".python-version": "python_version"}
 
 
 def _parse_project_lock(text: object) -> dict[str, int | str]:

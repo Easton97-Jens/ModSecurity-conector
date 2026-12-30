@@ -4,9 +4,9 @@
 
 ## Schnellorientierung
 
-Für Operational Hardening, Secrets-/Datenhandling, Runtime-Pfade,
-Berechtigungen und Deployment-Grenzen lesen Sie
-[Betrieb und Sicherheit](docs/operations-and-security.de.md).
+Für die Sicherheitsgrenzen des Rust-Workspace (nativer Code,
+Eingabeverarbeitung, sensible Daten, offene Lücken) lesen Sie die
+[Architektur](docs/architecture.de.md#sicherheitsgrenzen).
 
 Credentials, Cookies, Authorization-Werte, Private Keys oder sensible
 Request-/Response-Bodies gehören nicht in Issues, Pull Requests, Logs, Run-IDs

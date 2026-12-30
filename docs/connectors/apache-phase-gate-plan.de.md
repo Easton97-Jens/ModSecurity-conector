@@ -2,7 +2,11 @@
 
 **Sprache:** [English](apache-phase-gate-plan.md) | Deutsch
 
-Nur Entwurf, nicht ausgeführt. Gilt für das native Apache-Profil `apache`.
+Dies ist ein historischer Entwurf für den C-Pfad und ein Rust-Abnahmeziel,
+kein Ergebnis für das aktuelle native Apache-Crate. Der [Rust-Apache-Lebenszyklus](../../modsecurity-connectors/apache/README.de.md#direktiven-und-lebenszyklus)
+nutzt bereits einen privaten APR-Body-Spool mit Replay; GETLINE, die vollständige
+Filtermodus-Matrix und die vollständige Profilabnahme bleiben offen. Kein
+Rust-Profil ist vollständig abgenommen (0/9).
 
 Im Stand `b74a6c56` schließen die [Request-Fixups](../../connectors/apache/src/mod_security3.c) P2 nur bei Anfragen ohne Body vorzeitig ab. Sonst gibt `MODSECURITY_IN` geprüfte Buckets an seinen Aufrufer weiter und entscheidet P2 am Datenende. Der [Ausgabefilter](../../connectors/apache/src/msc_filters.c) prüft die Antwort-Header vor der Verarbeitung der Antwortbrigade. Das ist ein Befund aus dem Quellcode, kein Host-Nachweis.
 
@@ -16,4 +20,13 @@ Im Stand `b74a6c56` schließen die [Request-Fixups](../../connectors/apache/src/
 
 ## Host-Abnahme
 
-Den [Apache-Lifecycle-Aufbau](apache.de.md) und einen isolierten Handler verwenden, der Aufruf und Body-Eingang protokolliert. Eine erlaubte Anfrage muss unverändert ankommen; eine harmlose P2-Testablehnung sowie Eingabe- und Limitfehler dürfen den Handler nicht aufrufen. Anfragen ohne Body, feste Länge, Chunked, Keep-alive und unterstützte Lesemodi abdecken. Bei P3-Ablehnung dürfen keine Anwendungs-Header oder -Bytes ankommen. Bei P4 muss der erste geflushte Teil ankommen, während der nächste Teil noch aussteht. Versionen, Konfiguration, Client-Ergebnis, WAF-Urteil, Handler-Beobachtungen und Timing festhalten. Kein PASS ohne diese Nachweise.
+Den [Rust-Apache-Pfad und seine begrenzten Host-Nachweise](../../modsecurity-connectors/apache/README.de.md#beobachtete-prüfung-und-offene-arbeit)
+und einen isolierten Handler verwenden, der Aufruf und Body-Eingang protokolliert.
+Eine erlaubte Anfrage muss unverändert ankommen; eine harmlose P2-Testablehnung
+sowie Eingabe- und Limitfehler dürfen den Handler nicht aufrufen. Anfragen ohne
+Body, feste Länge, Chunked, Keep-alive und unterstützte Lesemodi abdecken. Bei
+P3-Ablehnung dürfen keine Anwendungs-Header oder -Bytes ankommen. Bei P4 muss
+der erste geflushte Teil ankommen, während der nächste Teil noch aussteht.
+Versionen, Konfiguration, Client-Ergebnis, WAF-Urteil, Handler-Beobachtungen
+und Timing festhalten. Der bisherige begrenzte Host-Lauf belegt diese
+vollständige Abnahmematrix nicht.

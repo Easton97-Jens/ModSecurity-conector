@@ -5,11 +5,10 @@ import json, sys, tomllib
 ROOT = Path(__file__).resolve().parents[2]
 CTX = ROOT / '.codex' / 'context'
 SKILL = '~/.agents/skills/goal-driven-execution/SKILL.md'
-SONAR_WRAPPER = '/usr/local/bin/sonar-with-env'
 
 required = [
     ROOT/'AGENTS.md', CTX/'index.md', CTX/'manifest.toml', ROOT/'.codex/inheritance-manifest.toml', ROOT/'.codex/structure-manifest.toml', ROOT/'.codex/bin/validate-codex-inheritance.py',
-    CTX/'command-execution-policy.md', CTX/'sonarqube-policy.md', CTX/'task-workflow.md',
+    CTX/'command-execution-policy.md', CTX/'task-workflow.md',
     CTX/'profiles/connector-security-assessment.md',
     CTX/'profiles/all-connectors-security-assessment.md',
     CTX/'profiles/full-repository-assessment.md',
@@ -53,7 +52,6 @@ agents = (ROOT/'AGENTS.md').read_text(errors='replace')
 workflow = (CTX/'task-workflow.md').read_text(errors='replace')
 index = (CTX/'index.md').read_text(errors='replace')
 cmd = (CTX/'command-execution-policy.md').read_text(errors='replace')
-sonar = (CTX/'sonarqube-policy.md').read_text(errors='replace')
 services = (CTX/'security/analysis-services-policy.md').read_text(errors='replace')
 
 
@@ -65,12 +63,16 @@ if SKILL not in workflow:
     errors.append('task-workflow.md does not explicitly reference the global goal-driven skill path')
 if 'command-execution-policy.md' not in index:
     errors.append('index.md does not route command execution to command-execution-policy.md')
-if SONAR_WRAPPER not in sonar:
-    errors.append('sonarqube-policy.md lacks canonical sonar-with-env wrapper')
-if SONAR_WRAPPER in services:
-    errors.append('analysis-services-policy.md duplicates the canonical Sonar wrapper path')
-if '../sonarqube-policy.md' not in services:
-    errors.append('analysis-services-policy.md does not delegate Sonar to ../sonarqube-policy.md')
+if 'Execute authorized repository-native commands directly.' not in cmd:
+    errors.append('command-execution-policy.md lacks the direct native command baseline')
+try:
+    hook_config = json.loads((ROOT/'.codex/hooks.json').read_text())
+    if not isinstance(hook_config, dict) or not isinstance(hook_config.get('hooks'), dict):
+        errors.append('hooks.json must contain a hooks object')
+    elif any(not isinstance(groups, list) for groups in hook_config['hooks'].values()):
+        errors.append('hooks.json events must contain hook-group lists')
+except (OSError, ValueError, AttributeError, TypeError) as exc:
+    errors.append(f'invalid Codex hooks.json: {exc}')
 
 for q in ROOT.rglob('*'):
     if q.is_file() and q.suffix in {'.md','.toml','.py'}:

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "modsecurity-traefik-wasm-mse1"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+license = "Apache-2.0"
+publish = false
+build = false
+
+[workspace]
+resolver = "2"
+
+[dependencies]
+modsecurity-connector-traefik = { path = "..", default-features = false }
+serde_json = "=1.0.157"
+zeroize = "=1.9.2"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+http-wasm-guest = "=1.2.0"
+wasi = "=0.11.1"
+
+[profile.dev]
+panic = "abort"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

@@ -2,10 +2,11 @@
 
 **Sprache:** [English](request-body-hold-policy.md) | Deutsch
 
-Beschlossen am 14.12.2026. Dieses Dokument legt eine Projektanforderung fest,
-kein Runtime-Ergebnis. Die Connector-Leitfäden beschreiben das ausgelieferte
-Verhalten; diese Richtlinie definiert den geforderten Endzustand und die
-Acceptance-Evidenz, die eine Route dorthin befördert.
+Am 14.12.2026 für die früheren C-/Go-Pfade beschlossen und als Rust-Migrationsziel
+erhalten. Dies ist eine Anforderung, kein aktuelles Rust-Laufzeitergebnis.
+Rust-Crate-Leitfäden und Quellen beschreiben implementiertes Verhalten; die
+vollständige Profilabnahme bleibt 0/9. Die Referenzmechanismen unten belegen
+keine Rust-Parität.
 
 ## Anforderung
 
@@ -17,7 +18,7 @@ Acceptance-Evidenz, die eine Route dorthin befördert.
   Body-Bytes.
 - Inkrementelles Senden bleibt nur für den P4-Response-Body-Pfad nach der
   Response-Commitment erlaubt, gemäß der
-  [Runtime-Failure-Policy](runtime-failure-policy.de.md). Die Request-Phasen
+  [Rust-Lebenszyklusübersicht](../architecture.de.md#connector-neutraler-kern). Die Request-Phasen
   P1--P3 warten auf ihr Urteil.
 - <code>off</code> und <code>DetectionOnly</code> erzwingen keine Urteile;
   dort ist der Hold nicht erforderlich, und Streaming-Modi bleiben für diese
@@ -27,17 +28,17 @@ Acceptance-Evidenz, die eine Route dorthin befördert.
   limitierte oder fehlgeschlagene Eingabe scheitert fail-closed, statt ein
   Präfix weiterzuleiten.
 
-## Mechanismus und Ist-Zustand je Route
+## Referenzmechanismen und aktuelle Rust-Lücken
 
-| Route | Hold-Mechanismus | Aktueller Default | Lücke zu dieser Richtlinie |
-| --- | --- | --- | --- |
-| NGINX nativ | Access-Phase liest den vollständigen Body vor dem Upstream-Dispatch | Hält bereits | Keine für HTTP/1.1; HTTP/2-Streaming ist nicht implementiert und bleibt außerhalb des Claims |
-| lighttpd Stock-Sidecar | Sidecar spoolt den Body privat, Replay nach P2-Allow | Hält bereits | Dokumentierte RST-Zustell-Lücke bleibt offen |
-| lighttpd gepatcht | Host hält die Request-Queue bis natives P2 abgeschlossen ist | Hält bereits | Keine über die bestehenden Evidence-Grenzen hinaus |
-| HAProxy HTX | <code>option http-buffer-request</code> plus <code>request-body-mode buffered</code> | Von den Blocking-Beispielbündeln (`safe`, `strict`, `all`) gewählt; Streaming bleibt für `off`/DetectionOnly und die SPOP-Route | Backend-Receipt- und Chunked-Body-Acceptance-Evidenz folgt |
-| Envoy ext_proc | Rendern mit <code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code> | Eingebaute Vorlage und Blocking-Bündel defaulten auf gepuffert; Streaming bleibt für `off`/DetectionOnly | Gepufferter Host-Lauf mit Receipt-Probe; Chunked-Body-Fall folgt |
-| Traefik nativ UDS | Request-Hold mit privatem Spool (<code>requestHoldDirectory</code>) | Von den Blocking-Beispielbündeln gewählt; Streaming bleibt für `off`/DetectionOnly | Backend-Receipt- und Chunked-Body-Acceptance-Evidenz folgt; Host-Validierung des Hold steht aus |
-| Apache nativ | Pre-Forward-Verdict-Gate | Nur Design, nicht ausgeführt | Gate-Implementierung und Host-Acceptance erforderlich; bis dahin erfüllt Apache diese Richtlinie nicht |
+| Route | Früherer C-/Go-Mechanismus oder Ziel | Rust-Quelle und fehlender Nachweis |
+| --- | --- | --- |
+| [NGINX nativ](../../modsecurity-connectors/nginx/README.de.md#besitz-und-phasen) | Die Access-Phase hielt den Body vor der Upstream-Weitergabe. | Rust liest den Body vor P2-Abschluss; vollständige Fixed-/Chunked-Receipt-, Fehler- und Profilabnahme bleibt zu belegen. |
+| [lighttpd Stock-Sidecar](../../modsecurity-connectors/lighttpd/README.de.md) | Privater Spool mit Replay nach P2-Freigabe. | Rust hat einen privaten Spool; vollständige Hold-/Fehler- und client-sichtbare Abnahme bleiben zu belegen. |
+| [lighttpd gepatcht](../../modsecurity-connectors/lighttpd/README.de.md#natives-gepatchtes-plugin) | Die Host-Request-Queue blieb bis P2 erhalten. | Rust bildet geliehene Body-Bereiche ab; vollständiger Pre-Upstream-Hold und Fehlernachweise fehlen noch. |
+| [HAProxy HTX](../../modsecurity-connectors/haproxy/README.de.md#direkte-htx-konfiguration) | Blocking-Beispielbündel wählten `http-buffer-request` und gepufferten Modus. | Der aktuelle direkte Rust-Pfad sagt kein Zurückhalten der Anfrage zu; Gate portieren und prüfen. |
+| [Envoy ext_proc](../../modsecurity-connectors/engvoyext_proc/README.de.md) | Blocking-Vorlagen wählten gepufferten Request-Modus. | Rust akzeptiert den ausgewählten gepufferten Modus; vollständige Hold- und Chunked-Body-Host-Abnahme bleibt zu belegen. |
+| [Traefik nativ UDS](../../modsecurity-connectors/traefik/README.de.md#asynchroner-produktdienst) | Die Go-Middleware wählte ein privates `requestHoldDirectory`. | Rust-Dienstarbeit belegt keinen Host-Middleware-Hold; Host-Pfad portieren und prüfen. |
+| [Apache nativ](../../modsecurity-connectors/apache/README.de.md#direktiven-und-lebenszyklus) | Früherer Entwurf eines Pre-Forward-Gates. | Rust nutzt privaten APR-Spool mit Replay; GETLINE, Filtermodi und vollständige Host-Abnahme bleiben offen. |
 
 ## Acceptance-Evidenz je Route
 
@@ -58,11 +59,11 @@ alles Folgende zeigt. Komponenten- oder Source-Evidenz ersetzt das nicht.
 
 ## Ausrollung
 
-- Jeder Connector stellt in einer eigenen Änderung seinen Blocking-Default um
-  und ergänzt seine Acceptance-Evidenz; beteiligte gepinnte Framework-Fälle
-  sind Framework-first. NGINX und lighttpd brauchen nur die Receipt-Probe-Evidenz.
-- Nachdem eine Route die Richtlinie erfüllt, verweisen ihr Leitfaden, ihr
-  Capability-Manifest und die
-  [Body-Inspection-Review-Matrix](../body-inspection-review-matrix.de.md)
-  auf dieses Dokument, statt die Streaming-Grenze als akzeptierten Zustand
-  zu beschreiben.
+- Jeder Rust-Pfad wählt und prüft sein Blocking-Profil-Gate in einer eigenen
+  Änderung; wiederverwendbare Framework-Fälle werden zuerst im Framework
+  aktualisiert. Die vollständige Nachweismatrix oben gilt für jeden Pfad,
+  einschließlich NGINX und lighttpd.
+- Nach Erfüllung des Ziels Rust-Crate-Leitfaden, Capability-Deklaration und
+  [Rust-Architektur](../architecture.de.md#verhaltenserhalt) mit exakt
+  quellgebundenen Nachweisen aktualisieren. Bis dahin die Lücke statt eines
+  behaupteten Abnahmezustands festhalten.

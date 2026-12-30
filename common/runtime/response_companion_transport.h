@@ -68,8 +68,7 @@ typedef struct msconnector_response_companion_transport_worker
  * The transport serializes every vtable callback, including `expire`. Callbacks
  * run on the transport worker thread (or the listener thread for `expire`). A
  * backend whose native engine
- * is thread- or process-owner-bound (for example a future HAProxy SPOP
- * backend) must queue/synchronize its operation to that owner; it must never
+ * is thread- or process-owner-bound must queue/synchronize its operation to that owner; it must never
  * dereference the native transaction directly from a detached MRC1 worker.
  */
 /* Backend callback decisions borrow text pointers. The transport binds this

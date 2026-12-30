@@ -2,6 +2,17 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
+Current scope, 2026-12-29: HAProxy SPOP/SPOA is retired at the user's request.
+Nine profiles remain; complete migration acceptance is 0/9. Ten-profile counts
+in dated checkpoints below describe their historical scope.
+
+The migrating Rust applications, their native P1–P4 ownership and the explicit
+private HTTP/gRPC authorization selection are documented in the
+[Rust Envoy guide](../../modsecurity-connectors/engvoyext_proc/README.md) and
+[standalone entry guide](../../modsecurity-connectors/ext_authz/README.md).
+The reference integration documented below retains its own Common/MRC1
+transport contract until matching full-profile acceptance permits retirement.
+
 The Linux response-observer listener requires a canonical service-UID-owned
 `0700` socket directory, procfs descriptor paths and `Renameat2(RENAME_NOREPLACE)`.
 It binds a private temporary name and publishes the configured socket atomically;
@@ -27,7 +38,7 @@ expose upstream response headers or response bodies, so the direct protocol is
 not a P3/P4-capable host adapter.
 
 The named `envoy-ext-authz` logical connector therefore requires the private
-MRC1 response companion described in the [canonical Envoy guide](../../docs/connectors/envoy.md).
+MRC1 response companion described in the canonical Envoy guide.
 It retains the same live Common/native transaction from completed P2 to P3/P4
 rather than reconstructing a request snapshot. The response observer is
 mandatory: omitting it is a configuration error, and observer or correlation
@@ -71,7 +82,7 @@ The runtime config materializer accepts `ENVOY_EXT_PROC_PHASE4_MODE` as
 
 The exact ext_proc API boundary, opt-in client-cancel observation, and
 non-promotion conditions are documented in the
-[canonical Envoy guide](../../docs/connectors/envoy.md).
+canonical Envoy guide.
 
 ## Downstream H1/H2 profiles
 
@@ -311,7 +322,7 @@ remain active in every mode. A buffered sidecar may therefore still reject a
 response that cannot fit its bounded host storage; that is host capacity, not
 WAF inspection policy.
 
-See [the cross-connector response-limit ownership contract](../../docs/phase4-mode-budget.md)
+See the cross-connector response-limit ownership contract
 for the exact scope, compatibility boundary and validation limitations.
 
 ## Native body policy and remaining host limits
@@ -343,3 +354,55 @@ a controlled coordinator restart records its typed connector error before
 checked finish/destruction. Neither fabricates response phases or EOS.
 Ordinary incomplete stream closure, timeout-event output failures and retained
 adapter errors remain cleanup failures.
+
+
+## Bounded Envoy composite gRPC/H1 host evidence (2026-12-29)
+
+The actual runtime source pair is Parent `028f61494071637d7862c1df55f1aebba7a83b51`
+and Framework `dceec0249dc9c973864efd9d230f79a6c1435eea`, with SDK 3.0.19,
+Envoy 1.40.2, physical Rust 1.100.1 and 1.90.0. Each compiler ran the two
+existing public CLIs with explicit `engvoyext_proc` / `ext_authz` / gRPC /
+`--engine-workers 2`, downstream and upstream HTTP/1.1 TLS.
+
+| Per compiler selection | HTTP | Pools | Native TX | Common events | P5 cleanup |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Native controlled scenarios | 17 | 6 | 16 | 69 | 15 normal + 1 expected `transaction_error` / `error` |
+| Ten unchanged original YAMLs | 10 | 10 | 10 | 32 | 10 normal |
+
+Across both compilers: 54 HTTP checks, 52 Native TX, 202 Common events,
+50 normal P5 cleanups and two expected Native-limit error cleanups. The
+host-body admission cohort has two HTTP observations but only one Native TX.
+EOS flags retain their actual per-transaction values.
+
+Per compiler, 32 concrete children were observed/configured and 20 executed
+transactions in original journals. Both children actually executed in the
+four normal multi-request cohorts: `streaming-off` (8 HTTP),
+`streaming-safe` (2), `streaming-strict` (2) and `buffered-off` (2).
+Each original YAML starts a new pool; its single transaction does not prove
+that both children executed. Original journals remain separate, with each TX
+owned by exactly one child and its original FNV chain. Sources and the bound
+32-artifact manifests stayed unchanged; shutdown was unforced and left no
+owned process or port.
+
+Both compiler producers and both public CLI selections passed. The independent
+Stable and MSRV reviews of their 273 raw files each passed with zero findings.
+Native17 retains actual original validator/client observations, without saved
+raw HTTP body bytes. The ten catalogue bodies and audits were replayed from
+their original files. Owned-process/port checks are bounded to the recorded
+identities; they are not a full OS census.
+
+The separate source/SDK evidence remains 39 cases per compiler plus both
+Clippy checks; the caller at Framework `dceec024` has 23 unit methods.
+Apache's component checkpoint `3342d1bb8293c433705aaa6ebb01c840e0cebf7b`
+contains 49 source-unit definitions: V1 ran the complete 48-method selection,
+then V2 ran 27 Apache methods while the unchanged Shared22 were not rerun.
+That checkpoint's genuine Rust product admission, 17 infrastructure methods
+and Canonical passed. Its earlier pre-checkpoint Exit2 remains historical.
+The original Apache P3 host case remains `NOT_RUN` / `NO_GO`; its required
+origin request and separate readiness have not been newly executed.
+
+This qualifies only the recorded explicit two-child gRPC/H1 selections.
+The earlier source-only `NOT_RUN` and pending-checkpoint paragraphs retain
+their historical cutoffs. The integrated Main sources/readers are not a new
+Main host run. Auto greater than one, HTTP pools, H2/H3, reload and load
+acceptance remain open; Main/full-profile acceptance stays 0/10.

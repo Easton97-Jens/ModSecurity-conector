@@ -1,47 +1,57 @@
-# Connector CI entrypoints
+# CI entrypoints
 
 **Language:** English | [Deutsch](README.de.md)
 
 ## Ownership and invocation
 
-This directory retains product maintenance/build helpers and small authenticated
-CI entrypoints. All tests, fixtures, harnesses, inventories, provisioning,
-evidence processing and test-report generators belong to the independent
-Framework. See [the interface](../docs/test-ownership-migration.md) and
+This directory holds the Parent's CI helpers: the Rust test script, version
+and maintenance tools, and small authenticated entrypoints into the pinned
+Framework. Test implementations, fixtures, inventories and report generators
+belong to the independent Framework. See
 [testing and evidence](../docs/testing-and-evidence.md).
 
-The Connector root Makefile delegates test targets to
-`$FRAMEWORK_ROOT/connector_suite/connector.mk`. CI calls pinned Framework
-composite actions or reusable workflows. Supply the explicit Connector checkout,
-exact revision, Framework checkout, profile and existing external output root;
-do not infer a product checkout from the test script's directory.
+| Path | Purpose |
+| --- | --- |
+| `tools/run-rust-tests.sh` | Rust workspace checks behind `make test-rust` and the `test-rust` workflow |
+| `tools/spdx-headers.py` | SPDX header check (`--check`) and repair (`--apply`) for Parent sources |
+| `tools/ensure-python-env.py`, `tools/ensure-security-tools.py`, `tools/fetch_security_tool.py` | Local provisioning of the managed Python environment and of the locked security tools |
+| `tools/sync-project-versions.py`, `lib/maintenance_changes.py`, `tooling/project-versions.lock.json` | Python version contract and the checks of its updater |
+| `tools/update-workflow-tools.py`, `lib/workflow_action_pins.py`, `tooling/security-tools.lock.yml` | Pinned workflow actions and security tools |
+| `run-trusted-framework.py` | Runs a fixed Framework tool from the Framework gitlink of an authenticated Parent base |
+| `tools/sync-framework-component-versions.py`, `tools/verify-framework-candidate-contract.py`, `tools/validate-submodule-candidate-state.py`, `tools/submodule-document-projection.py`, `tools/read-framework-revisions.py`, `lib/framework_revision_pins.py` | Framework submodule update chain (`update-submodules` workflow) |
+| `tools/new-change-record.py` | Creates an EN/DE Change Record pair |
+
+The root Makefile runs `make test-rust` itself and delegates every other target
+to `$FRAMEWORK_ROOT/connector_suite/connector.mk`. CI calls pinned Framework
+composite actions or reusable workflows. Supply the explicit Connector
+checkout, exact revision, Framework checkout, profile and existing external
+output root; do not infer a product checkout from a script's directory.
 
 Before a delegated target runs locally, `tools/ensure-python-env.py` provides the
 interpreter: it keys a virtual environment by the exact `.python-version` and the
 hashes of the pinned Framework's reviewed locks and installer, and fills it only
 through that Framework installer. Likewise `tools/ensure-security-tools.py`
-installs the locked release and Go security tools at run time into the
-run-private `$RUNNER_TEMP/security-tools`; see
+installs the locked release security tools at run time into the run-private
+`$RUNNER_TEMP/security-tools`; see
 [CI security tooling](../docs/security/ci-security-tooling.md). Neither helper is
 a test or provisioning harness, and neither runs in CI. See the
 [variable reference](../docs/reference/variables.md).
 
 ## Product and trust boundaries
 
-Product configuration, dependencies, build, installation and deployment remain
-Connector-owned. Product binaries have no Framework runtime dependency.
-`ci/run-trusted-framework.py` and the gate-required `ci/runtime/broker/`
-entrypoints authenticate the protected Parent base and its Framework gitlink
-before selecting privileged test code. Candidate source is not trusted code.
-The fixed tool allowlist and protected-host gate remain mandatory; an absent
-host prerequisite is `BLOCKED`, never an automatic fallback or PASS.
+Product source, dependencies, build, installation and deployment remain
+Connector-owned. The Rust crates have no Framework runtime dependency.
+`ci/run-trusted-framework.py` authenticates the protected Parent base and its
+Framework gitlink before it selects Framework code. Candidate source is not
+trusted code. An absent prerequisite is `BLOCKED`, never an automatic fallback
+or PASS.
 
 The submodule updater runs its candidate-contract verifier with isolated Python
 (`-I`). It expands Parent workflow wrappers using parser code from the committed
 Parent Framework gitlink and reads action and producer data from the exact
 Framework revision in the checked Parent lock. This keeps pre-sync and post-sync
 checks independent of the active Framework checkout and `FRAMEWORK_REVISION`.
-Candidate Python is not imported; incompatible NGINX handoffs still fail.
+Candidate Python is not imported.
 
 The updater selects an exact descendant Framework commit. Framework owns its
 nested MRTS revision; Parent makes no independent MRTS release or ancestry
@@ -58,7 +68,7 @@ branch or source-URL input.
 
 | Parent branch | Official Framework ref | Maintenance branch |
 | --- | --- | --- |
-| `master` (the repository default branch) | `refs/heads/master` | `chore/update-submodules`, with the existing checked maintenance-state handling |
+| `master` | `refs/heads/master` | `chore/update-submodules`, with the existing checked maintenance-state handling |
 | `rust` | `refs/heads/rust` | `chore/update-submodules-rust-<run-id>-<run-attempt>`, created fresh for each run/attempt |
 
 The Rust route captures the dispatched full Parent SHA once. The validator and
@@ -72,8 +82,8 @@ checks remain required.
 Rust publication accepts only an absent maintenance branch and no matching open
 PR. An existing branch or PR fails; Rust cannot enter the existing Master
 update/reuse paths or their lease-bound pushes. A successful future publication
-creates a Draft PR targeting `rust` with its own title and marker. No automatic
-merge is enabled.
+creates a separate Draft PR targeting `rust` with its own title and marker. No
+automatic merge is enabled.
 
 `validate_only` remains non-publishing. It accepts protected official `master`
 or `rust` refs and the existing exact repair ref
@@ -86,14 +96,33 @@ contracts before an update can be published. A feature-branch commit is never
 substituted for the official Framework ref. Preparing this route does not
 update a gitlink or revision pin, dispatch an updater, or authorize a merge.
 
-## Selection and evidence
+## Rust CI and analysis
 
-The Framework inventory preserves 100 standard cases / 80 executions and the
-original 1893 on-demand cases / 839 executions. New migration regressions remain
-on demand. The standard cap is 100; selection is validated before execution.
-Retries do not create additional distinct cases. A static check, native suite,
-workflow success, build or configuration load does not establish hosted traffic
-or product promotion. Keep run artifacts outside both source checkouts.
+`test-rust.yml` keeps the workspace's Stable/MSRV checks and strict Clippy.
+`test-rust-framework-contract.yml` separately checks the exact recorded
+Framework gitlink's Rust API, authenticated product sources and Common catalog
+selection on `rust` pull requests and pushes. It requires a standard recorded
+combination, runs zero cases and changes no revision pins. The inherited
+`42f34b33aeec5751ebc6829edf23996f11f3d23f` dependency does not yet expose the
+required Rust API; it must arrive through the dedicated submodule-update process.
+
+`sonarqube.yml` owns the Rust Sonar integration, with scope in the root
+`sonar-project.properties`. Required checks are inline in workflow YAML. Only
+the pinned official scan step receives the token, and it waits for the terminal
+Quality Gate. It produces no coverage or Clippy report; the retired standalone
+Sonar coverage CLI is not a supported entrypoint. A local Sonar scan is not a
+repository-read prerequisite. Existing OSV, Gitleaks and Actions/Rust CodeQL PR
+checks also select `rust`. See [CI security tooling](../docs/security/ci-security-tooling.md)
+for scope, trust boundaries and unverified hosted-analysis prerequisites.
+
+## Evidence
+
+A static check, build, workflow success or configuration load proves only its
+own layer. Framework Rust source/catalog admission and its explicitly selected
+Common probe are separate from Parent workspace checks and native host evidence.
+The new recorded-contract workflow writes source/catalog evidence with zero
+executed cases. Development combinations cannot qualify a recorded standard
+pair. Keep run artifacts outside both source checkouts.
 
 ## Maintenance
 

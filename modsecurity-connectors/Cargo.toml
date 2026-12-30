@@ -1,0 +1,10 @@
+# Directory marker for the connector crates. Each connector is its own
+# workspace member crate listed in the root `Cargo.toml` (see
+# `modsecurity-connectors/*` layout in RUST_MIGRATION_PLAN.local.md).
+# This manifest is intentionally not a workspace member and carries no
+# build targets; do not reference it from the workspace.
+[package]
+name = "modsecurity-connectors"
+version = "0.0.0"
+edition = "2021"
+publish = false

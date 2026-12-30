@@ -200,7 +200,7 @@ jobs:
           set -euo pipefail
           python3 -m compileall -q ci scripts tests
           python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-version-contract.py --json
-          python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --group supply-chain
+          python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --product-contract rust-product-v1 --expected-product-contract rust-product-v1 --group supply-chain
           make check-ci-security-contract
           git diff --check
 

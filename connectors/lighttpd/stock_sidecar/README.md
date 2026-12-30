@@ -81,7 +81,7 @@ instead of a complete response copy. Independent header/event, chunk/frame,
 memory, disk-admission and timeout controls remain active; body bytes never
 enter event JSONL. Native Reject retains its actual status and typed
 `body_limit` cause; a technical resource failure remains a separate error.
-See the [body-limit ownership contract](../../../docs/phase4-mode-budget.md).
+See the body-limit ownership contract.
 
 ## Failure and cleanup semantics
 

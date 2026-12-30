@@ -2,9 +2,10 @@
 
 **Language:** English | [Deutsch](request-body-hold-policy.de.md)
 
-Adopted 2026-12-14. This document states a project requirement, not a runtime
-result. Connector guides describe shipped behavior; this policy defines the
-required end state and the acceptance evidence that promotes a route to it.
+Adopted 2026-12-14 for the earlier C/Go routes and retained as a Rust migration
+target. This is a requirement, not a current Rust runtime result. The Rust crate
+guides and source describe implemented behavior; complete profile acceptance
+remains 0/9. The reference mechanisms below do not prove Rust parity.
 
 ## Requirement
 
@@ -16,7 +17,7 @@ required end state and the acceptance evidence that promotes a route to it.
   bytes.
 - Incremental sending stays permitted only for the P4 response-body path
   after response commitment, per the
-  [runtime failure policy](runtime-failure-policy.md). Request phases
+  [Rust lifecycle overview](../architecture.md#connector-neutral-core). Request phases
   P1--P3 wait for their verdict.
 - <code>off</code> and <code>DetectionOnly</code> enforce no verdicts; the
   hold is not required there and streaming modes remain available for those
@@ -25,17 +26,17 @@ required end state and the acceptance evidence that promotes a route to it.
   inspected bytes are different facts; incomplete, limited, or failed input
   fails closed instead of forwarding a prefix.
 
-## Per-route mechanism and current state
+## Reference mechanisms and current Rust gaps
 
-| Route | Hold mechanism | Current default | Gap to this policy |
-| --- | --- | --- | --- |
-| NGINX native | Access phase reads the complete body before upstream dispatch | Already holds | None for HTTP/1.1; HTTP/2 streaming is not implemented and stays outside the claim |
-| lighttpd Stock sidecar | Sidecar spools the body privately, replays after a P2 allow | Already holds | Documented RST-delivery gap remains open |
-| lighttpd patched | Host retains the request queue until native P2 completes | Already holds | None stated beyond existing evidence limits |
-| HAProxy HTX | <code>option http-buffer-request</code> plus <code>request-body-mode buffered</code> | Selected by the blocking example bundles (`safe`, `strict`, `all`); streaming remains for `off`/DetectionOnly and the SPOP route | Backend-receipt and chunked-body acceptance evidence to follow |
-| Envoy ext_proc | Render with <code>EXT_PROC_REQUEST_BODY_MODE=BUFFERED</code> | Built-in template and blocking bundles default to buffered; streaming remains for `off`/DetectionOnly | Buffered host run with the receipt probe; chunked-body case to follow |
-| Traefik native UDS | Request hold with private spool (<code>requestHoldDirectory</code>) | Selected by the blocking example bundles; streaming remains for `off`/DetectionOnly | Backend-receipt and chunked-body acceptance evidence to follow; host-level validation of the hold remains outstanding |
-| Apache native | Pre-forward verdict gate | Design only, not executed | Gate implementation and host acceptance required; until then Apache does not satisfy this policy |
+| Route | Earlier C/Go mechanism or target | Rust source and remaining proof |
+| --- | --- | --- |
+| [NGINX native](../../modsecurity-connectors/nginx/README.md#ownership-and-phase-handling) | Access phase held the body before upstream dispatch. | Rust reads the body before P2 completion; full fixed/chunked receipt, faults and profile acceptance remain to prove. |
+| [lighttpd Stock sidecar](../../modsecurity-connectors/lighttpd/README.md) | Private spool with replay after P2 allow. | Rust has a private spool; complete hold/fault and client-visible acceptance remain to prove. |
+| [lighttpd patched](../../modsecurity-connectors/lighttpd/README.md#native-patched-plugin) | Host request queue retained until P2. | Rust maps borrowed body ranges; complete pre-upstream hold and fault evidence remain to prove. |
+| [HAProxy HTX](../../modsecurity-connectors/haproxy/README.md#direct-htx-configuration) | Blocking example bundles selected `http-buffer-request` and buffered mode. | The current Rust direct route does not promise request withholding; port the gate and verify it. |
+| [Envoy ext_proc](../../modsecurity-connectors/engvoyext_proc/README.md) | Blocking templates selected buffered request mode. | Rust accepts selected buffered mode; complete hold and chunked-body host acceptance remain to prove. |
+| [Traefik native UDS](../../modsecurity-connectors/traefik/README.md#asynchronous-product-service) | Go middleware selected private `requestHoldDirectory`. | Rust service work does not establish a host middleware hold; port and verify the host route. |
+| [Apache native](../../modsecurity-connectors/apache/README.md#directives-and-lifecycle) | Earlier pre-forward gate design. | Rust uses private APR spool/replay; GETLINE, filter modes and complete host acceptance remain open. |
 
 ## Acceptance evidence per route
 
@@ -55,10 +56,10 @@ the following. Component or source evidence does not substitute.
 
 ## Rollout
 
-- Each connector flips its blocking-profile default and adds its acceptance
-  evidence in its own change, with the pinned Framework cases involved
-  Framework-first. NGINX and lighttpd need only the receipt probe evidence.
-- After a route satisfies the policy, its guide, capability manifest, and
-  the [body-inspection review matrix](../body-inspection-review-matrix.md)
-  reference this document instead of describing the streaming boundary as
-  an accepted state.
+- Each Rust route selects and tests its blocking-profile gate in its own change;
+  reusable Framework cases are updated in the Framework first. The full
+  evidence matrix above applies to every route, including NGINX and lighttpd.
+- After a Rust route satisfies this target, update its crate guide, capability
+  declaration and [Rust architecture](../architecture.md#behavior-preservation)
+  with exact source-bound evidence. Until then, retain the gap rather than an
+  accepted-state claim.

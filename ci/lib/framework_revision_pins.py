@@ -53,19 +53,26 @@ def parse_framework_revision_pins(data: bytes) -> dict[str, int | str]:
         value = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_object)
     except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise FrameworkRevisionPinsError("revision lock is not valid UTF-8 JSON") from exc
-    if not isinstance(value, dict) or set(value) != {
-        "schema_version", "framework_sha", "mrts_sha", "python_version", "go_version",
-    }:
-        raise FrameworkRevisionPinsError("project version lock must contain exactly the five approved keys")
+    required_keys = {
+        "schema_version", "framework_sha", "mrts_sha", "python_version",
+    }
+    if not isinstance(value, dict) or set(value) not in (
+        required_keys, required_keys | {"go_version"},
+    ):
+        raise FrameworkRevisionPinsError(
+            "project version lock must contain the four approved keys and optional go_version"
+        )
     if type(value["schema_version"]) is not int or value["schema_version"] != 1:
         raise FrameworkRevisionPinsError("revision-lock schema_version must be integer 1")
-    return {
+    pins: dict[str, int | str] = {
         "schema_version": 1,
         "framework_sha": _sha(value["framework_sha"], "framework_sha"),
         "mrts_sha": _sha(value["mrts_sha"], "mrts_sha"),
         "python_version": _version(value["python_version"], "python_version", PYTHON_VERSION),
-        "go_version": _version(value["go_version"], "go_version", GO_VERSION),
     }
+    if "go_version" in value:
+        return {**pins, "go_version": _version(value["go_version"], "go_version", GO_VERSION)}
+    return pins
 
 
 def _read_lock(root: Path) -> bytes:

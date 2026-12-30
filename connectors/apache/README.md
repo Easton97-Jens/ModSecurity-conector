@@ -158,14 +158,14 @@ Historical generated evidence keeps Apache `partial`:
 
 ## Coverage / Runtime Decision Matrix
 
-See the [canonical Apache guide](../../docs/connectors/apache.md) for the
+See the canonical Apache guide for the
 evidence boundary and current configuration reference.
 
 Apache currently remains `partial`: default smoke is clean, force-all evidence
 still records FAIL and NOT_EXECUTABLE rows, generated coverage reporting is not
 automatic runtime promotion, and RESPONSE_BODY remains non-promoted.
 
-See [configuration](../../docs/configuration.md) and
+See configuration and
 `connectors/apache/harness/README.md`.
 
 ## Common SDK adoption boundary
@@ -271,5 +271,5 @@ remain active in every mode. A buffered sidecar may therefore still reject a
 response that cannot fit its bounded host storage; that is host capacity, not
 WAF inspection policy.
 
-See [the cross-connector response-limit ownership contract](../../docs/phase4-mode-budget.md)
+See the cross-connector response-limit ownership contract
 for the exact scope, compatibility boundary and validation limitations.

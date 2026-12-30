@@ -187,7 +187,7 @@ Framework-/MRTS-Schreibrechte; historische Nachweise behalten ihre Revision.
 Geschwisterprofile qualifizieren einander nicht.
 
 Jeder konkrete Connector muss den kanonischen
-[Neuer-Connector-Vertrag](../../docs/connectors/README.de.md#evidence-vertrag-für-neue-connectoren)
+Neuer-Connector-Vertrag
 und seinen flachen Guide unter `docs/connectors/` vervollständigen. Seine
 Prüfungsmatrix muss trennen:
 

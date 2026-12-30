@@ -6,6 +6,11 @@ Status: aktueller Common-Vertrag; quellengestützte Adaptergrenze
 
 Architekturbegründung: [ADR-003](../../docs/decisions/ADR-003-shared-p1-p4-lifecycle-semantics.de.md)
 
+Die aktive Registry enthält neun Profile. HAProxy verwendet `haproxy-htx` /
+`htx-filter` mit der stabilen Profil-ID `3`. Der Zahlenwert `4` bleibt nach
+der SPOP-Entfernung reserviert; alle anderen Profil-IDs behalten ihre
+bisherigen Werte.
+
 ## Autorität und abgeleitete P1–P4-Bedeutung
 
 Dieser Vertrag konsolidiert die bestehenden neutralen Phasen in
@@ -122,7 +127,7 @@ Common-Runtime-Schlüssel <code>response_companion_pending_limit</code> und
 <code>response_companion_total_limit</code> wählen andere Limits mit
 1 &lt;= pending &lt;= total &lt;= 1024; <code>response_companion_ttl</code>
 wählt die Lebensdauer der Capability zwischen 1000 und 600000 ms (Standard
-30000). Siehe [Common-Connector-Konfiguration](../../examples/common/common-connector-configuration.de.md).
+30000).
 Ein erfolgreiches <code>CLAIM</code> überträgt die
 Ownership atomar an die aktive Session und gibt ihre ausstehende Reservierung
 sofort frei. Die lebende Transaktion behält eine stabile Adresse in einem
@@ -258,9 +263,8 @@ im Moment des Ownership-Übergangs lebt.
 gemeinsame Vorbedingung: Nach einem terminalen <code>poll</code>- oder
 <code>accept4</code>-Exit joint und bereinigt sie den vorherigen Listener,
 bevor sie einen frischen privaten Socket startet. Envoy ext_authz und Traefik
-forwardAuth dürfen ein gecachtes Ready-Flag nicht als Nachweis behandeln, und
-der direkte HAProxy-SPOE/SPOP-Handoff verwendet dieselbe Vorbedingung vor der
-Backend-Admission. Unvollständiger Cleanup oder fehlgeschlagener Neustart ist
+forwardAuth dürfen ein gecachtes Ready-Flag nicht als Nachweis behandeln.
+Unvollständiger Cleanup oder fehlgeschlagener Neustart ist
 ein fehlgeschlossener Connector-Fehler: Es wird kein opakes Handle ausgegeben,
 keine Transaktion übergeben und kein Transport-, Versions- oder Capability-
 Fallback erlaubt.
@@ -276,9 +280,9 @@ Sie erzeugt keine P3/P4. Abgebrochene, abgelehnte und technisch fehlgeschlagene
 terminale Transaktionen behalten ihre Ursache und dieselbe Cleanup-Ownership.
 Das allgemeine `finish` verlangt weiterhin alle vier Phasen (Maske `15`).
 Dieser begrenzte Autorisierungsvertrag qualifiziert weder einen
-Response-Companion noch einen unbegrenzten Requeststream. Nutzer müssen mit
-passenden [Common-/Runtime-Headern](../README.de.md#response-beobachtungen-und-regelmetadaten)
-neu bauen.
+Response-Companion noch einen unbegrenzten Requeststream. Der Rust-Port dieser
+Operation ist `transaction_contract::Contract::finish_request_authorization`
+in [`modsecurity-core`](../../modsecurity-core).
 
 ## Einheitliche Entscheidungen
 
@@ -336,14 +340,13 @@ erfolgreichen oder beliebigen 3xx-Status zurückgeben und nach dieser
 Kanonisierung die normale Safe-/Strict- und Response-Commit-Policy nicht
 umgehen.
 
-## Zehn logische Connectorlösungen
+## Neun logische Connectorlösungen
 
 | Lösung | P1/P2-Pfad | P3/P4-Pfad | Aktuelle Grenze |
 | --- | --- | --- | --- |
 | Apache | natives Modul | native Filter | Direkter Vertrag; jeder begrenzte Response-Daten-Bucket vor EOS wird genau einmal angehängt und sofort an den nächsten Filter weitergereicht. Das terminale EOS-Fragment schließt P4 genau einmal ab; ein späteres Ergebnis folgt der gemeinsamen Post-Commit-Policy. |
 | NGINX | native Access-/Body-Callbacks | native Header-/Body-Filter | Direkter Vertrag; dateibasierte Request-Bodies tragen ihren tatsächlichen File-Offset zu P2s begrenztem Zähler bei. File-only-P4-Buffer werden in genau einen wiederverwendeten 32-KiB-Scratch-Bereich gelesen und genau einmal angehängt; fehlerhafte oder kurze Dateilesungen schlagen vor dem Forwarding fail-closed fehl. |
 | HAProxy HTX | HTX-Filter | HTX-Filter | Direktes Profil <code>haproxy-htx</code> / <code>htx-filter</code>. |
-| HAProxy SPOE/SPOP | SPOP-Notifications | verpflichtende native-HTX-Response-Begleitkomponente | Das Common-Profil <code>haproxy-spoe-spop</code> / <code>spoe-spop-agent</code> routet P1/P2 direkt und P3/P4 über die Begleitkomponente. Rohe SPOP-Notifications, auch optionale Response-Header, sind keine Response-DATA/EOS-Grenze; native-HTX wird nur über ein explizites Fail-Closed-Gate für Private-UDS, Peer-Identity und Body-Limit ausgewählt und besitzt Current-Source-lokale Harness-Evidenz. |
 | Envoy ext_authz | Authorization-Service | verpflichtender MRC1-Response-Companion | Dieselbe lebende Common-/native Transaktion bleibt hinter einem opaque Single-Claim-Handle; der Envoy-Response-Observer liefert P3/P4. |
 | Envoy ext_proc | ext_proc-CGo-Common-Bridge | ext_proc-CGo-Common-Bridge | Direktes Streamingprofil <code>envoy-ext-proc</code> / <code>ext_proc</code>. |
 | Traefik forwardAuth | Authorization-Service | verpflichtender MRC1-Response-Companion | Dasselbe Modell aus lebender Transaktion, begrenzter Kapazität sowie TTL-begrenztem opaque-Handle-P3/P4 wie ext_authz; die Response-Observer-Middleware liefert P3/P4. |
@@ -407,7 +410,7 @@ Payloads gelangen niemals in Events.
 
 ## P4-Implementierungs- und Evidenzmatrix
 
-Diese Matrix dokumentiert die zehn logischen Lösungen, nicht ein
+Diese Matrix dokumentiert die neun logischen Lösungen, nicht ein
 Ersatz-Hostprofil. <code>implemented</code> bedeutet, dass der gemeinsame
 Vertrag in der ausgewählten Source-/Adaptergrenze vorhanden ist;
 <code>verified</code> bedeutet, dass dieser Task den genannten begrenzten
@@ -420,7 +423,6 @@ Source-Evidence zu einer Production-Behauptung.
 | Apache | implemented | Progressives Pre-EOS-Filter-Forwarding und ein EOS-Finish sind quellenverkabelt und vom fokussierten Wiring-Test erfasst; ein aktueller nativer Apache-Hostlauf wird nicht behauptet. |
 | NGINX | implemented | Sein nativer Filter hängt NGINXs speichermaßgeblichen aktuellen Bereich oder begrenzte file-only Scratch-Chunks an, leitet die Chain ohne connector-eigenen vollständigen Response-Buffer weiter und beendet P4 am tatsächlichen EOS. Eine fehlerhafte oder kurze Dateilesung schlägt vor dem Forwarding fail-closed fehl; frische Native-Host-Runtime-Evidence steht aus. |
 | HAProxy HTX | implemented | Das native HTX-Profil mappt aktuelle Body-Blöcke und HTTP-End-of-Message auf den gemeinsamen Vertrag; Strict-Post-Commit-Wire-Verhalten bleibt getrennte Host-Evidence. |
-| HAProxy SPOE/SPOP | implemented | Die logische Lösung verlangt die verpflichtende private HTX-P3/P4-Begleitkomponente. Reines SPOP ist für Response-DATA/EOS unsupported und niemals ein P4-Fallback. |
 | Envoy ext_authz | implemented | Die logische Lösung verlangt ihren Single-Claim-Response-Observer. Reines ext_authz ist für Upstream-Response-Phasen unsupported und wird niemals als not_applicable markiert. Seine Runtime lehnt Strict-Zulassung ab, bis eine Post-Commit-Hostaktion bewiesen ist. |
 | Envoy ext_proc | implemented | Das gestreamte ext_proc-Profil mappt Response-Header, begrenzte Body-Chunks und EOS auf den gemeinsamen Vertrag. Seine Runtime lehnt Strict-Zulassung ab, bis eine Post-Commit-Hostaktion bewiesen ist. |
 | Traefik forwardAuth | implemented | Die logische Lösung verlangt ihre Response-Observer-Middleware. Reines forwardAuth ist für Upstream-Response-Phasen unsupported und wird niemals als not_applicable markiert. Seine Runtime lehnt Strict-Zulassung ab, bis eine Post-Commit-Hostaktion bewiesen ist. |
@@ -428,7 +430,7 @@ Source-Evidence zu einer Production-Behauptung.
 | lighttpd Stock | verified | Der tatsächliche 11-Test-Komponentenlauf des traffic-owning Private-Loopback-Sidecars deckt mehrteilige P2/P4, EOS, Safe-/Strict-Late-Verhalten, Limits, Cancel, Cleanup und Reuse ab; er ist kein unveränderter nativer Stock-Hostlauf. |
 | lighttpd Patched | pending | Der gepatchte Identity-Entity-Source-/Buildpfad besitzt den gemeinsamen Hook-Vertrag, aber keine aktuelle ausgewählte Host-P4-Runtime-Evidence. Seine Runtime lehnt Strict-Zulassung ab, bis eine Post-Commit-Hostaktion bewiesen ist. |
 
-Die rohen response-blinden Protokollgrenzen (SPOP, reines ext_authz und reines
+Die rohen response-blinden Protokollgrenzen (reines ext_authz und reines
 forwardAuth) sind für P4 <code>unsupported</code>, nicht
 <code>not_applicable</code>. Ihre verpflichtenden Begleitkomponenten machen
 die aufgeführte logische Connectorlösung P1--P4-vollständig, ohne eine
@@ -447,7 +449,7 @@ Transaktion zu rekonstruieren oder still zurückzufallen.
 - Benannte Integrationsmodi werden auf ein exaktes Profil aufgelöst; unbekannte Modi fallen nicht zurück.
 - Alle Fehler-, Cancel-, Timeout-, Ablauf- und Normalpfade verwenden kanonisches Cleanup.
 
-Der fokussierte Vertragstest prüft die zehn Profile, gültige und ungültige
+Der fokussierte Vertragstest prüft die neun Profile, gültige und ungültige
 Sequenzen, doppelte und fehlende Phasen, Body-/Header-/Eventlimit-Richtlinie,
 ungültige Entscheidungen, Cancel, Timeout, Cleanup, parallele Registrierung
 und Wiederverwendung. Der Live-Companion-Komponententest prüft zusätzlich
@@ -460,6 +462,6 @@ Unit-/Komponentenchecks.
 
 - [Gemeinsames Design](design.de.md)
 - [Architektur](../../docs/architecture.de.md)
-- [Envoy-Connectorleitfaden](../../docs/connectors/envoy.de.md)
-- [Traefik-Connectorleitfaden](../../docs/connectors/traefik.de.md)
-- [lighttpd-Connectorleitfaden](../../docs/connectors/lighttpd.de.md)
+- Envoy-Connector-Vorlage: [`connectors/envoy`](../../connectors/envoy/README.de.md)
+- Traefik-Connector-Vorlage: [`connectors/traefik`](../../connectors/traefik/README.de.md)
+- lighttpd-Connector-Vorlage: [`connectors/lighttpd`](../../connectors/lighttpd/README.de.md)

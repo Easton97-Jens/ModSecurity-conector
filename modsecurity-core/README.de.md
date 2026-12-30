@@ -1,0 +1,143 @@
+# Gemeinsamer Rust-Kern
+
+**Sprache:** Deutsch | [English](README.md)
+
+Die Crate besitzt connectorneutrale Typen, Validierung und gemeinsame Runtime.
+RuntimeOps liefert den tatsächlichen Engine-Adapter. HTTP-Autorisierung verlangt
+eine ausdrücklich gewählte P1-/P2-Route mit Companion-P3/P4 und begrenzter Registry.
+Profil und vertrauenswürdige Provenienz werden vom Adapter gewählt.
+
+## Controller-Fehler bei der Companion-Übergabe
+
+`CompanionRegistry::handoff` erfasst den tatsächlichen Ablehnungsgrund vor
+Konsumieren und Cleanup der Transaktion; erfolgreiche Übergabe verlangt weiter
+abgeschlossene P1/P2. Zulassungszähler und native Ownership bleiben Aufgaben der
+Registry. Ursprüngliche Host-Transaktions-ID und von Core erzeugte kanonische
+Kontext-ID sind getrennt.
+
+`revoke_handle_with_error` und `shutdown_with_error` akzeptieren nur Connector,
+Protocol, EngineTimeout, EngineUnavailable oder InvalidEngineResponse. Ungültige
+Gründe verändern ausstehende Zustände nicht; sie erfinden keinen HTTP-Peer-Cancel
+oder natives Body-Limit. Revoke betrifft nur einen unbeanspruchten Kontext.
+Shutdown schließt die Zulassung und wartet auf Freigabe aktiver Observer-Leases.
+Native Bereinigung läuft außerhalb des Registry-Locks und hält die Gesamtkapazität
+bis zum Free reserviert. Frühere native/technische Fehler bleiben erhalten.
+Das bisherige Timeout-Verhalten von `revoke_handle` und die alte `shutdown`-API
+bleiben unverändert verfügbar.
+
+## Inkrementelle Autorisierungseingabe
+
+`Service::begin(&request_head, declared_length)` startet den tatsächlichen
+Runtime-Request ohne Body-Lesen. P1-Ablehnung oder Fehler liegt sofort vor;
+`remaining()` ist null. Andernfalls kann der Besitzer die Autorisierung pausieren
+und zwischen Stücken einen weiteren Request bearbeiten, einen privaten Peer
+pollen oder Registry-Einträge ablaufen lassen. Der unveränderliche ursprüngliche
+Head bleibt bis zum Abschluss geborgt, einschließlich privatem Selektor; natives
+P1 erhält dieselben bereinigten Header wie bisher. Rohmetadaten einschließlich
+nicht-UTF-8-URI-Bytes bleiben ohne zusätzliche Kopie erhalten.
+
+`Authorization::append(&chunk)` akzeptiert 1..=16 KiB, höchstens die noch
+ausstehende deklarierte Länge. Native Limits und Body-Policy gelten weiter;
+die Sitzung ergänzt keinen Body-Puffer. Ungültiges oder fehlgeschlagenes Append
+räumt nativen Zustand sofort auf und behält den ersten Fehler. Spätere Appends
+ersetzen dieses Ergebnis nicht. Bei Restlänge null `finish()` aufrufen: Es
+verbraucht die Sitzung, beendet P2 und bestätigt das ursprüngliche private Binding,
+bevor es die Response-Lease derselben nativen Transaktion zurückgibt. Im Body-
+Modus none beendet Runtime P2 bereits beim Request-Start; leere Entity ist
+zulässig, eine deklarierte Entity wird abgelehnt.
+
+Vorzeitiges `finish()` scheitert mit400. `abort(error)` erhält die Lesefehler-
+Zuordnung (Timeout408, sonst400); Drop einer unfertigen Sitzung räumt ihre native
+Transaktion auf, ohne einen HTTP-Reply zu bestätigen. Fehler beim privaten
+Abschluss widerruft die unveröffentlichte Lease. Bestehende `authorize_stream`
+und `authorize_buffered` delegieren an denselben Pfad. Synchroner TCP-Adapter und
+unten beschriebener asynchroner Adapter nutzen ihn. Nativen Zustand auf seinem
+Besitzer halten und Transportqueues/Fristen begrenzen; verschachteltes I/O erzeugt
+keinen zusätzlichen CPU-Worker.
+
+## Besitz der Autorisierungsausgabe
+
+`runtime::http_authorization_service` trennt Antwortdaten von der nativen Lease.
+I/O kann unabhängig arbeiten, während nativer Zustand auf seinem Besitzer bleibt.
+
+| Typ | Verantwortung |
+| --- | --- |
+| `Reply` | Autorisierungsentscheidung und Besitz eines unveröffentlichten ausstehenden Handles |
+| `EncodedReply` | Begrenzte besessene HTTP-Bytes, bei Drop gelöscht, ohne natives Handle |
+| `WriteReceipt` | Besitzerseitiger Guard für den ursprünglichen Reply bis zur Transportbestätigung |
+
+`Reply::prepare()` auf dem Runtime-Besitzer aufrufen. Es verbraucht den Reply und
+liefert Guard plus kodierte Bytes. Nur die Bytes dürfen zu einem I/O-Worker
+wechseln. Sie enthalten private Capability-Felder und dürfen nie geloggt werden.
+Validierte Status-/Redirect-/Marker-/Größenregeln entsprechen dem synchronen
+Writer; eine vollständige Antwort bleibt unter 2048 Byte. Debug fehlt absichtlich.
+
+Der I/O-Adapter muss eine absolute Schreibfrist einhalten und Erfolg erst nach
+vollständigem Schreiben der Autorisierungsantwort auf seinen Socket bestätigen.
+Guard bis dahin auf dem Registry-Besitzer halten und `written()` genau einmal
+aufrufen. Queueing, Kodierung und Teilschreiben liefern keine solche Bestätigung.
+Bei Fehler, Cancel oder Aufgabe den Guard droppen. Kodierungsfehler droppen den
+verbrauchten Reply ebenfalls. Beide Fälle widerrufen einen unbeanspruchten
+ausstehenden Handle. Hat ein Observer die ursprüngliche Transaktion bereits
+beansprucht, behält er alleinigen Besitz bis Release/TTL; fehlgeschlagenes
+Schreiben kann sie ihm nicht wieder entziehen.
+
+`Reply::write_with()` nutzt denselben Prepare-/Write-/Bestätigungsweg für den
+bestehenden synchronen Adapter. Native Auto-Traits bleiben gleich: Runtime,
+Registry, Transaktionen und native Guards behalten ihre tatsächliche Threadbindung.
+Keine ungeprüften Send-/Sync-Zusagen kommen hinzu. Diese Bestätigung betrifft
+die private Autorisierungsantwort; spätere Upstream-/Endclient-Zustellung ist
+ein eigener Nachweis.
+
+## Asynchrones Besitzer-I/O
+
+`runtime::async_io::AsyncStream` liefert executorunabhängiges Lesen/Schreiben mit
+absoluten monotonen Fristen. `AsyncFrameStream` ergänzt tatsächliche Kernel-UID/GID.
+Keiner verlangt Send von einer nativen Future oder ergänzt eine Abhängigkeit.
+Adapter müssen während I/O-Warten abgeben und nur vollständige Writes bestätigen.
+
+HTTP-`tcp::Connection::into_async` konvertiert den ursprünglich geprüften Socket,
+ohne Annahmefrist zu erneuern oder Kernel-Endpunkte zu ersetzen.
+`AcceptedConnection::serve_async` hält Annahme bis nach I/O/nativem Cleanup.
+Die Future borgt ihren eigenen, bei Drop gelöschten Head über Body-Awaits, nutzt dieselben
+Parser/Mapper/Authorization-Pipeline, gibt zwischen Stücken ab und hält ihren
+Schreibbeleg bis zum vollständigen HTTP-Reply. Drop/Cancel räumt diesen Zustand auf.
+
+MRC1-`Connection::new_async` prüft dieselben ausdrücklichen Peers/Limits. Das
+verbrauchende `serve_next_async(self)` liefert die Verbindung nach vollständigem
+Frame/Result zurück. Cancel der Future droppt Verbindung, gelöschtes Teilframe
+und ursprüngliche native Lease. Teilweise verbrauchte Eingabe kann nicht erneut
+verwendet werden. Synchrone/asynchrone Pfade teilen Frameprüfung, native Folge
+und Resultkodierung; Wire-v3 bleibt gleich. Die
+[Traefik-Anleitung](../modsecurity-connectors/traefik/README.de.md) beschreibt echte
+Tokio-Adapter, begrenzten lokalen Controller und CLI.
+
+`profile_registry` portiert zehn exakte Setup-Identitäten und die getrennte Stock-
+lighttpd-Übersetzungsroute. Unbekannte/gemischte Routen haben keinen Fallback.
+Das sind Routenverträge, keine zehn qualifizierten Hostimplementierungen.
+
+## Validierung und offene Arbeit
+
+Der native Integrationstest übergibt nur kodierte Daten und einen echten TCP-
+Socket an einen I/O-Thread. Der Besitzer prüft verworfene/fehlgeschlagene Writes,
+bestätigte Writes mit anschließendem P3/P4 der Originaltransaktion und Guard-
+Freigabe nach bereits erfolgtem Observer-Claim. Bestehende Core-/Native-/HTTP-
+und erhaltene Go-Peer-Tests prüfen Kompatibilität; exakte Befehle/Ergebnisse
+stehen im gepaarten
+[Change Record](../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.de.md).
+
+Sechs Core-Fälle prüfen verschachtelte Bodies, Eingabegrenzen, unvollständige/
+fehlgeschlagene/verworfene Eingabe, native Append-/EOS-Fehler, Body-none-Policy
+und Abschluss jedes ursprünglichen privaten Heads. Der echte Engine-Fall
+verschachtelt eine P2-Ablehnung mit einem erlaubten Request, der eigenes P3/P4
+fortsetzt, und prüft vier Cleanup-Receipts mit besitzerkontrollierter Fixture-
+Provenienz. Event-Hashlinks gehören zum gemeinsamen Ziel; Sequenzzähler gehören
+jeweils einer Transaktion.
+
+Weitere Tests prüfen exakt fragmentierte Fristen, synchrone/asynchrone MRC1-
+Resultparität, Wiederverwendung und Cancel während Teil-CLAIM/Result/Folgeframe.
+Ein echter SDK-Test pausiert HTTP-/MRC1-Eingabe, während ein anderer Request
+eigenes P1-P5/Safe-P4 auf demselben Besitzer abschließt. Framework führt separat
+die echte Produkt-CLI mit erhaltenem Go-Peer, Annahme-Timeout und Signal-Cleanup aus.
+Vollständige Mehrkern-/Prozess-Worker, Reload, Host-/Paritäts-/Protokoll-/Fehler-/
+Fuzz-/Mutations-/Lastabnahme bleiben Pflicht. Siehe [Übergabe](../docs/AI-HANDOFF.de.md).

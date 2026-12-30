@@ -6,7 +6,10 @@
 
 Gewöhnliche Parent-Revisions- und Toolchain-Auswahl wird in
 [`ci/tooling/project-versions.lock.json`](../../ci/tooling/project-versions.lock.json)
-gepflegt. Das geschlossene Schema hat genau fünf Schlüssel:
+gepflegt. Das Lock im Merge-Arbeitsbaum hat derzeit fünf Felder. Der strikte
+Parser lässt auch authentisierte historische Vier-Feld-Locks zu und prüft
+`go_version`, falls vorhanden. Vor einer Revisionsaussage jedes ausgewählte
+Feld prüfen:
 
 | Schlüssel | Bedeutung |
 | --- | --- |
@@ -14,15 +17,29 @@ gepflegt. Das geschlossene Schema hat genau fünf Schlüssel:
 | `framework_sha` | Exakte gewöhnliche Framework-Revision |
 | `mrts_sha` | Exakte verschachtelte MRTS-Revision |
 | `python_version` | Stabile Python-3.15-Patch-Toolchain |
-| `go_version` | Stabile Go-Toolchain |
+| `go_version` | Stabile Go-Patch-Toolchain für verbleibende Go-Integrationen |
 
 Die ausgewählten Werte werden direkt aus dem verlinkten JSON-Datensatz gelesen;
 diese Referenz pflegt keine weitere Kopie davon.
-[`.python-version`](../../.python-version) und
-[`.go-version`](../../.go-version) sind generierte Ansichten für Setup-Actions
-und bestehende Consumer. Sie werden nicht als unabhängige Konfiguration gepflegt.
-Jedes Go-Modul behält seine getrennte Kompatibilitätsuntergrenze in `go.mod`;
-diese Untergrenze und die ausgewählte Build-Toolchain erfüllen verschiedene Zwecke.
+[`.python-version`](../../.python-version) ist eine generierte Ansicht für
+Setup-Actions und bestehende Consumer. Sie wird nicht als unabhängige
+Konfiguration gepflegt.
+
+## Rust-Toolchain und libModSecurity
+
+Der Rust-Workspace hält seine Pins neben dem Code:
+
+| Pin | Wo | Bedeutung |
+| --- | --- | --- |
+| Minimale unterstützte Rust-Version 1.90 | `rust-version` in der Root-[`Cargo.toml`](../../Cargo.toml) und `channel` in [`rust-toolchain.toml`](../../rust-toolchain.toml) | Der Workflow `test-rust` läuft mit dieser und der aktuellen Stable-Toolchain |
+| Crate-Abhängigkeiten | [`Cargo.lock`](../../Cargo.lock) | Exakte Versionen und Prüfsummen; Builds nutzen `--locked`. Dependabot schlägt Updates vor |
+| Gewähltes libModSecurity v3.0.19 | `LIBMODSECURITY_VERSION` und `LIBMODSECURITY_SHA256` in [`test-rust.yml`](../../.github/workflows/test-rust.yml) | Die CI baut das prüfsummengeprüfte Release-Archiv |
+| Minimale libModSecurity-API v3.0.18 | `MINIMUM_VERSION` in [`modsecurity-rs/build.rs`](../../modsecurity-rs/build.rs) | Das Build-Skript lehnt ältere Header ab; das Minimum wählt nicht das CI-Release |
+
+Das gewählte Framework-SDK getrennt aus dessen Quellen lesen. Historische
+Framework- und Host-Ergebnisse qualifizieren nicht den gemergten Rust-Head.
+Lock und generierte `.python-version` im Merge-Arbeitsbaum wählen nun Python
+3.15.3; Prüfungen der exakten committeten Provenienz und CI stehen noch aus.
 
 ## Revisionsprovenienz
 
@@ -35,11 +52,6 @@ des Frameworks zu `mrts_sha` passt. Initialisierte, unabhängige Framework-/MRTS
 Repositorys müssen genau diese materialisierten HEADs besitzen. Git-Replacement-
 Objekte sind bei Provenienzprüfungen deaktiviert. Die Änderung eines Lock-Felds
 allein kann keinen widersprüchlichen Gitlink oder Checkout überschreiben.
-
-Der geschützte NGINX-Root-Broker behält sein getrenntes geprüftes unveränderliches
-Broker-/Framework-Tupel in seinem dedizierten Caller-Vertrag. Gewöhnliche Lock-Änderungen aktivieren
-oder pinnen diesen privilegierten Caller nicht neu. Siehe den
-[Broker-Vertrag](../security/trusted-nginx-root-broker.de.md).
 
 Die gewöhnliche Calleransicht ist eine getrennte `framework-inline-caller`-Projektion
 in `ci/tools/sync-framework-component-versions.py`. Sie liest ausschließlich den
@@ -77,28 +89,29 @@ Schreibberechtigungen.
 ## Aktualisieren und prüfen
 
 Nach einer autorisierten Toolchain-Auswahländerung in der JSON-Lockdatei werden
-ihre beiden Ansichten mit den Repository-eigenen Zielen neu erzeugt und geprüft:
+ihre Ansicht mit den Repository-eigenen Zielen neu erzeugt und geprüft:
 
 ```sh
 make sync-project-versions
 make check-project-versions
 ```
 
-Lokale Arbeitsvereinbarungen können einen Ausführungswrapper um diese nativen
-Befehlspayloads verlangen. `ci/tools/sync-project-versions.py --sync` und `--check`
+Diese autorisierten nativen Befehle direkt ausführen. `ci/tools/sync-project-versions.py --sync` und `--check`
 implementieren diese Ziele. `--check` meldet Drift und scheitert, statt ihn still
 zu reparieren. Die exakte committete Revisionsprovenienz ist eine eigene Prüfung:
 Der gewöhnliche Workflow-Reader führt nach dem Materialisieren der ausgewählten
 Repositorys
 `ci/tools/read-framework-revisions.py --parent-sha <exact-parent-sha>` aus.
 
-Die Python- und Go-Updater ändern nur ihr eigenes Lock-Feld und die zugehörige
-Ansicht; sie erhalten bestehende Metadaten-, monotone Versions- und
-Veröffentlichungsschutzbedingungen. Der Go-Updater darf außerdem sein getrennt
-begrenztes Envoy-Modul-Bundle synchronisieren. Publisher-Schutzbedingungen prüfen
+Der Python-Updater ändert nur sein eigenes Lock-Feld und die zugehörige
+Ansicht; er erhält bestehende Metadaten-, monotone Versions- und
+Veröffentlichungsschutzbedingungen. Publisher-Schutzbedingungen prüfen
 den Feldumfang der zentralen Lockdatei für bestehende Branches und neue
 Kandidaten. Der Framework-Updater ändert die genehmigte gewöhnliche Framework-
 Auswahl und ihre registrierten Projektionen und erhält Toolchain-/MRTS-Felder.
+Das Workflow-Zielregister muss vor dem nächsten Pin-Wechsel mit der Rust-CI-
+Oberfläche abgeglichen werden; entfernte C-era-Workflows dürfen nicht still
+übersprungen werden.
 
 Writer teilen einen `flock` auf dem Verzeichnis `ci/tooling`, prüfen Dateiidentität
 und Inhalt vor dem Ersetzen und erfassen Ersetzungen vor dem Directory-fsync,
@@ -111,7 +124,7 @@ und ausschließlich Task-eigenen Drift reparieren.
 ## Evidence-Grenzen
 
 Eine synchronisierte Ansicht, Provenienzprüfung oder bestandene Unit-Prüfung
-belegt ihre eigene Ebene. Echte Connector-Runtime- und Sonar-Ergebnisse müssen
+belegt ihre eigene Ebene. Echte Connector-Runtime-Ergebnisse müssen
 an den ausgelieferten exakten Head gebunden sein. Framework-, Parent- und MRTS-
-Auslieferung bleiben getrennt; eine Parent-Revisionsänderung mergt weder einen
-Framework-PR noch autorisiert sie eine privilegierte Broker-Aktivierung.
+Auslieferung bleiben getrennt; eine Parent-Revisionsänderung mergt niemals
+einen Framework-PR.

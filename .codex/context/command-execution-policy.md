@@ -1,45 +1,47 @@
 # Command Execution Policy
 
+## Purpose and ownership
+
 Execute authorized repository-native commands directly. Prefer current Make targets
-and checked-in scripts. Preserve full output for machine-readable results and evidence.
+and checked-in scripts. This file owns local command invocation; it grants no
+repository writes, network access, package installation, service changes, Git
+delivery, merge authority, authentication or other material action.
 
 ## Authorization
 
-Command execution never grants permission to:
+The owning domain policy remains authoritative for each action. Direct command
+execution never grants permission to:
 
 - install or update packages;
 - change system services or global configuration;
 - write outside the current task/repository/storage authority;
 - perform a Git write that the Git policy does not allow;
-- commit, push, create/update a PR, merge, release, or deploy without the corresponding authority;
+- commit, push, create/update a PR, merge, release or deploy without authority;
 - bypass Framework or MRTS repository boundaries;
 - expose or inject credentials;
-- weaken tests, scanners, warnings, branch protection, or quality gates.
+- weaken tests, scanners, warnings, branch protection or quality gates.
 
-The owning domain policy remains authoritative for the action itself.
+## Tool-specific authentication and isolation
 
-## Tool-specific wrappers
+Keep independently required authentication, sandbox and provenance launchers.
+Their owning policies still apply. Do not copy global hook registrations into
+project configuration or alter unrelated hooks, trust or credentials.
 
-When another mandatory wrapper also applies, **both boundaries remain active**.
-
-This applies to any task-specific authentication, sandbox, or provenance wrapper: command execution and tool authentication are separate controls and neither substitutes for the other.
+Command execution and tool authentication are separate boundaries; neither
+substitutes for the other. Non-shell plugin/API actions retain their own interface
+and authorization rules.
 
 ## Environment and secret handling
 
-Command execution does not permit environment dumping or secret discovery. Follow the active shell-environment and security policies.
-
-Do not place secret values in:
-
-- command arguments;
-- logs or evidence records;
-- wrapper configuration;
-- task plans;
-- reports.
-
-Record only the minimum command/evidence needed to reproduce or explain the action.
+Follow the active shell-environment and security policies. Do not dump inherited
+environments or discover secrets. Never put credentials in command arguments,
+logs, evidence, configuration or task plans. Record only the minimum context
+needed to reproduce an authorized action.
 
 ## Failure and evidence
 
 Diagnose unavailable commands and report missing prerequisites under the feasibility
-policy. Record the actual command, working directory, exit status, and limitations.
-Preserve historical command records as executed.
+policy. Preserve complete output for machine-readable results and evidence. Record
+the actual command, working directory, relevant scope, exit status and limitations.
+Preserve historical command records as executed; do not relabel old runs as new
+native-command execution.

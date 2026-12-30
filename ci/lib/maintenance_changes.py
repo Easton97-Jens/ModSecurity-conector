@@ -15,14 +15,11 @@ import re
 import stat
 import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT_LOCK = "ci/tooling/project-versions.lock.json"
 LANGUAGE_PATHS = {
     "python": frozenset((".python-version", PROJECT_LOCK)),
-    "go": frozenset((".go-version", PROJECT_LOCK,
-                     "connectors/envoy/ext_proc/go.mod", "connectors/envoy/ext_proc/go.sum")),
 }
 MAX_BYTES = 16 * 1024 * 1024
 
@@ -81,7 +78,7 @@ def trusted_blob(root: Path, revision: str, relative: str) -> bytes:
     return _git(root, "show", "--no-textconv", "--format=", "--end-of-options", revision + ":" + relative)
 
 def index_blob(root: Path, relative: str) -> bytes:
-    if relative not in LANGUAGE_PATHS["python"] | LANGUAGE_PATHS["go"]:
+    if relative not in LANGUAGE_PATHS["python"]:
         raise MaintenanceChangeError("index path escapes fixed maintenance policy")
     rows = _git(root, "ls-files", "--stage", "-z", "--", relative).split(b"\0")
     if len(rows) != 2 or not rows[0].startswith(b"100644 ") or b" 0\t" not in rows[0]:
@@ -96,15 +93,10 @@ def _language_policy(kind: str, before: dict[str, bytes], after: dict[str, bytes
     for values, bodies in ((old, before), (new, after)):
         if bodies["." + kind + "-version"] != (str(values[field]) + "\n").encode():
             raise MaintenanceChangeError("maintenance version view differs from its central lock")
-    if kind == "python":
-        pattern = r"3\.15\.(0|[1-9]\d*)"
-        first, second = re.fullmatch(pattern, str(old[field]), re.ASCII), re.fullmatch(pattern, str(new[field]), re.ASCII)
-        if not first or not second or int(second[1]) < int(first[1]):
-            raise MaintenanceChangeError("maintenance Python version is noncanonical or nonmonotonic")
-    elif _go_triplet(new[field]) < _go_triplet(old[field]):
-        raise MaintenanceChangeError("maintenance Go version is nonmonotonic")
-    if kind == "go":
-        _go_component_policy(before, after)
+    pattern = r"3\.15\.(0|[1-9]\d*)"
+    first, second = re.fullmatch(pattern, str(old[field]), re.ASCII), re.fullmatch(pattern, str(new[field]), re.ASCII)
+    if not first or not second or int(second[1]) < int(first[1]):
+        raise MaintenanceChangeError("maintenance Python version is noncanonical or nonmonotonic")
 
 def _cli_root(value: str | Path) -> Path:
     """Confine CLI operations to this source tree; library roots stay explicit."""
@@ -112,39 +104,6 @@ def _cli_root(value: str | Path) -> Path:
     if text != str(ROOT) or Path(text).resolve(strict=True) != ROOT:
         raise MaintenanceChangeError("maintenance CLI root must be exactly its canonical source repository")
     return ROOT
-
-def _go_triplet(value: object) -> tuple[int, int, int]:
-    # Same exact stable numeric grammar as the product Go release resolver.
-    if type(value) is not str or re.fullmatch(r"[1-9]\d*\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)", value, re.ASCII) is None:
-        raise MaintenanceChangeError("maintenance Go version is not canonical stable numeric semver")
-    return tuple(int(part) for part in value.split("."))
-
-
-def _go_component_policy(before: dict[str, bytes], after: dict[str, bytes]) -> None:
-    mod, sums = "connectors/envoy/ext_proc/go.mod", "connectors/envoy/ext_proc/go.sum"
-    if before[mod] == after[mod] and before[sums] == after[sums]:
-        return
-    temporary_parent = os.environ.get("RUNNER_TEMP") or os.environ.get("TMP_ROOT")
-    if not temporary_parent or not Path(temporary_parent).is_absolute() or not Path(temporary_parent).is_dir():
-        raise MaintenanceChangeError("Go component verification requires an existing external RUNNER_TEMP or TMP_ROOT")
-    parent = Path(temporary_parent).resolve(strict=True)
-    if parent == ROOT or ROOT in parent.parents:
-        raise MaintenanceChangeError("Go component verification output must stay outside the product source")
-    with tempfile.TemporaryDirectory(prefix="maintenance-components-", dir=parent) as temporary:
-        candidate = Path(temporary)
-        for name in (mod, sums):
-            path = candidate / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(after[name])
-        baseline = before[mod] + b"\0" + before[sums]
-        completed = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/update-go-components.py"),
-             "--validate-candidate", "--repository-root", str(candidate), "--json"],
-            input=baseline, capture_output=True, check=False, timeout=30,
-        )
-        if completed.returncode:
-            raise MaintenanceChangeError("Go component bytes violate the existing candidate policy")
-
 
 def verify_language_changes(root: Path, base: str, kind: str, head: str | None = None,
                             *, staged: bool = False) -> dict[str, bytes]:

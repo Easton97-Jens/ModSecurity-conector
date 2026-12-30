@@ -84,9 +84,9 @@ Für jede nicht triviale Änderung:
 
 ## Change Records
 
-Archiviere einen Change Record, sobald seine letzte Änderung auf `master` mehr als sieben Tage zurückliegt. Halte die Git-Revision im Archivindex fest. Dateien, die aktive Checks lesen, behalten ihren Pfad. Siehe die [Archivierungsregeln für Berichte](../reports/README.de.md#archivierung-nach-sieben-tagen).
+Archiviere einen Change Record, sobald seine letzte Änderung auf `master` mehr als sieben Tage zurückliegt. Halte die Git-Revision im Archivindex fest. Dateien, die aktive Checks lesen, behalten ihren Pfad.
 
-Der [Change-Record-Index](../reports/audits/change-records/README.de.md#archivzugriff) nennt die veröffentlichte Archiv-Revision für historische Paare.
+Archivierte Paare bleiben in der Git-Historie von [`reports/audits/change-records/`](../reports/audits/change-records/) verfügbar.
 
 Change-Record-Paare unter <code>reports/audits/change-records/</code> ablegen.
 Jedes Paar heißt <code>&lt;change-id&gt;-&lt;name&gt;.md</code> und

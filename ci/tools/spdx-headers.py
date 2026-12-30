@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Check or apply SPDX license headers on Parent-owned source files.
 
-Every tracked C, C++, Go, Python and shell source outside .codex/, modules/, reports/,
+Every tracked Rust, C, C++, Go, Python and shell source outside .codex/, modules/, reports/,
 examples/, docs/ and licenses/ starts with an Apache-2.0 SPDX line (after a
 shebang, if any). Files that the Apache and NGINX source maps record as derived
 from an upstream connector also carry a modification notice that points to the
@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SPDX = "SPDX-License-Identifier: Apache-2.0"
 EXTENSIONS = {".c": "c", ".h": "c", ".cc": "c", ".cpp": "c", ".hpp": "c",
-              ".go": "go", ".py": "hash", ".sh": "hash"}
+              ".go": "go", ".rs": "rust", ".py": "hash", ".sh": "hash"}
 EXCLUDED_PREFIXES = (".codex/", "modules/", "reports/", "examples/", "docs/", "licenses/")
 UPSTREAMS = {
     "apache": ("ModSecurity-apache", "https://github.com/owasp-modsecurity/ModSecurity-apache"),
@@ -72,6 +72,8 @@ def expected_header(style: str, connector: str | None) -> str:
             return f"/* {SPDX} */\n"
         if style == "go":
             return f"// {SPDX}\n\n"
+        if style == "rust":
+            return f"// {SPDX}\n"
         return f"# {SPDX}\n"
     lines = [SPDX, ""] + notice_lines(connector)
     if style == "c":

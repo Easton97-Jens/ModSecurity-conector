@@ -6,6 +6,10 @@ Status: current Common contract; source-backed adapter boundary
 
 Architecture rationale: [ADR-003](../../docs/decisions/ADR-003-shared-p1-p4-lifecycle-semantics.md)
 
+The active registry contains nine profiles. HAProxy uses `haproxy-htx` /
+`htx-filter` with stable profile ID `3`. Numeric ID `4` remains reserved after
+the SPOP retirement; all other profile IDs keep their existing values.
+
 ## Authority and derived P1–P4 meaning
 
 This contract consolidates the existing neutral phases in
@@ -113,7 +117,6 @@ together. The Common Runtime keys <code>response_companion_pending_limit</code>
 and <code>response_companion_total_limit</code> select other limits with
 1 &lt;= pending &lt;= total &lt;= 1024; <code>response_companion_ttl</code>
 selects the capability lifetime between 1000 and 600000 ms (default 30000).
-See [Common connector configuration](../../examples/common/common-connector-configuration.md).
 A successful
 <code>CLAIM</code> atomically transfers ownership to the active session and
 immediately releases its pending reservation. The live transaction keeps a
@@ -232,8 +235,7 @@ the moment ownership moves. <code>msconnector_response_companion_transport_ensur
 is the shared precondition: after a terminal <code>poll</code> or
 <code>accept4</code> exit it joins and cleans the prior listener before it
 starts a fresh private socket. Envoy ext_authz and Traefik forwardAuth cannot
-treat a cached ready flag as proof, and the direct HAProxy SPOE/SPOP handoff
-uses the same precondition before backend admission. An incomplete cleanup or
+treat a cached ready flag as proof. An incomplete cleanup or
 failed restart is a fail-closed connector error: no opaque handle is issued,
 no transaction is handed off, and no transport, version, or capability
 fallback is allowed.
@@ -248,8 +250,9 @@ handoff. It does not synthesize P3/P4. Cancelled, denied, and failed terminal
 transactions retain their terminal cause and use the same cleanup ownership.
 Generic `finish` still requires all four phases (mask `15`). This finite
 authorization contract does not qualify a response companion or an unlimited
-request stream. Consumers must rebuild against the matching
-[Common/Runtime headers](../README.md#response-observations-and-rule-metadata).
+request stream. The Rust port of this operation is
+`transaction_contract::Contract::finish_request_authorization` in
+[`modsecurity-core`](../../modsecurity-core).
 
 ## Uniform decisions
 
@@ -303,14 +306,13 @@ native cleanup. They must not expose an empty URL as a redirect, return a
 successful or arbitrary 3xx status for a status-only intervention, or bypass
 the normal Safe/Strict and response-commit policy after this canonicalization.
 
-## Ten logical connector solutions
+## Nine logical connector solutions
 
 | Solution | P1/P2 route | P3/P4 route | Current boundary |
 | --- | --- | --- | --- |
 | Apache | native module | native filters | Direct contract; each bounded pre-EOS response-data bucket is appended once and immediately passed to the next filter. The terminal EOS fragment finishes P4 exactly once; a later result follows the common post-commit policy. |
 | NGINX | native access/body callbacks | native header/body filters | Direct contract; file-backed request bodies contribute their actual file offset to P2's bounded counter. File-only P4 buffers are read into one reusable 32 KiB scratch range and appended exactly once; malformed or short file reads fail closed before forwarding. |
 | HAProxy HTX | HTX filter | HTX filter | Direct profile <code>haproxy-htx</code> / <code>htx-filter</code>. |
-| HAProxy SPOE/SPOP | SPOP notifications | mandatory native-HTX response companion | Common profile <code>haproxy-spoe-spop</code> / <code>spoe-spop-agent</code> routes P1/P2 directly and P3/P4 through the companion. Raw SPOP notifications, including optional response headers, are not a response DATA/EOS boundary; native-HTX is selected only through an explicit fail-closed private-UDS/peer-identity/body-limit gate and has current-source local harness evidence. |
 | Envoy ext_authz | authorization service | mandatory MRC1 response companion | Same live Common/native transaction is retained behind a single-claim opaque handle; the Envoy response observer supplies P3/P4. |
 | Envoy ext_proc | ext_proc CGo Common bridge | ext_proc CGo Common bridge | Direct streaming profile <code>envoy-ext-proc</code> / <code>ext_proc</code>. |
 | Traefik forwardAuth | authorization service | mandatory MRC1 response companion | Same live-transaction, bounded-capacity, TTL-bounded opaque-handle P3/P4 model as ext_authz; the response-observer middleware supplies P3/P4. |
@@ -368,7 +370,7 @@ never enter events.
 
 ## P4 implementation and evidence matrix
 
-This matrix records the ten logical solutions, not a replacement host profile.
+This matrix records the nine logical solutions, not a replacement host profile.
 <code>implemented</code> means that the shared contract is present in the
 selected source/adapter boundary; <code>verified</code> means that this task
 actually ran the stated bounded component check; <code>pending</code> means
@@ -380,7 +382,6 @@ evidence to a production claim.
 | Apache | implemented | Progressive pre-EOS filter forwarding and one EOS finish are source-wired and covered by the focused wiring test; no current native Apache host run is claimed. |
 | NGINX | implemented | Its native filter appends NGINX's memory-authoritative current range or bounded file-only scratch chunks, forwards the chain without a connector-owned full response, and finishes P4 at actual EOS. A malformed or short file read fails closed before forwarding; fresh native-host runtime evidence is pending. |
 | HAProxy HTX | implemented | The native HTX profile maps current body blocks and HTTP end-of-message to the shared contract; strict post-commit wire behavior remains separate host evidence. |
-| HAProxy SPOE/SPOP | implemented | The logical solution requires the mandatory private HTX P3/P4 companion. Bare SPOP is unsupported for response DATA/EOS and is never a P4 fallback. |
 | Envoy ext_authz | implemented | The logical solution requires its single-claim response observer. Bare ext_authz is unsupported for upstream response phases and is never marked not applicable. Its runtime rejects Strict admission until a post-commit host action is proven. |
 | Envoy ext_proc | implemented | The streamed ext_proc profile maps response headers, bounded body chunks, and EOS to the shared contract. Its runtime rejects Strict admission until a post-commit host action is proven. |
 | Traefik forwardAuth | implemented | The logical solution requires its response-observer middleware. Bare forwardAuth is unsupported for upstream response phases and is never marked not applicable. Its runtime rejects Strict admission until a post-commit host action is proven. |
@@ -388,7 +389,7 @@ evidence to a production claim.
 | lighttpd Stock | verified | The traffic-owning private-loopback sidecar's actual 11-test component run covers multi-chunk P2/P4, EOS, Safe/Strict late behavior, limits, cancel, cleanup, and reuse; it is not an unmodified native Stock-host run. |
 | lighttpd Patched | pending | The patched identity-entity source/build path has the shared hook contract, but no current selected host P4 runtime evidence is attached. Its runtime rejects Strict admission until a post-commit host action is proven. |
 
-The raw response-blind protocol boundaries (SPOP, bare ext_authz, and bare
+The raw response-blind protocol boundaries (bare ext_authz and bare
 forwardAuth) are <code>unsupported</code> for P4 rather than
 <code>not_applicable</code>. Their mandatory companions make the listed
 logical connector solution P1--P4 complete without reconstructing a
@@ -406,7 +407,7 @@ transaction or silently falling back.
 - Named integration modes resolve to an exact profile; unknown modes do not fall back.
 - All error, cancel, timeout, expiry, and normal paths use canonical cleanup.
 
-The focused contract test exercises the ten profiles, valid and invalid
+The focused contract test exercises the nine profiles, valid and invalid
 sequences, duplicate and missing phases, body/header/event-limit policy,
 invalid decisions, cancel, timeout, cleanup, parallel registration, and reuse.
 The live companion component test additionally exercises ownership handoff and
@@ -418,6 +419,6 @@ separate from these unit/component checks.
 
 - [Common design](design.md)
 - [Architecture](../../docs/architecture.md)
-- [Envoy connector guide](../../docs/connectors/envoy.md)
-- [Traefik connector guide](../../docs/connectors/traefik.md)
-- [lighttpd connector guide](../../docs/connectors/lighttpd.md)
+- Envoy connector template: [`connectors/envoy`](../../connectors/envoy/README.md)
+- Traefik connector template: [`connectors/traefik`](../../connectors/traefik/README.md)
+- lighttpd connector template: [`connectors/lighttpd`](../../connectors/lighttpd/README.md)

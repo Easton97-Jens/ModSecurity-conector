@@ -300,7 +300,7 @@ Unabhängige Chunk-/Message-/Frame-, Timeout-, Überlauf- und Transportlimits
 bleiben in jedem Modus aktiv. Der Stock-Sidecar verwendet begrenzte
 Response-Blöcke und hält keinen vollständigen Response-Body im Speicher.
 
-Der [connectorübergreifende Vertrag zur Eigentümerschaft von Response-Limits](../../docs/phase4-mode-budget.de.md)
+Der connectorübergreifende Vertrag zur Eigentümerschaft von Response-Limits
 beschreibt den genauen Geltungsbereich, die Kompatibilitätsgrenze und die
 Grenzen der Validierung.
 
