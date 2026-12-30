@@ -23,6 +23,7 @@ import re
 import stat
 import subprocess
 import sys
+import tomllib
 import runpy
 from types import ModuleType
 
@@ -787,10 +788,9 @@ def _quoted_rhs(rhs: str, label: str) -> str:
     return content
 
 
-def parse_candidate_nginx_handoff(common_path: Path) -> dict[str, str]:
-    """Read the candidate NGINX tuple without sourcing its shell file."""
-
-    text = _read_framework_common(common_path)
+def _parse_nginx_handoff_text(text: str) -> dict[str, str]:
+    """Parse bounded, passive common.sh data from a candidate or committed blob."""
+    _normalized_framework_common_structure(text)
     _reject_dynamic_candidate_evaluation(text)
     _reject_parent_owned_candidate_assignments(text)
     raw = {name: _quoted_rhs(_candidate_rhs(text, name), name) for name in NGINX_FIELDS}
@@ -828,6 +828,11 @@ def parse_candidate_nginx_handoff(common_path: Path) -> dict[str, str]:
         raise ContractError("candidate NGINX handoff is not one canonical release tuple")
     return actual
 
+
+
+def parse_candidate_nginx_handoff(common_path: Path) -> dict[str, str]:
+    """Read the candidate NGINX tuple without sourcing its shell file."""
+    return _parse_nginx_handoff_text(_read_framework_common(common_path))
 
 def _verify_candidate_mrts_selection(framework: Path, pins: dict, candidate_sha: str,
                                     approved_mrts_sha: str | None) -> None:
@@ -904,6 +909,102 @@ def _verify_parent_nginx_policy(root: Path, *, projection_revision: str | None =
             )
 
 
+def _rust_toml(root: Path, relative: str) -> dict:
+    text = _read_text(_root_relative_path(root, relative), f"Rust product contract {relative}")
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise ContractError(f"invalid Rust product contract TOML: {relative}") from error
+
+
+def _locked_rust_package(packages: list[dict], name: str) -> dict:
+    matches = [package for package in packages if package.get("name") == name]
+    if len(matches) != 1:
+        raise ContractError(f"Rust product contract requires exactly one locked {name} package")
+    return matches[0]
+
+
+def _verify_rust_nginx_source_contract(root: Path) -> None:
+    cargo = _rust_toml(root, "Cargo.toml")
+    manifest = _rust_toml(root, "modsecurity-connectors/nginx/Cargo.toml")
+    lock = _rust_toml(root, "Cargo.lock")
+    workspace = cargo.get("workspace")
+    members = workspace.get("members") if isinstance(workspace, dict) else None
+    member = "modsecurity-connectors/nginx"
+    if (not isinstance(members, list) or not all(isinstance(value, str) for value in members)
+            or members.count(member) != 1):
+        raise ContractError("Rust product contract requires the NGINX workspace member")
+    package, library = manifest.get("package"), manifest.get("lib")
+    crate_types = library.get("crate-type") if isinstance(library, dict) else None
+    if (not isinstance(package, dict) or package.get("name") != "modsecurity-connector-nginx"
+            or not isinstance(crate_types, list)
+            or not all(isinstance(value, str) for value in crate_types)
+            or crate_types.count("cdylib") != 1):
+        raise ContractError("Rust product contract requires the NGINX cdylib package")
+    dependencies = manifest.get("dependencies")
+    ngx = dependencies.get("ngx") if isinstance(dependencies, dict) else None
+    features = ngx.get("features") if isinstance(ngx, dict) else None
+    if (not isinstance(ngx, dict) or not isinstance(ngx.get("version"), str)
+            or not ngx["version"] or not isinstance(features, list)
+            or not all(isinstance(value, str) for value in features)
+            or features.count("vendored") != 1 or ngx.get("optional", False) is not False):
+        raise ContractError("Rust product contract requires the direct ngx vendored dependency")
+    patches = cargo.get("patch")
+    crates_io = patches.get("crates-io") if isinstance(patches, dict) else None
+    patch = crates_io.get("nginx-sys") if isinstance(crates_io, dict) else None
+    if (not isinstance(patch, dict) or set(patch) != {"git", "rev"}
+            or patch["git"] != "https://github.com/nginx/ngx-rust"
+            or not isinstance(patch["rev"], str) or not HEX40.fullmatch(patch["rev"])):
+        raise ContractError("Rust product contract requires the official full-revision nginx-sys patch")
+    packages = lock.get("package")
+    if not isinstance(packages, list) or not all(isinstance(value, dict) for value in packages):
+        raise ContractError("Rust product contract has malformed locked packages")
+    locked_ngx = _locked_rust_package(packages, "ngx")
+    locked_sys = _locked_rust_package(packages, "nginx-sys")
+    locked_source = _locked_rust_package(packages, "nginx-src")
+    for package in (locked_ngx, locked_sys, locked_source):
+        version = package.get("version")
+        if (not isinstance(version, str)
+                or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)*", version)):
+            raise ContractError("Rust product contract has a malformed locked NGINX package version")
+    if (locked_ngx.get("version") != ngx["version"]
+            or locked_ngx.get("source") != "registry+https://github.com/rust-lang/crates.io-index"
+            or not isinstance(locked_ngx.get("checksum"), str)
+            or not HEX64.fullmatch(locked_ngx["checksum"])
+            or not isinstance(locked_ngx.get("dependencies"), list)
+            or not all(isinstance(value, str) for value in locked_ngx["dependencies"])
+            or locked_ngx["dependencies"].count("nginx-sys") != 1
+            or not isinstance(locked_sys.get("dependencies"), list)
+            or not all(isinstance(value, str) for value in locked_sys["dependencies"])
+            or locked_sys["dependencies"].count("nginx-src") != 1):
+        raise ContractError("Rust product contract has inconsistent ngx dependency bindings")
+    revision = patch["rev"]
+    source = f"git+https://github.com/nginx/ngx-rust?rev={revision}#{revision}"
+    if locked_sys.get("source") != source or locked_source.get("source") != source:
+        raise ContractError("Rust product contract lock differs from the official nginx-sys revision")
+
+
+def _verify_rust_nginx_handoff(root: Path, values: dict[str, str],
+                               framework_root: Path | None) -> None:
+    _verify_rust_nginx_source_contract(root)
+    entry = _git_output(root, "ls-tree", "HEAD", "--", FRAMEWORK_PATH)
+    match = re.fullmatch(
+        rb"160000 commit ([a-f0-9]{40})\t" + re.escape(FRAMEWORK_PATH.encode("utf-8")) + rb"\n",
+        entry,
+    )
+    if match is None:
+        raise ContractError("Rust product contract requires the committed Parent Framework gitlink")
+    framework = _require_directory(
+        root / FRAMEWORK_PATH if framework_root is None else framework_root,
+        "Framework object repository",
+    )
+    baseline = _parse_nginx_handoff_text(
+        _framework_blob(framework, match[1].decode("ascii"), "ci/lib/common.sh")
+    )
+    if values != baseline:
+        raise ContractError("candidate NGINX tuple differs from the committed Parent Framework baseline")
+
+
 def verify_contract(
     root: Path,
     candidate_sha: str,
@@ -911,6 +1012,7 @@ def verify_contract(
     expected_parent_framework_sha: str | None = None,
     candidate_framework_root: Path | None = None,
     *, expected_candidate_mrts_sha: str | None = None,
+    product_contract: str = "legacy-c",
 ) -> dict[str, str]:
     repository_root = _require_directory(root, "repository root")
     if not HEX40.fullmatch(candidate_sha):
@@ -931,7 +1033,12 @@ def verify_contract(
             raise ContractError("explicit candidate MRTS handoff requires --candidate-framework-root")
     _verify_framework_sha_contract(repository_root, expected_parent_sha, candidate_sha, candidate_framework_root,
                                    expected_candidate_mrts_sha)
+    if product_contract not in ("legacy-c", "rust-product-v1"):
+        raise ContractError("unsupported product contract")
     nginx = parse_candidate_nginx_handoff(framework_common)
+    if product_contract == "rust-product-v1":
+        _verify_rust_nginx_handoff(repository_root, nginx, candidate_framework_root)
+        return nginx
     _verify_parent_nginx_policy(repository_root)
     if is_reviewed_transition(expected_parent_sha, candidate_sha):
         if candidate_framework_root is None or expected_candidate_mrts_sha is None:
@@ -955,6 +1062,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--candidate-sha", required=True)
     parser.add_argument("--framework-common", type=Path, required=True)
     parser.add_argument("--expected-parent-framework-sha")
+    parser.add_argument("--product-contract", choices=("legacy-c", "rust-product-v1"), default="legacy-c")
     parser.add_argument("--candidate-framework-root", type=Path)
     parser.add_argument("--expected-candidate-mrts-sha", help="explicit reviewed candidate MRTS selection; default retains the locked MRTS SHA")
     args = parser.parse_args(argv)
@@ -966,6 +1074,7 @@ def main(argv: list[str] | None = None) -> int:
             args.expected_parent_framework_sha,
             args.candidate_framework_root,
             expected_candidate_mrts_sha=args.expected_candidate_mrts_sha,
+            product_contract=args.product_contract,
         )
     except (ContractError, OSError) as error:
         print(f"verify-framework-candidate-contract: error: {error}")
