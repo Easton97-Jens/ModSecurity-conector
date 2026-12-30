@@ -134,7 +134,11 @@ pub fn hash(event: Option<&Event<'_>>, previous_hash: u64) -> u64 {
         h.transport_result,
         h.http_reason_phrase,
         h.http_default_message,
-        p.requested_protocol,
+    ] {
+        hash = hash_string_continue(hash, value);
+    }
+    hash = hash_c_string_continue(hash, p.requested_protocol.unwrap_or_default());
+    for value in [
         p.downstream_protocol,
         p.upstream_protocol,
         p.negotiated_protocol,

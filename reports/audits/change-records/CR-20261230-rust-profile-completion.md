@@ -503,3 +503,26 @@ authors keep316 Parent paths plus124 Framework bindings; the archive contains
 documentation checks pass. These are test/source facts; the entire legacy
 Common lane, new real dispatch and full profile acceptance remain open. The
 Parent recorded Framework gitlink and production revision pins stay unchanged.
+
+### Preserve original event/JSON byte vectors
+
+The original Framework `event_json_utf8_smoke.c` has 36 individual conditions.
+Four new Rust methods preserve its exact escape inputs, provenance projection
+and hash equality, JSONL state sequence, return/truncation flags and URI bound.
+The tests were frozen before the production change; old methods retain their
+bytes apart from one required `as_bytes()` fixture assignment.
+
+`event::Protocol::requested_protocol` now borrows `Option<&[u8]>`, allowing the
+original non-UTF-8 input to reach existing bytewise escaping. The writer checks
+NUL bytes explicitly and retains every destination bound and validation step.
+Hashing keeps the same field position and existing first-NUL-plus-terminator
+helper. Core EN/DE documentation explains the caller's `as_bytes()` conversion.
+No alternate event type, C shim, lossy conversion or unchecked conversion is added.
+
+Source receipt `d0325eaa0f30b3801c2e6d043fb7333eda8b54c7fa848f94464402b3b1fd1546`
+and Rust 1.90 formatting/parse checks cover this source increment. Actual
+bounded static review `5e522ab5c220bf41943cd04364ce8b1d7f9201ee26b8cac9fcba5e31b2dc9872`
+finds no concrete functional blocker. The actual
+compiler, type, new-test, full-Core and host qualification are still NOT_RUN
+at this checkpoint; an expected old-API type conflict is not a recorded RED.
+The C fixture and its callers remain until matching qualification and migration.

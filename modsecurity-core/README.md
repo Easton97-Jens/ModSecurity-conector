@@ -38,6 +38,14 @@ Safe references and private state replace nullable raw gate pointers. Construct
 a fresh gate for another transaction. The matching C reference header/test
 are retired after qualification of this Rust contract.
 
+## Event protocol bytes
+
+`event::Protocol::requested_protocol` borrows `Option<&[u8]>`, preserving the
+original protocol bytes through event validation and JSON escaping. Text callers
+can pass `Some(protocol.as_bytes())`. Invalid UTF-8 bytes use the existing
+bytewise JSON escapes. The original NUL rejection and 32-byte destination bound
+still apply; event hashing retains the field's position and C-string terminator.
+
 ## Controller failures at companion handoff
 
 `CompanionRegistry::handoff` records an actual refusal cause before consuming

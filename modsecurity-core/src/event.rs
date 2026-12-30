@@ -170,8 +170,8 @@ pub struct Http<'a> {
 /// id must never be stored here.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Protocol<'a> {
-    /// `requested_protocol`.
-    pub requested_protocol: Option<&'a str>,
+    /// `requested_protocol` as the exact observed bytes, without a C terminator.
+    pub requested_protocol: Option<&'a [u8]>,
     /// `downstream_protocol`.
     pub downstream_protocol: Option<&'a str>,
     /// `upstream_protocol`.
@@ -366,8 +366,8 @@ impl<'a> Event<'a> {
         event
     }
 
-    /// String fields for the crate NUL check; raw URI bytes are checked separately.
-    fn strings(&self) -> [Option<&'a str>; 38] {
+    /// Text fields for the crate NUL check; raw URI and requested protocol are checked separately.
+    fn strings(&self) -> [Option<&'a str>; 37] {
         let (m, d, h, p, r, f, b) = (
             &self.meta,
             &self.decision,
@@ -396,7 +396,6 @@ impl<'a> Event<'a> {
             h.transport_result,
             h.http_reason_phrase,
             h.http_default_message,
-            p.requested_protocol,
             p.downstream_protocol,
             p.upstream_protocol,
             p.negotiated_protocol,
@@ -643,8 +642,8 @@ pub fn uri_redact_query(uri: Option<&str>, dst: &mut [u8]) -> bool {
 
 /// `event_field_is_lossless`: the bounded source is below the input bound
 /// and its escaped form fits `destination_size` with its NUL.
-fn field_is_lossless(value: Option<&str>, destination_size: usize) -> bool {
-    let source = value.map_or(&b""[..], str::as_bytes);
+fn field_is_lossless(value: Option<&[u8]>, destination_size: usize) -> bool {
+    let source = value.unwrap_or_default();
     let size = source.len().min(TEXT_INPUT_SIZE);
     size < TEXT_INPUT_SIZE
         && destination_size > 0
@@ -665,44 +664,44 @@ fn fields_are_lossless(event: &Event<'_>) -> bool {
     );
     let pf = TRANSPORT_PROVENANCE_FIELD_SIZE;
     [
-        (m.timestamp, TEXT_SIZE),
-        (m.level, 32),
-        (m.message_id, TEXT_SIZE),
-        (m.message, TEXT_SIZE),
-        (m.event, TEXT_SIZE),
-        (m.connector, TEXT_SIZE),
-        (m.integration_mode, TEXT_SIZE),
-        (m.run_id, TEXT_SIZE),
-        (m.transport_case_id, TEXT_SIZE),
-        (m.transaction_id, TEXT_SIZE),
-        (d.action, 64),
-        (d.requested_action, 64),
-        (d.actual_action, 64),
-        (h.transport_result, 64),
+        (m.timestamp.map(str::as_bytes), TEXT_SIZE),
+        (m.level.map(str::as_bytes), 32),
+        (m.message_id.map(str::as_bytes), TEXT_SIZE),
+        (m.message.map(str::as_bytes), TEXT_SIZE),
+        (m.event.map(str::as_bytes), TEXT_SIZE),
+        (m.connector.map(str::as_bytes), TEXT_SIZE),
+        (m.integration_mode.map(str::as_bytes), TEXT_SIZE),
+        (m.run_id.map(str::as_bytes), TEXT_SIZE),
+        (m.transport_case_id.map(str::as_bytes), TEXT_SIZE),
+        (m.transaction_id.map(str::as_bytes), TEXT_SIZE),
+        (d.action.map(str::as_bytes), 64),
+        (d.requested_action.map(str::as_bytes), 64),
+        (d.actual_action.map(str::as_bytes), 64),
+        (h.transport_result.map(str::as_bytes), 64),
         (p.requested_protocol, 32),
-        (p.downstream_protocol, 32),
-        (p.upstream_protocol, 32),
-        (p.negotiated_protocol, 32),
-        (p.transport, 32),
-        (p.alpn, 32),
-        (p.stream_id, TEXT_SIZE),
-        (p.connection_id, TEXT_SIZE),
-        (p.quic_version, 64),
-        (p.stream_reset_code, pf),
-        (p.reset_by, pf),
-        (p.reset_code, pf),
-        (h.http_reason_phrase, TEXT_SIZE),
-        (h.http_default_message, TEXT_SIZE),
-        (d.rule_id, TEXT_SIZE),
-        (d.reason, TEXT_SIZE),
-        (r.method, 64),
-        (r.client_ip, 64),
-        (b.content_type, TEXT_SIZE),
-        (b.limit_outcome, TEXT_SIZE),
-        (f.late_intervention_mode, 32),
-        (f.timeout_stage, pf),
-        (f.write_result, pf),
-        (f.cleanup_reason, pf),
+        (p.downstream_protocol.map(str::as_bytes), 32),
+        (p.upstream_protocol.map(str::as_bytes), 32),
+        (p.negotiated_protocol.map(str::as_bytes), 32),
+        (p.transport.map(str::as_bytes), 32),
+        (p.alpn.map(str::as_bytes), 32),
+        (p.stream_id.map(str::as_bytes), TEXT_SIZE),
+        (p.connection_id.map(str::as_bytes), TEXT_SIZE),
+        (p.quic_version.map(str::as_bytes), 64),
+        (p.stream_reset_code.map(str::as_bytes), pf),
+        (p.reset_by.map(str::as_bytes), pf),
+        (p.reset_code.map(str::as_bytes), pf),
+        (h.http_reason_phrase.map(str::as_bytes), TEXT_SIZE),
+        (h.http_default_message.map(str::as_bytes), TEXT_SIZE),
+        (d.rule_id.map(str::as_bytes), TEXT_SIZE),
+        (d.reason.map(str::as_bytes), TEXT_SIZE),
+        (r.method.map(str::as_bytes), 64),
+        (r.client_ip.map(str::as_bytes), 64),
+        (b.content_type.map(str::as_bytes), TEXT_SIZE),
+        (b.limit_outcome.map(str::as_bytes), TEXT_SIZE),
+        (f.late_intervention_mode.map(str::as_bytes), 32),
+        (f.timeout_stage.map(str::as_bytes), pf),
+        (f.write_result.map(str::as_bytes), pf),
+        (f.cleanup_reason.map(str::as_bytes), pf),
     ]
     .into_iter()
     .all(|(value, size)| field_is_lossless(value, size))
@@ -715,6 +714,10 @@ fn serialization_is_valid(event: &Event<'_>) -> bool {
         .into_iter()
         .flatten()
         .all(|s| !s.as_bytes().contains(&0))
+        && event
+            .protocol
+            .requested_protocol
+            .is_none_or(|value| !value.contains(&0))
         && event.request.uri.is_none_or(|uri| !uri.contains(&0))
         && fields_are_lossless(event)
         && transport_provenance_is_valid(Some(event))
@@ -738,6 +741,16 @@ pub struct WriteOutcome {
 /// The escaped form of a validated field (it always fits its C buffer).
 fn escaped(value: Option<&str>) -> Vec<u8> {
     json_escape::escape_to_string(value.map_or(&b""[..], str::as_bytes)).into_bytes()
+}
+
+/// The byte-preserving escaped form of a validated protocol field.
+fn escaped_bytes(value: Option<&[u8]>) -> Vec<u8> {
+    let source = value.unwrap_or_default();
+    let size = json_escape::escape_n(Some(source), &mut []);
+    let mut buffer = vec![0u8; size.saturating_add(1)];
+    let written = json_escape::escape_n(Some(source), &mut buffer);
+    buffer.truncate(written);
+    buffer
 }
 
 /// JSON object builder for the fixed C member order.
@@ -878,7 +891,7 @@ pub fn write_json_ex(event: Option<&Event<'_>>, dst: &mut [u8]) -> WriteOutcome 
         connection_id.clear();
     }
     let texts = [
-        ("requested_protocol", escaped(p.requested_protocol)),
+        ("requested_protocol", escaped_bytes(p.requested_protocol)),
         ("downstream_protocol", downstream_protocol),
         ("upstream_protocol", escaped(p.upstream_protocol)),
         ("negotiated_protocol", negotiated_protocol),
@@ -1215,7 +1228,7 @@ mod tests {
             p.requested_protocol,
             p.downstream_protocol,
             p.upstream_protocol,
-        ) = (Some(small), Some(small), Some(small));
+        ) = (Some(small.as_bytes()), Some(small), Some(small));
         (p.negotiated_protocol, p.transport, p.alpn) = (Some(small), Some(small), Some(small));
         (p.stream_id, p.connection_id, p.quic_version) = (Some(text), Some(text), Some(token));
         (p.stream_reset_code, p.reset_by, p.reset_code) = (Some(token), Some(token), Some(token));
@@ -1243,5 +1256,31 @@ mod tests {
         assert_eq!(status_name(Some(&event)), "blocked");
         assert_eq!(event.meta.level, Some("error"));
         assert!(json(&event).1.complete);
+    }
+
+    #[test]
+    fn framework_original_utf8_smoke_metadata_bound() {
+        let unterminated = [b'x'; 1024];
+        let mut bounded_json = [0xAA; 16384];
+        let mut event = Event::new();
+        event.meta.timestamp = Some("2026-08-24T00:00:00Z");
+        event.meta.level = Some("error");
+        event.meta.message_id = Some("MSCONN_EVENT_INTERNAL_ERROR");
+        event.meta.event = event.meta.message_id;
+        event.meta.connector = Some("event-json-smoke");
+        event.meta.run_id = Some("run\"id");
+        event.request.uri = Some(&unterminated);
+        event.protocol.requested_protocol = Some(b"h2\"\\test");
+
+        let outcome = write_json_ex(Some(&event), &mut bounded_json);
+        // B0.1
+        assert!(!outcome.complete);
+        // B0.2
+        assert!(outcome.truncated);
+        assert_eq!(
+            bounded_json[cbuf::c_str(&bounded_json).len()],
+            0,
+            "JSON terminator"
+        );
     }
 }

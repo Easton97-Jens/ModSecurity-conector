@@ -39,6 +39,15 @@ ersetzen nullable rohe Gatezeiger. Für eine andere Transaktion einen frischen
 Wert erzeugen. Der passende C-Referenzheader/-test ist nach Qualifikation dieses
 Rust-Vertrags stillgelegt.
 
+## Protokollbytes in Events
+
+`event::Protocol::requested_protocol` borgt `Option<&[u8]>` und erhält damit die
+ursprünglichen Protokollbytes bei Eventvalidierung und JSON-Escaping. Textaufrufer
+können `Some(protocol.as_bytes())` übergeben. Ungültige UTF-8-Bytes verwenden
+das bestehende byteweise JSON-Escaping. Bisherige NUL-Ablehnung und 32-Byte-
+Zielpuffergrenze gelten weiter; der Eventhash behält Feldposition und
+C-Zeichenketten-Terminator bei.
+
 ## Controller-Fehler bei der Companion-Übergabe
 
 `CompanionRegistry::handoff` erfasst den tatsächlichen Ablehnungsgrund vor

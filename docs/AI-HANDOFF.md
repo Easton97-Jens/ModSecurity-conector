@@ -97,6 +97,12 @@ archive9895/744/86native and all five docs checks pass. The full legacy Common
 lane and new real dispatch/host runs remain NOT_RUN. Further Framework PR
 consolidation and exact published-pair admission are pending; gitlink42 is unchanged.
 
+The next event/JSON source increment preserves36 original C assertions in four
+frozen Rust methods. Requested protocol is now borrowed raw bytes; validation,
+NUL/escape bounds and hash position remain. Source d0325eaa and1.90 formatting
+checks pass; actual compilation/tests remain NOT_RUN at this checkpoint. The
+C fixture/callers remain. Do not equate this preparation with its qualification.
+
 ## Historical SPOP retirement scope, 2026-12-29
 
 The user explicitly removed HAProxy SPOP/SPOA. The current migration covers nine

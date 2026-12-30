@@ -542,3 +542,27 @@ Assertion bleibt erhalten. Offizielle Autoren behalten316Parent-Pfade und
 Das sind Test-/Quellnachweise; ganzer alter Common-Pfad, neuer tatsächlicher
 Cargo-Aufruf und vollständige Profilabnahme bleiben offen. Aufgezeichneter
 Framework-Gitlink und produktive Revisionspins des Parent bleiben unverändert.
+
+### Originale Event-/JSON-Bytevektoren erhalten
+
+Das ursprüngliche Framework-`event_json_utf8_smoke.c` enthält 36 Einzelbedingungen.
+Vier neue Rust-Methoden erhalten genaue Escape-Eingaben, Provenienzprojektion
+und Hashgleichheit, JSONL-Zustandsfolge, Rückgabe-/Truncationflags und URI-Grenze.
+Die Tests wurden vor der Produktionsänderung eingefroren; alte Methoden bleiben
+bis auf eine nötige `as_bytes()`-Fixturezuweisung bytegleich.
+
+`event::Protocol::requested_protocol` borgt jetzt `Option<&[u8]>`, damit die
+ursprüngliche Nicht-UTF-8-Eingabe das vorhandene byteweise Escaping erreicht.
+Der Writer prüft NUL-Bytes ausdrücklich; sämtliche Zielpuffergrenzen und
+Validierungsschritte bleiben erhalten. Hashing behält Feldposition und den
+bestehenden Helfer für erstes NUL plus Terminator. Die Core-Dokumentation auf
+EN/DE erklärt die `as_bytes()`-Umstellung beim Aufrufer. Es entstehen weder
+alternativer Eventtyp noch C-Shim, verlustbehaftete oder ungeprüfte Konvertierung.
+
+Quellbeleg `d0325eaa0f30b3801c2e6d043fb7333eda8b54c7fa848f94464402b3b1fd1546`
+und Rust-1.90-Format-/Parsechecks decken diesen Quellschritt ab. Tatsächliche
+begrenzte statische Gegenprüfung `5e522ab5c220bf41943cd04364ce8b1d7f9201ee26b8cac9fcba5e31b2dc9872`
+findet keinen konkreten Funktionsblocker. Tatsächliche
+Compiler-, Typ-, neue Test-, ganze-Core- und Hostqualifikation sind an diesem
+Checkpoint noch NOT_RUN; ein erwarteter alter API-Typkonflikt ist kein erfasster
+RED. C-Fixture und ihre Aufrufer bleiben bis zur passenden Prüfung und Umstellung.

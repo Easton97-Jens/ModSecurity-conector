@@ -105,6 +105,12 @@ Der ganze alte Common-Pfad und neue echte Cargo-/Hostaufrufe bleiben NOT_RUN.
 Framework-PR-Konsolidierung und genaue veröffentlichte Paarzulassung folgen;
 Gitlink42 bleibt unverändert.
 
+Der nächste Event-/JSON-Quellschritt erhält36Original-C-Assertions in vier
+eingefrorenen Rust-Methoden. Angefordertes Protokoll wird als rohe Bytes geborgt;
+Validierung, NUL-/Escapegrenzen und Hashposition bleiben. Quelle d0325eaa und
+1.90-Formatchecks bestehen; tatsächliche Kompilierung/Tests bleiben an diesem
+Checkpoint NOT_RUN. C-Fixture/-Aufrufer bleiben. Vorbereitung ist keine Abnahme.
+
 ## Historischer SPOP-Entfernungsumfang, 2026-12-29
 
 Der Nutzer hat HAProxy SPOP/SPOA ausdrücklich entfernt. Die aktuelle Migration
