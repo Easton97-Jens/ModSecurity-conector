@@ -3,6 +3,16 @@
 **Language:** English | [Deutsch](AI-HANDOFF.de.md)
 
 
+## Latest verified checkpoint, 2026-12-30
+
+Five unchanged Apache Framework originals now pass through three normal CLI lanes on Parent `9ef44f6b` / Framework `7b048479`, physical Rust `1.100.1`, Apache `2.4.72` Prefork/H1 and SDK `3.0.19`. The first lane covers header403, alternative429 and the26-byte P2-body403 case. Buffered P4 denies the27-byte original200 response before commit and replays the24-byte allow response exactly once.
+
+The actual run takes94.133seconds: five originals plus three readiness transactions,36events,8normalP5 cleanups and8client/access/owner joins. All three lanes use ABI `e66a15ee` and module `c3441547`. Full EOS and all three precommit flags are checked for P4. All host groups/backends/projections are stopped;23 independently archived executable/project products retain their hashes/modes. Result `c2a3fb91` and independent stored-data review `0bb1b25c` pass. The original startup FAIL/STOP remains historical; it is not relabelled.
+
+The Framework startup helper preserves the existing8s deadline, one successful readiness HTTP transaction and unchanged strict worker/reload checks. Fourteen identical regression tests produce genuine RED then73-test GREEN; Ruff passes. The reviewed source contract has316Parent+126Framework inputs in14complete unions; source admission `5429a1f6` passes on the published9ef/7b development pair. The recorded production gitlink remains unchanged. Framework7b passes five ordinary CI workflows; its Sonar gate still fails. Parent9ef CI has569Core tests passing on actual1.90.0 and1.101.0; the original event/JSON C fixture was retired separately in Framework5de8b419 after qualification.
+
+Full profile acceptance remains0/9. These five Prefork/H1 originals do not close remaining MPM/MSRV/protocol/load requirements. The next NGINX private source revision addresses two observed functional draft blockers: valid close-status propagation and pending generated-deny output. Full package/FFI and NGINX host qualification remain open. The user-selected full Traefik native-UDS capability/API hold and private-local C-findings rule remain unchanged. Preserve all prior raw/source/product evidence and never reuse the four partially released targets.
+
 ## Current Rust migration checkpoint, 2026-12-30
 
 The continuing goal replaces all project-owned C/C++/Go implementations with

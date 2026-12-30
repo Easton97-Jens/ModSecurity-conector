@@ -3,6 +3,16 @@
 **Sprache:** [English](AI-HANDOFF.md) | Deutsch
 
 
+## Neuester geprüfter Stand, 30.12.2026
+
+Fünf unveränderte Apache-Framework-Originale bestehen jetzt über drei normale CLI-Läufe auf Parent `9ef44f6b` / Framework `7b048479`, physischem Rust `1.100.1`, Apache `2.4.72` Prefork/H1 und SDK `3.0.19`. Der erste Lauf umfasst Header403, alternativen429 und den26-Byte-P2-Body403-Fall. Buffered-P4 blockiert die27-Byte-Originalantwort200 vor Commit und gibt die24-Byte-Allow-Antwort genau einmal weiter.
+
+Der tatsächliche Lauf dauert94,133Sekunden: fünf Originale plus drei Readiness-Transaktionen,36Events,8normaleP5-Cleanups und8Client-/Access-/Owner-Zuordnungen. Alle drei Läufe verwenden ABI `e66a15ee` und Modul `c3441547`. Vollständiges EOS und alle drei Precommit-Flags sind für P4 geprüft. Alle Hostgruppen/Backends/Projektionen sind beendet;23 unabhängig archivierte ausführbare/Projektartefakte behalten Hashes/Modi. Ergebnis `c2a3fb91` und unabhängiges Stored-Data-Review `0bb1b25c` bestehen. Der ursprüngliche Start-FAIL/STOP bleibt historisch erhalten und wird nicht umetikettiert.
+
+Der Framework-Starthelfer erhält die bestehende8s-Frist, einen erfolgreichen Readiness-HTTP-Aufruf und unveränderte strenge Worker-/Reloadprüfungen. Vierzehn identische Regressionstests ergeben echtes RED und anschließend73-Test-GREEN; Ruff besteht. Der geprüfte Quellvertrag umfasst316Parent- und126Framework-Inputs in14vollständigen Zeilen; Quellzulassung `5429a1f6` besteht auf dem veröffentlichten9ef/7b-Entwicklungspaar. Der aufgezeichnete Produktionsgitlink bleibt unverändert. Framework7b besteht fünf gewöhnliche CI-Workflows; sein Sonar-Gate scheitert weiterhin. Parent9ef-CI besteht569Coretests mit tatsächlichem1.90.0 und1.101.0; die ursprüngliche Event-/JSON-C-Fixture wurde nach Qualifikation separat mit Framework5de8b419 retiriert.
+
+Vollständige Profilabnahme bleibt0/9. Diese fünf Prefork/H1-Originale schließen weitere MPM-/MSRV-/Protokoll-/Lastanforderungen nicht. Die nächste private NGINX-Quellrevision behebt zwei beobachtete funktionale Entwurfsblocker: gültige Close-Statusweitergabe und ausstehende erzeugte Deny-Ausgabe. Vollständige Paket-/FFI- und NGINX-Hostqualifikation bleiben offen. Die gewählte volle Traefik-Native-UDS-Funktion/API-Zurückstellung und ausschließlich private lokale C-Befunde bleiben unverändert. Frühere Roh-/Quell-/Produktbelege erhalten; die vier teilweise freigegebenen Targets niemals wiederverwenden.
+
 ## Aktueller Rust-Migrationsstand, 2026-12-30
 
 Das laufende Ziel ersetzt alle projekteigenen C/C++/Go-Implementierungen durch
