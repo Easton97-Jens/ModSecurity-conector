@@ -313,3 +313,26 @@ C-/C++-/Go-/Include-Pfade123Parent+148Framework=271. Das Entfernen des `.rs`-
 Containers dieses eingebetteten Fragments ändert die endungsbasierte Zahl
 nicht. Produktives Traefik-Go, lighttpd-C-Hooks und übrige Connectorarbeiten
 bleiben offen; vollständige Abnahme0/9.
+
+### Authentifizierter Stilllegungscheckpoint
+
+Die tatsächliche CLI-Quellzulassung besteht auf Parent
+`7c0970a1a5ab6d5af1fa551aa693575ac6034866` und ausgewähltem Framework
+`c74759603dc4d93bc947d464e2ee3a04fe8a59c5`, mit expliziter exakter
+Entwicklungsrevision, `rust-product-v1` und `--check`. Sie nimmt13Corefälle
+und1getrennte Offline-Definition auf, wählt13Fälle/13Ausführungen;
+Zulassungs-SHA256
+`bf456257c98e87abd400366cb92616a6e9945d1eba1bd65f0349a92070446c5e`.
+Dies prüft Quellen/Katalog, keine native Ausführung und kein Profil. Der
+Produktionsgitlink bleibt42f34b33 und benötigt weiterhin seinen separaten
+Workflow.
+
+Die strikte Prüfung fand zunächst24öffentliche Quelldateien im taskeigenen
+Parent-Checkout mit privaten Umask-Rechten. Alle311Inhalte waren blobgleich.
+Root stellte nur exakte Gitmodi644/755 wieder her, mit Identitäts-/Hashprüfung
+pro Datei; ursprünglicher Nutzercheckout und Quellbytes bleiben erhalten.
+Die Modusprüfung bleibt strikt. Alle47fokussierten Units, Ruff, kanonische
+Autoren/Archiv und fünf Framework-Dokumentationsprüfungen bestehen; Parent-
+Bilingual- und Recordprüfungen bestanden ebenfalls. Gesamtmigration bleibt
+IN_PROGRESS,0/9abgenommen. Spätere Dokuheads behalten die exakte Identität
+dieses Quellnachweises.

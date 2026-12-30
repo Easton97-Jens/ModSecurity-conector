@@ -50,8 +50,11 @@ unchanged and keep their original Stable/MSRV ten-test proof. The separate
 Framework author now supports explicit `--refresh-rust-membership`, with22
 real RED/GREEN tests,93.617% line coverage and functional review. Its registry
 and official derived closure move312→311Parent paths (124Framework,14x435).
-Current-source combination validation and delivery are still required; no
-native/profile result is promoted by this source retirement.
+Exact development source admission now passes on Parent7c0970a1/Framec7475960
+(13core+1offline definition,13selected); all47focused tests and canonical
+authors pass. The empty Root tests/ scope is retired from the closed policy;
+all extra-source/directory guards stay intact. Normal source checkpoint
+delivery follows; no native/profile result is promoted by this retirement.
 
 ## Historical SPOP retirement scope, 2026-12-29
 

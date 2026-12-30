@@ -54,8 +54,12 @@ Nachweis mit zehn Tests. Der getrennte Framework-Autor unterstützt jetzt
 explizites `--refresh-rust-membership`, mit22echten RED/GREEN-Tests,93,617%
 Zeilenabdeckung und funktionaler Gegenprüfung. Registry und offizielle
 Ableitung ändern312→311Parentpfade (124Framework,14x435). Aktuelle
-Kombinationsprüfung und Lieferung sind noch erforderlich; die Quellstilllegung
-qualifiziert keinen neuen nativen Profilnachweis.
+Kombinationsprüfung besteht jetzt auf Parent7c0970a1/Framec7475960
+(13Core-+1Offline-Definition,13ausgewählt); alle47fokussierten Tests und
+kanonischen Autoren bestehen. Der leere Root-Testbereich ist aus der festen
+Policy entfernt; Zusatzquellen-/Verzeichnisguards bleiben erhalten. Normale
+Quellcheckpointlieferung folgt; die Stilllegung qualifiziert keinen neuen
+nativen Profilnachweis.
 
 ## Historischer SPOP-Entfernungsumfang, 2026-12-29
 
