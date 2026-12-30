@@ -50,6 +50,42 @@ from that exact Framework commit and passes it explicitly to the verifier and
 synchronizer, keeping the revision lock consistent. Nested topology and URL
 allowlists remain enforced; an initialized MRTS checkout is not required.
 
+## Official updater routes
+
+Run [Update submodules](../.github/workflows/update-submodules.yml) from the
+official Parent branch to select one fixed repository pair. There is no free
+branch or source-URL input.
+
+| Parent branch | Official Framework ref | Maintenance branch |
+| --- | --- | --- |
+| `master` (the repository default branch) | `refs/heads/master` | `chore/update-submodules`, with the existing checked maintenance-state handling |
+| `rust` | `refs/heads/rust` | `chore/update-submodules-rust-<run-id>-<run-attempt>`, created fresh for each run/attempt |
+
+The Rust route captures the dispatched full Parent SHA once. The validator and
+publisher check out that same revision, rather than a later default-branch tip.
+The publisher checks the official Parent `rust` tip before obtaining its App
+credential and again during publication preparation. A changed baseline fails
+the run. Official Framework ref resolution, descendant checks, candidate-state
+validation, the read-only sandbox, document sealing and registered pin/path
+checks remain required.
+
+Rust publication accepts only an absent maintenance branch and no matching open
+PR. An existing branch or PR fails; Rust cannot enter the existing Master
+update/reuse paths or their lease-bound pushes. A successful future publication
+creates a Draft PR targeting `rust` with its own title and marker. No automatic
+merge is enabled.
+
+`validate_only` remains non-publishing. It accepts protected official `master`
+or `rust` refs and the existing exact repair ref
+`fix/ci-enforce-readonly-submodule-validation`; the repair path retains the
+Master Framework source. Its publisher is skipped.
+
+Workflow contract tests belong to Framework and must be delivered separately.
+The selected official Framework revision must satisfy the current candidate
+contracts before an update can be published. A feature-branch commit is never
+substituted for the official Framework ref. Preparing this route does not
+update a gitlink or revision pin, dispatch an updater, or authorize a merge.
+
 ## Selection and evidence
 
 The Framework inventory preserves 100 standard cases / 80 executions and the
