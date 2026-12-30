@@ -47,6 +47,16 @@ bleibt erhalten. Die lokale deutsche Entscheidungsübersicht und der Traefik-
 API-Entwurf liegen dort im Hauptordner und werden getrennt von öffentlichen
 Records gepflegt.
 
+Das ungenutzte Parent-Skript `tests/cargo-test.rs` mit eingebettetem C-Mock
+ist im nächsten lokalen Quellcheckpoint entfernt; aktiver Rust-Mock und
+Aufrufer bleiben unverändert und behalten ihren ursprünglichen Stable-/MSRV-
+Nachweis mit zehn Tests. Der getrennte Framework-Autor unterstützt jetzt
+explizites `--refresh-rust-membership`, mit22echten RED/GREEN-Tests,93,617%
+Zeilenabdeckung und funktionaler Gegenprüfung. Registry und offizielle
+Ableitung ändern312→311Parentpfade (124Framework,14x435). Aktuelle
+Kombinationsprüfung und Lieferung sind noch erforderlich; die Quellstilllegung
+qualifiziert keinen neuen nativen Profilnachweis.
+
 ## Historischer SPOP-Entfernungsumfang, 2026-12-29
 
 Der Nutzer hat HAProxy SPOP/SPOA ausdrücklich entfernt. Die aktuelle Migration

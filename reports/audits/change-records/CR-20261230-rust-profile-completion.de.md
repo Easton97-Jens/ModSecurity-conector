@@ -282,3 +282,34 @@ echter Traefik-/produktiver Middleware-/Vollprofilabnahme getrennt. Apache-
 Evidenz behält ihr ursprüngliches Paar und ihren Umfang. Root verantwortet
 aktuelle Autoren, Dokumentation, Git/Lieferung und CI. Status IN_PROGRESS,
 vollständige Abnahme 0/9.
+
+### Ungenutzten Treiber mit eingebettetem C-Mock entfernen
+
+Parent entfernt ausschließlich `tests/cargo-test.rs`, ein ungenutztes Rust-
+Skript mit eingebettetem C-Mock. In den geprüften Projektpfaden wurde kein
+ausführender Cargo-/Make-/CLI-/CI-Aufrufer gefunden. Das aktive Feature `mock`
+wählt weiterhin `modsecurity-rs/src/mock.rs`; tatsächlicher Aufrufer bleibt
+`ci/tools/run-rust-tests.sh`. Die zehn vorhandenen `mock_ffi_test.rs`-Tests
+bestanden auf Stable/MSRV im bestehenden Rust-CI52730684124 bei02034754; die
+acht geprüften Ersatz-/Aufruferblobs sind unverändert. Die Entfernung ergänzt
+keinen C-/Go-Fallback, keine Abhängigkeit und ändert den aktiven Rust-Mock
+nicht. Der exakte entfernte Quelltext bleibt beim vorigen Parent9827d4df
+erreichbar.
+
+Die getrennte Framework-Änderung entfernt genau diesen kanonischen
+Registrypfad und leitet311Parent+124Framework-Bindings (14vollständige Zeilen
+mit435Quellen) über ausdrücklich gewähltes `--refresh-rust-membership` ab.
+Normale Digest-only-Pflege und Quellzulassungs-Guards bleiben erhalten. Elf
+aussagekräftige neue Regressionen erhalten alle elf alten Tests: beobachtet
+22Tests/24Assertionsfehler im RED, danach identische22GREEN/0Skips,
+unabhängige funktionale Gegenprüfung, Ruff und93,617% Autor-Zeilenabdeckung.
+Dies sind Framework-Prüfungen, keine Parent-Hostabnahme. Finale Prüfung der
+committeten Kombination und normale Checkpointlieferung stehen noch aus, bis
+das exakte neue Quellpaar unten festgehalten wird.
+
+Die getrennte vorherige Framework-Resource-Smoke-Stilllegung ist f01bd965;
+zusammen mit dessen Go-Peer-Stilllegung beträgt die aktuelle Zahl getrackter
+C-/C++-/Go-/Include-Pfade123Parent+148Framework=271. Das Entfernen des `.rs`-
+Containers dieses eingebetteten Fragments ändert die endungsbasierte Zahl
+nicht. Produktives Traefik-Go, lighttpd-C-Hooks und übrige Connectorarbeiten
+bleiben offen; vollständige Abnahme0/9.

@@ -44,6 +44,15 @@ The original checkout's unrelated policy conflict remains preserved. The local
 German decision overview and Traefik API draft are in that checkout's main
 folder and are maintained separately from public records.
 
+The unused Parent `tests/cargo-test.rs` script containing a C mock is now
+removed in the next local source checkpoint; the active Rust mock/caller are
+unchanged and keep their original Stable/MSRV ten-test proof. The separate
+Framework author now supports explicit `--refresh-rust-membership`, with22
+real RED/GREEN tests,93.617% line coverage and functional review. Its registry
+and official derived closure move312→311Parent paths (124Framework,14x435).
+Current-source combination validation and delivery are still required; no
+native/profile result is promoted by this source retirement.
+
 ## Historical SPOP retirement scope, 2026-12-29
 
 The user explicitly removed HAProxy SPOP/SPOA. The current migration covers nine

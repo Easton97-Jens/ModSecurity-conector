@@ -266,3 +266,31 @@ pair; the qualified local Go-fixture removal is recorded separately from
 unproved actual Traefik/productive middleware/full-profile acceptance.
 Apache evidence retains its original source pair and scope. Root owns current
 authors, documentation, Git/delivery and CI. Status IN_PROGRESS, full acceptance 0/9.
+
+### Retire the unused embedded C-mock driver
+
+Parent removes only `tests/cargo-test.rs`, an orphan Rust script embedding a
+C mock. No executing Cargo/Make/CLI/CI caller was found in the reviewed project
+paths. The active `mock` feature continues selecting
+`modsecurity-rs/src/mock.rs`; the real caller remains
+`ci/tools/run-rust-tests.sh`. The ten existing `mock_ffi_test.rs` tests passed
+on Stable/MSRV in existing Rust CI52730684124 at02034754; the eight reviewed
+replacement/caller blobs are unchanged. This removal adds no C/Go fallback,
+dependency or change to the actual Rust mock implementation. The exact retired
+source remains available at preceding Parent9827d4df.
+
+The separate Framework change removes precisely this canonical registry path
+and derives311Parent+124Framework bindings (14complete rows of435) with the
+new explicitly selected `--refresh-rust-membership`. Its normal digest-only
+authoring and source-admission guards remain intact. Eleven meaningful new
+regressions retain all eleven old tests: observed22tests/24assertion-failure
+RED, then identical22GREEN/0skips, independent functional review, Ruff and
+93.617% author line coverage. These are Framework checks, not Parent host
+acceptance. Final committed combination validation and normal checkpoint
+delivery remain pending until the exact new source pair is recorded below.
+
+The separate prior Framework resource-smoke retirement is f01bd965; together
+with its Go-peer retirement the current tracked C-family/Go/include count is
+123Parent+148Framework=271. Removing this embedded fragment's `.rs` container
+does not change that extension-based count. Productive Traefik Go, lighttpd
+C hooks and remaining connector work stay open, with full acceptance0/9.
