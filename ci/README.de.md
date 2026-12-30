@@ -49,11 +49,23 @@ Kandidatenquellen sind kein vertrauenswürdiger Code. Eine fehlende
 Voraussetzung ist `BLOCKED`, niemals ein automatischer Fallback oder PASS.
 
 Der Submodul-Updater führt seinen Kandidaten-Vertragsprüfer mit isoliertem Python
-(`-I`) aus. Er expandiert Parent-Workflow-Wrapper mit Parsercode aus dem
-committeten Parent-Framework-Gitlink und liest Action- und Producer-Daten aus der
-exakten Framework-Revision im geprüften Parent-Lock. So sind Prüfungen vor und
-nach der Synchronisierung unabhängig vom aktiven Framework-Checkout und
-`FRAMEWORK_REVISION`. Kandidaten-Python wird nicht importiert.
+(`-I`) aus. Der Vertrag `legacy-c` expandiert Parent-Workflow-Wrapper mit
+Parsercode aus dem committeten Parent-Framework-Gitlink und liest Action- und
+Producer-Daten aus der exakten Framework-Revision im geprüften Parent-Lock.
+Diese Prüfungen sind unabhängig vom aktiven Framework-Checkout und
+`FRAMEWORK_REVISION`.
+
+Die offizielle Rust-Route wählt für den Validator und beide Publisher-Prüfungen
+explizit `--product-contract rust-product-v1`. Dieser prüft den aktiven
+Cargo-Workspace, das NGINX-Crate und die offizielle `ngx-rust`-Revision gegen
+`Cargo.lock`. Das NGINX-Releasetupel des Kandidaten muss vor und nach der
+Pin-Synchronisierung mit `ci/lib/common.sh` übereinstimmen, das als Daten aus dem
+**Framework-Gitlink des committeten Parent-HEAD** gelesen wird. Ein aktualisierter
+Lock oder gestagter Gitlink kann kein anderes NGINX-Tupel freigeben. Ein
+NGINX-Releasewechsel benötigt seinen separaten geprüften Updateweg. Fehlende
+aktive Rust-Quellen führen zum Fehler; entfernte C-Workflows werden nicht ersetzt.
+Cargo-Abhängigkeitsversionen belegen keine laufende Hostversion. Kandidaten-Python
+wird nicht importiert; diese Vertragsprüfung qualifiziert keine Hostlaufzeit.
 
 Der Updater wählt einen exakten Nachfolgecommit des Frameworks. Das Framework
 verantwortet seine verschachtelte MRTS-Revision; Parent trifft keine eigene
@@ -80,8 +92,8 @@ Defaultbranch-Stand zu verwenden. Der Publisher prüft den offiziellen
 Parent-`rust`-Stand vor dem Bezug seines App-Zugangsnachweises und erneut während
 der Veröffentlichungsvorbereitung. Eine veränderte Basis lässt den Lauf
 fehlschlagen. Auflösung des offiziellen Framework-Refs, Abstammungsprüfungen,
-Kandidatenzustandsprüfung, read-only Sandbox, Dokumentversiegelung und Prüfungen
-registrierter Pins/Pfade bleiben erforderlich.
+Kandidatenzustandsprüfung, read-only Sandbox und Prüfungen registrierter
+Komponentendaten, Pins, Dateimodi und Pfade bleiben erforderlich.
 
 Die Rust-Veröffentlichung akzeptiert nur einen fehlenden Wartungsbranch und
 keinen passenden offenen PR. Ein vorhandener Branch oder PR lässt sie

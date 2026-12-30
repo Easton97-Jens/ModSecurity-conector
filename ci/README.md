@@ -47,11 +47,21 @@ trusted code. An absent prerequisite is `BLOCKED`, never an automatic fallback
 or PASS.
 
 The submodule updater runs its candidate-contract verifier with isolated Python
-(`-I`). It expands Parent workflow wrappers using parser code from the committed
-Parent Framework gitlink and reads action and producer data from the exact
-Framework revision in the checked Parent lock. This keeps pre-sync and post-sync
-checks independent of the active Framework checkout and `FRAMEWORK_REVISION`.
-Candidate Python is not imported.
+(`-I`). The `legacy-c` contract expands Parent workflow wrappers using parser
+code from the committed Parent Framework gitlink and reads action and producer
+data from the exact Framework revision in the checked Parent lock. These checks
+are independent of the active Framework checkout and `FRAMEWORK_REVISION`.
+
+The official Rust route explicitly selects `--product-contract rust-product-v1`
+for the validator and both publisher checks. It verifies the active Cargo
+workspace, NGINX crate and official `ngx-rust` revision against `Cargo.lock`.
+The candidate NGINX release tuple must match `ci/lib/common.sh` read as data from
+the **committed Parent HEAD's Framework gitlink**, before and after pin
+synchronization. An updated lock or staged gitlink cannot approve a different
+NGINX tuple. A NGINX release change requires its separate reviewed update path.
+Missing active Rust sources fail; removed C workflows are not substituted.
+Cargo dependency versions do not establish the running host version. Candidate
+Python is not imported, and this contract check does not qualify a host runtime.
 
 The updater selects an exact descendant Framework commit. Framework owns its
 nested MRTS revision; Parent makes no independent MRTS release or ancestry
@@ -76,8 +86,8 @@ publisher check out that same revision, rather than a later default-branch tip.
 The publisher checks the official Parent `rust` tip before obtaining its App
 credential and again during publication preparation. A changed baseline fails
 the run. Official Framework ref resolution, descendant checks, candidate-state
-validation, the read-only sandbox, document sealing and registered pin/path
-checks remain required.
+validation, the read-only sandbox and registered component-data, pin, mode
+and path checks remain required.
 
 Rust publication accepts only an absent maintenance branch and no matching open
 PR. An existing branch or PR fails; Rust cannot enter the existing Master

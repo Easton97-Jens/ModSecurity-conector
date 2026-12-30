@@ -17,6 +17,7 @@ permissions: {}
 
 env:
   DEFAULT_BRANCH: master
+  PARENT_PRODUCT_CONTRACT: legacy-c
   SUBMODULE_PATH: modules/ModSecurity-test-Framework
   SUBMODULE_URL: https://github.com/Easton97-Jens/ModSecurity-test-Framework.git
   SUBMODULE_REF: refs/heads/master
@@ -70,6 +71,7 @@ jobs:
       pr_title: ${{ steps.route.outputs.pr_title }}
       pr_marker: ${{ steps.route.outputs.pr_marker }}
       parent_sha: ${{ steps.parent-baseline.outputs.parent_sha }}
+      parent_product_contract: ${{ steps.route.outputs.parent_product_contract }}
     steps:
       - name: Select the official updater route
         id: route
@@ -94,6 +96,7 @@ jobs:
             *) echo "Validation-only selection is malformed." >&2; exit 1 ;;
           esac
           base_branch=master
+          parent_product_contract=legacy-c
           submodule_ref=refs/heads/master
           update_branch=chore/update-submodules
           pr_title='chore: update submodules'
@@ -116,6 +119,7 @@ jobs:
                 exit 1
               fi
               base_branch=rust
+              parent_product_contract=rust-product-v1
               submodule_ref=refs/heads/rust
               update_branch="chore/update-submodules-rust-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
               pr_title='chore: update rust submodules'
@@ -135,6 +139,7 @@ jobs:
           fi
           {
             printf 'base_branch=%s\n' "$base_branch"
+            printf 'parent_product_contract=%s\n' "$parent_product_contract"
             printf 'submodule_ref=%s\n' "$submodule_ref"
             printf 'update_branch=%s\n' "$update_branch"
             printf 'pr_title=%s\n' "$pr_title"
@@ -144,6 +149,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           {
             printf 'DEFAULT_BRANCH=%s\n' "$base_branch"
+            printf 'PARENT_PRODUCT_CONTRACT=%s\n' "$parent_product_contract"
             printf 'SUBMODULE_REF=%s\n' "$submodule_ref"
             printf 'UPDATE_BRANCH=%s\n' "$update_branch"
             printf 'PR_TITLE=%s\n' "$pr_title"
@@ -294,6 +300,7 @@ jobs:
       CURRENT_GITLINK_SHA: ${{ needs.resolve-submodule-update.outputs.current_sha }}
       RESOLVED_PARENT_SHA: ${{ needs.resolve-submodule-update.outputs.parent_sha }}
       DEFAULT_BRANCH: ${{ needs.resolve-submodule-update.outputs.base_branch }}
+      PARENT_PRODUCT_CONTRACT: ${{ needs.resolve-submodule-update.outputs.parent_product_contract }}
       SUBMODULE_REF: ${{ needs.resolve-submodule-update.outputs.submodule_ref }}
       UPDATE_BRANCH: ${{ needs.resolve-submodule-update.outputs.update_branch }}
       PR_TITLE: ${{ needs.resolve-submodule-update.outputs.pr_title }}
@@ -451,6 +458,7 @@ jobs:
             --framework-sha "$CANDIDATE_SHA" \
             --mrts-sha "$candidate_mrts_sha"
           python3 -I ci/tools/verify-framework-candidate-contract.py \
+            --product-contract "$PARENT_PRODUCT_CONTRACT" \
             --repo-root "$GITHUB_WORKSPACE" \
             --candidate-sha "$CANDIDATE_SHA" \
             --framework-common "$framework_common" \
@@ -645,6 +653,7 @@ jobs:
       CURRENT_GITLINK_SHA: ${{ needs.resolve-submodule-update.outputs.current_sha }}
       RESOLVED_PARENT_SHA: ${{ needs.resolve-submodule-update.outputs.parent_sha }}
       DEFAULT_BRANCH: ${{ needs.resolve-submodule-update.outputs.base_branch }}
+      PARENT_PRODUCT_CONTRACT: ${{ needs.resolve-submodule-update.outputs.parent_product_contract }}
       SUBMODULE_REF: ${{ needs.resolve-submodule-update.outputs.submodule_ref }}
       UPDATE_BRANCH: ${{ needs.resolve-submodule-update.outputs.update_branch }}
       PR_TITLE: ${{ needs.resolve-submodule-update.outputs.pr_title }}
@@ -1158,6 +1167,7 @@ jobs:
           # Confirm the checked Parent projection still matches the reviewed
           # gitlink before the privileged job transforms it to the candidate.
           python3 -I ci/tools/verify-framework-candidate-contract.py \
+            --product-contract "$PARENT_PRODUCT_CONTRACT" \
             --repo-root "$GITHUB_WORKSPACE" \
             --candidate-sha "$CANDIDATE_SHA" \
             --framework-common "$framework_common" \
@@ -1177,6 +1187,7 @@ jobs:
             --framework-sha "$CANDIDATE_SHA" \
             --mrts-sha "$candidate_mrts_sha"
           python3 -I ci/tools/verify-framework-candidate-contract.py \
+            --product-contract "$PARENT_PRODUCT_CONTRACT" \
             --repo-root "$GITHUB_WORKSPACE" \
             --candidate-sha "$CANDIDATE_SHA" \
             --framework-common "$framework_common" \
