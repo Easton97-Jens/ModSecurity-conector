@@ -483,3 +483,23 @@ Full Core MSRV qualification of these four new methods and the Framework
 caller/catalogue retirement follow separately. The C fixture remains present
 at this checkpoint. No new host/profile result follows; full acceptance stays
 IN_PROGRESS, 0/9.
+
+### Original-vector MSRV qualification and Framework retirement
+
+Parent CI run `52811779793` passes Stable and MSRV. The actual Rust/Cargo
+`1.90.0` log confirms all 565 Core tests, zero failed/ignored/filtered cases,
+and the four original-vector methods exactly once. Its tested PR merge is
+`cc421f38caa0b1b27b1dcc7046aa24e4ae00982c`; the intervention source hash is
+`b95ddb6ef255ebafb2002d7fa37efb6f13da9df5db07143c9eb55d0050a23092`,
+byte-identical to Parent `5c513add`.
+
+The separately delivered Framework `9cdc6549c569cb7301a91a73051e5460dbb4a9a6`
+then retires the one matching C fixture and native recipe and updates its
+Common caller to verified four-name Rust selection/execution. Nine behavioral
+caller regressions pass after RED. Actual staged native inventory equality
+passes with82 entries, retaining the existing equality assertion. Official
+authors keep316 Parent paths plus124 Framework bindings; the archive contains
+9,895 available definitions/744 sources/86 native sources. All five Framework
+documentation checks pass. These are test/source facts; the entire legacy
+Common lane, new real dispatch and full profile acceptance remain open. The
+Parent recorded Framework gitlink and production revision pins stay unchanged.

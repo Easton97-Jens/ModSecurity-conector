@@ -92,9 +92,18 @@ Vier neue reine Interventions-Testmethoden erhalten jetzt41alte Framework-
 Vektoren; Produktion und zehn alte Tests bleiben gleich. Tatsächlicher Stable-
 All-Target-Build,565ganze Coretests und Clippy bestehen. Der Supervisor bleibt
 wegen der Zeitstempelprüfung einer bytegleichen Cargo-Depinfo insgesamt STOP;
-unabhängiger Datenreview b56bc70c bestätigt die Codequalifikation. MSRV der
-neuen Methoden und C-Fixture-/Caller-/Katalogstilllegung folgen; C-Fixture
-weiter vorhanden.
+unabhängiger Datenreview b56bc70c bestätigt die Codequalifikation. Parent-
+CI52811779793 besteht jetzt mit beiden Compilern; der tatsächliche1.90.0-Job
+besteht565Tests und alle vier neuen Methoden auf Mergecc421f38 mit bytegleicher
+Intervention-Quelle. Framework9cdc6549 entfernt die einzelne C-Fixture samt
+Rezept und ersetzt genau ihren alten Kompilier-/Ausführungsblock durch den
+strikten Rust-Aufruf mit vier Namen; beide allgemeinen Make-Aufrufer bleiben.
+Neun echte Shellblock-Stubtests bestehen nach Verhaltens-RED; tatsächliche
+Git-Index-/Kataloggleichheit besteht nach Staging mit82Einheiten. Offizielle
+Autoren, Archiv9895/744/86native und alle fünf Dokumentationschecks bestehen.
+Der ganze alte Common-Pfad und neue echte Cargo-/Hostaufrufe bleiben NOT_RUN.
+Framework-PR-Konsolidierung und genaue veröffentlichte Paarzulassung folgen;
+Gitlink42 bleibt unverändert.
 
 ## Historischer SPOP-Entfernungsumfang, 2026-12-29
 

@@ -520,3 +520,25 @@ Ganze-Core-MSRV-Prüfung dieser vier neuen Methoden sowie Framework-Caller-/
 Katalogstilllegung folgen getrennt. Die C-Fixture ist an diesem Checkpoint
 weiter vorhanden. Daraus folgt kein neuer Host-/Profilnachweis; Vollabnahme
 bleibt IN_PROGRESS, 0/9.
+
+### Originalvektoren: MSRV-Qualifikation und Framework-Stilllegung
+
+Parent-CI-Lauf `52811779793` besteht mit Stable und MSRV. Das tatsächliche
+Rust-/Cargo-`1.90.0`-Log bestätigt alle565Coretests, null fehlgeschlagene,
+ignorierte oder gefilterte Fälle und jede der vier Originalvektormethoden
+genau einmal. Geprüfter PR-Merge:
+`cc421f38caa0b1b27b1dcc7046aa24e4ae00982c`; Intervention-Quellhash:
+`b95ddb6ef255ebafb2002d7fa37efb6f13da9df5db07143c9eb55d0050a23092`,
+bytegleich mit Parent `5c513add`.
+
+Das getrennt gelieferte Framework `9cdc6549c569cb7301a91a73051e5460dbb4a9a6`
+entfernt danach genau die passende C-Fixture samt nativem Rezept und stellt
+ihren Common-Aufrufer auf geprüfte Rust-Auswahl/-Ausführung mit vier Namen um.
+Neun Verhaltensregressionen des Aufrufers bestehen nach RED. Die tatsächliche
+Git-Index-Inventurgleichheit besteht nach Staging mit82Einträgen; ihre bestehende
+Assertion bleibt erhalten. Offizielle Autoren behalten316Parent-Pfade und
+124Framework-Bindungen; das Archiv enthält9.895verfügbare Definitionen/
+744Quellen/86native Quellen. Alle fünf Framework-Dokumentationschecks bestehen.
+Das sind Test-/Quellnachweise; ganzer alter Common-Pfad, neuer tatsächlicher
+Cargo-Aufruf und vollständige Profilabnahme bleiben offen. Aufgezeichneter
+Framework-Gitlink und produktive Revisionspins des Parent bleiben unverändert.

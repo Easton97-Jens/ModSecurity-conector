@@ -86,8 +86,16 @@ Original intervention-vector coverage now adds four test-only methods/41 old
 Framework vectors with unchanged production and old ten tests. Actual Stable
 all-target build,565full Core tests and Clippy pass. Overall supervisor STOP
 remains on a byte-identical Cargo dep-info timestamp check; independent stored
-data review b56bc70c confirms code qualification. New-method MSRV and C-fixture/
-caller/catalogue retirement remain next; C fixture still present.
+data review b56bc70c confirms code qualification. Parent CI52811779793 now
+passes both compilers; the actual1.90.0 job passes565 tests and all four new
+methods on mergecc421f38, with byte-identical intervention source. Framework
+9cdc6549 retires the single C fixture and its recipe, replaces the single old
+compile/run block with strict four-name Rust dispatch, and retains both general
+Make callers. Nine real Shell-block stub tests pass after behavioral RED;
+actual staged Git-index/native catalogue equality passes at82. Canonical authors,
+archive9895/744/86native and all five docs checks pass. The full legacy Common
+lane and new real dispatch/host runs remain NOT_RUN. Further Framework PR
+consolidation and exact published-pair admission are pending; gitlink42 is unchanged.
 
 ## Historical SPOP retirement scope, 2026-12-29
 
