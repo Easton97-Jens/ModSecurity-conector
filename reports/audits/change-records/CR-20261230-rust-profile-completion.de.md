@@ -422,3 +422,61 @@ neuer Apache-Hostlauf, kein erfolgreicher ursprünglicher vollständiger Body-P4
 Fall, keine Worker-/Event-Runtime und keine vollständige MSRV-, Protokoll- oder
 Lastabnahme der neuen Änderung. Frühere Hostbelege behalten ihr ursprüngliches
 Quellpaar. Gesamtmigration bleibt IN_PROGRESS; 0/9 Profile sind abgenommen.
+
+### Gemeinsames Phase-Release-Gate und qualifizierte C-Referenzstilllegung
+
+Der integrierte Vertrag `modsecurity-core::phase_release` verwendet den
+unveränderten Typ `Phase`. `PhaseRelease` erfasst geordnetes P1/P2/P3 nur bei
+exaktem final_allow1; andere Records verriegeln Stop. P4 ist kein gültiger Record.
+`check` akzeptiert P2/P3; andere Grenzen einschließlich einer P4-Abfrage liefern
+Stop ohne Mutation. Expliziter Stopp ist idempotent. Pufferung/Finalität/
+Lebensdauer bleiben Hostaufgaben. Neues Modul/Tests sind über die bestehende
+Core-`lib.rs` angebunden, ohne C-ABI-Brücke. Alle14eingefrorenen neuen Tests sind
+bytegleich; die beiden vorhandenen Phase-Tests bleiben unverändert. Nach Prüfung
+auf aktive Verbraucher in den aktuellen Parent- und Framework-Checkouts und bestandenem vollständigem Core-
+Check unten sind die passenden Referenzdateien
+`common/include/msconnector/phase_release.h` und
+`common/tests/phase_release_test.c` stillgelegt. SHA256 des Stilllegungsbelegs:
+`fc58895d2c2c34522700927f3e0f8e5b1ab97237b1022c85981dd9549811a931`.
+
+Die tatsächliche Qualifikation mit physischem Rust/Cargo/rustdoc `1.100.1`
+führt aus:
+
+```sh
+cargo build --locked --offline -p modsecurity-core --all-targets --message-format=json-render-diagnostics
+cargo test --locked --offline -p modsecurity-core --lib --message-format=json-render-diagnostics -- --test-threads=1
+cargo clippy --locked --offline -p modsecurity-core --all-targets --message-format=json-render-diagnostics -- -D warnings
+```
+
+All-Target-Build und All-Target-Clippy mit verbotenen Warnungen bestehen. Die
+gesamte ungefilterte Core-Librarysuite besteht561Tests einschließlich aller14
+Phase-Release-Methoden, mit0Fehlern,0ignorierten und0gefilterten Tests. Die
+Laufdauer beträgt `57.986263 s`; alle eigenen Kindprozesse sind beendet.
+Ergebnis-SHA256:
+`e00168763cfd5c61f52717127f8c76f8e8746acc7c11fc8e593002b52044a881`.
+SHA256 des ausgeführten Core-Test-ELF:
+`db6c27501aecc9347dad94ea1106d6f5a5d888aa227f126809843e17281f25f1`.
+SHA256 der gebauten Core-rlib:
+`02fd989aa2913f838202604381a587dfa7649536cdad3a994a3333310ab0d55c`.
+Der unabhängige Review gespeicherter Daten besteht, SHA256:
+`752ecfa83e0fcde3314219dccaa7a156fa94f1f7a1368354a92e6ba33437114e`.
+
+Frühere echte eigenständige Tests bestanden je16Fälle auf `1.100.1` und `1.90.0`
+(14neue Vertragsfälle und2vorhandene Phase-Fälle). Das ist kein vollständiges
+Core-MSRV-Ergebnis. Ganze-Core-MSRV dieses Quellstands und Hostausführung bleiben
+`NOT_RUN`. Dies ist Core-Build-/Unit-/Clippy-Evidenz, keine Produktpaarzulassung,
+kein neuer Apache-Hostnachweis, keine ursprüngliche vollständige Body-P4-Abnahme
+und keine vollständige Profilqualifikation. Bestehende Apache-Belege oben bleiben
+unverändert; Gesamtannahme bleibt bei `0/9` offen.
+
+Das Core-README-Paar beschreibt API und Hostpflichten, korrigiert die Registry auf
+neun kanonische Profile plus getrennte Stock-Übersetzungsroute und ersetzt alte
+Go-Testpeer-Beschreibungen durch die qualifizierte Rust-MTP1-Fixture. Produktive
+Go-Middleware bleibt getrennt. Die Übergabe erfasst den36Unit-/Ruff-Nachweis des
+Framework-Original-P2/P4-Callers aus drei Dateien ohne Hostbehauptung. Frühere
+offizielle Default-/Rust-/Archivchecks bestehen für316Parent+124Framework,
+14Zeilen mit440Quellen (9886verfügbare Definitionen/744Quellen,87native Quellen);
+fünf Framework-Dokumentationschecks bestehen ebenfalls vor diesem ausschließlich
+Parent betreffenden Dokunachtrag. Parent-Dokumentationschecks, neue committete
+Kombinationszulassung und aktuelle Head-CI bleiben eigene Folgeprüfungen; keine
+künftige Revision und kein PASS werden hier erfunden.

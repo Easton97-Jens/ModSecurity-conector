@@ -392,3 +392,58 @@ This qualification proves isolated build/unit/Clippy only. No new Apache host
 run, original full-body P4 success, Worker/Event runtime, complete new-change
 MSRV, protocol or load acceptance follows. Earlier host evidence retains its
 original pair. Full migration remains IN_PROGRESS, with 0/9 profiles accepted.
+
+### Shared phase-release gate and qualified C-reference retirement
+
+The integrated `modsecurity-core::phase_release` contract reuses the unchanged
+`Phase` type. `PhaseRelease` records ordered P1/P2/P3 only for exact final_allow1;
+other records latch Stop. P4 is not a valid record. `check` accepts P2/P3;
+unsupported boundaries, including a P4 query, return Stop without mutation.
+Explicit stop is idempotent. Host buffering/finality/lifetime remain external.
+The new module/tests are wired through the existing Core `lib.rs`, without a
+C ABI shim. All14frozen new tests remain byte-identical; the existing two Phase
+tests remain unchanged. After no active consumers in the current Parent and Framework checkouts were found
+and the full Core check below passed, the matching reference files
+`common/include/msconnector/phase_release.h` and
+`common/tests/phase_release_test.c` are retired. Retirement receipt SHA256:
+`fc58895d2c2c34522700927f3e0f8e5b1ab97237b1022c85981dd9549811a931`.
+
+The actual physical Rust/Cargo/rustdoc `1.100.1` qualification executes:
+
+```sh
+cargo build --locked --offline -p modsecurity-core --all-targets --message-format=json-render-diagnostics
+cargo test --locked --offline -p modsecurity-core --lib --message-format=json-render-diagnostics -- --test-threads=1
+cargo clippy --locked --offline -p modsecurity-core --all-targets --message-format=json-render-diagnostics -- -D warnings
+```
+
+All-target build and all-target Clippy with warnings denied pass. The entire
+unfiltered Core library suite passes561tests, including all14phase-release
+methods, with0failures,0ignored and0filtered. Run duration is `57.986263 s`;
+all owned child processes exited. Result SHA256:
+`e00168763cfd5c61f52717127f8c76f8e8746acc7c11fc8e593002b52044a881`.
+Executed Core test ELF SHA256:
+`db6c27501aecc9347dad94ea1106d6f5a5d888aa227f126809843e17281f25f1`.
+Built Core rlib SHA256:
+`02fd989aa2913f838202604381a587dfa7649536cdad3a994a3333310ab0d55c`.
+Independent stored-data review passes, SHA256:
+`752ecfa83e0fcde3314219dccaa7a156fa94f1f7a1368354a92e6ba33437114e`.
+
+Earlier real standalone tests passed16cases per compiler on `1.100.1` and
+`1.90.0` (14new contract cases plus2existing Phase cases). They are not a full
+Core-MSRV result. Whole-Core MSRV on this source and host execution remain
+`NOT_RUN`. This is Core build/unit/Clippy evidence, not product-pair admission,
+a new Apache host result, original full-body P4 acceptance or complete profile
+qualification. Existing Apache evidence above is unchanged; overall acceptance
+remains open at `0/9`.
+
+The Core README pair documents the API and host obligations, corrects the
+registry to nine canonical profiles plus the separate stock-translation route,
+and replaces obsolete Go-test-peer descriptions with the qualified Rust MTP1
+fixture. Productive Go middleware is still separate. The handoff records the
+three-file Framework original-P2/P4 caller's36unit/Ruff result without claiming
+a host run. Prior official Default/Rust/archive checks pass for316Parent+
+124Framework,14rows of440sources (9886available definitions/744sources,
+87native sources); five Framework documentation checks also pass before this
+Parent-only documentation update. Parent documentation checks, new committed
+combination admission and current-head CI remain separate follow-up; no future
+revision or PASS is invented here.

@@ -7,6 +7,37 @@ RuntimeOps supplies the actual engine adapter. The HTTP authorization components
 require an explicitly selected P1/P2 route with companion P3/P4 and a bounded
 registry. Profiles and trusted provenance are selected by the adapter.
 
+The optional `phase_release::PhaseRelease` gate records final P1/P2/P3
+allow verdicts in order. `new()` or `Default` starts at P1. Only
+`record(phase, 1)` advances; other verdicts, duplicates, out-of-order input and
+P4 records latch a terminal stop. `check(Phase::RequestBody)` becomes
+`ReleaseStatus::Ready` after P2, and `check(Phase::ResponseHeaders)` after P3.
+Other query boundaries return `ReleaseStatus::Stop` without changing the state;
+in particular a P4 query does not latch a stop. `stop()` is idempotent.
+`ReleaseStatus` retains Stop=-1, Wait=0 and Ready=1 without exposing a C ABI.
+
+```rust
+use modsecurity_core::{
+    phase::Phase,
+    phase_release::{PhaseRelease, ReleaseStatus},
+};
+
+let mut gate = PhaseRelease::new();
+assert!(gate.record(Phase::RequestHeaders, 1));
+assert_eq!(gate.check(Phase::RequestBody), ReleaseStatus::Wait);
+assert!(gate.record(Phase::RequestBody, 1));
+assert_eq!(gate.check(Phase::RequestBody), ReleaseStatus::Ready);
+assert!(gate.record(Phase::ResponseHeaders, 1));
+assert_eq!(gate.check(Phase::ResponseHeaders), ReleaseStatus::Ready);
+```
+
+The gate receives no body bytes and does not determine native finality. The
+host still owns buffering, limits, framing, timeouts, transport and transaction
+lifetime, and must record `1` only for an actual final non-disruptive result.
+Safe references and private state replace nullable raw gate pointers. Construct
+a fresh gate for another transaction. The matching C reference header/test
+are retired after qualification of this Rust contract.
+
 ## Controller failures at companion handoff
 
 `CompanionRegistry::handoff` records an actual refusal cause before consuming
@@ -104,17 +135,30 @@ paths share frame validation, native sequencing and result encoding; wire v3
 does not change. The [Traefik guide](../modsecurity-connectors/traefik/README.md)
 describes the actual Tokio adapter, bounded local controller and CLI.
 
-`profile_registry` ports the ten exact setup identities and the separate stock
-lighttpd translation route. Unknown/mixed routes have no fallback. These are
-route contracts, not ten qualified host implementations.
+`profile_registry` exposes nine canonical setup identities, with IDs
+`1,2,3,5,6,7,8,9,10`; value `4` stays reserved for the retired transport.
+The separate `lighttpd-stock-native-translation` route is resolved only by
+`find_route("lighttpd", "stock-lighttpd")`, shares the stock profile ID and
+declares direct P1/P3. It is not a tenth canonical profile or a canonical-name
+alias. Unknown/mixed routes have no fallback. Route contracts do not establish
+host qualification; full migration acceptance remains open at `0/9`.
 
 ## Validation and remaining work
+
+The phase-release increment passes an actual full Core all-target build,
+561 unfiltered library tests (including 14 new phase-release tests), and
+all-target Clippy with `-D warnings` on physical Rust `1.100.1`. The earlier
+standalone gate/Phase checks pass 16 tests each on `1.100.1` and `1.90.0`;
+those are separate results. Full Core MSRV and host acceptance on this source
+remain `NOT_RUN`. The current [migration record](../reports/audits/change-records/CR-20261230-rust-profile-completion.md)
+retains the exact scope and artifacts; a passed Core check is not a complete
+connector/profile acceptance.
 
 The native integration test transfers only encoded data and a real TCP socket
 to an I/O thread. The owner exercises abandoned and failed writes, acknowledged
 writes followed by original-transaction P3/P4, and receipt release after an
-observer already claimed the transaction. Existing Core/native/HTTP and retained
-Go peer checks cover compatibility; exact commands/results live in the paired
+observer already claimed the transaction. Existing Core/native/HTTP checks retain their recorded compatibility scope;
+exact commands/results live in the paired
 [Change Record](../reports/audits/change-records/CR-20261222-rust-runtime-native-backends.md).
 
 Six Core cases cover interleaved bodies, input bounds, incomplete/failed/dropped
@@ -128,6 +172,8 @@ Additional tests cover exact fragmented deadlines, sync/async MRC1 result parity
 connection reuse and cancellation during partial CLAIM/result/next-frame input.
 A real SDK test pauses HTTP and MRC1 input while another request completes its
 original P1-P5/Safe-P4 lifecycle on the same owner. Framework separately runs the
-actual product CLI with the retained Go peer, admission timeout and signal cleanup.
+actual product CLI with the Rust MTP1 component/service peer, admission timeout
+and signal cleanup. That Rust fixture replaced the old Go test peer; productive
+Go middleware and actual Traefik host acceptance remain separate work.
 Full multicore/process workers, reload, host/parity/protocol/fault/fuzz/mutation/
 load acceptance remain required. See the [handoff](../docs/AI-HANDOFF.md).

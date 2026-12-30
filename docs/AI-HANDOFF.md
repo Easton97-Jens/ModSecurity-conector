@@ -68,11 +68,19 @@ paths:314Parent+124Framework,14x438. The official author was applied; the new
 committed source pair and its CI still need their own final checks. Default
 70selectors/92cases and13Core+1Offline definition stay unchanged.
 
-A safe Rust phase-release port is privately prepared and independently reviewed.
-Actual standalone tests pass on1.100.1 and1.90.0:14new contract tests plus2existing
-phase tests per compiler. Full Core integration/Cargo and retirement of the old
-C helper/test remain pending. The German main-folder decision files track these
-layers separately; no complete connector/profile is claimed.
+The Rust `phase_release` gate is integrated; the matching C reference header
+and test are retired after the actual full Core check. Physical Rust `1.100.1`
+passes all-target build,561unfiltered library tests (14new gate tests), and
+all-target Clippy with `-D warnings`, with0failed/ignored/filtered tests. Result
+e0016876 and independent data review752ecfa8 retain that scope. Earlier standalone
+16tests on `1.100.1`/`1.90.0` remain separate; full Core MSRV and host acceptance
+on the new source are `NOT_RUN`. No complete connector/profile is accepted.
+
+Official Default/Rust/archive checks pass for316Parent+124Framework bindings,
+14x440; availability is9886definitions/744sources,87native sources. These are
+source/catalogue checks; the new committed pair and CI need their own admission.
+The separately integrated three-file Framework original-P2/P4 caller passes36
+units and Ruff; the actual Apache original-P4 host run remains `NOT_RUN`.
 
 ## Historical SPOP retirement scope, 2026-12-29
 

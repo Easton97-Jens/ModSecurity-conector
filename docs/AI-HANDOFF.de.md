@@ -72,11 +72,21 @@ bleiben erhalten. Apache ergänzt jetzt genau drei Rustpfade:314Parent+124Framew
 CI benötigen eigene abschließende Prüfungen. Standard70Selektoren/92Fälle sowie
 13Core-+1Offline-Definition bleiben erhalten.
 
-Ein sicherer Rust-Phase-Release-Port ist privat vorbereitet und unabhängig geprüft.
-Echte eigenständige Modultests bestehen auf1.100.1 und1.90.0: je14neue Vertrags-
-und2vorhandene Phasentests. Vollständige Core-Integration/Cargo und Stilllegung
-des alten C-Helfers/-Tests stehen aus. Die deutschen Entscheidungsdateien im
-Hauptordner trennen diese Nachweise; kein ganzes Connectorprofil ist abgenommen.
+Das Rust-Gate `phase_release` ist integriert; passender C-Referenzheader und
+Test sind nach dem tatsächlichen vollständigen Core-Check stillgelegt. Physisches
+Rust `1.100.1` besteht All-Target-Build,561ungefilterte Librarytests (14neue
+Gatetests) und All-Target-Clippy mit `-D warnings`, mit0fehlgeschlagenen/
+ignorierten/gefilterten Tests. Ergebnis e0016876 und unabhängiger Datenreview
+752ecfa8 behalten diesen Umfang. Frühere eigenständige16Tests auf
+`1.100.1`/`1.90.0` bleiben getrennt; vollständige Core-MSRV- und Hostabnahme
+des neuen Quellstands sind `NOT_RUN`. Kein ganzes Connectorprofil ist abgenommen.
+
+Offizielle Default-/Rust-/Archivchecks bestehen für316Parent+124Framework-
+Bindings,14x440; verfügbar sind9886Definitionen/744Quellen,87native Quellen.
+Das sind Quell-/Katalogchecks; neues committetes Paar und CI benötigen ihre
+eigene Zulassung. Der separat integrierte Framework-Original-P2/P4-Caller aus
+drei Dateien besteht36Units und Ruff; der tatsächliche Apache-Original-P4-
+Hostlauf bleibt `NOT_RUN`.
 
 ## Historischer SPOP-Entfernungsumfang, 2026-12-29
 
