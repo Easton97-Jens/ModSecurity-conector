@@ -3507,3 +3507,15 @@ bleiben erhalten. Kein Rustborrow überquert den Callback. Begrenztes Quellrevie
 und Rustfmt1.90-Fragmentprüfung bestehen; Kompilierung und reguläre CI am neuen
 Stand sind bei diesem Commit noch offen. Es laufen weder Host-Fehlerinjektion
 noch eine neue Sicherheitsbewertung. Vollständige Profilabnahme bleibt0/9.
+
+Die freigegebene Rust-Integration übernimmt jetzt die normal gemergte
+Updater-Route aus Parent628. Der Merge erhält ihre offizielle Master-/Rust-
+Auswahl, unveränderliche Parent-SHA und ausschließlich frische Rust-
+Veröffentlichung sowie das bereits vorhandene enge Produktions-Staging mit
+sechs Pfaden und die Entfernung des Compiler-Guide-Aufrufs. Die gepaarten
+CI-Anleitungen bewahren Rust-Build-/Test-/Belegabschnitte und ergänzen die
+exakten Updater-Routen. Workflow-Actionlint/ShellCheck besteht. Rust-
+Produktquellen bleiben identisch zu659f7956 mit bestandener Stable-/MSRV-CI;
+der separate offizielle Framework-Pin-/Gitlinkwechsel bleibt offen. Retirierte
+C-/Go-/SPOP-Quellen und Caller werden nicht wieder eingeführt. Vollständige
+Abnahme bleibt0/9.

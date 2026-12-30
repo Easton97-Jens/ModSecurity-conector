@@ -63,6 +63,45 @@ und übergibt den Wert explizit an Vertragsprüfer und Synchronisierung, damit d
 Revisions-Lock konsistent bleibt. Allowlist-Prüfungen für verschachtelte Topologie
 und URLs bleiben aktiv; ein initialisierter MRTS-Checkout ist nicht erforderlich.
 
+## Offizielle Updater-Routen
+
+[Update submodules](../.github/workflows/update-submodules.yml) wird vom
+offiziellen Parent-Branch gestartet und wählt ein festes Repositorypaar. Es gibt
+keine freie Eingabe für Branch oder Quell-URL.
+
+| Parent-Branch | Offizieller Framework-Ref | Wartungsbranch |
+| --- | --- | --- |
+| `master` | `refs/heads/master` | `chore/update-submodules` mit der bisherigen geprüften Behandlung der Wartungszustände |
+| `rust` | `refs/heads/rust` | `chore/update-submodules-rust-<run-id>-<run-attempt>`, für jeden Lauf/Versuch neu erstellt |
+
+Die Rust-Route erfasst die vollständige Parent-SHA des gestarteten Laufs einmal.
+Validator und Publisher checken genau diese Revision aus, statt einen späteren
+Defaultbranch-Stand zu verwenden. Der Publisher prüft den offiziellen
+Parent-`rust`-Stand vor dem Bezug seines App-Zugangsnachweises und erneut während
+der Veröffentlichungsvorbereitung. Eine veränderte Basis lässt den Lauf
+fehlschlagen. Auflösung des offiziellen Framework-Refs, Abstammungsprüfungen,
+Kandidatenzustandsprüfung, read-only Sandbox, Dokumentversiegelung und Prüfungen
+registrierter Pins/Pfade bleiben erforderlich.
+
+Die Rust-Veröffentlichung akzeptiert nur einen fehlenden Wartungsbranch und
+keinen passenden offenen PR. Ein vorhandener Branch oder PR lässt sie
+fehlschlagen; Rust kann die bisherigen Master-Pfade für Aktualisierung oder
+Wiederverwendung und deren Lease-gebundene Pushes nicht betreten. Eine spätere
+erfolgreiche Veröffentlichung erstellt einen separaten Draft PR mit Ziel `rust`,
+eigenem Titel und Marker. Automatisches Mergen ist nicht aktiviert.
+
+`validate_only` veröffentlicht weiterhin nichts. Es akzeptiert geschützte
+offizielle `master`- oder `rust`-Refs und den bisherigen exakten Reparaturref
+`fix/ci-enforce-readonly-submodule-validation`; der Reparaturpfad behält die
+Master-Frameworkquelle. Sein Publisher wird übersprungen.
+
+Workflow-Vertragstests gehören dem Framework und werden separat geliefert.
+Die ausgewählte offizielle Framework-Revision muss vor einer Veröffentlichung
+die aktuellen Kandidatenverträge erfüllen. Ein Featurebranch-Commit ersetzt
+niemals den offiziellen Framework-Ref. Das Vorbereiten dieser Route aktualisiert
+weder Gitlink noch Revisionspin, startet keinen Updater und erteilt keine
+Merge-Freigabe.
+
 ## Rust-CI und Analyse
 
 `test-rust.yml` behält die Stable-/MSRV-Prüfungen des Workspace und striktes

@@ -37,8 +37,10 @@ jobs:
         github.event.repository.fork == false &&
         (
           (
-            github.ref == 'refs/heads/master' &&
-            github.event.repository.default_branch == 'master' &&
+            (
+              (github.ref == 'refs/heads/master' && github.event.repository.default_branch == 'master') ||
+              github.ref == 'refs/heads/rust'
+            ) &&
             (github.event_name == 'workflow_dispatch' && github.event.inputs.validate_only != 'true')
           ) ||
           (
@@ -46,7 +48,8 @@ jobs:
             github.event.inputs.validate_only == 'true' &&
             (
               github.ref == 'refs/heads/fix/ci-enforce-readonly-submodule-validation' ||
-              (github.ref == 'refs/heads/master' && github.event.repository.default_branch == 'master' && github.ref_protected == true)
+              (github.ref == 'refs/heads/master' && github.event.repository.default_branch == 'master' && github.ref_protected == true) ||
+              (github.ref == 'refs/heads/rust' && github.ref_protected == true)
             )
           )
         )
@@ -61,14 +64,115 @@ jobs:
       changed: ${{ steps.resolve.outputs.changed }}
       resolver_status: ${{ steps.resolve.outputs.resolver_status }}
       validation_only: ${{ steps.resolve.outputs.validation_only }}
+      base_branch: ${{ steps.route.outputs.base_branch }}
+      submodule_ref: ${{ steps.route.outputs.submodule_ref }}
+      update_branch: ${{ steps.route.outputs.update_branch }}
+      pr_title: ${{ steps.route.outputs.pr_title }}
+      pr_marker: ${{ steps.route.outputs.pr_marker }}
+      parent_sha: ${{ steps.parent-baseline.outputs.parent_sha }}
     steps:
+      - name: Select the official updater route
+        id: route
+        shell: bash
+        env:
+          REPOSITORY_IS_FORK: ${{ github.event.repository.fork }}
+          REPOSITORY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REF_PROTECTED: ${{ github.ref_protected }}
+          REQUESTED_VALIDATION_ONLY: ${{ github.event.inputs.validate_only == 'true' && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REPOSITORY" != Easton97-Jens/ModSecurity-conector ] || [ "$REPOSITORY_IS_FORK" != false ] || [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            echo "Updater requires an official non-fork manual workflow run." >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$GITHUB_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Dispatched Parent revision is not a full SHA-1." >&2
+            exit 1
+          fi
+          case "$REQUESTED_VALIDATION_ONLY" in
+            true|false) ;;
+            *) echo "Validation-only selection is malformed." >&2; exit 1 ;;
+          esac
+          base_branch=master
+          submodule_ref=refs/heads/master
+          update_branch=chore/update-submodules
+          pr_title='chore: update submodules'
+          pr_marker='<!-- connector-submodule-updater -->'
+          checkout_ref=master
+          case "$GITHUB_REF" in
+            refs/heads/master)
+              if [ "$REPOSITORY_DEFAULT_BRANCH" != master ] || { [ "$REQUESTED_VALIDATION_ONLY" = true ] && [ "$REF_PROTECTED" != true ]; }; then
+                echo "Master route requires the default branch and protected validation-only execution." >&2
+                exit 1
+              fi
+              ;;
+            refs/heads/rust)
+              if [ "$REQUESTED_VALIDATION_ONLY" = true ] && [ "$REF_PROTECTED" != true ]; then
+                echo "Rust validation-only execution requires the protected official rust ref." >&2
+                exit 1
+              fi
+              if ! [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ ]] || ! [[ "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]; then
+                echo "Rust maintenance branch requires a valid workflow run and attempt." >&2
+                exit 1
+              fi
+              base_branch=rust
+              submodule_ref=refs/heads/rust
+              update_branch="chore/update-submodules-rust-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+              pr_title='chore: update rust submodules'
+              pr_marker='<!-- connector-rust-submodule-updater -->'
+              checkout_ref="$GITHUB_SHA"
+              ;;
+            refs/heads/fix/ci-enforce-readonly-submodule-validation)
+              if [ "$REQUESTED_VALIDATION_ONLY" != true ]; then
+                echo "Repair ref permits validation-only execution." >&2
+                exit 1
+              fi
+              ;;
+            *) echo "Updater ref is outside the official master/rust route allowlist." >&2; exit 1 ;;
+          esac
+          if [ "$REQUESTED_VALIDATION_ONLY" = true ]; then
+            checkout_ref="$GITHUB_SHA"
+          fi
+          {
+            printf 'base_branch=%s\n' "$base_branch"
+            printf 'submodule_ref=%s\n' "$submodule_ref"
+            printf 'update_branch=%s\n' "$update_branch"
+            printf 'pr_title=%s\n' "$pr_title"
+            printf 'pr_marker=%s\n' "$pr_marker"
+            printf 'checkout_ref=%s\n' "$checkout_ref"
+            printf 'validation_only=%s\n' "$REQUESTED_VALIDATION_ONLY"
+          } >> "$GITHUB_OUTPUT"
+          {
+            printf 'DEFAULT_BRANCH=%s\n' "$base_branch"
+            printf 'SUBMODULE_REF=%s\n' "$submodule_ref"
+            printf 'UPDATE_BRANCH=%s\n' "$update_branch"
+            printf 'PR_TITLE=%s\n' "$pr_title"
+            printf 'PR_MARKER=%s\n' "$pr_marker"
+          } >> "$GITHUB_ENV"
+
       - name: Checkout Parent metadata
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.validate_only == 'true' && github.repository == 'Easton97-Jens/ModSecurity-conector' && github.event.repository.fork == false && (github.ref == 'refs/heads/fix/ci-enforce-readonly-submodule-validation' || (github.ref == 'refs/heads/master' && github.event.repository.default_branch == 'master' && github.ref_protected == true)) && github.sha || github.event.repository.default_branch }}
+          ref: ${{ steps.route.outputs.checkout_ref }}
           submodules: true
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Capture the selected Parent baseline
+        id: parent-baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          parent_sha="$(git rev-parse HEAD)"
+          if ! printf '%s\n' "$parent_sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Selected Parent baseline is not a full SHA-1." >&2
+            exit 1
+          fi
+          if [ "$DEFAULT_BRANCH" = rust ] && [ "$parent_sha" != "$GITHUB_SHA" ]; then
+            echo "Rust Parent checkout differs from the dispatched immutable revision." >&2
+            exit 1
+          fi
+          printf 'parent_sha=%s\n' "$parent_sha" >> "$GITHUB_OUTPUT"
 
       - name: Read the pinned Framework identity
         id: framework-gitlink
@@ -150,7 +254,7 @@ jobs:
           fi
 
           validation_only=false
-          if [ "${{ github.event_name == 'workflow_dispatch' && github.event.inputs.validate_only == 'true' && github.repository == 'Easton97-Jens/ModSecurity-conector' && github.event.repository.fork == false && (github.ref == 'refs/heads/fix/ci-enforce-readonly-submodule-validation' || (github.ref == 'refs/heads/master' && github.event.repository.default_branch == 'master' && github.ref_protected == true)) }}" = true ]; then
+          if [ "${{ steps.route.outputs.validation_only }}" = true ]; then
             validation_only=true
           fi
 
@@ -188,14 +292,29 @@ jobs:
     env:
       CANDIDATE_SHA: ${{ needs.resolve-submodule-update.outputs.candidate_sha }}
       CURRENT_GITLINK_SHA: ${{ needs.resolve-submodule-update.outputs.current_sha }}
+      RESOLVED_PARENT_SHA: ${{ needs.resolve-submodule-update.outputs.parent_sha }}
+      DEFAULT_BRANCH: ${{ needs.resolve-submodule-update.outputs.base_branch }}
+      SUBMODULE_REF: ${{ needs.resolve-submodule-update.outputs.submodule_ref }}
+      UPDATE_BRANCH: ${{ needs.resolve-submodule-update.outputs.update_branch }}
+      PR_TITLE: ${{ needs.resolve-submodule-update.outputs.pr_title }}
+      PR_MARKER: ${{ needs.resolve-submodule-update.outputs.pr_marker }}
     steps:
       - name: Checkout candidate for read-only validation
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.validate_only == 'true' && github.repository == 'Easton97-Jens/ModSecurity-conector' && github.event.repository.fork == false && (github.ref == 'refs/heads/fix/ci-enforce-readonly-submodule-validation' || (github.ref == 'refs/heads/master' && github.event.repository.default_branch == 'master' && github.ref_protected == true)) && github.sha || github.event.repository.default_branch }}
+          ref: ${{ needs.resolve-submodule-update.outputs.parent_sha }}
           submodules: true
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Verify the resolved Parent baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! printf '%s\n' "$RESOLVED_PARENT_SHA" | grep -Eq '^[0-9a-f]{40}$' || [ "$(git rev-parse HEAD)" != "$RESOLVED_PARENT_SHA" ]; then
+            echo "Validator Parent checkout differs from the resolved immutable baseline." >&2
+            exit 1
+          fi
 
       - name: Read the pinned Framework identity
         id: framework-gitlink
@@ -524,14 +643,39 @@ jobs:
     env:
       CANDIDATE_SHA: ${{ needs.resolve-submodule-update.outputs.candidate_sha }}
       CURRENT_GITLINK_SHA: ${{ needs.resolve-submodule-update.outputs.current_sha }}
+      RESOLVED_PARENT_SHA: ${{ needs.resolve-submodule-update.outputs.parent_sha }}
+      DEFAULT_BRANCH: ${{ needs.resolve-submodule-update.outputs.base_branch }}
+      SUBMODULE_REF: ${{ needs.resolve-submodule-update.outputs.submodule_ref }}
+      UPDATE_BRANCH: ${{ needs.resolve-submodule-update.outputs.update_branch }}
+      PR_TITLE: ${{ needs.resolve-submodule-update.outputs.pr_title }}
+      PR_MARKER: ${{ needs.resolve-submodule-update.outputs.pr_marker }}
     steps:
       - name: Checkout Parent repository without submodules
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ needs.resolve-submodule-update.outputs.parent_sha }}
           submodules: true
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Verify the resolved Parent baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! printf '%s\n' "$RESOLVED_PARENT_SHA" | grep -Eq '^[0-9a-f]{40}$' || [ "$(git rev-parse HEAD)" != "$RESOLVED_PARENT_SHA" ]; then
+            echo "Publisher Parent checkout differs from the resolved immutable baseline." >&2
+            exit 1
+          fi
+          if [ "$DEFAULT_BRANCH" = rust ]; then
+            parent_refs="$(git ls-remote --exit-code origin refs/heads/rust)"
+            parent_ref_count="$(printf '%s\n' "$parent_refs" | awk 'NF { count += 1 } END { print count + 0 }')"
+            parent_ref="$(printf '%s\n' "$parent_refs" | awk 'NF { print $2 }')"
+            parent_head="$(printf '%s\n' "$parent_refs" | awk 'NF { print $1 }')"
+            if [ "$parent_ref_count" != 1 ] || [ "$parent_ref" != refs/heads/rust ] || [ "$parent_head" != "$RESOLVED_PARENT_SHA" ]; then
+              echo "Official Parent rust changed after resolution; refusing publication from a stale baseline." >&2
+              exit 1
+            fi
+          fi
 
       - name: Read the pinned Framework identity
         id: framework-gitlink
@@ -917,7 +1061,11 @@ jobs:
           git fetch --no-tags origin "refs/heads/$DEFAULT_BRANCH:refs/remotes/origin/$DEFAULT_BRANCH"
           MASTER_HEAD="$(git rev-parse "origin/$DEFAULT_BRANCH")"
           if ! printf '%s\n' "$MASTER_HEAD" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "Current Parent master is not a full SHA-1: $MASTER_HEAD" >&2
+            echo "Current Parent base is not a full SHA-1: $MASTER_HEAD" >&2
+            exit 1
+          fi
+          if [ "$DEFAULT_BRANCH" = rust ] && [ "$MASTER_HEAD" != "$RESOLVED_PARENT_SHA" ]; then
+            echo "Official Parent rust changed after resolution; refusing publication from a stale baseline." >&2
             exit 1
           fi
           master_entry="$(git ls-tree "$MASTER_HEAD" -- "$SUBMODULE_PATH")"
@@ -927,15 +1075,15 @@ jobs:
           MASTER_OLD_SHA="$(printf '%s\n' "$master_entry" | awk 'NF { print $3 }')"
           MASTER_GITLINK_PATH="$(printf '%s\n' "$master_entry" | awk 'NF { print $4 }')"
           if [ "$master_entry_count" != "1" ] || [ "$MASTER_GITLINK_MODE" != "160000" ] || [ "$MASTER_GITLINK_TYPE" != "commit" ] || [ "$MASTER_GITLINK_PATH" != "$SUBMODULE_PATH" ] || ! printf '%s\n' "$MASTER_OLD_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "Current Parent master does not contain the expected Framework gitlink." >&2
+            echo "Current Parent base does not contain the expected Framework gitlink." >&2
             exit 1
           fi
           if ! printf '%s\n' "$CURRENT_GITLINK_SHA" | grep -Eq '^[0-9a-f]{40}$' || [ "$MASTER_OLD_SHA" != "$CURRENT_GITLINK_SHA" ]; then
-            echo "Parent master Framework gitlink changed after resolution; refusing to publish a stale candidate transition." >&2
+            echo "Parent base Framework gitlink changed after resolution; refusing to publish a stale candidate transition." >&2
             exit 1
           fi
           if [ "$MASTER_OLD_SHA" = "$CANDIDATE_SHA" ]; then
-            echo "Current Parent master already points to the validated Framework candidate; no branch or pull request will be changed."
+            echo "Current Parent base already points to the validated Framework candidate; no branch or pull request will be changed."
             printf 'published=false\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -943,24 +1091,24 @@ jobs:
           read_open_prs
           read_update_branch
           ORIGINAL_REMOTE_HEAD="$EXPECTED_REMOTE_HEAD"
-          case "$OPEN_PR_COUNT:$UPDATE_BRANCH_PRESENT" in
-            0:false)
+          case "$DEFAULT_BRANCH:$OPEN_PR_COUNT:$UPDATE_BRANCH_PRESENT" in
+            master:0:false|rust:0:false)
               BRANCH_STATE=A
               ;;
-            1:true)
+            master:1:true)
               BRANCH_STATE=B
               ensure_open_pr_is_draft "$OPEN_PR_NUMBER" "$EXPECTED_REMOTE_HEAD"
               verify_open_draft_pr "$OPEN_PR_NUMBER" "$EXPECTED_REMOTE_HEAD"
               verify_open_branch_history
               ;;
-            0:true)
+            master:0:true)
               BRANCH_STATE=C
               git fetch --no-tags origin "refs/heads/$UPDATE_BRANCH:refs/remotes/origin/$UPDATE_BRANCH"
               read_matching_merged_pr
               verify_merged_pr "$MERGED_PR_NUMBER" "$EXPECTED_REMOTE_HEAD"
               ;;
             *)
-              echo "Unsafe maintenance branch/pull-request state: branch=$UPDATE_BRANCH_PRESENT open_prs=$OPEN_PR_COUNT." >&2
+              echo "Unsafe maintenance branch/pull-request state: base=$DEFAULT_BRANCH branch=$UPDATE_BRANCH_PRESENT open_prs=$OPEN_PR_COUNT." >&2
               exit 1
               ;;
           esac
@@ -1035,7 +1183,7 @@ jobs:
             --candidate-framework-root "$GITHUB_WORKSPACE/$SUBMODULE_PATH" \
             --expected-candidate-mrts-sha "$candidate_mrts_sha" \
             --expected-parent-framework-sha "$CANDIDATE_SHA"
-          # Reconstruct exact product-primary bytes from trusted master.
+          # Reconstruct exact product-primary bytes from the trusted Parent base.
           python3 ci/tools/sync-framework-component-versions.py \
             --verify-primary \
             --base "$MASTER_HEAD" \
@@ -1103,13 +1251,13 @@ jobs:
 
           git fetch --no-tags origin "refs/heads/$DEFAULT_BRANCH:refs/remotes/origin/$DEFAULT_BRANCH"
           if [ "$(git rev-parse "origin/$DEFAULT_BRANCH")" != "$MASTER_HEAD" ]; then
-            echo "Parent master changed during publication preparation; refusing to publish a stale gitlink update." >&2
+            echo "Parent base changed during publication preparation; refusing to publish a stale gitlink update." >&2
             exit 1
           fi
           read_open_prs
           read_update_branch
-          case "$BRANCH_STATE" in
-            A)
+          case "$DEFAULT_BRANCH:$BRANCH_STATE" in
+            master:A|rust:A)
               if [ "$OPEN_PR_COUNT" != "0" ] || [ "$UPDATE_BRANCH_PRESENT" != false ]; then
                 echo "Maintenance state changed before normal branch creation." >&2
                 exit 1
@@ -1117,7 +1265,7 @@ jobs:
               gh auth setup-git
               git push origin "$NEW_COMMIT:refs/heads/$UPDATE_BRANCH"
               ;;
-            B)
+            master:B)
               if [ "$OPEN_PR_COUNT" != "1" ] || [ "$UPDATE_BRANCH_PRESENT" != true ] || [ "$EXPECTED_REMOTE_HEAD" != "$ORIGINAL_REMOTE_HEAD" ]; then
                 echo "Maintenance branch or pull request changed before lease-bound update." >&2
                 exit 1
@@ -1126,7 +1274,7 @@ jobs:
               gh auth setup-git
               git push --force-with-lease="refs/heads/$UPDATE_BRANCH:$EXPECTED_REMOTE_HEAD" origin "$NEW_COMMIT:refs/heads/$UPDATE_BRANCH"
               ;;
-            C)
+            master:C)
               if [ "$OPEN_PR_COUNT" != "0" ] || [ "$UPDATE_BRANCH_PRESENT" != true ] || [ "$EXPECTED_REMOTE_HEAD" != "$ORIGINAL_REMOTE_HEAD" ]; then
                 echo "Maintenance branch or pull request changed before lease-bound reuse." >&2
                 exit 1
@@ -1154,6 +1302,8 @@ jobs:
 
           Automated Framework gitlink and component-pin update.
 
+          - Parent base: $DEFAULT_BRANCH at $MASTER_HEAD.
+          - Official Framework source: $SUBMODULE_REF.
           - Previous Framework gitlink: $MASTER_OLD_SHA
           - Proposed Framework gitlink: $CANDIDATE_SHA
           - Validation: the isolated read-only quick check passed.
@@ -1266,9 +1416,9 @@ jobs:
               printf '%s\n' \
                 '## Submodule updater outcome' \
                 '' \
-                'The Framework submodule already points to the reviewed current master commit. No branch, commit, or pull request was created or modified.' \
+                'The Framework submodule already points to the reviewed current official Framework branch commit. No branch, commit, or pull request was created or modified.' \
                 '' \
-                'Das Framework-Submodule zeigt bereits auf den geprüften aktuellen Master-Commit. Es wurde kein Branch, Commit oder Pull Request erstellt oder verändert.' \
+                'Das Framework-Submodule zeigt bereits auf den geprüften aktuellen offiziellen Framework-Branch-Commit. Es wurde kein Branch, Commit oder Pull Request erstellt oder verändert.' \
                 >> "$GITHUB_STEP_SUMMARY"
               ;;
             true)
@@ -1280,10 +1430,10 @@ jobs:
                 '## Submodule updater outcome' \
                 '' \
                 'The Framework submodule update passed the isolated read-only quick check and completed the constrained publisher path.' \
-                'A matching Draft pull request was created or updated only when the current Parent master still required the gitlink change.' \
+                'A matching Draft pull request was created or updated only when the selected Parent base still required the gitlink change.' \
                 '' \
                 'Das Framework-Submodule-Update bestand den isolierten read-only Quick-Check und den eingeschränkten Publisher-Pfad.' \
-                'Ein passender Draft Pull Request wurde nur erstellt oder aktualisiert, wenn der aktuelle Parent-Master die Gitlink-Änderung weiterhin benötigte.' \
+                'Ein passender Draft Pull Request wurde nur erstellt oder aktualisiert, wenn die ausgewählte Parent-Basis die Gitlink-Änderung weiterhin benötigte.' \
                 >> "$GITHUB_STEP_SUMMARY"
               ;;
             *)

@@ -3252,3 +3252,13 @@ crosses the callback. The bounded source review and Rustfmt1.90 fragment check
 pass; compilation and current-head regular CI are pending at this commit. No
 host error injection or new security assessment is performed. Full profile
 acceptance remains0/9.
+
+The authorized Rust integration now incorporates the normally merged updater
+route from Parent628. The merge retains its official Master/Rust selection,
+immutable Parent SHA and fresh-only Rust publication, together with this
+migration's existing six-path production staging and retired compiler-guide
+removal. The paired CI runbooks preserve the Rust build/test/evidence sections
+and add the exact updater routes. Workflow Actionlint/ShellCheck passes. Rust
+product source remains identical to659f7956, whose Stable/MSRV CI passed; the
+separate official Framework pin/gitlink transition remains pending. No retired
+C/Go/SPOP source or caller is restored. Full acceptance remains0/9.
