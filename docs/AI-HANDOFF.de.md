@@ -3,7 +3,51 @@
 **Sprache:** [English](AI-HANDOFF.md) | Deutsch
 
 
-## Aktueller Umfang: ausschließlich HAProxy HTX, 2026-12-29
+## Aktueller Rust-Migrationsstand, 2026-12-30
+
+Das laufende Ziel ersetzt alle projekteigenen C/C++/Go-Implementierungen durch
+gleichwertiges Rust und schließt die neun beibehaltenen Profile ab. Vollständige
+Abnahme bleibt `0/9`; HAProxy SPOP/SPOA ist stillgelegt, HTX bleibt erhalten.
+Normale Zwischencommits/Pushes, Draft-PRs und gewöhnliche Merges nach `rust` in
+Parent/Framework sind autorisiert. Kein master-/Force-/History-Eingriff oder
+MRTS-Schreibzugriff ist autorisiert. C-Befunde vertraulich und lokal halten;
+keine vertiefte Sicherheitsarbeit beginnen.
+
+Apaches begrenztes Stable-/Prefork-/H1-Ergebnis gehört zu Parent `ab813205` und
+Framework `df38935a`: Native48/45TX/209Events/45normaleP5, Original-P3 zuzüglich
+Readiness2TX/10Events/2normaleP5, Rust10 und Clippy PASS. Andere MPM-/Compiler-
+und originale vollständige Body-P4-Anforderungen bleiben offen.
+
+Die Rust-MTP1-Peer-Prüfung gehört zu Parent `02034754` / Framework `09af377d`,
+SDK `3.0.19`, tatsächlichem Stable `1.100.1` und Rust `1.90.0`. Jeder Compiler
+besteht Komponenten- und Produktservice-Lane, vier Rust-Tests und Fixture-
+All-Target-Clippy mit `-D warnings`. Jede Lane hat4TX/16Events/4normaleP5;
+der Service erhält13Frames/2erwarteteEOF-Fehler und getrennte Aufnahme-/Signal-
+Kontrollen. Beide Gegenprüfungen gespeicherter Daten bestehen. Die originale
+Go-Fixture ist im separaten Framework-Entwicklungsstand `fbe3aa8f` stillgelegt;
+ihre genaue Referenz bleibt bei Framework
+`09af377d`. Quellstilllegung und Dokumentationscommits sind von diesem Runtime-
+Paar getrennt. Produktive Go-Middleware und echte Traefik-Hostabnahme bleiben offen.
+
+Der Nutzer hat volle Traefik-Native-UDS-Funktion gewählt. Der private externe
+Host-API-Vorschlag mit35 unausgeführten Regressionstestvektoren ist vorbereitet;
+die Abnahme bleibt bis zur nötigen API und vollständigen Implementierung offen.
+Keine Herabstufung auf ausschließlich gepuffertes Verhalten. Private NGINX-/
+Apache-Pufferung und lighttpd-Rust-Host-ABI sind noch nicht kompiliert oder hostgeprüft.
+
+Parent-Draft-PR635 zielt auf `rust`. Framework-PR345 hat bestandene gewöhnliche
+Prüfungen, aber ein fehlgeschlagenes Sonar-Gate und bleibt offen; der zusätzliche
+Apache-/MTP1-Retirement-/Archivstand `fbe3aa8f` ist auf seinem separaten
+Entwicklungsbranch hochgeladen. Sein nativer Nachweis behält die frühere
+Quellenidentität `09af377d`.
+Aufgezeichnete Framework-Gitlinks/Pins im abhängigen Parent-PR unverändert halten;
+nach separater Framework-Zusammenführung den offiziellen Update-submodules-
+Workflow verwenden. Der unabhängige Policykonflikt im ursprünglichen Checkout
+bleibt erhalten. Die lokale deutsche Entscheidungsübersicht und der Traefik-
+API-Entwurf liegen dort im Hauptordner und werden getrennt von öffentlichen
+Records gepflegt.
+
+## Historischer SPOP-Entfernungsumfang, 2026-12-29
 
 Der Nutzer hat HAProxy SPOP/SPOA ausdrücklich entfernt. Die aktuelle Migration
 umfasst neun Profile mit erhaltenem HAProxy HTX; vollständige Profilabnahme
@@ -14,7 +58,7 @@ beschreiben frühere Quellenstände; ihre SPOP-Befehle und ihr Zehn-Profil-Umfan
 sind historisch und gelten weder als aktuelle Einstiegspunkte noch als HTX-
 Nachweise. Die Entfernungsprüfung steht im bestehenden Rust-Migrations-Change-Record.
 
-## Aktives Ziel und Befugnisse
+## Historischer Befugnisstand, 2026-12-27
 
 Integrationsstand27.12.2026 UTC. Vollständige Migration des projekteigenen C/C++/Go-Codes
 auf Rust über alle zehn Profile und das separate Framework. **Gesamtziel offen.**

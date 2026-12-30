@@ -3,7 +3,48 @@
 **Language:** English | [Deutsch](AI-HANDOFF.de.md)
 
 
-## Current scope: HAProxy HTX only, 2026-12-29
+## Current Rust migration checkpoint, 2026-12-30
+
+The continuing goal replaces all project-owned C/C++/Go implementations with
+equivalent Rust and completes the nine retained profiles. Full acceptance is
+still `0/9`; HAProxy SPOP/SPOA is retired and HTX remains. Normal checkpoint
+commits/pushes, Draft PRs and ordinary merges to `rust` in Parent/Framework are
+authorized. No master/force/history rewrite or MRTS write is authorized.
+Keep C findings private and local; do not start deeper security work.
+
+Apache's bounded Stable/Prefork/H1 result belongs to Parent `ab813205` and
+Framework `df38935a`: native48/45TX/209events/45normalP5, original P3 plus
+readiness2TX/10events/2normalP5, Rust10 and Clippy PASS. Other MPM/compiler and
+original full-body P4 requirements remain open.
+
+Rust MTP1 peer validation belongs to Parent `02034754` / Framework `09af377d`,
+SDK `3.0.19`, actual Stable `1.100.1` and Rust `1.90.0`. Each compiler passes
+component and product-service lanes, four Rust unit tests and fixture all-target
+Clippy with `-D warnings`. Each lane has4TX/16events/4normalP5; service retains
+13frames/2expectedEOF errors and independent admission/signal controls. Both
+stored-data reviews pass. The original Go fixture is retired in the separate
+Framework development checkpoint `fbe3aa8f`;
+its exact reference remains at Framework `09af377d`. Source retirement and
+documentation commits are separate from that runtime pair. Productive Go
+middleware and actual Traefik host acceptance remain open.
+
+The user selected full Traefik native-UDS functionality. The private external
+host-API proposal is prepared, with35 unexecuted regression vectors; acceptance
+stays open until the required API and full implementation are available.
+Never downgrade it to buffered-only behavior. Private NGINX/Apache buffering
+and lighttpd Rust-host-ABI work is not compiled or host-qualified yet.
+
+Parent Draft PR635 targets `rust`. Framework PR345 has passing ordinary checks
+but a failed Sonar gate and remains open; the additional Apache/MTP1 source
+retirement/archive checkpoint `fbe3aa8f` is pushed on its separate development
+branch. Its native proof retains the earlier `09af377d` source identity. Keep the recorded
+Framework gitlink/pins unchanged in the dependent Parent PR; use the official
+Update submodules workflow after the separate Framework dependency is merged.
+The original checkout's unrelated policy conflict remains preserved. The local
+German decision overview and Traefik API draft are in that checkout's main
+folder and are maintained separately from public records.
+
+## Historical SPOP retirement scope, 2026-12-29
 
 The user explicitly removed HAProxy SPOP/SPOA. The current migration covers nine
 profiles with HAProxy HTX retained; full-profile acceptance remains 0/9. Remove
@@ -14,7 +55,7 @@ their SPOP commands and ten-profile scope are historical and must not be used as
 current entry points or as HTX evidence. Current removal validation is recorded
 in the existing Rust migration Change Record.
 
-## Active goal and authority
+## Historical authority snapshot, 2026-12-27
 
 Integration snapshot 2026-12-27 UTC. Complete the user's full project-owned C/C++/Go to Rust
 migration across all ten profiles and Framework. **Overall work is unfinished.**

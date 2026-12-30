@@ -11,6 +11,8 @@
 | Base revision | `5c93451466c71a910254f68ee67d14451f488ca0` |
 | Tested implementation revision | `ab813205e5a9b6d361314d9cb2c43e510dc28cd4` |
 | Tested Framework revision | `df38935ade8ef9a1d0eea22f0e26b0abbc40519c` |
+| MTP1 qualified Parent revision | `02034754fe3927d92836903bed8fa230c722e186` |
+| MTP1 qualified Framework revision | `09af377d815a7fa4bce955a19997c822cd91ed71` |
 
 Status: `IN_PROGRESS`. Full profile acceptance: `0/9`.
 This record follows the current Parent migration PR and is updated for later
@@ -22,7 +24,7 @@ is not another runtime execution or a latest-HEAD qualification.
 
 The user requires complete replacement of project-owned C/C++/Go implementations
 with functionally equivalent Rust and completion of all nine retained profiles.
-The worklist contains 273 inventoried C-family/Go paths; embedded implementations
+The starting worklist inventoried 273 C-family/Go paths; embedded implementations
 and patches still require classification and replacement review. Inventory or
 source removal alone does not establish equivalence.
 
@@ -76,15 +78,22 @@ reduction was selected. Full native-UDS acceptance remains open. A future H2
 reset acknowledgement must also have explicit typed Rust/MSE1 service support;
 the current H1 abort outcome cannot be relabeled as H2.
 
+Separately, the Framework Rust MTP1 test peer now passes Stable/MSRV component,
+service, four-unit and strict-Clippy gates with independent data reviews. Root
+removed only its qualified Go test fixture locally; productive Go middleware
+and the native-UDS external-API requirement above are not retired.
+
 ## Changed files
 
 - Parent implementation: `modsecurity-connectors/apache/src/ffi/response.rs`; integration is owned by Root.
+- `modsecurity-connectors/README.md` / `modsecurity-connectors/README.de.md` and `docs/AI-HANDOFF.md` / `docs/AI-HANDOFF.de.md`: current nine-profile scope, source-bound peer results and remaining requirements.
 - `reports/audits/change-records/CR-20261230-rust-profile-completion.md` and `reports/audits/change-records/CR-20261230-rust-profile-completion.de.md`: this paired progress record.
 
 Later Parent packages update this same record and file list. Framework
 GET/P4 callers, tests and metadata remain a separate change. The Traefik API
 proposal is private task material, not another versioned report or product
-implementation. This documentation update changes only the two records.
+implementation. This Parent record is updated alongside the existing Framework record pair;
+the Framework fixture removal belongs to its separate source change.
 
 ## Commands executed
 
@@ -107,6 +116,9 @@ in `finish-nine-profiles-20261230/apache-native-stable-prefork-v2/result.json`.
 | `cargo test --locked --offline -p modsecurity-connector-apache --lib` | Exit 0; 10 passed, 0 failed, 0 ignored. | Rust component tests in the same emitted ABI target. |
 | `cargo clippy --locked --offline -p modsecurity-connector-apache --all-targets -- -D warnings` | Exit 0. | Warnings-denied all-target Clippy in that ABI target. |
 | v2 supervisor aggregate | `PASS`, exit 0; 2026-12-30 09:59:03–10:01:33 UTC. | This bounded local phase; no hosted CI or full-profile claim. |
+| Recorded Stable/MSRV Rust-peer tests and all-target Clippy `-- -D warnings` | Exit 0 on each compiler; 4 Rust tests each, 0 failed/ignored; scoped Clippy PASS. | Peer source pair and receipts below. |
+| Recorded Stable/MSRV component and product-service peer runs | Four runs PASS; 16 normal transactions / 64 original events / 16 normal P5 in total. | Signal controls counted separately; no Traefik-host qualification. |
+| Independent Stable/MSRV stored-data reviews | PASS for both retained result sets; no new native execution. | Exact independent review hashes below. |
 
 The table reproduces the literal native argv from the retained result. Framework PR `345` retains
 its own source boundary; none of the Parent PASS results is inferred from it.
@@ -119,7 +131,7 @@ requirements remain applicable.
 
 ## Runtime evidence
 
-All statements in this section are bound to implementation
+The Apache observations below are bound to implementation
 `ab813205e5a9b6d361314d9cb2c43e510dc28cd4` and Framework
 `df38935ade8ef9a1d0eea22f0e26b0abbc40519c`, profile
 `apache-rust-native-prefork-h1`, physical Rust `1.100.1`, Apache `2.4.72` and
@@ -162,16 +174,59 @@ No product code is changed by this record update. A subsequent documentation
 revision does not extend the recorded runtime evidence to a different source
 or profile. Full profile acceptance remains `0/9`.
 
+The Rust MTP1 component/service peer is qualified on the separate recorded
+Parent `02034754fe3927d92836903bed8fa230c722e186` / Framework
+`09af377d815a7fa4bce955a19997c822cd91ed71` source pair, with SDK `3.0.19`.
+Stable physically uses Rust `1.100.1` / LLVM `23.1.5`; MSRV uses Rust `1.90.0`
+/ LLVM `20.1.8`. Each compiler passes the four `mtp1-rust-client` Rust tests
+(0 failed/ignored) and warnings-denied `mtp1-peer-fixture` all-target Clippy.
+Each compiler also passes both component and actual product-service peer mode:
+each run has 4 original native transactions, 16 original events and 4 normal
+P5 cleanups. Across these four runs: 16 normal transactions, 64 original events,
+16 normal P5 cleanups.
+
+Each normal service run records 13 observer frames and 2 expected EOF
+observations. Its separate admission/signal controls are not normal-run counts:
+each compiler has one signal-control transaction with 4 events on its error/cleanup
+path and native P5 cleanup. These two controls remain separate from the
+16/64/16 total. All recorded owned processes, sockets and worker projections
+are gone at completion. Independent stored-data reviews pass for both compiler
+runs; these readbacks are not additional native executions.
+
+The summaries bind Parent Rust source digest
+`554b3b13fc0dbfb246318f93d6537f39791849a600b766425129c4fd1d5ec621`
+and Framework source digest
+`946a49fa07e44a7e41e1e422ede3bb251d9ccb5949f29fe64f9e89f7d2714b73`,
+recording Parent dirty/Framework clean. This is peer-contract qualification
+of those snapshots, not a clean/latest-HEAD or actual Traefik-host result.
+
+After both qualifications and independent reviews, Root locally removed only
+`connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go`.
+Its original bytes remain at historical Framework Git reference
+`09af377d815a7fa4bce955a19997c822cd91ed71:connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go`,
+SHA256 `ae31180b603b802ed4fb9bed047c91103ea6ea77d25b906dd799fe622bea4a7a`.
+This closes that test-peer replacement gate; productive Go middleware, actual
+Traefik host acceptance and all nine-profile completion remain open.
+No current source-delivery or later-HEAD runtime result is inferred.
+
+| Peer receipt | SHA256 |
+| --- | --- |
+| `traefik-rust-peer-stable-v1/result.json` | `6139692ac01fa8f4558ca3945f27b412f24d86f886af87b308413364e62777a6` |
+| `resources/mtp1-stable-independent-data-review.json` | `a78223aa279e95f2d09c68bbec2d3837eb5490268c11aaaf2eaa07851be69551` |
+| `traefik-rust-peer-msrv-v1/result.json` | `491395b59d90bba1dfa2df300017431a0a2270965632dd2fdacc98015715b5ac` |
+| `resources/mtp1-msrv-independent-data-review.json` | `4419720b958f03858fea34dc93588f9bf0cf783353ddbc7dcfbada657c57e4d8` |
+
 ## Known limitations
 
-The full migration is unfinished. The 273-path worklist plus embedded and
-patch implementations remains open. This package now has the bounded Stable
-Prefork/H1 observations above; Worker/Event for this response-source checkpoint,
-MSRV and additional original P2/P4 catalogue cases remain `NOT_RUN`. Further
-Apache/profile acceptance and all remaining equivalence/retirement decisions
-remain open. Traefik's full native-UDS requirement remains unchanged and blocked
-on the external API and subsequent implementation/acceptance, not reduced to
-bounded buffering.
+The full migration remains unfinished. Remaining C-family/Go, embedded and
+patch implementations and all nine full-profile gates remain open; the current
+tracked C-family/Go/include count is272 (Parent123/Framework149), after the
+one qualified test-fixture removal. Apache Worker/Event,
+MSRV and additional original P2/P4 catalogue cases at its response-source
+checkpoint remain NOT_RUN. The MTP1 peer component/service/compiler gates above
+are closed for their exact pair; they do not close actual Traefik/productive
+middleware or full native-UDS acceptance. Its full requirement and external API
+prerequisite remain unchanged, without buffered reduction.
 
 ## Remaining risks
 
@@ -183,25 +238,31 @@ runtime implementation.
 
 ## Checks not run and rationale
 
-No test/build/Clippy/native command was rerun for this documentation update;
-the actual v2 results above replace the earlier corresponding `NOT_RUN` entries.
-Current-package Worker/Event, MSRV, additional original P2/P4 cases and broader
-profile acceptance remain `NOT_RUN`. All 35 proposed Traefik API regression
-vectors are `NOT_RUN` and the API remains `NOT_IMPLEMENTED`.
+The retained Apache and later Stable/MSRV peer results are observed successes;
+none was rerun for this four-record documentation update. Apache Worker/Event,
+MSRV and further original P2/P4/full-profile checks remain NOT_RUN at its bound
+checkpoint. All 35 external Traefik-API proposal vectors remain NOT_RUN and
+that API remains NOT_IMPLEMENTED. Actual Traefik host/productive middleware
+and complete profile acceptance remain open.
 
-Root reran the native Change Record checker after this update: PASS (structure
-only), and reviewed the scoped EN/DE diff; `git diff --check` passes. Independent
-readback of the retained native results also passes without extending their
-scope. Hosted CI for this documentation head, updater replay and full-repository
-bilingual/link checks remain pending. No new build, native test or scan was
-performed for these documentation changes. No coverage percentage, full
-migration completion, merge or latest-HEAD runtime result is claimed.
+The official archive author now includes direct Rust fixture tests without
+selecting them automatically: genuine RED then the same eight Python tests
+GREEN, Ruff/AST PASS. Its generated archive records 9863 available definitions
+in744 source records, including the four actual MTP1 Rust tests; the retired
+Go definition is absent. Default70 selectors/92 cases and Rust13 selectors/13
+cases remain unchanged; both official binding authors pass unchanged. The
+13 peer Python tests also pass after Go removal. All five standalone Framework
+documentation checks and the Parent bilingual/link and record-schema checks
+pass. The first Parent bilingual invocation lacked CONNECTOR_REVISION and
+stopped before checking; the explicit0203/09af context-correct invocation passes.
+Final delivery/current-head CI remains pending. No new native execution,
+coverage, full migration, merge or later-HEAD runtime result is inferred.
 
 ## Final diff and review status
 
-This English/German pair preserves the native scaffold's required headings and
-identity fields. The update records actual source-bound Apache results,
-separates the initial setup STOP, preserves the open work and records the
-full-function Traefik decision. Both files are updated together as Root adds
-later packages/results. Status remains `IN_PROGRESS`, `0/9`. Root owns final
-validation, commit, push, PR progress and integration.
+The existing bilingual record identity is preserved. The bounded MTP1 peer
+compiler/component/service gates are closed on their exact recorded source
+pair; the qualified local Go-fixture removal is recorded separately from
+unproved actual Traefik/productive middleware/full-profile acceptance.
+Apache evidence retains its original source pair and scope. Root owns current
+authors, documentation, Git/delivery and CI. Status IN_PROGRESS, full acceptance 0/9.

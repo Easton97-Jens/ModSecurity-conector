@@ -2,13 +2,14 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
-Die Rust-Migration umfasst zehn Host-Profile. Das Root-`Cargo.toml` führt die
+Die Rust-Migration umfasst neun beibehaltene Host-Profile; HAProxy SPOP ist entfernt.
+Das Root-`Cargo.toml` führt die
 Connector-Crates als Workspace-Member. Die Tabelle erfasst den Stand der
 Rust-Adapter und die Voraussetzungen für die Host-Anbindung.
 
-Die unten genannten Host-Läufe sind historische Ergebnisse der Übergabe vom
-2026-12-20, keine neue Abnahme späterer Änderungen. Native Apache-/NGINX-Exports
-bleiben Gerüste; eine kompilierte `cdylib` belegt kein ladbares Host-Modul.
+Jedes Hostergebnis gehört zu seinem aufgezeichneten Quell-/Host-/Compilertupel
+und qualifiziert keine späteren Änderungen. Native Apache-/NGINX-Module haben
+begrenzte echte Hostnachweise. Eine kompilierte `cdylib` allein belegt kein Hostverhalten.
 Das separate Crate `ext_authz` ist ein experimenteller Prototyp und ersetzt
 weder den Composite-Dienst noch einen Nachweis der Produktionsreife.
 
@@ -22,7 +23,7 @@ weder den Composite-Dienst noch einen Nachweis der Produktionsreife.
 | `lighttpd` | lighttpd stock/Sidecar | Gemeinsame Runtime/CLI, privater Request-Spool, fortlaufende HTTP/1.1-Responses, beobachtete Schreibvorgänge und Receipts. Volle lighttpd-Host-/Differenz-/Last-/Mehrkernabnahme offen. |
 | `nginx` | NGINX-HTTP-Modul | Native Registrierung, Hooks und Filter implementiert; begrenzte H1-Nachweise. Vollständige Protokoll-/Hostparität bleibt offen. |
 | `traefik` | Traefik native UDS | MSE1-CLI mit gemeinsamer Runtime und native Komponentenprüfungen bestehen; Go-Middleware bleibt erhalten. Volle Traefik-Host-Abnahme ist offen. |
-| `traefik` | Traefik forwardAuth | Echter asynchroner Controller/CLI, privates MTP1/MRC1 und begrenzte Go-Interoperabilität bestehen. Volle Startup-/Hostparität bleibt offen. |
+| `traefik` | Traefik forwardAuth | Echter asynchroner Controller/CLI und privates MTP1/MRC1. Rust-Komponenten-/Service-Peer-Lanes, vier Rust-Tests und Clippy bestehen auf Stable 1.100.1 und Rust 1.90.0 für Parent `02034754` / Framework `09af377d`; der alte Framework-Go-Testpeer ist stillgelegt. Produktive Go-Middleware und volle Traefik-Hostparität bleiben offen. |
 
 Core erzwingt `#![forbid(unsafe_code)]` und verwendet `zeroize` für Speicherlöschung.
 `NativeOps` verbietet ebenfalls unsafe. `LoadedEngine` bleibt Nicht-Send/Nicht-Sync;

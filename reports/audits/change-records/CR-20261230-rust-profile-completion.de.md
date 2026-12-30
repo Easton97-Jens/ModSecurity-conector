@@ -11,6 +11,8 @@
 | Basis-Revision | `5c93451466c71a910254f68ee67d14451f488ca0` |
 | Geprüfte Implementierungsrevision | `ab813205e5a9b6d361314d9cb2c43e510dc28cd4` |
 | Geprüfte Framework-Revision | `df38935ade8ef9a1d0eea22f0e26b0abbc40519c` |
+| MTP1-qualifizierte Parent-Revision | `02034754fe3927d92836903bed8fa230c722e186` |
+| MTP1-qualifizierte Framework-Revision | `09af377d815a7fa4bce955a19997c822cd91ed71` |
 
 Status: `IN_PROGRESS`. Vollständige Profilabnahme: `0/9`.
 Dieser Record begleitet den aktuellen Parent-Migrations-PR und wird für spätere
@@ -22,7 +24,7 @@ kein neuer Lauf und qualifiziert keinen neueren HEAD zur Laufzeit.
 
 Der Nutzer verlangt den vollständigen funktional gleichwertigen Rust-Ersatz
 projekteigener C/C++/Go-Implementierungen und die Fertigstellung aller neun
-verbleibenden Profile. Die Arbeitsliste enthält 273 inventarisierte
+verbleibenden Profile. Die Ausgangsarbeitsliste inventarisierte 273
 C-family/Go-Pfade; eingebettete Implementierungen und Patches erfordern weitere
 Klassifizierung und Ersatzprüfung. Inventar oder reine Quellentfernung
 belegen keine Gleichwertigkeit.
@@ -81,16 +83,23 @@ Herabstufung. Die vollständige Native-UDS-Abnahme bleibt offen. Ein künftiges
 H2-Reset-ACK benötigt zusätzlich explizite typisierte Rust/MSE1-Serviceunterstützung;
 das bestehende H1-Abort-Outcome darf nicht als H2 umetikettiert werden.
 
+Getrennt bestehen für den Framework-Rust-MTP1-Testpeer jetzt Stable-/MSRV-
+Component-, Service-, Vier-Unit- und strenge Clippy-Gates samt unabhängigen
+Datenreviews. Root entfernte lokal nur dessen qualifizierte Go-Testfixture;
+produktive Go-Middleware und obige externe Native-UDS-API-Anforderung bleiben.
+
 ## Geänderte Dateien
 
 - Parent-Implementierung: `modsecurity-connectors/apache/src/ffi/response.rs`; Root verantwortet die Integration.
+- `modsecurity-connectors/README.md` / `modsecurity-connectors/README.de.md` und `docs/AI-HANDOFF.md` / `docs/AI-HANDOFF.de.md`: aktueller Neunprofilumfang, quellgebundene Peerergebnisse und offene Anforderungen.
 - `reports/audits/change-records/CR-20261230-rust-profile-completion.md` und `reports/audits/change-records/CR-20261230-rust-profile-completion.de.md`: dieses Fortschrittsrecord-Paar.
 
 Spätere Parent-Pakete aktualisieren denselben Record und dessen Dateiliste.
 Framework-GET/P4-Caller, Tests und Metadaten bleiben eine getrennte Änderung.
 Der Traefik-API-Vorschlag ist privates Aufgabenmaterial, kein weiterer
 versionierter Bericht und keine Produktimplementierung. Dieses
-Dokumentationsupdate ändert nur die zwei Records.
+Parent-Paar wird neben dem bestehenden Framework-Recordpaar fortgeschrieben;
+die Fixtureentfernung gehört zu dessen getrennter Quelländerung.
 
 ## Ausgeführte Befehle
 
@@ -114,6 +123,9 @@ Umgebung und Stagestatus stehen in
 | `cargo test --locked --offline -p modsecurity-connector-apache --lib` | Exit 0; 10 bestanden, 0 fehlgeschlagen, 0 ignoriert. | Rust-Komponententests im selben erzeugten ABI-Target. |
 | `cargo clippy --locked --offline -p modsecurity-connector-apache --all-targets -- -D warnings` | Exit 0. | All-Target-Clippy mit verbotenen Warnungen in diesem ABI-Target. |
 | v2-Supervisoraggregat | `PASS`, Exit 0; 2026-12-30 09:59:03–10:01:33 UTC. | Diese begrenzte lokale Phase; keine gehostete CI oder vollständige Profilabnahme. |
+| Protokollierte Stable-/MSRV-Rustpeer-Tests und All-Target-Clippy `-- -D warnings` | Je Compiler Exit 0; je 4 Rust-Tests, 0 fehlgeschlagen/ignoriert; begrenztes Clippy PASS. | Peerquellpaar und Receipts unten. |
+| Protokollierte Stable-/MSRV-Component- und Produktservice-Peerläufe | Vier Läufe PASS; zusammen 16 normale Transaktionen / 64 Originalevents / 16 normale P5. | Signalkontrollen getrennt gezählt; keine Traefik-Hostqualifikation. |
+| Unabhängige Stable-/MSRV-Stored-Data-Reviews | PASS für beide aufbewahrten Ergebnissätze; keine neue Native-Ausführung. | Exakte unabhängige Reviewhashes unten. |
 
 Die Tabelle übernimmt die wörtlichen Native-argv aus dem aufbewahrten Ergebnis.
 Framework-PR `345` behält seine eigene Quellgrenze; keines der Parent-PASS-
@@ -127,7 +139,7 @@ und Testanforderungen bleiben anwendbar.
 
 ## Runtime-Evidence
 
-Alle Aussagen dieses Abschnitts sind an Implementierung
+Die Apache-Beobachtungen unten sind an Implementierung
 `ab813205e5a9b6d361314d9cb2c43e510dc28cd4` und Framework
 `df38935ade8ef9a1d0eea22f0e26b0abbc40519c`, Profil
 `apache-rust-native-prefork-h1`, physisches Rust `1.100.1`, Apache `2.4.72` und
@@ -173,17 +185,62 @@ Dieses Recordupdate verändert keinen Produktcode. Eine spätere
 Dokumentationsrevision erweitert die protokollierte Runtime-Evidenz nicht auf
 andere Quellen oder Profile. Die vollständige Profilabnahme bleibt `0/9`.
 
+Der Rust-MTP1-Component-/Service-Peer ist für das getrennte protokollierte
+Quellpaar Parent `02034754fe3927d92836903bed8fa230c722e186` / Framework
+`09af377d815a7fa4bce955a19997c822cd91ed71` mit SDK `3.0.19` qualifiziert.
+Stable verwendet physisch Rust `1.100.1` / LLVM `23.1.5`, MSRV Rust `1.90.0`
+/ LLVM `20.1.8`. Je Compiler bestehen die vier Rust-Tests von `mtp1-rust-client`
+(0 fehlgeschlagen/ignoriert) und All-Target-Clippy für `mtp1-peer-fixture` mit
+verbotenen Warnungen. Je Compiler bestehen Component- und tatsächlicher
+Produktservice-Peermodus: jeder Lauf mit 4 originalen nativen Transaktionen,
+16 Originalevents und 4 normalen P5-Cleanups. Über diese vier Läufe: 16 normale
+Transaktionen, 64 Originalevents und 16 normale P5-Cleanups.
+
+Jeder normale Servicelauf erfasst 13 Observerframes und 2 erwartete EOF-
+Beobachtungen. Separate Admission-/Signal-Kontrollen sind keine normalen
+Laufzahlen: je Compiler eine Signal-Kontrolltransaktion mit 4 Fehler-/
+Abbruchevents und nativem P5-Cleanup. Diese zwei Kontrollen bleiben vom
+16/64/16-Total getrennt. Sämtliche protokollierten eigenen Prozesse, Sockets
+und Workerprojektionen sind bei Abschluss entfernt. Unabhängige Stored-Data-
+Reviews bestehen für beide Compilerläufe; diese Readbacks sind keine weiteren
+Native-Ausführungen.
+
+Die Summaries binden Parent-Rust-Quelldigest
+`554b3b13fc0dbfb246318f93d6537f39791849a600b766425129c4fd1d5ec621`
+und Framework-Quelldigest
+`946a49fa07e44a7e41e1e422ede3bb251d9ccb5949f29fe64f9e89f7d2714b73`
+bei Parent dirty/Framework clean. Das qualifiziert den Peervertrag dieser
+Quellstände, keinen Clean-/Latest-HEAD oder tatsächlichen Traefik-Hostlauf.
+
+Nach beiden Qualifikationen und unabhängigen Reviews entfernte Root lokal nur
+`connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go`.
+Originalbytes bleiben unter historischer Framework-Gitreferenz
+`09af377d815a7fa4bce955a19997c822cd91ed71:connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go`
+erhalten, SHA256
+`ae31180b603b802ed4fb9bed047c91103ea6ea77d25b906dd799fe622bea4a7a`.
+Damit ist der Ersatz dieses Testpeers geprüft; produktive Go-Middleware,
+echte Traefik-Hostabnahme und vollständige Neunprofilabnahme bleiben offen.
+Aktuelle Quelllieferung oder Runtime-Ergebnisse späterer HEADs werden nicht
+abgeleitet.
+
+| Peer receipt | SHA256 |
+| --- | --- |
+| `traefik-rust-peer-stable-v1/result.json` | `6139692ac01fa8f4558ca3945f27b412f24d86f886af87b308413364e62777a6` |
+| `resources/mtp1-stable-independent-data-review.json` | `a78223aa279e95f2d09c68bbec2d3837eb5490268c11aaaf2eaa07851be69551` |
+| `traefik-rust-peer-msrv-v1/result.json` | `491395b59d90bba1dfa2df300017431a0a2270965632dd2fdacc98015715b5ac` |
+| `resources/mtp1-msrv-independent-data-review.json` | `4419720b958f03858fea34dc93588f9bf0cf783353ddbc7dcfbada657c57e4d8` |
+
 ## Bekannte Einschränkungen
 
-Die Gesamtmigration ist unvollständig. Die Arbeitsliste mit 273 Pfaden sowie
-eingebetteten und Patch-Implementierungen bleibt offen. Dieses Paket besitzt
-jetzt die obigen begrenzten Stable-Prefork/H1-Beobachtungen; Worker/Event für
-diesen Responsequellstand, MSRV und zusätzliche originale P2/P4-Katalogfälle
-bleiben `NOT_RUN`. Weitere Apache-/Profilabnahme und alle übrigen
-Gleichwertigkeits-/Retiremententscheidungen bleiben offen. Traefiks volle
-Native-UDS-Anforderung bleibt unverändert und wartet auf externe API sowie
-anschließende Implementierung/Abnahme; sie wird nicht auf begrenztes Puffern
-reduziert.
+Die Gesamtmigration bleibt unvollständig. Übrige C-family/Go-, eingebettete
+und Patchimplementierungen sowie alle neun vollständigen Profilgates bleiben
+offen. Aktuell verbleiben272 getrackte C-family/Go-/Include-Dateien
+(Parent123/Framework149), nach der einen qualifizierten Testfixtureentfernung. Apache
+Worker/Event, MSRV und weitere originale P2/P4-Katalogfälle bleiben für dessen
+Responsequellcheckpoint NOT_RUN. Die obigen MTP1-Peer-Component-/Service-/
+Compilergates sind für ihr exaktes Paar geschlossen; echte Traefik-/produktive
+Middleware- und volle Native-UDS-Abnahme bleiben offen. Volle Anforderung und
+externe API-Voraussetzung bleiben ohne gepufferte Herabstufung erhalten.
 
 ## Verbleibende Risiken
 
@@ -195,28 +252,33 @@ deren Verfügbarkeit oder erfolgreiche Runtime-Implementierung.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Für dieses Dokumentationsupdate wurde kein Test-/Build-/Clippy-/Native-Befehl
-erneut ausgeführt; die tatsächlichen v2-Ergebnisse oben ersetzen die vorherigen
-zugehörigen `NOT_RUN`-Einträge. Worker/Event, MSRV, zusätzliche originale
-P2/P4-Fälle und weitergehende Profilabnahme dieses Pakets bleiben `NOT_RUN`.
-Alle 35 vorgeschlagenen Traefik-API-Regressionsvektoren sind `NOT_RUN`; die
-API bleibt `NOT_IMPLEMENTED`.
+Aufbewahrte Apache- und spätere Stable-/MSRV-Peer-Ergebnisse sind beobachtete
+Erfolge; für dieses Vier-Record-Dokumentationsupdate wurde nichts wiederholt.
+Apache Worker/Event, MSRV und weitere originale P2/P4-/Vollprofilprüfungen
+bleiben am gebundenen Checkpoint NOT_RUN. Alle 35 vorgeschlagenen externen
+Traefik-API-Vektoren bleiben NOT_RUN und die API NOT_IMPLEMENTED. Echte
+Traefik-Host-/produktive Middleware- und vollständige Profilabnahme bleiben offen.
 
-Root hat nach diesem Update den nativen Change-Record-Prüfer erneut ausgeführt:
-PASS (nur Struktur), und den begrenzten EN/DE-Diff geprüft; `git diff --check`
-besteht. Auch die unabhängige Gegenprüfung der aufbewahrten nativen Ergebnisse
-besteht, ohne deren Umfang zu erweitern. Gehostete CI für diesen Dokumentations-
-HEAD, Updater-Wiederholung und repositoryweite Bilingual-/Linkprüfungen bleiben
-offen. Für diese Dokumentationsänderungen wurden kein neuer Build, nativer Test
-oder Scan ausgeführt. Coverage-Prozentsatz, vollständiger Migrationsabschluss,
-Merge oder ein Runtime-Ergebnis für den neuesten HEAD werden nicht behauptet.
+Der offizielle Archivautor erfasst jetzt direkte Rust-Fixturetests ohne
+automatische Auswahl: echter RED, danach dieselben acht Python-Tests GREEN;
+Ruff/AST PASS. Das erzeugte Archiv enthält 9863 verfügbare Definitionen in744
+Quellrecords, darunter die vier tatsächlichen MTP1-Rust-Tests; die stillgelegte
+Go-Definition fehlt. Standard70 Selektoren/92 Fälle und Rust13 Selektoren/13
+Fälle bleiben unverändert; beide offiziellen Bindingautoren bestehen ohne
+Änderung. Auch die13 Peer-Python-Tests bestehen nach Go-Entfernung. Alle fünf
+eigenständigen Framework-Dokumentationsprüfungen sowie Parent-Bilingual-/Link-
+und Recordschema-Prüfung bestehen. Beim ersten Parent-Bilinguallauf fehlte
+CONNECTOR_REVISION; er stoppte vor der Prüfung. Mit explizitem0203/09af-Kontext
+besteht der korrigierte Aufruf. Finale Lieferung/aktuelle Head-CI bleiben offen.
+Kein neuer Nativlauf, Coverage-, Gesamtmigrations-, Merge- oder späterer-HEAD-
+Runtime-Erfolg wird daraus abgeleitet.
 
 ## Finaler Diff- und Review-Status
 
-Dieses englisch-deutsche Paar erhält vorgeschriebene Überschriften und
-Identitätsfelder des nativen Scaffolds. Das Update erfasst tatsächliche
-quellgebundene Apache-Ergebnisse, trennt den ersten Setup-STOP, erhält offene
-Arbeit und protokolliert die volle Traefik-Funktionsentscheidung. Beide Dateien
-werden gemeinsam fortgeschrieben, sobald Root spätere Pakete/Ergebnisse ergänzt.
-Status bleibt `IN_PROGRESS`, `0/9`. Root verantwortet finale Validierung, Commit,
-Push, PR-Fortschritt und Integration.
+Die bestehende zweisprachige Recordidentität bleibt erhalten. Begrenzte
+MTP1-Peer-Compiler-/Component-/Servicegates sind am exakten protokollierten
+Quellpaar geschlossen; qualifizierte lokale Go-Fixtureentfernung ist von offener
+echter Traefik-/produktiver Middleware-/Vollprofilabnahme getrennt. Apache-
+Evidenz behält ihr ursprüngliches Paar und ihren Umfang. Root verantwortet
+aktuelle Autoren, Dokumentation, Git/Lieferung und CI. Status IN_PROGRESS,
+vollständige Abnahme 0/9.
