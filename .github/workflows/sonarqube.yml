@@ -58,9 +58,7 @@ jobs:
               "sonar.organization": "easton97-jens",
               "sonar.host.url": "https://sonarcloud.io",
               "sonar.sources": "modsecurity-core,modsecurity-rs,modsecurity-connectors",
-              "sonar.tests": "tests",
               "sonar.inclusions": "**/*.rs",
-              "sonar.test.inclusions": "**/*.rs",
           }
           settings = Path("sonar-project.properties")
           info = settings.lstat()
@@ -84,7 +82,10 @@ jobs:
           if properties != expected:
               raise SystemExit("Parent Sonar identity or Rust scope differs from the reviewed contract")
 
-          scopes = tuple(expected["sonar.sources"].split(",") + expected["sonar.tests"].split(","))
+          scopes = tuple(expected["sonar.sources"].split(","))
+          for scope in scopes:
+              if not Path(scope).is_dir():
+                  raise SystemExit("Parent Rust source directory is absent: " + scope)
           entries = subprocess.run(
               ["git", "ls-files", "--stage", "-z"],
               check=True, stdout=subprocess.PIPE,
