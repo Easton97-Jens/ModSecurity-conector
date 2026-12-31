@@ -56,11 +56,18 @@ Result `53551cd9` and independent stored-data review `920d67dc` pass. All initia
 and reloaded workers use65534; cleanup is unforced, with0 remaining host PIDs.
 The first preflight BLOCKED77 result `26a3602e` remains unchanged; one explicit
 public www chmod0755 fixes umask0077, with genuine RED/GREEN and101 lane tests.
-New H2 runtime evidence and remaining profile criteria stay open. Full acceptance
-remains `IN_PROGRESS`, `0/9`. Source closure is `321+127/full448`; the official
-archive now has `9934/746/85`. Raw data, STOPs,58 keepers and partial reviews
-remain preserved. The retired Stable Target must never again be a compiler target.
-Earlier dated host results retain their own source/artifact identities.
+The new H2 runs on Parent `dd3f2899` / Framework `6a373347` pass on both
+compilers: two normal CLI runs,36 HTTP cases,34 native transactions,162 events
+and34 normal P5 cleanups. Initial/reload TLS1.3/h2 wire data, physical Strict/
+default-Off resets, HEAD, parallel/follow-up traffic and original owners pass.
+Result `03f8e073` and independent stored-data review `c95b5d01` pass. Artifacts,
+worker UID/GID65534, mappings and complete unforced cleanup are verified; all
+prior H3 evidence remains unchanged. This H2 lane adds no Buffered-Allow claim.
+Remaining profile and legacy-retirement criteria stay open; full acceptance
+remains `IN_PROGRESS`, `0/9`. Source closure stays `321+127/full448`.
+Raw data, STOPs,58 keepers and partial reviews remain preserved. The retired
+Stable Target must never again be a compiler target. Earlier dated host results
+retain their own source/artifact identities.
 
 ## Latest verified checkpoint, 2026-12-30
 

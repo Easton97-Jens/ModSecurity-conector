@@ -137,11 +137,18 @@ Datenreview `920d67dc` bestehen. Initiale und neu geladene Worker nutzen65534;
 Cleanup ist ungezwungen mit0 verbliebenen Host-PIDs. Der erste Preflight-BLOCKED77
 `26a3602e` bleibt erhalten. Genau ein öffentliches www chmod0755 korrigiert
 Umask0077 nach echtem RED/GREEN und101 bestandenen Lanetests.
-Neue H2-Runtime-Evidenz und weitere Profilkriterien bleiben offen. Vollständige
-Abnahme bleibt `IN_PROGRESS`, `0/9`. Quellabschluss ist `321+127/full448`;
-das offizielle Archiv enthält nun `9934/746/85`. Rohdaten, STOPs,58 Keeper und
-Teilreviews bleiben erhalten. Das stillgelegte Stable-Target darf nie wieder
-Compilerziel werden. Frühere Hostresultate behalten ihre Quell-/Artefaktidentität.
+Die neuen H2-Läufe mit Parent `dd3f2899` / Framework `6a373347` bestehen auf
+beiden Compilern: zwei normale CLI-Läufe,36 HTTP-Fälle,34 native Transaktionen,
+162 Events und34 normale P5-Cleanups. Initial-/Reload-TLS1.3/h2-Wiredaten, echte
+Strict-/Default-Off-Resets, HEAD, parallele/Folgeanfragen und Originalowner bestehen.
+Ergebnis `03f8e073` und unabhängiger gespeicherter Datenreview `c95b5d01` bestehen.
+Artefakte, Worker-UID/GID65534, Mappings und vollständiges ungezwungenes Cleanup
+sind geprüft; alle früheren H3-Belege bleiben unverändert. Diese H2-Lane liefert
+keinen zusätzlichen Buffered-Allow-Nachweis. Weitere Profil- und Altcodeablöse-
+kriterien bleiben offen; vollständige Abnahme bleibt `IN_PROGRESS`, `0/9`.
+Quellabschluss bleibt `321+127/full448`. Rohdaten, STOPs,58 Keeper und Teilreviews
+bleiben erhalten. Das stillgelegte Stable-Target darf nie wieder Compilerziel
+werden. Frühere Hostresultate behalten ihre eigene Quell-/Artefaktidentität.
 
 ## Besitz und Phasen
 
