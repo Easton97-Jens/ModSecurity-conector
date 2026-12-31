@@ -32,10 +32,35 @@ The final private output tests are identical across actual Rust1.90.0 and1.100.1
 27 run,0failed/ignored/filtered after real RED20pass/7semantic assertion failures.
 The earlier26-test checkpoint remains retained. Root checks all ten source hashes,
 reviews the two prior functional blockers and formats only the integrated copies
-with physical1.90; private source/tests remain immutable. Full normal package/FFI
-build, libtests/all-target Clippy and new actual host evidence remain `NOT_RUN`.
-The Framework original-case adapter and canonical source registration are separate
-Framework work. No C reference is retired on these pure tests; full acceptance0/9.
+with physical1.90; private source/tests remain immutable.
+
+The following normal Stable qualification is recorded on 2026-12-31.
+The qualified Stable checkpoint uses Parent
+`1064c09d57a9bff3aadb779c19247e619bf56c72` and Framework
+`9e7ff47907235a625252c8d49d4c35175318943f`, unmodified stock NGINX
+`1.31.11`/H3, SDK `3.0.19` and physical Rust `1.100.1`. The full normal
+package/FFI build passes; all 36 lib tests pass with 0 failed/ignored/filtered,
+and all-target Clippy passes with `-D warnings`. Module
+`682bcb6965ba43f28388ef3edd100dd24656fa3b3b9745354e6c0b042415b4ab`
+remains unchanged after qualification.
+
+Result `nginx-buffered-stable-resume-v1/result.json` (`4ceff5c9`) and independent
+`independent-qualified-review-v1.json` (`be2a21ac`, 53 checks/0 findings) record this
+checkpoint. The new
+`productions/nginx-1.31.11-rust-1.100.1-BUILD-REVIEW.json` (`fbae259d`) passes the
+ordinary Framework `select_artifacts` consumer with 26 inputs and no rebuild.
+The historical DRAFT, initial STOP and 58 product keepers remain unchanged.
+
+The subsequent Framework startup correction keeps all 35 existing catalogue tests,
+15 original-phase tests and 5 new startup regressions; the integrated 55-test run
+and Ruff pass. This does not change the build's recorded source identity.
+MSRV package/FFI qualification and new original-host runs remain `NOT_RUN`.
+Full migration acceptance remains `IN_PROGRESS`, `0/9`; earlier dated host
+results retain their own source/artifact identities.
+
+The Framework original-case adapter, preceding-phase event correction and source
+registration are separate Framework work. No C reference is retired on these
+build/unit results alone.
 
 ## Motivation and problem statement
 

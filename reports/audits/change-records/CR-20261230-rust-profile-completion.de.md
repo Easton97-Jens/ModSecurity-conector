@@ -34,10 +34,34 @@ Die finalen privaten Ausgabetests sind auf echtem Rust1.90.0 und1.100.1 identisc
 Assertionfehlern. Der frühere26er-Checkpoint bleibt erhalten. Root prüft alle zehn
 Quellhashes, reviewt die zwei vorherigen Funktionsblocker und formatiert nur die
 integrierten Kopien mit physischem1.90; private Quellen/Tests bleiben unverändert.
-Vollständiger normaler Paket-/FFI-Build, Libtests/Clippy aller Targets und neue
-echte Hostevidenz bleiben `NOT_RUN`. Originalfalladapter und kanonische
-Quellregistrierung sind getrennte Framework-Arbeit. Auf Basis dieser reinen
-Tests wird keine C-Referenz retiriert; vollständige Abnahme0/9.
+
+Die folgende normale Stable-Qualifikation ist am 2026-12-31 protokolliert.
+Der qualifizierte Stable-Checkpoint verwendet Parent
+`1064c09d57a9bff3aadb779c19247e619bf56c72` und Framework
+`9e7ff47907235a625252c8d49d4c35175318943f`, unveränderten Stock-NGINX
+`1.31.11`/H3, SDK `3.0.19` und physisches Rust `1.100.1`. Der vollständige normale
+Paket-/FFI-Build besteht; alle 36 Libtests bestehen mit 0 failed/ignored/filtered,
+und Clippy aller Targets besteht mit `-D warnings`. Modul
+`682bcb6965ba43f28388ef3edd100dd24656fa3b3b9745354e6c0b042415b4ab`
+bleibt nach der Qualifikation unverändert.
+
+Ergebnis `nginx-buffered-stable-resume-v1/result.json` (`4ceff5c9`) und unabhängiges
+`independent-qualified-review-v1.json` (`be2a21ac`, 53 checks/0 findings) halten diesen
+Checkpoint fest. Das neue
+`productions/nginx-1.31.11-rust-1.100.1-BUILD-REVIEW.json` (`fbae259d`) besteht den
+gewöhnlichen Framework-Consumer `select_artifacts` mit 26 Inputs ohne Neubuild.
+Der historische DRAFT, initiale STOP und 58 Produktkeeper bleiben unverändert.
+
+Die spätere Framework-Startkorrektur erhält alle 35 bestehenden Katalogtests,
+15 Originalphasentests und 5 neuen Startregressionen; der integrierte 55-Test-Lauf
+und Ruff bestehen. Das ändert die aufgezeichnete Quellidentität des Builds nicht.
+MSRV-Paket-/FFI-Qualifikation und neue Original-Hostläufe bleiben `NOT_RUN`.
+Vollständige Migrationsabnahme bleibt `IN_PROGRESS`, `0/9`; frühere datierte
+Hostresultate behalten ihre eigene Quell-/Artefaktidentität.
+
+Originalfalladapter, Korrektur vorheriger Phasen-Events und Quellregistrierung
+sind getrennte Framework-Arbeit. Allein auf Basis dieser Build-/Unitresultate
+wird keine C-Referenz retiriert.
 
 ## Motivation und Problemstellung
 

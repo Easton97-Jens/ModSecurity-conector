@@ -3,9 +3,34 @@
 **Language:** English | [Deutsch](AI-HANDOFF.de.md)
 
 
-## NGINX qualification in progress, 2026-12-30
+## NGINX qualification in progress, 2026-12-31
 
-NGINX buffering is now integrated in ten Rust files for normal qualification. Final private output routing passes the same27tests on1.90.0/1.100.1; physical1.90 formatting passes on integrated copies. Full package/FFI/libtest/all-target Clippy and actual selected1.31.11/H3-host qualification remain pending. Framework original P2/P3/P4 materialization is integrated; independent review found a missing preceding-phase event sequence and its TDD correction is active. Source registry adds five Parent Rust paths and one Framework test (321+127/full448); canonical authors/checkpoint/delivery are pending. Full migration remainsIN_PROGRESS0/9.
+NGINX buffering is integrated in ten Rust files. The Framework original P2/P3/P4
+adapter and complete preceding-phase event sequences are integrated. The private
+27-test and physical1.90 formatting checkpoints retain their original scope.
+
+The qualified Stable checkpoint uses Parent
+`1064c09d57a9bff3aadb779c19247e619bf56c72` and Framework
+`9e7ff47907235a625252c8d49d4c35175318943f`, unmodified stock NGINX
+`1.31.11`/H3, SDK `3.0.19` and physical Rust `1.100.1`. The full normal
+package/FFI build passes; all 36 lib tests pass with 0 failed/ignored/filtered,
+and all-target Clippy passes with `-D warnings`. Module
+`682bcb6965ba43f28388ef3edd100dd24656fa3b3b9745354e6c0b042415b4ab`
+remains unchanged after qualification.
+
+Result `nginx-buffered-stable-resume-v1/result.json` (`4ceff5c9`) and independent
+`independent-qualified-review-v1.json` (`be2a21ac`, 53 checks/0 findings) record this
+checkpoint. The new
+`productions/nginx-1.31.11-rust-1.100.1-BUILD-REVIEW.json` (`fbae259d`) passes the
+ordinary Framework `select_artifacts` consumer with 26 inputs and no rebuild.
+The historical DRAFT, initial STOP and 58 product keepers remain unchanged.
+
+The subsequent Framework startup correction keeps all 35 existing catalogue tests,
+15 original-phase tests and 5 new startup regressions; the integrated 55-test run
+and Ruff pass. This does not change the build's recorded source identity.
+MSRV package/FFI qualification and new original-host runs remain `NOT_RUN`.
+Full migration acceptance remains `IN_PROGRESS`, `0/9`; earlier dated host
+results retain their own source/artifact identities.
 
 ## Latest verified checkpoint, 2026-12-30
 
