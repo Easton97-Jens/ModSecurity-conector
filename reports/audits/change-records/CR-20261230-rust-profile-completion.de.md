@@ -55,9 +55,32 @@ Der historische DRAFT, initiale STOP und 58 Produktkeeper bleiben unverändert.
 Die spätere Framework-Startkorrektur erhält alle 35 bestehenden Katalogtests,
 15 Originalphasentests und 5 neuen Startregressionen; der integrierte 55-Test-Lauf
 und Ruff bestehen. Das ändert die aufgezeichnete Quellidentität des Builds nicht.
-MSRV-Paket-/FFI-Qualifikation und neue Original-Hostläufe bleiben `NOT_RUN`.
-Vollständige Migrationsabnahme bleibt `IN_PROGRESS`, `0/9`; frühere datierte
-Hostresultate behalten ihre eigene Quell-/Artefaktidentität.
+Das MSRV-Ergebnis `c1f82228` besteht den vollständigen normalen Paket-/FFI-Build
+mit physischem Rust `1.90.0`, alle 36 ungefilterten Libtests mit
+0 failed/ignored/filtered und Clippy aller Targets mit `-D warnings`. Sein Modul ist
+`ab99bb9c3a4ccbc3077926126f3477d4a2a21da89c744f68a7a4ed4ce4314d21`.
+Der unabhängige Datenreview `d54902f5` umfasst 15 Gruppen und bleibt ein Teilreview.
+Root schloss seine sieben Restgruppen in
+`root-completed-qualified-review-v1.json` ab; ein unabhängiger Gesamt-PASS wird
+nicht behauptet. Der MSRV-PASS-BuildReview `16defc2c` besteht den tatsächlichen
+gewöhnlichen Consumer.
+
+Der tatsächliche H1-Originalfalllauf verwendet Parent
+`e6f4249c3bd1b8cad53c5eeaccbfe56ac922e0e5` und Framework
+`95b29e1945740bf0d96f0948dba54f9ae12d1da8`. Jeder Compiler führt vier normale
+CLI-Lanes mit fünf unveränderten Deny-Originalen aus: P1-Paar und P2/P3/P4.
+Zusammen sind das acht CLI-Läufe, 10 Transaktionen, 42 Events, 10 normale
+P5-Cleanups und vier Origin-Requests; HTTP- und native Readiness-Transaktionen
+sind jeweils 0. Jede Cleanupgruppe endet mit 0 PIDs. Ergebnis `f810d043` und
+unabhängiger gespeicherter Hostreview `f0c430fe` bestehen; die Compilerergebnisse
+behalten getrennt Stable `0382161d` und MSRV `d60d1fe9` als Identität.
+
+Neue Buffered-Allow-/Wiedergabeprüfungen, neue H2/H3-Runtime-Evidenz und weitere
+Profilkriterien bleiben offen. Vollständige Abnahme bleibt `IN_PROGRESS`, `0/9`.
+Quellabschluss `321+127/full448` und Archivzählstände `9929/746/85` sind unverändert.
+Rohdaten, STOPs, 58 Keeper und Teilreviews bleiben erhalten. Das gesicherte,
+stillgelegte Stable-Target darf nie wieder als Compilerziel verwendet werden.
+Frühere datierte Hostresultate behalten ihre eigene Quell-/Artefaktidentität.
 
 Originalfalladapter, Korrektur vorheriger Phasen-Events und Quellregistrierung
 sind getrennte Framework-Arbeit. Allein auf Basis dieser Build-/Unitresultate

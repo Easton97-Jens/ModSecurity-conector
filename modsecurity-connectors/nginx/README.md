@@ -104,9 +104,31 @@ The historical DRAFT, initial STOP and 58 product keepers remain unchanged.
 The subsequent Framework startup correction keeps all 35 existing catalogue tests,
 15 original-phase tests and 5 new startup regressions; the integrated 55-test run
 and Ruff pass. This does not change the build's recorded source identity.
-MSRV package/FFI qualification and new original-host runs remain `NOT_RUN`.
-Full migration acceptance remains `IN_PROGRESS`, `0/9`; earlier dated host
-results retain their own source/artifact identities.
+The MSRV result `c1f82228` passes the full normal package/FFI build on physical
+Rust `1.90.0`, all 36 unfiltered lib tests with 0 failed/ignored/filtered and
+all-target Clippy with `-D warnings`. Its module is
+`ab99bb9c3a4ccbc3077926126f3477d4a2a21da89c744f68a7a4ed4ce4314d21`.
+Independent data review `d54902f5` covers 15 groups and remains a partial review.
+Root completed its seven remaining groups in
+`root-completed-qualified-review-v1.json`; no independent overall PASS is claimed.
+The MSRV PASS BuildReview `16defc2c` passes the actual ordinary consumer.
+
+The actual H1 original-case run uses Parent
+`e6f4249c3bd1b8cad53c5eeaccbfe56ac922e0e5` and Framework
+`95b29e1945740bf0d96f0948dba54f9ae12d1da8`. Each compiler runs four normal CLI
+lanes with five unchanged denial originals: the P1 pair and P2/P3/P4.
+Together these are eight CLI runs, 10 transactions, 42 events, 10 normal P5
+cleanups and four Origin requests; HTTP and native readiness transactions are
+both 0. Every cleanup group ends with 0 PIDs. Result `f810d043` and independent
+stored host review `f0c430fe` pass; compiler results remain separately identified
+as Stable `0382161d` and MSRV `d60d1fe9`.
+
+New buffered allow/replay checks, new H2/H3 runtime evidence and remaining profile
+criteria stay open. Full acceptance remains `IN_PROGRESS`, `0/9`. Source closure
+`321+127/full448` and archive counts `9929/746/85` are unchanged. Raw data, STOPs,
+58 keepers and partial reviews remain preserved. The secured, retired Stable
+Target must never again be used as a compiler target. Earlier dated host results
+retain their own source/artifact identities.
 
 ## Ownership and phase handling
 
