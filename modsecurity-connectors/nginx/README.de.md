@@ -127,12 +127,21 @@ sind jeweils 0. Jede Cleanupgruppe endet mit 0 PIDs. Ergebnis `f810d043` und
 unabhängiger gespeicherter Hostreview `f0c430fe` bestehen; die Compilerergebnisse
 behalten getrennt Stable `0382161d` und MSRV `d60d1fe9` als Identität.
 
-Neue Buffered-Allow-/Wiedergabeprüfungen, neue H2/H3-Runtime-Evidenz und weitere
-Profilkriterien bleiben offen. Vollständige Abnahme bleibt `IN_PROGRESS`, `0/9`.
-Quellabschluss `321+127/full448` und Archivzählstände `9929/746/85` sind unverändert.
-Rohdaten, STOPs, 58 Keeper und Teilreviews bleiben erhalten. Das gesicherte,
-stillgelegte Stable-Target darf nie wieder als Compilerziel verwendet werden.
-Frühere datierte Hostresultate behalten ihre eigene Quell-/Artefaktidentität.
+Der neue H3-Lauf mit Parent `2b82f642` / Framework `a24fa31a` besteht auf
+beiden physischen Compilern mit den unveränderten qualifizierten Modulen:
+zwei normale CLI-Läufe,42 HTTP-Fälle,40 native Transaktionen,192 Events und
+40 normale P5-Cleanups. Buffered-Allow liefert jeweils exakt18 Bodybytes mit
+Digest `c09c17ba`; ursprünglicher Worker-/Transaktionsowner bleibt über Precommit-
+P4/EOS und P5 erhalten. Ergebnis `53551cd9` und unabhängiger gespeicherter
+Datenreview `920d67dc` bestehen. Initiale und neu geladene Worker nutzen65534;
+Cleanup ist ungezwungen mit0 verbliebenen Host-PIDs. Der erste Preflight-BLOCKED77
+`26a3602e` bleibt erhalten. Genau ein öffentliches www chmod0755 korrigiert
+Umask0077 nach echtem RED/GREEN und101 bestandenen Lanetests.
+Neue H2-Runtime-Evidenz und weitere Profilkriterien bleiben offen. Vollständige
+Abnahme bleibt `IN_PROGRESS`, `0/9`. Quellabschluss ist `321+127/full448`;
+das offizielle Archiv enthält nun `9934/746/85`. Rohdaten, STOPs,58 Keeper und
+Teilreviews bleiben erhalten. Das stillgelegte Stable-Target darf nie wieder
+Compilerziel werden. Frühere Hostresultate behalten ihre Quell-/Artefaktidentität.
 
 ## Besitz und Phasen
 

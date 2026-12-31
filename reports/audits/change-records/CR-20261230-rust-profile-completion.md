@@ -73,12 +73,20 @@ both 0. Every cleanup group ends with 0 PIDs. Result `f810d043` and independent
 stored host review `f0c430fe` pass; compiler results remain separately identified
 as Stable `0382161d` and MSRV `d60d1fe9`.
 
-New buffered allow/replay checks, new H2/H3 runtime evidence and remaining profile
-criteria stay open. Full acceptance remains `IN_PROGRESS`, `0/9`. Source closure
-`321+127/full448` and archive counts `9929/746/85` are unchanged. Raw data, STOPs,
-58 keepers and partial reviews remain preserved. The secured, retired Stable
-Target must never again be used as a compiler target. Earlier dated host results
-retain their own source/artifact identities.
+The new H3 run on Parent `2b82f642` / Framework `a24fa31a` passes both
+physical compilers using the unchanged qualified modules: two normal CLI runs,
+42 HTTP cases, 40 native transactions, 192 events and 40 normal P5 cleanups.
+Each Buffered-Allow returns exactly18 body bytes with digest `c09c17ba` and
+retains its original worker/transaction owner through precommit P4/EOS and P5.
+Result `53551cd9` and independent stored-data review `920d67dc` pass. All initial
+and reloaded workers use65534; cleanup is unforced, with0 remaining host PIDs.
+The first preflight BLOCKED77 result `26a3602e` remains unchanged; one explicit
+public www chmod0755 fixes umask0077, with genuine RED/GREEN and101 lane tests.
+New H2 runtime evidence and remaining profile criteria stay open. Full acceptance
+remains `IN_PROGRESS`, `0/9`. Source closure is `321+127/full448`; the official
+archive now has `9934/746/85`. Raw data, STOPs,58 keepers and partial reviews
+remain preserved. The retired Stable Target must never again be a compiler target.
+Earlier dated host results retain their own source/artifact identities.
 
 The Framework original-case adapter, preceding-phase event correction and source
 registration are separate Framework work. No C reference is retired on these
