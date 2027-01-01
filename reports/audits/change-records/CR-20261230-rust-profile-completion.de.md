@@ -847,3 +847,13 @@ keinen gebündelten Host; eine unabhängige Kopie (`619c4a1d`) bleibt erhalten.
 Der unabhängige Host-/DSO-Artefaktreview `81a8dcff` bestätigt Originalinputs,
 Reihenfolge, Flags, ELF- und Symbolbindungen. Standalone-Harness und Symbolprüfung
 sind keine Hostausführung oder vollständige native MSRV-/Profilabnahme.
+
+### Workspace-Formatkorrektur nach CI (2027-01-01)
+
+Die Stable-/MSRV-CI stoppte vor Kompilierung und Tests an der Importsortierung
+des neuen Harness. Die vorherige lokale Formatprüfung verwendete Edition2024,
+der Workspace verwendet Edition2021. Ausschließlich die Reihenfolge zweier
+Importnamen wurde korrigiert; alle elf Methodentexte und Assertions bleiben
+bytegleich. Der tatsächliche Workspace-Befehl `cargo fmt --all -- --check`
+besteht mit physischem Cargo/rustfmt1.90. Frühere native Belege behalten ihre
+ursprüngliche Quellidentität; dies beansprucht keinen weiteren nativen Lauf.

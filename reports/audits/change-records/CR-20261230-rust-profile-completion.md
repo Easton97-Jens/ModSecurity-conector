@@ -792,3 +792,13 @@ an independent copy (`619c4a1d`) is retained. Independent host/DSO artifact revi
 `81a8dcff` confirms original inputs, order, flags, ELF and symbol bindings.
 Standalone harness and symbol checks are not host execution or full native
 MSRV/profile acceptance.
+
+### Workspace format correction after CI (2027-01-01)
+
+Stable/MSRV CI stopped before compilation and tests on import ordering in the
+new harness. The earlier local format check selected edition2024, while the
+workspace uses edition2021. Only the order of two imported names was corrected;
+all eleven method bodies and assertions remain byte-identical. The actual
+workspace command `cargo fmt --all -- --check` passes with physical
+Cargo/rustfmt1.90. Earlier native receipts retain their original source identity;
+this does not claim another native execution.

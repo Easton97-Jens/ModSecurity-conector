@@ -9,7 +9,7 @@ const _: fn() = host_test_link::emit;
 
 #[cfg(test)]
 mod tests {
-    use super::host_test_link::{HOST_OBJECT_NAMES, parse_args};
+    use super::host_test_link::{parse_args, HOST_OBJECT_NAMES};
 
     fn valid() -> Vec<String> {
         let mut args = vec![
