@@ -469,3 +469,45 @@ No code, guard, original case, default selection, inventory/archive or revision
 pin changes belong to this result-documentation step. No new whole-Main, P2,
 threads, reload, load or full-profile qualification follows. **Full-profile
 acceptance remains 0/10**; the wider migration remains unfinished.
+
+## Importing an existing Rust-host ABI-2 build review
+
+`tools/build-rust-host-abi2.py` validates an explicitly selected existing Rust
+host review through the Framework Rust-host reader and copies its exact bytes
+to a fresh external build directory. It does not compile, link, start a host,
+change historical producer identities or grant runtime acceptance. The current
+Parent/Framework execution context and source binding must already be valid;
+the internal profile is `lighttpd-rust-patched-native`. The ordinary native
+compiler, SDK, preflight, configuration and later runtime requirements still
+apply to execution through the Framework lane.
+
+Select a private physical manifest and its SHA-256 explicitly:
+
+```json
+{
+  "schema": "lighttpd-rust-host-import/v1",
+  "review": {"path": "/private/builds/rust-host-review.json", "sha256": "<64 lowercase hex characters>"}
+}
+```
+
+```sh
+"$PYTHON" modsecurity-connectors/lighttpd/tools/build-rust-host-abi2.py \
+  --import-manifest "$RUST_HOST_IMPORT_MANIFEST" \
+  --import-manifest-sha256 "$RUST_HOST_IMPORT_MANIFEST_SHA256" \
+  --build-root "$BUILD_ROOT/rust-host-import"
+```
+
+The imported review retains all nine typed stage receipts and their original
+source/context/raw-receipt references. The current import adapter is a separate
+identity. The reader checks the 340 source members, original and transformed
+58-object tuples, generated-source provenance, actual SDK/module/archive,
+selected 23-symbol binding and six C delegates, and three measured link
+receipts. Ordinary archive linking requires all 33 explicit Rust roots plus
+the corresponding actual unique text-symbol proof; source-call and runtime
+callback completeness outside the selected scope remain unproved.
+
+Import success returns the selected review path and digest with
+`imported=true`, `fresh_build_performed=false` and `http_executed=false`. It
+establishes build-only selection. Original HTTP cases, phase and byte-range
+behavior, owner/P5/cleanup and independent live no-CRS provenance remain
+separate host/profile requirements. Full migration acceptance remains **0/9**.

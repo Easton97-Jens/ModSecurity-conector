@@ -3,6 +3,30 @@
 **Sprache:** [English](AI-HANDOFF.md) | Deutsch
 
 
+## Lighttpd-Rust-Buildnachweis: Quellencheckpoint, 2027-01-01
+
+Aktuell werden öffentlicher Rust-Hostreader/Vertrag/Dispatcher und ausdrücklich
+bytegleicher Importadapter ergänzt.69Reader-/Lane- und23Importtests bestehen,
+gemessene Zeilenabdeckung99,72%/99,32%; ursprüngliche47+11Methoden sowie Legacy-/
+gemeinsame Prüfungen bleiben erhalten. Quellenabschluss359Parent+130Framework
+=489, Core13+1offline und Default70/92; Produktionsgitlink/Pins/MRTS unverändert.
+Getrennte native Rust1.90-Pakettests33/36 und All-Target-Clippy-Dwarnings bestehen.
+Gemessener neuer Linkfb2ebc56/unabhängig61c7a33c belegt Host+zweiDSOs, keinen
+Hoststart.
+
+Tatsächlicher typisierter Produktimport bleibt offen: strikten Gesamt-
+Rustquellenvertrag beibehalten. Altes Modul619c4a1d hat gleiche105Produktions-
+quellen, der neue öffentliche Integrationstest gehört jedoch nicht zu seiner
+historischen Gesamtquellenkennung (eda75f53). Frischer normaler Parent---lib-
+Modulbuild benötigt einen finanzierten Target; tatsächlicher Produktionsabschluss
+allein238,93MiB vor zusätzlichen Compiler-Zwischendaten. Nicht mit alter Prognose
+176MiBTarget/208MiBPhase starten. Die verbrauchte39-Datei-Freigabe autorisiert
+keine weitere Cachelöschung. Live-No-CRS-Herkunft sowie tatsächliche Originalfall-/
+Host-/Profilabnahme bleiben offen. Vollabnahme0/9, volle Traefik-Funktion mit
+externem API-Hold und ausschließlich lokale private C-Befunde bleiben erhalten.
+Historische CI-Belege unten qualifizieren keinen späteren Quellenstand.
+
+
 ## Laufender NGINX-Qualifikationsstand, 31.12.2026
 
 NGINX-Pufferung ist in zehn Rustdateien integriert. Der originale Framework-

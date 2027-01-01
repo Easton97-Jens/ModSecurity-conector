@@ -3,6 +3,28 @@
 **Language:** English | [Deutsch](AI-HANDOFF.de.md)
 
 
+## Lighttpd Rust build-review source checkpoint, 2027-01-01
+
+The current work adds the public Rust-host review reader/contract/dispatcher
+and explicit byte-preserving import adapter.69 reader/lane and23 import tests
+pass, scoped line coverage99.72%/99.32%; original47+11methods and legacy/shared
+gates are preserved. Source closure359Parent+130Framework=489, core13+1offline
+and default70/92; production gitlink/pins/MRTS unchanged. The separate native
+Rust1.90 package tests33/36 and all-target Clippy-Dwarnings pass. Fresh measured
+linkfb2ebc56/independent61c7a33c proves host+twoDSOs, not host execution.
+
+Actual typed product import is still open: keep the strict whole-Rust-source
+contract. Old module619c4a1d has equal105production sources but excludes the new
+public integration test from its historical full source identity (eda75f53).
+A fresh normal Parent --lib module build needs a financed target; actual
+production closure alone is238.93MiB before compiler transients. Do not start
+it under the earlier176MiB target/208MiB phase forecast. No new cache deletion
+is authorized by the consumed39-file consent. Runtime no-CRS provenance and
+original host/profile acceptance remain open. Full acceptance0/9, Traefik full-
+function API hold and private-local C findings preserved. Published historical
+CI results below do not qualify a later source head.
+
+
 ## NGINX qualification in progress, 2026-12-31
 
 NGINX buffering is integrated in ten Rust files. The Framework original P2/P3/P4

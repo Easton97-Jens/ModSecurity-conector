@@ -498,3 +498,48 @@ keine Code-, Guard-, Originalfall-, Defaultauswahl-, Inventar-/Archiv- oder
 Revisionspinänderungen. Daraus folgen keine neue Whole-Main-, P2-, Thread-,
 Reload-, Last- oder vollständige Profilqualifikation. **Vollständige
 Profilabnahme bleibt 0/10**; die gesamte Migration bleibt unvollständig.
+
+## Vorhandenen Rust-Host-ABI-2-Buildnachweis importieren
+
+`tools/build-rust-host-abi2.py` prüft einen ausdrücklich ausgewählten vorhandenen
+Rust-Hostnachweis mit dem Framework-Rust-Hostreader und kopiert dessen exakte
+Bytes in ein neues externes Buildverzeichnis. Das Werkzeug kompiliert und
+linkt nicht, startet keinen Host, ändert keine historischen Produzentenkennungen
+und erteilt keine Laufzeitabnahme. Der aktuelle Parent-/Framework-Ausführungskontext
+und die Quellenbindung müssen bereits gültig sein; das interne Profil lautet
+`lighttpd-rust-patched-native`. Für die Ausführung über die Framework-Lane gelten
+weiterhin die normalen Compiler-, SDK-, Preflight-, Konfigurations- und späteren
+Laufzeitanforderungen.
+
+Ein privates physisches Manifest und dessen SHA-256 ausdrücklich auswählen:
+
+```json
+{
+  "schema": "lighttpd-rust-host-import/v1",
+  "review": {"path": "/private/builds/rust-host-review.json", "sha256": "<64 lowercase hex characters>"}
+}
+```
+
+```sh
+"$PYTHON" modsecurity-connectors/lighttpd/tools/build-rust-host-abi2.py \
+  --import-manifest "$RUST_HOST_IMPORT_MANIFEST" \
+  --import-manifest-sha256 "$RUST_HOST_IMPORT_MANIFEST_SHA256" \
+  --build-root "$BUILD_ROOT/rust-host-import"
+```
+
+Der importierte Nachweis behält alle neun typisierten Stufenbelege und deren
+ursprüngliche Quellen-/Kontext-/Rohbelegreferenzen. Der aktuelle Importadapter
+hat eine getrennte Kennung. Der Reader prüft die 340 Quelldateien, ursprünglichen
+und transformierten Tupel aus 58 Objekten, Herkunft der generierten Quellen,
+tatsächliches SDK/Modul/Archiv, die ausgewählte Bindung von 23 Symbolen und
+sechs C-Delegaten sowie drei gemessene Linkbelege. Der normale Archivlink
+erfordert alle 33 expliziten Rust-Wurzeln und den zugehörigen tatsächlichen
+Nachweis eindeutiger Textsymbole. Vollständige Quellenaufruf- und
+Laufzeit-Callbackauflösung außerhalb des ausgewählten Bereichs bleiben unbelegt.
+
+Ein erfolgreicher Import liefert den ausgewählten Nachweispfad und Digest mit
+`imported=true`, `fresh_build_performed=false` und `http_executed=false`. Das
+belegt ausschließlich die Buildauswahl. Originale HTTP-Fälle, Phasen- und
+Bytebereichsverhalten, Owner/P5/Cleanup und unabhängige Live-No-CRS-Herkunft
+bleiben getrennte Host-/Profilanforderungen. Vollständige Migrationsabnahme
+weiterhin **0/9**.
