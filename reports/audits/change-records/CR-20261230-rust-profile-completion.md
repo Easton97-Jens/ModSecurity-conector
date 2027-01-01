@@ -67,6 +67,34 @@ checkpoint does not replace the live C-hook path or accept a profile.
 Full migration remains IN_PROGRESS,0/9. Source-pair admission and actual new-head
 CI are separate delivery evidence; historical065cbdb3does not qualify new files.
 
+### Public SDK projection and real external objects
+
+The new offline project_sdk.py and byte-identical declarations-only.patch
+make the source step reproducible through the checked-in version contract.
+Eleven frozen Framework behavior methods first fail solely on the absent
+implementation, then all pass without skips. Ruff and functional source review
+pass. Scoped stdlib measurement covers217/268 executable projector lines
+(80.9701%, line coverage, not branch coverage); no package is installed. The
+normal55-test aggregate passes separately. The literal patch uses the same
+exact-file Git whitespace data attribute as the existing release-pinned patch;
+its context bytes and upstream indentation remain unchanged. The actual CLI
+projects the selected official897120-byte archive:
+340files/5632313original bytes, with a complete readback identical to the
+configured SDK source (`0ca41296` receipt). Its source-only phase uses6537600B
+within its separate16MiB reserve. A preliminary metadata-only forecast wrongly
+assumed less than4MiB and stopped before creating an output; the measured
+5.6MB size is retained and financed, not hidden by changing product limits.
+
+A separate real CMake run now builds all59 fresh objects:58 active product
+units and the original Lemon generator. Original release files, config.h,
+nine configured recipes and actual BUILD_TESTING=ON stay unchanged. Original
+warning/ABI flags and18additional section/inlining controls remain. Result
+`bb8f0d88` binds actual object/tool/command identities and timestamps. The
+observed SDK-stage peak is19925848B and compiler-TMP/other peak254154B; the
+original140GiB/free-space limits remain. This is external object production,
+not a Rust-bound final host or runtime qualification. Rebinding, six original
+helper aliases, final33-provider link, Parent9 and host acceptance remain open.
+
 ## NGINX buffered-response integration, 2026-12-30
 
 Ten Rust files integrate explicit body modes, bounded anonymous response capture,

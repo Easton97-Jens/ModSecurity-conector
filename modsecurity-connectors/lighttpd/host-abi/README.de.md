@@ -39,6 +39,35 @@ erzeugt `lighttpd.rs`, `layout_assertions.rs` und `c-layouts.json` im
 Cargo-`OUT_DIR` aus echten SDK-Deklarationen und 21 ausgewählten Typlayouts.
 Handgeschriebene ABI-Prüffiktionen sind keine Buildeingaben.
 
+## SDK-Quelle mit reinen Deklarationsänderungen reproduzieren
+
+Der offline arbeitende [Quellprojektor](tools/project_sdk.py) liest den bestehenden
+lighttpd-Versionsvertrag des Parent und prüft den SHA-256 des ausgewählten
+Releasearchivs. Er wendet [declarations-only.patch](bindgen/declarations-only.patch)
+auf genau `src/http_chunk.h`, `src/plugin.h`, `src/plugins.h` und `src/request.h`
+an. Alle anderen Releasedateien und ihre Bytes bleiben erhalten. Die Ausgabe
+muss ein frisches absolutes Verzeichnis außerhalb des Checkouts sein; ihr
+übergeordnetes Verzeichnis muss bereits existieren.
+
+Mit dem bestehenden Archiv unter dem externen Buildroot:
+
+```sh
+python3 modsecurity-connectors/lighttpd/host-abi/tools/project_sdk.py \
+  --archive "$BUILD_ROOT/lighttpd-1.4.85.tar.xz" \
+  --output "$BUILD_ROOT/lighttpd-abi2-source"
+```
+
+Der Befehl schreibt ein JSON-Quellreceipt auf stdout. Es wird außerhalb des
+projizierten Quellbaums gespeichert und enthält vollständige Hashlisten der
+Release-/Projektionsdateien sowie die vier geänderten Header. Es behauptet
+weder Konfiguration noch Build oder Laufzeitausführung. Netzwerkzugriff und
+Compileraufrufe gibt es nicht. Elf unveränderte Framework-Verhaltenstests
+bestehen nach ihrem ursprünglichen RED; Standardfälle und Selektoren bleiben.
+Auch die tatsächliche CLI projiziert alle340Dateien des ausgewählten offiziellen
+Archivs; jeder Ausgabehash stimmt mit dem konfigurierten SDK des bestandenen
+nativen Bibliotheksbuilds überein. Ein vollständiger Hostproduzent muss die
+Quelle weiterhin konfigurieren und passende SDK-Eingaben bereitstellen.
+
 ## Features und externe Definitionen
 
 `native-abi2` ist standardmäßig aktiv und aktiviert echte SDK-Bindings,

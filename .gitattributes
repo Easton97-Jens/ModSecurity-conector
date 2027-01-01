@@ -1,3 +1,4 @@
 # This is a literal release-pinned unified diff.  Its context prefixes and
 # upstream tab indentation are patch data, not whitespace in repository source.
 connectors/lighttpd/patches/*.patch -whitespace
+modsecurity-connectors/lighttpd/host-abi/bindgen/declarations-only.patch -whitespace

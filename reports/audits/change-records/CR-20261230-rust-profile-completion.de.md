@@ -72,6 +72,36 @@ ersetzt den aktiven C-Hookpfad nicht und nimmt kein Profil ab.
 Die Gesamtmigration bleibt IN_PROGRESS,0/9. Quellpaarzulassung und echte CI
 am neuen Head sind eigene Liefernachweise;065cbdb3qualifiziert keine neuen Dateien.
 
+### Öffentliche SDK-Projektion und echte externe Objekte
+
+Das neue offline arbeitende project_sdk.py und die bytegleiche Datei
+declarations-only.patch reproduzieren den Quellschritt über den versionierten
+Versionsvertrag. Elf eingefrorene Framework-Verhaltenstests scheitern zuerst
+allein an der fehlenden Implementierung und bestehen anschließend ohne Skips.
+Ruff und funktionaler Quellreview bestehen. Die getrennte stdlib-Messung deckt
+217/268 ausführbare Projektorzeilen ab (80,9701%, Zeilen-, keine Branchabdeckung);
+kein Paket ist installiert. Das normale55-Test-Aggregat besteht getrennt. Der
+literale Patch erhält dasselbe dateigenau eingegrenzte Git-Whitespace-Datenattribut
+wie der vorhandene releasegebundene Patch; Kontextbytes und Upstream-Einrückung
+bleiben erhalten. Die tatsächliche CLI projiziert
+das ausgewählte offizielle897120-Byte-Archiv:340Dateien/5632313Originalbytes,
+mit vollständigem Readback identisch zur konfigurierten SDK-Quelle (Receipt
+`0ca41296`). Die reine Quellphase belegt6537600B innerhalb ihrer getrennten
+16MiB-Reserve. Eine vorläufige Metadatenprognose nahm fälschlich weniger als
+4MiB an und stoppte vor Erzeugung einer Ausgabe; die gemessenen5,6MB werden
+finanziert und nicht durch veränderte Produktgrenzen verborgen.
+
+Ein getrennter tatsächlicher CMake-Lauf baut jetzt alle59 frischen Objekte:
+58aktive Produkteinheiten und den ursprünglichen Lemon-Generator. Originale
+Releasedateien, config.h, neun konfigurierte Rezepte und tatsächliches
+BUILD_TESTING=ON bleiben gleich. Ursprüngliche Warn-/ABI-Flags und18zusätzliche
+Sektions-/Inliningkontrollen bleiben erhalten. Ergebnis `bb8f0d88` bindet echte
+Objekt-/Tool-/Befehlsidentitäten und Zeitstempel. Der beobachtete SDK-Stagepeak
+beträgt19925848B, Compiler-TMP/Otherpeak254154B; die ursprünglichen140GiB-/
+Freiraumgrenzen bleiben. Das ist externe Objektproduktion, kein final mit Rust
+verknüpfter Host und keine Laufzeitabnahme. Rebinding, sechs Originalhelper-Aliasse,
+finaler33-Provider-Link, Parent9 und Hostabnahme bleiben offen.
+
 ## NGINX-Integration gepufferter Antworten, 30.12.2026
 
 Zehn Rustdateien integrieren ausdrückliche Bodymodi, begrenzte anonyme

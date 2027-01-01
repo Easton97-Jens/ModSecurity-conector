@@ -39,6 +39,33 @@ explicit argument file. `build.rs` generates `lighttpd.rs`,
 SDK declarations and 21 selected type layouts. Handwritten ABI fixtures are
 not build inputs.
 
+## Reproduce the declaration-only SDK source
+
+The offline [source projector](tools/project_sdk.py) reads the existing Parent
+lighttpd version contract and verifies the selected release archive SHA-256.
+It applies [declarations-only.patch](bindgen/declarations-only.patch) to exactly
+`src/http_chunk.h`, `src/plugin.h`, `src/plugins.h` and `src/request.h`.
+Every other release file and its bytes are retained. The output must be a
+fresh absolute directory outside the checkout; its parent must already exist.
+
+With the existing archive under your external build root:
+
+```sh
+python3 modsecurity-connectors/lighttpd/host-abi/tools/project_sdk.py \
+  --archive "$BUILD_ROOT/lighttpd-1.4.85.tar.xz" \
+  --output "$BUILD_ROOT/lighttpd-abi2-source"
+```
+
+The command writes a JSON source receipt to stdout. Save it outside the
+projected source tree. It records both complete release/projected file hash
+maps and the four changed headers; it asserts neither configuration nor build
+or runtime execution. There is no network access or compiler invocation.
+Eleven unchanged Framework behavior tests pass after their initial RED;
+standard cases and selectors are unaffected. The actual CLI also projects all
+340 files from the selected official archive; every output hash matches the
+configured SDK used by the passed native-library build. A complete host
+producer must still configure the source and supply matching SDK inputs.
+
 ## Features and external providers
 
 `native-abi2` is enabled by default and enables genuine SDK bindings, layout
