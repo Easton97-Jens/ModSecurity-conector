@@ -199,6 +199,31 @@ Worker-/Mehrkern-, Encoding-, C-Differenz-, Fehler-/Fuzz-/Mutations-/Last- und
 Hard-Native-Hang-Abnahme bleiben erforderlich.
 
 
+## Rust-Host-ABI-2-Owner: Entwicklungsstand (2027-01-01)
+
+Das opt-in Entwicklungsfeature `native-rust-host-abi2` aktiviert `native-patched`
+und wählt die Parent-Ownerregistry sowie die Slothelper mit `Box`. Es bindet das
+echte externe SDK über `LIGHTTPD_HOST_SOURCE`, `LIGHTTPD_HOST_BUILD` und
+`LIGHTTPD_HOST_CLANG_ARGS`; Letzteres benennt eine Datei mit NUL-getrennten
+Clang-Argumenten in ihrer zugelassenen Reihenfolge. Ohne dieses Feature bleiben
+der bisherige Build-/Resetpfad und die drei vorhandenen nativen Testdefinitionen
+bytegleich. Dieser Checkpoint ändert keine Abhängigkeitsdeklarationen oder Locks.
+
+Das Parent-Paket besteht All-Target-Clippy mit physischem Rust `1.100.1` und
+`-D warnings`, libclang `21`, lighttpd `1.4.85` und libModSecurity `3.0.19`.
+Die neun eigenen nativen Testmethoden des Features wurden typgeprüft; die
+vollständige native Suite wurde nicht ausgeführt. Vier reine std-Owner-Slottests
+wurden getrennt erfolgreich auf physischem Rust `1.100.1` und `1.90.0` ausgeführt.
+Der [Migrations-Change-Record](../../reports/audits/change-records/CR-20261230-rust-profile-completion.de.md)
+hält die Validierungshistorie fest.
+
+Dies bleibt eine Entwicklungsroute. Die Ausführung aller neun nativen Methoden,
+vollständige Host-ABI-MSRV-Qualifikation, finales Rebinding und Linken externer
+Objekte/Delegates, Rust-Host-Builder und Framework-Consumer sowie HTTP-/Profilabnahme
+bleiben offen. Der bisherige Buildeinstieg oben liefert diese Rust-Host-Route nicht.
+Frühere Host-ABI-Bibliotheksbelege behalten ihre eigene Quellidentität. Die
+vollständige Migrationsabnahme bleibt **0/9**.
+
 ## lighttpd: Quellintegration des ursprünglichen P1-Katalogs (2026-12-29)
 
 Der kombinierte Main-Quellbaum enthält jetzt `connector_native_tests/lighttpd_catalog.py` und dessen geprüfte

@@ -95,6 +95,35 @@ original140GiB/free-space limits remain. This is external object production,
 not a Rust-bound final host or runtime qualification. Rebinding, six original
 helper aliases, final33-provider link, Parent9 and host acceptance remain open.
 
+### Parent owner: development and typecheck checkpoint (2027-01-01)
+
+The opt-in `native-rust-host-abi2` feature activates `native-patched` and the
+Parent owner registry/`Box` slot helpers. The seven-file OwnerV3 overlay covers
+the lighttpd package manifest, build script, native adapter and its four owner/
+slot implementation/test modules. It selects the actual generated SDK through
+`LIGHTTPD_HOST_SOURCE`, `LIGHTTPD_HOST_BUILD` and the NUL-separated
+`LIGHTTPD_HOST_CLANG_ARGS` file. The legacy build/reset code and three existing
+native test definitions remain byte-identical when the new feature is absent;
+no dependency or lockfile changes accompany this checkpoint.
+
+The frozen Parent package passed `cargo clippy --all-targets` with
+`--locked --offline`, `--no-default-features --features native-rust-host-abi2`
+and `-- -D warnings` on physical Rust `1.100.1`, libclang `21`, lighttpd `1.4.85`
+and libModSecurity `3.0.19`. Result `2ac2a5ec` and log `9d61382c` bind that private
+source projection; later publication is not a new native run. All nine owned
+native methods are type-checked, not executed as a complete native suite.
+The four std-only slot methods actually passed separately on Rust `1.100.1`
+and `1.90.0` (result `1ea0c1cb`). The earlier library-only command exited zero;
+its wrapper retains its resource-limit FAIL (`0b252a5e`), independently of the
+later successful all-target typecheck. No old failure is relabelled.
+
+Full native-nine execution, full host-ABI MSRV qualification, final external
+rebinding/delegate linkage, the Rust-host builder and Framework consumer, and
+HTTP/profile acceptance remain open. Earlier host-ABI library results are not
+rerun or renewed by this Parent checkpoint. This development feature is not a
+completed Rust-host build/runtime entry point. Status stays `IN_PROGRESS`,
+full acceptance `0/9`; other profile histories and existing consumers remain.
+
 ## NGINX buffered-response integration, 2026-12-30
 
 Ten Rust files integrate explicit body modes, bounded anonymous response capture,

@@ -3,6 +3,18 @@
 
 mod view;
 
+#[cfg(feature = "native-rust-host-abi2")]
+mod owner;
+#[cfg(feature = "native-rust-host-abi2")]
+mod owner_slot;
+#[cfg(feature = "native-rust-host-abi2")]
+use owner::request_reset;
+
+#[cfg(all(test, feature = "native-rust-host-abi2"))]
+use owner_slot::{publish_request_owner, reset_request_owner};
+#[cfg(all(test, feature = "native-rust-host-abi2"))]
+mod owner_slot_tests;
+
 #[allow(
     non_camel_case_types,
     non_snake_case,
@@ -684,7 +696,12 @@ unsafe fn begin_request(
         gate_rejected: false,
     }));
     let target = unsafe { slot(request, data) }?;
-    unsafe { *target = Box::into_raw(Box::new(Rc::clone(&context))).cast() };
+    #[cfg(not(feature = "native-rust-host-abi2"))]
+    unsafe {
+        *target = Box::into_raw(Box::new(Rc::clone(&context))).cast()
+    };
+    #[cfg(feature = "native-rust-host-abi2")]
+    unsafe { owner::publish_request_context(request, data, target, Rc::clone(&context)) }?;
     let result = unsafe { apply_decision(request, &state, &context) }?;
     if result != GO {
         return Ok(result);
@@ -1137,6 +1154,7 @@ unsafe extern "C" fn response_abort(
     })
 }
 
+#[cfg(not(feature = "native-rust-host-abi2"))]
 unsafe extern "C" fn request_reset(
     request: *mut ffi::request_st,
     data: *mut c_void,

@@ -102,6 +102,37 @@ Freiraumgrenzen bleiben. Das ist externe Objektproduktion, kein final mit Rust
 verknüpfter Host und keine Laufzeitabnahme. Rebinding, sechs Originalhelper-Aliasse,
 finaler33-Provider-Link, Parent9 und Hostabnahme bleiben offen.
 
+### Parent-Owner: Entwicklungsstand und Typprüfung (2027-01-01)
+
+Das opt-in Feature `native-rust-host-abi2` aktiviert `native-patched` und die
+Parent-Ownerregistry/Slothelper mit `Box`. Das siebenteilige OwnerV3-Overlay
+umfasst Lighttpd-Paketmanifest, Buildskript, nativen Adapter und dessen vier
+Owner-/Slot-Implementierungs-/Testmodule. Es wählt das echte generierte SDK über
+`LIGHTTPD_HOST_SOURCE`, `LIGHTTPD_HOST_BUILD` und die NUL-getrennte Argumentdatei
+`LIGHTTPD_HOST_CLANG_ARGS`. Ohne das neue Feature bleiben bisheriger Build-/
+Resetcode und drei vorhandene native Testdefinitionen bytegleich; dieser
+Checkpoint ändert keine Abhängigkeiten oder Lockdateien.
+
+Das eingefrorene Parent-Paket besteht `cargo clippy --all-targets` mit
+`--locked --offline`, `--no-default-features --features native-rust-host-abi2`
+und `-- -D warnings` auf physischem Rust `1.100.1`, libclang `21`, lighttpd
+`1.4.85` und libModSecurity `3.0.19`. Ergebnis `2ac2a5ec` und Log `9d61382c`
+binden diese private Quellprojektion; spätere Veröffentlichung ist kein neuer
+nativer Lauf. Alle neun eigenen nativen Methoden sind typgeprüft, nicht als
+vollständige native Suite ausgeführt. Die vier reinen std-Slotmethoden bestehen
+getrennt tatsächlich auf Rust `1.100.1` und `1.90.0` (Ergebnis `1ea0c1cb`). Der
+frühere reine Library-Befehl endete mit Exit null; sein Wrapper behält den
+Ressourcenlimit-FAIL (`0b252a5e`), getrennt von der später erfolgreichen
+All-Target-Typprüfung. Kein alter Fehler wird umetikettiert.
+
+Die Ausführung aller neun nativen Methoden, vollständige Host-ABI-MSRV-
+Qualifikation, finales externes Rebinding/Delegate-Linken, Rust-Host-Builder
+und Framework-Consumer sowie HTTP-/Profilabnahme bleiben offen. Frühere
+Host-ABI-Bibliotheksbelege werden durch diesen Parent-Checkpoint weder erneut
+ausgeführt noch erneuert. Das Entwicklungsfeature ist kein fertiger Rust-Host-
+Build-/Laufzeiteinstieg. Status bleibt `IN_PROGRESS`, vollständige Abnahme
+`0/9`; andere Profilhistorien und bestehende Consumer bleiben erhalten.
+
 ## NGINX-Integration gepufferter Antworten, 30.12.2026
 
 Zehn Rustdateien integrieren ausdrückliche Bodymodi, begrenzte anonyme

@@ -187,6 +187,30 @@ reload/worker/multicore, encoding, C differential, fault/fuzz/mutation/load and
 hard native-hang acceptance remain required.
 
 
+## Rust host ABI-2 owner development checkpoint (2027-01-01)
+
+The opt-in development feature `native-rust-host-abi2` enables `native-patched`
+and selects the Parent owner registry and `Box` slot helpers. It binds the actual
+external SDK through `LIGHTTPD_HOST_SOURCE`, `LIGHTTPD_HOST_BUILD` and
+`LIGHTTPD_HOST_CLANG_ARGS`; the last names a file of NUL-separated Clang arguments
+preserved in their admitted order. Without this feature, the legacy build/reset
+paths and the three existing native test definitions remain byte-identical.
+This checkpoint changes no dependency declarations or lockfiles.
+
+The Parent package passed physical Rust `1.100.1` all-target Clippy with
+`-D warnings`, using libclang `21`, lighttpd `1.4.85` and libModSecurity `3.0.19`.
+The feature's nine owned native test methods were type-checked; the complete
+native suite was not executed. Four std-only owner-slot methods were separately
+executed successfully on physical Rust `1.100.1` and `1.90.0`. Validation history
+is recorded in the [migration Change Record](../../reports/audits/change-records/CR-20261230-rust-profile-completion.md).
+
+This remains a development route. Full native-nine execution, full host-ABI
+MSRV qualification, final external-object/delegate rebinding and linking, the
+Rust-host builder and Framework consumer, and HTTP/profile acceptance remain
+open. The legacy build entry above does not provide that Rust-host route.
+Earlier host-ABI library results retain their own source identity. Full migration
+acceptance remains **0/9**.
+
 ## lighttpd original P1 catalogue source integration (2026-12-29)
 
 The combined Main source tree now carries `connector_native_tests/lighttpd_catalog.py` and its reviewed producer
