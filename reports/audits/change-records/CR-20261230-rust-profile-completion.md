@@ -20,6 +20,53 @@ packages in that same PR. The Apache results below qualify their recorded
 source snapshot and Prefork/H1 conditions only. A later documentation commit
 is not another runtime execution or a latest-HEAD qualification.
 
+## lighttpd Rust host ABI library, 2027-01-01
+
+The new `modsecurity-connectors/lighttpd/host-abi/` contains the real Rust host
+ABI library, actual bindgen/layout generator, SDK declaration wrapper, provider
+inventory, attribution and EN/DE guide. Its standalone workspace does not add
+an SDK prerequisite or new default cases to the root workspace. The component
+lock is Cargo-generated from existing Parent package identities; no third-party
+version is upgraded. Normal Parent host production and its separate Framework
+Rust-host admission remain unfinished; the old C-patched consumer is unchanged.
+
+A fresh ordinary Cargo run on physical Rust1.100.1 passes all33 pure and all36
+native owned methods with0failed/ignored/filtered. These represent36 unique
+definitions across both feature selections. All21 real SDK type records produce
+compiled Rust const assertions; bindgen emits0extra runtime layout tests.
+Actual NM output defines each of the33required Rust exports exactly once.
+Static archive `38a8c5cd70cb33c83599a1d6132497c0080b90b139205ae3fad284910cb13ea6`
+and both real test ELFs are independently rehashed. Result `8437c90c` and
+independent artifact review `95ed2180` bind source snapshot `1ec3ee2a`,685inputs,
+five tools, selected lighttpd1.4.85 declarations and libclang21.1.8. The original
+release C files stay unchanged; the fresh SDK projects only four declaration
+headers. The selected native features include the actually defined HAVE_SPLICE.
+
+Earlier failures remain retained: the existing range test first returned-2
+instead of0after EOF; clamping the signed remainder fixes it without changing
+assertions. The first native build then reported13SDK-name diagnostics; six
+constant aliases now evaluate actual header macros, and the layout generator
+maps C `proc` to actual Rust `proc_` without changing the C field/offset.
+No handwritten numeric ABI layout or C implementation shim is introduced.
+
+The first strict all-target Clippy follow-up retains its FAIL. The corrected
+snapshot now passes the normal 33/36 tests,21SDKlayouts,33exports and all-target
+Clippy with `-D warnings`. Result `3bac00b3` binds source `01cf5e07` and archive
+`e9f0435d101066126af9f72514d14dacb7aa46d2fd8cb4d7e69d982623f630d1`.
+The original V3 qualification is losslessly retained in a read-back-verified
+47-member capsule. This follow-up uses normal Cargo dependency caching in the
+current unsealed component workspace; it does not claim another cold target.
+Owned API safety contracts, tuple initialization and an identical u32 cast are
+corrected. Generated bindings use the same isolated generated-module lint
+boundary as the existing Parent FFI modules; owned code retains strict linting.
+The existing const assertion also rejects an actual SDK/feature mismatch.
+
+Rust1.90, Parent9, actual external object/rebinding/delegate proof, final
+host/module linkage and runtime acceptance are still open. This library
+checkpoint does not replace the live C-hook path or accept a profile.
+Full migration remains IN_PROGRESS,0/9. Source-pair admission and actual new-head
+CI are separate delivery evidence; historical065cbdb3does not qualify new files.
+
 ## NGINX buffered-response integration, 2026-12-30
 
 Ten Rust files integrate explicit body modes, bounded anonymous response capture,

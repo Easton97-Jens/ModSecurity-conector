@@ -20,6 +20,58 @@ Pakete desselben PRs fortgeschrieben. Die Apache-Ergebnisse gelten nur für den
 protokollierten Quellstand und Prefork/H1. Ein späterer Dokumentationscommit ist
 kein neuer Lauf und qualifiziert keinen neueren HEAD zur Laufzeit.
 
+## lighttpd-Rust-Host-ABI-Bibliothek, 01.01.2027
+
+Das neue `modsecurity-connectors/lighttpd/host-abi/` enthält die echte Rust-
+Hostbibliothek, tatsächliche Bindgen-/Layoutgeneratoren, SDK-Deklarationswrapper,
+Definitionenverzeichnis, Herkunftsangaben und EN/DE-Anleitung. Ihr eigenständiger
+Workspace führt keine SDK-Pflicht oder neuen Defaultfälle im Root-Workspace ein.
+Der Komponenten-Lock wurde durch Cargo aus bestehenden Parent-Paketidentitäten
+erzeugt; kein Drittanbieterpaket wird aktualisiert. Normaler Parent-Hostproduzent
+und getrennte Framework-Aufnahme für Rust-Hosts sind noch offen; der bisherige
+Consumer für C-gepatchte Hosts bleibt unverändert.
+
+Ein vollständig frischer normaler Cargo-Lauf auf tatsächlichem Rust1.100.1
+besteht alle33reinen und alle36nativen eigenen Methoden mit0Fehlern/ignorierten/
+gefilterten Fällen. Das sind36eindeutige Definitionen in beiden Feature-
+Auswahlen. Alle21echten SDK-Typdatensätze erzeugen kompilierte Rust-Const-
+Assertions; bindgen erzeugt0zusätzliche Laufzeit-Layouttests. Tatsächliches NM
+definiert jeden der33benötigten Rust-Exporte genau einmal. Das statische Archiv
+`38a8c5cd70cb33c83599a1d6132497c0080b90b139205ae3fad284910cb13ea6`
+und beide echten Test-ELFs wurden unabhängig erneut gehasht. Ergebnis8437c90c
+und unabhängiger Artefaktreview95ed2180binden Snapshot1ec3ee2a,685Eingaben,
+fünf Werkzeuge, gewählte lighttpd1.4.85-Deklarationen und libclang21.1.8.
+Die originalen C-Implementierungen bleiben bytegleich; das frische SDK projiziert
+nur vier Deklarationsheader. Die nativen Features berücksichtigen das tatsächlich
+definierte HAVE_SPLICE.
+
+Frühere Fehler bleiben erhalten: Der vorhandene Bereichstest lieferte hinter
+EOF zuerst-2statt0; Begrenzung der vorzeichenbehafteten Restlänge korrigiert dies
+bei unveränderten Assertions. Der erste native Build meldete danach13SDK-
+Namensdiagnosen; sechs Konstantenaliase werten jetzt tatsächliche Headermakros
+aus, und der Layoutgenerator bildet C `proc` auf tatsächliches Rust `proc_` ab,
+ohne C-Feld oder Offset zu ändern. Keine numerisch handgeschriebene ABI und
+kein C-Implementierungsshim werden eingeführt.
+
+Der erste strenge All-Target-Clippy-Nachlauf behält sein FAIL. Der korrigierte
+Stand besteht jetzt die normalen33/36Tests,21SDKlayouts,33Exporte und Clippy
+aller Targets mit `-D warnings`. Ergebnis `3bac00b3` bindet Quelle `01cf5e07`
+und Archiv `e9f0435d101066126af9f72514d14dacb7aa46d2fd8cb4d7e69d982623f630d1`.
+Die ursprüngliche V3-Qualifikation bleibt verlustfrei in einer vollständig
+zurückgelesenen47-Dateien-Capsule erhalten. Dieser Nachlauf nutzt normales
+Cargo-Abhängigkeitscaching im aktuellen nicht versiegelten Komponentenworkspace;
+er beansprucht kein weiteres kaltes Target. Eigene API-Safety-Verträge,
+Tupelinitialisierung und ein identischer u32-Cast sind korrigiert. Generierte
+Bindings verwenden dieselbe isolierte Lintgrenze wie vorhandene Parent-FFI-
+Module; eigener Code behält strenges Linting. Die bestehende Const-Assertion
+weist auch einen tatsächlichen SDK-/Feature-Widerspruch ab.
+
+Rust1.90, Parent9, echte externe Objekt-/Rebind-/Delegatennachweise, finaler
+Host-/Modullink und Laufzeitabnahme bleiben offen. Dieser Bibliotheksstand
+ersetzt den aktiven C-Hookpfad nicht und nimmt kein Profil ab.
+Die Gesamtmigration bleibt IN_PROGRESS,0/9. Quellpaarzulassung und echte CI
+am neuen Head sind eigene Liefernachweise;065cbdb3qualifiziert keine neuen Dateien.
+
 ## NGINX-Integration gepufferter Antworten, 30.12.2026
 
 Zehn Rustdateien integrieren ausdrückliche Bodymodi, begrenzte anonyme
