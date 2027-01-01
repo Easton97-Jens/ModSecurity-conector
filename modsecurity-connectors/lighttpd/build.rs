@@ -2,6 +2,10 @@
 //! Generate the patched plugin ABI from the explicitly selected host build.
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "native-rust-host-test-link")]
+#[path = "build-support/host-test-link.rs"]
+mod host_test_link;
+
 #[path = "../build-support/native-link.rs"]
 mod native_link;
 
@@ -210,4 +214,6 @@ fn main() {
     native_patched();
     #[cfg(feature = "native-rust-host-abi2")]
     native_rust_host_abi2();
+    #[cfg(feature = "native-rust-host-test-link")]
+    host_test_link::emit();
 }

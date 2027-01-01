@@ -124,6 +124,66 @@ rerun or renewed by this Parent checkpoint. This development feature is not a
 completed Rust-host build/runtime entry point. Status stays `IN_PROGRESS`,
 full acceptance `0/9`; other profile histories and existing consumers remain.
 
+### Parent genuine Native9 test-link checkpoint (2027-01-01)
+
+The public source now includes the exact three-file V3 overlay: the lighttpd
+manifest, build script and `build-support/host-test-link.rs`. The opt-in
+`native-rust-host-test-link` feature enables `native-rust-host-abi2` and consumes
+an absolute `LIGHTTPD_HOST_TEST_LINK_ARGS` file of NUL-terminated UTF-8 arguments.
+It preserves the selected 56-object order, ordinary Rust archive, the closed list of 53 permitted
+retention names and library suffix. Genuine runner objects may use their
+original basename or exactly two ASCII digits plus a hyphen and that basename.
+Input SHA/SDK/compiler qualification remains producer-owned. The real server
+`main` is renamed only in a separate test-link copy; no C provider or layout
+fixture substitutes for the selected external C/Rust definitions.
+
+The permanent `tests/host_test_link.rs` Cargo integration harness imports that
+helper with `#[path = "../build-support/host-test-link.rs"]`, references `emit`
+and retains all eleven V3 parser methods inline without changing assertions.
+Those cases actually passed on physical Rust 1.100.1 and 1.90.0 (`9a73d87b`);
+this source integration does not claim another execution of the new Cargo
+harness. SPDX headers and physical Rust1.90 formatting are retained. The nine
+target assertions, existing view/stock/patched tests, legacy route, Root lock,
+dependencies, pins, gitlink and MRTS are unchanged.
+
+A normal physical Rust 1.100.1 Parent run used `cargo test --locked --offline
+--lib -p modsecurity-connector-lighttpd --no-default-features --features
+native-rust-host-test-link` against the real generated SDK and genuine providers.
+The raw test log `683f4740` reports 15/15, 0 failed/ignored/filtered: 9 target methods,
+4 existing view methods and 2 stock/patched methods. The original aggregate result
+`0af46b0e` remains FAIL because Root postprocessing mistakenly counted all 13
+`native_patched::*` methods as exactly 9targets. That counting error occurred
+after the successful Cargo test process; Clippy was not reached by that wrapper.
+
+Independent readback `9158cc36` confirms the 15 names and exact 9 target subset,
+all 115 NUL-file link arguments (56 genuine objects and 53 retention roots), the bound
+Rust archive `e9f0435d` and 2260 rehashed protected files. Its claim is bounded to
+actual tests/link-input/artifact readback. The registry-before comparison was
+Root-owned process state and is not independently repeated by that review.
+Separate result `1c1c09a3` / log `671070ed` records actual all-target Clippy
+`-D warnings` PASS for the same library/test-link scope; the independent readback
+has not rerun or independently qualified that Clippy command. The source
+projection uses lighttpd 1.4.85, libclang 21 and libModSecurity 3.0.19.
+
+Earlier object result `6421835e` and independent review `435280a0` qualify the
+23 rebindings, six pure-C helpers and 20 genuine C aliases before test linking.
+A separate six-tool link run now produces the real host and two separate module
+DSOs from the 56/1/1 inputs (`0f23fb0d`), verifying all 33 Rust exports, 20 genuine
+C aliases and `main` with original inputs retained. Normal Parent
+`cargo build --lib` with `native-rust-host-abi2` and without the test-link feature
+also passes (`9fcdb7f5`): native module
+`619c4a1db65d487bc70eff310cdefe3721bced1960d48839244e2ae205680ef1`,
+1687440 bytes. Independent actual-artifact review of these new link/module
+outputs remains pending. No host was executed. Full native MSRV,
+Rust-host builder/Framework consumer integration and HTTP/profile acceptance
+remain open.
+The source metadata adds only the helper and permanent harness:358 Parent plus
+127 Framework inputs, 485 complete references, 13 Core+1 offline and unchanged
+70 selectors/92 default cases. No new public profile is introduced. Formatting
+and canonical metadata authors are the integration checks; current-source
+Cargo/harness/docs/admission and hosted CI checks remain separate Root work.
+Full migration remains `IN_PROGRESS`, 0/9.
+
 ## NGINX buffered-response integration, 2026-12-30
 
 Ten Rust files integrate explicit body modes, bounded anonymous response capture,
@@ -719,3 +779,16 @@ The actual run takes94.133seconds: five originals plus three readiness transacti
 The Framework startup helper preserves the existing8s deadline, one successful readiness HTTP transaction and unchanged strict worker/reload checks. Fourteen identical regression tests produce genuine RED then73-test GREEN; Ruff passes. The reviewed source contract has316Parent+126Framework inputs in14complete unions; source admission `5429a1f6` passes on the published9ef/7b development pair. The recorded production gitlink remains unchanged. Framework7b passes five ordinary CI workflows; its Sonar gate still fails. Parent9ef CI has569Core tests passing on actual1.90.0 and1.101.0; the original event/JSON C fixture was retired separately in Framework5de8b419 after qualification.
 
 Full profile acceptance remains0/9. These five Prefork/H1 originals do not close remaining MPM/MSRV/protocol/load requirements. The next NGINX private source revision addresses two observed functional draft blockers: valid close-status propagation and pending generated-deny output. Full package/FFI and NGINX host qualification remain open. The user-selected full Traefik native-UDS capability/API hold and private-local C-findings rule remain unchanged. Preserve all prior raw/source/product evidence and never reuse the four partially released targets.
+
+### Public test harness and dynamic symbols (2027-01-01)
+
+Root executed integrated `tests/host_test_link.rs` with `rustc --test` and
+`-D warnings` on physical compilers 1.100.1 and 1.90.0: 11/11 passed per compiler,
+without ignored or filtered cases. All seven compiler, test and NM processes
+exited0 and were reaped. Receipt `5e313705` also confirms all 33 dynamic
+Rust exports and 20 C aliases in the host and module entry
+`mod_msconnector_plugin_init`. The real Rust module contains no bundled host;
+an independent copy (`619c4a1d`) is retained. Independent host/DSO artifact review
+`81a8dcff` confirms original inputs, order, flags, ELF and symbol bindings.
+Standalone harness and symbol checks are not host execution or full native
+MSRV/profile acceptance.

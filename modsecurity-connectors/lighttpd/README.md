@@ -187,7 +187,7 @@ reload/worker/multicore, encoding, C differential, fault/fuzz/mutation/load and
 hard native-hang acceptance remain required.
 
 
-## Rust host ABI-2 owner development checkpoint (2027-01-01)
+## Rust host ABI-2 owner and native test-link checkpoint (2027-01-01)
 
 The opt-in development feature `native-rust-host-abi2` enables `native-patched`
 and selects the Parent owner registry and `Box` slot helpers. It binds the actual
@@ -197,19 +197,56 @@ preserved in their admitted order. Without this feature, the legacy build/reset
 paths and the three existing native test definitions remain byte-identical.
 This checkpoint changes no dependency declarations or lockfiles.
 
-The Parent package passed physical Rust `1.100.1` all-target Clippy with
-`-D warnings`, using libclang `21`, lighttpd `1.4.85` and libModSecurity `3.0.19`.
-The feature's nine owned native test methods were type-checked; the complete
-native suite was not executed. Four std-only owner-slot methods were separately
-executed successfully on physical Rust `1.100.1` and `1.90.0`. Validation history
-is recorded in the [migration Change Record](../../reports/audits/change-records/CR-20261230-rust-profile-completion.md).
+The additional opt-in feature `native-rust-host-test-link` enables
+`native-rust-host-abi2` and reads `LIGHTTPD_HOST_TEST_LINK_ARGS`, an absolute
+filename containing NUL-terminated UTF-8 link arguments. The helper validates
+the ordered 56 genuine host objects, ordinary Rust host-ABI archive, permitted
+retention names and existing library suffix. Object basenames may retain their
+original form or have exactly two ASCII digits and a hyphen prepended. The
+selected producer binds the actual object/archive hashes, SDK and compiler;
+filename validation alone does not authenticate those inputs. The server-main
+rename is confined to a separate test-link copy of the real object.
 
-This remains a development route. Full native-nine execution, full host-ABI
-MSRV qualification, final external-object/delegate rebinding and linking, the
-Rust-host builder and Framework consumer, and HTTP/profile acceptance remain
-open. The legacy build entry above does not provide that Rust-host route.
-Earlier host-ABI library results retain their own source identity. Full migration
-acceptance remains **0/9**.
+With those genuine inputs and the selected SDK configured, the Parent library
+suite uses the normal Cargo entry point:
+
+```sh
+cargo test --locked --offline --lib -p modsecurity-connector-lighttpd \
+  --no-default-features --features native-rust-host-test-link
+```
+
+The qualified source projection passed all 15 library tests on physical Rust
+`1.100.1`: nine unchanged target tests, four existing view tests and two
+stock/patched tests, with zero failed, ignored or filtered. A bounded independent
+readback confirms the actual test names and genuine link inputs. Separate
+all-target Clippy passed with `-D warnings` using lighttpd `1.4.85`, libclang
+`21` and libModSecurity `3.0.19`. These results retain their recorded source
+identity; publishing the files is not another native execution.
+
+`tests/host_test_link.rs` preserves all eleven std-only parser cases as an
+automatic Cargo integration test, using the same build helper through a relative
+path and retaining an `emit` function reference. The unchanged cases previously
+passed on physical Rust `1.100.1` and `1.90.0`. The integrated public harness
+now also passes all eleven cases with `rustc --test -D warnings` on both
+compilers; the matching Cargo invocation remains a separate check. Four owner-slot methods also retain
+their earlier successful runs on both compilers. The
+[migration Change Record](../../reports/audits/change-records/CR-20261230-rust-profile-completion.md)
+records the actual commands, earlier counting error and evidence boundaries.
+
+A separate real link step produced the host and both external module DSOs and
+verified 33 Rust exports, 20 genuine C aliases and `main`. Normal Parent
+`cargo build --lib` with `native-rust-host-abi2`, without the test-link feature,
+also produced the native Rust module (`619c4a1d`, 1687440 bytes). Independent
+review verifies the host/DSO outputs and unchanged original inputs. A separate
+dynamic-symbol check confirms all 33 Rust exports and 20 C aliases in the host,
+and the module loader entry without a bundled host implementation. No host was
+executed.
+
+This remains a development route. Full native MSRV qualification, Rust-host
+builder/Framework consumer integration and HTTP/profile acceptance remain open.
+The legacy build entry above retains its original scope. Full migration
+acceptance remains **0/9**; the public `lighttpd-patched` profile remains one
+of nine.
 
 ## lighttpd original P1 catalogue source integration (2026-12-29)
 

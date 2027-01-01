@@ -133,6 +133,69 @@ ausgeführt noch erneuert. Das Entwicklungsfeature ist kein fertiger Rust-Host-
 Build-/Laufzeiteinstieg. Status bleibt `IN_PROGRESS`, vollständige Abnahme
 `0/9`; andere Profilhistorien und bestehende Consumer bleiben erhalten.
 
+### Parent: echter Native9-Testlink-Checkpoint (2027-01-01)
+
+Der öffentliche Quellstand enthält jetzt das exakte dreiteilige V3-Overlay:
+Lighttpd-Manifest, Buildskript und `build-support/host-test-link.rs`. Das opt-in
+Feature `native-rust-host-test-link` aktiviert `native-rust-host-abi2` und liest
+eine absolute Datei `LIGHTTPD_HOST_TEST_LINK_ARGS` mit NUL-terminierten
+UTF-8-Argumenten. Es erhält ausgewählte 56-Objektreihenfolge, gewöhnliches Rust-
+Archiv, die geschlossene Liste mit 53 zulässigen Retentionsnamen und Bibliothekssuffix. Echte Runnerobjekte
+dürfen ihren ursprünglichen Basename oder genau zwei ASCII-Ziffern plus
+Bindestrich und diesen Basename verwenden. SHA-/SDK-/Compilerqualifikation der
+Eingaben bleibt beim Produzenten. Das echte Server-`main` wird nur in einer
+getrennten Testlink-Kopie umbenannt; kein C-Ersatzprovider oder Layoutfixture
+ersetzt die ausgewählten externen C-/Rustdefinitionen.
+
+Der dauerhafte Cargo-Integrationstest `tests/host_test_link.rs` importiert den
+Helper mit `#[path = "../build-support/host-test-link.rs"]`, referenziert `emit`
+und erhält alle elf V3-Parsermethoden inline mit unveränderten Assertions.
+Diese Fälle bestanden tatsächlich auf physischem Rust 1.100.1 und 1.90.0
+(`9a73d87b`); diese Quellintegration behauptet keine erneute Ausführung des
+neuen Cargo-Harness. SPDX-Header und Formatierung mit physischem Rust1.90 bleiben
+erhalten. Neun Zielassertionen, bestehende View-/Stock-/Patched-Tests, Legacyroute,
+Root-Lock, Abhängigkeiten, Pins, Gitlink und MRTS bleiben unverändert.
+
+Ein normaler Parent-Lauf auf physischem Rust 1.100.1 verwendete `cargo test --locked
+--offline --lib -p modsecurity-connector-lighttpd --no-default-features --features
+native-rust-host-test-link` mit echtem generiertem SDK und echten Providern.
+Das rohe Testlog `683f4740` meldet 15/15, 0 failed/ignored/filtered: 9 Zielmethoden,
+4 bestehende Viewmethoden und 2 Stock-/Patched-Methoden. Das ursprüngliche
+Gesamtergebnis `0af46b0e` bleibt FAIL: Roots Nachverarbeitung zählte fälschlich
+alle 13 `native_patched::*`-Methoden als genau 9 Ziele. Dieser Zählfehler trat nach
+dem erfolgreichen Cargo-Testprozess auf; Clippy wurde von diesem Wrapper nicht
+erreicht.
+
+Unabhängiger Readback `9158cc36` bestätigt 15 Namen und die exakte 9-Zielteilmenge,
+alle 115 Linkargumente der NUL-Datei (56 echte Objekte und 53 Retentionsroots), das
+gebundene Rust-Archiv `e9f0435d` und 2260 neu gehashte geschützte Dateien. Seine
+Aussage ist auf tatsächliche Tests/Linkeingaben/Artefaktreadback begrenzt. Der
+Registry-Vorhervergleich lag in Roots Prozesszustand und wurde durch dieses
+Review nicht unabhängig wiederholt. Getrenntes Ergebnis `1c1c09a3` / Log
+`671070ed` hält tatsächliches All-Target-Clippy `-D warnings` PASS für denselben
+Library-/Testlinkumfang fest; der unabhängige Readback hat diesen Clippybefehl
+weder erneut ausgeführt noch unabhängig qualifiziert. Die Quellprojektion
+verwendet lighttpd 1.4.85, libclang 21 und libModSecurity 3.0.19.
+
+Das frühere Objektergebnis `6421835e` und unabhängige Review `435280a0`
+qualifizieren 23 Rebindings, sechs reine C-Helper und 20 echte C-Aliasse vor dem
+Testlink. Ein getrennter echter Lauf mit sechs Tools erzeugt nun Host und zwei
+separate Modul-DSOs aus den 56/1/1 Eingaben (`0f23fb0d`), prüft alle 33 Rust-
+Exporte, 20 echten C-Aliasse und `main` und erhält die Originaleingaben. Ein
+normaler Parent-`cargo build --lib` mit `native-rust-host-abi2` und ohne das
+Testlink-Feature besteht ebenfalls (`9fcdb7f5`): natives Modul
+`619c4a1db65d487bc70eff310cdefe3721bced1960d48839244e2ae205680ef1`,
+1687440 Bytes. Unabhängiger tatsächlicher Artefaktreview dieser neuen Link-/
+Modulausgaben bleibt offen. Kein Host wurde ausgeführt. Vollständige native
+MSRV-Qualifikation, Integration von Rust-Host-Builder/Framework-Consumer und
+HTTP-/Profilabnahme bleiben offen. Die Quellmetadaten ergänzen nur Helper und
+dauerhaften Harness: 358 Parent- plus 127 Framework-Eingaben, 485 vollständige
+Referenzen, 13 Core+1 Offline und unverändert 70 Selektoren/92 Defaultfälle. Es
+entsteht kein zusätzliches öffentliches Profil. Formatierung und kanonische
+Metadatenautoren sind die Integrationsprüfungen; Cargo-/Harness-/Doku-/
+Zulassungsprüfungen des aktuellen Quellstands und Hosted-CI bleiben getrennte
+Root-Arbeit. Die Gesamtmigration bleibt `IN_PROGRESS`, 0/9.
+
 ## NGINX-Integration gepufferter Antworten, 30.12.2026
 
 Zehn Rustdateien integrieren ausdrückliche Bodymodi, begrenzte anonyme
@@ -771,3 +834,16 @@ Der tatsächliche Lauf dauert94,133Sekunden: fünf Originale plus drei Readiness
 Der Framework-Starthelfer erhält die bestehende8s-Frist, einen erfolgreichen Readiness-HTTP-Aufruf und unveränderte strenge Worker-/Reloadprüfungen. Vierzehn identische Regressionstests ergeben echtes RED und anschließend73-Test-GREEN; Ruff besteht. Der geprüfte Quellvertrag umfasst316Parent- und126Framework-Inputs in14vollständigen Zeilen; Quellzulassung `5429a1f6` besteht auf dem veröffentlichten9ef/7b-Entwicklungspaar. Der aufgezeichnete Produktionsgitlink bleibt unverändert. Framework7b besteht fünf gewöhnliche CI-Workflows; sein Sonar-Gate scheitert weiterhin. Parent9ef-CI besteht569Coretests mit tatsächlichem1.90.0 und1.101.0; die ursprüngliche Event-/JSON-C-Fixture wurde nach Qualifikation separat mit Framework5de8b419 retiriert.
 
 Vollständige Profilabnahme bleibt0/9. Diese fünf Prefork/H1-Originale schließen weitere MPM-/MSRV-/Protokoll-/Lastanforderungen nicht. Die nächste private NGINX-Quellrevision behebt zwei beobachtete funktionale Entwurfsblocker: gültige Close-Statusweitergabe und ausstehende erzeugte Deny-Ausgabe. Vollständige Paket-/FFI- und NGINX-Hostqualifikation bleiben offen. Die gewählte volle Traefik-Native-UDS-Funktion/API-Zurückstellung und ausschließlich private lokale C-Befunde bleiben unverändert. Frühere Roh-/Quell-/Produktbelege erhalten; die vier teilweise freigegebenen Targets niemals wiederverwenden.
+
+### Öffentlicher Testharness und dynamische Symbole (2027-01-01)
+
+Root führte den integrierten `tests/host_test_link.rs` mit `rustc --test` und
+`-D warnings` auf den physischen Compilern 1.100.1 und 1.90.0 aus: jeweils
+11/11 bestanden, ohne ignorierte oder gefilterte Fälle. Alle sieben Compiler-,
+Test- und NM-Prozesse endeten mit Exit0 und wurden gesammelt. Beleg `5e313705`
+bestätigt zudem alle 33 dynamischen Rust-Exporte und 20 C-Aliasse im Host und
+den Moduleinstieg `mod_msconnector_plugin_init`. Das echte Rust-Modul enthält
+keinen gebündelten Host; eine unabhängige Kopie (`619c4a1d`) bleibt erhalten.
+Der unabhängige Host-/DSO-Artefaktreview `81a8dcff` bestätigt Originalinputs,
+Reihenfolge, Flags, ELF- und Symbolbindungen. Standalone-Harness und Symbolprüfung
+sind keine Hostausführung oder vollständige native MSRV-/Profilabnahme.
