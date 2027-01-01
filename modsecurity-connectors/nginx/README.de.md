@@ -56,6 +56,10 @@ Erzeugte Bibliothek mit NGINX `load_module` laden. Diese Direktiven gelten in
 | `modsecurity_rules_remote key url` | Abgewiesen; kein implizites Netzwerk-Regelladen. |
 | `modsecurity_transaction_id value` | Durch Core validierte literale ID; dynamische `$variable`-Ausdrücke werden in diesem Stand ausdrücklich abgewiesen. Standard-IDs enthalten Worker-PID und Worker-lokalen Zähler. |
 | `modsecurity_phase4_mode off\|safe\|strict` | Standard off wählt bisherigen Late-Handling-Pfad und erhält konfigurierte Engine-Body-Inspektion. Safe darf eine geeignete committed P4-Regelantwort fortsetzen; Strict stoppt diese Ausgabe. |
+| `modsecurity_request_body_mode none\|buffered\|streaming` | Engine-Requestbody-Modus; Standard streaming. |
+| `modsecurity_response_body_mode none\|buffered\|streaming` | Engine-Responsebody-Modus; buffered hält Header bis EOS zurück. |
+| `modsecurity_response_spool_dir path` | Für buffered erforderliches Worker-eigenes privates0700-Verzeichnis. |
+| `modsecurity_response_capture_limit bytes` | Für buffered erforderliches dezimales Bytelimit1–8388608; zusätzlich64MiB Workerreserve. |
 | `modsecurity_phase4_log path` | Gemeinsame Core-JSONL-Ereignisse, vom Master privat geöffnet. |
 | `modsecurity_event_run_id token` | Optionale vertrauenswürdige Launcher-/Konfigurations-ID, durch Core validiert; keine Übernahme aus Client-Headern. |
 | `modsecurity_engine_call_budget_ms number` | 0 deaktiviert; maximal 600000. Messung nach synchroner Rückkehr einschließlich Core-Verwaltung. Keine harte Unterbrechung; genaue bisherige Timing-Parität bleibt offen. |
@@ -66,6 +70,85 @@ Werte, ungültige Modi und nicht unterstützte dynamische IDs lassen die
 Konfiguration scheitern. Private Regeln/Ereignisse werden vor Fork und
 Rechtewechsel geöffnet; Worker öffnen sie nicht erneut. Ein Konfigurationstest
 bleibt von tatsächlicher Host-Ausführung getrennt.
+
+## Gepufferte Antworten: integrierter Qualifikationsstand
+
+Die gepufferte Antwortverarbeitung ist für die Qualifikation integriert.
+`modsecurity_response_body_mode buffered` benötigt ein ausdrückliches,
+Worker-eigenes0700-Verzeichnis `modsecurity_response_spool_dir` und das dezimale
+Bytelimit `modsecurity_response_capture_limit` zwischen1 und8388608. Standard
+bleibt Streaming. Die Erfassung besitzt eine anonyme begrenzte Spooldatei bis
+zum Request-Cleanup; Header bleiben bis zum Engine-EOS zurückgehalten. Erlaubte
+Originalantworten werden genau einmal wiedergegeben, abgelehnte vor Commit
+ersetzt. P4 ohne Body verwendet reine Headerausgabe. Close im Bodyfilter nutzt
+den Fehler-Kontrollwert seines Aufrufers; im Headerfilter bleibt444 erhalten.
+Ausstehende erzeugte Ausgabe lässt nur leere Drains zu.
+
+Die privaten Regressionen der Ausgaberouten bestehen nach echtem Verhaltens-RED
+27 identische Tests auf physischem Rust1.90.0 und1.100.1. Die integrierten Dateien
+bestehen außerdem die Formatprüfung mit1.90.
+
+Der qualifizierte Stable-Checkpoint verwendet Parent
+`1064c09d57a9bff3aadb779c19247e619bf56c72` und Framework
+`9e7ff47907235a625252c8d49d4c35175318943f`, unveränderten Stock-NGINX
+`1.31.11`/H3, SDK `3.0.19` und physisches Rust `1.100.1`. Der vollständige normale
+Paket-/FFI-Build besteht; alle 36 Libtests bestehen mit 0 failed/ignored/filtered,
+und Clippy aller Targets besteht mit `-D warnings`. Modul
+`682bcb6965ba43f28388ef3edd100dd24656fa3b3b9745354e6c0b042415b4ab`
+bleibt nach der Qualifikation unverändert.
+
+Ergebnis `nginx-buffered-stable-resume-v1/result.json` (`4ceff5c9`) und unabhängiges
+`independent-qualified-review-v1.json` (`be2a21ac`, 53 checks/0 findings) halten diesen
+Checkpoint fest. Das neue
+`productions/nginx-1.31.11-rust-1.100.1-BUILD-REVIEW.json` (`fbae259d`) besteht den
+gewöhnlichen Framework-Consumer `select_artifacts` mit 26 Inputs ohne Neubuild.
+Der historische DRAFT, initiale STOP und 58 Produktkeeper bleiben unverändert.
+
+Die spätere Framework-Startkorrektur erhält alle 35 bestehenden Katalogtests,
+15 Originalphasentests und 5 neuen Startregressionen; der integrierte 55-Test-Lauf
+und Ruff bestehen. Das ändert die aufgezeichnete Quellidentität des Builds nicht.
+Das MSRV-Ergebnis `c1f82228` besteht den vollständigen normalen Paket-/FFI-Build
+mit physischem Rust `1.90.0`, alle 36 ungefilterten Libtests mit
+0 failed/ignored/filtered und Clippy aller Targets mit `-D warnings`. Sein Modul ist
+`ab99bb9c3a4ccbc3077926126f3477d4a2a21da89c744f68a7a4ed4ce4314d21`.
+Der unabhängige Datenreview `d54902f5` umfasst 15 Gruppen und bleibt ein Teilreview.
+Root schloss seine sieben Restgruppen in
+`root-completed-qualified-review-v1.json` ab; ein unabhängiger Gesamt-PASS wird
+nicht behauptet. Der MSRV-PASS-BuildReview `16defc2c` besteht den tatsächlichen
+gewöhnlichen Consumer.
+
+Der tatsächliche H1-Originalfalllauf verwendet Parent
+`e6f4249c3bd1b8cad53c5eeaccbfe56ac922e0e5` und Framework
+`95b29e1945740bf0d96f0948dba54f9ae12d1da8`. Jeder Compiler führt vier normale
+CLI-Lanes mit fünf unveränderten Deny-Originalen aus: P1-Paar und P2/P3/P4.
+Zusammen sind das acht CLI-Läufe, 10 Transaktionen, 42 Events, 10 normale
+P5-Cleanups und vier Origin-Requests; HTTP- und native Readiness-Transaktionen
+sind jeweils 0. Jede Cleanupgruppe endet mit 0 PIDs. Ergebnis `f810d043` und
+unabhängiger gespeicherter Hostreview `f0c430fe` bestehen; die Compilerergebnisse
+behalten getrennt Stable `0382161d` und MSRV `d60d1fe9` als Identität.
+
+Der neue H3-Lauf mit Parent `2b82f642` / Framework `a24fa31a` besteht auf
+beiden physischen Compilern mit den unveränderten qualifizierten Modulen:
+zwei normale CLI-Läufe,42 HTTP-Fälle,40 native Transaktionen,192 Events und
+40 normale P5-Cleanups. Buffered-Allow liefert jeweils exakt18 Bodybytes mit
+Digest `c09c17ba`; ursprünglicher Worker-/Transaktionsowner bleibt über Precommit-
+P4/EOS und P5 erhalten. Ergebnis `53551cd9` und unabhängiger gespeicherter
+Datenreview `920d67dc` bestehen. Initiale und neu geladene Worker nutzen65534;
+Cleanup ist ungezwungen mit0 verbliebenen Host-PIDs. Der erste Preflight-BLOCKED77
+`26a3602e` bleibt erhalten. Genau ein öffentliches www chmod0755 korrigiert
+Umask0077 nach echtem RED/GREEN und101 bestandenen Lanetests.
+Die neuen H2-Läufe mit Parent `dd3f2899` / Framework `6a373347` bestehen auf
+beiden Compilern: zwei normale CLI-Läufe,36 HTTP-Fälle,34 native Transaktionen,
+162 Events und34 normale P5-Cleanups. Initial-/Reload-TLS1.3/h2-Wiredaten, echte
+Strict-/Default-Off-Resets, HEAD, parallele/Folgeanfragen und Originalowner bestehen.
+Ergebnis `03f8e073` und unabhängiger gespeicherter Datenreview `c95b5d01` bestehen.
+Artefakte, Worker-UID/GID65534, Mappings und vollständiges ungezwungenes Cleanup
+sind geprüft; alle früheren H3-Belege bleiben unverändert. Diese H2-Lane liefert
+keinen zusätzlichen Buffered-Allow-Nachweis. Weitere Profil- und Altcodeablöse-
+kriterien bleiben offen; vollständige Abnahme bleibt `IN_PROGRESS`, `0/9`.
+Quellabschluss bleibt `321+127/full448`. Rohdaten, STOPs,58 Keeper und Teilreviews
+bleiben erhalten. Das stillgelegte Stable-Target darf nie wieder Compilerziel
+werden. Frühere Hostresultate behalten ihre eigene Quell-/Artefaktidentität.
 
 ## Besitz und Phasen
 

@@ -1,0 +1,23 @@
+[package]
+name="lighttpd-rust-host-abi-aggregate"
+version="0.0.0"
+edition="2021"
+rust-version="1.90"
+license="Apache-2.0 AND BSD-3-Clause"
+build="build.rs"
+[workspace]
+resolver="2"
+[features]
+default=["native-abi2"]
+native-abi2=["dep:bindgen","dep:clang-sys"]
+host-splice=["native-abi2"]
+[lib]
+crate-type=["staticlib","rlib"]
+[build-dependencies]
+bindgen={version="=0.73.2",optional=true}
+clang-sys={version="=1.9.1",features=["runtime","clang_3_7"],optional=true}
+
+[lints.rust]
+unsafe_op_in_unsafe_fn="deny"
+[lints.clippy]
+all="deny"

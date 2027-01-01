@@ -1,0 +1,123 @@
+--- a/src/http_chunk.h
++++ b/src/http_chunk.h
+@@ -17,6 +17,8 @@
+ int http_chunk_append_file_ref(request_st *r, struct stat_cache_entry *sce); /* copies "fn" */
+ void http_chunk_append_file_fd_range(request_st *r, const buffer *fn, int fd, off_t offset, off_t len); /* copies "fn" */
+ void http_chunk_append_file_ref_range(request_st *r, struct stat_cache_entry *sce, off_t offset, off_t len); /* copies "fn" */
++int http_chunk_msconnector_entity_close(request_st *r);
++int http_chunk_msconnector_abort_response(request_st *r);
+ void http_chunk_close(request_st *r);
+ 
+ #endif
+--- a/src/plugin.h
++++ b/src/plugin.h
+@@ -5,6 +5,32 @@
+ #include "base_decls.h"
+ #include "plugin_config.h"
+ 
++/*
++ * Local ABI extension for the ModSecurity connector patch set.  The source
++ * patch is release-pinned by the Parent version contract, and its plugin ABI
++ * must not mix with a stock process or a stock dynamic module: the callback fields below
++ * change sizeof(struct plugin).  Keep the existing version comparison in
++ * plugin.c effective by deriving a distinct version id here, where both the
++ * patched core and every rebuilt module see it.
++ */
++#define LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION 2
++enum { LIGHTTPD_MSCONNECTOR_BASE_VERSION_ID = LIGHTTPD_VERSION_ID };
++#define LIGHTTPD_MSCONNECTOR_PLUGIN_ABI_VERSION \
++  ((size_t)0x4d530200U | (size_t)LIGHTTPD_MSCONNECTOR_BASE_VERSION_ID)
++#undef LIGHTTPD_VERSION_ID
++#define LIGHTTPD_VERSION_ID LIGHTTPD_MSCONNECTOR_PLUGIN_ABI_VERSION
++
++struct chunkqueue;
++
++typedef enum plugin_body_hook_result {
++	PLUGIN_BODY_HOOK_CONTINUE = 0,
++	PLUGIN_BODY_HOOK_ERROR,
++	PLUGIN_BODY_HOOK_ABORT
++} plugin_body_hook_result;
++
++typedef enum plugin_response_abort_reason {
++	PLUGIN_RESPONSE_ABORT_UPSTREAM_EOF = 1
++} plugin_response_abort_reason;
+ 
+ #define SERVER_FUNC(x) \
+ 		static handler_t x(server *srv, void *p_d)
+@@ -68,6 +91,27 @@
+ 	const char *name;/* name of the plugin */
+ 	size_t version;
+ 	void *lib;       /* deprecated; do not use */
++
++	/*
++	 * Borrowed, synchronous body ranges for this local ABI extension.
++	 * Request callbacks visit a lighttpd-owned queue range.  Response
++	 * callbacks receive a current HTTP/1.x entity-body range before transfer
++	 * encoding is added. `stream_offset` is monotonic.  Callbacks must not
++	 * retain bytes, mutate queues, or perform deferred access. A NULL data
++	 * pointer is valid only for an empty response EOS notification.
++	 */
++	handler_t (* handle_request_body) (request_st *r,
++	                                  const struct chunkqueue *cq,
++	                                  off_t queue_offset, off_t length,
++	                                  off_t stream_offset, int eos,
++	                                  void *p_d);
++	plugin_body_hook_result (* handle_response_body) (request_st *r,
++	                                  const unsigned char *data, size_t length,
++	                                  off_t stream_offset, int eos,
++	                                  void *p_d);
++	plugin_body_hook_result (* handle_response_abort) (request_st *r,
++	                                  plugin_response_abort_reason reason,
++	                                  void *p_d);
+ };
+ typedef struct plugin plugin;
+ 
+--- a/src/plugins.h
++++ b/src/plugins.h
+@@ -3,6 +3,7 @@
+ #include "first.h"
+ 
+ #include "base_decls.h"
++#include "plugin.h"
+ 
+ __attribute_cold__
+ int plugins_load(server *srv);
+@@ -17,6 +18,16 @@
+ handler_t plugins_call_handle_subrequest_start(request_st *r);
+ #endif
+ handler_t plugins_call_handle_response_start(request_st *r);
++handler_t plugins_call_handle_request_body(request_st *r,
++                                           const struct chunkqueue *cq,
++                                           off_t queue_offset, off_t length,
++                                           off_t stream_offset, int eos);
++int plugins_response_body_hook_registered(const request_st *r);
++plugin_body_hook_result plugins_call_handle_response_body(request_st *r,
++                                           const unsigned char *data, size_t length,
++                                           off_t stream_offset, int eos);
++plugin_body_hook_result plugins_call_handle_response_abort(request_st *r,
++                                           plugin_response_abort_reason reason);
+ handler_t plugins_call_handle_request_env(request_st *r);
+ handler_t plugins_call_handle_request_done(request_st *r);
+ handler_t plugins_call_handle_request_reset(request_st *r);
+--- a/src/request.h
++++ b/src/request.h
+@@ -189,11 +189,15 @@
+     array resp_headers;
+     char resp_body_finished;
+     char resp_body_started;
+-    char resp_send_chunked;
+-    char resp_decode_chunked;
+-    char resp_header_repeated;
++	char resp_send_chunked;
++	char resp_decode_chunked;
++	char resp_header_repeated;
++	char reqbody_hook_eos_sent;
++	char resp_body_entity_hook_eos_sent;
++	char resp_body_entity_hook_suppressed;
++	off_t resp_body_entity_hook_next_offset;
+ 
+-    char loops_per_request;  /* catch endless loops in a single request */
++	char loops_per_request;  /* catch endless loops in a single request */
+     int8_t keep_alive; /* only request.c can enable it, others may disable */
+ 
+     buffer *tmp_buf;                    /* shared; same as srv->tmp_buf */

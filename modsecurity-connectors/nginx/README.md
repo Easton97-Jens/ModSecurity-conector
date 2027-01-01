@@ -55,6 +55,10 @@ Load the resulting library through NGINX `load_module`. Use `http`, `server` or
 | `modsecurity_rules_remote key url` | Rejected; no implicit network rule loading. |
 | `modsecurity_transaction_id value` | Core-validated literal ID; dynamic `$variable` expressions are explicitly rejected in this revision. Default IDs contain the worker PID and a worker-local counter. |
 | `modsecurity_phase4_mode off\|safe\|strict` | Default off selects legacy late handling and keeps configured engine body inspection. Safe may continue an eligible committed P4 rule response; Strict stops that output. |
+| `modsecurity_request_body_mode none\|buffered\|streaming` | Engine request-body mode; default streaming. |
+| `modsecurity_response_body_mode none\|buffered\|streaming` | Engine response-body mode; buffered defers headers until EOS. |
+| `modsecurity_response_spool_dir path` | Required worker-owned private0700 directory for buffered responses. |
+| `modsecurity_response_capture_limit bytes` | Required decimal byte bound1–8388608 for buffered responses; additional64MiB per-worker reservation. |
 | `modsecurity_phase4_log path` | Shared Core JSONL events, opened privately by the master. |
 | `modsecurity_event_run_id token` | Optional trusted launcher/configuration identity validated by Core; never copied from a client header. |
 | `modsecurity_engine_call_budget_ms number` | 0 disables the budget; maximum 600000. Measured after synchronous calls return, including Core bookkeeping. No hard interruption; exact legacy timing parity remains open. |
@@ -64,6 +68,82 @@ Enabled scopes require rules. Duplicate scalar directives, empty/NUL-bearing
 values, invalid modes and unsupported dynamic IDs fail configuration. Private
 rules/event paths are opened before workers fork/drop privileges; workers do
 not reopen them. A configuration-test pass remains distinct from host execution.
+
+## Buffered responses: integrated qualification checkpoint
+
+Buffered response support is integrated for qualification. Select
+`modsecurity_response_body_mode buffered`, an explicit worker-owned0700
+`modsecurity_response_spool_dir` and a decimal byte
+`modsecurity_response_capture_limit` from1 through8388608. The default remains
+streaming. Capture owns an anonymous bounded spool through request cleanup;
+headers are deferred until engine EOS. An allowed original response is replayed
+once; a denied original is replaced before commit. No-body P4 uses header-only
+output. Body-filter close intent uses the caller's error control; header-filter
+close intent retains444. Pending generated output accepts only empty drains.
+
+The private output-routing regressions pass27 identical tests on physical
+Rust1.90.0 and1.100.1 after genuine behavioral RED. The integrated files also pass
+physical1.90 formatting.
+
+The qualified Stable checkpoint uses Parent
+`1064c09d57a9bff3aadb779c19247e619bf56c72` and Framework
+`9e7ff47907235a625252c8d49d4c35175318943f`, unmodified stock NGINX
+`1.31.11`/H3, SDK `3.0.19` and physical Rust `1.100.1`. The full normal
+package/FFI build passes; all 36 lib tests pass with 0 failed/ignored/filtered,
+and all-target Clippy passes with `-D warnings`. Module
+`682bcb6965ba43f28388ef3edd100dd24656fa3b3b9745354e6c0b042415b4ab`
+remains unchanged after qualification.
+
+Result `nginx-buffered-stable-resume-v1/result.json` (`4ceff5c9`) and independent
+`independent-qualified-review-v1.json` (`be2a21ac`, 53 checks/0 findings) record this
+checkpoint. The new
+`productions/nginx-1.31.11-rust-1.100.1-BUILD-REVIEW.json` (`fbae259d`) passes the
+ordinary Framework `select_artifacts` consumer with 26 inputs and no rebuild.
+The historical DRAFT, initial STOP and 58 product keepers remain unchanged.
+
+The subsequent Framework startup correction keeps all 35 existing catalogue tests,
+15 original-phase tests and 5 new startup regressions; the integrated 55-test run
+and Ruff pass. This does not change the build's recorded source identity.
+The MSRV result `c1f82228` passes the full normal package/FFI build on physical
+Rust `1.90.0`, all 36 unfiltered lib tests with 0 failed/ignored/filtered and
+all-target Clippy with `-D warnings`. Its module is
+`ab99bb9c3a4ccbc3077926126f3477d4a2a21da89c744f68a7a4ed4ce4314d21`.
+Independent data review `d54902f5` covers 15 groups and remains a partial review.
+Root completed its seven remaining groups in
+`root-completed-qualified-review-v1.json`; no independent overall PASS is claimed.
+The MSRV PASS BuildReview `16defc2c` passes the actual ordinary consumer.
+
+The actual H1 original-case run uses Parent
+`e6f4249c3bd1b8cad53c5eeaccbfe56ac922e0e5` and Framework
+`95b29e1945740bf0d96f0948dba54f9ae12d1da8`. Each compiler runs four normal CLI
+lanes with five unchanged denial originals: the P1 pair and P2/P3/P4.
+Together these are eight CLI runs, 10 transactions, 42 events, 10 normal P5
+cleanups and four Origin requests; HTTP and native readiness transactions are
+both 0. Every cleanup group ends with 0 PIDs. Result `f810d043` and independent
+stored host review `f0c430fe` pass; compiler results remain separately identified
+as Stable `0382161d` and MSRV `d60d1fe9`.
+
+The new H3 run on Parent `2b82f642` / Framework `a24fa31a` passes both
+physical compilers using the unchanged qualified modules: two normal CLI runs,
+42 HTTP cases, 40 native transactions, 192 events and 40 normal P5 cleanups.
+Each Buffered-Allow returns exactly18 body bytes with digest `c09c17ba` and
+retains its original worker/transaction owner through precommit P4/EOS and P5.
+Result `53551cd9` and independent stored-data review `920d67dc` pass. All initial
+and reloaded workers use65534; cleanup is unforced, with0 remaining host PIDs.
+The first preflight BLOCKED77 result `26a3602e` remains unchanged; one explicit
+public www chmod0755 fixes umask0077, with genuine RED/GREEN and101 lane tests.
+The new H2 runs on Parent `dd3f2899` / Framework `6a373347` pass on both
+compilers: two normal CLI runs,36 HTTP cases,34 native transactions,162 events
+and34 normal P5 cleanups. Initial/reload TLS1.3/h2 wire data, physical Strict/
+default-Off resets, HEAD, parallel/follow-up traffic and original owners pass.
+Result `03f8e073` and independent stored-data review `c95b5d01` pass. Artifacts,
+worker UID/GID65534, mappings and complete unforced cleanup are verified; all
+prior H3 evidence remains unchanged. This H2 lane adds no Buffered-Allow claim.
+Remaining profile and legacy-retirement criteria stay open; full acceptance
+remains `IN_PROGRESS`, `0/9`. Source closure stays `321+127/full448`.
+Raw data, STOPs,58 keepers and partial reviews remain preserved. The retired
+Stable Target must never again be a compiler target. Earlier dated host results
+retain their own source/artifact identities.
 
 ## Ownership and phase handling
 

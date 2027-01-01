@@ -15,7 +15,7 @@ const fn command(name: &std::ffi::CStr, tag: usize) -> command_rec {
     }
 }
 
-pub(super) static mut COMMANDS: [command_rec; 12] = [
+pub(super) static mut COMMANDS: [command_rec; 14] = [
     command(c"modsecurity", 0),
     command(c"modsecurity_rules", 1),
     command(c"modsecurity_rules_file", 2),
@@ -36,6 +36,8 @@ pub(super) static mut COMMANDS: [command_rec; 12] = [
     command(c"modsecurity_phase4_log", 8),
     command(c"modsecurity_event_run_id", 9),
     command(c"modsecurity_engine_call_budget_ms", 10),
+    command(c"modsecurity_response_body_mode", 11),
+    command(c"modsecurity_response_capture_limit", 12),
     command_rec {
         name: ptr::null(),
         func: cmd_func { take1: None },
@@ -287,6 +289,30 @@ unsafe fn set_inner(
                     return invalid;
                 }
                 policy.engine_call_budget_ms = Some(ms);
+            }
+            11 => {
+                if policy.response_body_mode.is_some() {
+                    return duplicate;
+                }
+                let Some(mode) = crate::buffered::ResponseMode::parse(value) else {
+                    return invalid;
+                };
+                policy.response_body_mode = Some(mode);
+            }
+            12 => {
+                if policy.response_capture_limit.is_some() {
+                    return duplicate;
+                }
+                if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+                    return invalid;
+                }
+                let Ok(limit) = value.parse::<usize>() else {
+                    return invalid;
+                };
+                if limit == 0 || limit > crate::buffered::CHILD_BYTES {
+                    return invalid;
+                }
+                policy.response_capture_limit = Some(limit);
             }
             _ => return invalid,
         }

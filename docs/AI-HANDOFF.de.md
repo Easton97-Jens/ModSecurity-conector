@@ -3,7 +3,218 @@
 **Sprache:** [English](AI-HANDOFF.md) | Deutsch
 
 
-## Aktueller Umfang: ausschließlich HAProxy HTX, 2026-12-29
+## Lighttpd-Rust-Buildnachweis: Quellencheckpoint, 2027-01-01
+
+Aktuell werden öffentlicher Rust-Hostreader/Vertrag/Dispatcher und ausdrücklich
+bytegleicher Importadapter ergänzt.69Reader-/Lane- und23Importtests bestehen,
+gemessene Zeilenabdeckung99,72%/99,32%; ursprüngliche47+11Methoden sowie Legacy-/
+gemeinsame Prüfungen bleiben erhalten. Quellenabschluss359Parent+130Framework
+=489, Core13+1offline und Default70/92; Produktionsgitlink/Pins/MRTS unverändert.
+Getrennte native Rust1.90-Pakettests33/36 und All-Target-Clippy-Dwarnings bestehen.
+Gemessener neuer Linkfb2ebc56/unabhängig61c7a33c belegt Host+zweiDSOs, keinen
+Hoststart.
+
+Tatsächlicher typisierter Produktimport bleibt offen: strikten Gesamt-
+Rustquellenvertrag beibehalten. Altes Modul619c4a1d hat gleiche105Produktions-
+quellen, der neue öffentliche Integrationstest gehört jedoch nicht zu seiner
+historischen Gesamtquellenkennung (eda75f53). Frischer normaler Parent---lib-
+Modulbuild benötigt einen finanzierten Target; tatsächlicher Produktionsabschluss
+allein238,93MiB vor zusätzlichen Compiler-Zwischendaten. Nicht mit alter Prognose
+176MiBTarget/208MiBPhase starten. Die verbrauchte39-Datei-Freigabe autorisiert
+keine weitere Cachelöschung. Live-No-CRS-Herkunft sowie tatsächliche Originalfall-/
+Host-/Profilabnahme bleiben offen. Vollabnahme0/9, volle Traefik-Funktion mit
+externem API-Hold und ausschließlich lokale private C-Befunde bleiben erhalten.
+Historische CI-Belege unten qualifizieren keinen späteren Quellenstand.
+
+
+## Laufender NGINX-Qualifikationsstand, 31.12.2026
+
+NGINX-Pufferung ist in zehn Rustdateien integriert. Der originale Framework-
+P2/P3/P4-Adapter und vollständige vorherige Phasen-Eventketten sind integriert.
+Der private 27-Test-Checkpoint und die Formatprüfung mit physischem 1.90 behalten
+ihren Umfang.
+
+Der qualifizierte Stable-Checkpoint verwendet Parent
+`1064c09d57a9bff3aadb779c19247e619bf56c72` und Framework
+`9e7ff47907235a625252c8d49d4c35175318943f`, unveränderten Stock-NGINX
+`1.31.11`/H3, SDK `3.0.19` und physisches Rust `1.100.1`. Der vollständige normale
+Paket-/FFI-Build besteht; alle 36 Libtests bestehen mit 0 failed/ignored/filtered,
+und Clippy aller Targets besteht mit `-D warnings`. Modul
+`682bcb6965ba43f28388ef3edd100dd24656fa3b3b9745354e6c0b042415b4ab`
+bleibt nach der Qualifikation unverändert.
+
+Ergebnis `nginx-buffered-stable-resume-v1/result.json` (`4ceff5c9`) und unabhängiges
+`independent-qualified-review-v1.json` (`be2a21ac`, 53 checks/0 findings) halten diesen
+Checkpoint fest. Das neue
+`productions/nginx-1.31.11-rust-1.100.1-BUILD-REVIEW.json` (`fbae259d`) besteht den
+gewöhnlichen Framework-Consumer `select_artifacts` mit 26 Inputs ohne Neubuild.
+Der historische DRAFT, initiale STOP und 58 Produktkeeper bleiben unverändert.
+
+Die spätere Framework-Startkorrektur erhält alle 35 bestehenden Katalogtests,
+15 Originalphasentests und 5 neuen Startregressionen; der integrierte 55-Test-Lauf
+und Ruff bestehen. Das ändert die aufgezeichnete Quellidentität des Builds nicht.
+Das MSRV-Ergebnis `c1f82228` besteht den vollständigen normalen Paket-/FFI-Build
+mit physischem Rust `1.90.0`, alle 36 ungefilterten Libtests mit
+0 failed/ignored/filtered und Clippy aller Targets mit `-D warnings`. Sein Modul ist
+`ab99bb9c3a4ccbc3077926126f3477d4a2a21da89c744f68a7a4ed4ce4314d21`.
+Der unabhängige Datenreview `d54902f5` umfasst 15 Gruppen und bleibt ein Teilreview.
+Root schloss seine sieben Restgruppen in
+`root-completed-qualified-review-v1.json` ab; ein unabhängiger Gesamt-PASS wird
+nicht behauptet. Der MSRV-PASS-BuildReview `16defc2c` besteht den tatsächlichen
+gewöhnlichen Consumer.
+
+Der tatsächliche H1-Originalfalllauf verwendet Parent
+`e6f4249c3bd1b8cad53c5eeaccbfe56ac922e0e5` und Framework
+`95b29e1945740bf0d96f0948dba54f9ae12d1da8`. Jeder Compiler führt vier normale
+CLI-Lanes mit fünf unveränderten Deny-Originalen aus: P1-Paar und P2/P3/P4.
+Zusammen sind das acht CLI-Läufe, 10 Transaktionen, 42 Events, 10 normale
+P5-Cleanups und vier Origin-Requests; HTTP- und native Readiness-Transaktionen
+sind jeweils 0. Jede Cleanupgruppe endet mit 0 PIDs. Ergebnis `f810d043` und
+unabhängiger gespeicherter Hostreview `f0c430fe` bestehen; die Compilerergebnisse
+behalten getrennt Stable `0382161d` und MSRV `d60d1fe9` als Identität.
+
+Der neue H3-Lauf mit Parent `2b82f642` / Framework `a24fa31a` besteht auf
+beiden physischen Compilern mit den unveränderten qualifizierten Modulen:
+zwei normale CLI-Läufe,42 HTTP-Fälle,40 native Transaktionen,192 Events und
+40 normale P5-Cleanups. Buffered-Allow liefert jeweils exakt18 Bodybytes mit
+Digest `c09c17ba`; ursprünglicher Worker-/Transaktionsowner bleibt über Precommit-
+P4/EOS und P5 erhalten. Ergebnis `53551cd9` und unabhängiger gespeicherter
+Datenreview `920d67dc` bestehen. Initiale und neu geladene Worker nutzen65534;
+Cleanup ist ungezwungen mit0 verbliebenen Host-PIDs. Der erste Preflight-BLOCKED77
+`26a3602e` bleibt erhalten. Genau ein öffentliches www chmod0755 korrigiert
+Umask0077 nach echtem RED/GREEN und101 bestandenen Lanetests.
+Die neuen H2-Läufe mit Parent `dd3f2899` / Framework `6a373347` bestehen auf
+beiden Compilern: zwei normale CLI-Läufe,36 HTTP-Fälle,34 native Transaktionen,
+162 Events und34 normale P5-Cleanups. Initial-/Reload-TLS1.3/h2-Wiredaten, echte
+Strict-/Default-Off-Resets, HEAD, parallele/Folgeanfragen und Originalowner bestehen.
+Ergebnis `03f8e073` und unabhängiger gespeicherter Datenreview `c95b5d01` bestehen.
+Artefakte, Worker-UID/GID65534, Mappings und vollständiges ungezwungenes Cleanup
+sind geprüft; alle früheren H3-Belege bleiben unverändert. Diese H2-Lane liefert
+keinen zusätzlichen Buffered-Allow-Nachweis. Weitere Profil- und Altcodeablöse-
+kriterien bleiben offen; vollständige Abnahme bleibt `IN_PROGRESS`, `0/9`.
+Quellabschluss bleibt `321+127/full448`. Rohdaten, STOPs,58 Keeper und Teilreviews
+bleiben erhalten. Das stillgelegte Stable-Target darf nie wieder Compilerziel
+werden. Frühere Hostresultate behalten ihre eigene Quell-/Artefaktidentität.
+
+## Neuester geprüfter Stand, 30.12.2026
+
+Fünf unveränderte Apache-Framework-Originale bestehen jetzt über drei normale CLI-Läufe auf Parent `9ef44f6b` / Framework `7b048479`, physischem Rust `1.100.1`, Apache `2.4.72` Prefork/H1 und SDK `3.0.19`. Der erste Lauf umfasst Header403, alternativen429 und den26-Byte-P2-Body403-Fall. Buffered-P4 blockiert die27-Byte-Originalantwort200 vor Commit und gibt die24-Byte-Allow-Antwort genau einmal weiter.
+
+Der tatsächliche Lauf dauert94,133Sekunden: fünf Originale plus drei Readiness-Transaktionen,36Events,8normaleP5-Cleanups und8Client-/Access-/Owner-Zuordnungen. Alle drei Läufe verwenden ABI `e66a15ee` und Modul `c3441547`. Vollständiges EOS und alle drei Precommit-Flags sind für P4 geprüft. Alle Hostgruppen/Backends/Projektionen sind beendet;23 unabhängig archivierte ausführbare/Projektartefakte behalten Hashes/Modi. Ergebnis `c2a3fb91` und unabhängiges Stored-Data-Review `0bb1b25c` bestehen. Der ursprüngliche Start-FAIL/STOP bleibt historisch erhalten und wird nicht umetikettiert.
+
+Der Framework-Starthelfer erhält die bestehende8s-Frist, einen erfolgreichen Readiness-HTTP-Aufruf und unveränderte strenge Worker-/Reloadprüfungen. Vierzehn identische Regressionstests ergeben echtes RED und anschließend73-Test-GREEN; Ruff besteht. Der geprüfte Quellvertrag umfasst316Parent- und126Framework-Inputs in14vollständigen Zeilen; Quellzulassung `5429a1f6` besteht auf dem veröffentlichten9ef/7b-Entwicklungspaar. Der aufgezeichnete Produktionsgitlink bleibt unverändert. Framework7b besteht fünf gewöhnliche CI-Workflows; sein Sonar-Gate scheitert weiterhin. Parent9ef-CI besteht569Coretests mit tatsächlichem1.90.0 und1.101.0; die ursprüngliche Event-/JSON-C-Fixture wurde nach Qualifikation separat mit Framework5de8b419 retiriert.
+
+Vollständige Profilabnahme bleibt0/9. Diese fünf Prefork/H1-Originale schließen weitere MPM-/MSRV-/Protokoll-/Lastanforderungen nicht. Die nächste private NGINX-Quellrevision behebt zwei beobachtete funktionale Entwurfsblocker: gültige Close-Statusweitergabe und ausstehende erzeugte Deny-Ausgabe. Vollständige Paket-/FFI- und NGINX-Hostqualifikation bleiben offen. Die gewählte volle Traefik-Native-UDS-Funktion/API-Zurückstellung und ausschließlich private lokale C-Befunde bleiben unverändert. Frühere Roh-/Quell-/Produktbelege erhalten; die vier teilweise freigegebenen Targets niemals wiederverwenden.
+
+## Aktueller Rust-Migrationsstand, 2026-12-30
+
+Das laufende Ziel ersetzt alle projekteigenen C/C++/Go-Implementierungen durch
+gleichwertiges Rust und schließt die neun beibehaltenen Profile ab. Vollständige
+Abnahme bleibt `0/9`; HAProxy SPOP/SPOA ist stillgelegt, HTX bleibt erhalten.
+Normale Zwischencommits/Pushes, Draft-PRs und gewöhnliche Merges nach `rust` in
+Parent/Framework sind autorisiert. Kein master-/Force-/History-Eingriff oder
+MRTS-Schreibzugriff ist autorisiert. C-Befunde vertraulich und lokal halten;
+keine vertiefte Sicherheitsarbeit beginnen.
+
+Apaches begrenztes Stable-/Prefork-/H1-Ergebnis gehört zu Parent `ab813205` und
+Framework `df38935a`: Native48/45TX/209Events/45normaleP5, Original-P3 zuzüglich
+Readiness2TX/10Events/2normaleP5, Rust10 und Clippy PASS. Andere MPM-/Compiler-
+und originale vollständige Body-P4-Anforderungen bleiben offen.
+
+Die Rust-MTP1-Peer-Prüfung gehört zu Parent `02034754` / Framework `09af377d`,
+SDK `3.0.19`, tatsächlichem Stable `1.100.1` und Rust `1.90.0`. Jeder Compiler
+besteht Komponenten- und Produktservice-Lane, vier Rust-Tests und Fixture-
+All-Target-Clippy mit `-D warnings`. Jede Lane hat4TX/16Events/4normaleP5;
+der Service erhält13Frames/2erwarteteEOF-Fehler und getrennte Aufnahme-/Signal-
+Kontrollen. Beide Gegenprüfungen gespeicherter Daten bestehen. Die originale
+Go-Fixture ist im separaten Framework-Entwicklungsstand `fbe3aa8f` stillgelegt;
+ihre genaue Referenz bleibt bei Framework
+`09af377d`. Quellstilllegung und Dokumentationscommits sind von diesem Runtime-
+Paar getrennt. Produktive Go-Middleware und echte Traefik-Hostabnahme bleiben offen.
+
+Der Nutzer hat volle Traefik-Native-UDS-Funktion gewählt. Der private externe
+Host-API-Vorschlag mit35 unausgeführten Regressionstestvektoren ist vorbereitet;
+die Abnahme bleibt bis zur nötigen API und vollständigen Implementierung offen.
+Keine Herabstufung auf ausschließlich gepuffertes Verhalten. Private NGINX-
+Pufferung und lighttpd-Rust-Host-ABI sind noch nicht kompiliert oder hostgeprüft.
+
+Gepufferte Apache-Ausgabe ist jetzt in diesem Migrationsworktree integriert. Die
+exakten v4-Rustdateien bestehen den echten vollständigen Paketbuild,30Libtests
+(einschließlich vier Transportstatus-Regressionen) und All-Target-Clippy mit
+-D warnings auf physischem Rust1.100.1, Apache2.4.72 und externem SDK3.0.19.
+Die private Quellqualifikation ist Parent473098e2/Framework2a906c39 plus
+Patch6c498b96, Ergebnis0eea5b21; Modul334bb974 und TestELF8e8480a2. V3 bestand
+Build/Tests, scheiterte aber an zwei APR-Listen-While-Diagnosen; v4 liest den
+Listenanfang ausdrücklich neu, Tests und Warnungspolitik bleiben erhalten.
+Diese Typ-/Link-/Unitprüfung ersetzt keine echte Buffered-Original-P4-, MPM-,
+MSRV-, Last- oder Hostabnahme. Alle eigenen Prozesse sind beendet. Die beiden
+Apache-READMEs beschreiben Opt-in-Direktiven und Grenzen.
+
+Parent-Draft-PR635 zielt auf `rust`. Framework-PR345 hat bestandene gewöhnliche
+Prüfungen, aber ein fehlgeschlagenes Sonar-Gate und bleibt offen; der zusätzliche
+Apache-/MTP1-Retirement-/Archiv-/Autorstand `2a906c39` ist auf seinem separaten
+Entwicklungsbranch hochgeladen. Sein nativer Peer-Nachweis behält die frühere
+Quellenidentität `09af377d`. Parent473098e2 besteht Sonar und Rust-CI; drei andere
+Abhängigkeits-/Workflowgates bleiben offen.
+Aufgezeichnete Framework-Gitlinks/Pins im abhängigen Parent-PR unverändert halten;
+nach separater Framework-Zusammenführung den offiziellen Update-submodules-
+Workflow verwenden. Der unabhängige Policykonflikt im ursprünglichen Checkout
+bleibt erhalten. Die lokale deutsche Entscheidungsübersicht und der Traefik-
+API-Entwurf liegen dort im Hauptordner und werden getrennt von öffentlichen
+Records gepflegt.
+
+Der ungenutzte Parent-Treiber `tests/cargo-test.rs` mit eingebettetem C-Mock
+ist bei7c0970a1 stillgelegt. Aktiver Rust-Mock/Aufrufer behalten den ursprünglichen
+Stable-/MSRV-Nachweis mit zehn Tests. Der ausdrückliche Framework-Autor
+--refresh-rust-membership besteht22echte RED/GREEN-Tests,93,617% gemessene
+Zeilenabdeckung und funktionale Gegenprüfung. Die bisherige Bindung311Parent+
+124Framework besteht auf473098e2/2a906c39, mit47fokussierten Tests und offiziellen
+Autoren. Der leere Root-Testbereich ist entfernt; Zusatzquellen-/Verzeichnisguards
+bleiben erhalten. Apache ergänzt jetzt genau drei Rustpfade:314Parent+124Framework,
+14x438. Der offizielle Autor ist angewendet; neues committed Quellpaar und dessen
+CI benötigen eigene abschließende Prüfungen. Standard70Selektoren/92Fälle sowie
+13Core-+1Offline-Definition bleiben erhalten.
+
+Das Rust-Gate `phase_release` ist integriert; passender C-Referenzheader und
+Test sind nach dem tatsächlichen vollständigen Core-Check stillgelegt. Physisches
+Rust `1.100.1` besteht All-Target-Build,561ungefilterte Librarytests (14neue
+Gatetests) und All-Target-Clippy mit `-D warnings`, mit0fehlgeschlagenen/
+ignorierten/gefilterten Tests. Ergebnis e0016876 und unabhängiger Datenreview
+752ecfa8 behalten diesen Umfang. Frühere eigenständige16Tests auf
+`1.100.1`/`1.90.0` bleiben getrennt; vollständige Core-MSRV- und Hostabnahme
+des neuen Quellstands sind `NOT_RUN`. Kein ganzes Connectorprofil ist abgenommen.
+
+Offizielle Default-/Rust-/Archivchecks bestehen für316Parent+124Framework-
+Bindings,14x440; verfügbar sind9886Definitionen/744Quellen,87native Quellen.
+Das sind Quell-/Katalogchecks; neues committetes Paar und CI benötigen ihre
+eigene Zulassung. Der separat integrierte Framework-Original-P2/P4-Caller aus
+drei Dateien besteht36Units und Ruff; der tatsächliche Apache-Original-P4-
+Hostlauf bleibt `NOT_RUN`.
+
+Vier neue reine Interventions-Testmethoden erhalten jetzt41alte Framework-
+Vektoren; Produktion und zehn alte Tests bleiben gleich. Tatsächlicher Stable-
+All-Target-Build,565ganze Coretests und Clippy bestehen. Der Supervisor bleibt
+wegen der Zeitstempelprüfung einer bytegleichen Cargo-Depinfo insgesamt STOP;
+unabhängiger Datenreview b56bc70c bestätigt die Codequalifikation. Parent-
+CI52811779793 besteht jetzt mit beiden Compilern; der tatsächliche1.90.0-Job
+besteht565Tests und alle vier neuen Methoden auf Mergecc421f38 mit bytegleicher
+Intervention-Quelle. Framework9cdc6549 entfernt die einzelne C-Fixture samt
+Rezept und ersetzt genau ihren alten Kompilier-/Ausführungsblock durch den
+strikten Rust-Aufruf mit vier Namen; beide allgemeinen Make-Aufrufer bleiben.
+Neun echte Shellblock-Stubtests bestehen nach Verhaltens-RED; tatsächliche
+Git-Index-/Kataloggleichheit besteht nach Staging mit82Einheiten. Offizielle
+Autoren, Archiv9895/744/86native und alle fünf Dokumentationschecks bestehen.
+Der ganze alte Common-Pfad und neue echte Cargo-/Hostaufrufe bleiben NOT_RUN.
+Framework-PR-Konsolidierung und genaue veröffentlichte Paarzulassung folgen;
+Gitlink42 bleibt unverändert.
+
+Der nächste Event-/JSON-Quellschritt erhält36Original-C-Assertions in vier
+eingefrorenen Rust-Methoden. Angefordertes Protokoll wird als rohe Bytes geborgt;
+Validierung, NUL-/Escapegrenzen und Hashposition bleiben. Quelle d0325eaa und
+1.90-Formatchecks bestehen; tatsächliche Kompilierung/Tests bleiben an diesem
+Checkpoint NOT_RUN. C-Fixture/-Aufrufer bleiben. Vorbereitung ist keine Abnahme.
+
+## Historischer SPOP-Entfernungsumfang, 2026-12-29
 
 Der Nutzer hat HAProxy SPOP/SPOA ausdrücklich entfernt. Die aktuelle Migration
 umfasst neun Profile mit erhaltenem HAProxy HTX; vollständige Profilabnahme
@@ -14,7 +225,7 @@ beschreiben frühere Quellenstände; ihre SPOP-Befehle und ihr Zehn-Profil-Umfan
 sind historisch und gelten weder als aktuelle Einstiegspunkte noch als HTX-
 Nachweise. Die Entfernungsprüfung steht im bestehenden Rust-Migrations-Change-Record.
 
-## Aktives Ziel und Befugnisse
+## Historischer Befugnisstand, 2026-12-27
 
 Integrationsstand27.12.2026 UTC. Vollständige Migration des projekteigenen C/C++/Go-Codes
 auf Rust über alle zehn Profile und das separate Framework. **Gesamtziel offen.**

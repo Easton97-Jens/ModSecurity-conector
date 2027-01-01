@@ -2,7 +2,11 @@
 //! Owned NGINX scope configuration. No request or configuration-pool borrows.
 #![forbid(unsafe_code)]
 
-use modsecurity_core::{options::Phase4Mode, runtime::connector_runtime::RuntimeConfig};
+use modsecurity_core::{
+    body_policy::{self, BodyMode},
+    options::Phase4Mode,
+    runtime::connector_runtime::RuntimeConfig,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuleSource {
@@ -34,6 +38,12 @@ pub struct NgxLocConf {
     /// Optional trusted orchestration identity, supplied by host configuration.
     pub event_run_id: Option<String>,
     pub phase4_mode: Option<Phase4Mode>,
+    /// Both modes keep the existing streaming default unless explicitly set.
+    pub request_body_mode: Option<BodyMode>,
+    pub response_body_mode: Option<BodyMode>,
+    /// Buffered responses require an explicit worker-owned private directory.
+    pub response_spool_dir: Option<String>,
+    pub response_capture_limit: Option<u64>,
     pub engine_call_budget_ms: Option<u32>,
     pub phase4_log_path: Option<String>,
     #[cfg(not(test))]
@@ -45,6 +55,15 @@ impl NgxLocConf {
         self.enable = self.enable.or(parent.enable);
         self.use_error_log = self.use_error_log.or(parent.use_error_log);
         self.phase4_mode = self.phase4_mode.or(parent.phase4_mode);
+        self.request_body_mode = self.request_body_mode.or(parent.request_body_mode);
+        self.response_body_mode = self.response_body_mode.or(parent.response_body_mode);
+        self.response_capture_limit = self
+            .response_capture_limit
+            .or(parent.response_capture_limit);
+        if self.response_spool_dir.is_none() {
+            self.response_spool_dir
+                .clone_from(&parent.response_spool_dir);
+        }
         self.engine_call_budget_ms = self.engine_call_budget_ms.or(parent.engine_call_budget_ms);
         if self.transaction_id.is_none() {
             self.transaction_id.clone_from(&parent.transaction_id);
@@ -60,7 +79,24 @@ impl NgxLocConf {
         self.rules = sources;
     }
 
+    pub(crate) fn buffered_response_configuration(&self) -> Result<Option<(&str, u64)>, String> {
+        if self.response_body_mode != Some(BodyMode::Buffered) {
+            return Ok(None);
+        }
+        let directory = self
+            .response_spool_dir
+            .as_deref()
+            .filter(|value| !value.contains('\0') && std::path::Path::new(value).is_absolute())
+            .ok_or("buffered responses require an absolute response spool directory")?;
+        let limit = self
+            .response_capture_limit
+            .filter(|value| (1..=crate::buffered::MAX_CAPTURE_BYTES).contains(value))
+            .ok_or("buffered responses require an explicit bounded capture limit")?;
+        Ok(Some((directory, limit)))
+    }
+
     pub(crate) fn runtime_configuration(&self) -> Result<RuntimeConfig, String> {
+        self.buffered_response_configuration()?;
         if self.event_run_id.as_deref().is_some_and(|id| {
             !modsecurity_core::runtime::connector_runtime::valid_trusted_provenance_text(id)
         }) {
@@ -82,10 +118,16 @@ impl NgxLocConf {
                     "on"
                 },
             ),
-            ("request_body_mode", "streaming"),
+            (
+                "request_body_mode",
+                body_policy::mode_name(self.request_body_mode.unwrap_or(BodyMode::Streaming)),
+            ),
             // Phase-4 "off" selects legacy late handling; it does not disable
             // inspection configured by SecResponseBodyAccess/MimeType.
-            ("response_body_mode", "streaming"),
+            (
+                "response_body_mode",
+                body_policy::mode_name(self.response_body_mode.unwrap_or(BodyMode::Streaming)),
+            ),
             ("phase4_mode", mode),
         ];
         if let Some(source) = self.rules.first() {
@@ -159,5 +201,56 @@ mod tests {
         assert!(location.runtime_configuration().unwrap().snapshot().enabled);
         location.transaction_id = Some("bad\0id".into());
         assert!(location.runtime_configuration().is_err());
+    }
+
+    #[test]
+    fn explicit_buffered_modes_inherit_without_changing_streaming_defaults() {
+        let parent = NgxLocConf {
+            request_body_mode: Some(BodyMode::Buffered),
+            response_body_mode: Some(BodyMode::Buffered),
+            response_spool_dir: Some("/private/worker-spool".into()),
+            response_capture_limit: Some(65_536),
+            ..Default::default()
+        };
+        let mut child = NgxLocConf::default();
+        child.inherit(&parent);
+        let configuration = child.runtime_configuration().unwrap();
+        assert_eq!(configuration.request_body_mode(), BodyMode::Buffered);
+        assert_eq!(configuration.response_body_mode(), BodyMode::Buffered);
+        assert_eq!(
+            child.buffered_response_configuration().unwrap(),
+            Some(("/private/worker-spool", 65_536))
+        );
+        child.response_body_mode = Some(BodyMode::Streaming);
+        assert_eq!(
+            child.runtime_configuration().unwrap().response_body_mode(),
+            BodyMode::Streaming
+        );
+        assert_eq!(
+            NgxLocConf::default()
+                .runtime_configuration()
+                .unwrap()
+                .response_body_mode(),
+            BodyMode::Streaming
+        );
+    }
+
+    #[test]
+    fn buffered_response_requires_explicit_directory_and_bounded_limit() {
+        let mut scope = NgxLocConf {
+            response_body_mode: Some(BodyMode::Buffered),
+            ..Default::default()
+        };
+        assert!(scope.runtime_configuration().is_err());
+        scope.response_spool_dir = Some("relative".into());
+        scope.response_capture_limit = Some(65_536);
+        assert!(scope.runtime_configuration().is_err());
+        scope.response_spool_dir = Some("/private/worker-spool".into());
+        for limit in [0, crate::buffered::MAX_CAPTURE_BYTES + 1] {
+            scope.response_capture_limit = Some(limit);
+            assert!(scope.runtime_configuration().is_err());
+        }
+        scope.response_capture_limit = Some(65_536);
+        assert!(scope.runtime_configuration().is_ok());
     }
 }

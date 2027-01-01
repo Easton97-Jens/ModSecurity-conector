@@ -391,4 +391,118 @@ mod tests {
         assert_eq!(normalize_status(None, 499, 0), 403);
         assert_eq!(normalize_status(None, 700, -1), 403);
     }
+
+    #[test]
+    fn framework_original_redirect_vectors() {
+        assert!(!has_redirect_url(None));
+        assert!(!has_redirect_url(Some("")));
+        assert!(has_redirect_url(Some("/blocked")));
+    }
+
+    #[test]
+    fn framework_original_status_vectors() {
+        assert_eq!(normalize_status(None, 403, 451), 403);
+        assert_eq!(normalize_status(None, 429, 451), 429);
+        assert_eq!(normalize_status(None, 200, 451), 451);
+        assert_eq!(normalize_status(None, 204, 451), 451);
+        assert_eq!(normalize_status(None, 299, 451), 451);
+        assert_eq!(normalize_status(None, 302, 451), 451);
+        assert_eq!(normalize_status(None, 600, 451), 451);
+        assert_eq!(normalize_status(None, 200, 299), 403);
+
+        assert_eq!(normalize_status(Some("/blocked"), 301, 451), 301);
+        assert_eq!(normalize_status(Some("/blocked"), 399, 451), 399);
+        assert_eq!(normalize_status(Some("/blocked"), 200, 451), 302);
+        assert_eq!(normalize_status(Some("/blocked"), 204, 451), 302);
+        assert_eq!(normalize_status(Some("/blocked"), 299, 451), 302);
+        assert_eq!(normalize_status(Some("/blocked"), 600, 451), 302);
+    }
+
+    #[test]
+    fn framework_original_request_body_limit_vectors() {
+        let native_request_body_limit = make(1, 403, None, Some(REQUEST_BODY_LIMIT_REJECTION_LOG));
+        let native_request_body_limit_with_url =
+            make(1, 403, Some(""), Some(REQUEST_BODY_LIMIT_REJECTION_LOG));
+        let native_request_body_limit_with_status =
+            make(1, 413, None, Some(REQUEST_BODY_LIMIT_REJECTION_LOG));
+        let native_request_body_limit_with_log =
+            make(1, 403, None, Some("ordinary rule intervention"));
+
+        assert!(is_request_body_limit_rejection(
+            Phase::RequestBody,
+            Some(&native_request_body_limit)
+        ));
+        assert!(!is_request_body_limit_rejection(
+            Phase::RequestHeaders,
+            Some(&native_request_body_limit)
+        ));
+        assert!(!is_request_body_limit_rejection(
+            Phase::RequestBody,
+            Some(&native_request_body_limit_with_url)
+        ));
+        assert!(is_request_body_limit_rejection(
+            Phase::RequestBody,
+            Some(&native_request_body_limit_with_status)
+        ));
+        assert!(!is_request_body_limit_rejection(
+            Phase::RequestBody,
+            Some(&native_request_body_limit_with_log)
+        ));
+
+        let mut request_bad_status = native_request_body_limit;
+        request_bad_status.status = 451;
+        assert!(!is_request_body_limit_rejection(
+            Phase::RequestBody,
+            Some(&request_bad_status)
+        ));
+        request_bad_status.status = 403;
+        request_bad_status.disruptive = 0;
+        assert!(!is_request_body_limit_rejection(
+            Phase::RequestBody,
+            Some(&request_bad_status)
+        ));
+    }
+
+    #[test]
+    fn framework_original_response_body_limit_vectors() {
+        let mut limit = make(1, 403, None, None);
+        let messages = [
+            Some(RESPONSE_BODY_LIMIT_REJECTION_LOG),
+            Some("changed engine diagnostic"),
+            Some(""),
+            None,
+        ];
+        let check = is_response_body_limit_rejection;
+
+        for message in messages {
+            limit.log_message = message;
+            assert!(check(Phase::ResponseBody, Some(&limit), None, 1, 0));
+        }
+        assert!(check(Phase::ResponseBody, Some(&limit), Some(""), 1, 0));
+        assert!(!check(Phase::RequestBody, Some(&limit), None, 1, 0));
+        assert!(!check(Phase::ResponseBody, None, None, 1, 0));
+        assert!(!check(
+            Phase::ResponseBody,
+            Some(&limit),
+            Some("910001"),
+            1,
+            0
+        ));
+        assert!(!check(Phase::ResponseBody, Some(&limit), None, 0, 0));
+        assert!(!check(Phase::ResponseBody, Some(&limit), None, 1, 1));
+        assert!(!check(Phase::ResponseBody, Some(&limit), None, 2, 0));
+        assert!(!check(Phase::ResponseBody, Some(&limit), None, 1, 2));
+        limit.redirect_url = Some("");
+        assert!(!check(Phase::ResponseBody, Some(&limit), None, 1, 0));
+        limit.redirect_url = Some("/redirect");
+        assert!(!check(Phase::ResponseBody, Some(&limit), None, 1, 0));
+        limit.redirect_url = None;
+        limit.status = 413;
+        assert!(!check(Phase::ResponseBody, Some(&limit), None, 1, 0));
+        limit.status = 403;
+        limit.disruptive = 0;
+        assert!(!check(Phase::ResponseBody, Some(&limit), None, 1, 0));
+        limit.disruptive = 2;
+        assert!(!check(Phase::ResponseBody, Some(&limit), None, 1, 0));
+    }
 }

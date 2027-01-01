@@ -113,6 +113,9 @@ pub(crate) mod native {
         pub spool_file: usize,
         pub spool_length: i64,
         pub replay_offset: i64,
+        pub response_capture: Option<crate::buffered::Capture>,
+        pub response_capture_file: usize,
+        pub response_capture_brigade: usize,
     }
 
     impl NativeRequest {
@@ -133,6 +136,9 @@ pub(crate) mod native {
                 spool_file: 0,
                 spool_length: 0,
                 replay_offset: 0,
+                response_capture: None,
+                response_capture_file: 0,
+                response_capture_brigade: 0,
             }
         }
 

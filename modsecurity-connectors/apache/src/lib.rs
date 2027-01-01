@@ -6,6 +6,7 @@
 //! qualification is separate from compilation and configuration acceptance.
 //! The external engine is accessed exclusively through `modsecurity-rs`.
 
+mod buffered;
 mod config;
 mod ctx;
 mod engine;

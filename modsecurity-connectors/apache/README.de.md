@@ -49,7 +49,9 @@ Server-/VHost- und Directory-/Location-Scopes akzeptieren `modsecurity on|off`, 
 `modsecurity_rules`/`modsecurity_rules_file`, `modsecurity_use_error_log`,
 `modsecurity_transaction_id` oder `modsecurity_transaction_id_expr`,
 `modsecurity_phase4_mode off|safe|strict`, `modsecurity_phase4_log`,
-`modsecurity_event_run_id` und `modsecurity_engine_call_budget_ms`.
+`modsecurity_event_run_id`, `modsecurity_engine_call_budget_ms`,
+`modsecurity_response_body_mode streaming|buffered` und
+`modsecurity_response_capture_limit`.
 Remote-Regeln werden abgewiesen. Vererbung erhält explizites Off; Elternregeln
 stehen zuerst. Statische und Ausdrucks-IDs schließen sich im selben Scope aus.
 Ausdrucks-/Runtime-ID-Parität benötigt weiterhin eine eigene Host-Matrix.
@@ -99,7 +101,7 @@ gelöschten Scratch ohne zusätzliche Connector-Body-Größenoption. Engine-Rege
 besitzen Inspektionslimits. Unbekannte Replay-Modi scheitern geschlossen;
 GETLINE und die vollständige Filtermodusmatrix bleiben offen.
 
-Die Ausgabeinspektion leiht APR-Daten-/Dateibuckets, erhält progressive Präfixe
+Im Defaultmodus `streaming` leiht die Ausgabeinspektion APR-Daten-/Dateibuckets, erhält progressive Präfixe
 und wertet P4 an EOS aus. Safe verlangt die exakte abgeschlossene, bereits
 gebundene Regelentscheidung und erfasst akzeptierte Fortsetzung. Strict und Off
 stoppen einen disruptiven späten Ausgang; technische Fehler/Limits dürfen nicht
@@ -107,6 +109,58 @@ zu Safe werden. Absichtlicher Transportstopp erhält die Regelursache. Host-
 Ereignisse erhalten ausdrücklich unbekannten HTTP-Status als null; vorbereiteter
 Status ist kein Übertragungsnachweis. Das synchrone Budget wird nach Rückkehr
 geprüft und unterbricht die Engine nicht hart.
+
+### Gepufferte Response-Bodies (opt-in)
+
+`modsecurity_response_body_mode` akzeptiert `streaming` (Default) oder `buffered`.
+Die wirksame Buffered-Policy benötigt ein ausdrücklich konfiguriertes oder
+geerbtes `modsecurity_response_capture_limit`: dezimale Bytes in `1..=67108864`
+(`64 MiB`) ohne Größensuffix. Beide Einstellungen folgen der bestehenden
+Skalarvererbung für Server/VHost und Directory/Location. Ein Child mit
+`streaming` verwendet ein geerbtes Capture-Limit nicht mehr; unbekannte Modi,
+ungültige Limits und doppelte Direktiven im selben Scope werden abgewiesen.
+Für einen bereits aktivierten Scope mit gültigen Regeln gilt ein Capture-Limit
+von 1 MiB beispielsweise so:
+
+```apacheconf
+modsecurity_response_body_mode buffered
+modsecurity_response_capture_limit 1048576
+```
+
+Dieses Capture-Limit begrenzt gespeicherte Originalantwortbytes; es verändert
+weder `SecResponseBodyLimit` der Engine noch ihre Inspektionsregeln. Buffered
+spoolt Daten in eine exklusiv angelegte, beim Schließen gelöschte APR-Temporärdatei
+unter dem Apache-Laufzeitverzeichnis. Der Host muss passende Verzeichnisrechte,
+Speicherkapazität und Request-Pool-Cleanup für seine Worker-Identitäten bereitstellen.
+Daten sowie FLUSH/Metadaten bleiben privat: Die normale Freigabe wartet auf das
+ursprüngliche EOS und die abgeschlossene finale P4-Inspektion, bevor dieser
+Filter die nachgelagerte Ausgabe aufruft. Bei Allow gibt genau ein nachgelagerter
+Aufruf die gespeicherte Daten-/FLUSH-/EOS-Folge weiter, ohne den Body ein zweites
+Mal zu inspizieren. Die normale Antwortauslieferung wartet dadurch auf dieses
+vollständige Urteil.
+
+Pro Antwort sind höchstens `4096` gespeicherte Buckets reservierbar. Alle aktiven
+Captures eines Apache-Kindprozesses teilen sich `64 MiB` gespeicherte Bodybytes,
+`16384` gespeicherte Buckets und `256` Capture-Slots, auch für leere Captures.
+Reservierungen bleiben bis zum Verwerfen der gespeicherten Antwort oder zum
+Ende des Request-Pools belegt; Replay gibt sie nicht vorzeitig frei. Diese Grenzen
+betreffen die Capture-Buchführung und ersetzen keine übergreifenden Ressourcen-/
+Zeitgrenzen des Hosts.
+
+Eine disruptive P3-/P4-Entscheidung verwirft die gespeicherte Originalausgabe.
+HTTP-Ersatzentscheidungen verwenden Apaches bestehende Fehlerantwortbehandlung
+mit dem gewählten Status. `Drop`, `AbortConnection` und `StreamReset` verwenden
+den bestehenden Apache-Verbindungsabbruch statt einer erzeugten HTTP-Ersatzantwort;
+ein gültiger Transportstopp bleibt eine Policy-Unterbrechung. Der Aktionsname
+allein belegt weder einen beim Client angekommenen HTTP-Status noch einen
+HTTP/2-Stream-Reset. Upstreamfehler und Capture-/Quota-/I/O-/Reihenfolgefehler
+behalten ihre bestehenden Fehler- oder Abbruchpfade, ohne normales Allow-Replay,
+Safe-Fortsetzung oder einen Streaming-Fallback zu wählen.
+
+Die echte Hostabnahme ursprünglicher vollständiger Body-P4-Fälle bleibt für
+diesen Modus offen. Build-/Unit-Ergebnisse und die historischen Streaming-
+Kohorten unten qualifizieren weder das gepufferte Hostverhalten noch sämtliche
+MPM-/Protokollkombinationen oder das vollständige Profil.
 
 ## Beobachtete Prüfung und offene Arbeit
 

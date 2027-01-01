@@ -2,13 +2,14 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
-The Rust migration covers ten host profiles. The root `Cargo.toml` lists
+The Rust migration covers nine retained host profiles; HAProxy SPOP is removed.
+The root `Cargo.toml` lists
 the connector crates as workspace members. The table records the current
 Rust adapter work and the dependencies for host integration.
 
-Host runs mentioned below are historical results from the 2026-12-20 handoff,
-not fresh acceptance of subsequent changes. Native Apache/NGINX module exports
-remain scaffolds; a compiled `cdylib` does not prove a loadable host module.
+Each host result belongs to its recorded source/host/compiler tuple; it does
+not qualify subsequent changes. Native Apache/NGINX modules have bounded
+actual-host evidence. A compiled `cdylib` alone does not establish host behavior.
 The separate `ext_authz` crate is an experimental prototype and does not
 replace the composite service or establish production readiness.
 
@@ -22,7 +23,7 @@ replace the composite service or establish production readiness.
 | `lighttpd` | lighttpd stock/sidecar | Shared Runtime/CLI, private request spool, progressive HTTP/1.1 responses, observed writes and receipts. Complete lighttpd host/differential/load/multicore acceptance remains pending. |
 | `nginx` | NGINX HTTP module | Native registration, hooks and filters implemented; bounded H1 evidence. Complete protocol/host parity remains open. |
 | `traefik` | Traefik native UDS | Shared Runtime MSE1 CLI and native component checks pass; existing Go middleware remains. Full Traefik host acceptance is pending. |
-| `traefik` | Traefik forwardAuth | Actual async controller/CLI, private MTP1/MRC1 and bounded Go interoperability pass. Full startup/host parity remains open. |
+| `traefik` | Traefik forwardAuth | Actual async controller/CLI and private MTP1/MRC1. Rust component/service peer lanes, four Rust unit tests and Clippy pass on Stable 1.100.1 and Rust 1.90.0 for Parent `02034754` / Framework `09af377d`; the old Framework Go test peer is retired. Productive Go middleware and full Traefik host parity remain open. |
 
 Core enforces `#![forbid(unsafe_code)]` and uses `zeroize` for memory clearing.
 `NativeOps` also forbids unsafe code. `LoadedEngine` remains non-Send/non-Sync,

@@ -86,6 +86,12 @@ pub(super) unsafe fn context(r: *mut request_rec) -> *mut NativeRequest {
 
 unsafe fn begin(r: *mut request_rec, effective: &EffectivePolicy) -> Result<NativeRequest, Error> {
     let policy = &effective.policy;
+    let response_capture = policy
+        .capture_limit()
+        .map_err(|_| host_error())?
+        .map(crate::buffered::Capture::new)
+        .transpose()
+        .map_err(|_| host_error())?;
     let next = engine::next_identity(&NEXT_REQUEST).ok_or_else(host_error)?;
     let mut id = format!("httpd-{}-{next}", std::process::id());
     unsafe {
@@ -165,7 +171,9 @@ unsafe fn begin(r: *mut request_rec, effective: &EffectivePolicy) -> Result<Nati
             c"modsecurity-rust-frontend-tid".as_ptr(),
             apr_pstrdup((*r).pool, frontend_tid.as_ptr()),
         );
-        Ok(NativeRequest::new(r as usize, session, decision))
+        let mut saved = NativeRequest::new(r as usize, session, decision);
+        saved.response_capture = response_capture;
+        Ok(saved)
     }
 }
 

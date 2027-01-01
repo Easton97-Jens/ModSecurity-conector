@@ -37,6 +37,7 @@ mod sys {
 }
 use sys::*;
 
+mod buffered;
 mod request;
 mod response;
 mod settings;

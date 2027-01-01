@@ -48,7 +48,9 @@ Server/vhost and Directory/Location scopes accept `modsecurity on|off`, ordered
 `modsecurity_rules`/`modsecurity_rules_file`, `modsecurity_use_error_log`,
 `modsecurity_transaction_id` or `modsecurity_transaction_id_expr`,
 `modsecurity_phase4_mode off|safe|strict`, `modsecurity_phase4_log`,
-`modsecurity_event_run_id` and `modsecurity_engine_call_budget_ms`.
+`modsecurity_event_run_id`, `modsecurity_engine_call_budget_ms`,
+`modsecurity_response_body_mode streaming|buffered` and
+`modsecurity_response_capture_limit`.
 Remote rule loading is rejected. Scalars are inherited without losing explicit
 off; rule sources remain parent first. Static and expression IDs conflict in
 one scope. Expression/runtime-ID parity still needs a dedicated host matrix.
@@ -94,13 +96,61 @@ inspection uses bounded zeroized scratch and adds no connector body-size option.
 Engine rules own inspection limits. Unknown replay modes fail closed; GETLINE
 and the complete filter-mode matrix remain open.
 
-Output inspection borrows APR data/file buckets, preserves the progressive
+In the default `streaming` mode, output inspection borrows APR data/file buckets, preserves the progressive
 prefix and evaluates P4 at EOS. Safe requires the exact completed, committed
 rule guard and records accepted continuation. Strict and Off stop a disruptive
 late response; technical errors/limits cannot become Safe continuation. An
 intentional transport stop retains its rule cause. Host-action events preserve
 an explicitly unknown HTTP status as zero; a prepared status is not wire proof.
 The synchronous budget is checked after return, not a hard engine interruption.
+
+### Buffered response bodies (opt-in)
+
+`modsecurity_response_body_mode` accepts `streaming` (default) or `buffered`.
+The effective buffered policy requires an explicitly configured or inherited
+`modsecurity_response_capture_limit`: decimal bytes in `1..=67108864`
+(`64 MiB`), with no size suffix. Both settings follow the existing
+server/vhost and Directory/Location scalar inheritance. A child selecting
+`streaming` stops using an inherited capture limit; unknown modes, invalid
+limits and duplicate directives in one scope are rejected. For an already
+enabled scope with valid rules, a 1 MiB capture bound is:
+
+```apacheconf
+modsecurity_response_body_mode buffered
+modsecurity_response_capture_limit 1048576
+```
+
+This capture limit bounds retained original response bytes; it does not change
+the engine's `SecResponseBodyLimit` or its inspection rules. Buffered mode
+spools data into an exclusive, delete-on-close APR temporary file under the
+Apache runtime directory. The host must provide suitable directory access,
+storage capacity and request-pool cleanup for its worker identities. Data and
+FLUSH/metadata stay private: normal release waits for the original EOS and
+completed final P4 inspection before this filter invokes downstream output.
+On allow, one downstream pass replays the stored data/FLUSH/EOS sequence
+without inspecting the body a second time. This delays normal response delivery
+until that complete verdict.
+
+Reservations are bounded by `4096` retained buckets per response. All active
+captures in one Apache child share `64 MiB` of captured body bytes,
+`16384` retained buckets and `256` capture slots, including empty captures.
+Reservations remain charged until the stored response is discarded or the
+request pool finishes; replay does not release them early. These bounds cover
+capture accounting and do not replace the host's overall resource/time limits.
+
+A disruptive P3/P4 decision discards the captured original output. HTTP
+replacement decisions use Apache's existing error-response handler with the
+selected status. `Drop`, `AbortConnection` and `StreamReset` use the existing
+Apache connection-abort path instead of synthesizing an HTTP replacement;
+a valid transport stop remains a policy interruption. An action name alone
+does not prove an HTTP status reached the client or an HTTP/2 stream reset.
+Upstream errors and capture/quota/I/O/ordering failures keep their existing
+error or abort paths, without selecting normal allow-replay, Safe continuation
+or a streaming fallback.
+
+Real-host acceptance for original full-body P4 cases in this mode remains open.
+Build/unit results and the historical streaming cohorts below do not qualify
+buffered host behavior, all MPM/protocol combinations or the complete profile.
 
 ## Observed verification and remaining work
 

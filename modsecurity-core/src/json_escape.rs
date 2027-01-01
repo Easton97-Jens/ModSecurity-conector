@@ -386,4 +386,31 @@ mod tests {
         assert_eq!(escape_to_string(b"nul\0"), "nul\\u0000");
         assert_eq!(escape_to_string("ü\x7f".as_bytes()), "ü\x7f");
     }
+
+    #[test]
+    fn framework_original_utf8_smoke_escape_vectors() {
+        let invalid_utf8 = [b'o', b'k', 0x80, 0xc0, 0xaf, 0];
+        let valid_utf8 = [b'o', b'k', 0xc3, 0xa4, 0];
+        let embedded_nul = [b'a', 0, b'b'];
+        let mut escaped = [b'Z'; 128];
+
+        // U0.1
+        assert!(!utf8_is_valid_n(Some(&invalid_utf8[..5])));
+        // U0.2
+        assert!(utf8_is_valid_n(Some(&valid_utf8[..4])));
+        let length = escape(Some(&invalid_utf8), &mut escaped);
+        // U0.3
+        assert_eq!(crate::cbuf::c_str(&escaped), b"ok\\u0080\\u00c0\\u00af");
+        assert_eq!(escaped[length], 0, "C string terminator");
+        escaped.fill(b'Z');
+        let length = escape(Some(&valid_utf8), &mut escaped);
+        // U0.4
+        assert_eq!(crate::cbuf::c_str(&escaped), &valid_utf8[..4]);
+        assert_eq!(escaped[length], 0, "C string terminator");
+        escaped.fill(b'Z');
+        let length = escape_n(Some(&embedded_nul), &mut escaped);
+        // U0.5
+        assert_eq!(crate::cbuf::c_str(&escaped), b"a\\u0000b");
+        assert_eq!(escaped[length], 0, "explicit-length output terminator");
+    }
 }

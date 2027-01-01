@@ -1,0 +1,703 @@
+{
+  "schema": "lighttpd-rust-host-provider-v1",
+  "state": "SOURCE_MANIFEST_NOT_LINK_PROOF",
+  "Rust_providers": [
+    {
+      "symbol": "http_chunk_append_mem",
+      "Rust_provider": "crate::body::native::http_chunk_append_mem",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, p: *const c_char, n: usize,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_append_buffer",
+      "Rust_provider": "crate::body::native::http_chunk_append_buffer",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, b: *mut ffi::buffer,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_append_file_fd",
+      "Rust_provider": "crate::body::native::http_chunk_append_file_fd",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, name: *const ffi::buffer, fd: c_int, n: ffi::off_t,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_append_file_ref",
+      "Rust_provider": "crate::body::native::http_chunk_append_file_ref",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, sce: *mut ffi::stat_cache_entry,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_append_file_fd_range",
+      "Rust_provider": "crate::body::native::http_chunk_append_file_fd_range",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, name: *const ffi::buffer, fd: c_int, at: ffi::off_t, n: ffi::off_t,",
+      "return_Rust": "()",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_append_file_ref_range",
+      "Rust_provider": "crate::body::native::http_chunk_append_file_ref_range",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, sce: *mut ffi::stat_cache_entry, at: ffi::off_t, n: ffi::off_t,",
+      "return_Rust": "()",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_transfer_cqlen",
+      "Rust_provider": "crate::body::native::http_chunk_transfer_cqlen",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, src: *mut ffi::chunkqueue, n: usize,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_decode_append_data",
+      "Rust_provider": "crate::body::native::http_chunk_decode_append_data",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, input: *mut ffi::buffer,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_decode_append_buffer",
+      "Rust_provider": "crate::body::native::http_chunk_decode_append_buffer",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, input: *mut ffi::buffer,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_decode_append_mem",
+      "Rust_provider": "crate::body::native::http_chunk_decode_append_mem",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, data: *const c_char, n: u32,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_decode_append_trailers",
+      "Rust_provider": "crate::body::native::http_chunk_decode_append_trailers",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, p: *const c_char, n: u32, h: *mut ffi::buffer,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_close",
+      "Rust_provider": "crate::body::native::http_chunk_close",
+      "source": "src/body/native.rs",
+      "parameters_Rust": "r: *mut ffi::request_st",
+      "return_Rust": "()",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_response_append_buffer",
+      "Rust_provider": "crate::control::native::http_response_append_buffer",
+      "source": "src/control/append.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, b: *mut ffi::buffer, accumulate: c_int,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_response_append_mem",
+      "Rust_provider": "crate::control::native::http_response_append_mem",
+      "source": "src/control/append.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, p: *const c_char, n: u32,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_response_append_splice",
+      "Rust_provider": "crate::control::native::http_response_append_splice",
+      "source": "src/control/append.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, opts: *mut ffi::http_response_opts, b: *mut ffi::buffer, fd: c_int, n: u32,",
+      "return_Rust": "c_int",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "msconnector_lighttpd_register_body_failure_owner",
+      "Rust_provider": "crate::control::native::msconnector_lighttpd_register_body_failure_owner",
+      "source": "src/control/failure.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, data: *mut c_void, callback: Option<OwnerFailure>,",
+      "return_Rust": "c_int",
+      "origin": "new_Rust_ABI2_export",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "msconnector_lighttpd_unregister_body_failure_owner",
+      "Rust_provider": "crate::control::native::msconnector_lighttpd_unregister_body_failure_owner",
+      "source": "src/control/failure.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, data: *mut c_void,",
+      "return_Rust": "c_int",
+      "origin": "new_Rust_ABI2_export",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "msconnector_lighttpd_host_body_error",
+      "Rust_provider": "crate::control::native::msconnector_lighttpd_host_body_error",
+      "source": "src/control/failure.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, cause: c_int,",
+      "return_Rust": "()",
+      "origin": "new_Rust_ABI2_export",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_response_prepare",
+      "Rust_provider": "crate::control::native::http_response_prepare",
+      "source": "src/control/h1_gateway.rs",
+      "parameters_Rust": "r: *mut ffi::request_st",
+      "return_Rust": "ffi::handler_t",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "h1_reqbody_read",
+      "Rust_provider": "crate::control::native::h1_reqbody_read",
+      "source": "src/control/h1_gateway.rs",
+      "parameters_Rust": "r: *mut ffi::request_st",
+      "return_Rust": "ffi::handler_t",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "gw_recv_response",
+      "Rust_provider": "crate::control::native::gw_recv_response",
+      "source": "src/control/h1_gateway.rs",
+      "parameters_Rust": "ctx: *mut ffi::gw_handler_ctx, r: *mut ffi::request_st,",
+      "return_Rust": "ffi::handler_t",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_response_read",
+      "Rust_provider": "crate::control::native::http_response_read",
+      "source": "src/control/reader.rs",
+      "parameters_Rust": "r: *mut ffi::request_st, opts: *mut ffi::http_response_opts, b: *mut ffi::buffer, fdn: *mut ffi::fdnode,",
+      "return_Rust": "ffi::handler_t",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "plugins_call_init",
+      "Rust_provider": "crate::core_exports::plugins_call_init",
+      "source": "src/core_exports.rs",
+      "parameters_Rust": "srv:*mut ffi::server",
+      "return_Rust": "ffi::handler_t",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "plugins_free",
+      "Rust_provider": "crate::core_exports::plugins_free",
+      "source": "src/core_exports.rs",
+      "parameters_Rust": "srv:*mut ffi::server",
+      "return_Rust": "()",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "plugins_response_body_hook_registered",
+      "Rust_provider": "crate::core_exports::plugins_response_body_hook_registered",
+      "source": "src/core_exports.rs",
+      "parameters_Rust": "r:*const ffi::request_st",
+      "return_Rust": "c_int",
+      "origin": "new_Rust_ABI2_export",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "plugins_call_handle_request_body",
+      "Rust_provider": "crate::core_exports::plugins_call_handle_request_body",
+      "source": "src/core_exports.rs",
+      "parameters_Rust": "r:*mut ffi::request_st,cq:*const ffi::chunkqueue,q:ffi::off_t,n:ffi::off_t,o:ffi::off_t,eos:c_int",
+      "return_Rust": "ffi::handler_t",
+      "origin": "new_Rust_ABI2_export",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "plugins_call_handle_response_body",
+      "Rust_provider": "crate::core_exports::plugins_call_handle_response_body",
+      "source": "src/core_exports.rs",
+      "parameters_Rust": "r:*mut ffi::request_st,bytes:*const u8,n:usize,o:ffi::off_t,eos:c_int",
+      "return_Rust": "ffi::plugin_body_hook_result",
+      "origin": "new_Rust_ABI2_export",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "plugins_call_handle_response_abort",
+      "Rust_provider": "crate::core_exports::plugins_call_handle_response_abort",
+      "source": "src/core_exports.rs",
+      "parameters_Rust": "r:*mut ffi::request_st,reason:ffi::plugin_response_abort_reason",
+      "return_Rust": "ffi::plugin_body_hook_result",
+      "origin": "new_Rust_ABI2_export",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_msconnector_entity_body",
+      "Rust_provider": "crate::core_exports::http_chunk_msconnector_entity_body",
+      "source": "src/core_exports.rs",
+      "parameters_Rust": "r:*mut ffi::request_st,bytes:*const u8,n:usize,eos:c_int",
+      "return_Rust": "c_int",
+      "origin": "new_Rust_ABI2_export",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_msconnector_entity_close",
+      "Rust_provider": "crate::core_exports::http_chunk_msconnector_entity_close",
+      "source": "src/core_exports.rs",
+      "parameters_Rust": "r:*mut ffi::request_st",
+      "return_Rust": "c_int",
+      "origin": "new_Rust_ABI2_export",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_chunk_msconnector_abort_response",
+      "Rust_provider": "crate::core_exports::http_chunk_msconnector_abort_response",
+      "source": "src/core_exports.rs",
+      "parameters_Rust": "r:*mut ffi::request_st",
+      "return_Rust": "c_int",
+      "origin": "new_Rust_ABI2_export",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "http_response_body_clear",
+      "Rust_provider": "crate::core_exports::http_response_body_clear",
+      "source": "src/core_exports.rs",
+      "parameters_Rust": "r:*mut ffi::request_st,preserve:c_int",
+      "return_Rust": "()",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    },
+    {
+      "symbol": "request_reset",
+      "Rust_provider": "crate::core_exports::request_reset",
+      "source": "src/core_exports.rs",
+      "parameters_Rust": "r:*mut ffi::request_st",
+      "return_Rust": "()",
+      "origin": "external_rebinder_seam",
+      "body_kind": "real_Rust_implementation"
+    }
+  ],
+  "rebinder_seams": [
+    {
+      "symbol": "http_chunk_append_mem",
+      "definition_required": "existing genuine external http_chunk_append_mem",
+      "Rust_provider": "crate::body::native::http_chunk_append_mem",
+      "original_definition_alias": "__ltt_c_http_chunk_append_mem",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_chunk_append_buffer",
+      "definition_required": "existing genuine external http_chunk_append_buffer",
+      "Rust_provider": "crate::body::native::http_chunk_append_buffer",
+      "original_definition_alias": "__ltt_c_http_chunk_append_buffer",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_chunk_decode_append_mem",
+      "definition_required": "existing genuine external http_chunk_decode_append_mem",
+      "Rust_provider": "crate::body::native::http_chunk_decode_append_mem",
+      "original_definition_alias": "__ltt_c_http_chunk_decode_append_mem",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_chunk_decode_append_buffer",
+      "definition_required": "existing genuine external http_chunk_decode_append_buffer",
+      "Rust_provider": "crate::body::native::http_chunk_decode_append_buffer",
+      "original_definition_alias": "__ltt_c_http_chunk_decode_append_buffer",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_chunk_transfer_cqlen",
+      "definition_required": "existing genuine external http_chunk_transfer_cqlen",
+      "Rust_provider": "crate::body::native::http_chunk_transfer_cqlen",
+      "original_definition_alias": "__ltt_c_http_chunk_transfer_cqlen",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_chunk_append_file_fd",
+      "definition_required": "existing genuine external http_chunk_append_file_fd",
+      "Rust_provider": "crate::body::native::http_chunk_append_file_fd",
+      "original_definition_alias": "__ltt_c_http_chunk_append_file_fd",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_chunk_append_file_ref",
+      "definition_required": "existing genuine external http_chunk_append_file_ref",
+      "Rust_provider": "crate::body::native::http_chunk_append_file_ref",
+      "original_definition_alias": "__ltt_c_http_chunk_append_file_ref",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_chunk_append_file_fd_range",
+      "definition_required": "existing genuine external http_chunk_append_file_fd_range",
+      "Rust_provider": "crate::body::native::http_chunk_append_file_fd_range",
+      "original_definition_alias": "__ltt_c_http_chunk_append_file_fd_range",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_chunk_append_file_ref_range",
+      "definition_required": "existing genuine external http_chunk_append_file_ref_range",
+      "Rust_provider": "crate::body::native::http_chunk_append_file_ref_range",
+      "original_definition_alias": "__ltt_c_http_chunk_append_file_ref_range",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_chunk_close",
+      "definition_required": "existing genuine external http_chunk_close",
+      "Rust_provider": "crate::body::native::http_chunk_close",
+      "original_definition_alias": "__ltt_c_http_chunk_close",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_chunk_decode_append_data",
+      "definition_required": "existing genuine external http_chunk_decode_append_data",
+      "Rust_provider": "crate::body::native::http_chunk_decode_append_data",
+      "original_definition_alias": "__ltt_c_http_chunk_decode_append_data",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_chunk_decode_append_trailers",
+      "definition_required": "existing genuine external http_chunk_decode_append_trailers",
+      "Rust_provider": "crate::body::native::http_chunk_decode_append_trailers",
+      "original_definition_alias": "__ltt_c_http_chunk_decode_append_trailers",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_response_append_buffer",
+      "definition_required": "existing genuine external http_response_append_buffer",
+      "Rust_provider": "crate::control::native::http_response_append_buffer",
+      "original_definition_alias": "__ltt_c_http_response_append_buffer",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_response_append_mem",
+      "definition_required": "existing genuine external http_response_append_mem",
+      "Rust_provider": "crate::control::native::http_response_append_mem",
+      "original_definition_alias": "__ltt_c_http_response_append_mem",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_response_append_splice",
+      "definition_required": "existing genuine external http_response_append_splice",
+      "Rust_provider": "crate::control::native::http_response_append_splice",
+      "original_definition_alias": "__ltt_c_http_response_append_splice",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "actual HAVE_SPLICE",
+      "if_inactive": "actual generated config and original callsites/absence must prove this; Rust fallback entry is not a relabelled original C definition"
+    },
+    {
+      "symbol": "http_response_prepare",
+      "definition_required": "existing genuine external http_response_prepare",
+      "Rust_provider": "crate::control::native::http_response_prepare",
+      "original_definition_alias": "__ltt_c_http_response_prepare",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "gw_recv_response",
+      "definition_required": "existing genuine external gw_recv_response",
+      "Rust_provider": "crate::control::native::gw_recv_response",
+      "original_definition_alias": "__ltt_c_gw_recv_response",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "h1_reqbody_read",
+      "definition_required": "existing genuine external h1_reqbody_read",
+      "Rust_provider": "crate::control::native::h1_reqbody_read",
+      "original_definition_alias": "__ltt_c_h1_reqbody_read",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_response_read",
+      "definition_required": "existing genuine external http_response_read",
+      "Rust_provider": "crate::control::native::http_response_read",
+      "original_definition_alias": "__ltt_c_http_response_read",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "plugins_call_init",
+      "definition_required": "existing genuine external plugins_call_init",
+      "Rust_provider": "crate::core_exports::plugins_call_init",
+      "original_definition_alias": "__ltt_c_plugins_call_init",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "plugins_free",
+      "definition_required": "existing genuine external plugins_free",
+      "Rust_provider": "crate::core_exports::plugins_free",
+      "original_definition_alias": "__ltt_c_plugins_free",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "http_response_body_clear",
+      "definition_required": "existing genuine external http_response_body_clear",
+      "Rust_provider": "crate::core_exports::http_response_body_clear",
+      "original_definition_alias": "__ltt_c_http_response_body_clear",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    },
+    {
+      "symbol": "request_reset",
+      "definition_required": "existing genuine external request_reset",
+      "Rust_provider": "crate::core_exports::request_reset",
+      "original_definition_alias": "__ltt_c_request_reset",
+      "all_normal_code_data_references": "must bind actual Rust definition, including same-object/function-table paths",
+      "active_when": "always"
+    }
+  ],
+  "delegated_original_aliases": [
+    {
+      "symbol": "__ltt_c_gw_authorizer_ok",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/control/h1_gateway.rs",
+      "Rust_declaration_path": "crate::control::native::h1_gateway::__ltt_c_gw_authorizer_ok",
+      "parameters_Rust": "ctx: *mut ffi::gw_handler_ctx, r: *mut ffi::request_st,",
+      "return_Rust": "ffi::handler_t"
+    },
+    {
+      "symbol": "__ltt_c_gw_connection_close",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/control/h1_gateway.rs",
+      "Rust_declaration_path": "crate::control::native::h1_gateway::__ltt_c_gw_connection_close",
+      "parameters_Rust": "ctx: *mut ffi::gw_handler_ctx, r: *mut ffi::request_st",
+      "return_Rust": "()"
+    },
+    {
+      "symbol": "__ltt_c_gw_recv_response_error",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/control/h1_gateway.rs",
+      "Rust_declaration_path": "crate::control::native::h1_gateway::__ltt_c_gw_recv_response_error",
+      "parameters_Rust": "ctx: *mut ffi::gw_handler_ctx, r: *mut ffi::request_st, proc: *mut ffi::gw_proc,",
+      "return_Rust": "ffi::handler_t"
+    },
+    {
+      "symbol": "__ltt_c_h1_check_expect_100",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/control/h1_gateway.rs",
+      "Rust_declaration_path": "crate::control::native::h1_gateway::__ltt_c_h1_check_expect_100",
+      "parameters_Rust": "r: *mut ffi::request_st, con: *mut ffi::connection",
+      "return_Rust": "c_int"
+    },
+    {
+      "symbol": "__ltt_c_h1_chunked",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/control/h1_gateway.rs",
+      "Rust_declaration_path": "crate::control::native::h1_gateway::__ltt_c_h1_chunked",
+      "parameters_Rust": "r: *mut ffi::request_st, src: *mut ffi::chunkqueue, dst: *mut ffi::chunkqueue,",
+      "return_Rust": "c_int"
+    },
+    {
+      "symbol": "__ltt_c_h1_read_body_unknown",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/control/h1_gateway.rs",
+      "Rust_declaration_path": "crate::control::native::h1_gateway::__ltt_c_h1_read_body_unknown",
+      "parameters_Rust": "r: *mut ffi::request_st, src: *mut ffi::chunkqueue, dst: *mut ffi::chunkqueue,",
+      "return_Rust": "c_int"
+    },
+    {
+      "symbol": "__ltt_c_http_chunk_append_buffer",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/body/native.rs",
+      "Rust_declaration_path": "crate::body::native::__ltt_c_http_chunk_append_buffer",
+      "parameters_Rust": "r: *mut ffi::request_st, b: *mut ffi::buffer",
+      "return_Rust": "c_int"
+    },
+    {
+      "symbol": "__ltt_c_http_chunk_append_file_fd",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/body/native.rs",
+      "Rust_declaration_path": "crate::body::native::__ltt_c_http_chunk_append_file_fd",
+      "parameters_Rust": "r: *mut ffi::request_st, name: *const ffi::buffer, fd: c_int, n: ffi::off_t,",
+      "return_Rust": "c_int"
+    },
+    {
+      "symbol": "__ltt_c_http_chunk_append_file_fd_range",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/body/native.rs",
+      "Rust_declaration_path": "crate::body::native::__ltt_c_http_chunk_append_file_fd_range",
+      "parameters_Rust": "r: *mut ffi::request_st, name: *const ffi::buffer, fd: c_int, at: ffi::off_t, n: ffi::off_t,",
+      "return_Rust": "()"
+    },
+    {
+      "symbol": "__ltt_c_http_chunk_append_file_ref",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/body/native.rs",
+      "Rust_declaration_path": "crate::body::native::__ltt_c_http_chunk_append_file_ref",
+      "parameters_Rust": "r: *mut ffi::request_st, sce: *mut ffi::stat_cache_entry,",
+      "return_Rust": "c_int"
+    },
+    {
+      "symbol": "__ltt_c_http_chunk_append_file_ref_range",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/body/native.rs",
+      "Rust_declaration_path": "crate::body::native::__ltt_c_http_chunk_append_file_ref_range",
+      "parameters_Rust": "r: *mut ffi::request_st, sce: *mut ffi::stat_cache_entry, at: ffi::off_t, n: ffi::off_t,",
+      "return_Rust": "()"
+    },
+    {
+      "symbol": "__ltt_c_http_chunk_append_mem",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/body/native.rs",
+      "Rust_declaration_path": "crate::body::native::__ltt_c_http_chunk_append_mem",
+      "parameters_Rust": "r: *mut ffi::request_st, p: *const c_char, n: usize",
+      "return_Rust": "c_int"
+    },
+    {
+      "symbol": "__ltt_c_http_chunk_close",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/body/native.rs",
+      "Rust_declaration_path": "crate::body::native::__ltt_c_http_chunk_close",
+      "parameters_Rust": "r: *mut ffi::request_st",
+      "return_Rust": "()"
+    },
+    {
+      "symbol": "__ltt_c_http_chunk_decode_append_trailers",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/body/native.rs",
+      "Rust_declaration_path": "crate::body::native::__ltt_c_http_chunk_decode_append_trailers",
+      "parameters_Rust": "r: *mut ffi::request_st, p: *const c_char, n: u32, h: *mut ffi::buffer,",
+      "return_Rust": "c_int"
+    },
+    {
+      "symbol": "__ltt_c_http_chunk_transfer_cqlen",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/body/native.rs",
+      "Rust_declaration_path": "crate::body::native::__ltt_c_http_chunk_transfer_cqlen",
+      "parameters_Rust": "r: *mut ffi::request_st, src: *mut ffi::chunkqueue, n: usize,",
+      "return_Rust": "c_int"
+    },
+    {
+      "symbol": "__ltt_c_http_response_append_splice",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "actual HAVE_SPLICE",
+      "source": "src/control/append.rs",
+      "Rust_declaration_path": "crate::control::native::append::__ltt_c_http_response_append_splice",
+      "parameters_Rust": "r: *mut ffi::request_st, opts: *mut ffi::http_response_opts, b: *mut ffi::buffer, fd: c_int, n: u32,",
+      "return_Rust": "c_int"
+    },
+    {
+      "symbol": "__ltt_c_http_response_body_clear",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/core_exports.rs",
+      "Rust_declaration_path": "crate::core_exports::__ltt_c_http_response_body_clear",
+      "parameters_Rust": "r: *mut ffi::request_st, preserve_length: c_int",
+      "return_Rust": "()"
+    },
+    {
+      "symbol": "__ltt_c_plugins_call_init",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/core_exports.rs",
+      "Rust_declaration_path": "crate::core_exports::__ltt_c_plugins_call_init",
+      "parameters_Rust": "srv: *mut ffi::server",
+      "return_Rust": "ffi::handler_t"
+    },
+    {
+      "symbol": "__ltt_c_plugins_free",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/core_exports.rs",
+      "Rust_declaration_path": "crate::core_exports::__ltt_c_plugins_free",
+      "parameters_Rust": "srv: *mut ffi::server",
+      "return_Rust": "()"
+    },
+    {
+      "symbol": "__ltt_c_request_reset",
+      "provider": "genuine unchanged external function body in transformed object set",
+      "implementation_stub_allowed": false,
+      "conditional": "always",
+      "source": "src/core_exports.rs",
+      "Rust_declaration_path": "crate::core_exports::__ltt_c_request_reset",
+      "parameters_Rust": "r: *mut ffi::request_st",
+      "return_Rust": "()"
+    }
+  ],
+  "new_Rust_exports": 10,
+  "genuine_libc_provider": [
+    "read"
+  ],
+  "genuine_external_globals": [
+    "log_monotonic_secs",
+    "log_con_jqueue"
+  ],
+  "layout_provider": "actual selected SDK parsed with exact admitted libclang/arguments; emitted const assertions are mandatory",
+  "abi_header": "bindgen/wrapper.h",
+  "host_or_link_qualification": "NOT_RUN"
+}

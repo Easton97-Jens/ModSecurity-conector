@@ -773,4 +773,161 @@ mod tests {
             assert_eq!(error.message.as_deref(), Some("earlier"));
         }
     }
+
+    #[test]
+    fn framework_original_transport_provenance_vectors() {
+        let excessive_token = "a".repeat(64);
+        let mut projected_json = [0xAA; 16384];
+        let mut event = Event::new();
+        event.meta.timestamp = Some("2026-09-03T00:00:00Z");
+        event.meta.level = Some("error");
+        event.meta.message_id = Some("MSCONN_EVENT_INTERNAL_ERROR");
+        event.meta.event = event.meta.message_id;
+        event.meta.connector = Some("event-integrity-smoke");
+        event.protocol.stream_reset_code = Some("peer_reset");
+        event.protocol.reset_by = Some("upstream");
+        event.protocol.reset_code = Some("peer_closed");
+        event.flags.timeout_stage = Some("engine");
+        event.flags.write_result = Some("ok");
+        event.flags.cleanup_reason = Some("normal");
+
+        // P0.1
+        assert!(event::transport_provenance_is_valid(Some(&event)));
+        let outcome = write_jsonl_line(Some(&event), &mut projected_json);
+        // P0.2
+        assert!(outcome.complete);
+        // P0.3
+        assert!(!outcome.truncated);
+        let text = std::str::from_utf8(cbuf::c_str(&projected_json)).expect("escaped JSON");
+        // P0.4
+        assert!(text.contains("\"cleanup_reason\":\"normal\""));
+        assert!(text.ends_with('\n'));
+        assert_eq!(projected_json[text.len()], 0, "JSONL terminator");
+
+        event.flags.truncated = 1;
+        projected_json.fill(0xAA);
+        let outcome = write_jsonl_line(Some(&event), &mut projected_json);
+        // P1.1
+        assert!(outcome.complete);
+        // P1.2
+        assert!(outcome.truncated);
+        let text = std::str::from_utf8(cbuf::c_str(&projected_json)).expect("escaped JSON");
+        // P1.3
+        assert!(text.contains("\"truncated\":true"));
+        assert!(text.ends_with('\n'));
+        assert_eq!(projected_json[text.len()], 0, "JSONL terminator");
+        event.flags.truncated = 0;
+
+        event.flags.cleanup_reason = Some(&excessive_token);
+        // P2.1
+        assert!(!event::transport_provenance_is_valid(Some(&event)));
+        let event_hash = crate::integrity_event::hash(Some(&event), 0);
+        let mut sanitized = event;
+        sanitized.protocol.stream_reset_code = None;
+        sanitized.protocol.reset_by = None;
+        sanitized.protocol.reset_code = None;
+        sanitized.flags.timeout_stage = None;
+        sanitized.flags.write_result = None;
+        sanitized.flags.cleanup_reason = None;
+        sanitized.flags.truncated = 1;
+        // P3.1
+        assert_eq!(
+            event_hash,
+            crate::integrity_event::hash(Some(&sanitized), 0)
+        );
+        event.integrity.event_hash = event_hash;
+        projected_json.fill(0xAA);
+        let outcome = write_jsonl_line(Some(&event), &mut projected_json);
+        // P4.1
+        assert!(!outcome.complete);
+        // P4.2
+        assert!(outcome.truncated);
+        // P4.3
+        assert_eq!(projected_json[0], 0);
+    }
+
+    #[test]
+    fn framework_original_utf8_smoke_jsonl_vectors() {
+        let invalid_utf8 = [b'o', b'k', 0x80, 0xc0, 0xaf, 0];
+        let mut json = [0xAA; 16384];
+        let mut event = Event::new();
+        event.meta.timestamp = Some("2026-08-24T00:00:00Z");
+        event.meta.level = Some("error");
+        event.meta.message_id = Some("MSCONN_EVENT_INTERNAL_ERROR");
+        event.meta.event = event.meta.message_id;
+        event.meta.connector = Some("event-json-smoke");
+        event.meta.run_id = Some("run\"id");
+        event.request.uri = Some(&invalid_utf8[..5]);
+        event.protocol.requested_protocol = Some(&invalid_utf8[..5]);
+
+        let outcome = write_jsonl_line(Some(&event), &mut json);
+        // J0.1
+        assert!(outcome.complete);
+        // J0.2
+        assert!(!outcome.truncated);
+        let text = std::str::from_utf8(cbuf::c_str(&json)).expect("escaped JSON");
+        // J0.3
+        assert!(text.contains("\\u0080\\u00c0\\u00af"));
+        // J0.4
+        assert!(text.contains("\"run_id\":\"run\\\"id\""));
+        // J0.5
+        assert!(text.contains("\"uri\":\"ok\\u0080\\u00c0\\u00af\""));
+        // J0.6
+        assert!(text.contains("\"requested_protocol\":\"ok\\u0080\\u00c0\\u00af\""));
+        assert!(text.ends_with('\n'));
+        assert_eq!(json[text.len()], 0, "JSONL terminator");
+
+        event.protocol.requested_protocol = Some(b"h2\"\\test");
+        json.fill(0xAA);
+        let outcome = write_jsonl_line(Some(&event), &mut json);
+        // J1.1
+        assert!(outcome.complete);
+        // J1.2
+        assert!(!outcome.truncated);
+        let text = std::str::from_utf8(cbuf::c_str(&json)).expect("escaped JSON");
+        // J1.3
+        assert!(text.contains("\"requested_protocol\":\"h2\\\"\\\\test\""));
+        assert!(text.ends_with('\n'));
+        assert_eq!(json[text.len()], 0, "JSONL terminator");
+
+        event.request.uri = Some(&invalid_utf8[..5]);
+        event.protocol.requested_protocol = Some(b"h2");
+        json.fill(0xAA);
+        let outcome = write_jsonl_line(Some(&event), &mut json);
+        // J2.1
+        assert!(outcome.complete);
+        // J2.2
+        assert!(!outcome.truncated);
+        let text = std::str::from_utf8(cbuf::c_str(&json)).expect("escaped JSON");
+        // J2.3
+        assert!(text.contains("\"uri\":\"ok\\u0080\\u00c0\\u00af\""));
+        assert!(text.ends_with('\n'));
+        assert_eq!(json[text.len()], 0, "JSONL terminator");
+
+        event.request.uri = Some(b"/event-json-smoke");
+        event.protocol.requested_protocol = Some(&invalid_utf8[..5]);
+        json.fill(0xAA);
+        let outcome = write_jsonl_line(Some(&event), &mut json);
+        // J3.1
+        assert!(outcome.complete);
+        // J3.2
+        assert!(!outcome.truncated);
+        let text = std::str::from_utf8(cbuf::c_str(&json)).expect("escaped JSON");
+        // J3.3
+        assert!(text.contains("\"requested_protocol\":\"ok\\u0080\\u00c0\\u00af\""));
+        assert!(text.ends_with('\n'));
+        assert_eq!(json[text.len()], 0, "JSONL terminator");
+
+        event.protocol.requested_protocol = Some(b"h2\"\\test");
+        json.fill(0xAA);
+        let outcome = write_jsonl_line(Some(&event), &mut json);
+        // J4.1
+        assert!(outcome.complete);
+        // J4.2
+        assert!(!outcome.truncated);
+        let text = std::str::from_utf8(cbuf::c_str(&json)).expect("escaped JSON");
+        assert!(text.contains("\"requested_protocol\":\"h2\\\"\\\\test\""));
+        assert!(text.ends_with('\n'));
+        assert_eq!(json[text.len()], 0, "final stdout JSONL terminator");
+    }
 }

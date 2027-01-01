@@ -4,6 +4,7 @@
 //! transaction; worker-local Rc owners keep the engine on its event-loop thread.
 //! libModSecurity is external and reached exclusively through modsecurity-rs.
 
+mod buffered;
 mod config;
 // Host callbacks resolve against NGINX, not a standalone libtest executable.
 // Normal builds/Clippy compile them; native host tests execute them.
@@ -14,6 +15,7 @@ mod ffi;
 #[cfg(not(test))]
 mod headers;
 mod mapping;
+mod response_output;
 
 #[cfg(not(test))]
 pub use config::NgxMainConf;

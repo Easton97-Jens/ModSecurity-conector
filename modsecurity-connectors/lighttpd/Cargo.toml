@@ -18,6 +18,8 @@ required-features = ["native-engine"]
 [features]
 default = ["native-engine"]
 native-patched = ["native-engine", "dep:bindgen", "dep:libc"]
+native-rust-host-abi2 = ["native-patched"]
+native-rust-host-test-link = ["native-rust-host-abi2"]
 native-engine = [
     "dep:http",
     "dep:httparse",
